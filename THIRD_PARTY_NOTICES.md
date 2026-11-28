@@ -4,13 +4,16 @@ Crusher Run: Quarry Simulator contains no third-party code. All code, graphics
 (drawn procedurally) and sound (synthesised at run time) are original work by
 Studio.grane.
 
-The game loads the following fonts from Google Fonts at run time. They are not
-part of this repository and remain under their own licence:
+The game includes the following fonts (latin subset, WOFF2, from the Fontsource
+packages on npm). They are embedded in the built game so it works offline, and
+remain under their own licence. The licence texts are in `src/fonts/`:
 
 | Font | Licence |
 |---|---|
-| Barlow Condensed | SIL Open Font License 1.1 |
-| Saira Stencil One | SIL Open Font License 1.1 |
-| Unbounded | SIL Open Font License 1.1 |
+| Barlow Condensed (© 2017 The Barlow Project Authors) | SIL Open Font License 1.1 |
+| Saira Stencil One (© 2019 The Saira Stencil Project Authors) | SIL Open Font License 1.1 |
+| Unbounded (© 2022 The Unbounded Project Authors) | SIL Open Font License 1.1 |
+
+The app builds also use Capacitor (MIT licence, © Ionic) to wrap the game.
 
 The SIL Open Font License is available at https://openfontlicense.org.

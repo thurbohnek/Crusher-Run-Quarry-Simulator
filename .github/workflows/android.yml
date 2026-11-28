@@ -1,0 +1,146 @@
+# Crusher Run · © 2026 Studio.grane. Builds the Android app (Capacitor, app/android) and tests it on an emulator.
+#   Actions -> "Android app" -> Run workflow. Download from Artifacts:
+#     CrusherRun-test.apk  - debug build, install directly on a phone for testing (always)
+#     CrusherRun.aab / CrusherRun.apk - signed release for Google Play (only when the signing secrets below exist)
+# Signing secrets (upload key for Google Play, never committed): CR_KEYSTORE_B64, CR_KEYSTORE_PASSWORD, CR_KEY_PASSWORD, CR_KEY_ALIAS.
+# Based on Stable's android-app.yml; move to the shared studio kit when it is ready.
+name: Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode (must be higher than the last upload to Google Play)'
+        required: true
+        default: '1'
+      version_name:
+        description: 'versionName'
+        required: true
+        default: '0.1'
+      emulator_test:
+        description: 'Start the app on an emulator and save screenshots to branch ci-logs'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Game (rock-crusher.html, built into the app)
+        run: node build.js && ls -la rock-crusher.html
+
+      - name: Native project
+        working-directory: app/android
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -o pipefail
+          { npm install --no-audit --no-fund && bash scripts/prepare.sh; } 2>&1 | tee build.log
+
+      - name: Build
+        working-directory: app/android/android
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug bundleRelease assembleRelease 2>&1 | tee -a ../build.log
+          cp app/build/outputs/apk/debug/app-debug.apk ../CrusherRun-test.apk
+          ls -la ../CrusherRun-test.apk app/build/outputs/bundle/release app/build/outputs/apk/release
+
+      - name: Sign release (if the signing secrets exist)
+        working-directory: app/android
+        env:
+          KS_B64: ${{ secrets.CR_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.CR_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.CR_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CR_KEY_ALIAS }}
+        run: |
+          set -e
+          if [ -z "$KS_B64" ]; then echo "::notice::No signing secrets: only the test APK (CrusherRun-test.apk) was made. Add CR_KEYSTORE_B64/CR_KEYSTORE_PASSWORD/CR_KEY_PASSWORD/CR_KEY_ALIAS for a Google Play build."; exit 0; fi
+          echo "$KS_B64" | base64 -d > signing.keystore
+          cp android/app/build/outputs/bundle/release/app-release.aab CrusherRun.aab
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore signing.keystore -storepass "$KS_PASS" -keypass "$KEY_PASS" CrusherRun.aab "$KEY_ALIAS"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks signing.keystore --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out CrusherRun.apk aligned.apk
+          "$BT/apksigner" verify --print-certs CrusherRun.apk | grep -i sha-256
+          rm -f signing.keystore aligned.apk
+          echo "::notice::Signed CrusherRun.aab for Google Play (versionCode ${{ inputs.version_code }})"
+
+      - name: Save build log on failure (branch ci-logs)
+        if: failure()
+        run: |
+          cd "$(mktemp -d)" && git init -q && git checkout -q -b ci-logs
+          cp "$GITHUB_WORKSPACE/app/android/build.log" android-build.log 2>/dev/null || echo "no build.log" > android-build.log
+          git -c user.name=ci -c user.email=ci@local add . && git -c user.name=ci -c user.email=ci@local commit -qm "android build log $GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          if-no-files-found: ignore
+          path: |
+            app/android/CrusherRun-test.apk
+            app/android/CrusherRun.aab
+            app/android/CrusherRun.apk
+
+  # Starts the test APK on an emulator and saves screenshots + log to branch ci-logs (android-test/), so the build can be
+  # checked without a phone.
+  emulator-test:
+    needs: android
+    if: ${{ inputs.emulator_test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-app
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            mkdir -p out
+            adb install CrusherRun-test.apk
+            adb shell dumpsys package app.grane.crusherrun | grep -E "versionCode|versionName" > out/package.txt || true
+            adb shell cmd connectivity airplane-mode enable || true
+            adb logcat -c
+            adb shell am start -n app.grane.crusherrun/.MainActivity
+            sleep 8
+            adb exec-out screencap -p > out/shot-08s-intro.png
+            sleep 10
+            adb exec-out screencap -p > out/shot-18s-title.png
+            adb shell input tap 300 1810
+            sleep 4
+            adb exec-out screencap -p > out/shot-22s-tap.png
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" > out/focus.txt || true
+            adb logcat -d | grep -iE "Capacitor|chromium|Console|AndroidRuntime|FATAL" | tail -400 > out/logcat.txt || true
+      - name: Save results (branch ci-logs)
+        if: always()
+        run: |
+          D=$(mktemp -d); cp -r out "$D/android-test" 2>/dev/null || mkdir -p "$D/android-test"
+          cd "$D" && git init -q && git checkout -q -b ci-logs
+          git -c user.name=ci -c user.email=ci@local add . && git -c user.name=ci -c user.email=ci@local commit -qm "android emulator test $GITHUB_RUN_ID" || true
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs

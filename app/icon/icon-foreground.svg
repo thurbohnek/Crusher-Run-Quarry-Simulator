@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-260 -260 1544 1544">
+  <!-- Crusher Run app icon · © 2026 Studio.grane. A jaw crusher (two toothed plates) biting a rock, on hi-vis yellow. -->
+  <defs>
+    <pattern id="haz" width="96" height="96" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="96" height="96" fill="#ffd000"/><rect width="48" height="96" fill="#111"/>
+    </pattern>
+    <linearGradient id="rk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4c0b7"/><stop offset="1" stop-color="#6c6963"/></linearGradient>
+  </defs>
+  
+  <rect y="842" width="1024" height="182" fill="url(#haz)"/>
+  <rect y="828" width="1024" height="16" fill="#111"/>
+  <path d="M170 150 L330 150 L330,170 L370,207 L349,244 L389,281 L369,319 L409,356 L388,393 L428,430 L408,467 L447,504 L427,541 L467,579 L447,616 L486,653 L466,690 L420 700 Z" fill="#111" stroke="#111" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M854 150 L694 150 L694,170 L654,207 L675,244 L635,281 L655,319 L615,356 L636,393 L596,430 L616,467 L577,504 L597,541 L557,579 L577,616 L538,653 L558,690 L604 700 Z" fill="#111" stroke="#111" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M418 330 L478 262 L566 250 L628 300 L612 392 L560 440 L470 448 L410 398 Z" fill="url(#rk)" stroke="#111" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M520 254 L500 312 L534 350 L506 400 L520 446" fill="none" stroke="#111" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M534 350 L600 336" fill="none" stroke="#111" stroke-width="9" stroke-linecap="round"/>
+  <path d="M470 736 L514 716 L546 748 L512 782 L474 770 Z" fill="#8c8982" stroke="#111" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M566 766 L596 756 L608 788 L580 802 Z" fill="#8c8982" stroke="#111" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M418 772 L444 766 L452 794 L426 800 Z" fill="#8c8982" stroke="#111" stroke-width="9" stroke-linejoin="round"/>
+</svg>

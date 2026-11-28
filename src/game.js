@@ -173,6 +173,7 @@
       <div class="credit">studio.grane</div>
       <h1 class="title">Crusher<br>Run</h1>
       <div class="subtitle">Quarry Simulator</div>
+      <div class="haz" aria-hidden="true"></div>
       <p class="lead">Your own aggregate quarry. A used jaw crusher with a vibrating feeder, a tractor with a tipping trailer and a quarry in the mountains. Crush shot rock, keep the machine alive, deliver orders and grow the plant.</p>
       <div class="row">
         ${cont ? `<button class="btn pri" id="bCont">Continue · ${save.company}, day ${save.day}</button>` : ''}
@@ -257,8 +258,8 @@
       const mn = Math.min(0, ...h.map(d => d.net)), mxn = Math.max(1, ...h.map(d => d.net));
       chart = `<svg class="chart" viewBox="0 0 ${W2} ${H2 + 20}" role="img" aria-label="Output and result for recent days">
         ${h.map((d, i) => `<rect x="${i * bw + 4}" y="${H2 - d.t / mx * (H2 - 20)}" width="${bw - 8}" height="${d.t / mx * (H2 - 20)}" fill="#6b6457"/><text x="${i * bw + bw / 2}" y="${H2 + 16}" fill="#a59f92" font-size="13" text-anchor="middle">${d.day}</text>`).join('')}
-        <polyline fill="none" stroke="#f2a51e" stroke-width="3" points="${h.map((d, i) => `${i * bw + bw / 2},${H2 - (d.net - mn) / (mxn - mn) * (H2 - 30) - 10}`).join(' ')}"/>
-      </svg><div class="row muted" style="font-size:calc(var(--u)*18)"><span>Bars: tonnes delivered</span><span style="color:#f2a51e">Line: result per day</span></div>`;
+        <polyline fill="none" stroke="#ffd000" stroke-width="3" points="${h.map((d, i) => `${i * bw + bw / 2},${H2 - (d.net - mn) / (mxn - mn) * (H2 - 30) - 10}`).join(' ')}"/>
+      </svg><div class="row muted" style="font-size:calc(var(--u)*18)"><span>Bars: tonnes delivered</span><span style="color:#ffd000">Line: result per day</span></div>`;
     }
     const stock = Object.entries(save.stock).filter(([, t]) => t > 0.5);
     const g = Career.nextGoal(save), nd = Career.goalsDone(save);
@@ -338,7 +339,7 @@
     if ($('bOdDec')) $('bOdDec').onclick = () => { Career.declineOffer(save, id); Career.store(save); renderOffice(); };
     el.scrollIntoView && el.parentElement && (el.parentElement.scrollTop = 0);
   }
-  function wearBars(arr) { if (!arr) return '<p class="muted">Unknown until the first shift.</p>'; return `<div class="wear" aria-label="Wear per tooth, top on the left">${arr.map(w => `<i style="height:${clamp(1 - w, 0.02, 1) * 100}%;background:${w > 0.75 ? '#e1412a' : w > 0.45 ? '#f2a51e' : '#8fc46a'}"></i>`).join('')}</div>`; }
+  function wearBars(arr) { if (!arr) return '<p class="muted">Unknown until the first shift.</p>'; return `<div class="wear" aria-label="Wear per tooth, top on the left">${arr.map(w => `<i style="height:${clamp(1 - w, 0.02, 1) * 100}%;background:${w > 0.75 ? '#e1412a' : w > 0.45 ? '#ffd000' : '#8fc46a'}"></i>`).join('')}</div>`; }
   function tabWorkshop(el) {
     const T = TIERS[save.tier];
     const predTop = save.css * 1.45;
@@ -408,14 +409,14 @@
     g += `<text x="${px}" y="${base + 18}" text-anchor="middle" fill="#a59f92" font-size="13">1.8 m</text>`;
     DIMS.forEach((d, i) => {
       const w = d.L * S, h = d.H * S, on = i === cur, nxt = i === cur + 1;
-      const col = on ? '#3d6d9a' : nxt ? '#5b5f66' : '#3a3d42', st = on ? '#f2a51e' : nxt ? '#a59f92' : '#55585e';
+      const col = on ? '#3d6d9a' : nxt ? '#5b5f66' : '#3a3d42', st = on ? '#ffd000' : nxt ? '#a59f92' : '#55585e';
       const fr = d.fw * S / 2, fx = x + fr * 0.9, fy = base - h * 0.62;
       // frame with the feed opening cut in at the top, flywheel on the near side
       g += `<path d="M${x + w * 0.12} ${base} L${x + w * 0.12} ${base - h * 0.78} L${x + w * 0.42} ${base - h} L${x + w * 0.5} ${base - h * 0.86} L${x + w * 0.58} ${base - h} L${x + w} ${base - h} L${x + w} ${base} Z" fill="${col}" stroke="${st}" stroke-width="${on ? 3 : 1.5}"/>`;
       g += `<circle cx="${fx}" cy="${fy}" r="${fr}" fill="none" stroke="${st}" stroke-width="${on ? 3 : 2}"/><circle cx="${fx}" cy="${fy}" r="${Math.max(2, fr * 0.14)}" fill="${st}"/>`;
-      g += `<text x="${x + w / 2}" y="${base + 18}" text-anchor="middle" fill="${on ? '#f2a51e' : '#d8d2c4'}" font-size="13" font-weight="${on ? 700 : 400}">${TIERS[i].name.replace('PE-', '')}</text>`;
+      g += `<text x="${x + w / 2}" y="${base + 18}" text-anchor="middle" fill="${on ? '#ffd000' : '#d8d2c4'}" font-size="13" font-weight="${on ? 700 : 400}">${TIERS[i].name.replace('PE-', '')}</text>`;
       g += `<text x="${x + w / 2}" y="${base + 34}" text-anchor="middle" fill="#a59f92" font-size="12">${d.H.toFixed(1)} m · ${d.t} t</text>`;
-      if (on) g += `<text x="${x + w / 2}" y="${base - h - 8}" text-anchor="middle" fill="#f2a51e" font-size="12" font-weight="700">YOURS</text>`;
+      if (on) g += `<text x="${x + w / 2}" y="${base - h - 8}" text-anchor="middle" fill="#ffd000" font-size="12" font-weight="700">YOURS</text>`;
       x += w + gap * S;
     });
     g += `<line x1="4" y1="${base}" x2="636" y2="${base}" stroke="#6b6457" stroke-width="2"/>`;
@@ -468,7 +469,7 @@
         <line x1="250" y1="445" x2="170" y2="475" stroke="#ccc" stroke-width="10" stroke-linecap="round"/>
         <rect x="120" y="455" width="40" height="40" fill="#2c4e70"/>
         <line x1="230" y1="460" x2="80" y2="500" stroke="#b13b1c" stroke-width="4"/>
-        <path d="M172 110 L420 110" stroke="#f2a51e" stroke-dasharray="6 6"/>
+        <path d="M172 110 L420 110" stroke="#ffd000" stroke-dasharray="6 6"/>
         <path d="M305 438 L420 438" stroke="#8fc46a" stroke-width="3"/>
         <g fill="#f1ece2" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="17">
           <text x="18" y="190">Flywheel + eccentric shaft</text>

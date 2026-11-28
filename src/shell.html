@@ -11,14 +11,12 @@
 <meta name="author" content="Ørjan Grane, Studio.grane">
 <meta name="copyright" content="© 2026 Ørjan Grane (Studio.grane). All rights reserved.">
 <meta name="description" content="Crusher Run: Quarry Simulator — run a jaw crusher in your own quarry. A game by Studio.grane.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Saira+Stencil+One&family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<!--FONTS-->
 <style>
 /* Layout: one 9:16 board centred on screen. Canvas is the quarry; HTML on top is the operator's panel,
    the office between shifts and the handbook. Industrial palette: graphite, hi-vis amber, signal red. */
 :root{
-  --bg:#0f1012; --ink:#f1ece2; --muted:#a59f92; --dim:#6f6a62; --amber:#f2a51e; --amber-d:#9b6408; --red:#e1412a; --green:#8fc46a; --blue:#6fb3e0;
+  --bg:#0f1012; --ink:#f1ece2; --muted:#a59f92; --dim:#6f6a62; --amber:#ffd000; --amber-d:#8a6f00; --red:#e1412a; --green:#8fc46a; --blue:#6fb3e0;
   --panel:rgba(18,19,22,.92); --panel2:#1b1d21; --card:#22252a; --line:rgba(241,236,226,.13);
   --disp:"Saira Stencil One", Impact, "Arial Black", sans-serif; --ui:"Barlow Condensed", "Arial Narrow", Arial, sans-serif; --brand:"Unbounded", "Arial Black", sans-serif;
   color-scheme:dark;
@@ -35,7 +33,7 @@ button{font-family:inherit;color:inherit}
 
 /* ---------- HUD ---------- */
 .hud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:calc(var(--u)*16);
-  padding:calc(var(--u)*12) calc(var(--u)*18);background:linear-gradient(rgba(12,13,15,.92),rgba(12,13,15,.55));border-bottom:calc(var(--u)*2) solid rgba(242,165,30,.45);pointer-events:none}
+  padding:calc(var(--u)*12) calc(var(--u)*18);background:linear-gradient(rgba(12,13,15,.92),rgba(12,13,15,.55));border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.45);pointer-events:none}
 .hud .blk{display:flex;flex-direction:column;line-height:1.02;min-width:0}
 .lab{font-size:calc(var(--u)*16);color:var(--muted);text-transform:uppercase;letter-spacing:.13em}
 .val{font-size:calc(var(--u)*34);font-weight:700;font-variant-numeric:tabular-nums}
@@ -46,15 +44,15 @@ button{font-family:inherit;color:inherit}
 @keyframes blink{50%{filter:brightness(1.4)}}
 .prodline{font-size:calc(var(--u)*19);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pause.spd{font-size:calc(var(--u)*22)}
-.pause.spd.on{background:#f2a51e;color:#14161a;border-color:#f2a51e}
+.pause.spd.on{background:#ffd000;color:#14161a;border-color:#ffd000}
 .card.tap{cursor:pointer}
-.card .more{margin-top:calc(var(--u)*6);font-size:calc(var(--u)*17);color:#f2a51e;letter-spacing:.03em}
-.card.warnc{border-color:#f2a51e}
+.card .more{margin-top:calc(var(--u)*6);font-size:calc(var(--u)*17);color:#ffd000;letter-spacing:.03em}
+.card.warnc{border-color:#ffd000}
 #fLv{display:inline-block;width:calc(var(--u)*84);text-align:center}
 #fSpd{display:inline-block;width:calc(var(--u)*120);white-space:nowrap}
 .fslw{position:relative;width:calc(var(--u)*44);height:calc(var(--u)*300);flex-shrink:0}
 .gauge.fslbox{padding:calc(var(--u)*10) calc(var(--u)*4)}
-.fslw input.fsl{position:absolute;left:calc(var(--u)*-128);top:calc(var(--u)*128);width:calc(var(--u)*300);height:calc(var(--u)*44);transform:rotate(-90deg);accent-color:#f2a51e;margin:0;touch-action:none;cursor:pointer;pointer-events:none}
+.fslw input.fsl{position:absolute;left:calc(var(--u)*-128);top:calc(var(--u)*128);width:calc(var(--u)*300);height:calc(var(--u)*44);transform:rotate(-90deg);accent-color:#ffd000;margin:0;touch-action:none;cursor:pointer;pointer-events:none}
 .gauge.fslbox{touch-action:none;cursor:pointer}
 .fsl.hidden,.fc.hidden{display:none}
 .gchip{font-size:calc(var(--u)*15);letter-spacing:.06em;color:#8fc46a;font-weight:700}
@@ -110,7 +108,7 @@ button{font-family:inherit;color:inherit}
 .ov.clear{background:linear-gradient(rgba(10,10,12,.2),rgba(10,10,12,.85) 45%,rgba(10,10,12,.97))}
 .ov>*{flex-shrink:0}
 .pad{padding:calc(var(--u)*34) calc(var(--u)*34) calc(var(--u)*30);display:flex;flex-direction:column;gap:calc(var(--u)*18)}
-h1.title{font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*112);line-height:.86;margin:0;color:var(--amber);text-shadow:0 calc(var(--u)*6) 0 #3a2203;letter-spacing:.01em}
+h1.title{font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*112);line-height:.86;margin:0;color:var(--amber);text-shadow:0 calc(var(--u)*6) 0 #111;letter-spacing:.01em}
 h2{font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*54);line-height:.95;margin:0;color:var(--amber)}
 h3{margin:calc(var(--u)*10) 0 0;font-size:calc(var(--u)*21);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:700}
 p,li{font-size:calc(var(--u)*25);line-height:1.32;margin:0}
@@ -119,7 +117,7 @@ p.lead{font-size:calc(var(--u)*28);max-width:34ch}
 .row{display:flex;gap:calc(var(--u)*12);flex-wrap:wrap;align-items:center}
 .btn{appearance:none;border:calc(var(--u)*3) solid rgba(241,236,226,.22);background:#25282d;font-weight:700;font-size:calc(var(--u)*27);letter-spacing:.05em;text-transform:uppercase;
   padding:calc(var(--u)*16) calc(var(--u)*24);border-radius:calc(var(--u)*8);cursor:pointer;touch-action:manipulation;white-space:nowrap}
-.btn.pri{background:var(--amber);color:#1b1206;border-color:#ffd790}
+.btn.pri{background:var(--amber);color:#111;border-color:#fff07a}
 .btn.sm{font-size:calc(var(--u)*20);padding:calc(var(--u)*10) calc(var(--u)*14)}
 .btn[disabled]{opacity:.4;cursor:default}
 .btn:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*2)}
@@ -127,6 +125,8 @@ input[type=text]{font-family:var(--ui);font-size:calc(var(--u)*30);padding:calc(
 input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .copy{font-family:var(--ui);font-size:calc(var(--u)*20);color:var(--dim);letter-spacing:.04em;margin-top:calc(var(--u)*18);text-align:center}
 .subtitle{font-family:var(--ui);font-weight:700;font-size:calc(var(--u)*30);letter-spacing:.32em;text-transform:uppercase;color:var(--ink);margin-top:calc(var(--u)*-6)}
+/* Hi-vis hazard stripe under the title: the game's own mark (construction-site yellow and black, not furnace orange). */
+.haz{height:calc(var(--u)*18);width:calc(var(--u)*300);margin:calc(var(--u)*14) 0 calc(var(--u)*4);border-radius:calc(var(--u)*2);background:repeating-linear-gradient(-45deg,#ffd000 0 calc(var(--u)*14),#111 calc(var(--u)*14) calc(var(--u)*28))}
 .credit{font-family:var(--brand);font-size:calc(var(--u)*18);letter-spacing:.05em;color:var(--muted)}
 .card{background:var(--card);border:calc(var(--u)*2) solid var(--line);border-radius:calc(var(--u)*10);padding:calc(var(--u)*16) calc(var(--u)*18);display:flex;flex-direction:column;gap:calc(var(--u)*8)}
 .card .hd{display:flex;justify-content:space-between;gap:calc(var(--u)*12);align-items:flex-start}

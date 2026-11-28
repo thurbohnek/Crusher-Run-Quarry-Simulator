@@ -1,0 +1,15 @@
+{
+  "name": "crusher-run-android",
+  "private": true,
+  "description": "Crusher Run for Android: Capacitor app with the game built in (rock-crusher.html). Fully offline.",
+  "scripts": {
+    "prepare-android": "bash scripts/prepare.sh"
+  },
+  "dependencies": {
+    "@capacitor/android": "~8.5.3",
+    "@capacitor/core": "~8.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "~8.5.3"
+  }
+}

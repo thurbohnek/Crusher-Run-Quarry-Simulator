@@ -16,7 +16,17 @@ The source is in `src/`. To bundle it into a single HTML file:
 node build.js
 ```
 
-This writes `rock-crusher.html`. Copy it to `index.html` to update the playable version.
+This writes `rock-crusher.html` (fonts embedded, nothing loaded from other sites). Copy it to `index.html` to update the playable version.
+
+## Apps
+
+| | |
+|---|---|
+| App / bundle ID | `app.grane.crusherrun` (iPhone, iPad and Android) |
+| Android | `app/android` (Capacitor). Actions → **Android app** builds a test APK, and a signed AAB for Google Play when the `CR_KEY*` secrets exist |
+| Icon | `app/icon` (`icon.svg` source, 1024 App Store, 512 Google Play, Android mipmaps in `app/android/res`) |
+| Store texts | `app/store/` |
+| Privacy policy | `app/web/privacy.html` (to be published at studio.grane.app/crusher-run/privacy.html) |
 
 ## Source layout
 

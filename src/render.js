@@ -520,7 +520,7 @@ const Render = (() => {
       g.fillStyle = 'rgba(60,80,100,.75)';
       g.beginPath(); g.moveTo(x0 + P(1620), gy - P(1100)); g.lineTo(x0 + P(2060), gy - Hh + P(80)); g.lineTo(x0 + P(2000) + cab - P(480), gy - Hh + P(80)); g.lineTo(x0 + P(2000) + cab - P(440), gy - P(1100)); g.closePath(); g.fill();
       g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0 + P(100), gy - P(620), L - P(100), P(60));
-      g.fillStyle = '#f2a51e'; g.fillRect(x0 + P(2000), gy - Hh - P(90), P(500), P(90));   // beacon bar
+      g.fillStyle = '#ffd000'; g.fillRect(x0 + P(2000), gy - Hh - P(90), P(500), P(90));   // beacon bar
       for (const wx of [x0 + P(1100), x0 + L - P(1100)]) { g.fillStyle = dark; g.beginPath(); g.arc(wx, gy - wr, wr, 0, TAU); g.fill(); g.fillStyle = '#8e9296'; g.beginPath(); g.arc(wx, gy - wr, wr * 0.5, 0, TAU); g.fill(); }
     }
   }

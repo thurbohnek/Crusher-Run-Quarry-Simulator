@@ -1,0 +1,17 @@
+{
+  "appId": "app.grane.crusherrun",
+  "appName": "Crusher Run",
+  "webDir": "www",
+  "backgroundColor": "#0F1012",
+  "server": {
+    "hostname": "studio.grane.app",
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0F1012",
+    "appendUserAgent": "CrusherRunAndroidApp",
+    "webContentsDebuggingEnabled": false,
+    "allowMixedContent": false
+  },
+  "loggingBehavior": "production"
+}
