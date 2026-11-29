@@ -13,7 +13,7 @@ GAME=${GAME:-$(pwd)}; GAME=$(cd "$GAME" && pwd)
 VC=${VERSION_CODE:?set VERSION_CODE}; VN=${VERSION_NAME:-$(cfg version)}
 PKG=$(cfg android.package); NAME=$(cfg name); BG=$(launch_bg); OR=$(cfg android.orientation portrait)
 [ -n "$PKG" ] || { echo "studio.config.json: android.package missing" >&2; exit 1; }
-PAGE="$GAME/$(cfg game.out dist/index.html)"   # the page the kit build wrote (game.out in studio.config.json)
+PAGE="$GAME/$(cfg app.page "$(cfg game.out dist/index.html)")"   # the page the kit build wrote (game.out in studio.config.json)
 [ -f "$PAGE" ] || { echo "Missing $PAGE – run node studio-kit/build/studio-build.mjs first" >&2; exit 1; }
 echo "Android: $NAME $PKG $VN ($VC)"
 

@@ -30,7 +30,7 @@ export function checkRelease(cfg, html, root) {
 if (process.argv[1] && process.argv[1].endsWith('check-release.mjs')) {
   const root = process.cwd();
   const cfg = JSON.parse(fs.readFileSync(path.join(root, 'studio.config.json'), 'utf8'));
-  const out = path.join(root, (cfg.game && cfg.game.out) || 'dist/index.html');
+  const out = path.join(root, (cfg.app && cfg.app.page) || (cfg.game && cfg.game.out) || 'dist/index.html');
   const html = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
   const p = checkRelease(cfg, html, root);
   p.forEach(x => console.error('::error::' + x));

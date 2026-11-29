@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Crusher Run: Quarry Simulator © 2026 Studio.grane. All rights reserved. -->
 <!-- Crusher Run: Quarry Simulator © 2026 Studio.grane. All rights reserved. --><!--
   Crusher Run: Quarry Simulator
   Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
@@ -10,7 +11,7 @@
 <!--studio-kit:start--><meta name="studio-game" content="crusher-run">
 <meta name="studio-version" content="1.0">
 <meta name="studio-native" content="">
-<meta name="studio-kit" content="1.2.1"><!--studio-kit:end-->
+<meta name="studio-kit" content="1.2.3"><!--studio-kit:end-->
 </head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -212,7 +213,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <div class="ov hidden" id="ovMain"></div>
   <div class="coach hidden" id="coach"><div class="hole" id="coachHole"></div><div class="bub" id="coachBub"><p id="coachTxt"></p><div class="row" style="justify-content:flex-end"><button class="btn sm" id="coachSkip">Skip</button><button class="btn sm pri" id="coachNext">Next</button></div></div></div>
 </div>
-<!--studio-kit:start--><script data-studio-kit>window.STUDIO_CONFIG={"id":"crusher-run","name":"Crusher Run","fullName":"Crusher Run: Quarry Simulator","storagePrefix":"rc_","version":"1.0","background":"#0F1012","intro":true,"modules":["intro","stats"],"supabase":{"url":"https://aagsijugicoyvrjpbwfk.supabase.co","key":"sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"},"ios":{"bundleId":"app.grane.crusherrun"},"android":{"package":"app.grane.crusherrun","orientation":"portrait"}};
+<!--studio-kit:start--><script data-studio-kit>window.STUDIO_CONFIG={"id":"crusher-run","name":"Crusher Run","fullName":"Crusher Run: Quarry Simulator","storagePrefix":"rc_","version":"1.0","background":"#0F1012","intro":true,"modules":["intro","stats"],"supabase":{"url":"https://aagsijugicoyvrjpbwfk.supabase.co","key":"sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"},"ios":{"bundleId":"app.grane.crusherrun","deviceFamily":"1","phoneOrientations":["Portrait"]},"android":{"package":"app.grane.crusherrun","orientation":"portrait"}};
 /* ===== Studio.grane kit: core =====
    One global, `Studio`, shared by every Studio.grane game. The build (build/studio-build.mjs) puts
    window.STUDIO_CONFIG (from studio.config.json) in front of these files.
@@ -221,7 +222,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.2.1';
+  S.kitVersion='1.2.3';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */

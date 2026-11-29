@@ -12,7 +12,8 @@
     "stats"
   ],
   "game": {
-    "buildCmd": "",
+    "$comment": "buildCmd runs build.js (which also runs the kit build); the app builds need it because rock-crusher.html is not committed. index.html is a committed copy for GitHub Pages.",
+    "buildCmd": "node build.js",
     "html": "rock-crusher.html",
     "out": "rock-crusher.html"
   },
@@ -21,7 +22,11 @@
     "key": "sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"
   },
   "ios": {
-    "bundleId": "app.grane.crusherrun"
+    "bundleId": "app.grane.crusherrun",
+    "deviceFamily": "1",
+    "phoneOrientations": [
+      "Portrait"
+    ]
   },
   "android": {
     "package": "app.grane.crusherrun",

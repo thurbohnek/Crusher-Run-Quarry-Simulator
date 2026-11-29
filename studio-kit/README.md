@@ -51,6 +51,8 @@ Studio.app.gameReady();                               // når menyen er oppe (de
 
 **Bare deler av kitet:** `"modules": ["intro"]` i `studio.config.json` tar bare med `core` + de oppgitte delene (navnene er filnavnene uten nummer: `intro`, `stats`, `cloud`, `login-backup`, `flags`, `age`, `ads`, `iap`, `live-update`, `screen`, `app`, `cloud-ui`). Brukes av spill som går over til kitet gradvis. Uten `modules` er alt med.
 
+**Egen app-side (`app.page`, 1.2.3):** hvis appene skal bruke en annen side enn nettversjonen (f.eks. spillets eget app-bygg som bygger inn fontene), sett `"app": {"buildCmd": "node app/build.mjs", "page": "app/dist/index.html"}`. Kitets bygg kjører `app.buildCmd` etter at kitet er lagt inn, `--release`-sjekken sjekker app-siden, og iOS-/Android-skriptene pakker app-siden.
+
 **Bygge inn i samme fil:** `game.html` og `game.out` kan være samme fil (f.eks. `index.html` i et spill som er én fil og vises rett fra GitHub Pages). Kitets deler står mellom `<!--studio-kit:start-->` og `<!--studio-kit:end-->` og byttes ut ved neste bygg, så det blir aldri to kopier. Ikke rediger mellom merkene.
 
 Alt er av til det slås på: uten config, uten bryter eller uten plugin i appen gjør modulene ingenting.

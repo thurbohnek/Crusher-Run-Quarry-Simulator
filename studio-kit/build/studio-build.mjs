@@ -86,8 +86,20 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
 console.log(`studio build${demo ? ' (demo)' : ''}: ${cfg.id} ${version}${wanted ? ' [' + [...wanted].join(',') + ']' : ''} -> ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, kit runtime ${Math.round(runtime.length / 1024)} KB)`);
 
+// app.page: the page the native apps use when it differs from the website page (e.g. the game's own app build
+// that builds the fonts in). app.buildCmd makes it from the kit-built page.
+const app = cfg.app || {};
+let checkHtml = html;
+if (app.page && !demo) {
+  if (app.buildCmd && !flag('--no-game-build')) { console.log('> ' + app.buildCmd); execSync(app.buildCmd, { cwd: root, stdio: 'inherit' }); }
+  const ap = path.resolve(root, app.page);
+  if (!fs.existsSync(ap)) { console.error('::error::app.page ' + app.page + ' was not made (app.buildCmd)'); process.exit(1); }
+  checkHtml = fs.readFileSync(ap, 'utf8');
+  console.log('app page: ' + app.page);
+}
+
 if (flag('--release')) {
-  const problems = checkRelease(cfg, html, root);
+  const problems = checkRelease(cfg, checkHtml, root);
   if (problems.length) { problems.forEach(p => console.error('::error::' + p)); process.exit(1); }
   console.log('release check: OK');
 }

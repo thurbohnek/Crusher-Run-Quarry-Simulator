@@ -15,7 +15,7 @@ BUNDLE=$(cfg ios.bundleId); NAME=$(cfg name); SCHEME=$(cfg urlScheme); BG=$(laun
 FAMILY=$(cfg ios.deviceFamily '1,2'); PHONE_OR=$(cfg ios.phoneOrientations Portrait)
 VERSION=${VERSION:-$(cfg version)}; BUILD_NUMBER=${BUILD_NUMBER:-1}
 [ -n "$BUNDLE" ] || { echo "studio.config.json: ios.bundleId missing" >&2; exit 1; }
-PAGE="$GAME/$(cfg game.out dist/index.html)"   # the page the kit build wrote (game.out in studio.config.json)
+PAGE="$GAME/$(cfg app.page "$(cfg game.out dist/index.html)")"   # the page the kit build wrote (game.out in studio.config.json)
 [ -f "$PAGE" ] || { echo "Missing $PAGE – run node studio-kit/build/studio-build.mjs first" >&2; exit 1; }
 echo "iOS: $NAME $BUNDLE version $VERSION ($BUILD_NUMBER)"
 
