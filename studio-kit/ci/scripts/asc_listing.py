@@ -62,7 +62,7 @@ if rel:
         log('valid GAMES subcategories: ' + ','.join(x['id'] for x in subs['data']))
 d = req('GET', f'/v1/appInfos/{ai["id"]}/ageRatingDeclaration')['data']
 over = CFG.get('age', {}); skip = {'kidsAgeBand', 'koreaAgeRatingOverride', 'ageRatingOverrideV2', 'developerAgeRatingInfoUrl', 'ageRatingOverride'}
-at = {k: ('NONE' if v is None else v) for k, v in d['attributes'].items() if k not in skip}
+at = {k: ('NONE' if v is None else v) for k, v in d['attributes'].items() if k not in skip and not any(x in k.lower() for x in ('grac', 'korea', 'override', 'url', 'kidsageband'))}
 at.update(over)
 import re as _re
 for _ in range(40):
