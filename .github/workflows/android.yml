@@ -72,7 +72,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.CR_KEY_ALIAS }}
         run: |
           set -e
-          if [ -z "$KS_B64" ]; then echo "::notice::No signing secrets: only the test APK (CrusherRun-test.apk) was made. Add CR_KEYSTORE_B64/CR_KEYSTORE_PASSWORD/CR_KEY_PASSWORD/CR_KEY_ALIAS for a Google Play build."; exit 0; fi
+          if [ -z "$KS_B64" ]; then cp android/app/build/outputs/bundle/release/app-release.aab CrusherRun-unsigned.aab; echo "::notice::No signing secrets: test APK + UNSIGNED CrusherRun-unsigned.aab (sign by hand for the first Play upload). Add CR_KEYSTORE_B64/CR_KEYSTORE_PASSWORD/CR_KEY_PASSWORD/CR_KEY_ALIAS for a signed Google Play build."; exit 0; fi
           echo "$KS_B64" | base64 -d > signing.keystore
           cp android/app/build/outputs/bundle/release/app-release.aab CrusherRun.aab
           jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore signing.keystore -storepass "$KS_PASS" -keypass "$KEY_PASS" CrusherRun.aab "$KEY_ALIAS"
@@ -82,6 +82,15 @@ jobs:
           "$BT/apksigner" verify --print-certs CrusherRun.apk | grep -i sha-256
           rm -f signing.keystore aligned.apk
           echo "::notice::Signed CrusherRun.aab for Google Play (versionCode ${{ inputs.version_code }})"
+
+      - name: Publish build to branch ci-builds
+        working-directory: app/android
+        run: |
+          D=$(mktemp -d); cp CrusherRun*.aab CrusherRun*.apk "$D"/ 2>/dev/null || true
+          printf 'run %s\nversionCode %s\nversionName %s\ncommit %s\n' "$GITHUB_RUN_ID" "${{ inputs.version_code }}" "${{ inputs.version_name }}" "$GITHUB_SHA" > "$D/BUILD.txt"
+          cd "$D" && git init -q -b ci-builds && git add . \
+            && git -c user.name=ci -c user.email=ci@local commit -qm "android build $GITHUB_RUN_ID" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-builds
 
       - name: Save build log on failure (branch ci-logs)
         if: failure()
@@ -97,7 +106,7 @@ jobs:
           if-no-files-found: ignore
           path: |
             app/android/CrusherRun-test.apk
-            app/android/CrusherRun.aab
+            app/android/CrusherRun*.aab
             app/android/CrusherRun.apk
 
   # Starts the test APK on an emulator and saves screenshots + log to branch ci-logs (android-test/), so the build can be
