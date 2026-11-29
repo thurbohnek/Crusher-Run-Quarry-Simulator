@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate((tier) => { const s = Career.newGame('T'); s.tut = { coachOffice: 1, coachShift: 1 }; s.tier = tier; s.day = 3; s.css = [70, 110, 150, 200][tier]; s.autoFeed = true; if (tier >= 2) Object.assign(s.up, { sikt: true, kjegle: true, scalper: true, loader: 2, breaker: 2 }); Career.store(s); }, tier);
-  await p.reload(); await p.click('#intro', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
+  await p.reload(); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
   await p.waitForTimeout(3000);
   if (process.env.ALL) await p.evaluate(() => { const s = window.__rcSim(); s.pileT = 600; Render.showAll(s); });
   await p.evaluate(() => { window.__fr = 0; const f = Render.frame; Render.frame = function (...a) { window.__fr++; return f.apply(this, a); }; });

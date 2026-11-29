@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate((tier) => { const s = Career.newGame('Test AS'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = tier; s.css = [70, 110, 150, 200][tier]; s.seed = 5; Career.store(s); }, tier);
-  await p.reload(); await p.click('#intro'); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
+  await p.reload(); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
   await p.mouse.move(200, 360); for (let i = 0; i < zoomSteps; i++) { await p.mouse.wheel(0, 200); await p.waitForTimeout(60); }
   await p.waitForTimeout(400); await p.click('#tFeed'); await p.waitForTimeout(1500); await p.screenshot({ path: `shots/sc_${tier}_${zoomSteps}_a.png` });
   await p.waitForTimeout(3500); await p.screenshot({ path: `shots/sc_${tier}_${zoomSteps}_b.png` });

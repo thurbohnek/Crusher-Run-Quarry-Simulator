@@ -1,0 +1,118 @@
+# Studio kit: builds the iPhone/iPad app on a GitHub-hosted Mac and (upload=true) sends it to App Store Connect / TestFlight.
+# From Stable's ios.yml. Copied into the game repo by studio-kit/tools/install.mjs.
+#   Always: simulator build + screenshots (artifact "simulator").
+#   upload: archive, sign (automatic, App Store Connect API key) and upload. Build number = this workflow's run number.
+# Secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8. Repo variable XCODE_MAJOR=26 forces Xcode 26
+# (default: newest Xcode 27 – Apple requires the iOS 27 SDK from April 2027).
+# GitHub's Mac runners sometimes wait in a queue or are stopped after 45 min in the export step: press "Re-run" first.
+name: iOS app
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Upload to TestFlight / App Store Connect'
+        type: boolean
+        default: false
+      purchases:
+        description: 'Include purchases (RevenueCat plugin)'
+        type: boolean
+        default: false
+      ads:
+        description: 'Include AdMob ads (admob.iosAppId in studio.config.json)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_${{ vars.XCODE_MAJOR || '27' }}*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] || X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X" || true
+          xcodebuild -version
+      - name: Game (dist/index.html)
+        run: |
+          [ -f package.json ] && npm install --no-audit --no-fund || true
+          (cd studio-kit && npm install --no-audit --no-fund)
+          node studio-kit/build/studio-build.mjs ${{ inputs.upload && '--release' || '' }}
+          echo "BUNDLE_ID=$(node -p 'require("./studio.config.json").ios.bundleId')" >> "$GITHUB_ENV"
+      - name: Generate iOS project
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          WITH_PURCHASES: ${{ inputs.purchases && '1' || '' }}
+          WITH_ADS: ${{ inputs.ads && '1' || '' }}
+        run: bash studio-kit/apps/ios/scripts/prepare.sh
+      - name: Build for simulator and take screenshots
+        working-directory: .studio/ios
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -30
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          ph=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          best=[x for x in ph if 'Pro Max' in x['name']] or ph
+          print(best[-1]['udid'])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/App.app
+          mkdir -p shots
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          for s in 4 12 25; do sleep $((s - ${prev:-0})); prev=$s; xcrun simctl io "$UDID" screenshot "shots/after-${s}s.png"; done
+          SCHEME=$(node -p 'require("../../studio.config.json").urlScheme||""')
+          if [ -n "$SCHEME" ]; then xcrun simctl openurl "$UDID" "$SCHEME://test" || echo "::warning::openurl failed"; sleep 6; xcrun simctl io "$UDID" screenshot shots/deep-link.png || true; fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: simulator
+          path: .studio/ios/shots/
+          if-no-files-found: ignore
+      - name: Archive and upload
+        if: ${{ inputs.upload }}
+        working-directory: .studio/ios
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          miss=""; for v in TEAM_ID KEY_ID ISSUER_ID KEY_P8; do [ -n "${!v}" ] || miss="$miss $v"; done
+          [ -z "$miss" ] || { echo "::error::Missing secrets:$miss"; exit 1; }
+          fail(){ echo "::error::$1: $(grep -E 'error:|Error|failed|No profiles|No signing|not found|denied' "$2" | sort -u | head -8 | tr '\n' ' ' | cut -c1-900)"; exit 1; }
+          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"; printf '%s' "$KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          ARC="$RUNNER_TEMP/App.xcarchive"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$ARC" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGNING_ALLOWED=NO archive > "$RUNNER_TEMP/archive.log" 2>&1 || fail "Archive failed" "$RUNNER_TEMP/archive.log"
+          APPDIR="$ARC/Products/Applications/App.app"
+          # vendor frameworks (GoogleMobileAds) keep their own signature in an unsigned archive and Apple rejects it: strip them
+          for f in "$APPDIR"/Frameworks/*.framework "$APPDIR"/Frameworks/*.dylib; do [ -e "$f" ] && codesign --remove-signature "$f" 2>/dev/null || true; done
+          # the age-signals entitlement must be in the signature for the export step to keep it
+          if [ -f ios/App/App/App.entitlements ]; then
+            for f in "$APPDIR"/Frameworks/*.framework "$APPDIR"/Frameworks/*.dylib; do [ -e "$f" ] && codesign --force --sign - "$f"; done
+            codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APPDIR"
+          fi
+          cat > "$RUNNER_TEMP/export.plist" <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PL
+          xcodebuild -exportArchive -archivePath "$ARC" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}" > "$RUNNER_TEMP/export.log" 2>&1 || { rm -f "$KEY"; fail "Upload failed" "$RUNNER_TEMP/export.log"; }
+          rm -f "$KEY"
+          echo "::notice::$(xcodebuild -version | head -1) · uploaded build ${{ github.run_number }} of $BUNDLE_ID. TestFlight shows it after Apple has processed it (5-30 min)."

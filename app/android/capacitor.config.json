@@ -2,13 +2,13 @@
   "appId": "app.grane.crusherrun",
   "appName": "Crusher Run",
   "webDir": "www",
-  "backgroundColor": "#0F1012",
+  "backgroundColor": "#0E1330",
   "server": {
     "hostname": "studio.grane.app",
     "androidScheme": "https"
   },
   "android": {
-    "backgroundColor": "#0F1012",
+    "backgroundColor": "#0E1330",
     "appendUserAgent": "CrusherRunAndroidApp",
     "webContentsDebuggingEnabled": false,
     "allowMixedContent": false

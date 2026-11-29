@@ -1,0 +1,52 @@
+# Studio kit: App Store screenshots, app preview video and age rating (from Stable's asc-media.yml).
+# Media can only be changed together with an editable (new) version.
+# Sizes: iPhone APP_IPHONE_61 1179×2556, iPad APP_IPAD_PRO_3GEN_129 2048×2732, preview 886×1920 30 fps.
+# Note: leaderboards/contests give at least 9+ (step=setage, contests).
+name: App Store media
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'list, upload, order, age or setage'
+        default: list
+      version:
+        description: 'Version for upload'
+        default: ''
+      screens:
+        description: 'Screenshot glob (empty = .github/asc/media/screens/*.png)'
+        default: ''
+      preview:
+        description: '1 = also upload .github/asc/media/preview.mp4'
+        default: '1'
+      locales:
+        description: 'Locales (comma separated)'
+        default: 'en-US'
+      display:
+        description: 'Screenshot display type'
+        default: 'APP_IPHONE_61'
+      contests:
+        description: 'setage: NONE or INFREQUENT_OR_MILD (leaderboards)'
+        default: 'NONE'
+
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: App Store Connect
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          STEP: ${{ inputs.step }}
+          VERSION: ${{ inputs.version }}
+          DISPLAY: ${{ inputs.display }}
+          LOCALES: ${{ inputs.locales }}
+          SCREENS: ${{ inputs.screens }}
+          PREVIEW: ${{ inputs.preview }}
+          CONTESTS: ${{ inputs.contests }}
+        run: |
+          export BUNDLE_ID=$(node -p 'require("./studio.config.json").ios.bundleId')
+          pip install -q pyjwt cryptography requests
+          python3 studio-kit/ci/scripts/asc_media.py

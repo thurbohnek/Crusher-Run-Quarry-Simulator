@@ -1,0 +1,127 @@
+# Studio kit: builds the Android app (.aab for Google Play + .apk to try) and starts it on an emulator.
+# From Stable's android-app.yml. Secrets: ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD
+# (key alias in repo variable ANDROID_KEY_ALIAS, default my-key-alias; the same upload key as Stable works).
+# The emulator job may fail on adb while the build itself is fine: studio-play.yml upload always needs run_id.
+name: Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode (higher than the last upload)'
+        required: true
+        default: '1'
+      version_name:
+        description: 'versionName (empty = version in studio.config.json)'
+        required: false
+        default: ''
+      purchases:
+        description: 'Include purchases (RevenueCat plugin)'
+        type: boolean
+        default: false
+      ads:
+        description: 'Include AdMob ads (admob.androidAppId in studio.config.json)'
+        type: boolean
+        default: false
+      release_check:
+        description: 'Stop the build if the release check fails (admob.test on etc.)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - name: Game (dist/index.html)
+        run: |
+          [ -f package.json ] && npm install --no-audit --no-fund || true
+          (cd studio-kit && npm install --no-audit --no-fund)
+          node studio-kit/build/studio-build.mjs ${{ inputs.release_check && '--release' || '' }}
+      - name: Native project
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          WITH_PURCHASES: ${{ inputs.purchases && '1' || '' }}
+          WITH_ADS: ${{ inputs.ads && '1' || '' }}
+        run: bash studio-kit/apps/android/scripts/prepare.sh
+      - name: Build
+        working-directory: .studio/android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease | tail -30
+          echo "::notice::Native plugins: $(grep -oE "':[^']+'" capacitor.settings.gradle | tr -d "':" | tr '\n' ' ')"
+      - name: Sign
+        working-directory: .studio/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'my-key-alias' }}
+        run: |
+          set -e
+          test -n "$KS_B64" || { echo "::error::Secret ANDROID_KEYSTORE_B64 is missing"; exit 1; }
+          echo "$KS_B64" | base64 -d > signing.keystore
+          cp android/app/build/outputs/bundle/release/app-release.aab app.aab
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore signing.keystore -storepass "$KS_PASS" -keypass "$KEY_PASS" app.aab "$ALIAS"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks signing.keystore --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out app.apk aligned.apk
+          rm -f signing.keystore aligned.apk
+          echo "::notice::Built $(node -p 'require("../../studio.config.json").android.package') versionCode ${{ inputs.version_code }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          path: |
+            .studio/android/app.aab
+            .studio/android/app.apk
+
+  emulator-test:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-app
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          echo "PKG=$(node -p 'require("./studio.config.json").android.package')" >> "$GITHUB_ENV"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            mkdir -p out
+            adb install -r app.apk
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+            sleep 20; adb exec-out screencap -p > out/shot-20s.png
+            sleep 15; adb exec-out screencap -p > out/shot-35s.png
+            adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > out/shot-back.png
+            adb logcat -d | grep -iE "Capacitor|chromium|Console|FATAL|\[studio\]" | tail -300 > out/logcat.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator
+          path: out/
+          if-no-files-found: ignore

@@ -9,7 +9,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.goto('http://test.local/');
   await p.evaluate(([tier, patch]) => { const s = Career.newGame('Test AS'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = tier; s.css = [70, 110, 150, 200][tier]; s.seed = 5; s.autoFeed = true;
     for (const k in patch) { if (k === 'up') Object.assign(s.up, patch.up); else s[k] = patch[k]; } Career.store(s); }, [tier, patch]);
-  await p.reload(); await p.click('#intro', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
+  await p.reload(); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
   await p.waitForTimeout(1200); await p.click('#tFeed').catch(() => {});
   if (process.argv[6]) await p.evaluate(process.argv[6]);
   await p.waitForTimeout(secs * 1000 / 2);

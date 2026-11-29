@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate((tier) => { const s = Career.newGame('Test AS'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = tier; s.css = [70, 110, 150, 200][tier]; s.weather = 0; Career.store(s); }, tier);
-  await p.reload(); await p.click('#intro'); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
+  await p.reload(); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
   const V = async (t) => console.log(t, JSON.stringify(await p.evaluate(() => { const v = Render.viewInfo(); return { Z: v.Z && +v.Z.toFixed(3), ox: v.ox | 0, oy: v.oy | 0, btn: document.getElementById('bView').textContent }; })));
   await p.waitForTimeout(600); await V('start'); await p.screenshot({ path: 'shots/cam_start.png' });
   await p.mouse.move(200, 500);

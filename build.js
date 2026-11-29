@@ -16,3 +16,5 @@ let html = fs.readFileSync('src/shell.html', 'utf8').replace('<!--FONTS-->', () 
 html = html.trimEnd() + `\n<script>\n'use strict';\n/* Crusher Run: Quarry Simulator · Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved. */\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>\n`;
 fs.writeFileSync('rock-crusher.html', html);
 console.log('built', (html.length/1024).toFixed(0)+' KB');
+// The Studio.grane intro (same as Stable Stack) comes from the studio kit (studio-kit/, settings in studio.config.json).
+require('child_process').execFileSync(process.execPath, ['studio-kit/build/studio-build.mjs', '--no-game-build'], { stdio: 'inherit' });

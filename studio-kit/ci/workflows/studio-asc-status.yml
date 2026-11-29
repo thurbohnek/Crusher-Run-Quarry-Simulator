@@ -1,0 +1,57 @@
+# Studio kit: TestFlight builds, App Store review state, in-app purchases and test groups of the game from App Store Connect (read only, changes nothing).
+# The answer is written as notices on the run, because Actions logs are not readable from the chat.
+name: App Store status
+
+on:
+  workflow_dispatch:
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ask App Store Connect
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          export BUNDLE_ID=$(node -p 'require("./studio.config.json").ios.bundleId')
+          pip install -q pyjwt cryptography requests
+          python3 - <<'EOF'
+          import os,time,jwt,requests
+          tok=jwt.encode({'iss':os.environ['ISSUER_ID'],'iat':int(time.time()),'exp':int(time.time())+900,'aud':'appstoreconnect-v1'},
+                         os.environ['KEY_P8'],algorithm='ES256',headers={'kid':os.environ['KEY_ID'],'typ':'JWT'})
+          H={'Authorization':'Bearer '+tok};B='https://api.appstoreconnect.apple.com/v1'
+          def get(p,**q):
+            r=requests.get(B+p,headers=H,params=q,timeout=30)
+            if r.status_code!=200: print('::warning::'+p+' -> HTTP '+str(r.status_code)+' '+r.text[:300]); return {'data':[]}
+            return r.json()
+          apps=get('/apps',**{'filter[bundleId]':os.environ['BUNDLE_ID']})['data']
+          if not apps: print('::error::App '+os.environ['BUNDLE_ID']+' not found (create it in App Store Connect first)'); raise SystemExit(1)
+          app=apps[0]['id']
+          # (29.10) App Store review state of the versions (1.0 waiting since 16.10): read only
+          for v in get('/apps/'+app+'/appStoreVersions',**{'filter[platform]':'IOS','limit':'5'})['data']:
+            a=v['attributes'];print('::notice::App Store version %s: state=%s / %s, created %s'%(a.get('versionString'),a.get('appStoreState'),a.get('appVersionState'),(a.get('createdDate') or '')[:16]))
+          builds=get('/builds',**{'filter[app]':app,'sort':'-uploadedDate','limit':'5','include':'buildBetaDetail,preReleaseVersion'})
+          inc={(i['type'],i['id']):i for i in builds.get('included',[])}
+          for b in builds['data']:
+            a=b['attributes'];rel=b['relationships']
+            d=inc.get(('buildBetaDetails',(rel.get('buildBetaDetail',{}).get('data') or {}).get('id')),{}).get('attributes',{})
+            v=inc.get(('preReleaseVersions',(rel.get('preReleaseVersion',{}).get('data') or {}).get('id')),{}).get('attributes',{})
+            rv=get('/builds/'+b['id']+'/betaAppReviewSubmission')
+            rs=(rv.get('data') or {}).get('attributes',{}).get('betaReviewState') if isinstance(rv.get('data'),dict) else None
+            print('::notice::Build %s (version %s): processing=%s, expired=%s, internal=%s, external=%s, beta review=%s, uploaded %s'%(
+              a.get('version'),v.get('version'),a.get('processingState'),a.get('expired'),d.get('internalBuildState'),d.get('externalBuildState'),rs,(a.get('uploadedDate') or '')[:16]))
+          # (31.10) in-app purchases: state per product (MISSING_METADATA blocks attaching them to a version)
+          for i in get('/apps/'+app+'/inAppPurchasesV2',limit='50')['data']:
+            a=i['attributes'];iid=i['id']
+            loc=len(get('/inAppPurchases/'+iid+'/inAppPurchaseLocalizations')['data'])
+            shot=get('/inAppPurchases/'+iid+'/appStoreReviewScreenshot').get('data')
+            pr=get('/inAppPurchases/'+iid+'/iapPriceSchedule').get('data')
+            av=get('/inAppPurchases/'+iid+'/inAppPurchaseAvailability').get('data')
+            print('::notice::IAP %s (%s, %s): state=%s, localizations=%d, review screenshot=%s, price schedule=%s, availability=%s'%(a.get('productId'),a.get('name'),a.get('inAppPurchaseType'),a.get('state'),loc,'yes' if shot else 'NO','yes' if pr else 'NO','yes' if av else 'NO'))
+          for g in get('/betaGroups',**{'filter[app]':app})['data']:
+            ga=g['attributes'];n=get('/betaGroups/'+g['id']+'/betaTesters',limit='200')
+            print('::notice::Group "%s": internal=%s, public link=%s %s, testers=%d'%(ga.get('name'),ga.get('isInternalGroup'),ga.get('publicLinkEnabled'),ga.get('publicLink') or '',len(n['data'])))
+          EOF

@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate(() => { const s = Career.newGame('Test Ltd'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = 1; Career.genOffers(s); Career.store(s); });
-  await p.reload(); await p.click('#intro'); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/of_title.png' }); await p.click('#bCont');
+  await p.reload(); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/of_title.png' }); await p.click('#bCont');
   await p.screenshot({ path: 'shots/of_over.png' });
   await p.click('[data-t="ordre"]'); await p.screenshot({ path: 'shots/of_orders.png' });
   await p.click('[data-t="utstyr"]'); await p.screenshot({ path: 'shots/of_equip.png' });

@@ -1,0 +1,35 @@
+# Studio kit: new App Store version without App Store Connect (from Stable's asc-release.yml).
+# Config: .github/asc/<version>.json — build number, What's New for EVERY store language (Apple stops otherwise),
+# keywords, in-app event deep links. Bundle id from studio.config.json.
+#   step=prepare : create the version (released automatically when approved), texts, attach the build. Not sent.
+#   step=submit  : the same, then sends it (and listed events) to Apple's review.
+#   step=release : presses Release on an approved version.
+name: App Store release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 1.0 (needs .github/asc/<version>.json)'
+        required: true
+      step:
+        description: 'prepare, submit or release'
+        required: true
+        default: prepare
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: App Store Connect
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+          STEP: ${{ inputs.step }}
+        run: |
+          export BUNDLE_ID=$(node -p 'require("./studio.config.json").ios.bundleId')
+          pip install -q pyjwt cryptography requests
+          python3 studio-kit/ci/scripts/asc_release.py

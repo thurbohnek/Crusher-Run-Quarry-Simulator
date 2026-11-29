@@ -5,7 +5,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate(() => { const s = Career.newGame('T'); s.tut = { coachOffice: 1, coachShift: 1 }; s.up.vfd = true; s.feedMm = 100; Career.store(s); });
-  await p.reload(); await p.click('#intro', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400); await p.click('#bCont'); await p.click('#bShift'); await p.waitForTimeout(800);
+  await p.reload(); await p.waitForTimeout(400); await p.click('#bCont'); await p.click('#bShift'); await p.waitForTimeout(800);
   const r = await p.evaluate(() => { const b = document.getElementById('fSlW').getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
   const val = () => p.evaluate(() => document.getElementById('fSl').value);
   // tap near the top edge of the box, off the knob (at the side)

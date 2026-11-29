@@ -1,0 +1,66 @@
+{
+  "$comment": "Copy to studio.config.json in the root of the game repo. Everything here is public (it ends up in the game page); secrets go in GitHub secrets.",
+  "id": "molten",
+  "name": "Molten Mill",
+  "fullName": "Molten Mill Idle: Steel Tycoon",
+  "storagePrefix": "molten.",
+  "version": "1.0",
+  "background": "#0b0d12",
+  "intro": true,
+
+  "game": {
+    "$comment": "html = the game's own single-file build. buildCmd runs first (empty = none).",
+    "buildCmd": "sh build.sh",
+    "html": "game.html",
+    "out": "dist/index.html"
+  },
+
+  "ios": {
+    "bundleId": "app.grane.molten",
+    "appStoreId": "",
+    "deviceFamily": "1,2",
+    "phoneOrientations": ["Portrait"],
+    "trackingText": "Your data will be used to show you more relevant ads. The game stays free either way."
+  },
+  "android": {
+    "package": "app.grane.molten",
+    "orientation": "portrait"
+  },
+  "urlScheme": "moltenmill",
+
+  "site": {
+    "$comment": "live = where the apps fetch quiet updates of the game (Cloudflare Pages, studio.grane.app/<path>/).",
+    "live": "https://studio.grane.app/molten/",
+    "legal": "https://studio.grane.app/molten/"
+  },
+
+  "supabase": {
+    "url": "https://aagsijugicoyvrjpbwfk.supabase.co",
+    "key": "sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"
+  },
+
+  "revenuecat": { "ios": "", "android": "" },
+  "products": {
+    "$comment": "Store product ids. consumable = can be bought again.",
+    "consumable": [],
+    "oneTime": []
+  },
+
+  "admob": {
+    "test": true,
+    "iosAppId": "",
+    "androidAppId": "",
+    "rewardedIos": "",
+    "interstitialIos": "",
+    "rewardedAndroid": "",
+    "interstitialAndroid": ""
+  },
+
+  "screen": {
+    "$comment": "Phone-sized design units for Studio.screen.zoom(); tinyCover = 'Open your phone to play' on a Z Flip cover screen.",
+    "baseWidth": 430,
+    "baseHeight": 860,
+    "maxZoom": 2.6,
+    "tinyCover": true
+  }
+}

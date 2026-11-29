@@ -160,15 +160,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 .hb svg{width:100%;height:auto;background:#191b1e;border-radius:calc(var(--u)*10)}
 .hb dl{display:grid;grid-template-columns:calc(var(--u)*160) 1fr;gap:calc(var(--u)*8) calc(var(--u)*14);margin:0;font-size:calc(var(--u)*22)}
 .hb dt{color:var(--amber);font-weight:700}.hb dd{margin:0;color:#ddd5c6}
-#intro{position:absolute;inset:0;z-index:9;background:#0E1330;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*40)}
-#intro svg{width:calc(var(--u)*300);height:calc(var(--u)*300)}
-#intro .wm{font-family:var(--brand);font-weight:800;font-size:calc(var(--u)*62);color:#fff;letter-spacing:-.02em;opacity:0;transform:translateY(calc(var(--u)*16));transition:all .6s ease .9s}
-#intro.go .wm{opacity:1;transform:none}
-#intro polyline{stroke-dasharray:200;stroke-dashoffset:200;transition:stroke-dashoffset .7s cubic-bezier(.6,0,.2,1)}
-#intro.go polyline{stroke-dashoffset:0}
-#intro.go polyline:nth-child(2){transition-delay:.18s}#intro.go polyline:nth-child(3){transition-delay:.36s}
-#intro.out{opacity:0;transition:opacity .5s}
-@media (prefers-reduced-motion:reduce){.chip.bad{animation:none}#intro polyline,#intro .wm{transition:none}}
+@media (prefers-reduced-motion:reduce){.chip.bad{animation:none}}
 </style>
 
 <div id="wrap">
@@ -205,8 +197,4 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 
   <div class="ov hidden" id="ovMain"></div>
   <div class="coach hidden" id="coach"><div class="hole" id="coachHole"></div><div class="bub" id="coachBub"><p id="coachTxt"></p><div class="row" style="justify-content:flex-end"><button class="btn sm" id="coachSkip">Skip</button><button class="btn sm pri" id="coachNext">Next</button></div></div></div>
-  <div id="intro" class="hidden" aria-label="Studio.grane">
-    <svg viewBox="0 0 200 200" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="68,78 100,46 132,78" stroke="#C6FF3D" stroke-width="20"/><polyline points="50,122 100,80 150,122" stroke="#3DE0FF" stroke-width="20"/><polyline points="32,166 100,114 168,166" stroke="#FF4FB0" stroke-width="20"/></svg>
-    <div class="wm">studio<span style="color:#C6FF3D">.</span>grane</div>
-  </div>
 </div>

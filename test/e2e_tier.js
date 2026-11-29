@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate((tier) => { const s = Career.newGame('Test AS'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = tier; s.css = [70, 110, 150, 200][tier]; s.up.breaker = tier >= 2 ? 1 : 0; s.up.hydro = tier >= 1; s.up.magnet = true; s.up.sikt = tier >= 2; s.up.loader = Math.min(2, tier); s.money = 2e6; s.day = 60; Career.genOffers(s); Career.store(s); }, tier);
-  await p.reload(); await p.click('#intro'); await p.waitForTimeout(600); await p.click('#bCont'); await p.waitForTimeout(300);
+  await p.reload(); await p.waitForTimeout(600); await p.click('#bCont'); await p.waitForTimeout(300);
   await p.screenshot({ path: `shots/t${tier}_office.png` });
   await p.click('#bShift'); await p.click('#tAuto');
   for (let i = 0; i < 3; i++) { await p.waitForTimeout(5000); await p.screenshot({ path: `shots/t${tier}_shift${i}.png` }); }

@@ -10,7 +10,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
     const o = Sim.prototype.callLoader; Sim.prototype.callLoader = function (...a) { const r = o.apply(this, a); if (r && !this.demo) this.loader.soil = 0.36; return r; }; });
   await p.reload();
   await p.evaluate(() => { const o = Sim.prototype.callLoader; Sim.prototype.callLoader = function (...a) { const r = o.apply(this, a); if (r && !this.demo) this.loader.soil = 0.36; return r; }; });
-  await p.click('#intro'); await p.waitForTimeout(400); await p.click('#bCont'); await p.click('#bShift'); await p.waitForTimeout(800);
+  await p.waitForTimeout(400); await p.click('#bCont'); await p.click('#bShift'); await p.waitForTimeout(800);
   await p.evaluate(() => { window.__rcSim().forceSoil = 0.36; });
   await p.evaluate(() => { const sim = window.__rcSim(), F = Machine.G.FEED; const c = Render.camBase(sim); Render.panBy(sim, (c.cx - (F.x1 - 700)) * c.Z, (c.cy - (F.y1 - 150)) * c.Z); Render.zoomAt(sim, 360, 640, 0.75); });
   await p.click('#tFeed'); 

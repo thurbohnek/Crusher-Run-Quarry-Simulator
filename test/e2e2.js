@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
   await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
-  await p.goto('http://test.local/'); await p.click('#intro'); await p.waitForTimeout(700);
+  await p.goto('http://test.local/'); await p.waitForTimeout(700);
   await p.click('#bNew'); await p.click('#bGo'); await p.evaluate(() => { const s = Career.load(); s.tut = { coachOffice: 1, coachShift: 1 }; Career.store(s); }); await p.click('#coachSkip').catch(() => {});
   for (let day = 0; day < 3; day++) {
     await p.click('[data-t="verksted"]'); await p.click('#bGrease');
@@ -24,7 +24,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
     await p.screenshot({ path: `shots/r_day${day}.png` });
     await p.click('#bOff');
   }
-  await p.reload(); await p.click('#intro'); await p.waitForTimeout(700);
+  await p.reload(); await p.waitForTimeout(700);
   const cont = await p.$('#bCont'); console.log('continue button:', cont ? await cont.innerText() : 'MISSING');
   await p.screenshot({ path: 'shots/r_title.png' });
   console.log(errs.join('\n') || 'no errors'); await b.close();

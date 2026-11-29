@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate(() => { const s = Career.newGame('Test AS'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = 1; s.css = 110; s.up.loader = 1; Career.store(s); });
-  await p.reload(); await p.tap('#intro'); await p.waitForTimeout(500); await p.tap('#bCont'); await p.tap('#bShift');
+  await p.reload(); await p.waitForTimeout(500); await p.tap('#bCont'); await p.tap('#bShift');
   await p.evaluate(() => { const ac = Sound.ctx; const sp = ac.createScriptProcessor(4096, 2, 2); window._rec = []; sp.onaudioprocess = (e) => { window._rec.push(Array.from(e.inputBuffer.getChannelData(0))); }; Sound.out.connect(sp); sp.connect(ac.destination); });
   // tap analyser on the destination: reconnect master by monkeypatching is hard; sample via ScriptProcessor-free approach: use MediaStreamDestination? keep it simple
   await p.tap('#tFeed');

@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 2.6 });
   await p.route(/fonts/, r => r.abort());
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
-  await p.goto('http://test.local/'); await p.click('#intro'); await p.waitForTimeout(500); await p.click('#bNew'); await p.click('#bGo'); await p.click('#bShift'); await p.click('#tAuto');
+  await p.goto('http://test.local/'); await p.waitForTimeout(500); await p.click('#bNew'); await p.click('#bGo'); await p.click('#bShift'); await p.click('#tAuto');
   await p.waitForTimeout(3000);
   const c = await p.context().newCDPSession(p); await c.send('Profiler.enable'); await c.send('Profiler.start');
   await p.waitForTimeout(8000);

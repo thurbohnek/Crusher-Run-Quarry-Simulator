@@ -12,7 +12,7 @@
   const wrap = $('wrap'), cv = $('cv');
   const W = 720, H = 1280, STEP = 1 / 120;
   let save = Career.load();
-  let sim = null, weather = { kind: 'sol', wet: 0, wind: 0.3, temp: 12 }, mode = 'intro';
+  let sim = null, weather = { kind: 'sol', wet: 0, wind: 0.3, temp: 12 }, mode = 'title';
   let lastLoadT = 0, sndWarn = false, shiftT = 0, otAsked = false, otOn = false, paused = false, autoFeed = false, tool = null, shake = 0, panP = null, simTime = 0;
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
   let tab = 'oversikt';
@@ -155,14 +155,8 @@
     ]);
   }
 
-  // ---------- intro & title ----------
-  function intro() {
-    mode = 'intro'; show('intro', true);
-    const el = $('intro');
-    requestAnimationFrame(() => el.classList.add('go'));
-    const done = () => { if (mode !== 'intro') return; el.classList.add('out'); setTimeout(() => show('intro', false), 500); title(); };
-    el.onclick = done; setTimeout(done, 2600);
-  }
+  // ---------- title ----------
+  // (the Studio.grane intro comes from the studio kit, studio-kit/runtime/05-intro.js – the game has none of its own)
   function title() {
     mode = 'title'; Render.resetView();
     if (!sim || !sim.demo) sim = demoSim();
@@ -973,5 +967,5 @@
   window.__rcSim = () => sim;   // for automated tests
   requestAnimationFrame(frame);
   sim = demoSim();
-  intro();
+  title();
 })();

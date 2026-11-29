@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate((tier) => { const s = Career.newGame('Test AS'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = tier; s.css = [70, 110, 150, 200][tier]; s.weather = 0; Career.store(s); }, tier);
-  await p.reload(); await p.click('#intro'); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
+  await p.reload(); await p.waitForTimeout(500); await p.click('#bCont'); await p.click('#bShift');
   await p.click('#tFeed'); await p.waitForTimeout(900); await p.screenshot({ path: `shots/z${tier}_dump.png` });
   await p.waitForTimeout(2500);
   // sledge aim on the mouth

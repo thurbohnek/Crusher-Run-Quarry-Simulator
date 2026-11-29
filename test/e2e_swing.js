@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
   await p.route(/fonts/, r => r.abort());
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
-  await p.goto('http://test.local/'); await p.click('#intro'); await p.waitForTimeout(500); await p.click('#bNew'); await p.click('#bGo'); await p.click('#bShift');
+  await p.goto('http://test.local/'); await p.waitForTimeout(500); await p.click('#bNew'); await p.click('#bGo'); await p.click('#bShift');
   await p.mouse.move(150, 300); for (let i = 0; i < 5; i++) { await p.mouse.wheel(0, 200); await p.waitForTimeout(60); }
   await p.click('#tFeed');
   const shots = [];

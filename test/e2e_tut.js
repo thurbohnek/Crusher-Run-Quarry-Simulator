@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate(() => localStorage.clear());
-  await p.reload(); await p.click('#intro'); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/t_title.png' });
+  await p.reload(); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/t_title.png' });
   await p.click('#bNew'); await p.waitForTimeout(200); await p.click('#bGo'); await p.waitForTimeout(600); await p.screenshot({ path: 'shots/t_coach1.png' });
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_coach2.png' });
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_coach3.png' });

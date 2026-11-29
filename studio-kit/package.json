@@ -1,0 +1,15 @@
+{
+  "name": "studio-kit",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Studio.grane shared kit: runtime (account, cloud save, ads, purchases, age signals, live updates, screens), build, iPhone/Android apps, store workflows, Supabase schema.",
+  "scripts": {
+    "test": "node tests/run.mjs"
+  },
+  "license": "UNLICENSED",
+  "author": "Studio.grane <studio.grane@gmail.com>",
+  "devDependencies": {
+    "esbuild": "^0.23.0"
+  }
+}

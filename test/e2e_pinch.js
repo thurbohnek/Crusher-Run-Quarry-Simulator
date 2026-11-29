@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width"></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');
   await p.evaluate(() => { const s = Career.newGame('Test AS'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = 1; s.css = 110; s.weather = 0; Career.store(s); });
-  await p.reload(); await p.tap('#intro'); await p.waitForTimeout(500); await p.tap('#bCont'); await p.tap('#bShift');
+  await p.reload(); await p.waitForTimeout(500); await p.tap('#bCont'); await p.tap('#bShift');
   await p.waitForTimeout(800);
   const cdp = await p.context().newCDPSession(p);
   const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: i })) });

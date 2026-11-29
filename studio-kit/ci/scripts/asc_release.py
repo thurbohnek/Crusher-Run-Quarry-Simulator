@@ -1,0 +1,112 @@
+# App Store Connect: prepare / submit a version from .github/asc/<VERSION>.json (see .github/workflows/asc-release.yml)
+import os, time, json, jwt, requests
+V = os.environ['VERSION']; STEP = os.environ.get('STEP', 'prepare')
+CFG = json.load(open(os.path.join(os.environ.get('ASC_DIR', '.github/asc'), f'{V}.json')))
+tok = jwt.encode({'iss': os.environ['ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
+                 os.environ['KEY_P8'], algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
+H = {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}; B = 'https://api.appstoreconnect.apple.com'
+LOG = []; ERR = []
+def log(s): LOG.append(s); print(s)
+def req(m, p, body=None, ok=(200, 201, 204), **q):
+    r = None
+    for i in range(4):   # Apple's API sometimes times out: try again
+        try: r = requests.request(m, B + p, headers=H, params=q, json=body, timeout=120); break
+        except requests.exceptions.RequestException as e:
+            print('retry', m, p, e); time.sleep(10 * (i + 1))
+    if r is None: ERR.append(f'{m} {p} -> no answer'); return None
+    if r.status_code not in ok:
+        msg = f'{m} {p} -> {r.status_code} {r.text[:400]}'; ERR.append(msg); print('ERR', msg); return None
+    return r.json() if r.text else {}
+def finish():
+    out = LOG[:]
+    chunks = []; cur = ''
+    for s in out:
+        if len(cur) + len(s) > 900: chunks.append(cur); cur = ''
+        cur += ('' if not cur else ' | ') + s
+    if cur: chunks.append(cur)
+    for c in chunks[:7]: print('::notice::' + c)
+    for e in ERR[:3]: print('::error::' + e)
+    raise SystemExit(1 if ERR else 0)
+
+app = req('GET', '/v1/apps', **{'filter[bundleId]': os.environ['BUNDLE_ID']})['data'][0]['id']
+# 1. version
+vs = req('GET', f'/v1/apps/{app}/appStoreVersions', **{'filter[versionString]': V, 'filter[platform]': 'IOS'})['data']
+if vs: vid = vs[0]['id']; log(f'Version {V} exists ({vs[0]["attributes"]["appStoreState"]})')
+else:
+    r = req('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': V, 'releaseType': 'AFTER_APPROVAL'},
+                                                       'relationships': {'app': {'data': {'type': 'apps', 'id': app}}}}})
+    if not r: finish()
+    vid = r['data']['id']; log(f'Version {V} created (released automatically when approved)')
+# step=release: press "Release" for a version Apple has approved (Ørjan, Nov 2: Claude may release once approved)
+if STEP == 'release':
+    st = req('GET', f'/v1/appStoreVersions/{vid}')['data']['attributes']['appStoreState']
+    if st == 'PENDING_DEVELOPER_RELEASE':
+        if req('POST', '/v1/appStoreVersionReleaseRequests', {'data': {'type': 'appStoreVersionReleaseRequests',
+               'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}) is not None:
+            log(f'RELEASED: version {V} is going out on the App Store')
+    else: log(f'Not released: version {V} is {st} (needs PENDING_DEVELOPER_RELEASE)')
+    finish()
+# 2. What's New + keywords
+locs = req('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations', limit='50')['data']
+done = []
+for l in locs:
+    lc = l['attributes']['locale']; at = {}
+    wn = CFG['whatsNew'].get(lc) or CFG['whatsNew'].get(lc.split('-')[0]) or (CFG['whatsNew'].get('no') if lc.startswith(('no', 'nb')) else None)
+    if wn: at['whatsNew'] = wn
+    if lc in CFG.get('keywords', {}): at['keywords'] = CFG['keywords'][lc]
+    if not at: log(f'No text for {lc}!'); ERR.append(f'missing What\'s New for {lc}'); continue
+    if req('PATCH', f'/v1/appStoreVersionLocalizations/{l["id"]}', {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': at}}) is not None: done.append(lc)
+log(f"What's New set: {','.join(done)}" + (' + keywords' if CFG.get('keywords') else ''))
+# 3. build
+bid = None
+for i in range(20):
+    bs = req('GET', '/v1/builds', **{'filter[app]': app, 'filter[version]': CFG['build'], 'filter[preReleaseVersion.version]': V})['data']
+    if bs and bs[0]['attributes']['processingState'] == 'VALID': bid = bs[0]['id']; break
+    log(f'Build {CFG["build"]}: ' + (bs[0]['attributes']['processingState'] if bs else 'not found yet')) if i == 0 else None
+    time.sleep(45)
+cur = (req('GET', f'/v1/appStoreVersions/{vid}/build', ok=(200, 404)) or {}).get('data') or {}
+if bid and cur.get('id') == bid: log(f'Build {CFG["build"]} already attached')
+elif bid:
+    if req('PATCH', f'/v1/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': bid}}) is not None: log(f'Build {CFG["build"]} attached')
+else: ERR.append(f'build {CFG["build"]} not processed yet')
+# 4. App Review details: copy from the previous version when missing
+rd = req('GET', f'/v1/appStoreVersions/{vid}/appStoreReviewDetail', ok=(200, 404))
+if not rd or not rd.get('data'):
+    prev = [v for v in req('GET', f'/v1/apps/{app}/appStoreVersions', **{'filter[platform]': 'IOS', 'limit': '10'})['data'] if v['id'] != vid]
+    src = None
+    for v in prev:
+        x = req('GET', f'/v1/appStoreVersions/{v["id"]}/appStoreReviewDetail', ok=(200, 404))
+        if x and x.get('data'): src = x['data']['attributes']; break
+    if src:
+        at = {k: src.get(k) for k in ['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail', 'notes']}; at['demoAccountRequired'] = False
+        if req('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': at, 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}): log('Review details copied from the last version')
+else:
+    a = rd['data']['attributes']
+    if a.get('demoAccountRequired'):
+        req('PATCH', f'/v1/appStoreReviewDetails/{rd["data"]["id"]}', {'data': {'type': 'appStoreReviewDetails', 'id': rd['data']['id'], 'attributes': {'demoAccountRequired': False}}}); log('Sign-in required turned off')
+    log('Review details present')
+# 5. in-app events: deep links
+evs = req('GET', f'/v1/apps/{app}/appEvents', limit='50') or {'data': []}
+EV = []
+for e in evs['data']:
+    nm = e['attributes'].get('referenceName'); dl = CFG.get('events', {}).get(nm)
+    if dl is None: continue
+    if e['attributes'].get('deepLink') != dl:
+        req('PATCH', f'/v1/appEvents/{e["id"]}', {'data': {'type': 'appEvents', 'id': e['id'], 'attributes': {'deepLink': dl}}})
+    EV.append(e['id']); log(f'Event "{nm}": deep link {dl}, state {e["attributes"].get("eventState")}')
+# 6. submit
+if STEP == 'submit' and not ERR:
+    subs = req('GET', '/v1/reviewSubmissions', **{'filter[app]': app, 'filter[platform]': 'IOS', 'filter[state]': 'READY_FOR_REVIEW'})['data']
+    sid = subs[0]['id'] if subs else req('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'}, 'relationships': {'app': {'data': {'type': 'apps', 'id': app}}}}})['data']['id']
+    have = req('GET', f'/v1/reviewSubmissions/{sid}/items', limit='50', include='appStoreVersion,appEvent') or {'data': []}
+    hv = json.dumps(have)
+    if vid not in hv:
+        req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+    for eid in EV:
+        if eid not in hv:
+            req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'appEvent': {'data': {'type': 'appEvents', 'id': eid}}}}})
+    if not ERR:
+        r = req('PATCH', f'/v1/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
+        if r: log(f'SUBMITTED for review: version {V} + {len(EV)} event(s), state {r["data"]["attributes"].get("state")}')
+elif STEP == 'submit': log('Not submitted because of the errors below')
+finish()

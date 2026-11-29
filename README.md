@@ -18,6 +18,11 @@ node build.js
 
 This writes `rock-crusher.html` (fonts embedded, nothing loaded from other sites). Copy it to `index.html` to update the playable version.
 
+The Studio.grane logo intro (the same as in Stable Stack) is not part of the game: `node build.js` ends by running the shared
+studio kit (`studio-kit/`, a copy of `thurbohnek/studio-kit`; settings in `studio.config.json`, so far only
+`"modules": ["intro"]`), which puts the intro into `rock-crusher.html`. The Android launch screen is #0E1330, the intro's
+background. The intro does not show in automated browsers (Playwright); `?intro=1` forces it, `?nointro` skips it.
+
 ## Apps
 
 | | |
