@@ -61,8 +61,10 @@ const head = [
   `<meta name="studio-kit" content="${esc(JSON.parse(fs.readFileSync(path.join(kit, 'package.json'), 'utf8')).version)}">`,
 ].join('\n');
 const MS = '<!--studio-kit:start-->', ME = '<!--studio-kit:end-->';
-const script = MS + '<script>window.STUDIO_CONFIG=' + JSON.stringify(pub).replace(/</g, '\\u003c') + ';' + (demo ? 'window.STUDIO_DEMO=1;' : '') + '\n' + runtime.replace(/<\/script/gi, '<\\/script') + '\n</script>' + ME;
+const script = MS + '<script data-studio-kit>window.STUDIO_CONFIG=' + JSON.stringify(pub).replace(/</g, '\\u003c') + ';' + (demo ? 'window.STUDIO_DEMO=1;' : '') + '\n' + runtime.replace(/<\/script/gi, '<\\/script') + '\n</script>' + ME;
 
+// The kit's script tag is <script data-studio-kit> (not a bare <script>), so tools that look for the game's first
+// "<script>" (e.g. Molten Mill's Node test harness) still find the game's own code.
 // a page that was built with the kit before (the game's single file is also its own output, e.g. index.html ->
 // index.html): take the old kit parts out first, so building again replaces them instead of adding a second copy
 html = html.replace(/\n?<!--studio-kit:start-->[\s\S]*?<!--studio-kit:end-->\n?/g, '\n').replace(/\n?<!-- [^\n]* © \d{4} Studio\.grane\. All rights reserved\. -->(?=\n)/, '');

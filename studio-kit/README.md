@@ -56,7 +56,7 @@ Alt er av til det slås på: uten config, uten bryter eller uten plugin i appen 
 
 ## Slik brukes kitet i et nytt spill
 
-1. **Legg kitet inn** (Claude gjør dette): `node studio-kit/tools/install.mjs <spill-repo>` kopierer kitet til `<spill>/studio-kit/`, workflowene til `.github/workflows/studio-*.yml` og lager `studio.config.json`. Spill-repoet får sin egen kopi, så et offentlig spill-repo (som Molten Mill) trenger ikke tilgang til det private kit-repoet. Kjør igjen når kitet er oppdatert.
+1. **Legg kitet inn** (Claude gjør dette): `node studio-kit/tools/install.mjs <spill-repo>` (`--no-workflows` for et spill som foreløpig bygger appene med egne workflows og bare bruker deler av kitet) kopierer kitet til `<spill>/studio-kit/`, workflowene til `.github/workflows/studio-*.yml` og lager `studio.config.json`. Spill-repoet får sin egen kopi, så et offentlig spill-repo (som Molten Mill) trenger ikke tilgang til det private kit-repoet. Kjør igjen når kitet er oppdatert.
 2. **Fyll inn `studio.config.json`** (se `studio.config.example.json`): id, navn, prefiks, bundle-ID/pakke, URL-skjema, nettside, AdMob-ID-er, RevenueCat-nøkler, produkter. Alt i fila er offentlig.
 3. **Koble spillet til hooks** (over), bygg med `node studio-kit/build/studio-build.mjs`.
 4. **Ikon:** legg `app-assets/icon-1024.png` i spillet og kjør `python3 studio-kit/tools/app-icons.py`.
