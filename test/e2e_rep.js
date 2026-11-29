@@ -1,6 +1,6 @@
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 2 }); const errs = [];
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 2 }); await p.addInitScript(() => { try { localStorage.setItem('rc_kit.dev', '1'); } catch (e) {} }); const errs = [];
   await p.addInitScript(() => { window.RC_NOTOUR = 1; });
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
   await p.route(/fonts/, r => r.abort());
@@ -12,8 +12,8 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.click('#bOtNo').catch(() => {}); await p.waitForTimeout(600); await p.screenshot({ path: 'shots/r_rep.png', fullPage: true });
   await p.click('#bOff'); await p.waitForTimeout(300);
   await p.click('[data-t="bank"]'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('.ov').scrollTop = 500); await p.screenshot({ path: 'shots/r_bank.png' });
-  await p.click('[data-t="verksted"]'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('.ov').scrollTop = 600); await p.screenshot({ path: 'shots/r_ws.png' });
+  await p.click('[data-t="workshop"]'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('.ov').scrollTop = 600); await p.screenshot({ path: 'shots/r_ws.png' });
   await p.click('[data-t="set"]'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('.ov').scrollTop = 400); await p.screenshot({ path: 'shots/r_set.png' });
-  await p.click('[data-t="utstyr"]'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('.ov').scrollTop = 900); await p.screenshot({ path: 'shots/r_eq.png' });
+  await p.click('[data-t="equipment"]'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('.ov').scrollTop = 900); await p.screenshot({ path: 'shots/r_eq.png' });
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

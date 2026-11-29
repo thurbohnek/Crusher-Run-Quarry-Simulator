@@ -64,7 +64,7 @@ const Render = (() => {
     const u = clamp((hour - 7) / 8, 0, 1);
     const ang = lerp(-2.35, -0.8, u);                       // direction the light comes FROM (screen)
     const warm = 1 - Math.sin(u * Math.PI);
-    const over = weather && (weather.kind === 'overskyet' || weather.kind === 'regn' || weather.kind === 'snø' || weather.kind === 'tåke');
+    const over = weather && (weather.kind === 'overcast' || weather.kind === 'rain' || weather.kind === 'snow' || weather.kind === 'fog');
     const col = over ? [214, 218, 222] : mixc([255, 248, 236], [255, 206, 150], warm * 0.8);
     const dk = darkness(hour, view.month);
     return { lx: Math.cos(ang), ly: Math.sin(ang), col: dk > 0 ? mixc(col, [150, 170, 215], dk * 0.6) : col, contrast: (over ? 0.45 : 1) * (1 - dk * 0.5), shadow: (over ? 0.12 : 0.26) * (1 - dk * 0.7), sx: -Math.cos(ang) * 7, sy: 8, dark: dk };
@@ -85,7 +85,7 @@ const Render = (() => {
     return { n2, fbm, h, r };
   }
   function skyCols(weather, L) {
-    const over = L.contrast < 1, snow = weather.kind === 'snø';
+    const over = L.contrast < 1, snow = weather.kind === 'snow';
     if (snow) return { top: [138, 146, 154], mid: [186, 192, 198], hor: [214, 218, 220], over };
     if (over) return { top: [118, 128, 138], mid: [168, 175, 181], hor: [204, 206, 204], over };
     return { top: mixc([58, 110, 172], [80, 112, 160], 0.2), mid: mixc([140, 180, 214], L.col, 0.12), hor: mixc([222, 226, 222], L.col, 0.35), over };
@@ -122,7 +122,7 @@ const Render = (() => {
       for (let i = 0; i < 6; i++) cloud(R() * W, 90 + R() * 260, 140 + R() * 160, 50 + R() * 50, mixc([255, 255, 255], L.col, 0.25), mixc(S.mid, [110, 118, 132], 0.45), 0.7);
       g.globalAlpha = 0.25; for (let i = 0; i < 5; i++) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2 + R() * 4; g.beginPath(); const y = 40 + R() * 90, x = R() * W; g.moveTo(x - 120, y); g.quadraticCurveTo(x, y - 8, x + 140, y + 4); g.stroke(); } g.globalAlpha = 1;
     }
-    if (weather.kind === 'tåke') { g.fillStyle = 'rgba(214,218,220,.55)'; g.fillRect(0, 0, W, H); }
+    if (weather.kind === 'fog') { g.fillStyle = 'rgba(214,218,220,.55)'; g.fillRect(0, 0, W, H); }
     return c;
   }
   // mountains and forest beyond the quarry rim: fractal ridges with snow above a ragged snow line
@@ -167,7 +167,7 @@ const Render = (() => {
       g.fillStyle = rgb(mixc(tc, S.hor, 0.15)); g.beginPath(); g.moveTo(x - w, y); g.lineTo(x, y - h); g.lineTo(x + w, y); g.closePath(); g.fill();
     }
     g.fillStyle = rgb(mixc(winter ? [60, 70, 70] : [36, 50, 40], S.hor, 0.12)); g.fillRect(0, 428, RW, RH - 428);
-    if (weather.kind === 'tåke') { g.fillStyle = 'rgba(214,218,220,.7)'; g.fillRect(0, 0, RW, RH); }
+    if (weather.kind === 'fog') { g.fillStyle = 'rgba(214,218,220,.7)'; g.fillRect(0, 0, RW, RH); }
     else { const hz = g.createLinearGradient(0, 120, 0, RH); hz.addColorStop(0, rgb(S.hor, 0)); hz.addColorStop(1, rgb(S.hor, S.over ? 0.35 : 0.18)); g.fillStyle = hz; g.fillRect(0, 0, RW, RH); }
     return c;
   }
@@ -181,7 +181,7 @@ const Render = (() => {
     const dep = save ? Career.deposit(save) : { gneis: 1 };
     let rc = [0, 0, 0], tw = 0; for (const k in dep) { const m = MATS[k]; if (!m) continue; const w = dep[k], col = mixc(m.base, m.rind, 0.35); rc = rc.map((v, i) => v + col[i] * w); tw += w; }
     rc = rc.map(v => v / Math.max(1, tw));
-    const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snø' || weather.kind === 'frost');
+    const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const B = FACE.benches;
     const edge = (x, i) => (N.fbm(x * 0.02, i * 7.1, 3) - 0.5) * 1.6;   // ragged bench crests (m)
     for (let py = 0; py < FH; py++) {
@@ -249,7 +249,7 @@ const Render = (() => {
   // tile of the yard surface: compacted crusher dust and gravel, pebbles seen at a low angle (3 m square)
   function buildGravel(weather) {
     const n = 512, c = off(n, n), g = c.getContext('2d'), N = makeNoise(99);
-    const winter = weather && (weather.kind === 'snø'), wet = weather && weather.wet > 0.5;
+    const winter = weather && (weather.kind === 'snow'), wet = weather && weather.wet > 0.5;
     const base = winter ? [206, 210, 214] : wet ? [104, 98, 88] : [140, 132, 118];
     const id = g.createImageData(n, n), d = id.data;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 64, y / 64, 4), h = N.h(x * 3, y * 7), l = 0.86 + f * 0.26 + (h - 0.5) * 0.1, o = (y * n + x) * 4; d[o] = base[0] * l; d[o + 1] = base[1] * l; d[o + 2] = base[2] * l; d[o + 3] = 255; }
@@ -471,7 +471,7 @@ const Render = (() => {
       f.drawImage(layers.bgA, 0, 0, hw, hh);
       if (u > 0.01) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, hh); f.globalAlpha = 1; }
       f.setTransform(RS / 2, 0, 0, RS / 2, 0, 0);
-      const DB = window.RC_DBG || {};
+      const DB = DEV() ? window.RC_DBG || {} : {};
       if (!DB.far) drawFar(f, sim, weather, C, L);
       if (!DB.yard) drawYard(f, sim, weather, C);
       // light grade baked in (cheap at half size)
@@ -527,7 +527,7 @@ const Render = (() => {
   function drawScene(g, sim, weather, C, sx, sy) {
     const cam = C, mm = sim.mmpx, G = Machine.G, Z = cam.Z;
     const pat = (n) => g.createPattern(tex[n], 'repeat');
-    const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snø' || weather.kind === 'frost');
+    const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const gy = cam.oy + Z * 1130; void gy; void pat; void wet; void winter;
     // world space at the camera
     g.setTransform(RS * Z, 0, 0, RS * Z, cam.ox * RS + sx, cam.oy * RS + sy);
@@ -1231,7 +1231,7 @@ const Render = (() => {
     const lk = RS * cam.Z / layers.k;
     const LT = () => ctx.setTransform(lk, 0, 0, lk, cam.ox * RS + sx, cam.oy * RS + sy);             // cached world layers
     // surroundings at true scale (quarry floor, conveyor, catwalk, people's things) behind the machine
-    const DB = window.RC_DBG || {};
+    const DB = DEV() ? window.RC_DBG || {} : {};
     if (!DB.scene) drawSceneCached(sim, weather, cam, sx, sy, L);
     WT();
     drawTracks(sim);
@@ -1357,7 +1357,7 @@ const Render = (() => {
       const k = QK, c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d');
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
       const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; }
-      S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0 }; window.__sprN = (window.__sprN || 0) + 1;
+      S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0 }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
   }
@@ -1738,8 +1738,8 @@ const Render = (() => {
     return c;
   }
   function drawWeather(w, dt) {
-    if (w.kind === 'regn' || w.kind === 'snø') {
-      const snow = w.kind === 'snø';
+    if (w.kind === 'rain' || w.kind === 'snow') {
+      const snow = w.kind === 'snow';
       while (fxp.drops.length < (snow ? 90 : 140)) fxp.drops.push({ x: Math.random() * W, y: Math.random() * H, v: snow ? 60 + Math.random() * 60 : 900 + Math.random() * 500, s: Math.random() });
       ctx.strokeStyle = snow ? 'rgba(255,255,255,.85)' : 'rgba(210,220,230,.35)'; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2;
       for (const d of fxp.drops) {

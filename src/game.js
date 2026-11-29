@@ -13,10 +13,10 @@
   const W = 720, H = 1280, STEP = 1 / 120;
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
-  let sim = null, weather = { kind: 'sol', wet: 0, wind: 0.3, temp: 12 }, mode = 'title';
+  let sim = null, weather = { kind: 'sun', wet: 0, wind: 0.3, temp: 12 }, mode = 'title';
   let lastLoadT = 0, sndWarn = false, shiftT = 0, otAsked = false, otOn = false, paused = false, autoFeed = false, tool = null, shake = 0, panP = null, simTime = 0;
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
-  let tab = 'oversikt';
+  let tab = 'overview';
 
   Render.init(cv);
   function resize() {
@@ -137,7 +137,7 @@
     next();
   }
   function officeCoach() {
-    if (!save || save.tut.coachOffice || save.day > 2 || window.RC_NOTOUR) return;
+    if (!save || save.tut.coachOffice || save.day > 2 || (window.RC_NOTOUR && DEV())) return;
     save.tut.coachOffice = 1; Career.store(save); studioEv('tutorial', { step: 'office' });
     coach([
       { el: null, text: `Welcome to ${save.company}. This is your office: between shifts you plan, maintain and invest here.` },
@@ -146,7 +146,7 @@
     ]);
   }
   function shiftCoach() {
-    if (!save || save.tut.coachShift || window.RC_NOTOUR) return;
+    if (!save || save.tut.coachShift || (window.RC_NOTOUR && DEV())) return;
     save.tut.coachShift = 1; Career.store(save); studioEv('tutorial', { step: 'shift' });
     coach([
       { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.' },
@@ -204,7 +204,7 @@
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      save = Career.newGame(n); Career.genOffers(save); Career.store(save); studioEv('new-company', {}); tab = 'oversikt'; office();
+      save = Career.newGame(n); Career.genOffers(save); Career.store(save); studioEv('new-company', {}); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -222,8 +222,8 @@
   function renderOffice() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     const w = Career.weather(save, save.day);
-    const wIcon = { sol: 'Sunny', klart: 'Clear', overskyet: 'Overcast', regn: 'Rain', snø: 'Snow', frost: 'Frost', tåke: 'Fog' }[w.kind];
-    const tabs = [['oversikt', 'Overview'], ['ordre', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['verksted', 'Workshop'], ['utstyr', 'Equipment'], ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
+    const wIcon = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[w.kind];
+    const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop'], ['equipment', 'Equipment'], ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
     ov.innerHTML = `
       <div class="ofhead">
         <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)} · day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
@@ -240,7 +240,7 @@
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     $('bShift').onclick = startShift;
     const body = $('tabBody');
-    ({ oversikt: tabOverview, ordre: tabOrders, verksted: tabWorkshop, utstyr: tabUpgrades, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
+    ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -504,10 +504,7 @@
   // ---------- settings ----------
   function settingsHTML() {
     const snd = save ? save.sound : true, two = save && save.speed === 2;
-    return `<h3>Currency</h3>
-      <div class="row">${Object.entries(CURRENCIES).map(([k, c]) => `<button class="btn sm ${fmt.cur === k ? 'pri' : ''}" data-cur="${k}">${c.sym} ${c.name}</button>`).join('')}</div>
-      <p class="muted">Prices are converted at a fixed rate. Example: ${kr(100000)} · ${pt(150)}</p>
-      <h3>Sound</h3>
+    return `<h3>Sound</h3>
       <div class="row"><button class="btn sm ${snd ? 'pri' : ''}" id="sSnd">${snd ? 'Sound on' : 'Sound off'}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
@@ -519,10 +516,9 @@
       <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
       <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name, no account) help us balance the game. See the <a href="https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
       <h3>About</h3>
-      <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Ørjan Grane (Studio.grane). All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
+      <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
   function wireSettings(redraw) {
-    document.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => { fmt.setCur(b.dataset.cur); redraw(); });
     $('sSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
@@ -567,10 +563,10 @@
       save.carryT = 0;
     }
     if (sim.up.hydro) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
-    $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sol: 'sunny', klart: 'clear', overskyet: 'overcast', regn: 'rain', snø: 'snow', frost: 'frost', tåke: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
+    $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
     setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
     { const m = Career.month(save.day), dk = Render.darkness(7, m); if (dk > 0.3 && !save.up.lights) setTimeout(() => hint('dark', 'Dark mornings this time of year. The crusher\'s own work light is weak: floodlight masts (Equipment) light up the hopper and the belt.', 6000), 3000); }
-    if (weather.kind === 'regn') setTimeout(() => toast('Rain today: wet rock slides more easily, and the fines clump.', 3600), 2600);
+    if (weather.kind === 'rain') setTimeout(() => toast('Rain today: wet rock slides more easily, and the fines clump.', 3600), 2600);
   }
   // 15:00 — the shift is over, but you may stay on overtime (e.g. to get a stuck block out)
   const OT_MAX = 1.5;   // until 19:00
@@ -623,9 +619,9 @@
       <p class="lead">${esc(save.company)} started with a used PE-400×600, a tractor and ${kr(140000)}. ${save.stats.days} working days later it has delivered ${tt(save.stats.totalT)} tonnes of crushed rock, filled ${save.stats.ordersDone || 0} orders and swung the sledgehammer ${save.stats.blows.toLocaleString('en-GB')} times.</p>
       <p class="lead">Every milestone is done. The quarry keeps running for as long as you want.</p>
       <p class="muted">Crusher Run: Quarry Simulator · design, physics and sound by studio.grane · thank you for playing</p>
-      <p class="muted">© 2026 Ørjan Grane (Studio.grane). All rights reserved.</p>
+      <p class="muted">© 2026 Studio.grane. All rights reserved.</p>
       <div class="row" style="justify-content:center"><button class="btn pri" id="bCred">Keep going</button></div></div>`;
-    $('bCred').onclick = () => { tab = 'oversikt'; office(); };
+    $('bCred').onclick = () => { tab = 'overview'; office(); };
   }
   function showReport(rep, early) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -643,9 +639,9 @@
       <div class="ledger">${rep.lines.map(l => row(l[0], kr(l[1]), 'pos')).join('')}${rep.costs.map(c => row(c[0], kr(c[1]), 'neg')).join('')}
         <span class="tot">Result</span><span class="tot ${rep.netDay < 0 ? 'neg' : 'pos'}">${kr(rep.netDay)}</span><span>In the account</span><span>${kr(rep.money)}</span></div>
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
-      ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sol: 'sunny', klart: 'clear', overskyet: 'overcast', regn: 'rain', snø: 'snow', frost: 'frost', tåke: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
+      ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
       <div class="row"><button class="btn pri" id="bOff">To the office</button></div></div>`;
-    $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'oversikt'; office(); } };
+    $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'overview'; office(); } };
   }
   function gameOver() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -971,7 +967,7 @@
     const mats = () => [MATS.marmor, MATS.gneis, MATS.skifer][(sim.rng() * 3) | 0];
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
-  window.__rcSim = () => sim;   // for automated tests
+  window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)
   requestAnimationFrame(frame);
   sim = demoSim();
   // ---------- studio kit: anonymous play stats, Send feedback (studio-kit/runtime/25-stats.js) ----------

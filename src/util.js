@@ -133,16 +133,17 @@ const Poly = {
   }
 };
 
-// money is kept internally in one unit; the player picks the currency it is shown in (Settings)
+// money is kept internally in one unit (the balance numbers of the simulation) and always shown in dollars.
+// Earlier versions let the player pick a currency (key rc_cur); that choice is ignored and removed.
 const CURRENCIES = {
-  USD: { sym: '$', rate: 0.093, pre: true, name: 'US dollar' },
-  EUR: { sym: '€', rate: 0.086, pre: true, name: 'Euro' },
-  GBP: { sym: '£', rate: 0.074, pre: true, name: 'Pound sterling' },
-  NOK: { sym: 'kr', rate: 1, pre: false, name: 'Krone' }
+  USD: { sym: '$', rate: 0.093, pre: true, name: 'US dollar' }
 };
+try { localStorage.removeItem('rc_cur'); } catch (e) {}
+// developer tools (render switches, test hooks): only on file:/localhost/127.0.0.1 or with Studio.dev(true) on this device
+const DEV = (() => { let v = null, t = 0; return () => { const n = Date.now(); if (v === null || n - t > 1000) { t = n; try { v = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !!(window.Studio && Studio.isDev && Studio.isDev()); } catch (e) { v = false; } } return v; }; })();
 const fmt = {
-  cur: (() => { try { return localStorage.getItem('rc_cur') || 'USD'; } catch (e) { return 'USD'; } })(),
-  setCur(c) { if (CURRENCIES[c]) { this.cur = c; try { localStorage.setItem('rc_cur', c); } catch (e) {} } },
+  cur: 'USD',
+  setCur() {},
   t(v) { return v >= 100 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1); },
   // whole amounts: rounded to a sensible step in the chosen currency
   kr(v) {

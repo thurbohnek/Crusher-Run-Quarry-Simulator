@@ -30,6 +30,7 @@
    +"@font-face{font-family:'StudioIntroB';font-weight:700;font-display:block;src:url(data:font/woff;base64,"+FB+") format('woff')}"
    +"#studioIntro{position:fixed;inset:0;z-index:2147483600;background:radial-gradient(120% 80% at 50% 42%,#1a2152 0%,#0E1330 55%,#070a1c 100%);background-color:#0E1330;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:none;margin:0;padding:0;box-sizing:border-box;}"
    +"#studioIntro *,#studioIntro *::after{box-sizing:border-box;}"
+   +"#studioIntro:not(.go) *,#studioIntro:not(.go) *::after{animation-play-state:paused !important;}"
    +"#studioIntro.out{animation:siOut .5s cubic-bezier(.6,0,.9,.4) forwards;pointer-events:none;}"
    +"@keyframes siOut{to{opacity:0;transform:scale(1.08);filter:blur(6px)}}"
    +"#studioIntro .si-stage{position:relative;width:min(56vw,240px);aspect-ratio:1;}"
@@ -80,7 +81,11 @@
   let gone=false;
   I.end=()=>{if(gone)return;gone=true;sp.classList.add('out');finish();setTimeout(()=>{sp.remove();st.remove();},520);};
   let rm=false;try{rm=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
-  setTimeout(I.end,rm?1200:3100);
+  /* The animation and its 3.1 s start when the page has loaded (window load): on a slow phone the game's big script can
+     hold the page for many seconds, and the intro should not play (or time out) behind that. At most 15 s waiting. */
+  let started=false;const go=()=>{if(started||gone)return;started=true;sp.classList.add('go');setTimeout(I.end,rm?1200:3100);};
+  if(document.readyState==='complete')setTimeout(go,0);else addEventListener('load',()=>setTimeout(go,0),{once:true});
+  setTimeout(go,15000);
   /* the tap that skips must not reach the game */
   const eat=ev=>{ev.stopPropagation();if(ev.cancelable)ev.preventDefault();};
   sp.addEventListener('pointerdown',ev=>{eat(ev);I.end();});

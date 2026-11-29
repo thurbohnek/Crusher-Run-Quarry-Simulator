@@ -1,7 +1,7 @@
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => {
   const file = process.argv[2] || 'rock-crusher.html', dbg = process.argv[3] || '{}', tier = +(process.argv[4] || 0);
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 2 }); await p.addInitScript((d) => { window.RC_NOTOUR = 1; window.RC_DBG = JSON.parse(d); }, dbg);
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 2 }); await p.addInitScript(() => { try { localStorage.setItem('rc_kit.dev', '1'); } catch (e) {} }); await p.addInitScript((d) => { window.RC_NOTOUR = 1; window.RC_DBG = JSON.parse(d); }, dbg);
   await p.route(/fonts/, r => r.abort());
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync(file, 'utf8') + '</body></html>' }));
   await p.goto('http://test.local/');

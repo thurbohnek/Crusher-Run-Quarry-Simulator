@@ -13,8 +13,8 @@ const fs = require('fs');
   await p.waitForTimeout(2500); await p.screenshot({ path: 'shots/1title.png' });
   await p.click('#bNew'); await p.waitForTimeout(300); await p.screenshot({ path: 'shots/2new.png' });
   await p.click('#bGo'); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/3office.png' });
-  for (const t of ['ordre','verksted','utstyr','bank','hb']) { await p.click(`[data-t="${t}"]`); await p.waitForTimeout(150); await p.screenshot({ path: `shots/4tab_${t}.png`, fullPage: false }); }
-  await p.click('[data-t="ordre"]'); const acc = await p.$('[data-acc]'); if (acc) await acc.click();
+  for (const t of ['orders','workshop','equipment','bank','hb']) { await p.click(`[data-t="${t}"]`); await p.waitForTimeout(150); await p.screenshot({ path: `shots/4tab_${t}.png`, fullPage: false }); }
+  await p.click('[data-t="orders"]'); const acc = await p.$('[data-acc]'); if (acc) await acc.click();
   await p.click('#bShift'); await p.waitForTimeout(600);
   await p.click('#tAuto');
   for (let i = 0; i < 6; i++) { await p.waitForTimeout(4000); await p.screenshot({ path: `shots/5shift_${i}.png` }); }

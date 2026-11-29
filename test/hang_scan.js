@@ -4,7 +4,7 @@ const { Sim, MATS, Machine, DAY_LEN, Career } = L;
 const n = +(process.argv[2] || 6); let worstAll = 0, tot = 0, hangTot = 0;
 for (let seed = 1; seed <= n; seed++) {
   const s = Career.newGame('x'); s.seed = seed * 13; s.tier = 0; s.css = 100; s.plates0 = 0.3; s.day = 12 + seed;
-  const w = Career.weather(s, s.day); w.kind = 'regn'; w.wet = 1;
+  const w = Career.weather(s, s.day); w.kind = 'rain'; w.wet = 1;
   const sim = new Sim(s, { seed: seed * 7, weather: w });
   const pick = () => [MATS.skifer, MATS.marmor, MATS.marmor, MATS.gneis][(sim.rng() * 4) | 0];
   const G = Machine.G; let t = 0, idle = 0, worst = 0, hangT = 0, lastT = 0, nextHit = 1; const dt = 1 / 120;

@@ -7,7 +7,7 @@
 /* ============================================================
    career.js — the company: calendar, weather, products & market,
    orders, costs, maintenance, upgrades, bank. No DOM.
-   Prices (kr/t ex. VAT) follow a Norwegian quarry price list.
+   Prices (per tonne ex. VAT, in the game's internal money unit) follow a typical quarry price list.
    ============================================================ */
 const PRODUCTS = {
   spreng: { name: 'Shot rock', spec: 'unscreened', price: 79, demand: 160 },
@@ -121,10 +121,10 @@ const Career = (() => {
     const m = month(day), winter = m <= 2 || m >= 10;
     const u = r();
     let w;
-    if (winter) w = u < 0.3 ? 'snø' : u < 0.5 ? 'frost' : u < 0.7 ? 'overskyet' : 'klart';
-    else w = u < 0.28 ? 'regn' : u < 0.5 ? 'overskyet' : u < 0.62 ? 'tåke' : 'sol';
+    if (winter) w = u < 0.3 ? 'snow' : u < 0.5 ? 'frost' : u < 0.7 ? 'overcast' : 'clear';
+    else w = u < 0.28 ? 'rain' : u < 0.5 ? 'overcast' : u < 0.62 ? 'fog' : 'sun';
     const temp = Math.round((winter ? -6 : [0, 0, 0, 4, 9, 14, 16, 15, 10, 5, 0, 0][m]) + (r() - 0.5) * 8);
-    return { kind: w, temp, wet: w === 'regn' || w === 'snø' ? 1 : w === 'tåke' ? 0.4 : 0, wind: r() };
+    return { kind: w, temp, wet: w === 'rain' || w === 'snow' ? 1 : w === 'fog' ? 0.4 : 0, wind: r() };
   }
   // ---------- deposit: what rock the face gives as you work deeper ----------
   function deposit(s) {

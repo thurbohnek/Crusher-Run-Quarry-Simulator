@@ -445,11 +445,11 @@ const Sound = (() => {
     live.hiss.g.gain.setTargetAtTime(M.state === 'relief' || (M.state === 'clearing' && sim.up.hydro) ? 0.07 : 0, t, 0.05);
     // weather
     const wet = sim.weather.wet || 0;
-    live.rain.g.gain.setTargetAtTime(sim.weather.kind === 'regn' ? 0.09 : 0, t, 0.5);
+    live.rain.g.gain.setTargetAtTime(sim.weather.kind === 'rain' ? 0.09 : 0, t, 0.5);
     live.wind.g.gain.setTargetAtTime(0.06 + 0.12 * (sim.weather.wind || 0.3), t, 1);
     live.wind.f.frequency.setTargetAtTime(440 + 220 * Math.sin(t * 0.13) + 110 * Math.sin(t * 0.41), t, 0.5);
     void wet;
-    // ambience: gulls over the fjord, small birds in the morning
+    // ambience: gulls over the coast, small birds in the morning
     ambT -= dt;
     if (ambT <= 0) { ambT = 6 + rnd() * 14; if (rnd() < 0.55) play(pick(banks.gull), { gain: 0.05 + rnd() * 0.05, bus: 'amb', pan: rnd() * 2 - 1, rate: 0.9 + rnd() * 0.2 }); else if (view.hour < 11) play(pick(banks.chirp), { gain: 0.04, bus: 'amb', pan: rnd() * 2 - 1 }); }
     // events
