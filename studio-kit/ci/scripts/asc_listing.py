@@ -57,16 +57,28 @@ for k in ['primaryCategory', 'primarySubcategoryOne', 'primarySubcategoryTwo', '
 if rel:
     r = req('PATCH', f'/v1/appInfos/{ai["id"]}', {'data': {'type': 'appInfos', 'id': ai['id'], 'relationships': rel}})
     log('categories ' + ('set' if r is not None else 'FAILED'))
+    if r is None:
+        subs = req('GET', '/v1/appCategories/GAMES/subcategories', limit='50') or {'data': []}
+        log('valid GAMES subcategories: ' + ','.join(x['id'] for x in subs['data']))
 d = req('GET', f'/v1/appInfos/{ai["id"]}/ageRatingDeclaration')['data']
-over = CFG.get('age', {}); skip = {'kidsAgeBand', 'koreaAgeRatingOverride', 'ageRatingOverrideV2', 'developerAgeRatingInfoUrl'}
-for k, v in d['attributes'].items():
-    if k in skip: continue
-    if k in over: want = [over[k]]
-    elif v is None: want = ['NONE', False]
-    else: continue
-    for w in want:
-        if patch('ageRatingDeclarations', d['id'], {k: w}, quiet=True) is not None: break
-    else: ERR.append(f'age rating: could not set {k}')
+over = CFG.get('age', {}); skip = {'kidsAgeBand', 'koreaAgeRatingOverride', 'ageRatingOverrideV2', 'developerAgeRatingInfoUrl', 'ageRatingOverride'}
+at = {k: ('NONE' if v is None else v) for k, v in d['attributes'].items() if k not in skip}
+at.update(over)
+import re as _re
+for _ in range(40):
+    r = requests.patch(B + f'/v1/ageRatingDeclarations/{d["id"]}', headers=H, json={'data': {'type': 'ageRatingDeclarations', 'id': d['id'], 'attributes': at}}, timeout=120)
+    if r.status_code in (200, 201): log('age rating saved'); break
+    errs = r.json().get('errors', [])
+    changed = False
+    for e in errs:
+        det = e.get('detail', ''); m = _re.search(r"attribute '(\w+)'", det)
+        if not m: continue
+        k = m.group(1)
+        if 'Expected a BOOLEAN' in det: at[k] = False; changed = True
+        elif 'Expected a STRING' in det: at[k] = 'NONE'; changed = True
+        elif 'must provide a value' in det and k not in at: at[k] = 'NONE'; changed = True
+        elif 'must provide a value' in det: at[k] = 'NONE'; changed = True
+    if not changed: ERR.append('age rating: ' + r.text[:600]); break
 d = req('GET', f'/v1/appInfos/{ai["id"]}/ageRatingDeclaration')['data']['attributes']
 log('age rating: ' + ', '.join(f'{k}={v}' for k, v in d.items() if v not in (None, 'NONE', False)) or 'age rating: all none')
 # 4. content rights (fonts etc. are licensed for use; no third-party content that needs rights)
