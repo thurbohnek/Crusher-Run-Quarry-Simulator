@@ -63,6 +63,19 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk ../CrusherRun-test.apk
           ls -la ../CrusherRun-test.apk app/build/outputs/bundle/release app/build/outputs/apk/release
 
+      - name: Check signing secrets (no values printed)
+        working-directory: app/android
+        env:
+          KS_B64: ${{ secrets.CR_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.CR_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.CR_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CR_KEY_ALIAS }}
+        run: |
+          [ -z "$KS_B64" ] && exit 0
+          echo "$KS_B64" | base64 -d > /tmp/ks.p12 || echo "::warning::CR_KEYSTORE_B64 is not valid base64"
+          echo "::notice::keystore bytes=$(stat -c%s /tmp/ks.p12) sha256-prefix=$(sha256sum /tmp/ks.p12 | cut -c1-16) (expected 4280 / ee150985ddc6aee7)"
+          echo "::notice::password lengths: store=${#KS_PASS} key=${#KEY_PASS} (expected 32/32); alias length=${#KEY_ALIAS} (expected 6)"
+          rm -f /tmp/ks.p12
       - name: Sign release (if the signing secrets exist)
         working-directory: app/android
         env:
