@@ -31,7 +31,7 @@ GROW THE PLANT
 
 FAIR TO PLAY
 • No ads and no purchases in this version
-• Plays fully offline, no account, no data collected
+• Plays fully offline, no account needed
 • Your progress is saved on your device
 
 Made by Studio.grane, a small independent game studio.'''),
@@ -65,7 +65,7 @@ BYGG UT ANLEGGET
 
 RETTFERDIG
 • Ingen reklame og ingen kjøp i denne versjonen
-• Virker helt uten nett, ingen konto, ingen data samles inn
+• Virker helt uten nett, ingen konto
 • Fremgangen lagres på enheten din
 
 Spillet er på engelsk.
@@ -101,7 +101,7 @@ BAU DIE ANLAGE AUS
 
 FAIR
 • Keine Werbung und keine Käufe in dieser Version
-• Komplett offline spielbar, kein Konto, keine Datenerfassung
+• Komplett offline spielbar, kein Konto nötig
 • Dein Fortschritt wird auf deinem Gerät gespeichert
 
 Das Spiel ist auf Englisch.
@@ -137,7 +137,7 @@ AGRANDISSEZ L'INSTALLATION
 
 JUSTE
 • Pas de publicité et pas d'achats dans cette version
-• Fonctionne entièrement hors ligne, sans compte, sans collecte de données
+• Fonctionne entièrement hors ligne, sans compte
 • Votre progression est enregistrée sur votre appareil
 
 Le jeu est en anglais.
@@ -173,7 +173,7 @@ AMPLÍA LA PLANTA
 
 JUSTO
 • Sin anuncios y sin compras en esta versión
-• Funciona sin conexión, sin cuenta y sin recopilar datos
+• Funciona sin conexión y sin cuenta
 • Tu progreso se guarda en tu dispositivo
 
 El juego está en inglés.
@@ -209,7 +209,7 @@ HAZ CRECER LA PLANTA
 
 JUSTO
 • Sin anuncios y sin compras en esta versión
-• Funciona sin conexión, sin cuenta y sin recopilar datos
+• Funciona sin conexión y sin cuenta
 • Tu progreso se guarda en tu dispositivo
 
 El juego está en inglés.
@@ -245,7 +245,7 @@ AUMENTE A USINA
 
 JUSTO
 • Sem anúncios e sem compras nesta versão
-• Funciona totalmente offline, sem conta e sem coleta de dados
+• Funciona totalmente offline e sem conta
 • Seu progresso fica salvo no seu aparelho
 
 O jogo está em inglês.

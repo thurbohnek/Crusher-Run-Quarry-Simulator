@@ -12,7 +12,7 @@ Kategori: **Spill → Simulering** (Apple: Games / Simulation, sekundær Strateg
 **Promotekst (Apple):** Tip shot rock, break oversize blocks with the sledge and keep the motor out of the red. A hands-on quarry simulator. (116)  
 **Søkeord (Apple):** `rock,stone,crushing,mining,gravel,aggregate,excavator,truck,machine,construction,physics,industry` (97)
 
-**Lang beskrivelse** (1620 tegn):
+**Lang beskrivelse** (1608 tegn):
 
 ```
 Your own aggregate quarry. A used 1998 jaw crusher with half-worn plates, a tractor with a tipping trailer and a bench full of shot rock. Can you keep it running?
@@ -39,7 +39,7 @@ GROW THE PLANT
 
 FAIR TO PLAY
 • No ads and no purchases in this version
-• Plays fully offline, no account, no data collected
+• Plays fully offline, no account needed
 • Your progress is saved on your device
 
 Made by Studio.grane, a small independent game studio.
@@ -53,7 +53,7 @@ Made by Studio.grane, a small independent game studio.
 **Promotekst (Apple):** Tipp sprengstein, knus overstore blokker med slegga og hold motoren unna rødt. En steinbrudd-simulator der du gjør jobben selv. (127)  
 **Søkeord (Apple):** `stein,pukk,grus,knuser,steinbrudd,gravemaskin,lastebil,maskin,anlegg,fysikk,simulator,industri` (94)
 
-**Lang beskrivelse** (1627 tegn):
+**Lang beskrivelse** (1604 tegn):
 
 ```
 Ditt eget pukkverk. En brukt kjeftknuser fra 1998 med halvslitte plater, en traktor med tippvogn og en pall full av sprengstein. Klarer du å holde den i gang?
@@ -80,7 +80,7 @@ BYGG UT ANLEGGET
 
 RETTFERDIG
 • Ingen reklame og ingen kjøp i denne versjonen
-• Virker helt uten nett, ingen konto, ingen data samles inn
+• Virker helt uten nett, ingen konto
 • Fremgangen lagres på enheten din
 
 Spillet er på engelsk.
@@ -96,7 +96,7 @@ Laget av Studio.grane, et lite, uavhengig spillstudio.
 **Promotekst (Apple):** Kipp Sprenggestein, zerschlag Überkorn mit dem Vorschlaghammer und halte den Motor aus dem roten Bereich. (105)  
 **Søkeord (Apple):** `stein,schotter,kies,brecher,bergbau,bagger,lkw,maschine,baustelle,physik,simulator,industrie` (92)
 
-**Lang beskrivelse** (1837 tegn):
+**Lang beskrivelse** (1821 tegn):
 
 ```
 Dein eigener Schotter-Steinbruch. Ein gebrauchter Backenbrecher von 1998 mit halb abgenutzten Platten, ein Traktor mit Kippanhänger und eine Sohle voller Sprenggestein. Hältst du ihn am Laufen?
@@ -123,7 +123,7 @@ BAU DIE ANLAGE AUS
 
 FAIR
 • Keine Werbung und keine Käufe in dieser Version
-• Komplett offline spielbar, kein Konto, keine Datenerfassung
+• Komplett offline spielbar, kein Konto nötig
 • Dein Fortschritt wird auf deinem Gerät gespeichert
 
 Das Spiel ist auf Englisch.
@@ -139,7 +139,7 @@ Von Studio.grane, einem kleinen unabhängigen Spielestudio.
 **Promotekst (Apple):** Basculez la roche abattue, cassez les hors-gabarits à la masse et gardez le moteur hors du rouge. (97)  
 **Søkeord (Apple):** `pierre,roche,granulat,gravier,concassage,mine,pelleteuse,camion,machine,chantier,physique,simulateur` (100)
 
-**Lang beskrivelse** (1975 tegn):
+**Lang beskrivelse** (1949 tegn):
 
 ```
 Votre propre carrière de granulats. Un concasseur à mâchoires d'occasion de 1998 aux plaques à moitié usées, un tracteur avec une benne basculante et un gradin plein de roche abattue. Saurez-vous le faire tourner ?
@@ -166,7 +166,7 @@ AGRANDISSEZ L'INSTALLATION
 
 JUSTE
 • Pas de publicité et pas d'achats dans cette version
-• Fonctionne entièrement hors ligne, sans compte, sans collecte de données
+• Fonctionne entièrement hors ligne, sans compte
 • Votre progression est enregistrée sur votre appareil
 
 Le jeu est en anglais.
@@ -182,7 +182,7 @@ Créé par Studio.grane, un petit studio de jeux indépendant.
 **Promotekst (Apple):** Vuelca roca volada, rompe los bloques grandes con el mazo y mantén el motor fuera del rojo. (91)  
 **Søkeord (Apple):** `piedra,roca,grava,árido,trituradora,minería,excavadora,camión,máquina,obra,física,simulador` (91)
 
-**Lang beskrivelse** (1798 tegn):
+**Lang beskrivelse** (1777 tegn):
 
 ```
 Tu propia cantera de áridos. Una trituradora de mandíbulas usada de 1998 con las placas a medio gastar, un tractor con remolque basculante y un banco lleno de roca volada. ¿Podrás mantenerla en marcha?
@@ -209,7 +209,7 @@ AMPLÍA LA PLANTA
 
 JUSTO
 • Sin anuncios y sin compras en esta versión
-• Funciona sin conexión, sin cuenta y sin recopilar datos
+• Funciona sin conexión y sin cuenta
 • Tu progreso se guarda en tu dispositivo
 
 El juego está en inglés.
@@ -225,7 +225,7 @@ Hecho por Studio.grane, un pequeño estudio de juegos independiente.
 **Promotekst (Apple):** Descarga roca de voladura, rompe los bloques grandes con el marro y mantén el motor fuera del rojo. (99)  
 **Søkeord (Apple):** `piedra,roca,grava,agregado,trituradora,minería,excavadora,camión,máquina,obra,física,simulador` (94)
 
-**Lang beskrivelse** (1814 tegn):
+**Lang beskrivelse** (1793 tegn):
 
 ```
 Tu propia cantera de agregados. Una trituradora de quijadas usada de 1998 con las placas a medio gastar, un tractor con remolque de volteo y un banco lleno de roca de voladura. ¿Podrás mantenerla funcionando?
@@ -252,7 +252,7 @@ HAZ CRECER LA PLANTA
 
 JUSTO
 • Sin anuncios y sin compras en esta versión
-• Funciona sin conexión, sin cuenta y sin recopilar datos
+• Funciona sin conexión y sin cuenta
 • Tu progreso se guarda en tu dispositivo
 
 El juego está en inglés.
@@ -268,7 +268,7 @@ Hecho por Studio.grane, un pequeño estudio de juegos independiente.
 **Promotekst (Apple):** Despeje rocha detonada, quebre os matacões na marreta e mantenha o motor fora do vermelho. (90)  
 **Søkeord (Apple):** `pedra,rocha,brita,cascalho,britador,mineração,escavadeira,caminhão,máquina,obra,física,simulador` (96)
 
-**Lang beskrivelse** (1742 tegn):
+**Lang beskrivelse** (1721 tegn):
 
 ```
 Sua própria pedreira de brita. Um britador de mandíbulas usado de 1998 com as placas meio gastas, um trator com carreta basculante e uma bancada cheia de rocha detonada. Você consegue mantê-lo rodando?
@@ -295,7 +295,7 @@ AUMENTE A USINA
 
 JUSTO
 • Sem anúncios e sem compras nesta versão
-• Funciona totalmente offline, sem conta e sem coleta de dados
+• Funciona totalmente offline e sem conta
 • Seu progresso fica salvo no seu aparelho
 
 O jogo está em inglês.
