@@ -4,6 +4,7 @@
 #   step=prepare : create the version (released automatically when approved), texts, attach the build. Not sent.
 #   step=submit  : the same, then sends it (and listed events) to Apple's review.
 #   step=release : presses Release on an approved version.
+#   step=listing : store listing from .github/asc/listing.json (texts, subtitle, categories, age rating, review contact, build). Not sent.
 name: App Store release
 
 on:
@@ -13,7 +14,7 @@ on:
         description: 'Version, e.g. 1.0 (needs .github/asc/<version>.json)'
         required: true
       step:
-        description: 'prepare, submit or release'
+        description: 'prepare, submit, release or listing'
         required: true
         default: prepare
 
@@ -32,4 +33,4 @@ jobs:
         run: |
           export BUNDLE_ID=$(node -p 'require("./studio.config.json").ios.bundleId')
           pip install -q pyjwt cryptography requests
-          python3 studio-kit/ci/scripts/asc_release.py
+          if [ "$STEP" = listing ]; then python3 studio-kit/ci/scripts/asc_listing.py; else python3 studio-kit/ci/scripts/asc_release.py; fi

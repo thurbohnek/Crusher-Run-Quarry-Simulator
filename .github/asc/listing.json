@@ -1,0 +1,19 @@
+{
+  "version": "1.0",
+  "locales": {
+    "en-US": {
+      "description": "Your own aggregate quarry. A used 1998 jaw crusher with half-worn plates, a tractor with a tipping trailer and a bench full of shot rock. Can you keep it running?\n\nCrusher Run is a hands-on quarry simulator seen from the side. Every rock is its own physics body: it tumbles off the feeder, wedges in the jaw, cracks along its grain and breaks into real pieces. Nothing is faked and nothing plays itself.\n\nYOU RUN THE MACHINE\n• Tip loads onto the vibrating feeder and set the feed rate yourself\n• Watch the motor amps: push too hard and the jaw stalls\n• Break oversize blocks with the sledge, pry bridged rocks loose and lift stuck slabs out with the chain\n• Tramp steel in the feed? Stop the crusher before it breaks the toggle plate\n• Set the closed side setting (CSS) to hit the size your customers ordered\n\nKEEP IT ALIVE\n• Jaw plates wear tooth by tooth: turn them, swap them, buy manganese\n• V-belts, bearings and toggle plates need service between shifts\n• Granite, gneiss, gabbro, marble and mica schist all crush differently\n\nGROW THE PLANT\n• Deliver orders for crusher run, sub-base, base course and screened aggregates\n• Borrow from the bank, buy a bigger jaw: four crushers from PE-400×600 to PE-1200×1500\n• Add a hydraulic breaker, tracked chassis, screens, a cone crusher, an impact crusher, a VSI sand crusher and a second crushing line\n• 22 goals guide you from the first load to a full crushing plant\n\nFAIR TO PLAY\n• No ads and no purchases in this version\n• Plays fully offline, no account needed\n• Your progress is saved on your device\n\nMade by Studio.grane, a small independent game studio.",
+      "keywords": "rock,stone,crushing,mining,gravel,aggregate,excavator,truck,machine,construction,physics,industry",
+      "promotionalText": "Tip shot rock, break oversize blocks with the sledge and keep the motor out of the red. A hands-on quarry simulator.",
+      "subtitle": "Run a real jaw crusher",
+      "supportUrl": "https://studio.grane.app/contact.html",
+      "marketingUrl": "https://studio.grane.app/",
+      "privacyPolicyUrl": "https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html"
+    }
+  },
+  "primaryCategory": "GAMES",
+  "primarySubcategoryOne": "GAMES_SIMULATION",
+  "primarySubcategoryTwo": "GAMES_STRATEGY",
+  "copyright": "2026 Studio.grane",
+  "age": {}
+}
