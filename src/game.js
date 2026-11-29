@@ -12,6 +12,7 @@
   const wrap = $('wrap'), cv = $('cv');
   const W = 720, H = 1280, STEP = 1 / 120;
   let save = Career.load();
+  const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
   let sim = null, weather = { kind: 'sol', wet: 0, wind: 0.3, temp: 12 }, mode = 'title';
   let lastLoadT = 0, sndWarn = false, shiftT = 0, otAsked = false, otOn = false, paused = false, autoFeed = false, tool = null, shake = 0, panP = null, simTime = 0;
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
@@ -137,7 +138,7 @@
   }
   function officeCoach() {
     if (!save || save.tut.coachOffice || save.day > 2 || window.RC_NOTOUR) return;
-    save.tut.coachOffice = 1; Career.store(save);
+    save.tut.coachOffice = 1; Career.store(save); studioEv('tutorial', { step: 'office' });
     coach([
       { el: null, text: `Welcome to ${save.company}. This is your office: between shifts you plan, maintain and invest here.` },
       { el: 'tabsBar', text: 'Overview shows how it is going. Orders is where customers ask for material. Workshop is daily maintenance and the jaw setting. Equipment is where you invest.' },
@@ -146,7 +147,7 @@
   }
   function shiftCoach() {
     if (!save || save.tut.coachShift || window.RC_NOTOUR) return;
-    save.tut.coachShift = 1; Career.store(save);
+    save.tut.coachShift = 1; Career.store(save); studioEv('tutorial', { step: 'shift' });
     coach([
       { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.' },
       { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.' },
@@ -203,7 +204,7 @@
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      save = Career.newGame(n); Career.genOffers(save); Career.store(save); tab = 'oversikt'; office();
+      save = Career.newGame(n); Career.genOffers(save); Career.store(save); studioEv('new-company', {}); tab = 'oversikt'; office();
     };
     $('bBack').onclick = title;
   }
@@ -433,8 +434,8 @@
     }
     html += `<p class="muted">Short of money? Borrow from the bank with the machines as security.</p>`;
     el.innerHTML = html;
-    if ($('bTier')) $('bTier').onclick = () => { if (Career.buyTier(save) === 'ok') { Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { Sound.ui('cash'); toast('Delivered and installed.', 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); });
+    if ($('bTier')) $('bTier').onclick = () => { if (Career.buyTier(save) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } };
+    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); Sound.ui('cash'); toast('Delivered and installed.', 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -514,6 +515,9 @@
       <div class="row">${document.fullscreenEnabled ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button></div>
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
+      <h3>Feedback</h3>
+      <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
+      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name, no account) help us balance the game. See the <a href="https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
       <h3>About</h3>
       <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Ørjan Grane (Studio.grane). All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
@@ -524,6 +528,8 @@
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
+    if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
+    if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
     if ($('sTut')) $('sTut').onclick = () => { save.tut = {}; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
     if ($('sDel')) { let armed = false; $('sDel').onclick = () => { if (!armed) { armed = true; $('sDel').textContent = 'Really delete?'; $('sDelTxt').textContent = 'Tap again to delete the company for good.'; return; } Career.wipe(); save = null; title(); }; }
   }
@@ -605,6 +611,7 @@
     if (rep.income > 0) setTimeout(() => Sound.ui('cash'), 500);
     Career.store(save);
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
+    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
     if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => credits(); }
   }
@@ -967,5 +974,11 @@
   window.__rcSim = () => sim;   // for automated tests
   requestAnimationFrame(frame);
   sim = demoSim();
+  // ---------- studio kit: anonymous play stats, Send feedback (studio-kit/runtime/25-stats.js) ----------
+  if (window.Studio && Studio.hooks) {
+    Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
+    Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
+    Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode } : { mode };
+  }
   title();
 })();

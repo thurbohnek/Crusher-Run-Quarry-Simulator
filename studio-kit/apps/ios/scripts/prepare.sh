@@ -15,7 +15,8 @@ BUNDLE=$(cfg ios.bundleId); NAME=$(cfg name); SCHEME=$(cfg urlScheme); BG=$(laun
 FAMILY=$(cfg ios.deviceFamily '1,2'); PHONE_OR=$(cfg ios.phoneOrientations Portrait)
 VERSION=${VERSION:-$(cfg version)}; BUILD_NUMBER=${BUILD_NUMBER:-1}
 [ -n "$BUNDLE" ] || { echo "studio.config.json: ios.bundleId missing" >&2; exit 1; }
-[ -f "$GAME/dist/index.html" ] || { echo "Missing dist/index.html – run node studio-kit/build/studio-build.mjs first" >&2; exit 1; }
+PAGE="$GAME/$(cfg game.out dist/index.html)"   # the page the kit build wrote (game.out in studio.config.json)
+[ -f "$PAGE" ] || { echo "Missing $PAGE – run node studio-kit/build/studio-build.mjs first" >&2; exit 1; }
 echo "iOS: $NAME $BUNDLE version $VERSION ($BUILD_NUMBER)"
 
 WORK="$GAME/.studio/ios"; rm -rf "$WORK"; mkdir -p "$WORK"
@@ -26,7 +27,7 @@ node -e 'const c={appId:process.argv[1],appName:process.argv[2],webDir:"www",bac
   require("fs").writeFileSync("capacitor.config.json",JSON.stringify(c,null,2))' "$BUNDLE" "$NAME" "$BG"
 
 # 1. Web content: the same single-file game as on the website.
-mkdir -p www && cp "$GAME/dist/index.html" www/index.html
+mkdir -p www && cp "$PAGE" www/index.html
 npm install --no-audit --no-fund
 if [ -n "${WITH_PURCHASES:-}" ]; then echo "::notice::With purchases (RevenueCat)"; npm install --no-audit --no-fund @revenuecat/purchases-capacitor; fi
 if [ -n "${WITH_ADS:-}" ]; then

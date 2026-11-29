@@ -1,14 +1,30 @@
 {
-  "$comment": "Studio kit settings (studio-kit/README.md). Everything here is public. So far Crusher Run only uses the kit's Studio.grane intro (\"modules\"); the rest of the kit comes when the apps move to the kit. node build.js runs the kit build after the game build (rock-crusher.html, then copy it to index.html).",
+  "$comment": "Studio kit settings (studio-kit/README.md). Everything here is public. Crusher Run uses the kit's Studio.grane intro and anonymous play stats + Send feedback (\"modules\"); the rest of the kit comes when the apps move to the kit. node build.js runs the kit build after the game build (rock-crusher.html, then copy it to index.html).",
   "id": "crusher-run",
   "name": "Crusher Run",
   "fullName": "Crusher Run: Quarry Simulator",
   "storagePrefix": "rc_",
-  "version": "0.1",
+  "version": "1.0",
   "background": "#0F1012",
   "intro": true,
-  "modules": ["intro"],
-  "game": { "buildCmd": "", "html": "rock-crusher.html", "out": "rock-crusher.html" },
-  "ios": { "bundleId": "app.grane.crusherrun" },
-  "android": { "package": "app.grane.crusherrun", "orientation": "portrait" }
+  "modules": [
+    "intro",
+    "stats"
+  ],
+  "game": {
+    "buildCmd": "",
+    "html": "rock-crusher.html",
+    "out": "rock-crusher.html"
+  },
+  "supabase": {
+    "url": "https://aagsijugicoyvrjpbwfk.supabase.co",
+    "key": "sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"
+  },
+  "ios": {
+    "bundleId": "app.grane.crusherrun"
+  },
+  "android": {
+    "package": "app.grane.crusherrun",
+    "orientation": "portrait"
+  }
 }

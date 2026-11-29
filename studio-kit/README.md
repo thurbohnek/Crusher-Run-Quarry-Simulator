@@ -17,11 +17,12 @@ Kode og kommentarer i kitet er på engelsk, som i Stable. Denne fila er på nors
 | `supabase/` | Felles tabeller `studio_*` (med `game`-kolonne) + edge function `studio-iap-grant`. **Alle nye spill bruker Stables Supabase-prosjekt `aagsijugicoyvrjpbwfk` (Ørjan 29.11).** | saves, game_flags, purchases, iap-grant |
 | `site/` | Maler for personvern, vilkår og slett data | site/stable/*.html |
 | `tools/` | `install.mjs` (legg kitet inn i et spill), `app-icons.py`, `site-pages.mjs`, `check-release.mjs` | – |
-| `tests/` | 55 automatiske sjekker i nettleser med falsk Supabase og falsk Capacitor (`npm test`) | – |
+| `tests/` | 62 automatiske sjekker i nettleser med falsk Supabase og falsk Capacitor (`npm test`) | – |
 
 ### Runtime (`Studio.*`)
 
 - **Studio.grane-intro** `Studio.intro` (fra 1.1.0): Stable Stacks logointro (treet tegnes gren for gren, ring og partikler, bokstavene «studio.grane» hopper inn, prikken spretter, glans over ordet; «TAP TO SKIP»). Slås på med `"intro": true` i `studio.config.json`. Fontene (Unbounded 800 og Baloo 2 700, bare bokstavene som brukes, SIL OFL – `runtime/fonts/`) ligger inne i siden, ingenting hentes fra nett. Bakgrunn #0E1330, og appenes oppstartsskjerm får samme farge (ren #0E1330 uten ikon), så det ikke blinker. Ca. 3,1 s; trykk eller Android-tilbake hopper over, og trykket når ikke spillet. Spillet kan vente på `Studio.intro.done` (Promise) eller `Studio.on('introDone', …)`. Vises ikke etter kitets egne omstarter (live-oppdatering, gjenoppretting), ikke i automatiske tester (`navigator.webdriver`, så spillenes Playwright-tester ikke blokkeres – `window.STUDIO_INTRO=1` eller `?intro=1` tvinger den fram), og `?nointro` hopper over. **Spillene skal ikke ha egen Studio.grane-intro** (Ørjan 29.11).
+- **Anonym statistikk og feedback** `Studio.stats` / `Studio.ui.feedback()` (fra 1.2.0, modul `stats`): rader i den felles tabellen `studio_events` (samme som Dirtshot): `start`, `beat` hvert minutt (synlig tid og spilltid via `hooks.isPlaying`), `hide`, `error`, og spillets egne `Studio.stats.event(kind, data)`. `Studio.hooks.statsInfo = () => ({...})` legger fremgang ved. Spilleren kan slå av med `Studio.stats.setEnabled(false)` (spillet viser bryteren «Share anonymous play stats»). «Send feedback»-boksen sender teksten som `feedback` (også når statistikk er av). Av i automatiske tester og på localhost/file: utenfor appene (`window.STUDIO_STATS=1` tvinger). `"stats": "feedback-only"` = bare feedback (spill med egen statistikk). Lese (bare SQL): `studio_daily`, `studio_player_days` (dager per spiller – til produksjonssøknaden hos Google), `studio_feedback`. **Krever** `supabase` i config og at personvernsiden og Datasikkerhet/App Privacy nevner anonym statistikk.
 - **Konto og skylagring** `Studio.cloud`: anonym innlogging, lagring av alle nøkler med spillets prefiks (f.eks. `molten.`) til `studio_saves`, gjenopprettingskode, `restore(code)`, `deleteMyData()`. Med alle Stable-fiksene (token som aldri ble fornyet 10.11, to fornyelser samtidig, slettet konto, henging).
 - **Innloggings-kopi som fil** i appene, så tømt WebView-lagring ikke gir ny konto (Stable 2060).
 - **Brytere** `Studio.flag('ads_android')` fra `studio_flags`; admin (`studio_admins`) ser alt som på.
@@ -48,7 +49,7 @@ Studio.hooks.audioReset = () => rebuildAudio();       // etter fullskjermreklame
 Studio.app.gameReady();                               // når menyen er oppe (deep links venter på dette)
 ```
 
-**Bare deler av kitet:** `"modules": ["intro"]` i `studio.config.json` tar bare med `core` + de oppgitte delene (navnene er filnavnene uten nummer: `intro`, `cloud`, `login-backup`, `flags`, `age`, `ads`, `iap`, `live-update`, `screen`, `app`, `cloud-ui`). Brukes av spill som går over til kitet gradvis. Uten `modules` er alt med.
+**Bare deler av kitet:** `"modules": ["intro"]` i `studio.config.json` tar bare med `core` + de oppgitte delene (navnene er filnavnene uten nummer: `intro`, `stats`, `cloud`, `login-backup`, `flags`, `age`, `ads`, `iap`, `live-update`, `screen`, `app`, `cloud-ui`). Brukes av spill som går over til kitet gradvis. Uten `modules` er alt med.
 
 **Bygge inn i samme fil:** `game.html` og `game.out` kan være samme fil (f.eks. `index.html` i et spill som er én fil og vises rett fra GitHub Pages). Kitets deler står mellom `<!--studio-kit:start-->` og `<!--studio-kit:end-->` og byttes ut ved neste bygg, så det blir aldri to kopier. Ikke rediger mellom merkene.
 

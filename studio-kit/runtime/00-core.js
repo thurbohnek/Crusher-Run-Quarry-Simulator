@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.1.1';
+  S.kitVersion='1.2.0';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -39,7 +39,7 @@
     keys(){const a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(P)===0)a.push(k);}}catch(e){}return a;}
   };
   /* keys the kit keeps for itself under the prefix and never sends to the cloud save */
-  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline'];
+  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId'];
 
   /* ---- events: Studio.on('adClosed', fn) ... ---- */
   const L={};

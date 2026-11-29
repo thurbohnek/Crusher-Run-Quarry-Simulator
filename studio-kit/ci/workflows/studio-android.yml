@@ -1,5 +1,8 @@
 # Studio kit: builds the Android app (.aab for Google Play + .apk to try) and starts it on an emulator.
 # From Stable's android-app.yml. Secrets: ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD
+# Without the keystore secrets the build still runs: app-unsigned.aab (sign it yourself before Google Play) and an
+# app.apk with a throwaway test key. The files also go to branch ci-builds (one commit, replaced each run) and the
+# emulator screenshots to branch ci-logs (android-test/), so they can be fetched with git.
 # (key alias in repo variable ANDROID_KEY_ALIAS, default my-key-alias; the same upload key as Stable works).
 # The emulator job may fail on adb while the build itself is fine: studio-play.yml upload always needs run_id.
 name: Android app
@@ -29,7 +32,7 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -74,20 +77,35 @@ jobs:
           ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'my-key-alias' }}
         run: |
           set -e
-          test -n "$KS_B64" || { echo "::error::Secret ANDROID_KEYSTORE_B64 is missing"; exit 1; }
-          echo "$KS_B64" | base64 -d > signing.keystore
-          cp android/app/build/outputs/bundle/release/app-release.aab app.aab
-          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore signing.keystore -storepass "$KS_PASS" -keypass "$KEY_PASS" app.aab "$ALIAS"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-          "$BT/apksigner" sign --ks signing.keystore --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out app.apk aligned.apk
-          rm -f signing.keystore aligned.apk
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::No ANDROID_KEYSTORE_* secrets: app-unsigned.aab is NOT signed (sign it before Google Play), app.apk has a throwaway test key"
+            cp android/app/build/outputs/bundle/release/app-release.aab app-unsigned.aab
+            keytool -genkeypair -keystore test.keystore -storepass testtest -keypass testtest -alias test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=test" >/dev/null
+            "$BT/apksigner" sign --ks test.keystore --ks-key-alias test --ks-pass pass:testtest --key-pass pass:testtest --out app.apk aligned.apk
+            rm -f test.keystore aligned.apk
+          else
+            echo "$KS_B64" | base64 -d > signing.keystore
+            cp android/app/build/outputs/bundle/release/app-release.aab app.aab
+            jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore signing.keystore -storepass "$KS_PASS" -keypass "$KEY_PASS" app.aab "$ALIAS"
+            "$BT/apksigner" sign --ks signing.keystore --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out app.apk aligned.apk
+            rm -f signing.keystore aligned.apk
+          fi
           echo "::notice::Built $(node -p 'require("../../studio.config.json").android.package') versionCode ${{ inputs.version_code }}"
+      - name: Publish build to branch ci-builds
+        working-directory: .studio/android
+        run: |
+          D=$(mktemp -d); cp app*.aab app.apk "$D"/
+          printf 'run %s\nversionCode %s\nversionName %s\ncommit %s\n' "$GITHUB_RUN_ID" "${{ inputs.version_code }}" "${{ inputs.version_name }}" "$GITHUB_SHA" > "$D/BUILD.txt"
+          cd "$D" && git init -q -b ci-builds && git add . \
+            && git -c user.name=ci -c user.email=ci@local commit -qm "android build $GITHUB_RUN_ID" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-builds
       - uses: actions/upload-artifact@v4
         with:
           name: android-app
           path: |
-            .studio/android/app.aab
+            .studio/android/app*.aab
             .studio/android/app.apk
 
   emulator-test:
@@ -125,3 +143,10 @@ jobs:
           name: emulator
           path: out/
           if-no-files-found: ignore
+      - name: Save screenshots (branch ci-logs)
+        if: always()
+        run: |
+          D=$(mktemp -d); cp -r out "$D/android-test" 2>/dev/null || mkdir -p "$D/android-test"
+          cd "$D" && git init -q -b ci-logs && git -c user.name=ci -c user.email=ci@local add . \
+            && git -c user.name=ci -c user.email=ci@local commit -qm "android emulator test $GITHUB_RUN_ID" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs || true

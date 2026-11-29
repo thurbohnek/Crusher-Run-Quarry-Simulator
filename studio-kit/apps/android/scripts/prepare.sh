@@ -13,13 +13,14 @@ GAME=${GAME:-$(pwd)}; GAME=$(cd "$GAME" && pwd)
 VC=${VERSION_CODE:?set VERSION_CODE}; VN=${VERSION_NAME:-$(cfg version)}
 PKG=$(cfg android.package); NAME=$(cfg name); BG=$(launch_bg); OR=$(cfg android.orientation portrait)
 [ -n "$PKG" ] || { echo "studio.config.json: android.package missing" >&2; exit 1; }
-[ -f "$GAME/dist/index.html" ] || { echo "Missing dist/index.html – run node studio-kit/build/studio-build.mjs first" >&2; exit 1; }
+PAGE="$GAME/$(cfg game.out dist/index.html)"   # the page the kit build wrote (game.out in studio.config.json)
+[ -f "$PAGE" ] || { echo "Missing $PAGE – run node studio-kit/build/studio-build.mjs first" >&2; exit 1; }
 echo "Android: $NAME $PKG $VN ($VC)"
 
 WORK="$GAME/.studio/android"; rm -rf "$WORK"; mkdir -p "$WORK/www"
 cp "$KIT/apps/android/package.json" "$WORK/"
 cd "$WORK"
-cp "$GAME/dist/index.html" www/index.html
+cp "$PAGE" www/index.html
 # The game is served by the app itself at https://localhost (its own storage); newer builds come from site.live (runtime/50-live-update.js).
 node -e 'const c={appId:process.argv[1],appName:process.argv[2],webDir:"www",backgroundColor:process.argv[3],
   server:{androidScheme:"https"},android:{backgroundColor:process.argv[3],appendUserAgent:"StudioGraneApp",webContentsDebuggingEnabled:false,allowMixedContent:false},
