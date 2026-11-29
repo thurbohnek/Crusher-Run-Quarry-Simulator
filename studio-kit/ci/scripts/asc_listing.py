@@ -90,6 +90,33 @@ if CFG.get('review'):
     if rd and rd.get('data'): ok = patch('appStoreReviewDetails', rd['data']['id'], at)
     else: ok = req('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': at, 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
     log('review contact ' + ('set' if ok is not None else 'FAILED'))
+# 6a. free price (US base, all territories follow) and availability in every territory, if not set yet
+ps = req('GET', f'/v1/apps/{app}/appPriceSchedule', ok=(200, 404), quiet=True)
+have_price = False
+if ps and ps.get('data'):
+    mp = req('GET', f'/v1/appPriceSchedules/{ps["data"]["id"]}/manualPrices', ok=(200, 404), quiet=True) or {}
+    have_price = bool(mp.get('data'))
+if not have_price:
+    pts = req('GET', f'/v1/apps/{app}/appPricePoints', **{'filter[territory]': 'USA', 'limit': '200'})['data']
+    free = next((p for p in pts if float(p['attributes'].get('customerPrice') or 0) == 0), None)
+    if free:
+        body = {'data': {'type': 'appPriceSchedules', 'relationships': {'app': {'data': {'type': 'apps', 'id': app}},
+                 'baseTerritory': {'data': {'type': 'territories', 'id': 'USA'}},
+                 'manualPrices': {'data': [{'type': 'appPrices', 'id': '${price}'}]}}},
+                'included': [{'type': 'appPrices', 'id': '${price}', 'attributes': {'startDate': None},
+                              'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': free['id']}}}}]}
+        log('price: free ' + ('set' if req('POST', '/v1/appPriceSchedules', body) is not None else 'FAILED'))
+    else: ERR.append('free price point not found')
+else: log('price already set')
+av = req('GET', f'/v1/apps/{app}/appAvailabilityV2', ok=(200, 404), quiet=True)
+if not (av and av.get('data')):
+    terr = []; url = '/v1/territories'; q = {'limit': '200'}
+    t = req('GET', url, **q); terr = [x['id'] for x in t['data']]
+    inc = [{'type': 'territoryAvailabilities', 'id': f'${{t{i}}}', 'attributes': {'available': True}, 'relationships': {'territory': {'data': {'type': 'territories', 'id': tid}}}} for i, tid in enumerate(terr)]
+    body = {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True}, 'relationships': {'app': {'data': {'type': 'apps', 'id': app}},
+             'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': x['id']} for x in inc]}}}, 'included': inc}
+    log(f'availability: {len(terr)} territories ' + ('set' if req('POST', '/v2/appAvailabilities', body) is not None else 'FAILED'))
+else: log('availability already set')
 # 6. newest processed build of this version
 bs = req('GET', '/v1/builds', **{'filter[app]': app, 'filter[preReleaseVersion.version]': V, 'filter[processingState]': 'VALID', 'sort': '-uploadedDate', 'limit': '5'})['data']
 if bs:
