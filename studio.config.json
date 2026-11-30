@@ -31,5 +31,6 @@
   "android": {
     "package": "app.grane.crusherrun",
     "orientation": "portrait"
-  }
+  },
+  "iconBackground": "#C99F02"
 }
