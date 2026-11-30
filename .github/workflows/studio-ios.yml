@@ -49,10 +49,13 @@ jobs:
           echo "BUNDLE_ID=$(node -p 'require("./studio.config.json").ios.bundleId')" >> "$GITHUB_ENV"
       - name: Generate iOS project
         env:
-          BUILD_NUMBER: ${{ github.run_number }}
           WITH_PURCHASES: ${{ inputs.purchases && '1' || '' }}
           WITH_ADS: ${{ inputs.ads && '1' || '' }}
-        run: bash studio-kit/apps/ios/scripts/prepare.sh
+        # Build number = UTC time (yymmddHHMM): always higher than earlier uploads, also after re-runs or a new workflow file.
+        run: |
+          export BUILD_NUMBER=$(date -u +%y%m%d%H%M)
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          bash studio-kit/apps/ios/scripts/prepare.sh
       - name: Build for simulator and take screenshots
         working-directory: .studio/ios
         run: |
@@ -122,4 +125,4 @@ jobs:
           PL
           xcodebuild -exportArchive -archivePath "$ARC" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}" > "$RUNNER_TEMP/export.log" 2>&1 || { rm -f "$KEY"; fail "Upload failed" "$RUNNER_TEMP/export.log"; }
           rm -f "$KEY"
-          echo "::notice::$(xcodebuild -version | head -1) · uploaded build ${{ github.run_number }} of $BUNDLE_ID. TestFlight shows it after Apple has processed it (5-30 min)."
+          echo "::notice::$(xcodebuild -version | head -1) · uploaded build $BUILD_NUMBER of $BUNDLE_ID. TestFlight shows it after Apple has processed it (5-30 min)."
