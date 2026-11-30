@@ -90,6 +90,10 @@ if CFG.get('review'):
     if rd and rd.get('data'): ok = patch('appStoreReviewDetails', rd['data']['id'], at)
     else: ok = req('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': at, 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
     log('review contact ' + ('set' if ok is not None else 'FAILED'))
+else:   # contact typed in App Store Connect by hand (kept out of public repos); just make sure no demo login is asked for
+    rd = req('GET', f'/v1/appStoreVersions/{vid}/appStoreReviewDetail', ok=(200, 404), quiet=True)
+    if rd and rd.get('data') and rd['data']['attributes'].get('demoAccountRequired') is not False:
+        log('sign-in not required ' + ('set' if patch('appStoreReviewDetails', rd['data']['id'], {'demoAccountRequired': False}) is not None else 'FAILED'))
 # 6a. free price (US base, all territories follow) and availability in every territory, if not set yet
 ps = req('GET', f'/v1/apps/{app}/appPriceSchedule', ok=(200, 404), quiet=True)
 have_price = False
@@ -108,15 +112,23 @@ if not have_price:
         log('price: free ' + ('set' if req('POST', '/v1/appPriceSchedules', body) is not None else 'FAILED'))
     else: ERR.append('free price point not found')
 else: log('price already set')
+# China mainland needs a Security Assessment + AIGC filing before review, so it is left out unless listing.json says otherwise
+EXCL = set(CFG.get('excludeTerritories', ['CHN']))
 av = req('GET', f'/v1/apps/{app}/appAvailabilityV2', ok=(200, 404), quiet=True)
 if not (av and av.get('data')):
     terr = []; url = '/v1/territories'; q = {'limit': '200'}
-    t = req('GET', url, **q); terr = [x['id'] for x in t['data']]
+    t = req('GET', url, **q); terr = [x['id'] for x in t['data'] if x['id'] not in EXCL]
     inc = [{'type': 'territoryAvailabilities', 'id': f'${{t{i}}}', 'attributes': {'available': True}, 'relationships': {'territory': {'data': {'type': 'territories', 'id': tid}}}} for i, tid in enumerate(terr)]
     body = {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True}, 'relationships': {'app': {'data': {'type': 'apps', 'id': app}},
              'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': x['id']} for x in inc]}}}, 'included': inc}
     log(f'availability: {len(terr)} territories ' + ('set' if req('POST', '/v2/appAvailabilities', body) is not None else 'FAILED'))
-else: log('availability already set')
+else:
+    log('availability already set')
+    tas = req('GET', f'/v2/appAvailabilities/{av["data"]["id"]}/territoryAvailabilities', include='territory', limit='200') or {'data': []}
+    for x in tas['data']:
+        tid = x['relationships']['territory']['data']['id']
+        if tid in EXCL and x['attributes'].get('available'):
+            log(f'{tid} removed ' + ('ok' if patch('territoryAvailabilities', x['id'], {'available': False}) is not None else 'FAILED'))
 # 6. newest processed build of this version
 bs = req('GET', '/v1/builds', **{'filter[app]': app, 'filter[preReleaseVersion.version]': V, 'filter[processingState]': 'VALID', 'sort': '-uploadedDate', 'limit': '5'})['data']
 if bs:
