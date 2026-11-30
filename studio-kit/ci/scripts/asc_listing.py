@@ -49,8 +49,13 @@ ai = next(a for a in req('GET', f'/v1/apps/{app}/appInfos')['data'] if a['attrib
 ails = req('GET', f'/v1/appInfos/{ai["id"]}/appInfoLocalizations', limit='50')['data']
 for lc, t in CFG['locales'].items():
     at = {k: t[k] for k in ['subtitle', 'privacyPolicyUrl'] if t.get(k)}
+    if t.get('name') and lc != 'en-US': at['name'] = t['name']   # store name per language (en-US name is the app's own name)
     l = next((x for x in ails if x['attributes']['locale'] == lc), None)
     if l and at: log(f'{lc} subtitle/privacy ' + ('set' if patch('appInfoLocalizations', l['id'], at) is not None else 'FAILED'))
+    elif not l and at.get('name'):
+        r = req('POST', '/v1/appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(at, locale=lc),
+                'relationships': {'appInfo': {'data': {'type': 'appInfos', 'id': ai['id']}}}}})
+        log(f'{lc} app info ' + ('created' if r is not None else 'FAILED'))
 rel = {}
 for k in ['primaryCategory', 'primarySubcategoryOne', 'primarySubcategoryTwo', 'secondaryCategory', 'secondarySubcategoryOne']:
     if CFG.get(k): rel[k] = {'data': {'type': 'appCategories', 'id': CFG[k]}}
