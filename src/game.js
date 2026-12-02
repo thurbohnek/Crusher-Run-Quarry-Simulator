@@ -204,7 +204,7 @@
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      save = Career.newGame(n); Career.genOffers(save); Career.store(save); studioEv('new-company', {}); tab = 'overview'; office();
+      save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -279,12 +279,12 @@
     const prodName = (k) => PRODUCTS[k].name;
     el.innerHTML = `
       <h3>Active orders (${save.contracts.length}/4)</h3>
-      ${save.contracts.length ? save.contracts.map(c => `<div class="card tap" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div><div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
+      ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
         <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day <= 0 ? 'due today' : (c.due - save.day) + ' working days left'}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
-      ${save.offers.length ? save.offers.map(o => `<div class="card tap" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
-        <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${save.contracts.length >= 4 ? 'disabled' : ''}>Accept</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
+      ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
+        <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!o.grand && save.contracts.filter(c => !c.grand).length >= 4 ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.need ? ' <span class="chip warn">needs new equipment</span>' : save.lastMain && !save.up.sikt ? (Career.fits(save.lastMain, o.key) ? ' <span class="chip run">matches your output</span>' : ' <span class="chip warn">needs finer CSS</span>') : ''}</span><b>${tt(o.t)} t</b></div>
         <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · deliver within ${o.days} working days · late delivery costs 4% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
       ${save.lastMain ? `<p>Last shift you made mostly <b>${prodName(save.lastMain)}</b>. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.</p>` : ''}
@@ -312,7 +312,7 @@
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
         <span>Deadline</span><span>${c ? 'day ' + c.due + ' (' + Math.max(0, c.due - save.day) + ' working days left)' : 'within ' + o.days + ' working days of accepting'}</span>
-        <span>If late</span><span>${kr(val * 0.04)} per day; cancelled after 3 days late, and your reputation drops</span></div></div>
+        <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
       <h3>How to make it</h3>
       <div class="card">
         <div class="ledger"><span>Advised CSS</span><span><b>${a.css} mm</b> (${T.name}: ${T.css[0]}–${T.css[1]} mm, now ${save.css} mm)</span>
@@ -326,7 +326,7 @@
         <div class="ledger"><span>Needed per day</span><span>${tt(perDay)} t of ${P.name}</span><span>You make per day</span><span>about ${tt(mine)} t of it (from ~${tt(avg)} t in total)</span></div>
         <div class="d">${verdict}</div>
       </div>
-      ${!c ? `<div class="row"><button class="btn pri" id="bOdAcc" ${save.contracts.length >= 4 ? 'disabled' : ''}>Accept order</button><button class="btn" id="bOdDec">Decline</button></div>` : ''}
+      ${!c ? `<div class="row"><button class="btn pri" id="bOdAcc" ${!o.grand && save.contracts.filter(c => !c.grand).length >= 4 ? 'disabled' : ''}>${o.grand ? 'Accept the motorway contract (all 3 lots)' : 'Accept order'}</button><button class="btn" id="bOdDec">Decline</button></div>` : ''}
       <p class="muted">Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.</p>`;
     $('bOdBack').onclick = () => tabOrders(el);
     if ($('bOdCss')) $('bOdCss').onclick = () => { save.css = a.css; Career.store(save); toast(save.up.hydro ? `CSS set to ${a.css} mm.` : `Shims changed: CSS ${a.css} mm.`, 2400, 'good'); orderDetail(el, id); };
@@ -609,19 +609,79 @@
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
     studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
-    if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => credits(); }
+    if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => finale(); }
   }
-  function credits() {
-    const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
-    ov.innerHTML = `<div class="pad" style="margin-top:auto;margin-bottom:auto;text-align:center;align-items:center">
-      <div class="credit">studio.grane presents</div>
-      <h1 class="title" style="font-size:calc(var(--u)*80)">A real<br>quarry</h1>
-      <p class="lead">${esc(save.company)} started with a used PE-400×600, a tractor and ${kr(140000)}. ${save.stats.days} working days later it has delivered ${tt(save.stats.totalT)} tonnes of crushed rock, filled ${save.stats.ordersDone || 0} orders and swung the sledgehammer ${save.stats.blows.toLocaleString('en-GB')} times.</p>
-      <p class="lead">Every milestone is done. The quarry keeps running for as long as you want.</p>
-      <p class="muted">Crusher Run: Quarry Simulator · design, physics and sound by studio.grane · thank you for playing</p>
-      <p class="muted">© 2026 Studio.grane. All rights reserved.</p>
-      <div class="row" style="justify-content:center"><button class="btn pri" id="bCred">Keep going</button></div></div>`;
-    $('bCred').onclick = () => { tab = 'overview'; office(); };
+  // ---------- the finale ----------
+  // When the last milestone falls: the player's own plant at dusk, the camera pulling out from the
+  // jaw to the whole quarry, the story in four lines, rolling credits with the company's numbers,
+  // and a rank. Tap to skip ahead. Afterwards the quarry runs on, or a new company starts with a bonus.
+  let fin = null, legacyNext = 0;
+  function finale() {
+    mode = 'finale'; paused = false;
+    show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
+    tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show');
+    const s2 = JSON.parse(JSON.stringify(save));
+    let d = save.day; for (let i = 0; i < 90; i++) { const w = Career.weather(save, save.day + i); if (w.kind === 'sol' || w.kind === 'klart') { d = save.day + i; break; } }
+    weather = Career.weather(save, d);
+    sim = newSim(s2, 2027); sim.demo = true; sim.finale = true;
+    Render.resetView();
+    const st = save.stats, T = TIERS[save.tier], lines = save.up.lines || 0;
+    const days = st.days, stars = days <= 220 ? 3 : days <= 320 ? 2 : 1, rank = ['Quarry Foreman', 'Quarry Manager', 'Quarry Master'][stars - 1];
+    fin = { t: 0, stage: 0, cap: -1, stars, rank, caps: [
+      [1.0, 'Day 1', `A used PE-400×600, a tractor with a tipping trailer and ${kr(140000)}.`],
+      [6.0, `Day ${days}`, `${T.name.replace('PE-', 'A PE-')}${lines ? `, ${lines + 1} crushing lines` : ''}${save.up.kjegle ? ', a cone crusher' : save.up.hsi ? ', an impact crusher' : ''}${save.up.sikt ? ' and a screening plant' : ''}.`],
+      [11.0, `${tt(st.totalT)} tonnes`, 'of crushed rock out of one mountain.'],
+      [16.0, 'The Coastal Motorway', 'opens on your rock.']
+    ] };
+    const ov = $('ovMain'); ov.className = 'ov clear finale'; ov.classList.remove('hidden');
+    const row = (a, b) => `<span>${a}</span><span>${b}</span>`;
+    ov.innerHTML = `<div class="fincap" id="finCap"><div class="fc1" id="fc1"></div><div class="fc2" id="fc2"></div></div>
+      <div class="finroll hidden" id="finRoll"><div class="finrollIn" id="finRollIn">
+        <div class="credit">studio.grane presents</div>
+        <h1 class="title">Crusher<br>Run</h1><div class="subtitle">Quarry Simulator</div>
+        <h3>${esc(save.company)}</h3>
+        <div class="ledger">${row('Working days', days)}${row('Delivered', tt(st.totalT) + ' t')}${row('Best day', tt(st.bestDay) + ' t')}${row('Orders filled', st.ordersDone || 0)}${row('Blocks split', st.splits || 0)}${row('Revenue', kr(st.totalKr || 0))}${row('In the bank', kr(save.money))}</div>
+        <h3>Made by</h3>
+        <p>Game design, code and physics<br><b>Studio.grane</b></p>
+        <p>Sound, synthesised in your phone<br><b>Studio.grane</b></p>
+        <p>Rock strengths, crusher dimensions and wear<br><b>from real quarries</b></p>
+        <h3>Thank you for playing</h3>
+        <p class="muted">© 2026 Studio.grane. All rights reserved.</p>
+      </div></div>
+      <div class="finend hidden" id="finEnd"><div class="pad" style="margin-top:auto;text-align:center;align-items:center">
+        <span class="lab">Final rank</span>
+        <div class="stars">${'★'.repeat(stars)}<span style="opacity:.25">${'★'.repeat(3 - stars)}</span></div>
+        <h2>${rank}</h2>
+        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `Under ${stars === 1 ? 320 : 220} days gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
+        <div class="row" style="justify-content:center"><button class="btn pri" id="bFinGo">Keep running the quarry</button><button class="btn" id="bFinNew">New company with a head start</button></div>
+        <p class="muted">The head start: ${kr(100000)} more in the bank and a better reputation with the customers.</p></div></div>
+      <div class="finskip" id="finSkip">Tap to skip</div>`;
+    ov.onclick = (e) => { if (e.target.closest('button')) return; finSkip(); };
+    $('bFinGo').onclick = () => { fin = null; $('ovMain').onclick = null; tab = 'overview'; office(); };
+    $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacyNext = (save.legacy || 0) + 1; newCompany(); };
+    Sound.ui('shiftEnd'); setTimeout(() => Sound.ui('shiftEnd'), 1800);
+    studioEv('finale', { days, stars });
+  }
+  function finSkip() {
+    if (!fin) return;
+    if (fin.stage === 0) { fin.t = 21; } else if (fin.stage === 1) { fin.t = 42; }
+  }
+  function finaleTick(dt) {
+    if (!fin) return;
+    fin.t += dt; const t = fin.t;
+    Render.pullOut(sim, (t - 2.5) / 10);
+    if (fin.stage === 0) {
+      let k = -1; for (let i = 0; i < fin.caps.length; i++) if (t >= fin.caps[i][0]) k = i;
+      if (k !== fin.cap) {
+        fin.cap = k; const c = $('finCap');
+        if (k >= 0) { c.classList.remove('show'); void c.offsetWidth; $('fc1').textContent = fin.caps[k][1]; $('fc2').textContent = fin.caps[k][2]; c.classList.add('show'); if (k === 2) Sound.ui('cash'); if (k === 3) { Sound.ui('goal'); setTimeout(() => Sound.ui('shiftStart'), 700); } }
+      }
+      if (t >= 21) { fin.stage = 1; $('finCap').classList.add('hidden'); $('finRoll').classList.remove('hidden'); fin.roll0 = t; }
+    } else if (fin.stage === 1) {
+      const el = $('finRollIn'), H = el.offsetHeight, vh = $('finRoll').offsetHeight, u = Math.min(1, (t - fin.roll0) / 20);
+      el.style.transform = `translateY(${vh - u * (H + vh * 0.15)}px)`;
+      if (t >= 42) { fin.stage = 2; $('finRoll').classList.add('hidden'); $('finSkip').classList.add('hidden'); $('finEnd').classList.remove('hidden'); Sound.ui('goal'); }
+    }
   }
   function showReport(rep, early) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -927,6 +987,7 @@
       if (n === maxN) acc = 0;
       // demo: keep the hopper fed on the title and office screens
       if (sim.demo) { if (sim.feederRoom() && sim.loader.cd <= 0) { save0Feed(); } if (sim.m.state !== 'run') { if (sim.m.state === 'stop' || (sim.m.state === 'trip' && sim.m.timer <= 0)) sim.start(); } }
+      if (mode === 'finale' && fin) { finaleTick(Math.min(0.25, (now - (fin.wall || now)) / 1000)); fin.wall = now; }
       if (mode === 'shift') {
         shiftT += sdt * (sim.skip || 1);
         if (autoFeed && sim.m.state === 'run' && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom()) feed();
@@ -953,11 +1014,11 @@
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
     if (sim) {
-      const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : 10.5;
+      const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
       Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
-      Sound.update(sim, { hour, beltLoad, active: mode === 'shift' }, dt);
+      Sound.update(sim, { hour, beltLoad, active: mode === 'shift' || mode === 'finale' }, dt);
       sim.fx.length = 0;
     }
     shake *= Math.pow(0.001, dt);
@@ -965,6 +1026,7 @@
   }
   function save0Feed() {
     const mats = () => [MATS.marmor, MATS.gneis, MATS.skifer][(sim.rng() * 3) | 0];
+    if (sim.finale) { const bl = Sim.blastSpec({ up: sim.save.up, blastPlan: 'normal' }), it = []; for (let i = 0; i < Sim.truckBuckets(sim.save.up.loader); i++) it.push(...sim.makeLoad(mats, bl)); sim.callLoader(it, false); return; }
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
   window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)

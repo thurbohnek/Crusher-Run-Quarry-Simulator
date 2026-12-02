@@ -123,6 +123,25 @@ p.lead{font-size:calc(var(--u)*28);max-width:34ch}
 .btn:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*2)}
 input[type=text]{font-family:var(--ui);font-size:calc(var(--u)*30);padding:calc(var(--u)*14) calc(var(--u)*16);border-radius:calc(var(--u)*8);border:calc(var(--u)*3) solid var(--line);background:#121316;color:var(--ink);width:100%}
 input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
+
+/* finale: captions over the plant at dusk, rolling credits, the final rank */
+.ov.finale{background:linear-gradient(rgba(8,8,10,0) 40%,rgba(8,8,10,.55) 75%,rgba(8,8,10,.8));overflow:hidden;cursor:pointer}
+.fincap{position:absolute;left:0;right:0;bottom:22%;text-align:center;padding:0 calc(var(--u)*40);opacity:0;transform:translateY(calc(var(--u)*18))}
+.fincap.show{animation:capIn 4.6s ease forwards}
+@keyframes capIn{0%{opacity:0;transform:translateY(calc(var(--u)*18))}14%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(calc(var(--u)*-10))}}
+.fc1{font-family:var(--disp,inherit);font-weight:800;font-size:calc(var(--u)*64);color:var(--amber);line-height:1.05;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.fc2{font-size:calc(var(--u)*30);color:var(--ink);margin-top:calc(var(--u)*10);text-shadow:0 1px 10px rgba(0,0,0,.7)}
+.finroll{position:absolute;inset:0;overflow:hidden;background:linear-gradient(rgba(8,8,10,.35),rgba(8,8,10,.8) 30%,rgba(8,8,10,.8) 70%,rgba(8,8,10,.35))}
+.finrollIn{position:absolute;left:0;right:0;top:0;text-align:center;padding:0 calc(var(--u)*48);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*14)}
+.finrollIn .title{font-size:calc(var(--u)*90)}
+.finrollIn h3{margin-top:calc(var(--u)*40)}
+.finrollIn .ledger{width:100%;max-width:calc(var(--u)*520);text-align:left}
+.finrollIn p{font-size:calc(var(--u)*26)}
+.finend{position:absolute;inset:0;display:flex;flex-direction:column;background:linear-gradient(rgba(8,8,10,.1),rgba(8,8,10,.92) 50%);animation:fadeIn 1.2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.stars{font-size:calc(var(--u)*96);color:var(--amber);letter-spacing:.1em;text-shadow:0 0 24px rgba(242,165,30,.45)}
+.finskip{position:absolute;right:calc(var(--u)*24);top:calc(var(--u)*24 + env(safe-area-inset-top));font-size:calc(var(--u)*20);color:var(--dim);letter-spacing:.06em}
+.card.grand{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
 .copy{font-family:var(--ui);font-size:calc(var(--u)*20);color:var(--dim);letter-spacing:.04em;margin-top:calc(var(--u)*18);text-align:center}
 .subtitle{font-family:var(--ui);font-weight:700;font-size:calc(var(--u)*30);letter-spacing:.32em;text-transform:uppercase;color:var(--ink);margin-top:calc(var(--u)*-6)}
 /* Hi-vis hazard stripe under the title: the game's own mark (construction-site yellow and black, not furnace orange). */

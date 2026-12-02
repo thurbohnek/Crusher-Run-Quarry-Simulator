@@ -455,6 +455,12 @@ const Render = (() => {
     const oy = (300 + 1250) / 2 - (y0 + y1) / 2 * Zr;
     cam.cx = (x0 + x1) / 2; cam.cy = (640 - oy) / Zr; cam.zT = 0.35;
   }
+  // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
+  function pullOut(sim, u) {
+    showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
+    const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
+    cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0;
+  }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
   function isZoomed() { return cam.uz !== 1 || cam.cx !== null; }
   // the surroundings only change when the camera moves: cache them as one screen-sized image
@@ -1751,5 +1757,5 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

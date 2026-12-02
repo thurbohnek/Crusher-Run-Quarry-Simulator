@@ -76,7 +76,8 @@ const GOALS = [
   { id: 't50000', name: 'Deliver 50,000 tonnes in total', how: 'Two crushing lines help.', check: (s) => s.stats.totalT >= 50000, rep: 4 },
   { id: 'tier3', name: 'Buy the PE-1200×1500', how: 'The biggest jaw in the catalogue.', check: (s) => s.tier >= 3, rep: 6 },
   { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
-  { id: 'quarry', name: 'A real quarry: 250,000 tonnes', how: 'From a used PE-400 and a tractor to a quarry that supplies the whole region.', check: (s) => s.stats.totalT >= 250000, rep: 10, final: true }
+  { id: 'quarry', name: 'A real quarry: 250,000 tonnes', how: 'From a used PE-400 and a tractor to a quarry that supplies the whole region.', check: (s) => s.stats.totalT >= 250000, rep: 6 },
+  { id: 'grand', name: 'The Coastal Motorway', how: 'With the biggest jaw and 200,000 t behind you, the motorway consortium asks for three lots of aggregate for the last stretch. Deliver all three.', check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true }
 ];
 
 const Career = (() => {
@@ -263,14 +264,32 @@ const Career = (() => {
     }
     s.offersDay = s.day;
   }
+  // The grand project: the last stretch of a motorway, three lots at once, the game's final job
+  const GRAND = { cust: 'Coastline Motorway Consortium', job: 'The Coastal Motorway: the last 12 km' };
+  function grandReady(s) { return !s.grand && s.tier >= 3 && s.stats.totalT >= 200000; }
+  function offerGrand(s) {
+    const mk = canMake(s), pick = (list) => list.find(k => mk.includes(k));
+    const keys = [pick(['f816', 'f48', 'f032']), pick(['f1632', 'f3263', 'f032']), pick(['f63120', 'f3263', 'f032'])];
+    const names = ['Lot 1: asphalt chippings', 'Lot 2: base course', 'Lot 3: sub-base and embankment'];
+    const avg = Math.max(1500, s.prodAvg || 2200), days = 24, id0 = s.day * 1000 + 777;
+    s.grand = { state: 'offered', day: s.day, lots: 3, done: 0 };
+    s.offers.unshift(...keys.map((k, i) => ({ id: id0 + i, cust: GRAND.cust, job: GRAND.job + ' · ' + names[i], key: k, t: Math.round(avg * 5.5 / 100) * 100, price: Math.round(PRODUCTS[k].price * 1.32), days, need: false, made: 0, grand: true })));
+  }
   function acceptOffer(s, id) {
-    if (s.contracts.length >= 4) return 'full';
     const i = s.offers.findIndex(o => o.id === id); if (i < 0) return 'gone';
+    if (s.offers[i].grand) {
+      // the three lots come as one contract: take them all, they do not count against the order book
+      const lots = s.offers.filter(o => o.grand); s.offers = s.offers.filter(o => !o.grand);
+      for (const o of lots) { o.due = s.day + o.days; o.made = 0; s.contracts.push(o); }
+      s.grand.state = 'active'; s.grand.start = s.day;
+      return 'ok';
+    }
+    if (s.contracts.filter(c => !c.grand).length >= 4) return 'full';
     const o = s.offers.splice(i, 1)[0];
     o.due = s.day + o.days; o.made = 0; s.contracts.push(o);
     return 'ok';
   }
-  function declineOffer(s, id) { s.offers = s.offers.filter(o => o.id !== id); }
+  function declineOffer(s, id) { const o = s.offers.find(x => x.id === id); if (o && o.grand) { s.offers = s.offers.filter(x => !x.grand); s.grand = { state: 'declined', day: s.day }; return; } s.offers = s.offers.filter(o => o.id !== id); }
 
   // ---------- money ----------
   function machineValue(s) {
@@ -369,11 +388,12 @@ const Career = (() => {
     function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : 1); }
     const done = [], late = [];
     for (const c of s.contracts) {
-      if (c.made >= c.t - 0.5) { done.push(c); s.rep = Math.min(100, s.rep + 3); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${Math.round(c.t)} t ${PRODUCTS[c.key].name} is delivered.` }); }
+      if (c.made >= c.t - 0.5) { done.push(c); s.rep = Math.min(100, s.rep + 3); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${Math.round(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
+        if (c.grand && s.grand) { s.grand.done = (s.grand.done || 0) + 1; if (s.grand.done >= s.grand.lots) { s.grand.state = 'done'; s.grand.end = day; s.grand.late = Math.max(0, day - c.due); rep.events.push({ good: true, text: 'All three lots are in. The Coastal Motorway will open on your rock.' }); } } }
       else if (day >= c.due) {
         const over = day - c.due + 1;
-        if (over >= 3) { late.push(c); s.rep = Math.max(0, s.rep - 9); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
-        else { const fee = Math.round(c.t * c.price * 0.04); rep.costs.push(['Daily penalty, late order (' + c.cust + ')', -fee]); s.rep = Math.max(0, s.rep - 2); }
+        if (over >= 3 && !c.grand) { late.push(c); s.rep = Math.max(0, s.rep - 9); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
+        else { const fee = Math.round(c.t * c.price * (c.grand ? 0.01 : 0.04)); rep.costs.push(['Daily penalty, late order (' + c.cust + ')', -fee]); s.rep = Math.max(0, s.rep - 2); }
       }
     }
     s.contracts = s.contracts.filter(c => !done.includes(c) && !late.includes(c));
@@ -448,7 +468,9 @@ const Career = (() => {
     if (s.neg >= 5) s.over = true;
     rep.money = s.money; rep.netDay = income - costs - (rep.costs.find(c => c[0].startsWith('Neighbour complaint')) ? 8000 : 0);
     s.day++;
-    s.offers = s.offers.filter(o => Math.random() < 0.6);
+    s.offers = s.offers.filter(o => o.grand || Math.random() < 0.6);
+    // the grand project: offered once the quarry is big enough; declined, it comes back ten days later
+    if (grandReady(s) || (s.grand && s.grand.state === 'declined' && s.day - s.grand.day >= 10)) { offerGrand(s); rep.events.push({ good: true, text: 'The Coastline Motorway Consortium wants your quarry for the last stretch of the motorway: three big lots at a premium price. See Orders.' }); }
     genOffers(s);
     return rep;
   }
