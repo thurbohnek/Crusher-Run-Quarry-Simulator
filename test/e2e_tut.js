@@ -11,8 +11,9 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.click('#bNew'); await p.waitForTimeout(200); await p.click('#bGo'); await p.waitForTimeout(600); await p.screenshot({ path: 'shots/t_coach1.png' });
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_coach2.png' });
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_coach3.png' });
-  await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_office.png' });
-  await p.click('#bShift'); await p.waitForTimeout(1600); await p.screenshot({ path: 'shots/t_shift1.png' });
+  // the last office step's button starts the first shift straight away
+  await p.click('#coachNext'); await p.waitForTimeout(1600); await p.screenshot({ path: 'shots/t_shift1.png' });
+  if (await p.evaluate(() => !document.getElementById('hud') || document.getElementById('hud').classList.contains('hidden'))) throw new Error('first shift did not start from the office tour');
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_shift2.png' });
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_shift4.png' });
   await p.click('#coachNext'); await p.waitForTimeout(300);

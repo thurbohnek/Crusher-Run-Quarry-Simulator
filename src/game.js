@@ -125,12 +125,12 @@
         const below = (r.top - wr.top) < wr.height * 0.5;
         bub.style.top = below ? (r.bottom - wr.top + 18) + 'px' : ''; bub.style.bottom = below ? '' : (wr.height - (r.top - wr.top) + 18) + 'px';
       } else { hole.style.display = 'none'; cur = null; bub.style.top = ''; bub.style.bottom = '12%'; }
-      $('coachTxt').textContent = st.text; $('coachNext').textContent = i === steps.length - 1 ? 'Got it' : 'Next';
+      $('coachTxt').textContent = st.text; $('coachNext').textContent = st.btn || (i === steps.length - 1 ? 'Got it' : 'Next');
     };
     const next = () => { i++; if (i >= steps.length) { ov.classList.add('hidden'); ov.onclick = null; done && done(); return; } ov.classList.remove('hidden'); place(); };
     ov.onclick = (e) => {
       if (e.target.id === 'coachSkip') { i = steps.length; next(); return; }
-      if (e.target.id === 'coachNext') { next(); return; }
+      if (e.target.id === 'coachNext') { const go = steps[i] && steps[i].go; next(); if (go) go(); return; }
       if (cur) { const wr = wrap.getBoundingClientRect(), x = e.clientX - wr.left, y = e.clientY - wr.top; if (x >= cur.r.x0 && x <= cur.r.x1 && y >= cur.r.y0 && y <= cur.r.y1) { const el = cur.el; next(); el.click(); return; } }
       next();
     };
@@ -142,7 +142,8 @@
     coach([
       { el: null, text: `Welcome to ${save.company}. This is your office: between shifts you plan, maintain and invest here.` },
       { el: 'tabsBar', text: 'Overview shows how it is going. Orders is where customers ask for material. Workshop is daily maintenance and the jaw setting. Equipment is where you invest.' },
-      { el: 'bShift', text: 'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.' }
+      save.hist.length ? { el: 'bShift', text: 'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.' }
+        : { el: 'bShift', text: 'Next step: your first shift. It is a short training shift, and a goal card in the top left corner tells you what to do. The office can wait until after.', btn: 'Start first shift', go: () => { if (mode === 'office') startShift(); } }
     ]);
   }
   function shiftCoach() {
@@ -236,7 +237,7 @@
       </div>
       <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       <div class="pad" id="tabBody"></div>
-      <div class="foot"><button class="btn pri" id="bShift">Start shift · 07:00</button></div>`;
+      <div class="foot"><button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     $('bShift').onclick = startShift;
     const body = $('tabBody');
