@@ -10,7 +10,7 @@
 <!--studio-kit:start--><meta name="studio-game" content="crusher-run">
 <meta name="studio-version" content="1.0">
 <meta name="studio-native" content="">
-<meta name="studio-kit" content="1.2.7"><!--studio-kit:end-->
+<meta name="studio-kit" content="1.2.8"><!--studio-kit:end-->
 </head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -499,6 +499,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
     ['pointerdown','touchstart','mousedown','keydown','keyup'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));
     w.addEventListener('click',e=>{e.stopPropagation();if(e.target===w)close();});
     w.querySelector('.c').onclick=close;
+    ta.addEventListener('input',()=>{w.querySelector('.m').textContent='';});/* the 'write a few words' warning goes away once you type */
     w.querySelector('.s').onclick=()=>{const t=ta.value.trim();if(t.length<2){w.querySelector('.m').textContent=TX.empty;return;}
       push('feedback',Object.assign({text:t.slice(0,2000),screen:innerWidth+'x'+innerHeight,play:Math.round(vis)},info()),true);flush();close();S.toast(TX.thanks,2600);};
     if(wasPlaying)S.hook('pause');document.body.appendChild(w);setTimeout(()=>{try{ta.focus();}catch(e){}},50);

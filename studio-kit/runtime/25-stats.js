@@ -90,6 +90,7 @@
     ['pointerdown','touchstart','mousedown','keydown','keyup'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));
     w.addEventListener('click',e=>{e.stopPropagation();if(e.target===w)close();});
     w.querySelector('.c').onclick=close;
+    ta.addEventListener('input',()=>{w.querySelector('.m').textContent='';});/* the 'write a few words' warning goes away once you type */
     w.querySelector('.s').onclick=()=>{const t=ta.value.trim();if(t.length<2){w.querySelector('.m').textContent=TX.empty;return;}
       push('feedback',Object.assign({text:t.slice(0,2000),screen:innerWidth+'x'+innerHeight,play:Math.round(vis)},info()),true);flush();close();S.toast(TX.thanks,2600);};
     if(wasPlaying)S.hook('pause');document.body.appendChild(w);setTimeout(()=>{try{ta.focus();}catch(e){}},50);
