@@ -289,6 +289,23 @@ const Career = (() => {
     o.due = s.day + o.days; o.made = 0; s.contracts.push(o);
     return 'ok';
   }
+  // Cancel an accepted order. Free on the day it was taken (nothing delivered yet); after that the
+  // customer charges 10% of what is still undelivered and your reputation drops. The motorway goes as one.
+  function cancelTerms(s, id) {
+    const c = s.contracts.find(x => x.id === id); if (!c) return null;
+    const set = c.grand ? s.contracts.filter(x => x.grand) : [c];
+    const fresh = set.every(x => !x.made && x.due - x.days >= s.day);
+    const fee = fresh ? 0 : Math.round(set.reduce((a, x) => a + Math.max(0, x.t - x.made) * x.price * 0.1, 0));
+    return { set, fee, rep: fresh ? 0 : c.grand ? 10 : 4 };
+  }
+  function cancelContract(s, id) {
+    const T = cancelTerms(s, id); if (!T) return null;
+    s.contracts = s.contracts.filter(x => !T.set.includes(x));
+    s.money -= T.fee; s.rep = Math.max(0, s.rep - T.rep);
+    s.stats.cancelled = (s.stats.cancelled || 0) + T.set.length;
+    if (T.set[0].grand && s.grand) s.grand = { state: 'declined', day: s.day };
+    return T;
+  }
   function declineOffer(s, id) { const o = s.offers.find(x => x.id === id); if (o && o.grand) { s.offers = s.offers.filter(x => !x.grand); s.grand = { state: 'declined', day: s.day }; return; } s.offers = s.offers.filter(o => o.id !== id); }
 
   // ---------- money ----------
@@ -496,7 +513,7 @@ const Career = (() => {
 
   return {
     VERSION, newGame, load, store, wipe, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer,
+    d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
     endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone
   };
