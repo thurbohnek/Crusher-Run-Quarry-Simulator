@@ -127,7 +127,8 @@
       } else { hole.style.display = 'none'; cur = null; bub.style.top = ''; bub.style.bottom = '12%'; }
       $('coachTxt').textContent = st.text; $('coachNext').textContent = st.btn || (i === steps.length - 1 ? 'Got it' : 'Next');
     };
-    const next = () => { i++; if (i >= steps.length) { ov.classList.add('hidden'); ov.onclick = null; done && done(); return; } ov.classList.remove('hidden'); place(); };
+    const holdClock = mode === 'shift', wasPaused = paused; if (holdClock) paused = true; // PTL M-05
+    const next = () => { i++; if (i >= steps.length) { ov.classList.add('hidden'); ov.onclick = null; if (holdClock && mode === 'shift') paused = wasPaused; done && done(); return; } ov.classList.remove('hidden'); place(); };
     ov.onclick = (e) => {
       if (e.target.id === 'coachSkip') { i = steps.length; next(); return; }
       if (e.target.id === 'coachNext') { const go = steps[i] && steps[i].go; next(); if (go) go(); return; }
@@ -445,18 +446,20 @@
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
+    // PTL M-02: never offer more than the bank will lend (takeLoan caps at the limit)
+    const room = Math.max(0, lim - save.loan), room1 = Math.min(100000, room), room5 = Math.min(500000, room);
     el.innerHTML = `
       <div class="card"><div class="t">Investment loan</div>
         <div class="d">The bank lends against the machines as security. Interest 7.5% a year, charged daily. The account can go down to ${kr(-100000)} on overdraft (12%), but five days below that means bankruptcy.</div>
         <div class="ledger"><span>Current loan</span><span>${kr(save.loan)}</span><span>Loan limit</span><span>${kr(lim)}</span><span>Interest per day</span><span>${kr(save.loan * 0.075 / 250)}</span></div>
-        <div class="row"><button class="btn sm" id="bL1">Borrow ${kr(100000)}</button><button class="btn sm" id="bL5">Borrow ${kr(500000)}</button><button class="btn sm" id="bR1" ${save.loan > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 ? '' : 'disabled'}>Repay all</button></div>
+        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}<button class="btn sm" id="bR1" ${save.loan > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 ? '' : 'disabled'}>Repay all</button></div>
       </div>
       <h3>Statistics</h3>
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${save.stats.crushes.toLocaleString('en-GB')}</span><span>Sledgehammer blows</span><span>${save.stats.blows.toLocaleString('en-GB')}</span><span>Blocks split by hand</span><span>${(save.stats.splits || 0).toLocaleString('en-GB')}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
       <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
-    a('bL1', () => Career.takeLoan(save, 100000)); a('bL5', () => Career.takeLoan(save, 500000)); a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
+    a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
   function bookHTML() {
     return `<div class="hb" style="display:flex;flex-direction:column;gap:calc(var(--u)*16)">
@@ -548,6 +551,7 @@
 
   // ---------- shift ----------
   function startShift() {
+    armBack();
     Sound.init(); Sound.setOn(save.sound);
     weather = Career.weather(save, save.day);
     sim = newSim(save, save.seed + save.day * 101);
@@ -609,6 +613,7 @@
     lastReport = rep;
     const got = Career.checkGoals(save, null);
     for (const g of got) rep.events.push({ good: true, text: `Milestone reached: ${g.name}.${g.rep ? ' Reputation +' + g.rep + '.' : ''}${g.grant ? ' The regional business fund pays out a ' + kr(g.grant) + ' start-up grant.' : ''}` });
+    rep.money = save.money; // PTL M-01: milestone grants are paid in checkGoals, after endDay set rep.money
     if (got.length) Sound.ui('goal');
     if (rep.income > 0) setTimeout(() => Sound.ui('cash'), 500);
     Career.store(save);
@@ -707,7 +712,7 @@
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
       <div class="row"><button class="btn pri" id="bOff">To the office</button></div></div>`;
-    $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'overview'; office(); } };
+    $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
   }
   function gameOver() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -715,6 +720,9 @@
       <div class="row"><button class="btn pri" id="bNew2">Start a new company</button></div></div>`;
     $('bNew2').onclick = newCompany;
   }
+  // PTL M-04: the phone's Back button (Android WebView history) opens the pause menu during a shift instead of closing the app
+  const armBack = () => { try { if (!(history.state && history.state.rcShift)) history.pushState({ rcShift: 1 }, ''); } catch (e) { /* no history API */ } };
+  window.addEventListener('popstate', () => { if (mode === 'shift') { if (!paused) pauseMenu(); armBack(); } });
   function pauseMenu() {
     if (mode !== 'shift') return;
     paused = true;

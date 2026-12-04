@@ -4,7 +4,7 @@
  * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
-const GAME_VERSION = '1.0.1';
+const GAME_VERSION = '1.0.3';
 /* ============================================================
    util.js — math, seeded RNG, convex polygon helpers
    ============================================================ */
