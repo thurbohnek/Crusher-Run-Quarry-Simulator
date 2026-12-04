@@ -32,5 +32,14 @@
     "package": "app.grane.crusherrun",
     "orientation": "portrait"
   },
-  "iconBackground": "#C99F02"
+  "iconBackground": "#C99F02",
+  "admob": {
+    "test": false,
+    "iosAppId": "ca-app-pub-8561246068204270~8476737184",
+    "androidAppId": "ca-app-pub-8561246068204270~7163655514",
+    "rewardedIos": "ca-app-pub-8561246068204270/9323574136",
+    "rewardedAndroid": "ca-app-pub-8561246068204270/3687444930",
+    "interstitialIos": "",
+    "interstitialAndroid": ""
+  }
 }
