@@ -37,6 +37,14 @@ else:
                                                        'relationships': {'app': {'data': {'type': 'apps', 'id': app}}}}})
     if not r: finish()
     vid = r['data']['id']; log(f'Version {V} created (released automatically when approved)')
+# step=cancel: pull a version back out of Apple's review queue (WAITING_FOR_REVIEW) so screenshots/texts can be changed, then submit again
+if STEP == 'cancel':
+    subs = req('GET', '/v1/reviewSubmissions', **{'filter[app]': app, 'filter[platform]': 'IOS', 'filter[state]': 'WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES'})['data']
+    for sub in subs:
+        r = req('PATCH', f'/v1/reviewSubmissions/{sub["id"]}', {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'canceled': True}}})
+        if r is not None: log(f'Review submission {sub["id"]} canceled (was {sub["attributes"]["state"]})')
+    if not subs: log('Nothing waiting for review')
+    finish()
 # step=release: press "Release" for a version Apple has approved (Ørjan, Nov 2: Claude may release once approved)
 if STEP == 'release':
     st = req('GET', f'/v1/appStoreVersions/{vid}')['data']['attributes']['appStoreState']
