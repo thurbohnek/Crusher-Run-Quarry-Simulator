@@ -1,0 +1,32 @@
+12-04 22:09:18.435   523   553 I ActivityManager: Start proc 2747:com.android.chrome/u0a150 for service {com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}
+12-04 22:09:19.554   523   553 I ActivityManager: Start proc 2919:com.google.android.webview:webview_service/u0a134 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-04 22:09:19.731  2680  2936 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-04 22:09:19.892   523   553 I ActivityManager: Start proc 2991:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.grane.crusherrun/org.chromium.content.app.SandboxedProcessService0:0}
+12-04 22:09:20.137  2991  2991 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-04 22:09:20.167  2680  2680 D Capacitor: Starting BridgeActivity
+12-04 22:09:20.196  2680  2680 D Capacitor: Registering plugin instance: CapacitorCookies
+12-04 22:09:20.201  2680  2680 D Capacitor: Registering plugin instance: WebView
+12-04 22:09:20.206  2680  2680 D Capacitor: Registering plugin instance: CapacitorHttp
+12-04 22:09:20.208  2680  2680 D Capacitor: Registering plugin instance: SystemBars
+12-04 22:09:20.246  2680  2680 W Capacitor: Unable to read file at path public/plugins
+12-04 22:09:20.250  2680  2680 D Capacitor: Loading app at https://studio.grane.app
+12-04 22:09:20.302  2680  2680 D Capacitor: App started
+12-04 22:09:20.313  2680  2680 D Capacitor: App resumed
+12-04 22:09:20.399  2680  2963 D Capacitor: Handling local request: https://studio.grane.app/
+12-04 22:09:21.569  2680  2680 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-04 22:09:21.570  2680  2680 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-04 22:09:21.572  2680  2680 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-04 22:09:21.573  2680  2680 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-04 22:09:21.575  2680  2680 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-04 22:09:27.089  1832  2467 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:27.290  1832  2467 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:27.303  1832  2459 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:27.771  1832  2459 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:27.773  1832  2459 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:28.147  1832  2459 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:28.150  1832  2459 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:28.439  1832  2459 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:28.441  1832  2459 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:29.276  1436  1511 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-04 22:09:31.486  1024  1024 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-04 22:09:35.894  2680  2935 D Capacitor: Handling local request: https://studio.grane.app/favicon.ico
