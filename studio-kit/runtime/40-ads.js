@@ -4,6 +4,12 @@
    Studio.ads.ready()          true when ads can be shown
    Studio.ads.rewarded()       -> true when the player watched to the end (give the reward then)
    Studio.ads.interstitial()   between rounds only; skipped if not loaded within 3 s, never during a round
+   Studio.ads.moment(kind)     (kit 1.3) the ONLY way games should show interstitials: call it on a good moment
+                               ('win', 'goal', 'record', 'unlock' …) after the win screen is up. It shows an ad only
+                               when the player is hooked and it is not too soon (admob.policy in studio.config.json,
+                               defaults: 20 min played in total, 2nd session or later, not in the first 3 min of a
+                               session, at least 4 min between ads). kind 'loss' never shows anything: after a loss
+                               only offer a rewarded video (revive, double reward). Resolves when done (true = shown).
    Studio.ads.privacy()        Google's "privacy choices" form (EU/UK players must be able to change consent)
    Studio.ads.askTracking()    Apple's tracking question; call it after the first finished round (not at start)
    Lessons from Stable: content rating 'General' (no alcohol/gambling ads); developer phones get Google test ads
@@ -52,6 +58,19 @@
   ADS.noAds=()=>S.store.get('kit.noads','')==='1';   /* the game sets this when "no ads" is bought: Studio.store.set('kit.noads','1') */
   ADS.rewarded=()=>ADS.impl?ADS.impl.rewarded():Promise.resolve(false);
   ADS.interstitial=()=>(ADS.impl&&!ADS.noAds())?ADS.impl.interstitial():Promise.resolve();
+  /* (kit 1.3, Ørjan 5.12) interstitials only once the player is hooked, only on good moments, never after a loss */
+  const POL=Object.assign({hookedMin:20,sessions:2,graceMin:3,gapMin:4},A0.policy||{});
+  const sessStart=Date.now();let lastAd=0;
+  const num=k=>+S.store.get(k,'0')||0;
+  S.store.set('kit.ad.sess',String(num('kit.ad.sess')+1));
+  setInterval(()=>{if(S.hook('isPlaying')&&!document.hidden)S.store.set('kit.ad.play',String(num('kit.ad.play')+5));},5000);
+  ADS.hooked=()=>num('kit.ad.play')>=POL.hookedMin*60&&num('kit.ad.sess')>=POL.sessions;
+  ADS.momentOk=kind=>!!kind&&kind!=='loss'&&ADS.hooked()&&Date.now()-sessStart>=POL.graceMin*60000&&Date.now()-lastAd>=POL.gapMin*60000;
+  ADS.moment=async kind=>{
+    if(!ADS.impl||ADS.noAds()||!ADS.momentOk(kind)||S.hook('isPlaying'))return false;
+    lastAd=Date.now();
+    try{if(S.stats&&S.stats.event)S.stats.event('ad',{kind:'interstitial',at:String(kind).slice(0,20)});}catch(e){}
+    await S.timeout(ADS.impl.interstitial(),45000);return true;};
   ADS.privacy=()=>ADS.impl?ADS.impl.privacy():Promise.resolve();
   ADS.askTracking=()=>ADS.impl?ADS.impl.askTracking():Promise.resolve();
   S.on('flags',()=>{if(!ADS.impl)ADS.start();});
