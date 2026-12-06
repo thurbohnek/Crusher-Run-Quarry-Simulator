@@ -620,6 +620,7 @@
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
     studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
+    if ((got.length || rep.newBest) && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report') Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);   /* only on good shifts (Ørjan 5.12) */
     if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => finale(); }
   }
   // ---------- the finale ----------

@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.2.4';
+  S.kitVersion='1.3.1';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -61,6 +61,28 @@
     grant:()=>{},owned:()=>{},back:()=>false,deepLink:()=>{},audioReset:()=>{},toast:null
   },S.hooks||{});
   S.hook=(name,...a)=>{try{const f=S.hooks[name];return typeof f==='function'?f(...a):undefined;}catch(e){S.log('hook',name,e);return undefined;}};
+
+  /* ---- (1.3.1) how hooked the player is: seconds actually played (hooks.isPlaying) and number of sessions ---- */
+  S.play={start:Date.now(),sec:()=>+S.store.get('kit.ad.play','0')||0,sess:()=>+S.store.get('kit.ad.sess','0')||0};
+  S.store.set('kit.ad.sess',String(S.play.sess()+1));
+  setInterval(()=>{if(S.hook('isPlaying')&&!document.hidden)S.store.set('kit.ad.play',String(S.play.sec()+5));},5000);
+  /* (1.3.1, Ørjan 6.12) ask for a rating only on a good moment, once the player is hooked: the store's own box,
+     never a fallback page. Defaults (cfg.rate): 15 min played, 2nd session, not in the first 2 min, at most every 60 days.
+     Apple/Google decide themselves whether the box is really shown (Apple: max 3 times a year). */
+  S.rateMoment=async kind=>{
+    if(!S.native||!kind||kind==='loss')return false;const R=S.plugin('AppReview');if(!R)return false;
+    const P=Object.assign({minMin:15,sessions:2,graceMin:2,gapDays:60},S.cfg.rate||{});
+    if(S.play.sec()<P.minMin*60||S.play.sess()<P.sessions||Date.now()-S.play.start<P.graceMin*60000)return false;
+    if(Date.now()-(+S.store.get('kit.rate.at','0')||0)<P.gapDays*864e5||S.hook('isPlaying'))return false;
+    S.store.set('kit.rate.at',String(Date.now()));
+    try{if(S.stats&&S.stats.event)S.stats.event('rate',{at:String(kind).slice(0,20)});}catch(e){}
+    try{await R.requestReview();return true;}catch(e){return false;}};
+  /* One call for every good moment (win, goal, record …): a full-screen ad if the ad rules allow it, otherwise maybe the
+     store's own rating box. Never call it after a loss. */
+  S.goodMoment=async kind=>{let shown=false;
+    try{if(S.ads&&S.ads.moment)shown=await S.ads.moment(kind);}catch(e){}
+    try{if(!shown)await S.rateMoment(kind);}catch(e){}
+    return shown;};
 
   /* ---- a plain toast, used when the game has none ---- */
   S.toast=(text,ms)=>{

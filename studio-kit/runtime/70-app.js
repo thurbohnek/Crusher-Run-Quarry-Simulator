@@ -30,5 +30,6 @@
     :(S.cfg.android&&S.cfg.android.package?'https://play.google.com/store/apps/details?id='+S.cfg.android.package:'');
   A.rate=async()=>{const R=S.plugin('AppReview');if(R){try{await R.requestReview();return true;}catch(e){}}
     const u=A.storeUrl();if(u)try{window.open(u,'_blank','noopener');}catch(e){}return false;};
+  A.rateMoment=k=>S.rateMoment(k);
   if(S.native)document.documentElement.classList.add('studio-app','studio-'+S.platform);
 })();

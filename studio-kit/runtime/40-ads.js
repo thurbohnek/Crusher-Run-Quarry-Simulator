@@ -60,12 +60,9 @@
   ADS.interstitial=()=>(ADS.impl&&!ADS.noAds())?ADS.impl.interstitial():Promise.resolve();
   /* (kit 1.3, Ørjan 5.12) interstitials only once the player is hooked, only on good moments, never after a loss */
   const POL=Object.assign({hookedMin:20,sessions:2,graceMin:3,gapMin:4},A0.policy||{});
-  const sessStart=Date.now();let lastAd=0;
-  const num=k=>+S.store.get(k,'0')||0;
-  S.store.set('kit.ad.sess',String(num('kit.ad.sess')+1));
-  setInterval(()=>{if(S.hook('isPlaying')&&!document.hidden)S.store.set('kit.ad.play',String(num('kit.ad.play')+5));},5000);
-  ADS.hooked=()=>num('kit.ad.play')>=POL.hookedMin*60&&num('kit.ad.sess')>=POL.sessions;
-  ADS.momentOk=kind=>!!kind&&kind!=='loss'&&ADS.hooked()&&Date.now()-sessStart>=POL.graceMin*60000&&Date.now()-lastAd>=POL.gapMin*60000;
+  let lastAd=0;
+  ADS.hooked=()=>S.play.sec()>=POL.hookedMin*60&&S.play.sess()>=POL.sessions;
+  ADS.momentOk=kind=>!!kind&&kind!=='loss'&&ADS.hooked()&&Date.now()-S.play.start>=POL.graceMin*60000&&Date.now()-lastAd>=POL.gapMin*60000;
   ADS.moment=async kind=>{
     if(!ADS.impl||ADS.noAds()||!ADS.momentOk(kind)||S.hook('isPlaying'))return false;
     lastAd=Date.now();
