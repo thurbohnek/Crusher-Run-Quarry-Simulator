@@ -41,5 +41,9 @@
     "rewardedAndroid": "ca-app-pub-8561246068204270/3687444930",
     "interstitialIos": "ca-app-pub-8561246068204270/9630940711",
     "interstitialAndroid": "ca-app-pub-8561246068204270/3775978807"
+  },
+  "revenuecat": {
+    "ios": "appl_PABWyblmsgxOZDaifwxOBwjiMGx",
+    "android": "goog_rpfKxhGHhHwfxqRmZQLaicnBukn"
   }
 }
