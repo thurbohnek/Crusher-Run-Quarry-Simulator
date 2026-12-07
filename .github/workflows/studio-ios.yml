@@ -1,6 +1,6 @@
 # Studio kit: builds the iPhone/iPad app on a GitHub-hosted Mac and (upload=true) sends it to App Store Connect / TestFlight.
 # From Stable's ios.yml. Copied into the game repo by studio-kit/tools/install.mjs.
-#   Always: simulator build + screenshots (artifact "simulator" and branch ci-logs-ios, so chats can fetch them with git).
+#   Without upload (or with simulator=true): simulator build + screenshots (artifact "simulator" and branch ci-logs-ios, so chats can fetch them with git).
 #   upload: archive, sign (automatic, App Store Connect API key) and upload. Build number = this workflow's run number.
 # Secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8. Repo variable XCODE_MAJOR=26 forces Xcode 26
 # (default: newest Xcode 27 – Apple requires the iOS 27 SDK from April 2027).
@@ -22,6 +22,10 @@ on:
         description: 'Include AdMob ads (admob.iosAppId in studio.config.json)'
         type: boolean
         default: false
+      simulator:
+        description: 'Also build for the simulator + screenshots when uploading (adds ~20 min)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,7 +33,7 @@ permissions:
 jobs:
   ios:
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -57,6 +61,7 @@ jobs:
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
           bash studio-kit/apps/ios/scripts/prepare.sh
       - name: Build for simulator and take screenshots
+        if: ${{ !inputs.upload || inputs.simulator }}
         working-directory: .studio/ios
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
@@ -75,13 +80,13 @@ jobs:
           SCHEME=$(node -p 'require("../../studio.config.json").urlScheme||""')
           if [ -n "$SCHEME" ]; then xcrun simctl openurl "$UDID" "$SCHEME://test" || echo "::warning::openurl failed"; sleep 6; xcrun simctl io "$UDID" screenshot shots/deep-link.png || true; fi
       - uses: actions/upload-artifact@v5
-        if: always()
+        if: ${{ always() && (!inputs.upload || inputs.simulator) }}
         with:
           name: simulator
           path: .studio/ios/shots/
           if-no-files-found: ignore
       - name: Save simulator screenshots (branch ci-logs-ios)
-        if: always()
+        if: ${{ always() && (!inputs.upload || inputs.simulator) }}
         run: |
           D=$(mktemp -d); mkdir -p "$D/ios-sim"; cp .studio/ios/shots/*.png "$D/ios-sim/" 2>/dev/null || true
           cd "$D" && git init -q -b ci-logs-ios && git -c user.name=ci -c user.email=ci@local add . \
