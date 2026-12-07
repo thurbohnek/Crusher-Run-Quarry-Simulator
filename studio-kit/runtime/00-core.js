@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.3.3';
+  S.kitVersion='1.3.4';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -20,6 +20,10 @@
      Studio.dev(true), so tests and development work as before. ---- */
   S.webBlocked=(()=>{if(cfg.webPlay!==false||S.native)return false;
     try{const l=location;if(l.protocol==='file:'||l.protocol==='about:'||!l.hostname||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(l.hostname))return false;
+      /* ?test turns the game on in this browser for good (Ørjan tests on his own phone/PC without an iPhone); ?test=0 turns it off */
+      const m=/[?&]test(?:=([^&]*))?(?:&|$)/.exec(l.search),K=(cfg.storagePrefix||'')+'kit.webtest';
+      if(m){if(m[1]==='0')localStorage.removeItem(K);else localStorage.setItem(K,'1');}
+      if(localStorage.getItem(K)==='1')return false;
       if(localStorage.getItem((cfg.storagePrefix||'')+'kit.dev')==='1')return false;}catch(e){}
     return true;})();
   S.webLanding=()=>{
