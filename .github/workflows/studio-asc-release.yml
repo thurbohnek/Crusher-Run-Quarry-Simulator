@@ -14,7 +14,7 @@ on:
         description: 'Version, e.g. 1.0 (needs .github/asc/<version>.json)'
         required: true
       step:
-        description: 'prepare, submit, release or listing'
+        description: 'prepare, submit, cancel, release, listing or testflight'
         required: true
         default: prepare
 

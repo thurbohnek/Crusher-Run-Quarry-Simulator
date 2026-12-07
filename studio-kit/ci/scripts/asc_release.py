@@ -37,6 +37,31 @@ else:
                                                        'relationships': {'app': {'data': {'type': 'apps', 'id': app}}}}})
     if not r: finish()
     vid = r['data']['id']; log(f'Version {V} created (released automatically when approved)')
+# step=testflight: give the build in <VERSION>.json to the external TestFlight groups (public links) and send it to
+# Beta App Review, so a tester with an iPhone can install it (TestFlight purchases are sandbox: nothing is charged)
+if STEP == 'testflight':
+    bid = None
+    for i in range(20):
+        bs = req('GET', '/v1/builds', **{'filter[app]': app, 'filter[version]': CFG['build']})['data']
+        if bs and bs[0]['attributes']['processingState'] == 'VALID': bid = bs[0]['id']; b0 = bs[0]; break
+        time.sleep(45)
+    if not bid: ERR.append(f'build {CFG["build"]} not processed yet'); finish()
+    if b0['attributes'].get('usesNonExemptEncryption') is None:
+        if req('PATCH', f'/v1/builds/{bid}', {'data': {'type': 'builds', 'id': bid, 'attributes': {'usesNonExemptEncryption': False}}}) is not None: log('Export compliance: no non-exempt encryption')
+    wt = CFG.get('whatToTest') or CFG['whatsNew'].get('en-US')
+    bl = (req('GET', f'/v1/builds/{bid}/betaBuildLocalizations') or {'data': []})['data']
+    en = [x for x in bl if x['attributes']['locale'] == 'en-US']
+    if en: req('PATCH', f'/v1/betaBuildLocalizations/{en[0]["id"]}', {'data': {'type': 'betaBuildLocalizations', 'id': en[0]['id'], 'attributes': {'whatsNew': wt}}})
+    else: req('POST', '/v1/betaBuildLocalizations', {'data': {'type': 'betaBuildLocalizations', 'attributes': {'locale': 'en-US', 'whatsNew': wt}, 'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}})
+    log('What to Test set')
+    for g in req('GET', '/v1/betaGroups', **{'filter[app]': app, 'limit': '50'})['data']:
+        a = g['attributes']
+        if a.get('isInternalGroup'): continue
+        if req('POST', f'/v1/betaGroups/{g["id"]}/relationships/builds', {'data': [{'type': 'builds', 'id': bid}]}) is not None:
+            log(f'Build {CFG["build"]} in group "{a.get("name")}"' + (f' – public link {a["publicLink"]}' if a.get('publicLinkEnabled') and a.get('publicLink') else ''))
+    r = req('POST', '/v1/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions', 'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}}, ok=(200, 201, 409))
+    if r is not None: log('Sent to Beta App Review' + (' (already sent)' if not r.get('data') else f' ({r["data"]["attributes"].get("betaReviewState")})'))
+    finish()
 # step=cancel: pull a version back out of Apple's review queue (WAITING_FOR_REVIEW) so screenshots/texts can be changed, then submit again
 if STEP == 'cancel':
     subs = req('GET', '/v1/reviewSubmissions', **{'filter[app]': app, 'filter[platform]': 'IOS', 'filter[state]': 'WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES'})['data']
