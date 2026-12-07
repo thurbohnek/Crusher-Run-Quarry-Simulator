@@ -5,6 +5,7 @@
   "fullName": "Crusher Run: Quarry Simulator",
   "storagePrefix": "rc_",
   "version": "1.0.3",
+  "webPlay": false,
   "background": "#0F1012",
   "intro": true,
   "modules": [
@@ -23,6 +24,7 @@
   },
   "ios": {
     "bundleId": "app.grane.crusherrun",
+    "appStoreId": "6840621440",
     "deviceFamily": "1",
     "phoneOrientations": [
       "Portrait"
@@ -30,6 +32,7 @@
   },
   "android": {
     "package": "app.grane.crusherrun",
+    "playLive": false,
     "orientation": "portrait"
   },
   "iconBackground": "#C99F02",

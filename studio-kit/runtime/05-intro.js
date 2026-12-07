@@ -23,7 +23,7 @@
   try{if(sessionStorage.getItem('studio.introSkip')){sessionStorage.removeItem('studio.introSkip');skip=true;}}catch(e){}
   let q='';try{q=location.search||'';}catch(e){}
   const forced=window.STUDIO_INTRO===1||/[?&]intro=1\b/.test(q);
-  if(!S.cfg.intro||skip||/[?&]nointro\b/.test(q)||(navigator.webdriver&&!forced)){finish();return;}
+  if(!S.cfg.intro||S.webBlocked||skip||/[?&]nointro\b/.test(q)||(navigator.webdriver&&!forced)){finish();return;}
 
   const FU='/*@FONT:unbounded-800-studiograne.woff*/',FB='/*@FONT:baloo2-700-skip.woff*/';
   const css="@font-face{font-family:'StudioIntroU';font-weight:800;font-display:block;src:url(data:font/woff;base64,"+FU+") format('woff')}"

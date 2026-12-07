@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.3.2';
+  S.kitVersion='1.3.3';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -14,6 +14,35 @@
   S.native=(()=>{try{const C=cap();return !!(C&&(C.isNativePlatform?C.isNativePlatform():C.getPlatform&&C.getPlatform()!=='web'));}catch(e){return false;}})();
   S.platform=(()=>{try{const C=cap();const p=C&&C.getPlatform&&C.getPlatform();return p==='ios'||p==='android'?p:'web';}catch(e){return 'web';}})();
   S.ios=S.platform==='ios';S.android=S.platform==='android';S.web=S.platform==='web';
+  /* ---- apps only ("webPlay": false in studio.config.json, Ørjan 7.12.2026): in a web browser the page shows where to
+     get the app instead of the game. The rest of the page is stopped before the game script (<plaintext>), and S.demo
+     keeps the kit's network parts (account, cloud, stats, live) quiet. Still playable on file:, localhost and with
+     Studio.dev(true), so tests and development work as before. ---- */
+  S.webBlocked=(()=>{if(cfg.webPlay!==false||S.native)return false;
+    try{const l=location;if(l.protocol==='file:'||l.protocol==='about:'||!l.hostname||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(l.hostname))return false;
+      if(localStorage.getItem((cfg.storagePrefix||'')+'kit.dev')==='1')return false;}catch(e){}
+    return true;})();
+  S.webLanding=()=>{
+    const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const ios=cfg.ios&&cfg.ios.appStoreId?'https://apps.apple.com/app/id'+cfg.ios.appStoreId:'';
+    const and=cfg.android&&cfg.android.package&&cfg.android.playLive!==false?'https://play.google.com/store/apps/details?id='+cfg.android.package:'';
+    const btn=(h,t)=>'<a href="'+h+'" style="display:block;margin:10px auto;max-width:280px;padding:14px 18px;border-radius:14px;background:#f4f1ea;color:#111;font-weight:800;text-decoration:none">'+t+'</a>';
+    const soon=t=>'<div style="margin:10px auto;max-width:280px;padding:13px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.25);color:#c9ccd2;font-weight:700">'+t+'</div>';
+    const priv=(cfg.site&&cfg.site.privacy)||'privacy.html';
+    document.title=cfg.fullName||cfg.name||document.title;
+    document.body.innerHTML='<div style="position:fixed;inset:0;overflow:auto;background:'+esc(cfg.background||'#0b0d12')+';color:#f4f1ea;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:12vh 20px 40px;box-sizing:border-box">'
+      +'<div style="font-size:13px;letter-spacing:.12em;color:#a2a6ad;margin-bottom:10px">STUDIO.GRANE</div>'
+      +'<h1 style="font-size:30px;line-height:1.15;margin:0 0 12px">'+esc(cfg.fullName||cfg.name)+'</h1>'
+      +'<p style="color:#c9ccd2;margin:0 auto 26px;max-width:340px">This game is played in the app on iPhone and Android.</p>'
+      +(ios?btn(ios,'Download on the App Store'):'')
+      +(and?btn(and,'Get it on Google Play'):soon('Android: coming soon to Google Play'))
+      +'<p style="margin-top:34px;font-size:14px"><a href="'+esc(priv)+'" style="color:#a2a6ad">Privacy policy</a></p></div>';
+    document.body.style.margin='0';
+  };
+  if(S.webBlocked){S.demo=true;
+    try{document.write('<plaintext style="display:none">');}catch(e){}
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>S.webLanding());else S.webLanding();}
+
   /* a Capacitor plugin, or null (older app build without it, or the web) */
   S.plugin=n=>{try{const C=cap();if(!C||!C.Plugins||!C.Plugins[n])return null;if(C.isPluginAvailable&&!C.isPluginAvailable(n))return null;return C.Plugins[n];}catch(e){return null;}};
   /* is a native plugin compiled into this app build (works also before Capacitor has made the JS proxy) */

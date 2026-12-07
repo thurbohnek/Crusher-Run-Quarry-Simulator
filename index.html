@@ -10,7 +10,7 @@
 <!--studio-kit:start--><meta name="studio-game" content="crusher-run">
 <meta name="studio-version" content="1.0.3">
 <meta name="studio-native" content="">
-<meta name="studio-kit" content="1.2.8"><!--studio-kit:end-->
+<meta name="studio-kit" content="1.3.3"><!--studio-kit:end-->
 </head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -231,7 +231,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <div class="ov hidden" id="ovMain"></div>
   <div class="coach hidden" id="coach"><div class="hole" id="coachHole"></div><div class="bub" id="coachBub"><p id="coachTxt"></p><div class="row" style="justify-content:flex-end"><button class="btn sm" id="coachSkip">Skip</button><button class="btn sm pri" id="coachNext">Next</button></div></div></div>
 </div>
-<!--studio-kit:start--><script data-studio-kit>window.STUDIO_CONFIG={"id":"crusher-run","name":"Crusher Run","fullName":"Crusher Run: Quarry Simulator","storagePrefix":"rc_","version":"1.0.3","background":"#0F1012","intro":true,"modules":["intro","stats"],"supabase":{"url":"https://aagsijugicoyvrjpbwfk.supabase.co","key":"sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"},"ios":{"bundleId":"app.grane.crusherrun","deviceFamily":"1","phoneOrientations":["Portrait"]},"android":{"package":"app.grane.crusherrun","orientation":"portrait"},"iconBackground":"#C99F02","admob":{"test":false,"iosAppId":"ca-app-pub-8561246068204270~8476737184","androidAppId":"ca-app-pub-8561246068204270~7163655514","rewardedIos":"ca-app-pub-8561246068204270/9323574136","rewardedAndroid":"ca-app-pub-8561246068204270/3687444930","interstitialIos":"","interstitialAndroid":""}};
+<!--studio-kit:start--><script data-studio-kit>window.STUDIO_CONFIG={"id":"crusher-run","name":"Crusher Run","fullName":"Crusher Run: Quarry Simulator","storagePrefix":"rc_","version":"1.0.3","webPlay":false,"background":"#0F1012","intro":true,"modules":["intro","stats"],"supabase":{"url":"https://aagsijugicoyvrjpbwfk.supabase.co","key":"sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"},"ios":{"bundleId":"app.grane.crusherrun","appStoreId":"6840621440","deviceFamily":"1","phoneOrientations":["Portrait"]},"android":{"package":"app.grane.crusherrun","playLive":false,"orientation":"portrait"},"iconBackground":"#C99F02","admob":{"test":false,"iosAppId":"ca-app-pub-8561246068204270~8476737184","androidAppId":"ca-app-pub-8561246068204270~7163655514","rewardedIos":"ca-app-pub-8561246068204270/9323574136","rewardedAndroid":"ca-app-pub-8561246068204270/3687444930","interstitialIos":"ca-app-pub-8561246068204270/9630940711","interstitialAndroid":"ca-app-pub-8561246068204270/3775978807"},"revenuecat":{"ios":"appl_PABWyblmsgxOZDaifwxOBwjiMGx","android":"goog_rpfKxhGHhHwfxqRmZQLaicnBukn"}};
 /* ===== Studio.grane kit: core =====
    One global, `Studio`, shared by every Studio.grane game. The build (build/studio-build.mjs) puts
    window.STUDIO_CONFIG (from studio.config.json) in front of these files.
@@ -240,7 +240,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.2.3';
+  S.kitVersion='1.3.3';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -248,6 +248,35 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   S.native=(()=>{try{const C=cap();return !!(C&&(C.isNativePlatform?C.isNativePlatform():C.getPlatform&&C.getPlatform()!=='web'));}catch(e){return false;}})();
   S.platform=(()=>{try{const C=cap();const p=C&&C.getPlatform&&C.getPlatform();return p==='ios'||p==='android'?p:'web';}catch(e){return 'web';}})();
   S.ios=S.platform==='ios';S.android=S.platform==='android';S.web=S.platform==='web';
+  /* ---- apps only ("webPlay": false in studio.config.json, Ørjan 7.12.2026): in a web browser the page shows where to
+     get the app instead of the game. The rest of the page is stopped before the game script (<plaintext>), and S.demo
+     keeps the kit's network parts (account, cloud, stats, live) quiet. Still playable on file:, localhost and with
+     Studio.dev(true), so tests and development work as before. ---- */
+  S.webBlocked=(()=>{if(cfg.webPlay!==false||S.native)return false;
+    try{const l=location;if(l.protocol==='file:'||l.protocol==='about:'||!l.hostname||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(l.hostname))return false;
+      if(localStorage.getItem((cfg.storagePrefix||'')+'kit.dev')==='1')return false;}catch(e){}
+    return true;})();
+  S.webLanding=()=>{
+    const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const ios=cfg.ios&&cfg.ios.appStoreId?'https://apps.apple.com/app/id'+cfg.ios.appStoreId:'';
+    const and=cfg.android&&cfg.android.package&&cfg.android.playLive!==false?'https://play.google.com/store/apps/details?id='+cfg.android.package:'';
+    const btn=(h,t)=>'<a href="'+h+'" style="display:block;margin:10px auto;max-width:280px;padding:14px 18px;border-radius:14px;background:#f4f1ea;color:#111;font-weight:800;text-decoration:none">'+t+'</a>';
+    const soon=t=>'<div style="margin:10px auto;max-width:280px;padding:13px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.25);color:#c9ccd2;font-weight:700">'+t+'</div>';
+    const priv=(cfg.site&&cfg.site.privacy)||'privacy.html';
+    document.title=cfg.fullName||cfg.name||document.title;
+    document.body.innerHTML='<div style="position:fixed;inset:0;overflow:auto;background:'+esc(cfg.background||'#0b0d12')+';color:#f4f1ea;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:12vh 20px 40px;box-sizing:border-box">'
+      +'<div style="font-size:13px;letter-spacing:.12em;color:#a2a6ad;margin-bottom:10px">STUDIO.GRANE</div>'
+      +'<h1 style="font-size:30px;line-height:1.15;margin:0 0 12px">'+esc(cfg.fullName||cfg.name)+'</h1>'
+      +'<p style="color:#c9ccd2;margin:0 auto 26px;max-width:340px">This game is played in the app on iPhone and Android.</p>'
+      +(ios?btn(ios,'Download on the App Store'):'')
+      +(and?btn(and,'Get it on Google Play'):soon('Android: coming soon to Google Play'))
+      +'<p style="margin-top:34px;font-size:14px"><a href="'+esc(priv)+'" style="color:#a2a6ad">Privacy policy</a></p></div>';
+    document.body.style.margin='0';
+  };
+  if(S.webBlocked){S.demo=true;
+    try{document.write('<plaintext style="display:none">');}catch(e){}
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>S.webLanding());else S.webLanding();}
+
   /* a Capacitor plugin, or null (older app build without it, or the web) */
   S.plugin=n=>{try{const C=cap();if(!C||!C.Plugins||!C.Plugins[n])return null;if(C.isPluginAvailable&&!C.isPluginAvailable(n))return null;return C.Plugins[n];}catch(e){return null;}};
   /* is a native plugin compiled into this app build (works also before Capacitor has made the JS proxy) */
@@ -296,6 +325,28 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   },S.hooks||{});
   S.hook=(name,...a)=>{try{const f=S.hooks[name];return typeof f==='function'?f(...a):undefined;}catch(e){S.log('hook',name,e);return undefined;}};
 
+  /* ---- (1.3.1) how hooked the player is: seconds actually played (hooks.isPlaying) and number of sessions ---- */
+  S.play={start:Date.now(),sec:()=>+S.store.get('kit.ad.play','0')||0,sess:()=>+S.store.get('kit.ad.sess','0')||0};
+  S.store.set('kit.ad.sess',String(S.play.sess()+1));
+  setInterval(()=>{if(S.hook('isPlaying')&&!document.hidden)S.store.set('kit.ad.play',String(S.play.sec()+5));},5000);
+  /* (1.3.1, Ørjan 6.12) ask for a rating only on a good moment, once the player is hooked: the store's own box,
+     never a fallback page. Defaults (cfg.rate): 15 min played, 2nd session, not in the first 2 min, at most every 60 days.
+     Apple/Google decide themselves whether the box is really shown (Apple: max 3 times a year). */
+  S.rateMoment=async kind=>{
+    if(!S.native||!kind||kind==='loss')return false;const R=S.plugin('AppReview');if(!R)return false;
+    const P=Object.assign({minMin:15,sessions:2,graceMin:2,gapDays:60},S.cfg.rate||{});
+    if(S.play.sec()<P.minMin*60||S.play.sess()<P.sessions||Date.now()-S.play.start<P.graceMin*60000)return false;
+    if(Date.now()-(+S.store.get('kit.rate.at','0')||0)<P.gapDays*864e5||S.hook('isPlaying'))return false;
+    S.store.set('kit.rate.at',String(Date.now()));
+    try{if(S.stats&&S.stats.event)S.stats.event('rate',{at:String(kind).slice(0,20)});}catch(e){}
+    try{await R.requestReview();return true;}catch(e){return false;}};
+  /* One call for every good moment (win, goal, record …): a full-screen ad if the ad rules allow it, otherwise maybe the
+     store's own rating box. Never call it after a loss. */
+  S.goodMoment=async kind=>{let shown=false;
+    try{if(S.ads&&S.ads.moment)shown=await S.ads.moment(kind);}catch(e){}
+    try{if(!shown)await S.rateMoment(kind);}catch(e){}
+    return shown;};
+
   /* ---- a plain toast, used when the game has none ---- */
   S.toast=(text,ms)=>{
     if(typeof S.hooks.toast==='function'){try{return S.hooks.toast(text,ms);}catch(e){}}
@@ -336,7 +387,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   try{if(sessionStorage.getItem('studio.introSkip')){sessionStorage.removeItem('studio.introSkip');skip=true;}}catch(e){}
   let q='';try{q=location.search||'';}catch(e){}
   const forced=window.STUDIO_INTRO===1||/[?&]intro=1\b/.test(q);
-  if(!S.cfg.intro||skip||/[?&]nointro\b/.test(q)||(navigator.webdriver&&!forced)){finish();return;}
+  if(!S.cfg.intro||S.webBlocked||skip||/[?&]nointro\b/.test(q)||(navigator.webdriver&&!forced)){finish();return;}
 
   const FU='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',FB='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';
   const css="@font-face{font-family:'StudioIntroU';font-weight:800;font-display:block;src:url(data:font/woff;base64,"+FU+") format('woff')}"
@@ -6627,6 +6678,7 @@ const Render = (() => {
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
     studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
+    if ((got.length || rep.newBest) && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report') Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);   /* only on good shifts (Ørjan 5.12) */
     if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => finale(); }
   }
   // ---------- the finale ----------
