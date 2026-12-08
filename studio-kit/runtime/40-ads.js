@@ -32,9 +32,15 @@
     let AGE={minor:null,under13:false};
     try{AGE=await S.timeout(S.age(),2500,AGE)||AGE;}catch(e){}
     const MINOR=AGE.minor===true;
+    /* (kit 1.4, EU) Google's consent (UMP) comes BEFORE the ads SDK starts – the SDK and the Unity adapter make network
+       requests when they start. No consent where it is required = no ads at all (canRequestAds false). Under 18:
+       tagForUnderAgeOfConsent, no form, non-personalised ads only. */
+    let C=null;
+    try{C=await A.requestConsentInfo(MINOR?{tagForUnderAgeOfConsent:true}:{});
+      if(!MINOR&&C&&C.isConsentFormAvailable&&C.status==='REQUIRED')C=await A.showConsentForm();}catch(e){C=null;}
+    if(C&&C.canRequestAds===false){ADS.why='no ad consent';return null;}
     await A.initialize(Object.assign({initializeForTesting:TEST,maxAdContentRating:'General'},
       MINOR?{tagForUnderAgeOfConsent:true,tagForChildDirectedTreatment:!!AGE.under13}:{}));
-    if(!MINOR)try{const c=await A.requestConsentInfo();if(c&&c.isConsentFormAvailable&&c.status==='REQUIRED')await A.showConsentForm();}catch(e){}
     let asked=!S.ios||MINOR;
     const askTracking=async()=>{if(asked)return;asked=true;try{const t=await A.trackingAuthorizationStatus();if(t&&t.status==='notDetermined')await A.requestTrackingAuthorization();}catch(e){}};
     const pause=()=>{const was=!!S.hook('isPlaying');if(was)S.hook('pause');return was;};
@@ -68,7 +74,9 @@
     lastAd=Date.now();
     try{if(S.stats&&S.stats.event)S.stats.event('ad',{kind:'interstitial',at:String(kind).slice(0,20)});}catch(e){}
     await S.timeout(ADS.impl.interstitial(),45000);return true;};
-  ADS.privacy=()=>ADS.impl?ADS.impl.privacy():Promise.resolve();
+  /* the privacy choices must also open when the player said no before (then there is no impl): ask Google's form, then try again */
+  ADS.privacy=()=>{if(ADS.impl)return ADS.impl.privacy();const A=S.plugin('AdMob');if(!A||!(S.ios||S.android))return Promise.resolve();
+    return Promise.resolve().then(()=>A.requestConsentInfo()).then(c=>c&&c.isConsentFormAvailable?A.showConsentForm():null).catch(()=>{}).then(()=>ADS.start());};
   ADS.askTracking=()=>ADS.impl?ADS.impl.askTracking():Promise.resolve();
   S.on('flags',()=>{if(!ADS.impl)ADS.start();});
 })();

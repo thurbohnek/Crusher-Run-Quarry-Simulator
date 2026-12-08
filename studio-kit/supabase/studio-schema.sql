@@ -176,3 +176,22 @@ end $function$;
 --   make a tester admin:      insert into public.studio_admins(game, user_id, note) select 'molten', user_id, 'Ørjan'
 --                             from public.studio_saves where game = 'molten' and restore_code = '<code>';
 --   find a save:              select user_id, updated_at, restore_code from public.studio_saves where game = 'molten' order by updated_at desc;
+
+
+-- (kit 1.4.1, 8.12.2026) "How you compare": percent of sharing players below a value – one number, null under 20 players.
+create or replace function public.studio_percentile(p_game text, p_metric text, p_value numeric)
+returns numeric language plpgsql stable security definer set search_path = '' as $$
+declare n int; below int;
+begin
+  if p_game !~ '^[a-z0-9-]{2,32}$' or p_metric !~ '^[a-zA-Z0-9_]{1,24}$' or p_value is null then return null; end if;
+  with per as (
+    select e.player, max((e.data->>p_metric)::numeric) v from public.studio_events e
+     where e.game = p_game and e.at > now() - interval '90 days' and e.kind in ('start','beat','hide','run','progress')
+       and jsonb_typeof(e.data->p_metric) = 'number' group by e.player)
+  select count(*), count(*) filter (where v < p_value) into n, below from per;
+  if n < 20 then return null; end if;
+  return round(100.0 * below / n);
+end $$;
+revoke all on function public.studio_percentile(text, text, numeric) from public;
+grant execute on function public.studio_percentile(text, text, numeric) to anon, authenticated;
+create index if not exists studio_events_game_at on public.studio_events (game, at);

@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.3.6';
+  S.kitVersion='1.4.2';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -77,7 +77,7 @@
     keys(){const a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(P)===0)a.push(k);}}catch(e){}return a;}
   };
   /* keys the kit keeps for itself under the prefix and never sends to the cloud save */
-  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId'];
+  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId','kit.statsOk'];
 
   /* ---- events: Studio.on('adClosed', fn) ... ---- */
   const L={};
@@ -118,6 +118,8 @@
   /* One call for every good moment (win, goal, record …): a full-screen ad if the ad rules allow it, otherwise maybe the
      store's own rating box. Never call it after a loss. */
   S.goodMoment=async kind=>{let shown=false;
+    /* (1.4) the first good moment asks "share anonymous play stats?" (once) instead of an ad or rating box */
+    try{if(S.ui&&S.ui.statsAskDue&&S.ui.statsAskDue(kind)){S.ui.statsAsk();return false;}}catch(e){}
     try{if(S.ads&&S.ads.moment)shown=await S.ads.moment(kind);}catch(e){}
     try{if(!shown)await S.rateMoment(kind);}catch(e){}
     return shown;};
