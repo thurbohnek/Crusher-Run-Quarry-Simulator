@@ -6,6 +6,8 @@ tok = jwt.encode({'iss': os.environ['ISSUER_ID'], 'iat': int(time.time()), 'exp'
                  os.environ['KEY_P8'], algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
 H = {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}; B = 'https://api.appstoreconnect.apple.com'
 LOG = []; ERR = []
+_LAST = {'code': 0}
+def _last_fail(): return _LAST['code'] >= 400
 def log(s): LOG.append(s); print(s)
 def req(m, p, body=None, ok=(200, 201, 204), **q):
     r = None
@@ -14,6 +16,7 @@ def req(m, p, body=None, ok=(200, 201, 204), **q):
         except requests.exceptions.RequestException as e:
             print('retry', m, p, e); time.sleep(10 * (i + 1))
     if r is None: ERR.append(f'{m} {p} -> no answer'); return None
+    _LAST['code'] = r.status_code
     if r.status_code not in ok:
         msg = f'{m} {p} -> {r.status_code} {r.text[:400]}'; ERR.append(msg); print('ERR', msg); return None
     return r.json() if r.text else {}
@@ -57,8 +60,21 @@ if STEP == 'testflight':
     for g in req('GET', '/v1/betaGroups', **{'filter[app]': app, 'limit': '50'})['data']:
         a = g['attributes']
         if a.get('isInternalGroup'): continue
-        if req('POST', f'/v1/betaGroups/{g["id"]}/relationships/builds', {'data': [{'type': 'builds', 'id': bid}]}) is not None:
-            log(f'Build {CFG["build"]} in group "{a.get("name")}"' + (f' – public link {a["publicLink"]}' if a.get('publicLinkEnabled') and a.get('publicLink') else ''))
+        name = a.get('name'); link = f' – public link {a["publicLink"]}' if a.get('publicLinkEnabled') and a.get('publicLink') else ''
+        inb = req('GET', f'/v1/betaGroups/{g["id"]}/relationships/builds', ok=(200, 404), limit='200') or {}
+        if any(x.get('id') == bid for x in inb.get('data', [])): log(f'Build {CFG["build"]} already in group "{name}"' + link); continue
+        # (8.12) Apple sometimes answers 404 "no resource of type builds" on the group side for a fresh build:
+        # try the build side too, and wait a minute between tries (the build is often not ready for external testing yet)
+        done = False
+        for t in range(6):
+            body = {'data': [{'type': 'builds', 'id': bid}]}
+            if req('POST', f'/v1/betaGroups/{g["id"]}/relationships/builds', body, ok=(200, 201, 204, 404, 409, 422)) is not None and not _last_fail():
+                done = True; break
+            if req('POST', f'/v1/builds/{bid}/relationships/betaGroups', {'data': [{'type': 'betaGroups', 'id': g['id']}]}, ok=(200, 201, 204, 404, 409, 422)) is not None and not _last_fail():
+                done = True; break
+            log(f'group "{name}": Apple not ready for build {CFG["build"]} yet ({_LAST["code"]}) – try {t + 1}/6'); time.sleep(60)
+        if done: log(f'Build {CFG["build"]} in group "{name}"' + link)
+        else: ERR.append(f'could not add build {CFG["build"]} to group "{name}" (last answer {_LAST["code"]}) – add it in App Store Connect → TestFlight → {name} → Builds +')
     for x in req('GET', '/v1/builds', **{'filter[app]': app, 'filter[preReleaseVersion.version]': V, 'include': 'buildBetaDetail', 'limit': '10'}).get('included', []):
         if x['type'] == 'buildBetaDetails': log(f"build {x['id']}: external {x['attributes'].get('externalBuildState')}, internal {x['attributes'].get('internalBuildState')}")
     r = req('POST', '/v1/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions', 'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}}, ok=(200, 201, 409, 422))

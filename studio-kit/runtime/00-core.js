@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.4.3';
+  S.kitVersion='1.4.4';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
