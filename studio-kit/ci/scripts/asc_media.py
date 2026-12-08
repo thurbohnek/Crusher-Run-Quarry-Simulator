@@ -2,7 +2,7 @@
 #   STEP=list   : prints every version, its localizations and their screenshot / preview sets (read only).
 #   STEP=upload : on the editable version VERSION, for every localization: replaces the screenshots of DISPLAY
 #                 with .github/asc/media/screens/*.png (sorted by name) and the preview with .github/asc/media/preview.mp4.
-import os, sys, time, glob, hashlib, jwt, requests
+import os, sys, time, glob, hashlib, json, jwt, requests
 B = 'https://api.appstoreconnect.apple.com/v1'
 tok = jwt.encode({'iss': os.environ['ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1150, 'aud': 'appstoreconnect-v1'},
                  os.environ['KEY_P8'], algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
@@ -56,6 +56,7 @@ if STEP == 'age':
 if STEP == 'setage':
     # (Nov 7) Ørjan: contests = INFREQUENT (weekly tournament / leaderboards with in-game prizes only). Needs an editable appInfo.
     want = {'contests': os.environ.get('CONTESTS') or 'INFREQUENT_OR_MILD'}
+    want.update(json.loads(os.environ.get('AGE_SET') or '{}'))   # e.g. {"advertising": true} (Dec 7: games with ads)
     for ai in get('/apps/%s/appInfos' % APP):
         st = ai['attributes'].get('appStoreState') or ai['attributes'].get('state')
         if st in ('READY_FOR_SALE', 'READY_FOR_DISTRIBUTION'): continue

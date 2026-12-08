@@ -1,0 +1,15 @@
+{
+ "build": "2612081203",
+ "whatsNew": {
+  "en-US": "• New: optional video to double a shift's pay, Double Pay, and a backup & restore code\n• Shift report and bank fixes from our testers\n• Phone Back button opens the pause menu during a shift\n• You choose whether to share anonymous play stats",
+  "no": "• Nytt: valgfri video som dobler lønnen for et skift, Double Pay og kode for sikkerhetskopi\n• Rettelser i skiftrapporten og banken fra testerne våre\n• Tilbakeknappen åpner pausemenyen under et skift\n• Du velger selv om du vil dele anonym spillstatistikk",
+  "de-DE": "• Neu: optionales Video, das den Lohn einer Schicht verdoppelt, Double Pay und ein Backup-Code\n• Korrekturen am Schichtbericht und an der Bank von unseren Testern\n• Die Zurück-Taste öffnet während einer Schicht das Pausenmenü\n• Du entscheidest, ob du anonyme Spielstatistiken teilst",
+  "fr-FR": "• Nouveau : vidéo facultative pour doubler la paie d'un poste, Double Pay et un code de sauvegarde\n• Corrections du rapport de poste et de la banque grâce à nos testeurs\n• Le bouton Retour ouvre le menu pause pendant un poste\n• Vous choisissez de partager ou non des statistiques anonymes",
+  "es-ES": "• Nuevo: vídeo opcional para duplicar la paga de un turno, Double Pay y código de copia de seguridad\n• Correcciones en el informe de turno y el banco gracias a nuestros testers\n• El botón Atrás abre el menú de pausa durante un turno\n• Tú decides si compartes estadísticas anónimas",
+  "es-MX": "• Nuevo: video opcional para duplicar la paga de un turno, Double Pay y código de respaldo\n• Correcciones en el reporte de turno y el banco gracias a nuestros testers\n• El botón Atrás abre el menú de pausa durante un turno\n• Tú decides si compartes estadísticas anónimas",
+  "pt-BR": "• Novo: vídeo opcional para dobrar o pagamento de um turno, Double Pay e código de backup\n• Correções no relatório de turno e no banco graças aos nossos testadores\n• O botão Voltar abre o menu de pausa durante um turno\n• Você escolhe se compartilha estatísticas anônimas"
+ },
+ "iaps": [
+  "crusher_pay2x"
+ ]
+}

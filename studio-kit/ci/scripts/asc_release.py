@@ -59,8 +59,15 @@ if STEP == 'testflight':
         if a.get('isInternalGroup'): continue
         if req('POST', f'/v1/betaGroups/{g["id"]}/relationships/builds', {'data': [{'type': 'builds', 'id': bid}]}) is not None:
             log(f'Build {CFG["build"]} in group "{a.get("name")}"' + (f' – public link {a["publicLink"]}' if a.get('publicLinkEnabled') and a.get('publicLink') else ''))
-    r = req('POST', '/v1/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions', 'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}}, ok=(200, 201, 409))
-    if r is not None: log('Sent to Beta App Review' + (' (already sent)' if not r.get('data') else f' ({r["data"]["attributes"].get("betaReviewState")})'))
+    for x in req('GET', '/v1/builds', **{'filter[app]': app, 'filter[preReleaseVersion.version]': V, 'include': 'buildBetaDetail', 'limit': '10'}).get('included', []):
+        if x['type'] == 'buildBetaDetails': log(f"build {x['id']}: external {x['attributes'].get('externalBuildState')}, internal {x['attributes'].get('internalBuildState')}")
+    r = req('POST', '/v1/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions', 'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}}, ok=(200, 201, 409, 422))
+    if r is not None:
+        codes = [e.get('code', '') for e in r.get('errors', [])]
+        if any('ANOTHER_BUILD_IN_REVIEW' in c for c in codes): log('Beta App Review: another build of this version is still in review – run step=testflight again when it is done')
+        elif any('INVALID_QC_STATE' in c for c in codes): log('Beta App Review: build already submitted or reviewed (see states above)')
+        elif codes: ERR.append('Beta App Review: ' + ', '.join(codes))
+        else: log('Sent to Beta App Review' + (' (already sent)' if not r.get('data') else f' ({r["data"]["attributes"].get("betaReviewState")})'))
     finish()
 # step=cancel: pull a version back out of Apple's review queue (WAITING_FOR_REVIEW) so screenshots/texts can be changed, then submit again
 if STEP == 'cancel':
@@ -135,6 +142,15 @@ if STEP == 'submit' and not ERR:
     hv = json.dumps(have)
     if vid not in hv:
         req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+    # first in-app purchases must be submitted together with a version: "iaps": ["product_id", ...] in <VERSION>.json
+    for pid in CFG.get('iaps', []):
+        got = (req('GET', f'/v1/apps/{app}/inAppPurchasesV2', **{'filter[productId]': pid}) or {'data': []})['data']
+        if not got: ERR.append(f'IAP {pid} not found'); continue
+        st = got[0]['attributes'].get('state')
+        if st in ('READY_TO_SUBMIT',):
+            r = req('POST', '/v1/inAppPurchaseSubmissions', {'data': {'type': 'inAppPurchaseSubmissions', 'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': got[0]['id']}}}}}, ok=(200, 201, 409))
+            if r is not None: log(f'IAP {pid} submitted with the version')
+        else: log(f'IAP {pid}: state {st} (not submitted)')
     for eid in EV:
         if eid not in hv:
             req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'appEvent': {'data': {'type': 'appEvents', 'id': eid}}}}})
