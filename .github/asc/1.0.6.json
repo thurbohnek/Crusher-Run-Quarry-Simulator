@@ -1,0 +1,13 @@
+{
+  "build": "TBD",
+  "whatsNew": {
+    "en-US": "• Faster fixes: small improvements can now reach you without waiting for a new app version\n• Restoring a backup code now always keeps the restored progress\n• Other fixes",
+    "no": "• Raskere rettelser: små forbedringer kan nå komme uten å vente på ny app-versjon\n• Gjenoppretting med backup-kode beholder nå alltid fremgangen\n• Andre rettelser",
+    "de-DE": "• Schnellere Korrekturen: kleine Verbesserungen kommen jetzt ohne neue App-Version\n• Wiederherstellen per Backup-Code behält den Fortschritt jetzt immer\n• Weitere Korrekturen",
+    "fr-FR": "• Correctifs plus rapides : les petites améliorations arrivent sans attendre une nouvelle version\n• La restauration par code de sauvegarde conserve toujours la progression\n• Autres corrections",
+    "es-ES": "• Correcciones más rápidas: las pequeñas mejoras llegan sin esperar una nueva versión\n• Restaurar con el código de copia ahora siempre conserva el progreso\n• Otras correcciones",
+    "es-MX": "• Correcciones más rápidas: las pequeñas mejoras llegan sin esperar una nueva versión\n• Restaurar con el código de respaldo ahora siempre conserva el avance\n• Otras correcciones",
+    "pt-BR": "• Correções mais rápidas: pequenas melhorias chegam sem esperar uma nova versão\n• Restaurar com o código de backup agora sempre mantém o progresso\n• Outras correções"
+  },
+  "whatToTest": "Live updates: the app fetches newer game builds from studio.grane.app without a new app version. Restore-code fix."
+}
