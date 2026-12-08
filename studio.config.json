@@ -1,5 +1,5 @@
 {
-  "$comment": "Studio kit settings (studio-kit/README.md). Everything here is public. Crusher Run uses the kit's intro, play stats + feedback, cloud backup with restore code, server switches, age support, AdMob and RevenueCat (\"modules\"). Ads and the store stay off until studio_flags ads_*/store_* are on. node build.js runs the kit build after the game build (rock-crusher.html, then copy it to index.html).",
+  "$comment": "Studio kit settings (studio-kit/README.md). Everything here is public. Crusher Run uses the kit's intro, play stats + feedback, cloud backup with restore code, server switches, age support, AdMob and RevenueCat (\"modules\"). Ads and the store stay off until studio_flags ads_*/store_* are on. node build.js runs the kit build after the game build (rock-crusher.html) and copies the result to index.html.",
   "id": "crusher-run",
   "name": "Crusher Run",
   "fullName": "Crusher Run: Quarry Simulator",
@@ -16,7 +16,8 @@
     "flags",
     "age",
     "ads",
-    "iap"
+    "iap",
+    "live-update"
   ],
   "game": {
     "$comment": "buildCmd runs build.js (which also runs the kit build); the app builds need it because rock-crusher.html is not committed. index.html is a committed copy for GitHub Pages.",
@@ -40,6 +41,10 @@
     "package": "app.grane.crusherrun",
     "playLive": false,
     "orientation": "portrait"
+  },
+  "site": {
+    "$comment": "live = where the apps fetch quiet updates of the game (Cloudflare Pages, studio.grane.app/<path>/); the page there is index.html (= rock-crusher.html) from branch live (Stable .github/games-live.json).",
+    "live": "https://studio.grane.app/crusher/"
   },
   "iconBackground": "#C99F02",
   "admob": {

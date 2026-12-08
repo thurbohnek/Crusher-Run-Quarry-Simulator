@@ -51,7 +51,11 @@ jobs:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
       - name: Game (rock-crusher.html, built into the app)
-        run: node build.js && ls -la rock-crusher.html
+        # studio-kit deps (esbuild) like the iPhone build, so the page is the same file as index.html (the live page)
+        run: |
+          (cd studio-kit && npm install --no-audit --no-fund)
+          node build.js && ls -la rock-crusher.html
+          git diff --quiet -- index.html && echo "Same page as the committed index.html (live updates)" || echo "::warning::The built page differs from the committed index.html: run node build.js and commit index.html, otherwise the app swaps to the live page on its first check"
 
       - name: Native project
         working-directory: app/android

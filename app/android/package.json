@@ -1,15 +1,16 @@
 {
   "name": "crusher-run-android",
   "private": true,
-  "description": "Crusher Run for Android: Capacitor app with the game built in (rock-crusher.html). Plays offline; ads, purchases and the cloud backup use the network when it is there.",
+  "description": "Crusher Run for Android: Capacitor app with the game built in (rock-crusher.html). Plays offline; ads, purchases and the cloud backup use the network when it is there. @capacitor/filesystem is for live updates (studio kit runtime/50-live-update.js; WebView is in Capacitor core).",
   "scripts": {
     "prepare-android": "bash scripts/prepare.sh"
   },
   "dependencies": {
     "@capacitor/android": "~8.5.3",
     "@capacitor/core": "~8.5.3",
-    "@capawesome/capacitor-app-review": "^8.1.0",
-    "@capawesome/capacitor-age-signals": "^0.5.2"
+    "@capacitor/filesystem": "~8.1.4",
+    "@capawesome/capacitor-age-signals": "^0.5.2",
+    "@capawesome/capacitor-app-review": "^8.1.0"
   },
   "devDependencies": {
     "@capacitor/cli": "~8.5.3"
