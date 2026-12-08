@@ -38,7 +38,7 @@ GROW THE PLANT
 • 22 goals guide you from the first load to a full crushing plant
 
 FAIR TO PLAY
-• No ads and no purchases in this version
+• Free to play: optional reward videos and one optional purchase
 • Plays fully offline, no account needed
 • Your progress is saved on your device
 
@@ -79,7 +79,7 @@ BYGG UT ANLEGGET
 • 22 mål tar deg fra første lass til et helt knuseanlegg
 
 RETTFERDIG
-• Ingen reklame og ingen kjøp i denne versjonen
+• Gratis å spille: valgfrie belønningsvideoer og ett valgfritt kjøp
 • Virker helt uten nett, ingen konto
 • Fremgangen lagres på enheten din
 
@@ -122,7 +122,7 @@ BAU DIE ANLAGE AUS
 • 22 Ziele führen dich von der ersten Ladung bis zur kompletten Brechanlage
 
 FAIR
-• Keine Werbung und keine Käufe in dieser Version
+• Kostenlos spielbar: optionale Belohnungsvideos und ein optionaler Kauf
 • Komplett offline spielbar, kein Konto nötig
 • Dein Fortschritt wird auf deinem Gerät gespeichert
 
@@ -165,7 +165,7 @@ AGRANDISSEZ L'INSTALLATION
 • 22 objectifs vous guident du premier chargement à une installation complète
 
 JUSTE
-• Pas de publicité et pas d'achats dans cette version
+• Gratuit : vidéos bonus facultatives et un achat facultatif
 • Fonctionne entièrement hors ligne, sans compte
 • Votre progression est enregistrée sur votre appareil
 
@@ -208,7 +208,7 @@ AMPLÍA LA PLANTA
 • 22 objetivos te llevan de la primera carga a una planta completa
 
 JUSTO
-• Sin anuncios y sin compras en esta versión
+• Gratis: videos de recompensa opcionales y una compra opcional
 • Funciona sin conexión y sin cuenta
 • Tu progreso se guarda en tu dispositivo
 
@@ -251,7 +251,7 @@ HAZ CRECER LA PLANTA
 • 22 objetivos te llevan de la primera carga a una planta completa
 
 JUSTO
-• Sin anuncios y sin compras en esta versión
+• Gratis: videos de recompensa opcionales y una compra opcional
 • Funciona sin conexión y sin cuenta
 • Tu progreso se guarda en tu dispositivo
 
@@ -294,7 +294,7 @@ AUMENTE A USINA
 • 22 metas levam você da primeira carga a uma usina completa
 
 JUSTO
-• Sem anúncios e sem compras nesta versão
+• Grátis: vídeos de recompensa opcionais e uma compra opcional
 • Funciona totalmente offline e sem conta
 • Seu progresso fica salvo no seu aparelho
 
