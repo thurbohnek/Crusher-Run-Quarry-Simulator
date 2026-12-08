@@ -185,7 +185,7 @@
         <button class="btn sm" id="bSnd">${(save ? save.sound : true) ? 'Sound on' : 'Sound off'}</button>
       </div>
       <div class="copy">© 2026 Studio.grane · All rights reserved</div></div>`;
-    if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); office(); };
+    if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); const cp = Career.loadShift(save); if (cp) shiftLeft(cp); else office(); };
     $('bNew').onclick = () => { Sound.init(); newCompany(); };
     $('bBook').onclick = () => { Sound.init(); handbook(() => title()); };
     $('bSet').onclick = () => { Sound.init(); settings(() => title()); };
@@ -211,7 +211,7 @@
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
+      Career.clearShift(); save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -591,8 +591,9 @@
       if (items.length) sim.preload(items);
       if (save.up.early) setTimeout(() => toast('The driver started early: the feeder is loaded and ready.', 3000, 'good'), 1200);
       else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${Math.round(carry)} t). Start crushing.`, 3000), 1200);
-      save.carryT = 0;
+      carry0 = save.carryT || 0; save.carryT = 0;
     }
+    Career.clearShift(); checkpoint(); cpT = 0;
     if (sim.up.hydro) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
     $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
     setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
@@ -629,17 +630,22 @@
     sim.D.otHours = otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0;
     sim.pry = null; sim.lift = null;
     sim.flushTransit();
-    const rep = Career.endDay(save, sim.D, sim);
-    save.carryT = sim.D.leftT || 0;
+    closeDay(sim.D, early, null);
+  }
+  // the books for one shift: from endShift, or on the next start for a shift the player left (shiftLeft)
+  function closeDay(D, early, note) {
+    const rep = Career.endDay(save, D, sim);
+    save.carryT = D.leftT || 0;
     lastReport = rep;
+    if (note) rep.events.unshift(note);
     const got = Career.checkGoals(save, null);
     for (const g of got) rep.events.push({ good: true, text: `Milestone reached: ${g.name}.${g.rep ? ' Reputation +' + g.rep + '.' : ''}${g.grant ? ' The regional business fund pays out a ' + kr(g.grant) + ' start-up grant.' : ''}` });
     rep.money = save.money; // PTL M-01: milestone grants are paid in checkGoals, after endDay set rep.money
     if (got.length) Sound.ui('goal');
     if (rep.income > 0) setTimeout(() => Sound.ui('cash'), 500);
-    Career.store(save);
+    Career.store(save); Career.clearShift();   // in this order: the day has moved on before the checkpoint goes
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
-    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
+    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
     if ((got.length || rep.newBest) && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report') Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);   /* only on good shifts (Ørjan 5.12) */
     if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => finale(); }
@@ -775,7 +781,42 @@
   function spdUi() { const two = save && save.speed === 2; $('bSpd').textContent = two ? '2×' : '1×'; $('bSpd').classList.toggle('on', two); }
   $('bSpd').onclick = () => { if (!save) return; save.speed = save.speed === 2 ? 1 : 2; Career.store(save); spdUi(); };
   $('bPause').onclick = pauseMenu;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'shift' && !paused) pauseMenu(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } });
+
+  // ---------- leaving mid-shift ----------
+  // The company save holds the morning; the shift itself lives in memory until endShift. When the app is swapped out,
+  // closed or killed mid-shift, the shift's tally so far is kept as a checkpoint (Career.storeShift, key rc_shift):
+  // when the page is hidden, on pagehide and every 15 s of a shift (for a crash or a kill without either). On the next
+  // start Continue opens "Shift interrupted": end the shift where it was left (the same books as End shift now), or
+  // start the day again (today's crushing is dropped; money, upgrades and wear stay as they are). Either way the
+  // checkpoint is used once, so nothing is paid twice.
+  let carry0 = 0, cpT = 0;
+  function checkpoint() {
+    if (mode !== 'shift' || !sim || sim.demo || !save) return;
+    try {
+      const D = JSON.parse(JSON.stringify(Object.assign({}, sim.D, { hist: Array.from(sim.D.hist), leftT: sim.leftNow(), otHours: otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0 })));
+      Career.store(save);   // first the save (wear, goals so far), then the checkpoint that belongs to it
+      Career.storeShift(save, { t: shiftT / DAY_LEN, carry0, D });
+    } catch (e) {}
+  }
+  addEventListener('pagehide', checkpoint);
+  setInterval(() => { if (mode === 'shift' && !document.hidden && ++cpT >= 15) { cpT = 0; checkpoint(); } }, 1000);
+  function shiftLeft(cp) {
+    mode = 'office'; paused = false; Render.resetView();
+    const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
+    const little = (cp.D.tonnes || 0) < 1;   // next to nothing crushed: starting over is the better default
+    const h = 7 + 8 * Math.min(Math.max(0, cp.t || 0), OT_MAX), at = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
+    ov.innerHTML = `<div class="pad"><span class="lab">${esc(save.company)} · day ${save.day}</span><h2>Shift interrupted</h2>
+      <p class="lead">You left the quarry at ${at}, with ${tt(cp.D.tonnes || 0)} t crushed so far.</p>
+      <p class="muted">End the shift there and what you crushed counts, but the fixed costs run for the whole day, just like End shift now. Or start the day again from 07:00: today's crushing is dropped, and money and equipment stay as they are.</p>
+      <div class="row"><button class="btn${little ? '' : ' pri'}" id="bLeftEnd">End the shift at ${at}</button><button class="btn${little ? ' pri' : ''}" id="bLeftRedo">Start the day again</button></div></div>`;
+    $('bLeftEnd').onclick = () => {
+      const cur = Career.loadShift(save); if (!cur) { office(); return; }   // used already (another tab)
+      mode = 'report'; Sound.ui('shiftEnd');
+      closeDay(cur.D, cur.t < 1, { good: false, text: `You left the quarry at ${at}, and the shift ended there.` });
+    };
+    $('bLeftRedo').onclick = () => { if (Career.loadShift(save)) { save.carryT = cp.carry0 || 0; Career.store(save); Career.clearShift(); } studioEv('shift-redo', { day: save.day }); tab = 'overview'; office(); };
+  }
 
   // ---------- tools & controls ----------
   // tools are picked from the bar; tap the active one again to put it down (then a finger pans the view)
@@ -1090,6 +1131,7 @@
     Studio.hooks.owned = (id) => { if (id === PAY_PID) own(false); };
     Studio.hooks.audioReset = () => { try { Sound.unlock(); } catch (e) {} };
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
+    Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report';   // a quiet live update never cuts off a paused shift or its report
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode } : { mode };
   }

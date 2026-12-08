@@ -1,7 +1,7 @@
 // cancel an accepted order: free on the day it was taken, 10% of the undelivered value after; the motorway goes as one
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 } }); await p.addInitScript(() => { window.RC_NOTOUR = 1; }); const errs = [];
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 } }); await p.addInitScript(() => { window.RC_NOTOUR = 1; try { localStorage.setItem('rc_kit.dev', '1'); } catch (e) {} }); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync('rock-crusher.html', 'utf8') }));
   await p.goto('http://test.local/');

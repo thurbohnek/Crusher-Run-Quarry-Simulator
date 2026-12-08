@@ -56,6 +56,7 @@ The scripts in `test/` run headless with Node and Playwright, for example:
 node test/balance_test.js   # mass balance
 node test/err.js            # page errors
 node test/perf_browser.js   # frame and step times
+node test/e2e_leave.js      # leaving the app mid-shift (Continue, Shift interrupted)
 ```
 
 ## Copyright and licence

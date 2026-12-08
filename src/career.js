@@ -105,7 +105,21 @@ const Career = (() => {
     return null;
   }
   function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
-  function wipe() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(SHIFT_KEY); } catch (e) {} }
+  // A shift lives in memory until it ends (game.js endShift). So that closing the app mid-shift doesn't throw it away,
+  // game.js keeps the shift's tally so far here (a checkpoint, same rc_ prefix as the save, so the cloud backup carries
+  // both together). It belongs to one day of one company (day + seed) and is used once: settling or replaying the day
+  // stores the save first and then clears it, and a checkpoint that doesn't match the save is thrown away.
+  const SHIFT_KEY = 'rc_shift';
+  function storeShift(s, cp) { try { localStorage.setItem(SHIFT_KEY, JSON.stringify(Object.assign({ v: 1, day: s.day, seed: s.seed }, cp))); } catch (e) {} }
+  function clearShift() { try { localStorage.removeItem(SHIFT_KEY); } catch (e) {} }
+  function loadShift(s) {
+    let cp = null; try { cp = JSON.parse(localStorage.getItem(SHIFT_KEY) || 'null'); } catch (e) {}
+    if (!cp) return null;
+    if (!s || s.over || cp.v !== 1 || cp.day !== s.day || cp.seed !== s.seed || !cp.D || typeof cp.D.tonnes !== 'number') { clearShift(); return null; }
+    cp.D.hist = Float64Array.from(cp.D.hist || []);
+    return cp;
+  }
 
   // ---------- calendar & weather ----------
   function dateOf(day) {
@@ -515,7 +529,7 @@ const Career = (() => {
   function repay(s, amt) { const a = Math.min(amt, s.loan, Math.max(0, s.money)); if (a <= 0) return 'no'; s.loan -= a; s.money -= a; return 'ok'; }
 
   return {
-    VERSION, newGame, load, store, wipe, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
+    VERSION, newGame, load, store, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
     endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone

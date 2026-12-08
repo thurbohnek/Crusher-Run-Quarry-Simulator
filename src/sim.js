@@ -535,11 +535,15 @@ class Sim {
       else if (p.st === 5) { this.deliver(p.kg, p.size, p.mat, 'scalp'); this.parts.splice(i, 1); }
     }
     for (const b of this.rocks.slice()) if (b.rock.passed) { this.removeRock(b); this.deliver(b.rock.mass, Sim.sieveSize(b.rock.minW, b.rock.De, b.rock.th * this.mmpx), b.rock.mat); }
-    // what is still lying in the hopper and the chamber is crushed first thing tomorrow: not charged for today
+    this.D.leftT = this.leftNow();
+  }
+  // what is still lying in the hopper and the chamber is crushed first thing tomorrow: not charged for today
+  // (also read mid-shift, without changing anything, for the checkpoint when the app is left: game.js)
+  leftNow() {
     let left = 0; for (const b of this.rocks) if (!b.rock.passed && !b.rock.steel) left += b.rock.mass;
     for (const p of this.parts) if (!p.passed && p.st === 0) left += p.kg;
     for (const it of (this.loader.busy && this.loader.items) || []) if (!it.out && !it.mat.steel) left += Rocks.props(it.poly, it.mat, this.mmpx).mass;
-    this.D.leftT = Math.min(this.D.fedT, left * this.TLm / 1000);
+    return Math.min(this.D.fedT, left * this.TLm / 1000);
   }
 
   // ---------- delivery & measurement ----------
