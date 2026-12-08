@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.3.5';
+  S.kitVersion='1.3.6';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -46,6 +46,11 @@
   if(S.webBlocked){S.demo=true;
     try{document.write('<plaintext style="display:none">');}catch(e){}
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>S.webLanding());else S.webLanding();}
+
+  /* Typing in a text field (restore code, feedback) must never reach the game's own key handlers on window,
+     which may swallow letters like W/A/S/D/E as movement keys (Molten Mill, Dec 8 2026: restore code took only digits on iPhone). */
+  try{for(const ev of ['keydown','keyup','keypress'])document.addEventListener(ev,e=>{const t=e.target;
+    if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))e.stopPropagation();});}catch(e){}
 
   /* a Capacitor plugin, or null (older app build without it, or the web) */
   S.plugin=n=>{try{const C=cap();if(!C||!C.Plugins||!C.Plugins[n])return null;if(C.isPluginAvailable&&!C.isPluginAvailable(n))return null;return C.Plugins[n];}catch(e){return null;}};
