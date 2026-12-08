@@ -4,7 +4,7 @@
 //   only uses part of the kit, e.g. "modules": ["intro"])
 // - copies the kit to <game>/studio-kit/ (runtime, build, apps, ci, tools, site, supabase; no tests, no .git)
 // - copies the workflows to <game>/.github/workflows/ (studio-*.yml; existing ones are replaced)
-// - creates studio.config.json from the example if the game has none, and adds .studio/ and dist/ to .gitignore
+// - creates studio.config.json from the example if the game has none, and adds .studio/ and /dist/ to .gitignore (only the root dist/: app/dist/index.html is committed in some games as the live-update page)
 // The game repo then carries its own copy, so a public game repo needs no access to the private kit repo.
 // Run it again after the kit has changed; the copy's version is in studio-kit/package.json.
 import fs from 'node:fs';
@@ -22,7 +22,7 @@ if (!noWf) { const wf = path.join(game, '.github', 'workflows'); fs.mkdirSync(wf
 const cfg = path.join(game, 'studio.config.json');
 if (!fs.existsSync(cfg)) { fs.copyFileSync(path.join(kit, 'studio.config.example.json'), cfg); console.log('created studio.config.json – fill it in'); }
 const gi = path.join(game, '.gitignore'); let g = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
-for (const l of ['.studio/', 'dist/', 'studio-kit/node_modules/']) if (!g.split('\n').includes(l)) g += (g.endsWith('\n') || !g ? '' : '\n') + l + '\n';
+for (const l of ['.studio/', '/dist/', 'studio-kit/node_modules/']) if (!g.split('\n').some(x => x === l || (l === '/dist/' && x === 'dist/'))) g += (g.endsWith('\n') || !g ? '' : '\n') + l + '\n';
 fs.writeFileSync(gi, g);
 const v = JSON.parse(fs.readFileSync(path.join(kit, 'package.json'), 'utf8')).version;
 console.log(`studio-kit ${v} installed in ${game} (studio-kit/${noWf ? '' : ' + .github/workflows/studio-*.yml'})`);

@@ -2,9 +2,10 @@
 import os, time, json, jwt, requests
 V = os.environ['VERSION']; STEP = os.environ.get('STEP', 'prepare')
 CFG = json.load(open(os.path.join(os.environ.get('ASC_DIR', '.github/asc'), f'{V}.json')))
-tok = jwt.encode({'iss': os.environ['ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
-                 os.environ['KEY_P8'], algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
-H = {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}; B = 'https://api.appstoreconnect.apple.com'
+def _token():   # iat a minute back: a runner clock slightly ahead of Apple's gives 401 NOT_AUTHORIZED
+    return jwt.encode({'iss': os.environ['ISSUER_ID'], 'iat': int(time.time()) - 60, 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
+                      os.environ['KEY_P8'], algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
+H = {'Authorization': 'Bearer ' + _token(), 'Content-Type': 'application/json'}; B = 'https://api.appstoreconnect.apple.com'
 LOG = []; ERR = []
 _LAST = {'code': 0}
 def _last_fail(): return _LAST['code'] >= 400
@@ -12,7 +13,11 @@ def log(s): LOG.append(s); print(s)
 def req(m, p, body=None, ok=(200, 201, 204), **q):
     r = None
     for i in range(4):   # Apple's API sometimes times out: try again
-        try: r = requests.request(m, B + p, headers=H, params=q, json=body, timeout=120); break
+        try:
+            r = requests.request(m, B + p, headers=H, params=q, json=body, timeout=120)
+            if r.status_code == 401 and i < 3:   # (9.12) Apple sometimes answers 401 for a valid key: new token, try again
+                print('401 – new token, retry', m, p); H['Authorization'] = 'Bearer ' + _token(); time.sleep(5 * (i + 1)); continue
+            break
         except requests.exceptions.RequestException as e:
             print('retry', m, p, e); time.sleep(10 * (i + 1))
     if r is None: ERR.append(f'{m} {p} -> no answer'); return None
