@@ -8,7 +8,7 @@
 #   "review":{"contactFirstName","contactLastName","contactPhone","contactEmail","notes"}}
 import os, time, json, jwt, requests
 CFG = json.load(open(os.environ.get('LISTING', '.github/asc/listing.json')))
-V = CFG['version']
+V = os.environ.get('VERSION') or CFG['version']   # (Dec 8) the version from the workflow input, so later versions get the store texts too
 tok = jwt.encode({'iss': os.environ['ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  os.environ['KEY_P8'], algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
 H = {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}; B = 'https://api.appstoreconnect.apple.com'
