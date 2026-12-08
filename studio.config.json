@@ -44,7 +44,8 @@
   },
   "site": {
     "$comment": "live = where the apps fetch quiet updates of the game (Cloudflare Pages, studio.grane.app/<path>/); the page there is index.html (= rock-crusher.html) from branch live (Stable .github/games-live.json).",
-    "live": "https://studio.grane.app/crusher/"
+    "live": "https://studio.grane.app/crusher/",
+    "privacy": "https://studio.grane.app/crusher/privacy.html"
   },
   "iconBackground": "#C99F02",
   "admob": {

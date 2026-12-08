@@ -518,12 +518,14 @@
   // ---------- settings ----------
   // Shop (studio kit runtime/40-ads.js, 45-iap.js): hidden until the server switches store_*/ads_* are on (admins see them)
   // and the app build has the RevenueCat/AdMob plugins. Products without a store price are never shown.
+  /* Privacy choices also when the player has not given ad consent yet (the kit's ads.privacy() then shows Google's form) */
+  const adChoices = () => { const k = window.Studio; return !!(k && k.ads && k.ads.privacy && (k.ads.ready() || k.ads.why === 'no ad consent')); };
   function shopHTML() {
-    const ads = kitAds(), iap = kitIap(); if (!ads && !iap) return '';
+    const ads = kitAds(), iap = kitIap(), ch = adChoices(); if (!ads && !iap && !ch) return '';
     const pr = iap && iap.iap.price(PAY_PID), own = ownPay();
-    if (!own && !pr && !ads) return '';
+    if (!own && !pr && !ads && !ch) return '';
     return `<h3>Double Pay</h3>
-      <div class="row">${own ? '<button class="btn sm pri" disabled>Double Pay: yours</button>' : pr ? `<button class="btn sm pri" id="sBuy">Double Pay forever · ${esc(pr)}</button>` : ''}${iap ? '<button class="btn sm" id="sRest">Restore purchases</button>' : ''}${ads ? '<button class="btn sm" id="sPriv">Privacy choices (ads)</button>' : ''}</div>
+      <div class="row">${own ? '<button class="btn sm pri" disabled>Double Pay: yours</button>' : pr ? `<button class="btn sm pri" id="sBuy">Double Pay forever · ${esc(pr)}</button>` : ''}${iap ? '<button class="btn sm" id="sRest">Restore purchases</button>' : ''}${ch ? '<button class="btn sm" id="sPriv">Privacy choices (ads)</button>' : ''}</div>
       <p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>`;
   }
   function settingsHTML() {
@@ -540,7 +542,7 @@
       ${window.Studio && Studio.ui && Studio.ui.cloud && Studio.cloud && Studio.cloud.on ? '<h3>Backup</h3><div class="row"><button class="btn sm" id="sCloud">Backup &amp; restore code</button></div><p class="muted">Your company is backed up with a restore code, so you can move it to a new phone.</p>' : ''}
       <h3>Feedback</h3>
       <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
-      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the <a href="https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
+      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the <a href="https://studio.grane.app/crusher/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
       <h3>About</h3>
       <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
@@ -554,7 +556,7 @@
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
     if ($('sBuy')) $('sBuy').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.buy(PAY_PID); } catch (e) {} redraw(); };
     if ($('sRest')) $('sRest').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.restore(); } catch (e) {} redraw(); };
-    if ($('sPriv')) $('sPriv').onclick = () => { const k = kitAds(); if (k) k.ads.privacy(); };
+    if ($('sPriv')) $('sPriv').onclick = () => { const k = window.Studio; if (adChoices()) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
     if ($('sTut')) $('sTut').onclick = () => { save.tut = {}; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
     if ($('sDel')) { let armed = false; $('sDel').onclick = () => { if (!armed) { armed = true; $('sDel').textContent = 'Really delete?'; $('sDelTxt').textContent = 'Tap again to delete the company for good.'; return; } Career.wipe(); save = null; title(); }; }
