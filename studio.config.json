@@ -1,16 +1,22 @@
 {
-  "$comment": "Studio kit settings (studio-kit/README.md). Everything here is public. Crusher Run uses the kit's Studio.grane intro and anonymous play stats + Send feedback (\"modules\"); the rest of the kit comes when the apps move to the kit. node build.js runs the kit build after the game build (rock-crusher.html, then copy it to index.html).",
+  "$comment": "Studio kit settings (studio-kit/README.md). Everything here is public. Crusher Run uses the kit's intro, play stats + feedback, cloud backup with restore code, server switches, age support, AdMob and RevenueCat (\"modules\"). Ads and the store stay off until studio_flags ads_*/store_* are on. node build.js runs the kit build after the game build (rock-crusher.html, then copy it to index.html).",
   "id": "crusher-run",
   "name": "Crusher Run",
   "fullName": "Crusher Run: Quarry Simulator",
   "storagePrefix": "rc_",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "webPlay": false,
   "background": "#0F1012",
   "intro": true,
   "modules": [
     "intro",
-    "stats"
+    "stats",
+    "cloud",
+    "cloud-ui",
+    "flags",
+    "age",
+    "ads",
+    "iap"
   ],
   "game": {
     "$comment": "buildCmd runs build.js (which also runs the kit build); the app builds need it because rock-crusher.html is not committed. index.html is a committed copy for GitHub Pages.",
@@ -48,5 +54,12 @@
   "revenuecat": {
     "ios": "appl_PABWyblmsgxOZDaifwxOBwjiMGx",
     "android": "goog_rpfKxhGHhHwfxqRmZQLaicnBukn"
+  },
+  "products": {
+    "$comment": "Store product ids. consumable = can be bought again.",
+    "consumable": [],
+    "oneTime": [
+      "crusher_pay2x"
+    ]
   }
 }

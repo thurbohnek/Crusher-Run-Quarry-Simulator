@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <!--studio-kit:start--><meta name="studio-game" content="crusher-run">
-<meta name="studio-version" content="1.0.3">
+<meta name="studio-version" content="1.0.5">
 <meta name="studio-native" content="">
 <meta name="studio-kit" content="1.3.6"><!--studio-kit:end-->
 </head>
@@ -231,7 +231,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <div class="ov hidden" id="ovMain"></div>
   <div class="coach hidden" id="coach"><div class="hole" id="coachHole"></div><div class="bub" id="coachBub"><p id="coachTxt"></p><div class="row" style="justify-content:flex-end"><button class="btn sm" id="coachSkip">Skip</button><button class="btn sm pri" id="coachNext">Next</button></div></div></div>
 </div>
-<!--studio-kit:start--><script data-studio-kit>window.STUDIO_CONFIG={"id":"crusher-run","name":"Crusher Run","fullName":"Crusher Run: Quarry Simulator","storagePrefix":"rc_","version":"1.0.3","webPlay":false,"background":"#0F1012","intro":true,"modules":["intro","stats"],"supabase":{"url":"https://aagsijugicoyvrjpbwfk.supabase.co","key":"sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"},"ios":{"bundleId":"app.grane.crusherrun","appStoreId":"6840621440","deviceFamily":"1","phoneOrientations":["Portrait"]},"android":{"package":"app.grane.crusherrun","playLive":false,"orientation":"portrait"},"iconBackground":"#C99F02","admob":{"test":false,"iosAppId":"ca-app-pub-8561246068204270~8476737184","androidAppId":"ca-app-pub-8561246068204270~7163655514","rewardedIos":"ca-app-pub-8561246068204270/9323574136","rewardedAndroid":"ca-app-pub-8561246068204270/3687444930","interstitialIos":"ca-app-pub-8561246068204270/9630940711","interstitialAndroid":"ca-app-pub-8561246068204270/3775978807"},"revenuecat":{"ios":"appl_PABWyblmsgxOZDaifwxOBwjiMGx","android":"goog_rpfKxhGHhHwfxqRmZQLaicnBukn"}};
+<!--studio-kit:start--><script data-studio-kit>window.STUDIO_CONFIG={"id":"crusher-run","name":"Crusher Run","fullName":"Crusher Run: Quarry Simulator","storagePrefix":"rc_","version":"1.0.5","webPlay":false,"background":"#0F1012","intro":true,"modules":["intro","stats","cloud","cloud-ui","flags","age","ads","iap"],"supabase":{"url":"https://aagsijugicoyvrjpbwfk.supabase.co","key":"sb_publishable_Kzy-J-6VZMON4a6B-4IOqA_ENuDzXmj"},"ios":{"bundleId":"app.grane.crusherrun","appStoreId":"6840621440","deviceFamily":"1","phoneOrientations":["Portrait"]},"android":{"package":"app.grane.crusherrun","playLive":false,"orientation":"portrait"},"iconBackground":"#C99F02","admob":{"test":false,"iosAppId":"ca-app-pub-8561246068204270~8476737184","androidAppId":"ca-app-pub-8561246068204270~7163655514","rewardedIos":"ca-app-pub-8561246068204270/9323574136","rewardedAndroid":"ca-app-pub-8561246068204270/3687444930","interstitialIos":"ca-app-pub-8561246068204270/9630940711","interstitialAndroid":"ca-app-pub-8561246068204270/3775978807"},"revenuecat":{"ios":"appl_PABWyblmsgxOZDaifwxOBwjiMGx","android":"goog_rpfKxhGHhHwfxqRmZQLaicnBukn"},"products":{"consumable":[],"oneTime":["crusher_pay2x"]}};
 /* ===== Studio.grane kit: core =====
    One global, `Studio`, shared by every Studio.grane game. The build (build/studio-build.mjs) puts
    window.STUDIO_CONFIG (from studio.config.json) in front of these files.
@@ -467,6 +467,134 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   S.introBack=()=>{if(I.active){I.end();return true;}return false;};
 })();
 
+/* ===== Studio kit: player account and cloud save (Supabase) =====
+   From Stable (1040-supabase-backend.js), made game-neutral. Every player gets an anonymous Supabase login.
+   - Studio.cloud.rest / rpc talk to the database with that login.
+   - The game's saved data (every localStorage key with the game's prefix, except the kit's own) is copied to the
+     table studio_saves on the server: when real progress changed (at most every 5 minutes) and every time the
+     app goes to the background. Each save has a 12-character restore code that moves the progress to a new phone.
+   Lessons from Stable, kept here:
+   - the session promise waits one tick before its finally, or a still-valid token was never renewed (Nov 10);
+   - two refreshes at the same time: use the token the other one got (Oct 24);
+   - a deleted account (foreign-key error 409) starts a fresh anonymous player once (Oct 12);
+   - a hanging request (network switch, background) times out instead of blocking the session. */
+(function(){
+  const S=window.Studio,cfg=S.cfg.supabase||{};
+  const K='kit.session';
+  const C=S.cloud={on:false,s:null,busy:null,code:null,last:null,lastCore:null};
+  C.on=(()=>{try{
+    if(S.demo||!cfg.url||!cfg.key)return false;
+    if(window.claude&&typeof window.claude.use==='function')return false;
+    if(/claude/i.test(location.hostname))return false;
+    if(S.store.get('kit.offline','')==='1')return false;
+    return location.protocol==='https:'||location.protocol==='capacitor:'||(S.native&&location.protocol==='http:');
+  }catch(e){return false;}})();
+
+  C.loadS=()=>S.store.json(K,null);
+  C.keepS=j=>{C.s={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000,uid:j.user&&j.user.id||(C.s&&C.s.uid)};S.store.setJson(K,C.s);};
+  C.auth=async function(path,body){
+    const r=await fetch(cfg.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:S.signal(12000)});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.msg||j.error_description||j.message||'auth '+r.status),{status:r.status});return j;};
+  const fresh=x=>x&&x.at&&x.exp-Date.now()>60e3;
+  const fatal=e=>e.status&&e.status<500&&e.status!==429;   /* a dead refresh token (not a network problem) */
+  C.session=function(){
+    if(fresh(C.s))return Promise.resolve(C.s);
+    if(C.busy)return C.busy;
+    C.busy=(async()=>{await 0;try{
+      if(C.beforeAuth)try{await C.beforeAuth;}catch(e){}
+      const old=C.s||C.loadS();
+      if(fresh(old)){C.s=old;return old;}
+      if(old&&old.rt){try{C.keepS(await C.auth('token?grant_type=refresh_token',{refresh_token:old.rt}));return C.s;}
+        catch(e){if(!fatal(e))throw e;
+          const now=C.loadS();if(now&&now.rt!==old.rt&&fresh(now)){C.s=now;return now;}
+          await S.sleep(1500);
+          const again=C.loadS()||old;if(again.rt!==old.rt&&fresh(again)){C.s=again;return again;}
+          try{C.keepS(await C.auth('token?grant_type=refresh_token',{refresh_token:again.rt||old.rt}));return C.s;}
+          catch(e2){if(!fatal(e2))throw e2;}}}
+      C.keepS(await C.auth('signup',{data:{game:S.cfg.id||''}}));S.emit('newPlayer');return C.s;
+    }finally{C.busy=null;}})();
+    return C.busy;};
+  C.uid=()=>C.s&&C.s.uid||null;
+
+  C.rest=async function(path,o){o=o||{};const s=await C.session();
+    const h={apikey:cfg.key,Authorization:'Bearer '+s.at,'Content-Type':'application/json'};if(o.prefer)h.Prefer=o.prefer;
+    const r=await fetch(cfg.url+'/rest/v1/'+path,{method:o.method||'GET',headers:h,body:o.body!==undefined?JSON.stringify(o.body):undefined,keepalive:!!o.keepalive,signal:o.keepalive?undefined:S.signal(15000)});
+    if(r.status===401&&!o.retry){if(C.s&&C.s.at===s.at){C.s.exp=0;S.store.setJson(K,C.s);}return C.rest(path,Object.assign({},o,{retry:1}));}
+    if(!r.ok){const t=await r.text().catch(()=>'');
+      if(r.status===409&&/23503|foreign key/i.test(t)&&!o.fresh){C.s=null;C.busy=null;S.store.set(K,null);return C.rest(path,Object.assign({},o,{retry:1,fresh:1}));}
+      throw Object.assign(new Error(t||'rest '+r.status),{status:r.status});}
+    const t=await r.text();return t?JSON.parse(t):null;};
+  C.rpc=(fn,args,o)=>C.rest('rpc/'+fn,Object.assign({method:'POST',body:Object.assign({p_game:S.cfg.id||''},args||{})},o||{}));
+  /* the edge functions (e.g. studio-iap-grant) */
+  C.fn=async function(name,body,ms){const s=await C.session();
+    const r=await fetch(cfg.url+'/functions/v1/'+name,{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+s.at,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({game:S.cfg.id||''},body||{})),signal:S.signal(ms||25000)});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error((j.error||name+' '+r.status)+(j.why?' '+j.why:'')),{status:r.status});return j;};
+
+  /* ---- cloud save ---- */
+  const skip=k=>S.KIT_KEYS.some(x=>k===S.prefix+x)||(S.cloud.skip||[]).some(x=>k===S.prefix+x);
+  C.skip=[];   /* the game may add its own keys that must stay on the phone, e.g. Studio.cloud.skip.push('zoom') */
+  C.snapshot=function(){const d={};S.store.keys().filter(k=>!skip(k)).sort().forEach(k=>{try{d[k]=localStorage.getItem(k);}catch(e){}});return d;};
+  /* the part that ticks all the time (play-time counters) can be left out of "has anything changed" */
+  C.noisy=[];
+  const core=d=>{const c=Object.assign({},d);C.noisy.forEach(k=>delete c[S.prefix+k]);return JSON.stringify(c);};
+  C.sync=async function(keepalive){
+    if(!C.on)return false;
+    try{const d=C.snapshot(),str=JSON.stringify(d);
+      if(str===C.last||str.length>500000||!Object.keys(d).length)return false;
+      const s=await C.session();
+      const r=await C.rest('studio_saves?on_conflict=game,user_id&select=restore_code',{method:'POST',prefer:'resolution=merge-duplicates,return=representation',keepalive:!!keepalive,
+        body:{game:S.cfg.id,user_id:s.uid,data:d,updated_at:new Date().toISOString()}});
+      C.last=str;C.lastCore=core(d);if(r&&r[0]&&r[0].restore_code)C.code=r[0].restore_code;
+      S.emit('saved');return true;
+    }catch(e){S.log('sync',e&&e.message);return false;}};
+  C.fmt=c=>String(c||'').toUpperCase().replace(/[^0-9A-F]/g,'').replace(/(.{4})(?=.)/g,'$1-');
+  C.restoreCode=async function(){
+    if(!C.on)return null;
+    try{C.last=null;await C.sync();
+      if(!C.code){const r=await C.rest('studio_saves?select=restore_code&game=eq.'+encodeURIComponent(S.cfg.id)+'&user_id=eq.'+encodeURIComponent((await C.session()).uid));if(r&&r[0])C.code=r[0].restore_code;}
+    }catch(e){}
+    return C.code?C.fmt(C.code):null;};
+  /* replaces the progress on this phone with the save behind the code; reloads the page.
+     Answers 'ok' | 'bad-code' | 'same' | 'not-found' | 'offline' */
+  C.restore=async function(code){
+    code=String(code||'').replace(/[^0-9A-F]/gi,'').toUpperCase();
+    if(code.length!==12)return 'bad-code';
+    if(C.code&&code===String(C.code).toUpperCase())return 'same';
+    try{const d=await C.rpc('studio_restore',{p_code:code});
+      if(!d||typeof d!=='object'||!Object.keys(d).length)return 'not-found';
+      S.store.keys().filter(k=>!skip(k)).forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
+      Object.keys(d).forEach(k=>{if(k.indexOf(S.prefix)===0&&!skip(k)&&typeof d[k]==='string'){try{localStorage.setItem(k,d[k]);}catch(e){}}});
+      C.last=null;S.emit('restored');setTimeout(()=>{try{S.intro&&S.intro.skipNext();}catch(e){}location.reload();},900);return 'ok';
+    }catch(e){return 'offline';}};
+  /* GDPR: delete everything this player has on the server, then start fresh on this phone */
+  C.deleteMyData=async function(){try{await C.rpc('studio_delete_my_data',{});}catch(e){return false;}
+    S.store.set(K,null);C.s=null;return true;};
+
+  if(C.on){
+    setTimeout(()=>{C.session().then(s=>{S.emit('online',s.uid);setTimeout(()=>C.sync(),8000);}).catch(e=>S.log('login',e&&e.message));},300);
+    setInterval(()=>{try{if(!document.hidden&&core(C.snapshot())!==C.lastCore)C.sync();}catch(e){}},300000);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)C.sync(true);});
+  }
+})();
+
+/* ===== Studio kit: switches on the server (from Stable's game_flags) =====
+   Table studio_flags (game, key, on_at). A switch is on when on_at <= now(); admins (studio_admins) see every
+   switch as on, so purchases and ads can be tested before they are on for everyone.
+   Kit switches: store_ios, store_android, ads_ios, ads_android. The game may add its own (Studio.flag('event_x')).
+   The last answer is kept on the phone, so switches also work for a while offline. */
+(function(){
+  const S=window.Studio,C=S.cloud;
+  const F=S.flags={list:S.store.json('kit.flags',{l:[]}).l||[],loaded:false};
+  S.flag=k=>F.list.includes(k);
+  F.load=async function(){
+    if(!C.on)return F.list;
+    try{const f=await C.rpc('studio_my_flags',{});F.list=Array.isArray(f)?f.map(String):[];F.loaded=true;
+      S.store.setJson('kit.flags',{l:F.list,at:Date.now()});S.emit('flags',F.list);}catch(e){S.log('flags',e&&e.message);}
+    return F.list;};
+  if(C.on){S.on('online',()=>F.load());
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!F.loaded)setTimeout(F.load,2000);});}
+})();
+
 /* ===== Studio.grane kit: anonymous play stats + feedback =====
    Shared table studio_events in the Studio.grane Supabase project (cfg.supabase, insert only, nobody can read it through
    the API; rows older than 24 months are deleted by the cron studio-events-cleanup). Same rows as Dirtshot v296:
@@ -566,6 +694,222 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   };
 })();
 
+/* ===== Studio kit: age signals from the stores (from Stable 2065, Nov 26) =====
+   Required from January 2027 for users in California, Brazil and several US states (Google e-mail 26.11).
+   Plugin @capawesome/capacitor-age-signals (Apache-2.0): Play Age Signals API on Android, DeclaredAgeRange on
+   iPhone (iOS 26+, entitlement com.apple.developer.declared-age-range, added by apps/ios/scripts/prepare.sh).
+   The store is only asked where a law requires it (getRegulatoryRequirements), so nobody else gets a question.
+   Studio.age() -> {minor:true|false|null, under13:bool, src}. null = unknown (no law here, web, older app).
+   The ads module uses it: under 18 or not confirmed = non-personalised ads only, no consent form, no ATT question. */
+(function(){
+  const S=window.Studio;
+  S.age=function(){
+    if(S.age.p)return S.age.p;
+    const done=v=>{S.store.setJson('kit.age',{m:v.minor,u:v.under13,at:Date.now(),src:v.src||''});return v;};
+    S.age.p=(async()=>{
+      const c=S.store.json('kit.age',null);
+      if(c&&Date.now()-c.at<24*3600e3&&c.m!==null)return {minor:c.m,under13:!!c.u,src:'cache'};
+      const G=S.plugin('AgeSignals');
+      if(!G)return {minor:null,under13:false,src:'none'};
+      try{const a=await G.isAvailable();if(!a||!a.available)return {minor:null,under13:false,src:'na'};}catch(e){return {minor:null,under13:false,src:'na'};}
+      let required=null;
+      try{const r=await G.getRegulatoryRequirements();required=!!(r&&r.ageAssuranceRequired);}catch(e){required=null;}
+      if(required!==true)return done({minor:null,under13:false,src:required===false?'not-required':'unknown'});
+      try{const r=await G.requestAgeRange({ageGates:[13,16,18]});
+        if(r&&r.status==='SHARED'&&r.ageRange){const lo=r.ageRange.lowerBound,hi=r.ageRange.upperBound;
+          return done({minor:!(typeof lo==='number'&&lo>=18),under13:typeof hi==='number'&&hi<13,src:'store'});}
+        return done({minor:true,under13:false,src:'unverified:'+(r&&r.status||'')});
+      }catch(e){return {minor:true,under13:false,src:'error'};}
+    })();
+    return S.age.p;};
+  try{if(S.plugin('AgeSignals'))setTimeout(()=>{S.age().catch(()=>{});},300);}catch(e){}
+})();
+
+/* ===== Studio kit: ads (AdMob in the iPhone and Android apps) — from Stable 1770 =====
+   Off until the server switch ads_ios / ads_android is on (admins always see it on) and the app build has the
+   AdMob plugin (apps/ios|android/scripts/prepare.sh with WITH_ADS=1). On the web there are no ads.
+   Studio.ads.ready()          true when ads can be shown
+   Studio.ads.rewarded()       -> true when the player watched to the end (give the reward then)
+   Studio.ads.interstitial()   between rounds only; skipped if not loaded within 3 s, never during a round
+   Studio.ads.moment(kind)     (kit 1.3) the ONLY way games should show interstitials: call it on a good moment
+                               ('win', 'goal', 'record', 'unlock' …) after the win screen is up. It shows an ad only
+                               when the player is hooked and it is not too soon (admob.policy in studio.config.json,
+                               defaults: 20 min played in total, 2nd session or later, not in the first 3 min of a
+                               session, at least 4 min between ads). kind 'loss' never shows anything: after a loss
+                               only offer a rewarded video (revive, double reward). Resolves when done (true = shown).
+   Studio.ads.privacy()        Google's "privacy choices" form (EU/UK players must be able to change consent)
+   Studio.ads.askTracking()    Apple's tracking question; call it after the first finished round (not at start)
+   Lessons from Stable: content rating 'General' (no alcohol/gambling ads); developer phones get Google test ads
+   (Studio.dev(true)) so the developer never taps a real ad; after every full-screen ad on iPhone the game's
+   AudioContext must be rebuilt (hook audioReset) or the sound stays silent; an interstitial never waits long
+   and never shows in the middle of a round. Under 18 (Studio.age): non-personalised ads only, no consent form,
+   no tracking question. Set admob.test=false before release (tools/check-release.mjs stops the build otherwise). */
+(function(){
+  const S=window.Studio,A0=S.cfg.admob||{};
+  const ADS=S.ads={impl:null,why:'not started'};
+  const unit=t=>S.ios?A0[t+'Ios']:A0[t+'Android'];
+  async function setup(){
+    const A=S.plugin('AdMob');
+    if(!(S.ios||S.android)){ADS.why='web';return null;}
+    if(!A){ADS.why='no AdMob plugin in this app build';return null;}
+    if(!S.flag(S.ios?'ads_ios':'ads_android')){ADS.why='switch off';return null;}
+    const RW=unit('rewarded'),IN=unit('interstitial');
+    if(!RW&&!IN){ADS.why='no ad unit ids in studio.config.json';return null;}
+    const TEST=!!A0.test||S.isDev();
+    let AGE={minor:null,under13:false};
+    try{AGE=await S.timeout(S.age(),2500,AGE)||AGE;}catch(e){}
+    const MINOR=AGE.minor===true;
+    await A.initialize(Object.assign({initializeForTesting:TEST,maxAdContentRating:'General'},
+      MINOR?{tagForUnderAgeOfConsent:true,tagForChildDirectedTreatment:!!AGE.under13}:{}));
+    if(!MINOR)try{const c=await A.requestConsentInfo();if(c&&c.isConsentFormAvailable&&c.status==='REQUIRED')await A.showConsentForm();}catch(e){}
+    let asked=!S.ios||MINOR;
+    const askTracking=async()=>{if(asked)return;asked=true;try{const t=await A.trackingAuthorizationStatus();if(t&&t.status==='notDetermined')await A.requestTrackingAuthorization();}catch(e){}};
+    const pause=()=>{const was=!!S.hook('isPlaying');if(was)S.hook('pause');return was;};
+    const after=was=>{try{S.hook('audioReset');}catch(e){}S.emit('adClosed');if(was)S.hook('resume');};
+    ADS.why='ok';
+    return{
+      askTracking,
+      async privacy(){try{await A.showPrivacyOptionsForm();}catch(e){S.toast('Your ad choices cannot be changed right now. Try again later.',2400);}},
+      async rewarded(){if(!RW)return false;await askTracking();const was=pause();
+        try{await A.prepareRewardVideoAd({adId:RW,isTesting:TEST,npa:MINOR});const r=await A.showRewardVideoAd();return !!r;}
+        catch(e){S.toast('No video is ready right now. Try again in a moment.',2200);return false;}
+        finally{after(was);}},
+      async interstitial(){if(!IN||S.hook('isPlaying'))return;
+        try{const ok=await S.timeout(A.prepareInterstitial({adId:IN,isTesting:TEST,npa:MINOR}).then(()=>true),3000,false);
+          if(ok&&!S.hook('isPlaying')){await A.showInterstitial();after(false);}}catch(e){}}
+    };}
+  let starting=null;
+  ADS.start=()=>{if(ADS.impl)return Promise.resolve(ADS.impl);if(starting)return starting;
+    starting=setup().then(x=>{ADS.impl=x;S.emit('adsReady',!!x);return x;}).catch(e=>{ADS.why='error '+(e&&e.message);return null;}).finally(()=>{starting=null;});return starting;};
+  ADS.ready=()=>!!ADS.impl;
+  ADS.noAds=()=>S.store.get('kit.noads','')==='1';   /* the game sets this when "no ads" is bought: Studio.store.set('kit.noads','1') */
+  ADS.rewarded=()=>ADS.impl?ADS.impl.rewarded():Promise.resolve(false);
+  ADS.interstitial=()=>(ADS.impl&&!ADS.noAds())?ADS.impl.interstitial():Promise.resolve();
+  /* (kit 1.3, Ørjan 5.12) interstitials only once the player is hooked, only on good moments, never after a loss */
+  const POL=Object.assign({hookedMin:20,sessions:2,graceMin:3,gapMin:4},A0.policy||{});
+  let lastAd=0;
+  ADS.hooked=()=>S.play.sec()>=POL.hookedMin*60&&S.play.sess()>=POL.sessions;
+  ADS.momentOk=kind=>!!kind&&kind!=='loss'&&ADS.hooked()&&Date.now()-S.play.start>=POL.graceMin*60000&&Date.now()-lastAd>=POL.gapMin*60000;
+  ADS.moment=async kind=>{
+    if(!ADS.impl||ADS.noAds()||!ADS.momentOk(kind)||S.hook('isPlaying'))return false;
+    lastAd=Date.now();
+    try{if(S.stats&&S.stats.event)S.stats.event('ad',{kind:'interstitial',at:String(kind).slice(0,20)});}catch(e){}
+    await S.timeout(ADS.impl.interstitial(),45000);return true;};
+  ADS.privacy=()=>ADS.impl?ADS.impl.privacy():Promise.resolve();
+  ADS.askTracking=()=>ADS.impl?ADS.impl.askTracking():Promise.resolve();
+  S.on('flags',()=>{if(!ADS.impl)ADS.start();});
+})();
+
+/* ===== Studio kit: in-app purchases (RevenueCat, iPhone + Android) — from Stable 1770 =====
+   Off until the switch store_ios / store_android is on (admins always) and the app has the RevenueCat plugin
+   (WITH_PURCHASES=1). The server function studio-iap-grant checks every purchase with RevenueCat and answers
+   which store transactions are new; each one is given once (also guarded on the phone), so a purchase and its
+   receipt can never both give coins (Stable: double payout, fixed with this + a 10 s lock).
+   Studio.iap.ready()        purchases can be made
+   Studio.iap.price(id)      the store's own price text ('kr 29,00'), or null when the product does not exist:
+                             HIDE products without a price (Apple/Google reject buttons that do nothing)
+   Studio.iap.buy(id)        -> true when given (hooks.grant(id) has run)
+   Studio.iap.restore()      "Restore purchases" (one-time products come back through hooks.owned(id)) */
+(function(){
+  const S=window.Studio,C=S.cloud,P0=S.cfg.products||{};
+  const IAP=S.iap={impl:null,prices:{},busy:false,why:'not started'};
+  const ids=()=>[...(P0.consumable||[]),...(P0.oneTime||[])];
+  const TXK='kit.iap-tx';
+  let lockUntil=0;
+  IAP.apply=function(res,quiet){
+    const seen=S.store.json(TXK,[])||[];let n=0;
+    (res&&Array.isArray(res.grant)?res.grant:[]).forEach(g=>{const tx=String(g.tx||''),id=String(g.product||'');
+      if(!tx||!id||seen.includes(tx))return;seen.push(tx);try{S.hook('grant',id);n++;S.emit('granted',id);}catch(e){}});
+    S.store.setJson(TXK,seen.slice(-300));
+    (res&&Array.isArray(res.owned)?res.owned:[]).forEach(id=>{try{S.hook('owned',id);}catch(e){}});
+    try{C.last=null;C.sync();}catch(e){}
+    if(!n&&!quiet&&res&&Array.isArray(res.owned)&&res.owned.length)S.toast('Purchases restored',2000);
+    return n;};
+  async function setup(){
+    const P=S.plugin('Purchases');
+    if(!(S.ios||S.android)){IAP.why='web';return null;}
+    const key=S.ios?(S.cfg.revenuecat||{}).ios:(S.cfg.revenuecat||{}).android,plat=S.ios?'ios':'android';
+    if(!P){IAP.why='no RevenueCat plugin in this app build';return null;}
+    if(!S.flag(S.ios?'store_ios':'store_android')){IAP.why='switch off';return null;}
+    if(!key||!ids().length){IAP.why='no RevenueCat key or products in studio.config.json';return null;}
+    const uid=(await C.session()).uid;
+    await P.configure({apiKey:key,appUserID:uid});
+    const prods={};
+    try{const r=await P.getProducts({productIdentifiers:ids(),type:'NON_SUBSCRIPTION'});
+      (r&&r.products||[]).forEach(p=>{prods[p.identifier]=p;IAP.prices[p.identifier]=p.priceString;});}catch(e){}
+    const grant=b=>C.fn('studio-iap-grant',Object.assign({platform:plat},b||{}));
+    IAP.why='ok';
+    return{
+      async buy(id){const p=prods[id];if(!p){S.toast('This item is not available right now.',2200);return false;}
+        try{await P.purchaseStoreProduct({product:p});}catch(e){return false;}   /* cancelled or failed */
+        try{return IAP.apply(await grant({product:id}))>0;}
+        catch(e){S.toast('Your purchase is safe. It is added when you are back online.',3200);S.store.set('kit.iap-pending','1');return false;}},
+      async restore(quiet){try{await P.restorePurchases();IAP.apply(await grant({}),quiet);S.store.set('kit.iap-pending',null);}
+        catch(e){if(!quiet)S.toast('Could not reach the store. Try again in a moment.',2400);}}
+    };}
+  let starting=null;
+  IAP.start=()=>{if(IAP.impl)return Promise.resolve(IAP.impl);if(starting)return starting;
+    starting=setup().then(x=>{IAP.impl=x;if(x&&(S.store.get('kit.iap-pending','')==='1'||!S.store.get('kit.iap-checked','')))
+        setTimeout(()=>{x.restore(true);S.store.set('kit.iap-checked','1');},3000);
+      S.emit('iapReady',!!x);return x;}).catch(e=>{IAP.why='error '+(e&&e.message);return null;}).finally(()=>{starting=null;});return starting;};
+  IAP.ready=()=>!!IAP.impl;
+  IAP.price=id=>IAP.prices[id]||null;
+  IAP.buy=function(id){
+    if(!IAP.impl||IAP.busy||Date.now()<lockUntil)return Promise.resolve(false);
+    IAP.busy=true;lockUntil=Date.now()+10000;
+    return IAP.impl.buy(id).finally(()=>{IAP.busy=false;});};
+  IAP.restore=()=>IAP.impl?IAP.impl.restore(false):Promise.resolve();
+  S.on('flags',()=>{if(!IAP.impl)IAP.start();});
+})();
+
+/* ===== Studio kit: "Backup and restore code" screen =====
+   Lesson from Stable: restore codes must be easy to find, or players who move from the test app to the real app (or
+   to a new phone) lose everything. Open it from the game's settings with Studio.ui.cloud().
+   Texts are English; a game can replace them: Studio.ui.texts = {...} (same keys as T below), e.g. for Norwegian. */
+(function(){
+  const S=window.Studio,C=S.cloud;
+  const UI=S.ui=S.ui||{};
+  const T={title:'Cloud save',yourCode:'Your restore code',copy:'Copy code',copied:'Code copied.',writeDown:'Write it down: ',
+    keep:'Keep this code somewhere safe. On a new phone, open the game, go to Settings, Backup and restore code, and type it in.',
+    moving:'Moving from another phone?',movingNote:'Type the code from your other phone. This replaces the progress on this phone.',
+    restore:'Restore',again:'Tap Restore again to replace the progress on this phone.',working:'Restoring…',
+    ok:'Restored! Starting again…','bad-code':'The code has 12 letters and numbers.',same:'That is the code for this phone.',
+    'not-found':'No save found with that code.',offline:'Could not reach the server. Check your connection and try again.',
+    notOnline:'Not online',back:'Back'};
+  UI.texts=UI.texts||{};
+  const t=k=>UI.texts[k]||T[k];
+  UI.cloud=function(){
+    if(!C.on){S.toast(t('notOnline'));return;}
+    let ov=document.getElementById('studioCloud');if(ov)ov.remove();
+    ov=document.createElement('div');ov.id='studioCloud';
+    ov.style.cssText='position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;box-sizing:border-box';
+    ov.innerHTML='<div class="sk-card"><h2></h2><p class="sk-l"></p><div class="sk-code">…</div><button class="sk-copy"></button>'
+      +'<p class="sk-n"></p><h3></h3><p class="sk-n sk-m"></p><input class="sk-in" placeholder="XXXX-XXXX-XXXX" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false">'
+      +'<button class="sk-go"></button><p class="sk-msg" hidden></p><button class="sk-back"></button></div>';
+    const st=document.createElement('style');
+    st.textContent='#studioCloud .sk-card{width:100%;max-width:380px;max-height:90vh;overflow:auto;background:#1a1f29;color:#f4f1ea;border-radius:18px;padding:18px;font:500 15px/1.35 system-ui,sans-serif;text-align:center}'
+      +'#studioCloud h2{margin:0 0 6px;font-size:22px}#studioCloud h3{margin:14px 0 4px;font-size:17px}#studioCloud p{margin:6px 0}#studioCloud .sk-n{text-align:left;opacity:.8;font-size:14px}'
+      +'#studioCloud .sk-code{font:800 26px/1.2 ui-monospace,monospace;letter-spacing:2px;margin:4px 0 8px;user-select:text;-webkit-user-select:text}'
+      +'#studioCloud button{display:block;width:100%;margin:8px 0 0;padding:12px;border:0;border-radius:12px;background:#ffd23f;color:#111;font:700 16px system-ui,sans-serif}'
+      +'#studioCloud .sk-back{background:transparent;color:#f4f1ea;box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}'
+      +'#studioCloud .sk-in{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:0;font:700 20px ui-monospace,monospace;text-align:center;letter-spacing:2px}';
+    ov.appendChild(st);document.body.appendChild(ov);
+    const q=s=>ov.querySelector(s);
+    q('h2').textContent=t('title');q('.sk-l').textContent=t('yourCode');q('.sk-copy').textContent=t('copy');q('.sk-n').textContent=t('keep');
+    q('h3').textContent=t('moving');q('.sk-m').textContent=t('movingNote');q('.sk-go').textContent=t('restore');q('.sk-back').textContent=t('back');
+    const msg=m=>{const e=q('.sk-msg');e.textContent=m||'';e.hidden=!m;};
+    C.restoreCode().then(c=>{q('.sk-code').textContent=c||t('notOnline');});
+    q('.sk-copy').onclick=async()=>{const c=C.code&&C.fmt(C.code);if(!c)return;try{await navigator.clipboard.writeText(c);msg(t('copied'));}catch(e){msg(t('writeDown')+c);}};
+    q('.sk-in').addEventListener('input',e=>{const v=C.fmt(e.target.value).slice(0,14);if(e.target.value!==v)e.target.value=v;});
+    let armed=false;
+    q('.sk-go').onclick=async()=>{const code=q('.sk-in').value;
+      if(code.replace(/[^0-9A-F]/gi,'').length!==12){msg(t('bad-code'));return;}
+      if(!armed){armed=true;msg(t('again'));setTimeout(()=>{armed=false;},6000);return;}
+      armed=false;msg(t('working'));msg(t(await C.restore(code)));};
+    q('.sk-back').onclick=()=>{ov.remove();S.emit('cloudClosed');};
+    return ov;};
+})();
+
 </script><!--studio-kit:end-->
 <script>
 'use strict';
@@ -576,7 +920,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
  * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
-const GAME_VERSION = '1.0.3';
+const GAME_VERSION = '1.0.5';
 /* ============================================================
    util.js — math, seeded RNG, convex polygon helpers
    ============================================================ */
@@ -3727,6 +4071,9 @@ const Career = (() => {
     if ((s.guard ?? 1) <= 0) rep.events.push({ good: false, text: 'The guard plate over the flywheel is smashed. Replace it in the Workshop before the next shift.' });
     else if (D.guardHits > 6) rep.events.push({ good: false, text: `The guard plate took ${D.guardHits} heavy hits today. The hopper has been overfilled.` });
     if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + D.scrap + ' pcs)', D.scrap * 450]);
+    // "Double Pay" (in-app purchase crusher_pay2x, set by game.js): every shift's income counts twice
+    { const pm = (typeof globalThis !== 'undefined' && typeof globalThis.rcPayMul === 'function') ? globalThis.rcPayMul() : 1;
+      if (pm > 1 && income > 0) { const b = income * (pm - 1); income += b; rep.lines.push(['Double Pay', b]); } }
     void repairs;
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
     // dust complaints: dry, windy days without water spray
@@ -6080,6 +6427,11 @@ const Render = (() => {
   const W = 720, H = 1280, STEP = 1 / 120;
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
+  const PAY_PID = 'crusher_pay2x';
+  const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
+  globalThis.rcPayMul = () => ownPay() ? 2 : 1;   // read by Career.endDay
+  const kitAds = () => (window.Studio && Studio.ads && Studio.ads.ready && Studio.ads.ready()) ? Studio : null;
+  const kitIap = () => (window.Studio && Studio.iap && Studio.iap.ready && Studio.iap.ready()) ? Studio : null;
   let sim = null, weather = { kind: 'sun', wet: 0, wind: 0.3, temp: 12 }, mode = 'title';
   let lastLoadT = 0, sndWarn = false, shiftT = 0, otAsked = false, otOn = false, paused = false, autoFeed = false, tool = null, shake = 0, panP = null, simTime = 0;
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
@@ -6578,6 +6930,16 @@ const Render = (() => {
   }
   function tabBook(el) { el.innerHTML = bookHTML(); }
   // ---------- settings ----------
+  // Shop (studio kit runtime/40-ads.js, 45-iap.js): hidden until the server switches store_*/ads_* are on (admins see them)
+  // and the app build has the RevenueCat/AdMob plugins. Products without a store price are never shown.
+  function shopHTML() {
+    const ads = kitAds(), iap = kitIap(); if (!ads && !iap) return '';
+    const pr = iap && iap.iap.price(PAY_PID), own = ownPay();
+    if (!own && !pr && !ads) return '';
+    return `<h3>Double Pay</h3>
+      <div class="row">${own ? '<button class="btn sm pri" disabled>Double Pay: yours</button>' : pr ? `<button class="btn sm pri" id="sBuy">Double Pay forever · ${esc(pr)}</button>` : ''}${iap ? '<button class="btn sm" id="sRest">Restore purchases</button>' : ''}${ads ? '<button class="btn sm" id="sPriv">Privacy choices (ads)</button>' : ''}</div>
+      <p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>`;
+  }
   function settingsHTML() {
     const snd = save ? save.sound : true, two = save && save.speed === 2;
     return `<h3>Sound</h3>
@@ -6588,9 +6950,11 @@ const Render = (() => {
       <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button></div>
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
+      ${shopHTML()}
+      ${window.Studio && Studio.ui && Studio.ui.cloud && Studio.cloud && Studio.cloud.on ? '<h3>Backup</h3><div class="row"><button class="btn sm" id="sCloud">Backup &amp; restore code</button></div><p class="muted">Your company is backed up with a restore code, so you can move it to a new phone.</p>' : ''}
       <h3>Feedback</h3>
       <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
-      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name, no account) help us balance the game. See the <a href="https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
+      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the <a href="https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
       <h3>About</h3>
       <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
@@ -6601,6 +6965,10 @@ const Render = (() => {
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
+    if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
+    if ($('sBuy')) $('sBuy').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.buy(PAY_PID); } catch (e) {} redraw(); };
+    if ($('sRest')) $('sRest').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.restore(); } catch (e) {} redraw(); };
+    if ($('sPriv')) $('sPriv').onclick = () => { const k = kitAds(); if (k) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
     if ($('sTut')) $('sTut').onclick = () => { save.tut = {}; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
     if ($('sDel')) { let armed = false; $('sDel').onclick = () => { if (!armed) { armed = true; $('sDel').textContent = 'Really delete?'; $('sDelTxt').textContent = 'Tap again to delete the company for good.'; return; } Career.wipe(); save = null; title(); }; }
@@ -6779,7 +7147,16 @@ const Render = (() => {
         <span class="tot">Result</span><span class="tot ${rep.netDay < 0 ? 'neg' : 'pos'}">${kr(rep.netDay)}</span><span>In the account</span><span>${kr(rep.money)}</span></div>
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
-      <div class="row"><button class="btn pri" id="bOff">To the office</button></div></div>`;
+      <div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;
+    if ($('bVid')) $('bVid').onclick = async () => {
+      const k = kitAds(); if (!k || rep.vid) return;
+      $('bVid').disabled = true;
+      let ok = false; try { ok = await k.ads.rewarded(); } catch (e) {}
+      if (!ok) { $('bVid').disabled = false; return; }
+      rep.vid = 1; save.money += rep.income; rep.money = save.money; rep.netDay += rep.income; rep.lines.push(['Video bonus: pay doubled', rep.income]);
+      Career.store(save); Sound.ui('cash'); toast('Today\'s pay doubled: +' + kr(rep.income), 3500, 'good'); studioEv('ad', { what: 'shift-pay' });
+      const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top;
+    };
     $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
   }
   function gameOver() {
@@ -7115,7 +7492,17 @@ const Render = (() => {
   requestAnimationFrame(frame);
   sim = demoSim();
   // ---------- studio kit: anonymous play stats, Send feedback (studio-kit/runtime/25-stats.js) ----------
+  // Money (Ørjan 5.12): no forced ads. A video can double one shift's pay (shift report); full-screen ads only on
+  // good shifts once the player is hooked (Studio.goodMoment in endShift); one purchase, crusher_pay2x "Double Pay",
+  // doubles every shift's income for good and removes the full-screen ads. Kept outside the company save (rc_pay2x)
+  // so a new or deleted company keeps it, and out of the cloud backup (purchases come back with Restore purchases).
   if (window.Studio && Studio.hooks) {
+    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x'); } catch (e) {}
+    const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
+      if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };
+    Studio.hooks.grant = (id) => { if (id === PAY_PID) own(true); };
+    Studio.hooks.owned = (id) => { if (id === PAY_PID) own(false); };
+    Studio.hooks.audioReset = () => { try { Sound.unlock(); } catch (e) {} };
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode } : { mode };

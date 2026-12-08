@@ -21,6 +21,14 @@ on:
         description: 'Start the app on an emulator and save screenshots to branch ci-logs'
         type: boolean
         default: true
+      purchases:
+        description: 'Include purchases (RevenueCat plugin, studio kit runtime/45-iap.js)'
+        type: boolean
+        default: true
+      ads:
+        description: 'Include AdMob ads (admob.androidAppId in studio.config.json, studio kit runtime/40-ads.js)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -50,6 +58,8 @@ jobs:
         env:
           VERSION_CODE: ${{ inputs.version_code }}
           VERSION_NAME: ${{ inputs.version_name }}
+          WITH_PURCHASES: ${{ inputs.purchases && '1' || '' }}
+          WITH_ADS: ${{ inputs.ads && '1' || '' }}
         run: |
           set -o pipefail
           { npm install --no-audit --no-fund && bash scripts/prepare.sh; } 2>&1 | tee build.log

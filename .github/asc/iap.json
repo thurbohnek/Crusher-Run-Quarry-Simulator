@@ -1,0 +1,42 @@
+{
+  "products": [
+    {
+      "id": "crusher_pay2x",
+      "type": "NON_CONSUMABLE",
+      "ref": "Double Pay (permanent)",
+      "price": "4.99",
+      "reviewNote": "One-time purchase. Every shift pays twice as much, forever, and full-screen ads stop. Buy it in Settings (office tab SETTINGS, or Pause > Settings during a shift) under 'Double Pay'. 'Restore purchases' is next to it.",
+      "screenshot": ".github/asc/iap/crusher_pay2x.png",
+      "loc": {
+        "en-US": {
+          "name": "Double Pay",
+          "desc": "Every shift pays twice as much, forever."
+        },
+        "no": {
+          "name": "Dobbel lønn",
+          "desc": "Hvert skift betaler dobbelt, for alltid."
+        },
+        "de-DE": {
+          "name": "Doppelter Lohn",
+          "desc": "Jede Schicht zahlt für immer doppelt."
+        },
+        "fr-FR": {
+          "name": "Paie doublée",
+          "desc": "Chaque journée rapporte le double, à vie."
+        },
+        "es-ES": {
+          "name": "Paga doble",
+          "desc": "Cada turno paga el doble, para siempre."
+        },
+        "es-MX": {
+          "name": "Paga doble",
+          "desc": "Cada turno paga el doble, para siempre."
+        },
+        "pt-BR": {
+          "name": "Pagamento em dobro",
+          "desc": "Cada turno paga o dobro, para sempre."
+        }
+      }
+    }
+  ]
+}

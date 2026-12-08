@@ -13,6 +13,11 @@
   const W = 720, H = 1280, STEP = 1 / 120;
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
+  const PAY_PID = 'crusher_pay2x';
+  const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
+  globalThis.rcPayMul = () => ownPay() ? 2 : 1;   // read by Career.endDay
+  const kitAds = () => (window.Studio && Studio.ads && Studio.ads.ready && Studio.ads.ready()) ? Studio : null;
+  const kitIap = () => (window.Studio && Studio.iap && Studio.iap.ready && Studio.iap.ready()) ? Studio : null;
   let sim = null, weather = { kind: 'sun', wet: 0, wind: 0.3, temp: 12 }, mode = 'title';
   let lastLoadT = 0, sndWarn = false, shiftT = 0, otAsked = false, otOn = false, paused = false, autoFeed = false, tool = null, shake = 0, panP = null, simTime = 0;
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
@@ -511,6 +516,16 @@
   }
   function tabBook(el) { el.innerHTML = bookHTML(); }
   // ---------- settings ----------
+  // Shop (studio kit runtime/40-ads.js, 45-iap.js): hidden until the server switches store_*/ads_* are on (admins see them)
+  // and the app build has the RevenueCat/AdMob plugins. Products without a store price are never shown.
+  function shopHTML() {
+    const ads = kitAds(), iap = kitIap(); if (!ads && !iap) return '';
+    const pr = iap && iap.iap.price(PAY_PID), own = ownPay();
+    if (!own && !pr && !ads) return '';
+    return `<h3>Double Pay</h3>
+      <div class="row">${own ? '<button class="btn sm pri" disabled>Double Pay: yours</button>' : pr ? `<button class="btn sm pri" id="sBuy">Double Pay forever · ${esc(pr)}</button>` : ''}${iap ? '<button class="btn sm" id="sRest">Restore purchases</button>' : ''}${ads ? '<button class="btn sm" id="sPriv">Privacy choices (ads)</button>' : ''}</div>
+      <p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>`;
+  }
   function settingsHTML() {
     const snd = save ? save.sound : true, two = save && save.speed === 2;
     return `<h3>Sound</h3>
@@ -521,9 +536,11 @@
       <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button></div>
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
+      ${shopHTML()}
+      ${window.Studio && Studio.ui && Studio.ui.cloud && Studio.cloud && Studio.cloud.on ? '<h3>Backup</h3><div class="row"><button class="btn sm" id="sCloud">Backup &amp; restore code</button></div><p class="muted">Your company is backed up with a restore code, so you can move it to a new phone.</p>' : ''}
       <h3>Feedback</h3>
       <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
-      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name, no account) help us balance the game. See the <a href="https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
+      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the <a href="https://thurbohnek.github.io/Crusher-Run-Quarry-Simulator/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
       <h3>About</h3>
       <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
@@ -534,6 +551,10 @@
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
+    if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
+    if ($('sBuy')) $('sBuy').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.buy(PAY_PID); } catch (e) {} redraw(); };
+    if ($('sRest')) $('sRest').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.restore(); } catch (e) {} redraw(); };
+    if ($('sPriv')) $('sPriv').onclick = () => { const k = kitAds(); if (k) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
     if ($('sTut')) $('sTut').onclick = () => { save.tut = {}; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
     if ($('sDel')) { let armed = false; $('sDel').onclick = () => { if (!armed) { armed = true; $('sDel').textContent = 'Really delete?'; $('sDelTxt').textContent = 'Tap again to delete the company for good.'; return; } Career.wipe(); save = null; title(); }; }
@@ -712,7 +733,16 @@
         <span class="tot">Result</span><span class="tot ${rep.netDay < 0 ? 'neg' : 'pos'}">${kr(rep.netDay)}</span><span>In the account</span><span>${kr(rep.money)}</span></div>
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
-      <div class="row"><button class="btn pri" id="bOff">To the office</button></div></div>`;
+      <div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;
+    if ($('bVid')) $('bVid').onclick = async () => {
+      const k = kitAds(); if (!k || rep.vid) return;
+      $('bVid').disabled = true;
+      let ok = false; try { ok = await k.ads.rewarded(); } catch (e) {}
+      if (!ok) { $('bVid').disabled = false; return; }
+      rep.vid = 1; save.money += rep.income; rep.money = save.money; rep.netDay += rep.income; rep.lines.push(['Video bonus: pay doubled', rep.income]);
+      Career.store(save); Sound.ui('cash'); toast('Today\'s pay doubled: +' + kr(rep.income), 3500, 'good'); studioEv('ad', { what: 'shift-pay' });
+      const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top;
+    };
     $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
   }
   function gameOver() {
@@ -1048,7 +1078,17 @@
   requestAnimationFrame(frame);
   sim = demoSim();
   // ---------- studio kit: anonymous play stats, Send feedback (studio-kit/runtime/25-stats.js) ----------
+  // Money (Ørjan 5.12): no forced ads. A video can double one shift's pay (shift report); full-screen ads only on
+  // good shifts once the player is hooked (Studio.goodMoment in endShift); one purchase, crusher_pay2x "Double Pay",
+  // doubles every shift's income for good and removes the full-screen ads. Kept outside the company save (rc_pay2x)
+  // so a new or deleted company keeps it, and out of the cloud backup (purchases come back with Restore purchases).
   if (window.Studio && Studio.hooks) {
+    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x'); } catch (e) {}
+    const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
+      if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };
+    Studio.hooks.grant = (id) => { if (id === PAY_PID) own(true); };
+    Studio.hooks.owned = (id) => { if (id === PAY_PID) own(false); };
+    Studio.hooks.audioReset = () => { try { Sound.unlock(); } catch (e) {} };
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode } : { mode };
