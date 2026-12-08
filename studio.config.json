@@ -4,7 +4,7 @@
   "name": "Crusher Run",
   "fullName": "Crusher Run: Quarry Simulator",
   "storagePrefix": "rc_",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "webPlay": false,
   "background": "#0F1012",
   "intro": true,
