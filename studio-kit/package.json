@@ -1,6 +1,6 @@
 {
   "name": "studio-kit",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "private": true,
   "type": "module",
   "description": "Studio.grane shared kit: runtime (account, cloud save, ads, purchases, age signals, live updates, screens), build, iPhone/Android apps, store workflows, Supabase schema.",

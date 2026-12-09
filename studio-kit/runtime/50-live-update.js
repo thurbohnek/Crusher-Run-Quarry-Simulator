@@ -5,7 +5,8 @@
    - is this game (<meta name="studio-game" content="<id>">) and a real build (has <meta name="studio-version">),
    - is not older than the running one, and
    - needs no native plugin this app build lacks (<meta name="studio-native" content="AdMob,Purchases">).
-   It is used at once if found right after start (or after a while away) while canReload() is true, otherwise the next
+   It is used at once if found within 30 s of start (or of coming back after a while away) – the game is saved first –
+   unless the game's canReload hook says no; otherwise the next
    time the app goes to the background between rounds. Installing a new store version starts from its own game again.
    Needs the Filesystem and WebView plugins (in every kit app build). Studio.live.channel('beta') switches to
    <live>beta/ (developer phones). */
@@ -41,7 +42,10 @@
       const {uri}=await FS.getUri({path:dir,directory:DIR});
       L.ready={path:decodeURIComponent(new URL(uri).pathname).replace(/\/+$/,''),version:v};L.state='ready '+v;log('ready',v);
       if(force)return true;
-      if(Date.now()<freshUntil&&canReload()){log('apply now');L.apply();}
+      /* (1.4.8) right after start (or after a while away) the player has barely started: save and switch at once, even if the
+         game counts as "playing" when the game has a canReload hook that says yes (idle games); without the hook only
+         when not playing (round-based games) */
+      if(Date.now()<freshUntil&&!(S.ads&&S.ads.busy)&&(typeof S.hooks.canReload==='function'?S.hook('canReload')!==false:!S.hook('isPlaying'))){log('apply now');L.restartNow();}
       return true;
     }catch(e){log('error',e&&e.message);return false;}finally{busy=false;}};
   L.channel=async function(ch){S.store.set('kit.channel',ch==='beta'?'beta':null);L.ready=null;
@@ -56,7 +60,7 @@
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){hiddenAt=Date.now();if(L.ready&&canReload())L.apply();}
     else{if(hiddenAt&&Date.now()-hiddenAt>=60000)freshUntil=Date.now()+30000;L.check();}});
-  setTimeout(()=>L.check(),4000);setInterval(()=>L.check(),10*60*1000);
+  setTimeout(()=>L.check(),1500);setInterval(()=>L.check(),10*60*1000);
 
   /* ---- (1.4.6, Ørjan 9.12) tell the player about updates ----
      a) a downloaded game update could not be used yet (the player was playing): a small bar "Update ready · Restart".
