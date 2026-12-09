@@ -24,7 +24,7 @@
   const hash=async t=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b).slice(0,10),x=>x.toString(16).padStart(2,'0')).join('');};
   const meta=(t,n)=>{const m=t.match(new RegExp('<meta name="'+n+'" content="([^"]*)"'));return m?m[1]:null;};
   const nativeOk=t=>{const m=meta(t,'studio-native');return !m||m.split(',').map(s=>s.trim()).filter(Boolean).every(S.hasNative);};
-  const canReload=()=>!S.hook('isPlaying')&&S.hook('canReload')!==false;
+  const canReload=()=>!S.hook('isPlaying')&&S.hook('canReload')!==false&&!(S.ads&&S.ads.busy);
   async function current(){if(cur)return cur;const r=await fetch('/index.html',{cache:'no-store'});return cur=await hash(await r.text());}
   L.apply=async function(){const r=L.ready;if(!r)return;L.ready=null;try{try{S.intro&&S.intro.skipNext();}catch(e){}await WV.setServerBasePath({path:r.path});}catch(e){log('apply',e&&e.message);}};
   L.check=async function(force){

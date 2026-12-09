@@ -62,8 +62,14 @@
     starting=setup().then(x=>{ADS.impl=x;S.emit('adsReady',!!x);return x;}).catch(e=>{ADS.why='error '+(e&&e.message);return null;}).finally(()=>{starting=null;});return starting;};
   ADS.ready=()=>!!ADS.impl;
   ADS.noAds=()=>S.store.get('kit.noads','')==='1';   /* the game sets this when "no ads" is bought: Studio.store.set('kit.noads','1') */
-  ADS.rewarded=()=>ADS.impl?ADS.impl.rewarded():Promise.resolve(false);
-  ADS.interstitial=()=>(ADS.impl&&!ADS.noAds())?ADS.impl.interstitial():Promise.resolve();
+  /* (1.4.7, 9.12) a full-screen ad hides the game page (visibilitychange/pagehide) while it plays. ADS.busy is true from
+     the ad's start until 2 s after it closes, so games don't treat it as "the player was away" (offline pay, welcome-back
+     offers) and live updates never swap the game behind it. Events 'adStart'/'adEnd' too. */
+  ADS.busy=false;let _busyN=0,_busyT=0;
+  const track=async f=>{_busyN++;ADS.busy=true;clearTimeout(_busyT);try{S.emit&&S.emit('adStart');}catch(e){}
+    try{return await f();}finally{_busyN=Math.max(0,_busyN-1);_busyT=setTimeout(()=>{if(!_busyN){ADS.busy=false;try{S.emit&&S.emit('adEnd');}catch(e){}}},2000);}};
+  ADS.rewarded=()=>ADS.impl?track(()=>ADS.impl.rewarded()):Promise.resolve(false);
+  ADS.interstitial=()=>(ADS.impl&&!ADS.noAds())?track(()=>ADS.impl.interstitial()):Promise.resolve();
   /* (kit 1.3, Ørjan 5.12) interstitials only once the player is hooked, only on good moments, never after a loss */
   const POL=Object.assign({hookedMin:20,sessions:2,graceMin:3,gapMin:4},A0.policy||{});
   let lastAd=0;
@@ -73,7 +79,7 @@
     if(!ADS.impl||ADS.noAds()||!ADS.momentOk(kind)||S.hook('isPlaying'))return false;
     lastAd=Date.now();
     try{if(S.stats&&S.stats.event)S.stats.event('ad',{kind:'interstitial',at:String(kind).slice(0,20)});}catch(e){}
-    await S.timeout(ADS.impl.interstitial(),45000);return true;};
+    await S.timeout(track(()=>ADS.impl.interstitial()),45000);return true;};
   /* the privacy choices must also open when the player said no before (then there is no impl): ask Google's form, then try again */
   ADS.privacy=()=>{if(ADS.impl)return ADS.impl.privacy();const A=S.plugin('AdMob');if(!A||!(S.ios||S.android))return Promise.resolve();
     return Promise.resolve().then(()=>A.requestConsentInfo()).then(c=>c&&c.isConsentFormAvailable?A.showConsentForm():null).catch(()=>{}).then(()=>ADS.start());};

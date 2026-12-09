@@ -649,7 +649,7 @@
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
     studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
-    if ((got.length || rep.newBest) && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report') Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);   /* only on good shifts (Ørjan 5.12) */
+    if ((got.length || rep.newBest) && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && !adUp()) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);   /* only on good shifts (Ørjan 5.12) */
     if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => finale(); }
   }
   // ---------- the finale ----------
@@ -724,6 +724,22 @@
       if (t >= 42) { fin.stage = 2; $('finRoll').classList.add('hidden'); $('finSkip').classList.add('hidden'); $('finEnd').classList.remove('hidden'); Sound.ui('goal'); }
     }
   }
+  // (1.0.7, 9.12) a video ad hides the page on iPhone (visibilitychange/pagehide). The video is only offered on the shift
+  // report, where that never pauses, checkpoints or interrupts anything (those only act in mode 'shift'); adOn also
+  // keeps a full-screen ad from following straight after the video. After the video a clear card shows what was added
+  // (before, only a toast).
+  let adOn = false;
+  const adUp = () => adOn || !!(window.Studio && Studio.ads && Studio.ads.busy);
+  function adCard(title, big, text, good) {
+    const old = $('adCard'); if (old) old.remove();
+    const d = document.createElement('div'); d.id = 'adCard';
+    d.style.cssText = 'position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:calc(var(--u)*30);background:rgba(8,8,10,.7)';
+    d.innerHTML = `<div class="pad" style="background:#17191c;border-left:calc(var(--u)*8) solid ${good ? 'var(--green)' : 'var(--amber)'};border-radius:calc(var(--u)*10);max-width:calc(var(--u)*600);width:100%;box-sizing:border-box">
+      <h2>${esc(title)}</h2>${big ? `<b style="font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*64);line-height:1;color:var(--green)">${esc(big)}</b>` : ''}
+      <p class="lead">${esc(text)}</p><div class="row"><button class="btn pri" id="adCardOk">OK</button></div></div>`;
+    $('ovMain').parentNode.appendChild(d);
+    $('adCardOk').onclick = () => d.remove();
+  }
   function showReport(rep, early) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     const prod = Object.entries(rep.prod).filter(([, t]) => t > 0.05);
@@ -743,13 +759,15 @@
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
       <div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;
     if ($('bVid')) $('bVid').onclick = async () => {
-      const k = kitAds(); if (!k || rep.vid) return;
-      $('bVid').disabled = true;
-      let ok = false; try { ok = await k.ads.rewarded(); } catch (e) {}
-      if (!ok) { $('bVid').disabled = false; return; }
-      rep.vid = 1; save.money += rep.income; rep.money = save.money; rep.netDay += rep.income; rep.lines.push(['Video bonus: pay doubled', rep.income]);
-      Career.store(save); Sound.ui('cash'); toast('Today\'s pay doubled: +' + kr(rep.income), 3500, 'good'); studioEv('ad', { what: 'shift-pay' });
+      const k = kitAds(); if (!k || rep.vid || adOn) return;
+      const add = rep.income;   // the amount the button offered
+      $('bVid').disabled = true; adOn = true;
+      let ok = false; try { ok = !!(await k.ads.rewarded()); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
+      if (!ok || rep.vid) { if ($('bVid')) $('bVid').disabled = false; if (!rep.vid) adCard('No bonus this time', '', 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false); return; }
+      rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push(['Video bonus: pay doubled', add]);
+      Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'shift-pay' });
       const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top;
+      adCard('Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
     $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
   }
@@ -1131,7 +1149,7 @@
       if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };
     Studio.hooks.grant = (id) => { if (id === PAY_PID) own(true); };
     Studio.hooks.owned = (id) => { if (id === PAY_PID) own(false); };
-    Studio.hooks.audioReset = () => { try { Sound.unlock(); } catch (e) {} };
+    Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report';   // a quiet live update never cuts off a paused shift or its report
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };

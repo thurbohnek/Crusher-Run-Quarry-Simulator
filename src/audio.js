@@ -17,6 +17,7 @@
 const Sound = (() => {
   let ac = null, out, master = null, comp, rev, revIn, buses = {}, banks = {}, live = {}, on = true, ready = false, voices = 0;
   let SR = 44100;   // set to the context's own rate: phones run at 48 kHz, and a reverb buffer at another rate is refused
+  let gen = 0;      // a reset() in the middle of a build stops the old build's remaining steps
   const rnd = Math.random;
 
   // ---------- offline synthesis helpers ----------
@@ -275,8 +276,9 @@ const Sound = (() => {
     B(() => { banks.scrape = [scrape(0.22), scrape(0.3), scrape(0.4)]; });
     B(() => { banks.motorLoop = motorLoop(); banks.feederLoop = feederLoop(); banks.dieselLoop = dieselLoop(); });
     B(() => { banks.chain = Array.from({ length: 3 }, () => modal(0.3, plateModes(2600 + rnd() * 800, 0.05, 5), 0.001, 0.9)); });
-    let i = 0;
+    let i = 0; const g0 = ++gen;
     const run = () => {
+      if (g0 !== gen) return;
       const t0 = performance.now();
       while (i < steps.length && performance.now() - t0 < 30) { try { steps[i](); } catch (e) { console.error('sound bank', i, e); } i++; }
       if (i < steps.length) { setTimeout(run, 0); return; }
@@ -510,5 +512,13 @@ const Sound = (() => {
     }
     void chainT;
   }
-  return { init, update, setOn, unlock, test, ui, get state() { return ac ? ac.state : 'none'; }, get ready() { return ready; }, get ctx() { return ac; }, get out() { return master || out; } };
+  // after a full-screen ad (studio kit hook audioReset): iOS can leave the old context silent, so build a new one.
+  // It may start suspended; the first tap resumes it (hook/unlock above).
+  function reset() {
+    if (!ac) return;
+    const old = ac; ac = null; ready = false; master = null; out = null; buses = {}; banks = {}; live = {}; voices = 0;
+    try { old.close(); } catch (e) { /* ignore */ }
+    init();
+  }
+  return { init, reset, update, setOn, unlock, test, ui, get state() { return ac ? ac.state : 'none'; }, get ready() { return ready; }, get ctx() { return ac; }, get out() { return master || out; } };
 })();
