@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.4.8';
+  S.kitVersion='1.4.9';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -77,7 +77,7 @@
     keys(){const a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(P)===0)a.push(k);}}catch(e){}return a;}
   };
   /* keys the kit keeps for itself under the prefix and never sends to the cloud save */
-  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId','kit.statsOk'];
+  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId','kit.statsOk','kit.seen'];
 
   /* ---- events: Studio.on('adClosed', fn) ... ---- */
   const L={};
@@ -102,14 +102,21 @@
 
   /* ---- (1.3.1) how hooked the player is: seconds actually played (hooks.isPlaying) and number of sessions ---- */
   S.play={start:Date.now(),sec:()=>+S.store.get('kit.ad.play','0')||0,sess:()=>+S.store.get('kit.ad.sess','0')||0};
-  S.store.set('kit.ad.sess',String(S.play.sess()+1));
-  setInterval(()=>{if(S.hook('isPlaying')&&!document.hidden)S.store.set('kit.ad.play',String(S.play.sec()+5));},5000);
+  /* (1.4.9) a session = a start or a return after 30+ min away; reloads (live update, restore) and short app switches
+     don't count. kit.seen is refreshed every 5 s while visible. */
+  const SESS_GAP=30*60000,seen=()=>+S.store.get('kit.seen','0')||0;
+  const newSess=()=>S.store.set('kit.ad.sess',String(S.play.sess()+1));
+  if(Date.now()-seen()>SESS_GAP)newSess();
+  S.store.set('kit.seen',String(Date.now()));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-seen()>SESS_GAP)newSess();S.store.set('kit.seen',String(Date.now()));}});
+  setInterval(()=>{if(document.hidden)return;S.store.set('kit.seen',String(Date.now()));if(S.hook('isPlaying'))S.store.set('kit.ad.play',String(S.play.sec()+5));},5000);
   /* (1.3.1, Ørjan 6.12) ask for a rating only on a good moment, once the player is hooked: the store's own box,
-     never a fallback page. Defaults (cfg.rate): 15 min played, 2nd session, not in the first 2 min, at most every 60 days.
+     never a fallback page. Defaults (cfg.rate, Ørjan 9.12): 3rd session or later, 3 min played in total, not in the first minute of a session,
+     at most every 60 days.
      Apple/Google decide themselves whether the box is really shown (Apple: max 3 times a year). */
   S.rateMoment=async kind=>{
     if(!S.native||!kind||kind==='loss')return false;const R=S.plugin('AppReview');if(!R)return false;
-    const P=Object.assign({minMin:15,sessions:2,graceMin:2,gapDays:60},S.cfg.rate||{});
+    const P=Object.assign({minMin:3,sessions:3,graceMin:1,gapDays:60},S.cfg.rate||{});
     if(S.play.sec()<P.minMin*60||S.play.sess()<P.sessions||Date.now()-S.play.start<P.graceMin*60000)return false;
     if(Date.now()-(+S.store.get('kit.rate.at','0')||0)<P.gapDays*864e5||S.hook('isPlaying'))return false;
     S.store.set('kit.rate.at',String(Date.now()));
