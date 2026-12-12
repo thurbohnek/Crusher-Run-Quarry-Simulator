@@ -228,7 +228,12 @@ const Sound = (() => {
   function hook() {
     if (hooked) return; hooked = true;
     for (const ev of ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click']) document.addEventListener(ev, unlock, { capture: true, passive: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
+    // (12.12) the app put away = silence: suspend the context when the page is hidden or the iPhone/Android app goes to the
+    // background (Capacitor 'pause' – the web view does not always fire visibilitychange), wake it again when it comes back
+    const sleep = () => { try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else unlock(); });
+    addEventListener('pagehide', sleep);
+    try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', sleep); AP.addListener('resume', unlock); } } catch (e) {}
   }
   function init() {
     if (ac) { unlock(); return; }

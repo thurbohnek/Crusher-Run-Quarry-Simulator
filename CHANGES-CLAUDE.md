@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-12 – ingen lyd når appen er lagt bort (main + live)
+- Ørjan: lyden fra spillet hørtes etter at appen var lagt bort. `src/audio.js` setter nå AudioContext på pause (`suspend`) ved `visibilitychange` (skjult), `pagehide` og Capacitor App `pause`. Den vekkes igjen ved synlig/`resume` eller ved første trykk. Før ble bare spillet satt på pause i et skift (kitets `pause`-hook), mens lyden fortsatte, også på kontoret.
+- Testet i Playwright: running → suspended når skjult → running når synlig, ingen feil. e2e_leave er grønn. test/e2e.js feiler også uten endringen (coach-boksen dekker en knapp), og det er ikke rettet her.
+
 ## 2026-12-09 – reklamesjekk (spill 1.0.7, studio-kit 1.4.7)
 - studio-kit 1.4.7 installert (`Studio.ads.busy`, live-oppdatering laster aldri på nytt bak en reklame).
 - Sjekket i koden: videoen («double today's pay») finnes bare på skiftrapporten (`mode === 'report'`). Checkpoint, pausemeny og «Shift interrupted» virker bare i `mode === 'shift'`. Sjekkpunktet slettes i `closeDay` før rapporten vises. En video kan derfor ikke lage et avbrutt skift eller en pausemeny. Det er bekreftet med test: ingen `rc_shift` etter videoen, og ny oppstart går rett til kontoret.
