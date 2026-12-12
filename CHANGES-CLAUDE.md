@@ -4,7 +4,7 @@
 - Ørjans Android-telefon viser «version 1.0.5» i Settings. Live-siden er 1.0.7, så Android-appen har kjørt sin innebygde side hele tiden.
 - **Årsak:** Crusher-Android har `server.hostname` studio.grane.app, beholdt for å ta vare på lagringene. Da besvarer appen selv alle forespørsler til studio.grane.app med sine egne filer, så den når aldri nettsiden. iPhone-appen bruker sitt eget adresseskjema og er ikke rammet.
 - **Rettelse:** Kit 1.4.10 har `site.livePageAndroid`, og Crusher henter nå siden fra `raw.githubusercontent.com/thurbohnek/Stable/main/site/crusher/index.html`. Det er samme fil som Games live publiserer. Den har CORS * og 5 min cache.
-- Rettelsen må inn i selve appen, så den krever et nytt Android-bygg (versionCode 11). Det sendes til lukket test.
+- Rettelsen må inn i selve appen, så den krever et nytt Android-bygg. **Android vc11 (1.0.6)**, run 48953556646, ble lastet opp til Lukket testing – Alpha 12.12 kl. 10.25 og sendt til gjennomgang hos Google. **Neste versionCode er 12.**
 
 ## 2026-12-12 – lyd i bakgrunnen, runde 2 (Android) + `gv` i statistikken
 - Ørjan: lyden gikk fortsatt på Android. Statistikken viser at `hide` (visibilitychange) kommer på telefonen hans. Det er likevel ukjent om den nye siden faktisk kjørte, fordi app-versjonen (1.0.6) ikke sier noe om live-bygget.
