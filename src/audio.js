@@ -230,10 +230,12 @@ const Sound = (() => {
     for (const ev of ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click']) document.addEventListener(ev, unlock, { capture: true, passive: true });
     // (12.12) the app put away = silence: suspend the context when the page is hidden or the iPhone/Android app goes to the
     // background (Capacitor 'pause' – the web view does not always fire visibilitychange), wake it again when it comes back
-    const sleep = () => { try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
-    document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else unlock(); });
+    // (12.12b) also silence the output first: on some Android web views suspend() alone did not stop it
+    const sleep = () => { try { if (out) { out.gain.cancelScheduledValues(0); out.gain.value = 0; } if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
+    const wake = () => { try { if (out) out.gain.value = on ? GAIN : 0; } catch (e) {} unlock(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
     addEventListener('pagehide', sleep);
-    try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', sleep); AP.addListener('resume', unlock); } } catch (e) {}
+    try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', sleep); AP.addListener('resume', wake); } } catch (e) {}
   }
   function init() {
     if (ac) { unlock(); return; }

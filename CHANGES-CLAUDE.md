@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-12 – lyd i bakgrunnen, runde 2 (Android) + `gv` i statistikken
+- Ørjan: lyden gikk fortsatt på Android. Statistikken viser at `hide` (visibilitychange) kommer på telefonen hans. Det er likevel ukjent om den nye siden faktisk kjørte, fordi app-versjonen (1.0.6) ikke sier noe om live-bygget.
+- `sleep()` setter nå utgangen (`out.gain`) til 0 før `suspend()`, og `wake()` setter den tilbake.
+- **Nytt felt `gv`** i statsInfo (`'2026-12-12b'`) viser hvilket live-bygg som kjører. Bytt det ved neste utgivelse.
+
 ## 2026-12-12 – ingen lyd når appen er lagt bort (main + live)
 - Ørjan: lyden fra spillet hørtes etter at appen var lagt bort. `src/audio.js` setter nå AudioContext på pause (`suspend`) ved `visibilitychange` (skjult), `pagehide` og Capacitor App `pause`. Den vekkes igjen ved synlig/`resume` eller ved første trykk. Før ble bare spillet satt på pause i et skift (kitets `pause`-hook), mens lyden fortsatte, også på kontoret.
 - Testet i Playwright: running → suspended når skjult → running når synlig, ingen feil. e2e_leave er grønn. test/e2e.js feiler også uten endringen (coach-boksen dekker en knapp), og det er ikke rettet her.

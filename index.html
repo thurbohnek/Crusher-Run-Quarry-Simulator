@@ -3710,10 +3710,12 @@ const Sound = (() => {
     for (const ev of ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click']) document.addEventListener(ev, unlock, { capture: true, passive: true });
     // (12.12) the app put away = silence: suspend the context when the page is hidden or the iPhone/Android app goes to the
     // background (Capacitor 'pause' – the web view does not always fire visibilitychange), wake it again when it comes back
-    const sleep = () => { try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
-    document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else unlock(); });
+    // (12.12b) also silence the output first: on some Android web views suspend() alone did not stop it
+    const sleep = () => { try { if (out) { out.gain.cancelScheduledValues(0); out.gain.value = 0; } if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
+    const wake = () => { try { if (out) out.gain.value = on ? GAIN : 0; } catch (e) {} unlock(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
     addEventListener('pagehide', sleep);
-    try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', sleep); AP.addListener('resume', unlock); } } catch (e) {}
+    try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', sleep); AP.addListener('resume', wake); } } catch (e) {}
   }
   function init() {
     if (ac) { unlock(); return; }
@@ -6925,7 +6927,9 @@ const Render = (() => {
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report';   // a quiet live update never cuts off a paused shift or its report
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
-    Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode } : { mode };
+    /* (12.12) gv = which live build is running (the app version alone does not tell) */
+    const GV = '2026-12-12b';
+    Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();
 })();
