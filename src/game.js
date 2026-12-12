@@ -1154,7 +1154,7 @@
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report';   // a quiet live update never cuts off a paused shift or its report
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-12b';
+    const GV = '2026-12-12c';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();
