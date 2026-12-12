@@ -15,6 +15,11 @@ Denne fila leses av alle Claude-chatter som jobber i repoet. Svar Ørjan på nor
 3. Bygg: `npm install` i `studio-kit/` (én gang, så kit-koden blir komprimert som i app-byggene), så `node build.js (index.html = rock-crusher.html)`. Live-siden er **`index.html`** og skal ligge i git.
 4. Kjør spillets tester før push.
 
+## Status skal være sjekket, ikke husket (Ørjan, 12.12.2026)
+- Det som står i `origin/*` i en lokal klone kan være gammelt (klonene hentet bare `main`, så `origin/live` sto stille). Sjekk alltid mot GitHub: `git ls-remote origin refs/heads/live refs/heads/main`, eller `gh api repos/<repo>/commits/live`.
+- Når du skriver at noe er «live» eller «ute», skal du ha sjekket det på GitHub. Ta med commit-hashen fra `live` i svaret og i `CHANGES-CLAUDE.md`. Har du ikke sjekket, så skriv «ikke sjekket».
+- En oppsummering fra en tidligere chat er ikke en sjekk.
+
 ## Ikke rør
 - `"version"` i `studio.config.json` (appversjonen i butikkene, nå 1.0.6). Spillets egen versjon kan økes som før.
 - `.github/asc/`, `.github/workflows/studio-*.yml`, `studio-kit/` – app-bygg, innsending til App Store/Google Play og kitet (`thurbohnek/studio-kit`) eies av den felles chatten.
