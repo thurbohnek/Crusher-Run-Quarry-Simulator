@@ -25,6 +25,7 @@
 - Ingen fysikk/tegning bak ugjennomsiktig kontor/rapport. Spill-løkka overlever en feil.
 - Haugene får hver sin kant/striper (seed på hele id-en).
 - Tester: err, e2e2, e2e_tut, e2e_leave, grand_test, cancel_test, crack_test, balance_test 1 grønne. test/e2e.js feiler som før (coach-boks, gammel test).
+- På live: `adea00e` (sjekket med ls-remote 13.12). «Games live» må kjøres av den felles chatten.
 - Ikke gjort ennå (fra gjennomgangen): scene-cache under panorering, haug-sprites, lyd-graf av når den er stille, lerret-pool for steiner, iPad-lerretsminne, konkurs-redning.
 
 ## 2026-12-12 – Android-appen fikk aldri live-oppdateringer (kit 1.4.10, Android vc11)
