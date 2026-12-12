@@ -1,0 +1,83 @@
+12-12 08:46:08.579  2657  2824 W cr_VariationsSeedFetch: 	at wv0.a(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:69)
+12-12 08:46:08.579  2657  2824 W cr_VariationsSeedFetch: 	at Fb.b(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:47)
+12-12 08:46:08.579  2657  2824 W cr_VariationsSeedFetch: 	at d7.call(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:10)
+12-12 08:46:08.579  2657  2824 W cr_VariationsSeedFetch: 	at e7.run(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:25)
+12-12 08:46:08.579  2657  2824 W cr_VariationsSeedFetch: 	at tp0.f(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:63)
+12-12 08:46:08.579  2657  2824 W cr_VariationsSeedFetch: 	at rp0.run(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:3)
+12-12 08:46:08.579  2657  2824 W cr_VariationsSeedFetch: 	at Ij.run(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:8)
+12-12 08:46:10.975   516   547 I ActivityManager: Start proc 3373:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.grane.crusherrun/org.chromium.content.app.SandboxedProcessService0:0}
+12-12 08:46:11.286  3373  3373 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-12 08:46:11.749  3050  3375 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 08:46:12.288  1402  1464 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:12.311  1402  1468 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:12.404  1402  1464 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:12.521  1402  1468 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:12.680  3050  3050 D Capacitor: Starting BridgeActivity
+12-12 08:46:12.754  3050  3050 D Capacitor: Registering plugin instance: CapacitorCookies
+12-12 08:46:12.763  3050  3050 D Capacitor: Registering plugin instance: WebView
+12-12 08:46:12.764  3050  3050 D Capacitor: Registering plugin instance: CapacitorHttp
+12-12 08:46:12.772  3050  3050 D Capacitor: Registering plugin instance: SystemBars
+12-12 08:46:12.781  3050  3050 D Capacitor: Registering plugin instance: AdMob
+12-12 08:46:12.818  3050  3050 D Capacitor: Registering plugin instance: Filesystem
+12-12 08:46:12.822  3050  3050 D Capacitor: Registering plugin instance: AgeSignals
+12-12 08:46:12.828  3050  3050 D Capacitor: Registering plugin instance: AppReview
+12-12 08:46:12.829  3050  3050 D Capacitor: Registering plugin instance: Purchases
+12-12 08:46:12.895  3050  3050 W Capacitor: Unable to read file at path public/plugins
+12-12 08:46:12.904  3050  3050 D Capacitor: Loading app at https://studio.grane.app
+12-12 08:46:12.951  3050  3050 D Capacitor: App started
+12-12 08:46:12.964  3050  3050 D Capacitor: App resumed
+12-12 08:46:13.104  3050  3375 D Capacitor: Handling local request: https://studio.grane.app/
+12-12 08:46:13.698  3050  3050 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-12 08:46:13.698  3050  3050 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-12 08:46:13.772  3050  3050 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-12 08:46:13.773  3050  3050 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-12 08:46:13.864  1705  2105 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:13.864  1705  2105 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:13.941  3050  3050 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+12-12 08:46:13.944  3050  3050 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 92025157, pluginId: WebView, methodName: getServerBasePath
+12-12 08:46:13.945  3050  3050 V Capacitor: callback: 92025157, pluginId: WebView, methodName: getServerBasePath, methodData: {}
+12-12 08:46:13.951  1705  2105 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:13.952  1705  2105 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:13.996  3050  3050 I Capacitor/Console: File:  - Line 333 - Msg: {"path":"public"}
+12-12 08:46:13.996  3050  3050 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+12-12 08:46:13.997  3050  3050 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 92025158, pluginId: Filesystem, methodName: readdir
+12-12 08:46:13.997  3050  3050 V Capacitor: callback: 92025158, pluginId: Filesystem, methodName: readdir, methodData: {"path":"snapshots","directory":"DATA"}
+12-12 08:46:14.018  1705  2124 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:14.018  1705  2124 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:14.094  1705  2105 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:14.094  1705  2105 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:14.097  3050  3050 D Capacitor: Sending plugin error: {"save":false,"callbackId":"92025158","pluginId":"Filesystem","methodName":"readdir","success":false,"error":{"message":"'readdir' failed because file at '\/data\/user\/0\/app.grane.crusherrun\/files\/snapshots\/' does not exist.","code":"OS-PLUG-FILE-0008"}}
+12-12 08:46:16.510  1015  1015 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-12 08:46:23.703  3050  3050 E Capacitor/Console: File:  - Line 330 - Msg: [object Object]
+12-12 08:46:23.749  3050  3050 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+12-12 08:46:23.750  3050  3050 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 92025159, pluginId: AgeSignals, methodName: isAvailable
+12-12 08:46:23.750  3050  3050 V Capacitor: callback: 92025159, pluginId: AgeSignals, methodName: isAvailable, methodData: {}
+12-12 08:46:24.118  3050  3050 I Capacitor/Console: File:  - Line 333 - Msg: {"available":true}
+12-12 08:46:24.119  3050  3050 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+12-12 08:46:24.119  3050  3050 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 92025160, pluginId: AgeSignals, methodName: getRegulatoryRequirements
+12-12 08:46:24.120  3050  3050 V Capacitor: callback: 92025160, pluginId: AgeSignals, methodName: getRegulatoryRequirements, methodData: {}
+12-12 08:46:24.134  3050  3050 E AgeSignals: io.capawesome.capacitorjs.plugins.agesignals.classes.CustomException: The Play Store app needs to be updated.
+12-12 08:46:24.134  3050  3050 E AgeSignals: 	at io.capawesome.capacitorjs.plugins.agesignals.classes.CustomExceptions.<clinit>(CustomExceptions.java:22)
+12-12 08:46:24.134  3050  3050 E AgeSignals: 	at io.capawesome.capacitorjs.plugins.agesignals.AgeSignals.mapException(AgeSignals.java:238)
+12-12 08:46:24.134  3050  3050 E AgeSignals: 	at io.capawesome.capacitorjs.plugins.agesignals.AgeSignals.lambda$getRegulatoryRequirements$3(AgeSignals.java:57)
+12-12 08:46:24.134  3050  3050 E AgeSignals: 	at io.capawesome.capacitorjs.plugins.agesignals.AgeSignals.$r8$lambda$etW3LBPLSGFDHlxpNAsAKbdN8O4(Unknown Source:0)
+12-12 08:46:24.134  3050  3050 E AgeSignals: 	at io.capawesome.capacitorjs.plugins.agesignals.AgeSignals$$ExternalSyntheticLambda5.onFailure(D8$$SyntheticClass:0)
+12-12 08:46:24.134  3050  3050 D Capacitor: Sending plugin error: {"save":false,"callbackId":"92025160","pluginId":"AgeSignals","methodName":"getRegulatoryRequirements","success":false,"error":{"message":"The Play Store app needs to be updated.","code":"PLAY_STORE_VERSION_OUTDATED"}}
+12-12 08:46:24.139  3050  3050 I Capacitor/Console: File: https://studio.grane.app/ - Line 236 - Msg: [studio] login Failed to fetch
+12-12 08:46:24.219  3050  3050 E Capacitor/Console: File:  - Line 330 - Msg: [object Object]
+12-12 08:46:24.889  3050  3375 D Capacitor: Handling local request: https://studio.grane.app/favicon.ico
+12-12 08:46:30.099  1402  2949 I HeterodyneSyncScheduler: Scheduling Phenotype for a PhenotypeSyncImmediately(6, org.chromium.net.cronet) one off with window [1, 2] in seconds [CONTEXT service_id=51 ]
+12-12 08:46:30.207  1402  1452 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:30.240  1402  1452 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:30.477  1402  2949 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:30.581  1402  2949 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:30.974  1402  2949 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:30.980  1402  2949 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.303  1402  2949 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.305  1402  2949 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.670  1402  1452 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.732  1402  1452 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.847  1402  1452 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.851  1402  1452 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.996  1402  1452 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-12 08:46:31.999  1402  1452 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)

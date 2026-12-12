@@ -1,0 +1,2 @@
+  mCurrentFocus=Window{6201b8d u0 app.grane.crusherrun/app.grane.crusherrun.MainActivity}
+  mFocusedApp=ActivityRecord{987095f u0 app.grane.crusherrun/.MainActivity t8}
