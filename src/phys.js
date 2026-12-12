@@ -505,7 +505,7 @@ const Phys = (() => {
         const a = arb.A.body, b = arb.B.body;
         const da = a.type === DYNAMIC && a.awake, db = b.type === DYNAMIC && b.awake;
         if (da && db) { const ra = find(a), rb = find(b); if (ra !== rb) par.set(ra, rb); }
-        const sv = arb.A.surfaceVel || arb.B.surfaceVel;
+        const svA = arb.A.surfaceVel, svB = arb.B.surfaceVel, sv = (svA && (svA.x || svA.y)) || (svB && (svB.x || svB.y));   // a stopped feeder does not keep rocks awake
         // a moving kinematic body (the swing jaw) or a running conveyor wakes whatever sleeps against it
         const kb = b.type === KINEMATIC && (b.vx || b.vy || b.w), ka = a.type === KINEMATIC && (a.vx || a.vy || a.w);
         if (a.type === DYNAMIC && !a.awake && (kb || sv)) { a.awake = true; a.sleepT = 0; }

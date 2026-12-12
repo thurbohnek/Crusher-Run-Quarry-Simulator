@@ -143,7 +143,7 @@
     next();
   }
   function officeCoach() {
-    if (!save || save.tut.coachOffice || save.day > 2 || (window.RC_NOTOUR && DEV())) return;
+    if (!save || mode !== 'office' || save.tut.coachOffice || (save.day > 2 && !save.tut.again) || (window.RC_NOTOUR && DEV())) return;
     save.tut.coachOffice = 1; Career.store(save); studioEv('tutorial', { step: 'office' });
     coach([
       { el: null, text: `Welcome to ${save.company}. This is your office: between shifts you plan, maintain and invest here.` },
@@ -153,7 +153,7 @@
     ]);
   }
   function shiftCoach() {
-    if (!save || save.tut.coachShift || (window.RC_NOTOUR && DEV())) return;
+    if (!save || mode !== 'shift' || paused || save.tut.coachShift || (window.RC_NOTOUR && DEV())) return;
     save.tut.coachShift = 1; Career.store(save); studioEv('tutorial', { step: 'shift' });
     coach([
       { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.' },
@@ -165,8 +165,12 @@
 
   // ---------- title ----------
   // (the Studio.grane intro comes from the studio kit, studio-kit/runtime/05-intro.js – the game has none of its own)
+  // a second tap within 350 ms on a redrawn office (same spot, new button) is not a second purchase
+  let lastTap = 0;
+  function tapOk() { const n = performance.now(); if (n - lastTap < 350) return false; lastTap = n; return true; }
   function title() {
-    mode = 'title'; Render.resetView();
+    mode = 'title'; paused = false; Render.resetView();
+    $('goal').classList.add('hidden'); $('bOT').classList.add('hidden'); tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show');
     if (!sim || !sim.demo) sim = demoSim();
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false);
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
@@ -297,7 +301,7 @@
       ${save.lastMain ? `<p>Last shift you made mostly <b>${prodName(save.lastMain)}</b>. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.</p>` : ''}
       <p class="muted">After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.</p>`;
     el.querySelectorAll('[data-od]').forEach(c => c.onclick = (e) => { if (e.target.closest('button')) return; orderDetail(el, +c.dataset.od); });
-    el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { if (Career.acceptOffer(save, +b.dataset.acc) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); });
+    el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, +b.dataset.acc) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); });
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { Career.declineOffer(save, +b.dataset.dec); Career.store(save); renderOffice(); });
   }
   // one order in full: what it is, what to set the crusher to, and whether you can make it in time
@@ -383,7 +387,7 @@
         <div class="row"><button class="btn sm" id="bTog">Buy one · ${kr(T.toggle)}</button></div></div>`;
     const sld = $('iCss');
     sld.oninput = () => { save.css = +sld.value; const top = save.css * 1.45; $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = `expected top size approx. ${Math.round(top)} mm · ${save.up.sikt ? 'screened product' : PRODUCTS[top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : 'k0250'].name}`; Career.store(save); };
-    const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
+    const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
     act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
     for (const k in Sim.BLAST) act('bBl_' + k, () => { save.blastPlan = k; return 'ok'; });
     act('bStrip', () => { save.strip = !save.strip; return 'ok'; });
@@ -447,7 +451,7 @@
     html += `<p class="muted">Short of money? Borrow from the bank with the machines as security.</p>`;
     el.innerHTML = html;
     if ($('bTier')) $('bTier').onclick = () => { if (Career.buyTier(save) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); Sound.ui('cash'); toast('Delivered and installed.', 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); });
+    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast('Delivered and installed.', 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -463,7 +467,7 @@
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${save.stats.crushes.toLocaleString('en-GB')}</span><span>Sledgehammer blows</span><span>${save.stats.blows.toLocaleString('en-GB')}</span><span>Blocks split by hand</span><span>${(save.stats.splits || 0).toLocaleString('en-GB')}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
       <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
-    const a = (id, fn) => $(id).onclick = () => { const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
+    const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
     a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
   function bookHTML() {
@@ -558,7 +562,7 @@
     if ($('sRest')) $('sRest').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.restore(); } catch (e) {} redraw(); };
     if ($('sPriv')) $('sPriv').onclick = () => { const k = window.Studio; if (adChoices()) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
-    if ($('sTut')) $('sTut').onclick = () => { save.tut = {}; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
+    if ($('sTut')) $('sTut').onclick = () => { save.tut = { again: 1 }; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
     if ($('sDel')) { let armed = false; $('sDel').onclick = () => { if (!armed) { armed = true; $('sDel').textContent = 'Really delete?'; $('sDelTxt').textContent = 'Tap again to delete the company for good.'; return; } Career.wipe(); save = null; title(); }; }
   }
   function settings(back) {
@@ -607,7 +611,7 @@
   let otEnd = OT_MAX;   // today's limit (sunset without floodlights), as a fraction of the shift
   function otRate() { return Math.round((3400 / 8 + [4400, 6900, 11200][save.up.loader] / 8) * 1.5); }
   function askOvertime() {
-    otAsked = true; paused = true;
+    otAsked = true; paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const stuck = sim.m.state !== 'run' || sim.m.block > 0.5;
     Sound.ui('shiftEnd');
     // without floodlights the day ends when it gets dark
@@ -624,7 +628,7 @@
     $('bOtNo').onclick = () => { paused = false; endShift(false); };
   }
   $('bOT').onclick = () => { if (mode === 'shift') endShift(false); };
-  function endShift(early) {
+  function endShift(early, note) {
     if (mode !== 'shift') return;
     mode = 'report';
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
@@ -632,7 +636,7 @@
     sim.D.otHours = otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0;
     sim.pry = null; sim.lift = null;
     sim.flushTransit();
-    closeDay(sim.D, early, null);
+    closeDay(sim.D, early, note || null);
   }
   // the books for one shift: from endShift, or on the next start for a shift the player left (shiftLeft)
   function closeDay(D, early, note) {
@@ -650,19 +654,19 @@
     studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
     if ((got.length || rep.newBest) && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && !adUp()) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);   /* only on good shifts (Ørjan 5.12) */
-    if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); $('bOff').onclick = () => finale(); }
+    if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); pendingFinale = true; }
   }
   // ---------- the finale ----------
   // When the last milestone falls: the player's own plant at dusk, the camera pulling out from the
   // jaw to the whole quarry, the story in four lines, rolling credits with the company's numbers,
   // and a rank. Tap to skip ahead. Afterwards the quarry runs on, or a new company starts with a bonus.
-  let fin = null, legacyNext = 0;
+  let fin = null, legacyNext = 0, pendingFinale = false;
   function finale() {
     mode = 'finale'; paused = false;
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show');
     const s2 = JSON.parse(JSON.stringify(save));
-    let d = save.day; for (let i = 0; i < 90; i++) { const w = Career.weather(save, save.day + i); if (w.kind === 'sol' || w.kind === 'klart') { d = save.day + i; break; } }
+    let d = save.day; for (let i = 0; i < 90; i++) { const w = Career.weather(save, save.day + i); if (w.kind === 'sun' || w.kind === 'clear') { d = save.day + i; break; } }
     weather = Career.weather(save, d);
     sim = newSim(s2, 2027); sim.demo = true; sim.finale = true;
     Render.resetView();
@@ -757,10 +761,10 @@
         <span class="tot">Result</span><span class="tot ${rep.netDay < 0 ? 'neg' : 'pos'}">${kr(rep.netDay)}</span><span>In the account</span><span>${kr(rep.money)}</span></div>
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
-      <div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;
+      <div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;
     if ($('bVid')) $('bVid').onclick = async () => {
       const k = kitAds(); if (!k || rep.vid || adOn) return;
-      const add = rep.income;   // the amount the button offered
+      const add = rep.baseIncome ?? rep.income;   // the amount the button offered
       $('bVid').disabled = true; adOn = true;
       let ok = false; try { ok = !!(await k.ads.rewarded()); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
       if (!ok || rep.vid) { if ($('bVid')) $('bVid').disabled = false; if (!rep.vid) adCard('No bonus this time', '', 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false); return; }
@@ -769,7 +773,7 @@
       const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top;
       adCard('Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
-    $('bOff').onclick = () => { if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
+    $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
   }
   function gameOver() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -782,7 +786,7 @@
   window.addEventListener('popstate', () => { if (mode === 'shift') { if (!paused) pauseMenu(); armBack(); } });
   function pauseMenu() {
     if (mode !== 'shift') return;
-    paused = true;
+    paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
     ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Pause</h2>
       <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${save.sound ? 'Sound on' : 'Sound off'}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
@@ -790,7 +794,7 @@
       <div class="row">${SPEEDS.map(([v, n]) => `<button class="btn sm ${(save.speed === 2 ? 2 : 1) === v ? 'pri' : ''}" data-spd="${v}">${n}</button>`).join('')}</div>
       <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;
     $('bRes').onclick = () => { paused = false; ov.classList.add('hidden'); };
-    $('bEnd').onclick = () => { paused = false; endShift(true); };
+    { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(true); }; }
     $('bHB').onclick = () => handbook(() => pauseMenu());
     $('bSetP').onclick = () => settings(() => pauseMenu());
     ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
@@ -1075,7 +1079,16 @@
     const k = 1 - Math.pow(0.002, dt); brVis.x += (T.x - brVis.x) * k; brVis.y += (T.y - brVis.y) * k;
     return { x: brVis.x, y: brVis.y, on: false };
   }
+  // the next frame is asked for first, so one error cannot freeze the game for good
+  let frameErr = 0;
   function frame(now) {
+    requestAnimationFrame(frame);
+    // behind an opaque office or report the scene cannot be seen: no physics, no drawing (battery)
+    const ov = $('ovMain');
+    if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { last = now; return; }
+    try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'frame' }); } }
+  }
+  function frameBody(now) {
     qualityTick(now - last);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (sim && !(mode === 'shift' && paused)) {
@@ -1113,7 +1126,7 @@
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
         if (shiftT >= DAY_LEN && !otAsked) askOvertime();
-        else if (otAsked && shiftT >= DAY_LEN * otEnd) { toast(otEnd < OT_MAX - 0.01 ? 'It\'s dark. Time to go home.' : 'It\'s 19:00. Time to go home.', 3000); endShift(false); }
+        else if (otAsked && shiftT >= DAY_LEN * otEnd) { endShift(false, { good: true, text: otEnd < OT_MAX - 0.01 ? 'It got dark, so the crew went home.' : 'It was 19:00, so the crew went home.' }); }
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
         goalT -= dt; if (goalT <= 0) { goalT = 0.5; goalsTick(sim.D); }
       }
@@ -1124,11 +1137,10 @@
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
       Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
-      Sound.update(sim, { hour, beltLoad, active: mode === 'shift' || mode === 'finale' }, dt);
+      Sound.update(sim, { hour, beltLoad, active: (mode === 'shift' && !paused) || mode === 'finale' }, dt);
       sim.fx.length = 0;
     }
     shake *= Math.pow(0.001, dt);
-    requestAnimationFrame(frame);
   }
   function save0Feed() {
     const mats = () => [MATS.marmor, MATS.gneis, MATS.skifer][(sim.rng() * 3) | 0];
@@ -1151,10 +1163,11 @@
     Studio.hooks.owned = (id) => { if (id === PAY_PID) own(false); };
     Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
-    Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report';   // a quiet live update never cuts off a paused shift or its report
+    Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report' && mode !== 'finale';   // a quiet live update never cuts off a paused shift or its report
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
+    Studio.hooks.back = () => { if (mode === 'shift' && paused && $('bRes') && !$('ovMain').classList.contains('hidden')) { $('bRes').click(); return true; } if (mode === 'shift' && !paused) { pauseMenu(); return true; } return false; };   // Android back: pause, and back again continues
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-12c';
+    const GV = '2026-12-13a';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();

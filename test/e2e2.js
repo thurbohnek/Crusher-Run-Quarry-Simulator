@@ -20,7 +20,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
     await p.click('#tPry'); await p.mouse.move(200, 500); await p.mouse.down(); await p.mouse.move(220, 400, { steps: 5 }); await p.mouse.up();
     await p.click('#tFeed'); await p.waitForTimeout(5000);   // clear (Rydd)
     await p.click('#tMotor'); await p.waitForTimeout(2000);
-    await p.keyboard.press('Escape'); await p.click('#bEnd'); await p.waitForTimeout(300);
+    await p.keyboard.press('Escape'); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(300);
     await p.screenshot({ path: `shots/r_day${day}.png` });
     await p.click('#bOff');
   }

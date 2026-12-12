@@ -351,7 +351,12 @@ class Sim {
 
   // ---------- fines / gravel particles ----------
   addPart(x, y, vx, vy, kg, sizeMm, mat, passed) {
-    if (this.parts.length > 1700) { this.deliver(kg, sizeMm, mat); return; }
+    if (this.parts.length > 1700) {
+      // the oldest grain already on the stacker or the pile makes room; raw material is never counted as product
+      const j = this.parts.findIndex(q => q.st >= 2 && q.st <= 4);
+      if (j >= 0) { const q = this.parts[j]; if (q.st < 4) { if (q.counted) this.pileT = (this.pileT || 0) + q.kg * this.TLm / 1000; else this.deliver(q.kg, q.size, q.mat, q.src); } this.parts.splice(j, 1); }
+      else if (passed) { this.deliver(kg, sizeMm, mat, this._src || 'other'); return; }
+    }
     const r = clamp(sizeMm / this.mmpx * 0.5, 0.8, 5.5);
     this.parts.push({ src: this._src || 'other', x, y, vx, vy, r, kg, size: sizeMm, mat, c: mat.grav ? mat.grav[(this.rng() * mat.grav.length) | 0] : '#999', st: 0, passed: !!passed, rot: this.rng() * 3 });
   }
@@ -401,7 +406,7 @@ class Sim {
       if (py0 <= MG.BELT_Y && p.y >= MG.BELT_Y - 1 && p.x > bx0 - 10 && p.x < bx1 + 20) { p.st = 1; p.y = MG.BELT_Y - p.r - this.rng() * 2; p.passed = true; continue; }
       // collide with shapes (point pushed out of convex polygons)
       const l0 = G.get(Math.floor(p.x / cs) * 4096 + Math.floor(p.y / cs)), big = this._big;
-      const l = l0 ? (big.length ? l0.concat(big) : l0) : big;
+      let l = big; if (l0) { if (big.length) { const b2 = this._lb || (this._lb = []); b2.length = 0; for (const q of l0) b2.push(q); for (const q of big) b2.push(q); l = b2; } else l = l0; }
       if (l) for (const s of l) {
         const a = s.aabb; if (p.x < a.x0 || p.x > a.x1 || p.y < a.y0 || p.y > a.y1) continue;
         const wv = s.wv, wn = s.wn; let best = -Infinity, bi = -1;
@@ -531,7 +536,7 @@ class Sim {
   flushTransit() {
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
-      if (p.st >= 1 && p.st <= 3) { if (p.counted) this.pileT = (this.pileT || 0) + p.kg * this.TLm / 1000; else this.deliver(p.kg, p.size, p.mat, p.src); this.parts.splice(i, 1); }
+      if ((p.st >= 1 && p.st <= 3) || (p.st === 0 && p.passed)) { if (p.counted) this.pileT = (this.pileT || 0) + p.kg * this.TLm / 1000; else this.deliver(p.kg, p.size, p.mat, p.src); this.parts.splice(i, 1); }
       else if (p.st === 5) { this.deliver(p.kg, p.size, p.mat, 'scalp'); this.parts.splice(i, 1); }
     }
     for (const b of this.rocks.slice()) if (b.rock.passed) { this.removeRock(b); this.deliver(b.rock.mass, Sim.sieveSize(b.rock.minW, b.rock.De, b.rock.th * this.mmpx), b.rock.mat); }
@@ -1053,7 +1058,7 @@ class Sim {
           // They run out over the tail with the stones (spawned over the tip below), as real grains
           L.fines = true; const share = L.soil ?? 0.1, rockF = L.estMass * 0.06 + (L.gritKg || 0), soilF = L.soilFinesKg || 0;
           const nR = Math.round(clamp(40 + (L.gritKg || 0) / Math.max(1, L.estMass) * 300, 40, 140)), nS = soilF > 0 ? Math.round(clamp(share * 500, 10, 200)) : 0;
-          L.fq = { mat: it.mat, rockKg: rockF / nR, soilKg: nS ? soilF / nS : 0, nR, nS, nR0: nR, nS0: nS };
+          L.fq = { mat: L.rockMat || MATS.gneis, rockKg: rockF / nR, soilKg: nS ? soilF / nS : 0, nR, nS, nR0: nR, nS0: nS };
           this.D.fedT += (rockF + soilF) * this.TLm / 1000;
           if (share > 0.14) { this.D.dirty = (this.D.dirty || 0) + 1; this.emit('dirty', { share }); }
         }
@@ -1128,7 +1133,7 @@ class Sim {
     // stones slide once the bed is steep enough; the ones near the tail and on top go first
     const order = all.slice().sort((p, q) => (p.lx + p.ly * 0.5) - (q.lx + q.ly * 0.5));
     order.forEach((it, i) => { it.thr = 0.25 + 0.3 * (i / Math.max(1, order.length - 1)); it.sl = 0; });
-    L.busy = true; L.t = 0; L.dumpAt = g.T1; L.exT3 = g.T4; L.trT4 = g.T4; L.dumped = false; L.items = all; L.steel = steel; L.fines = false; L.mass = 0; L.estMass = est; L.gritKg = gritKg;
+    L.busy = true; L.t = 0; L.dumpAt = g.T1; L.exT3 = g.T4; L.trT4 = g.T4; L.dumped = false; L.rockMat = (all.find(i => i.mat && !i.mat.steel && !i.mat.soil) || {}).mat; L.items = all; L.steel = steel; L.fines = false; L.mass = 0; L.estMass = est; L.gritKg = gritKg;
     this.emit('loaderCome');
     return true;
   }

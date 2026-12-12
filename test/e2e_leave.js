@@ -76,7 +76,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   // ---- a shift ended the normal way (End shift now) leaves no checkpoint behind ----
   await playSome(p);
   ok(await p.evaluate(() => localStorage.getItem('rc_shift') !== null), 'a checkpoint exists during the shift');
-  await p.click('#bPause'); await p.click('#bEnd'); await p.waitForTimeout(300);
+  await p.click('#bPause'); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => localStorage.getItem('rc_shift') === null), 'End shift now clears the checkpoint');
   await p.close({ runBeforeUnload: true });
   p = await open();

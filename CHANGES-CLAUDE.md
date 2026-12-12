@@ -1,5 +1,32 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-13 – stor gjennomgang (4 parallelle gjennomganger: karriere, fysikk, UI, grafikk/lyd) – `gv` 2026-12-13a
+**Økonomi/karriere**
+- Ekstra linjer ga millioner av tonn (absolutte tonn ble ganget på nytt) – nå fordelt etter andel.
+- Autosmøring ble aldri trukket i kostnad. Nå trekkes den.
+- Video-bonusen bruker grunnlønna (ikke beløpet etter Double Pay).
+- HSI teller som sekundærknuser overalt (mål, motorvei-prosjekt, råd). Målet heter «Install a secondary crusher».
+- Motorvei-partiet skaleres med anlegget. genOffers krasjer ikke når ingen produkter passer. Etterspørsel tier·0,85.
+- Toast når et utstyrskjøp gjør aktive ordrer umulige å lage.
+**Fysikk**
+- Partikkeltaket (1700) regnet ukknust stein som produkt – nå tas eldste ferdig veide korn ut.
+- Finstoff kunne få stål/jord som materiale (gav 276k stål-krav) – nå alltid bergart.
+- Korn i fritt fall under kjeven leveres ved skiftslutt. Mindre søppel per korn; stoppet mater holder ikke stein våkne.
+**Spillflyt/UI**
+- Finalen forsvant hvis spilleren så videoen på rapporten (nå `pendingFinale`). Finalen søker sol/klart vær (var norske koder). Live-oppdatering avbryter ikke finalen.
+- Guidet tur kan ikke starte på feil skjerm. «Show the tips again» viser også kontor-turen etter dag 2.
+- Slett firma midt i skift: målkort/overtid-knapp blir ikke stående på tittelen.
+- Dobbelttrykk i kontoret (lån, kjøp, ordre) gir ikke dobbelt handling (350 ms sperre).
+- Toasts tømmes ved pause/overtid og kan trykkes bort. Maskinlyd stopper i pausen.
+- «It got dark …» havner i rapporten. «End shift now» krever to trykk. Android tilbake: pause / fortsett.
+- Minstestørrelser på små knapper og tekst, safe-area øverst i HUD.
+**Ytelse**
+- Haug-flisene: grovere fargenøkkel og LRU-tak på 6 (før ~1 MB nytt lerret per fargeendring, 130–200 ms hakk).
+- Ingen fysikk/tegning bak ugjennomsiktig kontor/rapport. Spill-løkka overlever en feil.
+- Haugene får hver sin kant/striper (seed på hele id-en).
+- Tester: err, e2e2, e2e_tut, e2e_leave, grand_test, cancel_test, crack_test, balance_test 1 grønne. test/e2e.js feiler som før (coach-boks, gammel test).
+- Ikke gjort ennå (fra gjennomgangen): scene-cache under panorering, haug-sprites, lyd-graf av når den er stille, lerret-pool for steiner, iPad-lerretsminne, konkurs-redning.
+
 ## 2026-12-12 – Android-appen fikk aldri live-oppdateringer (kit 1.4.10, Android vc11)
 - Ørjans Android-telefon viser «version 1.0.5» i Settings. Live-siden er 1.0.7, så Android-appen har kjørt sin innebygde side hele tiden.
 - **Årsak:** Crusher-Android har `server.hostname` studio.grane.app, beholdt for å ta vare på lagringene. Da besvarer appen selv alle forespørsler til studio.grane.app med sine egne filer, så den når aldri nettsiden. iPhone-appen bruker sitt eget adresseskjema og er ikke rammet.

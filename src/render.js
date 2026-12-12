@@ -699,10 +699,14 @@ const Render = (() => {
   // clipped to a profile at the angle of repose with a flared toe and a soft crest; lit from the sun's
   // side, damp and dark at the base, with avalanche streaks, the big stones rolled down to the toe,
   // a contact shadow and a few strays on the ground.
-  const aggTiles = {};
+  // A tile costs ~150 ms and ~1 MB, so colours are rounded coarsely (the mix of rocks drifts all shift)
+  // and only the last few tiles are kept: the cache cannot grow over a long session
+  const aggTiles = new Map();
   function aggTile(sz, col, soil) {
-    const ck = sz.join(',') + '|' + col.map(v => (v / 6 | 0) * 6).join(',') + (soil ? 's' : '');
-    if (aggTiles[ck]) return aggTiles[ck];
+    col = col.map(v => Math.round(v / 20) * 20);
+    const ck = sz.join(',') + '|' + col.join(',') + (soil ? 's' : '');
+    const hit = aggTiles.get(ck); if (hit) { aggTiles.delete(ck); aggTiles.set(ck, hit); return hit; }
+    while (aggTiles.size >= 6) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
     const n = 512, T = Math.max(sz[1] * 12, soil ? 500 : 700), c = off(n, n), g = c.getContext('2d'), N = makeNoise(sz[1] * 31 + 7);
     const base = soil ? col : mixc(col, [0, 0, 0], 0.18);
     g.fillStyle = rgb(mixc(base, [0, 0, 0], 0.35)); g.fillRect(0, 0, n, n);
@@ -727,13 +731,14 @@ const Render = (() => {
     }
     // prefiltered copies for distance (a pattern does not mipmap)
     const mips = [c]; let prev = c; for (const m of [128, 32]) { const q = off(m, m), qg = q.getContext('2d'); qg.imageSmoothingQuality = 'high'; qg.drawImage(prev, 0, 0, m, m); mips.push(q); prev = q; }
-    return (aggTiles[ck] = { mips, T });
+    const tile = { mips, T }; aggTiles.set(ck, tile); return tile;
   }
   function pileColor(sim) {
     let t = 0, c = [0, 0, 0]; const bm = sim.D.byMat || {};
     for (const k in bm) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; const w = bm[k]; const col = mixc(m.base, m.fresh, 0.55); c = [c[0] + col[0] * w, c[1] + col[1] * w, c[2] + col[2] * w]; t += w; }
     return t > 0 ? c.map(v => v / t) : [160, 156, 148];
   }
+  const strHash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 100003; return h; };
   const pileEdge = {};
   // sz: [smallest, typical, biggest] stone in mm
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
@@ -743,7 +748,7 @@ const Render = (() => {
     const toe = R * 0.1;
     const prof = (d) => { d = Math.abs(d); if (d >= R) return 0; if (d <= top) return Hh; const u = (R - d) / Math.max(1, R - top); let h = Hh * u; const tz = toe * 2.2; if (R - d < tz) h *= 0.78 + 0.22 * (R - d) / tz; if (u > 0.9) h -= Hh * 0.035 * (u - 0.9) / 0.1; return h; };
     // a ragged outline at the scale of the stones (fixed per pile so it does not crawl)
-    let E = pileEdge[id]; if (!E) { E = pileEdge[id] = []; const N = makeNoise(id.length * 131 + 5); for (let i = 0; i <= 160; i++) E.push(N.fbm(i * 0.22, 3, 3) - 0.5); }
+    let E = pileEdge[id]; if (!E) { E = pileEdge[id] = []; const N = makeNoise(strHash(id) * 131 + 5); for (let i = 0; i <= 160; i++) E.push(N.fbm(i * 0.22, 3, 3) - 0.5); }
     const jit = Math.min(sz[1] * 1.4 / mm, Hh * 0.025);
     const path = () => { ctx.beginPath(); ctx.moveTo(cx - R - toe * 0.4, ground); for (let i = 0; i <= 160; i++) { const x = -R + 2 * R * i / 160, h = prof(x); ctx.lineTo(cx + x, ground - Math.max(0, h + (h > 0 ? E[i] * jit * 2 : 0))); } ctx.lineTo(cx + R + toe * 0.4, ground); ctx.closePath(); };
     // contact shadow
@@ -766,7 +771,7 @@ const Render = (() => {
     const ver = ctx.createLinearGradient(0, ground - Hh, 0, ground); ver.addColorStop(0, 'rgba(255,255,255,.1)'); ver.addColorStop(0.25, 'rgba(0,0,0,0)'); ver.addColorStop(0.8, 'rgba(0,0,0,0)'); ver.addColorStop(1, wet ? 'rgba(18,14,10,.45)' : 'rgba(30,24,18,.3)');
     ctx.fillStyle = ver; ctx.fillRect(cx - R - toe, ground - Hh - jit * 3, 2 * (R + toe), Hh + jit * 3 + 2);
     // avalanche streaks down the flanks (fixed per pile)
-    const Nn = makeNoise(id.length * 17 + 3);
+    const Nn = makeNoise(strHash(id) * 17 + 3);
     for (let i = 0; i < 26; i++) {
       const side = i % 2 ? 1 : -1, d0 = top + (R - top) * Nn.r() * 0.8, x0 = cx + side * d0, y0 = ground - prof(d0), len = (R - d0) * (0.35 + Nn.r() * 0.6);
       ctx.strokeStyle = Nn.r() < 0.55 ? `rgba(0,0,0,${0.07 + Nn.r() * 0.08})` : `rgba(255,255,255,${0.05 + Nn.r() * 0.06})`;

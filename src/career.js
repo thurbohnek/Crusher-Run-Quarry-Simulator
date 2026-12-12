@@ -30,7 +30,7 @@ const SIEVE = [4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600, 9999];
 const UPGRADES = [
   { id: 'breaker', group: 'Equipment', name: 'Pedestal-mounted hydraulic breaker', price: 290000, desc: 'Fixed boom at the feed opening. Breaks oversize blocks and clears bridging while the crusher runs, with nobody swinging a sledgehammer.', req: (s) => true },
   { id: 'breaker2', group: 'Equipment', name: 'Heavier hydraulic breaker (2,000 J)', price: 520000, desc: 'Bigger hammer and longer boom. Needed once the blocks are a metre across.', req: (s) => s.up.breaker >= 1 && s.tier >= 2 },
-  { id: 'hydro', group: 'Equipment', name: 'Hydraulic setting and overload protection', price: 0, desc: 'Replaces the toggle plate and shims with cylinders. Passes steel and clears overloads automatically, and empties the chamber in seconds.', req: (s) => s.tier >= 1 },
+  { id: 'hydro', group: 'Equipment', name: 'Hydraulic setting and overload protection', price: 0, desc: 'Replaces the toggle plate and shims with cylinders. Passes steel and clears overloads automatically, and empties the chamber in seconds. Belongs to this crusher.', req: (s) => s.tier >= 1 },
   { id: 'vfd', group: 'Equipment', name: 'Frequency converter for the feeder', price: 38000, desc: 'Variable speed drive on the feeder motors. Replaces the five fixed steps with a slider, so you can set the feed rate to the millimetre per second.', req: (s) => !s.up.vfd },
   { id: 'early', group: 'Equipment', name: 'Early start for the driver', price: 25000, desc: 'The driver starts at 06:00 and has the feeder and hopper loaded when you arrive. Crushing from the first minute. Costs half an hour extra pay per day.', req: (s) => !s.up.early },
   { id: 'autogrease', group: 'Equipment', name: 'Automatic lubrication system', price: 32000, desc: 'A pump and lines to every bearing. The eccentric bearings get their grease every day without you remembering it. The grease itself still costs.', req: (s) => !s.up.autogrease },
@@ -72,7 +72,7 @@ const GOALS = [
   { id: 'sikt', name: 'Install the screening plant', how: 'Equipment → Plant. Screened products pay better and open new orders.', check: (s) => s.up.sikt, rep: 3 },
   { id: 't5000', name: 'Deliver 5,000 tonnes in total', how: 'Keep going.', check: (s) => s.stats.totalT >= 5000, rep: 3 },
   { id: 'tier2', name: 'Buy the PE-900×1200', how: 'A primary crusher for a proper quarry.', check: (s) => s.tier >= 2, rep: 5 },
-  { id: 'kjegle', name: 'Install the cone crusher', how: 'Equipment → Plant. Chippings and fine aggregate: the best prices.', check: (s) => s.up.kjegle, rep: 4 },
+  { id: 'kjegle', name: 'Install a secondary crusher', how: 'Equipment → Plant: a cone or an impact crusher. Chippings and fine aggregate: the best prices.', check: (s) => !!(s.up.kjegle || s.up.hsi), rep: 4 },
   { id: 't50000', name: 'Deliver 50,000 tonnes in total', how: 'Two crushing lines help.', check: (s) => s.stats.totalT >= 50000, rep: 4 },
   { id: 'tier3', name: 'Buy the PE-1200×1500', how: 'The biggest jaw in the catalogue.', check: (s) => s.tier >= 3, rep: 6 },
   { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
@@ -212,7 +212,7 @@ const Career = (() => {
     const T = TIERS[s.tier], P = PRODUCTS[key], lo = T.css[0], hi = T.css[1];
     const r = { key, css: null, share: 1, needs: [], note: '' };
     if (['f04', 'f48', 'f816', 'f1632'].includes(key)) {
-      if (!s.up.sikt) r.needs.push('screening plant'); if (!s.up.kjegle) r.needs.push('cone crusher');
+      if (!s.up.sikt) r.needs.push('screening plant'); if (!s.up.kjegle && !s.up.hsi) r.needs.push('cone or impact crusher');
       r.css = Math.round((lo + (hi - lo) * 0.3) / 5) * 5;
       const sh = { f04: 0.2, f48: 0.14, f816: 0.27, f1632: 0.39 }[key];
       r.share = sh * 0.85; r.note = 'The cone crusher makes these from everything over 32 mm. A smaller CSS on the jaw gives the cone less work and more capacity.';
@@ -248,7 +248,7 @@ const Career = (() => {
     return Math.round(PRODUCTS[key].price * (0.95 + r() * 0.1) * (seasonFactor(day) > 1 ? 1.03 : seasonFactor(day) < 0.7 ? 0.95 : 1));
   }
   function demand(s, key, day) {
-    const size = (1 + s.tier * 0.6 + s.up.lines * 0.5) * (s.up.stockloader ? 1.5 : 1);   // a bigger plant reaches a wider market, but not without limit
+    const size = (1 + s.tier * 0.85 + s.up.lines * 0.5) * (s.up.stockloader ? 1.5 : 1);   // a bigger plant reaches a wider market, but not without limit
     return Math.round(PRODUCTS[key].demand * 1.5 * seasonFactor(day) * (0.7 + s.rep / 150) * size);
   }
 
@@ -267,10 +267,11 @@ const Career = (() => {
     for (let i = 0; i < n; i++) {
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
       // now and then an order for something you cannot make yet — a reason to invest
-      const future = r() < 0.18 && !s.up.kjegle;
+      const future = r() < 0.18 && !(s.up.kjegle || s.up.hsi);
       let pool = future ? (s.up.sikt ? ['f48', 'f816', 'f1632'] : ['f032', 'f3263']) : prods;
-      if (!future && !s.up.sikt && s.lastMain && r() < 0.65) pool = ALLIN.filter(k => fits(s.lastMain, k));
+      if (!future && !s.up.sikt && s.lastMain && r() < 0.65) { const fit = ALLIN.filter(k => fits(s.lastMain, k)); if (fit.length) pool = fit; }
       const key = pool[Math.floor(r() * pool.length)];
+      if (!key || !PRODUCTS[key]) continue;
       const days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5);
       const t = Math.max(30, Math.round(avg * (0.3 + r() * 0.5) * days / 10) * 10);
       const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0);
@@ -280,14 +281,14 @@ const Career = (() => {
   }
   // The grand project: the last stretch of a motorway, three lots at once, the game's final job
   const GRAND = { cust: 'Coastline Motorway Consortium', job: 'The Coastal Motorway: the last 12 km' };
-  function grandReady(s) { return !s.grand && s.tier >= 3 && s.stats.totalT >= 200000; }
+  function grandReady(s) { return !s.grand && s.tier >= 3 && (s.up.kjegle || s.up.hsi) && s.stats.totalT >= 200000; }
   function offerGrand(s) {
     const mk = canMake(s), pick = (list) => list.find(k => mk.includes(k));
     const keys = [pick(['f816', 'f48', 'f032']), pick(['f1632', 'f3263', 'f032']), pick(['f63120', 'f3263', 'f032'])];
     const names = ['Lot 1: asphalt chippings', 'Lot 2: base course', 'Lot 3: sub-base and embankment'];
     const avg = Math.max(1500, s.prodAvg || 2200), days = 24, id0 = s.day * 1000 + 777;
     s.grand = { state: 'offered', day: s.day, lots: 3, done: 0 };
-    s.offers.unshift(...keys.map((k, i) => ({ id: id0 + i, cust: GRAND.cust, job: GRAND.job + ' · ' + names[i], key: k, t: Math.round(avg * 5.5 / 100) * 100, price: Math.round(PRODUCTS[k].price * 1.32), days, need: false, made: 0, grand: true })));
+    s.offers.unshift(...keys.map((k, i) => ({ id: id0 + i, cust: GRAND.cust, job: GRAND.job + ' · ' + names[i], key: k, t: Math.max(1000, Math.round(avg * (1 + s.up.lines * 0.6) * Math.min(0.4, advise(s, k).share) * days * 0.7 / 100) * 100), price: Math.round(PRODUCTS[k].price * 1.32), days, need: false, made: 0, grand: true })));
   }
   function acceptOffer(s, id) {
     const i = s.offers.findIndex(o => o.id === id); if (i < 0) return 'gone';
@@ -404,8 +405,10 @@ const Career = (() => {
     let linesT = 0;
     if (s.up.lines) {
       linesT = s.up.lines * 0.6 * Math.max(D.tonnes, s.prodAvg * 0.8);
-      const share = classify(s, D.hist.map ? D.hist : D.hist, 1);
-      for (const k in share) s.stock[k] = (s.stock[k] || 0) + share[k] * linesT;
+      // the lines crush the same rock at the same setting: today's grading scaled to their tonnes
+      const H = Array.from(D.hist), tot = H.reduce((a, b) => a + b, 0) || 1;
+      const add = classify(s, H.map(v => v / tot * linesT), linesT);
+      for (const k in add) s.stock[k] = (s.stock[k] || 0) + add[k];
     }
     // contracts get stock first
     let income = 0;
@@ -446,6 +449,7 @@ const Career = (() => {
     const royalty = (D.tonnes + linesT) * 8;
     const fixed = [1400, 2600, 5200, 9800][s.tier] + (s.up.sikt ? 800 : 0) + (s.up.kjegle ? 1900 : 0) + (s.up.hsi ? 1500 : 0) + (s.up.vsi ? 1200 : 0) + s.up.lines * 6500;
     const crew = s.up.lines * 7800;
+    if (s.up.autogrease && !s.greased) s.greased = true;   // the pump greases before the costs are summed
     const grease = s.greased ? [150, 220, 380, 600][s.tier] : 0;
     const interest = Math.round(s.loan * 0.075 / 250 + Math.max(0, -s.money) * 0.12 / 250);
     const repairs = D.toggles * (s.spareToggle >= 0 ? 0 : 0);
@@ -474,6 +478,7 @@ const Career = (() => {
     if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + D.scrap + ' pcs)', D.scrap * 450]);
     // "Double Pay" (in-app purchase crusher_pay2x, set by game.js): every shift's income counts twice
     { const pm = (typeof globalThis !== 'undefined' && typeof globalThis.rcPayMul === 'function') ? globalThis.rcPayMul() : 1;
+      rep.baseIncome = income;
       if (pm > 1 && income > 0) { const b = income * (pm - 1); income += b; rep.lines.push(['Double Pay', b]); } }
     void repairs;
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
@@ -485,7 +490,6 @@ const Career = (() => {
     if (D.tonnes > 5) { const tot = D.hist.reduce ? Array.from(D.hist).reduce((x, y) => x + y, 0) : 0; if (tot > 0) { s.lastHist = Array.from(D.hist).map(v => v / tot); s.lastCss = s.css; } }
     rep.prod = prod; rep.qm = qm; { const mk = Object.entries(prod).sort((a, b) => b[1] - a[1])[0]; if (mk) s.lastMain = mk[0]; } rep.tonnes = D.tonnes; rep.linesT = linesT; rep.d95 = d95(Array.from(D.hist));
     // wear & maintenance
-    if (s.up.autogrease && !s.greased) { s.greased = true; rep.costs.push(['Grease (automatic lubrication)', -[150, 220, 380, 600][s.tier]]); }
     if (!s.greased) { s.bearing = Math.max(0, s.bearing - 0.07); if (day - s.lastGrease > 2) rep.events.push({ good: false, text: 'The bearings were not greased. The temperature is rising and the bearings are wearing.' }); }
     else { s.lastGrease = day; s.bearing = Math.min(1, s.bearing + 0.01); }
     s.greased = false;
@@ -504,7 +508,7 @@ const Career = (() => {
     s.day++;
     s.offers = s.offers.filter(o => o.grand || Math.random() < 0.6);
     // the grand project: offered once the quarry is big enough; declined, it comes back ten days later
-    if (grandReady(s) || (s.grand && s.grand.state === 'declined' && s.day - s.grand.day >= 10)) { offerGrand(s); rep.events.push({ good: true, text: 'The Coastline Motorway Consortium wants your quarry for the last stretch of the motorway: three big lots at a premium price. See Orders.' }); }
+    if (grandReady(s) || (s.grand && s.grand.state === 'declined' && (s.up.kjegle || s.up.hsi) && s.day - s.grand.day >= 10)) { offerGrand(s); rep.events.push({ good: true, text: 'The Coastline Motorway Consortium wants your quarry for the last stretch of the motorway: three big lots at a premium price. See Orders.' }); }
     genOffers(s);
     return rep;
   }

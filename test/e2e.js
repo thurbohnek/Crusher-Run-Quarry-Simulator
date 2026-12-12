@@ -25,7 +25,7 @@ const fs = require('fs');
   await p.screenshot({ path: 'shots/6aim.png' }); await p.mouse.up(); await p.waitForTimeout(120); await p.screenshot({ path: 'shots/7swing.png' });
   await p.waitForTimeout(1500);
   await p.keyboard.press('p'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/8pause.png' });
-  await p.click('#bEnd'); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/9report.png' });
+  await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/9report.png' });
   console.log(errs.join('\n') || 'no errors');
   await b.close();
 })();
