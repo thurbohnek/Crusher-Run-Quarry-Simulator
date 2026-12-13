@@ -1217,13 +1217,34 @@ const Rocks = (() => {
     }
     return out;
   }
+  // Sprite canvases are pooled by size bucket: a stone breaking makes several new stones a second, and a
+  // new canvas each time is costly (allocation, GPU texture, garbage). The renderer hands the canvas of a
+  // stone that has left the plant back with releaseSprite. The sprite is drawn centred, so a canvas a
+  // little bigger than needed draws the same.
+  const pool = new Map(); let poolPx = 0;
+  const POOL_PX = 6e6, POOL_PER = 12;
+  const bucket = (n) => n <= 64 ? Math.ceil(n / 8) * 8 : n <= 256 ? Math.ceil(n / 16) * 16 : Math.ceil(n / 64) * 64;
+  function takeCanvas(size) {
+    const l = pool.get(size);
+    if (l && l.length) { poolPx -= size * size; return l.pop(); }
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas'); c.width = c.height = size; return c;
+  }
+  function giveCanvas(c) {
+    if (!c || !c.width) return;
+    const n = c.width, l = pool.get(n) || []; pool.set(n, l);
+    if (l.length >= POOL_PER || poolPx + n * n > POOL_PX) { c.width = 0; return; }
+    l.push(c); poolPx += n * n;
+  }
+  function releaseSprite(r) { if (r && r.cv) { giveCanvas(r.cv); r.cv = null; r.cvk = 0; } }
   function renderSprite(r, k, wet) {
     const mat = r.mat, p = r.poly;
     const R = r.rad;
-    const size = Math.max(4, Math.ceil((R * 2 + 6) * k));
-    const c = r.cv || (typeof document !== 'undefined' ? document.createElement('canvas') : null);
+    const size = bucket(Math.max(4, Math.ceil((R * 2 + 6) * k)));
+    let c = r.cv;
+    if (c && c.width !== size) c = null;   // (not pooled: a broken piece may still be drawn from it)
+    if (!c) c = takeCanvas(size);
     if (!c) return;
-    if (c.width !== size) { c.width = size; c.height = size; }
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size);
     g.setTransform(k, 0, 0, k, size / 2, size / 2);
@@ -1335,7 +1356,7 @@ const Rocks = (() => {
     r.cv = c; r.cvk = k; r.dirty = false;
   }
 
-  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite };
+  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
 })();
 
 /* ---- machine.js ---- */
@@ -3889,12 +3910,14 @@ const Sound = (() => {
   function click() { return buf(0.04, (d, n) => { let lp = 0; for (let i = 0; i < n; i++) { const t = i / SR; lp += ((rnd() * 2 - 1) - lp) * 0.3; d[i] = lp * Math.exp(-t / 0.006) + 0.4 * Math.sin(6.283 * 1800 * t) * Math.exp(-t / 0.004); } norm(d, 0.7); }); }
 
   function impulseResponse() {
-    // quarry: a few discrete reflections from rock faces, then a dark diffuse tail
-    return buf(2.4, (d, n, c) => {
+    // quarry: a few discrete reflections from rock faces, then a dark diffuse tail.
+    // 1.2 s (was 2.4 s: the convolver's cost grows with the length); the last 0.3 s fade out so the tail does not stop dead
+    const sec = 1.2;
+    return buf(sec, (d, n, c) => {
       const taps = [[0.031, .5], [0.047, .35], [0.068, .42], [0.093, .3], [0.121, .26], [0.166, .2], [0.214, .14]];
       for (const [t, a] of taps) { const i = Math.floor((t + (c ? 0.004 : 0)) * SR); d[i] += a * (c ? 0.9 : 1); }
       let lp = 0;
-      for (let i = 0; i < n; i++) { const t = i / SR; const k = 0.5 * Math.exp(-t * 1.4); lp += ((rnd() * 2 - 1) - lp) * (0.35 * Math.exp(-t * 1.2) + 0.05); d[i] += lp * k * (t > 0.02 ? 1 : 0); }
+      for (let i = 0; i < n; i++) { const t = i / SR; const k = 0.5 * Math.exp(-t * 1.4) * Math.min(1, (sec - t) / 0.3); lp += ((rnd() * 2 - 1) - lp) * (0.35 * Math.exp(-t * 1.2) + 0.05); d[i] += lp * k * (t > 0.02 ? 1 : 0); }
       norm(d, 0.7);
     }, 2);
   }
@@ -3905,7 +3928,7 @@ const Sound = (() => {
   function unlock() {
     if (!ac) return;
     try {
-      if (ac.state !== 'running') ac.resume();
+      if (ac.state !== 'running' && on) ac.resume();   // sound off: the context stays asleep (see update)
       const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0);
     } catch (e) { /* ignore */ }
   }
@@ -3982,6 +4005,7 @@ const Sound = (() => {
   function test() {
     init(); unlock();
     if (!ac) return 'none';
+    try { if (ac.state !== 'running') ac.resume(); } catch (e) { /* ignore */ }
     try {
       const t = ac.currentTime + 0.05;
       for (const [f, d] of [[660, 0], [880, 0.18]]) {
@@ -4005,7 +4029,10 @@ const Sound = (() => {
     }
   }
   const GAIN = 2.2;
-  function setOn(v) { on = v; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); }
+  // sound off: the output fades, and a second later the whole context is suspended (the oscillators, noise
+  // loops, reverb and compressors then cost nothing); turning it on again (a tap) wakes it
+  let mutedT = 0;
+  function setOn(v) { on = v; mutedT = 0; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); if (v && ac && ac.state !== 'running') { try { ac.resume(); } catch (e) { /* ignore */ } } }
 
   function play(b, o = {}) {
     if (!ac || !ready || !b) return;
@@ -4025,7 +4052,7 @@ const Sound = (() => {
   // ---------- live loops ----------
   function osc(type, f, g, dest) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; const gg = ac.createGain(); gg.gain.value = g; o.connect(gg).connect(dest); o.start(); return { o, g: gg }; }
   function noiseLoop(k, dest, gain, filt) {
-    const s = ac.createBufferSource(); s.buffer = noiseBuf(2, k); s.loop = true;
+    const s = ac.createBufferSource(); s.buffer = banks['noise' + k] || (banks['noise' + k] = noiseBuf(2, k)); s.loop = true;
     const f = ac.createBiquadFilter(); f.type = filt[0]; f.frequency.value = filt[1]; f.Q.value = filt[2] || 0.7;
     const g = ac.createGain(); g.gain.value = gain; s.connect(f).connect(g).connect(dest); s.start(); return { s, f, g };
   }
@@ -4036,7 +4063,30 @@ const Sound = (() => {
     if (filt) { const f = ac.createBiquadFilter(); f.type = filt[0]; f.frequency.value = filt[1]; f.Q.value = filt[2] || 0.7; node.connect(f); node = f; }
     node.connect(g).connect(dest); s.start(); return { s, g };
   }
-  function startLoops() {
+  // The machine loops (motor, feeder, loader, belt ...) only exist while the plant can be heard: a second
+  // after the shift is left (office, title, pause) they are faded out over 50 ms, stopped and disconnected,
+  // and built again (silent, then eased up by update) when the shift resumes. Wind and rain stay.
+  const MACH = ['motorBus', 'hum50', 'hum100', 'hum150', 'whine', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'crushBed'];
+  let machOn = false, idleT = 0;
+  function startLoops() { startMachine(); startAmb(); }
+  function startAmb() {
+    live.wind = noiseLoop(0.02, buses.amb, 0.25, ['bandpass', 420, 0.6]);
+    live.rain = noiseLoop(0.9, buses.amb, 0, ['highpass', 2500]);
+  }
+  function stopMachine() {
+    const t = ac.currentTime, nodes = [];
+    for (const k of MACH) {
+      const n = live[k]; if (!n) continue; delete live[k];
+      const g = n.g ? n.g.gain : n.gain;
+      try { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.05); } catch (e) { /* ignore */ }
+      try { if (n.s) n.s.stop(t + 0.08); if (n.o) n.o.stop(t + 0.08); } catch (e) { /* ignore */ }
+      nodes.push(n.g || n, ...(n.x || []));
+    }
+    machOn = false;
+    setTimeout(() => { for (const x of nodes) try { x.disconnect(); } catch (e) { /* ignore */ } }, 200);
+  }
+  function startMachine() {
+    machOn = true;
     const m = ac.createGain(); m.gain.value = 0; m.connect(buses.mach); live.motorBus = m;
     live.hum50 = osc('sine', 50, 0.1, m); live.hum100 = osc('sine', 100, 0.35, m); live.hum150 = osc('triangle', 150, 0.05, m);
     live.whine = osc('sine', 740, 0.015, m);
@@ -4044,19 +4094,17 @@ const Sound = (() => {
     live.feeder = bufLoop(banks.feederLoop, buses.mach, 0, ['highpass', 140]);
     live.engine = bufLoop(banks.dieselLoop, buses.mach, 0, ['lowpass', 1800]);
     live.hyd = osc('sawtooth', 190, 0, buses.mach);
-    { const hf = ac.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 950; hf.Q.value = 2.5; live.hyd.g.disconnect(); live.hyd.g.connect(hf); hf.connect(buses.mach); }
+    { const hf = ac.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 950; hf.Q.value = 2.5; live.hyd.g.disconnect(); live.hyd.g.connect(hf); hf.connect(buses.mach); live.hyd.x = [hf]; }
     live.slide = noiseLoop(0.25, buses.sfx, 0, ['bandpass', 900, 0.6]);
     live.pile = noiseLoop(0.6, buses.amb, 0, ['bandpass', 2600, 0.9]);
     live.fly = noiseLoop(0.05, m, 0.0, ['bandpass', 140, 1.2]);
     live.squeal = osc('sawtooth', 1650, 0, buses.mach); live.squeal2 = osc('sawtooth', 2310, 0, buses.mach);
     const sf = ac.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 2000; sf.Q.value = 3;
-    live.squeal.g.disconnect(); live.squeal2.g.disconnect(); live.squeal.g.connect(sf); live.squeal2.g.connect(sf); sf.connect(buses.mach);
+    live.squeal.g.disconnect(); live.squeal2.g.disconnect(); live.squeal.g.connect(sf); live.squeal2.g.connect(sf); sf.connect(buses.mach); live.squeal.x = [sf];
     live.beltHum = noiseLoop(0.08, buses.mach, 0, ['bandpass', 420, 0.8]);
     live.diesel = osc('sawtooth', 42, 0, buses.mach);   // kept as sub-bass for headphones
-    const df = ac.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 380; live.diesel.g.disconnect(); live.diesel.g.connect(df); df.connect(buses.mach); live.dieselF = df;
+    const df = ac.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 380; live.diesel.g.disconnect(); live.diesel.g.connect(df); df.connect(buses.mach); live.dieselF = df; live.diesel.x = [df];
     live.beep = osc('square', 1180, 0, buses.mach);
-    live.wind = noiseLoop(0.02, buses.amb, 0.25, ['bandpass', 420, 0.6]);
-    live.rain = noiseLoop(0.9, buses.amb, 0, ['highpass', 2500]);
     live.hiss = noiseLoop(0.9, buses.mach, 0, ['highpass', 3500]);
     live.crushBed = noiseLoop(0.12, buses.mach, 0, ['bandpass', 380, 0.8]);
   }
@@ -4065,13 +4113,17 @@ const Sound = (() => {
   let lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
   function update(sim, view, dt) {
     if (!ac || !ready || !sim) return;
+    if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { ac.suspend(); } catch (e) { /* ignore */ } } } else mutedT = 0;
     const t = ac.currentTime, M = sim.m, T = sim.tier;
     // the office and title screens are quiet: no machine running in the background
     if (view.active === false) {
-      for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+      if (machOn && (idleT += dt) > 1) stopMachine();
       for (const e of sim.fx) e._a = 1;
       return;
     }
+    idleT = 0;
+    if (!machOn) startMachine();
     const run = M.state === 'run' || M.state === 'relief';
     const w01 = M.w / M.w0;
     const loadF = clamp(M.power / M.Prated, 0, 2.5);
@@ -4308,8 +4360,9 @@ const Render = (() => {
     return { top: mixc([58, 110, 172], [80, 112, 160], 0.2), mid: mixc([140, 180, 214], L.col, 0.12), hor: mixc([222, 226, 222], L.col, 0.35), over };
   }
   // the sky fills the whole screen; the sun sits where the light comes from
-  function buildBg(save, weather, hour) {
-    const c = off(W * RS, H * RS), g = c.getContext('2d'); g.setTransform(RS, 0, 0, RS, 0, 0);
+  // k: pixels per unit (the sky is only ever drawn at half resolution, so it is built at that size)
+  function buildBg(save, weather, hour, k = RS) {
+    const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const L = lightAt(hour, weather), S = skyCols(weather, L);
     const sky = g.createLinearGradient(0, 0, 0, H * 0.75);
     sky.addColorStop(0, rgb(S.top)); sky.addColorStop(0.45, rgb(S.mid)); sky.addColorStop(1, rgb(S.hor));
@@ -4343,8 +4396,8 @@ const Render = (() => {
     return c;
   }
   // mountains and forest beyond the quarry rim: fractal ridges with snow above a ragged snow line
-  function buildRange(save, weather, L) {
-    const RW = 1600, RH = 460, c = off(RW * RS, RH * RS), g = c.getContext('2d'); g.setTransform(RS, 0, 0, RS, 0, 0);
+  function buildRange(save, weather, L, k = RS) {
+    const RW = 1600, RH = 460, c = off(RW * k, RH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const N = makeNoise(77), S = skyCols(weather, L), month = Career.month(save ? save.day : 1), winter = month <= 3 || month >= 10;
     const ridge = (base, amp, freq, col, haze, snowLine, sd) => {
       const pts = []; for (let x = 0; x <= RW; x += 4) { const u = x / RW; const f = N.fbm(u * freq + sd, sd, 6); let y = base - amp * (0.35 + 0.65 * Math.pow(f, 1.6) * 1.6 + 0.25 * Math.pow(1 - Math.abs(N.n2(u * freq * 2.3, sd + 1) * 2 - 1), 3)) * 0.75; pts.push([x, y]); }
@@ -4476,43 +4529,49 @@ const Render = (() => {
     return c;
   }
   // draws sky, range and face for a camera; returns the screen y of the face's top (for the caller)
-  function drawFar(g, sim, weather, C, L) {
+  // B: the screen box to fill (a cache plane can be bigger than the screen) and which parts to draw
+  const SCREEN = { x0: 0, x1: 720, y0: 0, y1: 1280, range: true, face: true };
+  function faceTopOf(sim, C) { return C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
+  const rangeScale = (Z) => clamp(0.7 + Z * 0.6, 0.72, 1.2);
+  function drawFar(g, sim, weather, C, L, B = SCREEN) {
     const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, kp = 0.3;
     const sf = Z * kp / mm;                                   // screen px per mm on the face
     const camMm = C.cx * mm;                                  // camera centre in mm
     const faceH = FACE.Hm * 1000 * sf, faceTop = gy - faceH - 4;
     // the mountains: they barely move, and they sit on the quarry rim
-    const RW = 1600, RH = 460, rs = clamp(0.7 + Z * 0.6, 0.72, 1.2), rx = 360 - RW * rs / 2 - (camMm * 0.00001) % 200;
-    if (faceTop > -10) g.drawImage(layers.range, rx, faceTop + 12 - RH * rs, RW * rs, RH * rs);
-    if (faceTop < 1290) {
+    const RW = 1600, RH = 460, rs = rangeScale(Z), rx = 360 - RW * rs / 2 - (camMm * 0.00001) % 200;
+    if (B.range && faceTop > B.y0 - 10) g.drawImage(layers.range, rx, faceTop + 12 - RH * rs, RW * rs, RH * rs);
+    if (B.face && faceTop < B.y1 + 10) {
       const x0 = 360 + (-150000 - camMm) * sf;   // the face spans −150 m … +150 m around the plant, seen with parallax
       const fw = FACE.Wm * 1000 * sf, fh = faceH;
       // the face is 300 m wide; repeat it if the view is wider
-      for (let rep = -1; rep <= 1; rep++) { const xx = x0 + rep * fw; if (xx > 720 || xx + fw < 0) continue; g.drawImage(layers.face, 0, 0, layers.face.width, FACE.Hm * FACE.ppm, xx, faceTop, fw, fh); }
+      for (let rep = -1; rep <= 1; rep++) { const xx = x0 + rep * fw; if (xx > B.x1 || xx + fw < B.x0) continue; g.drawImage(layers.face, 0, 0, layers.face.width, FACE.Hm * FACE.ppm, xx, faceTop, fw, fh); }
       // close up the face is mostly blur: lay a fine rock grain over it so it reads as stone
       if (false && sf > 0.012) { g.save(); g.globalAlpha = clamp((sf - 0.012) * 8, 0, 0.18); const pt = g.createPattern(tex.rockgrain, 'repeat'), k = 2000 * sf / 256; pt.setTransform(new DOMMatrix([k, 0, 0, k, x0, faceTop])); g.fillStyle = pt; g.globalCompositeOperation = 'overlay'; g.fillRect(0, Math.max(0, faceTop), 720, Math.min(1280, gy) - Math.max(0, faceTop)); g.restore(); }
       // seen close, the face is far behind the plant: haze it back (and it hides the blur)
-      if (sf > 0.008) { const S = skyCols(weather, L); g.fillStyle = rgb(mixc(S.hor, [190, 190, 186], 0.4), clamp((sf - 0.008) * 6, 0, 0.42)); g.fillRect(0, Math.max(0, faceTop), 720, Math.max(0, gy - Math.max(0, faceTop))); }
+      const ft = Math.max(B.y0, faceTop), fH = Math.max(0, gy - ft);
+      if (sf > 0.008) { const S = skyCols(weather, L); g.fillStyle = rgb(mixc(S.hor, [190, 190, 186], 0.4), clamp((sf - 0.008) * 6, 0, 0.42)); g.fillRect(B.x0, ft, B.x1 - B.x0, fH); }
       // the sun on the face: a warm wash from its side, darker under the berms
       const lg = g.createLinearGradient(0, 0, 720, 0), a = 0.12 * L.contrast;
       if (L.lx < 0) { lg.addColorStop(0, rgb(L.col, a)); lg.addColorStop(1, 'rgba(20,24,30,' + a + ')'); } else { lg.addColorStop(0, 'rgba(20,24,30,' + a + ')'); lg.addColorStop(1, rgb(L.col, a)); }
-      g.fillStyle = lg; g.fillRect(0, Math.max(0, faceTop), 720, Math.max(0, gy - Math.max(0, faceTop)));
+      g.fillStyle = lg; g.fillRect(B.x0, ft, B.x1 - B.x0, fH);
     }
     return { faceTop, gy };
   }
   // the yard: the gravel tile at true size, hazier towards the face, tyre tracks to the ramp
-  function drawYard(g, sim, weather, C) {
-    const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130;
-    if (gy >= 1280) return;
+  function drawYard(g, sim, weather, C, B = SCREEN) {
+    const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, X0 = B.x0, Wd = B.x1 - B.x0, Y1 = B.y1;
+    if (gy >= Y1) return;
     const pt = g.createPattern(layers.gravel, 'repeat'), k = 2000 / mm * Z / 512;
     pt.setTransform(new DOMMatrix([k, 0, 0, k * 0.8, C.ox, gy]));
-    g.fillStyle = pt; g.fillRect(0, gy, 720, 1280 - gy);
+    g.fillStyle = pt; g.fillRect(X0, gy, Wd, Y1 - gy);
+    // (the gradient stops where it did on the screen: its far end is the bottom of the screen at most)
     const dg = g.createLinearGradient(0, gy, 0, Math.min(1280, gy + 9000 / mm * Z)); dg.addColorStop(0, 'rgba(196,196,190,.35)'); dg.addColorStop(0.15, 'rgba(0,0,0,0)'); dg.addColorStop(1, 'rgba(30,24,18,.28)');
-    g.fillStyle = dg; g.fillRect(0, gy, 720, 1280 - gy);
+    g.fillStyle = dg; g.fillRect(X0, gy, Wd, Y1 - gy);
     // tyre tracks: two darker ruts across the yard
     const tw = 600 / mm * Z;
-    if (tw > 0.6) { g.fillStyle = weather && weather.wet > 0.5 ? 'rgba(40,34,28,.28)' : 'rgba(60,52,44,.16)'; for (const o of [1400, 3300]) { const y = gy + o / mm * Z * 0.8; if (y < 1280) g.fillRect(0, y, 720, tw * 0.5); } }
-    if (weather && weather.wet > 0.5) { g.fillStyle = 'rgba(150,168,180,.35)'; for (let i = 0; i < 6; i++) { const x = C.ox + ((i * 4300 + 900) / mm) * Z, y = gy + ((700 + (i % 3) * 1500) / mm) * Z * 0.8, rx = 1400 / mm * Z, ry = 120 / mm * Z; if (x > -rx && x < 720 + rx) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); } } }
+    if (tw > 0.6) { g.fillStyle = weather && weather.wet > 0.5 ? 'rgba(40,34,28,.28)' : 'rgba(60,52,44,.16)'; for (const o of [1400, 3300]) { const y = gy + o / mm * Z * 0.8; if (y < Y1) g.fillRect(X0, y, Wd, tw * 0.5); } }
+    if (weather && weather.wet > 0.5) { g.fillStyle = 'rgba(150,168,180,.35)'; for (let i = 0; i < 6; i++) { const x = C.ox + ((i * 4300 + 900) / mm) * Z, y = gy + ((700 + (i % 3) * 1500) / mm) * Z * 0.8, rx = 1400 / mm * Z, ry = 120 / mm * Z; if (x > X0 - rx && x < B.x1 + rx) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); } } }
   }
 
   // ---------- static machine art ----------
@@ -4688,16 +4747,110 @@ const Render = (() => {
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
   function isZoomed() { return cam.uz !== 1 || cam.cx !== null; }
-  // the surroundings only change when the camera moves: cache them as one screen-sized image
-  let sceneC = null, farC = null, sceneKey = '';
-  function drawSceneCached(sim, weather, C, sx, sy, L) {
+  // the surroundings only change when the camera moves: cache them as one screen-sized image.
+  // While the camera moves (pan, pinch, the finale pull-out) that image would have to be repainted every
+  // frame; instead the surroundings are kept as planes that each move the way their content moves on
+  // the screen (the sky stays, the mountains only rise and fall, the quarry face moves at the parallax
+  // rate, the yard and the plant move with the world). The planes are painted with a margin and only
+  // placed while the camera moves; a plane is repainted when the view leaves its margin or the zoom
+  // has changed more than ~25–40 %. Once the camera has been still for a moment the exact image is
+  // painted again.
+  let sceneC = null, farC = null, sceneKey = '', camPrev = '', camStill = 0, planeIdle = 0;
+  const planes = {}, PM = 110;                                  // margin of a plane, in screen units
+  const PLANE_FAR_PX = 1.6e6, PLANE_NEAR_PX = 4e6;
+  let gradeTmp = null;
+  // soft-light grade on a canvas with transparent parts: grade, then cut back to the original alpha
+  function gradeA(c, col) {
+    if (!gradeTmp || gradeTmp.width < c.width || gradeTmp.height < c.height) { drop(gradeTmp); gradeTmp = off(c.width, c.height); }
+    const t = gradeTmp.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, c.width, c.height); t.drawImage(c, 0, 0);
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgb(col, 0.22); g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(gradeTmp, 0, 0); g.globalCompositeOperation = 'source-over';
+  }
+  // where a plane painted for camera P sits for camera C: screen = t + k · (screen at P)
+  function planeMap(name, sim, P, C) {
+    if (name === 'sky') return { k: 1, tx: 0, ty: 0 };
+    if (name === 'range') { const k = rangeScale(C.Z) / rangeScale(P.Z), y0 = faceTopOf(sim, P) + 12, y1 = faceTopOf(sim, C) + 12; return { k, tx: 360 - 360 * k, ty: y1 - y0 * k }; }
+    const k = C.Z / P.Z;
+    if (name === 'face') return { k, tx: (252 + 0.3 * C.ox) - (252 + 0.3 * P.ox) * k, ty: (C.oy - 4) - (P.oy - 4) * k };
+    return { k, tx: C.ox - P.ox * k, ty: C.oy - P.oy * k };   // yard and the plant: locked to the world
+  }
+  function paintPlane(name, sim, weather, C, L, baseK) {
+    const near = name === 'near', m = name === 'sky' ? 0 : PM, vw = W + 2 * m, vh = H + 2 * m;
+    const s = Math.min(near ? RS : RS / 2, Math.sqrt((near ? PLANE_NEAR_PX : PLANE_FAR_PX) / (vw * vh)));
+    let p = planes[name];
+    if (!p || p.c.width !== Math.round(vw * s) || p.c.height !== Math.round(vh * s)) { if (p) drop(p.c); p = planes[name] = { c: off(vw * s, vh * s) }; }
+    const g = p.c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.c.width, p.c.height);
+    const B = { x0: -m, x1: W + m, y0: -m, y1: H + m, range: name === 'range', face: name === 'face' };
+    if (name === 'sky') {
+      const u = baseK.u; g.imageSmoothingQuality = 'low';
+      g.drawImage(layers.bgA, 0, 0, p.c.width, p.c.height);
+      if (u > 0.01) { g.globalAlpha = u; g.drawImage(layers.bgB, 0, 0, p.c.width, p.c.height); g.globalAlpha = 1; }
+      g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgb(L.col, 0.22); g.fillRect(0, 0, p.c.width, p.c.height); g.globalCompositeOperation = 'source-over';
+    } else if (near) drawScene(g, sim, weather, C, m * s, m * s, s);
+    else {
+      g.setTransform(s, 0, 0, s, m * s, m * s);
+      if (name === 'yard') drawYard(g, sim, weather, C, B); else drawFar(g, sim, weather, C, L, B);
+      gradeA(p.c, L.col);
+    }
+    p.cam = { Z: C.Z, ox: C.ox, oy: C.oy }; p.key = baseK.key; p.s = s; p.m = m; p.band = false;
+    if (name === 'range' || name === 'face') { const ft = faceTopOf(sim, C), y0 = name === 'range' ? ft + 12 - 460 * rangeScale(C.Z) : ft, y1 = name === 'range' ? ft + 12 : C.oy + C.Z * 1130; p.band = y0 >= -m && y1 <= H + m; }
+  }
+  function planeFor(name, sim, weather, C, L, baseK) {
+    let p = planes[name], M = p && p.key === baseK.key ? planeMap(name, sim, p.cam, C) : null;
+    if (M && p.m) {   // still covers the view, not scaled too far?
+      const a0 = M.k * -p.m, a1x = M.k * (W + p.m), a1y = M.k * (H + p.m);
+      // the mountains and the face are bands: if the whole band was inside the plane, there is nothing
+      // above or below it to miss, and only the sides must stay covered
+      const vOk = p.band || (M.ty + a0 <= 0 && M.ty + a1y >= H);
+      if (M.k < 0.75 || M.k > 1.4 || M.tx + a0 > 0 || M.tx + a1x < W || !vOk) M = null;
+    }
+    if (!M) { paintPlane(name, sim, weather, C, L, baseK); p = planes[name]; M = { k: 1, tx: 0, ty: 0 }; }
+    return { p, M };
+  }
+  // unscaled, a plane is put on whole pixels: a plain copy (an offset by a fraction of a pixel is filtered,
+  // which costs several times more and blurs it)
+  function place(g, c, k, x, y) {
+    if (Math.abs(k - 1) < 1e-6) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, Math.round(x), Math.round(y)); }
+    else { g.setTransform(k, 0, 0, k, x, y); g.drawImage(c, 0, 0); }
+  }
+  // while moving: the far planes are put together at half size (as the far scene always was), then the
+  // plant plane on top at full size
+  function drawPlanes(sim, weather, C, sx, sy, L, baseK) {
+    const DB = DEV() ? window.RC_DBG || {} : {};
+    const hw = Math.ceil(cv.width / 2), hh = Math.ceil(cv.height / 2);
+    if (!farC || farC.width !== hw || farC.height !== hh) { drop(farC); farC = off(hw, hh); }
+    const f = farC.getContext('2d'), h = RS / 2;
+    const ft = faceTopOf(sim, C), gy = C.oy + C.Z * 1130;
+    for (const name of ['sky', 'range', 'face', 'yard']) {
+      if ((name === 'range' || name === 'face') && DB.far) continue; if (name === 'yard' && DB.yard) continue;
+      // a band that is off the screen now is not placed (nor repainted)
+      if (name === 'range' && (ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
+      if (name === 'face' && (gy < 0 || ft > H + 10)) continue;
+      if (name === 'yard' && gy >= H) continue;
+      const { p, M } = planeFor(name, sim, weather, C, L, baseK), k = h * M.k / p.s;
+      place(f, p.c, k, (M.tx - M.k * p.m) * h, (M.ty - M.k * p.m) * h);
+    }
+    ctx.setTransform(1, 0, 0, 1, sx * 0.5, sy * 0.5); ctx.drawImage(farC, 0, 0, cv.width, cv.height);
+    if (DB.sc) return;
+    const { p, M } = planeFor('near', sim, weather, C, L, baseK), k = RS * M.k / p.s;
+    place(ctx, p.c, k, (M.tx - M.k * p.m) * RS + sx * 0.5, (M.ty - M.k * p.m) * RS + sy * 0.5);
+  }
+  function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
     const u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * 40) / 40;
-    const key = [C.Z.toFixed(4), C.ox.toFixed(1), C.oy.toFixed(1), RS, weather.kind, sim.tier.id, sim.up.loader, u, lastKey].join('|');
+    const base = [RS, weather.kind, sim.tier.id, sim.up.loader, u, layerGen].join('|');
+    const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
+    if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
+    const key = camK + '|' + base;
+    // moving: place the planes (the first frame of a move paints them)
+    if (key !== sceneKey && sceneC && camStill < 0.12) { drawPlanes(sim, weather, C, sx, sy, L, { key: base, u }); planeIdle = 0; return; }
+    // still for a while: let the planes go
+    if ((planeIdle += dt || 0.016) > 3) for (const n in planes) { drop(planes[n].c); delete planes[n]; }
     if (key !== sceneKey || !sceneC) {
-      if (!sceneC || sceneC.width !== cv.width || sceneC.height !== cv.height) sceneC = off(cv.width, cv.height);
+      if (!sceneC || sceneC.width !== cv.width || sceneC.height !== cv.height) { drop(sceneC); sceneC = off(cv.width, cv.height); }
       // the far scene (sky, mountains, quarry face, yard) is soft anyway: paint it at half resolution
       const hw = Math.ceil(cv.width / 2), hh = Math.ceil(cv.height / 2);
-      if (!farC || farC.width !== hw || farC.height !== hh) farC = off(hw, hh);
+      if (!farC || farC.width !== hw || farC.height !== hh) { drop(farC); farC = off(hw, hh); }
       const f = farC.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.imageSmoothingQuality = 'low';
       f.drawImage(layers.bgA, 0, 0, hw, hh);
       if (u > 0.01) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, hh); f.globalAlpha = 1; }
@@ -4755,13 +4908,13 @@ const Render = (() => {
       for (const wx of [x0 + P(1100), x0 + L - P(1100)]) { g.fillStyle = dark; g.beginPath(); g.arc(wx, gy - wr, wr, 0, TAU); g.fill(); g.fillStyle = '#8e9296'; g.beginPath(); g.arc(wx, gy - wr, wr * 0.5, 0, TAU); g.fill(); }
     }
   }
-  function drawScene(g, sim, weather, C, sx, sy) {
-    const cam = C, mm = sim.mmpx, G = Machine.G, Z = cam.Z;
-    const pat = (n) => g.createPattern(tex[n], 'repeat');
+  // k: device pixels per unit (RS on the screen; a cache plane may use less)
+  function drawScene(g, sim, weather, C, sx, sy, k = RS) {
+    const cam = C, mm = sim.mmpx, G = Machine.G, Z = cam.Z;   // pat(): the cached patterns (a pattern can be used on any canvas)
     const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const gy = cam.oy + Z * 1130; void gy; void pat; void wet; void winter;
     // world space at the camera
-    g.setTransform(RS * Z, 0, 0, RS * Z, cam.ox * RS + sx, cam.oy * RS + sy);
+    g.setTransform(k * Z, 0, 0, k * Z, cam.ox * k + sx, cam.oy * k + sy);
     const T = sim.tier, paint = T.paint[0];
     // hopper side walls above the frame
     // supports of the operator platform on the left
@@ -4966,10 +5119,44 @@ const Render = (() => {
   const strHash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 100003; return h; };
   const pileEdge = {};
   // sz: [smallest, typical, biggest] stone in mm
+  // A pile is painted once into a sprite and placed every frame (the texture, ~50 gradients and the
+  // noise were redone 60 times a second before). The sprite is repainted when the pile has grown by
+  // more than ~1 % in volume, when the zoom crosses a step (2^¼, painted at the step above so it is
+  // only ever shrunk a little) or when the light changes by a step; in between it is stretched to the
+  // pile's current size. A pile that would need a huge sprite (seen very close) is drawn directly.
+  const pileSpr = {}, PILE_PX = 3e6; let frameNo = 0;
+  function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { drop(pileSpr[id].c); delete pileSpr[id]; } }
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
     if (R < 2 || Hh < 1) return;
-    const ground = 1130, mm = sim.mmpx, Z = view.camZ || 0.3, soil = !!colIn;
+    const mm = sim.mmpx, Z = view.camZ || 0.3, ground = 1130;
     let col = colIn || pileColor(sim); if (wet) col = mixc(col, [38, 36, 34], 0.3);
+    col = col.map(v => Math.round(v / 4) * 4);
+    const Lq = { lx: L.lx < 0 ? -1 : 1, contrast: Math.round(L.contrast * 40) / 40 };
+    const zs = Math.pow(2, Math.ceil(Math.log2(Z) * 4) / 4), s = zs * RS;
+    const big = sz[2] / mm, toe = R * 0.1, jit = Math.min(sz[1] * 1.4 / mm, Hh * 0.025);
+    const pad = 4 / zs + big;
+    const bx0 = -R * 1.25 - toe - pad, bx1 = R * 1.25 + toe + pad, by0 = -Hh - jit * 3 - pad, by1 = Math.max(R * 0.13, big) + pad;
+    const pw = (bx1 - bx0) * s, ph = (by1 - by0) * s;
+    if (pw * ph > PILE_PX) { drawPileArt(sim, id, cx, R, Hh, top, sz, Lq, wet, colIn, col, Z); return; }
+    const key = [zs, RS, col.join(','), Lq.lx, Lq.contrast, wet ? 1 : 0, sz.join(',')].join('|');
+    let S = pileSpr[id], V = R * R * Hh;
+    if (S && (S.key !== key || Math.abs(V / S.V - 1) > 0.01 || Math.abs(top / R - S.tr) > 0.01)) S = null;
+    if (!S) {
+      const old = pileSpr[id], w = Math.ceil(pw), h = Math.ceil(ph);
+      const c = old && old.c.width >= w && old.c.height >= h && old.c.width < w * 1.3 && old.c.height < h * 1.3 ? old.c : (old && drop(old.c), off(w, h));
+      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+      g.setTransform(s, 0, 0, s, -bx0 * s, -by0 * s);
+      const keep = ctx; ctx = g; try { drawPileArt(sim, id, 0, R, Hh, top, sz, Lq, wet, colIn, col, zs, 0); } finally { ctx = keep; }
+      S = pileSpr[id] = { c, key, V, R, H: Hh, tr: top / R, bx0, by0, s }; if (DEV()) window.__pileN = (window.__pileN || 0) + 1;
+    }
+    S.used = frameNo;
+    // stretched to the pile as it is now (at most ~0.5 % off)
+    const fx = R / S.R, fy = Hh / S.H;
+    ctx.drawImage(S.c, cx + S.bx0 * fx, ground + S.by0 * fy, S.c.width / S.s * fx, S.c.height / S.s * fy);
+  }
+  // gy: where the ground is in the frame drawn into (1130 on the screen, 0 in a sprite)
+  function drawPileArt(sim, id, cx, R, Hh, top, sz, L, wet, colIn, col, Z, gy = 1130) {
+    const ground = gy, mm = sim.mmpx, soil = !!colIn;
     const toe = R * 0.1;
     const prof = (d) => { d = Math.abs(d); if (d >= R) return 0; if (d <= top) return Hh; const u = (R - d) / Math.max(1, R - top); let h = Hh * u; const tz = toe * 2.2; if (R - d < tz) h *= 0.78 + 0.22 * (R - d) / tz; if (u > 0.9) h -= Hh * 0.035 * (u - 0.9) / 0.1; return h; };
     // a ragged outline at the scale of the stones (fixed per pile so it does not crawl)
@@ -5203,12 +5390,16 @@ const Render = (() => {
     const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
     const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); };
     const lin = (x0, y0, x1, y1, stops) => { const gr = ctx.createLinearGradient(x0, y0, x1, y1); stops.forEach(([t, c]) => gr.addColorStop(t, c)); return gr; };
-    // a tyre with lugs, a dished steel rim and wheel nuts; mud on the lower half
+    // a tyre with lugs, a dished steel rim and wheel nuts; mud on the lower half.
+    // The shading (the gradients, lit from a fixed side) is cached per tyre size and zoom step in three
+    // sprites; only the lugs and the wheel nuts, which turn, are drawn each frame.
+    const zs = Math.pow(2, Math.ceil(Math.log2(view.camZ || 0.3) * 4) / 4);
     const tyre = (x, r, rimCol, lug = 'chevron') => {
       const cy = -r;
-      ctx.fillStyle = '#121212'; ctx.beginPath(); ctx.arc(x, cy, r, 0, TAU); ctx.fill();
-      const sw = ctx.createRadialGradient(x - r * 0.25, cy - r * 0.3, r * 0.2, x, cy, r); sw.addColorStop(0, '#3a3a3a'); sw.addColorStop(0.75, '#1c1c1c'); sw.addColorStop(1, '#0c0c0c');
-      ctx.fillStyle = sw; ctx.beginPath(); ctx.arc(x, cy, r * 0.94, 0, TAU); ctx.fill();
+      const rr = r * (lug === 'chevron' ? 0.52 : 0.58);
+      const T = tyreSpr(r, rimCol, lug, dirt, zs / mm, rr);
+      const D = r * 1.06;
+      ctx.drawImage(T[0], x - D, cy - D, D * 2, D * 2);
       // tread lugs round the rim
       const n = lug === 'chevron' ? 22 : 30, a0 = roll / r;
       ctx.fillStyle = '#0a0a0a'; ctx.beginPath();
@@ -5216,16 +5407,10 @@ const Render = (() => {
         ctx.moveTo(x + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a + sk) * r1, cy + Math.sin(a + sk) * r1); ctx.lineTo(x + Math.cos(a + sk + w) * r1, cy + Math.sin(a + sk + w) * r1); ctx.lineTo(x + Math.cos(a + w) * r0, cy + Math.sin(a + w) * r0); ctx.closePath(); }
       ctx.fill();
       // rim
-      const rr = r * (lug === 'chevron' ? 0.52 : 0.58);
-      const rg = ctx.createRadialGradient(x - rr * 0.3, cy - rr * 0.35, rr * 0.1, x, cy, rr); rg.addColorStop(0, rgb(mixc(rimCol, [255, 255, 255], 0.35))); rg.addColorStop(0.7, rgb(rimCol)); rg.addColorStop(1, rgb(mixc(rimCol, [0, 0, 0], 0.45)));
-      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, cy, rr, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,.45)'; lw(rr * 0.05); ctx.beginPath(); ctx.arc(x, cy, rr * 0.78, 0, TAU); ctx.stroke();
-      ctx.fillStyle = rgb(mixc(rimCol, [0, 0, 0], 0.35)); ctx.beginPath(); ctx.arc(x, cy, rr * 0.36, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#c9c9c4'; for (let i = 0; i < 8; i++) { const a = a0 + i / 8 * TAU; ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr * 0.5, cy + Math.sin(a) * rr * 0.5, rr * 0.05, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(x, cy, rr * 0.16, 0, TAU); ctx.fill();
-      // mud and dust caked on the bottom half
-      const md = ctx.createLinearGradient(0, cy, 0, 0); md.addColorStop(0, dirt + '0)'); md.addColorStop(1, dirt + '.55)');
-      ctx.fillStyle = md; ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI); ctx.fill();
+      ctx.drawImage(T[1], x - D, cy - D, D * 2, D * 2);
+      ctx.fillStyle = '#c9c9c4'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = a0 + i / 8 * TAU, nx = x + Math.cos(a) * rr * 0.5, ny = cy + Math.sin(a) * rr * 0.5; ctx.moveTo(nx + rr * 0.05, ny); ctx.arc(nx, ny, rr * 0.05, 0, TAU); } ctx.fill();
+      // hub, and mud and dust caked on the bottom half
+      ctx.drawImage(T[2], x - D, cy - D, D * 2, D * 2);
     };
     // grime: a dusty wash rising from the bottom of a box
     const grime = (x, y0, w, y1, a = 0.45) => { const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, dirt + '0)'); gr.addColorStop(1, dirt + a + ')'); ctx.fillStyle = gr; ctx.fillRect(x, y0, w, y1 - y0); };
@@ -5360,6 +5545,30 @@ const Render = (() => {
     ctx.restore();
   }
 
+  // the fixed (not turning) layers of a tyre: [black tyre + lit sidewall, rim + ring + hub, centre + mud]
+  // k: sprite pixels per millimetre. Kept for the last few sizes only.
+  const tyreC = new Map();
+  function tyreSpr(r, rimCol, lug, dirt, k, rr) {
+    const key = [r, rimCol.join(','), lug, dirt, k, RS].join('|');
+    let T = tyreC.get(key); if (T) return T;
+    const D = r * 1.06, n = clamp(Math.ceil(D * 2 * k * RS), 4, 384), f = n / (D * 2);   // (only shading: soft is fine seen very close)
+    const mk = (draw) => { const c = off(n, n), g = c.getContext('2d'); g.setTransform(f, 0, 0, f, D * f, D * f); draw(g); return c; };
+    T = [
+      mk((g) => { g.fillStyle = '#121212'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+        const sw = g.createRadialGradient(-r * 0.25, -r * 0.3, r * 0.2, 0, 0, r); sw.addColorStop(0, '#3a3a3a'); sw.addColorStop(0.75, '#1c1c1c'); sw.addColorStop(1, '#0c0c0c');
+        g.fillStyle = sw; g.beginPath(); g.arc(0, 0, r * 0.94, 0, TAU); g.fill(); }),
+      mk((g) => { const rg = g.createRadialGradient(-rr * 0.3, -rr * 0.35, rr * 0.1, 0, 0, rr); rg.addColorStop(0, rgb(mixc(rimCol, [255, 255, 255], 0.35))); rg.addColorStop(0.7, rgb(rimCol)); rg.addColorStop(1, rgb(mixc(rimCol, [0, 0, 0], 0.45)));
+        g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rr, 0, TAU); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = rr * 0.05; g.beginPath(); g.arc(0, 0, rr * 0.78, 0, TAU); g.stroke();
+        g.fillStyle = rgb(mixc(rimCol, [0, 0, 0], 0.35)); g.beginPath(); g.arc(0, 0, rr * 0.36, 0, TAU); g.fill(); }),
+      mk((g) => { g.fillStyle = '#2a2a2a'; g.beginPath(); g.arc(0, 0, rr * 0.16, 0, TAU); g.fill();
+        const md = g.createLinearGradient(0, 0, 0, r); md.addColorStop(0, dirt + '0)'); md.addColorStop(1, dirt + '.55)');
+        g.fillStyle = md; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill(); })
+    ];
+    tyreC.set(key, T);
+    if (tyreC.size > 16) { const k0 = tyreC.keys().next().value; for (const c of tyreC.get(k0)) c.width = 0; tyreC.delete(k0); }
+    return T;
+  }
   // ---------- excavator feeding the hopper (true size; tracks and cab stand behind the crusher) ----------
   function drawLoadRock(it, x, y, a, wet) {
     if (!it.cv || it.cvk !== QK) { if (spriteBudget <= 0 && it.cv) { /* keep old */ } else { it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; spriteBudget--; Rocks.renderSprite(it, QK, wet); } }
@@ -5435,19 +5644,42 @@ const Render = (() => {
   }
 
   // ---------- frame ----------
+  // The layers are built in groups, each with its own key, so a zoom step does not repaint the sky and an
+  // upgrade does not repaint the quarry face. save.up is compared as a string at most 4 times a second.
+  // A machine layer is a full 720×1280 picture: its pixel count is capped (~4 Mpx, ~16 MB) so a big iPad
+  // zoomed in does not hold two 28 MB canvases; old canvases are emptied (width 0) before new ones are made.
+  const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * H));
+  let upStr = '', upObj = null, upT = 0, layerGen = 0;
+  const drop = (c) => { if (c) c.width = 0; };
   function ensureLayers(sim, save, weather, dt) {
     // detail follows the zoom once the pinch has settled
     if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = camFor(sim).Z;
     const zq = clamp(Math.ceil(cam.zSettled * 4) / 4, 0.75, 1.5);
     QK = RS * zq;
-    const key = [RS, zq, save ? save.day : 0, sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', weather.kind, save ? Object.keys(save.stock || {}).length : 0, save && save.up ? JSON.stringify(save.up) : ''].join('|');
+    const up = save && save.up; upT -= dt;
+    if (up !== upObj || upT <= 0) { upStr = up ? JSON.stringify(up) : ''; upObj = up; upT = 0.25; }
+    const day = save ? save.day : 0;
+    const skyK = [RS, day, weather.kind].join('|');
+    const faceK = [day, weather.kind, save ? Career.depositName(save) : ''].join('|');
+    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : ''].join('|');   // paint and decal: Equipment · Looks
+    const key = [skyK, faceK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
-    lastKey = key;
-    layers.bgA = buildBg(save, weather, 7.5); layers.bgB = buildBg(save, weather, 14.5);
-    { const fk = [save ? save.day : 0, weather.kind, save ? Career.depositName(save) : ''].join('|'); if (layers.faceKey !== fk) { layers.face = buildFace(save, weather); layers.gravel = buildGravel(weather); layers.faceKey = fk; } layers.range = buildRange(save, weather, lightAt(10, weather)); }
-    layers.k = QK; layers.back = buildMachineBack(sim, QK); layers.front = buildMachineFront(sim, QK);
-    { const G = Machine.G, k = QK, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
-    for (const b of sim.rocks) b.rock.dirty = true;
+    lastKey = key; layerGen++;
+    if (layers.skyKey !== skyK) {
+      drop(layers.bgA); drop(layers.bgB); drop(layers.range);
+      layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2);
+      layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6);   // drawn at most at 0.6 × RS (half-size far scene, ≤ 1.2 scale)
+      layers.skyKey = skyK;
+    }
+    if (layers.faceKey !== faceK) { drop(layers.face); drop(layers.gravel); layers.face = buildFace(save, weather); layers.gravel = buildGravel(weather); layers.faceKey = faceK; }
+    if (layers.machKey !== machK) {
+      const k = Math.min(QK, kCap);
+      drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
+      layers.k = k; layers.back = buildMachineBack(sim, k); layers.front = buildMachineFront(sim, k);
+      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
+      layers.machKey = machK;
+    }
+    // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
   }
 
   function frame(sim, save, weather, opt) {
@@ -5457,6 +5689,8 @@ const Render = (() => {
     spriteBudget = 4;
     const L = lightAt(view.hour, weather);
     consumeFx(sim, L);
+    sweepSprites(sim, dt);
+    if (++frameNo % 60 === 0) sweepPiles();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const shake = opt.shake || 0;
     // background crossfade through the day
@@ -5468,7 +5702,7 @@ const Render = (() => {
     const LT = () => ctx.setTransform(lk, 0, 0, lk, cam.ox * RS + sx, cam.oy * RS + sy);             // cached world layers
     // surroundings at true scale (quarry floor, conveyor, catwalk, people's things) behind the machine
     const DB = DEV() ? window.RC_DBG || {} : {};
-    if (!DB.scene) drawSceneCached(sim, weather, cam, sx, sy, L);
+    if (!DB.scene) drawSceneCached(sim, weather, cam, sx, sy, L, dt);
     WT();
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
@@ -5501,21 +5735,38 @@ const Render = (() => {
     drawWeather(weather, dt);
     // grade: warm/cool tint and a soft vignette
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height);
-    if (L.dark > 0.01) drawDark(sim, cam, L.dark);
-    if (!layers.vig || layers.vig.width !== cv.width) { const v = off(cv.width, cv.height), g = v.getContext('2d'); const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height); layers.vig = v; }
+    // by day the 5 % tint is baked into the vignette (one full-screen pass instead of two); the light
+    // colour drifts slowly, so it is rounded and the vignette repainted only when it changes.
+    // At night the tint has to go under the dark veil, so it stays a pass of its own.
+    const night = L.dark > 0.01, tc = L.col.map(v => Math.round(v / 3) * 3);
+    if (night) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, cam, L.dark); }
+    const vk = cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(','));
+    if (!layers.vig || layers.vigK !== vk) {
+      const v = layers.vig && layers.vig.width === cv.width && layers.vig.height === cv.height ? layers.vig : (drop(layers.vig), off(cv.width, cv.height)), g = v.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, v.width, v.height);
+      if (!night) { g.fillStyle = rgb(tc, 0.05); g.fillRect(0, 0, v.width, v.height); }
+      const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height);
+      layers.vig = v; layers.vigK = vk;
+    }
     ctx.drawImage(layers.vig, 0, 0);
     drawScaleBar(sim, cam);
   }
   // night: a blue-black veil over everything; with floodlight masts the hopper and the belt stay lit
   const LAMPS = [{ x: -560, y: -620, ax: 230, ay: 320 }, { x: 1080, y: -520, ax: 620, ay: 380 }];
   function lampPos(sim, i) { const l = LAMPS[i]; return i === 1 ? { x: Machine.G.FEED.x0 + 560, y: l.y, ax: l.ax, ay: l.ay } : l; }
-  let darkC = null;
+  // the veil is repainted only when the camera moves or the darkness changes by 0.02
+  let darkC = null, darkK = '';
   function drawDark(sim, cam, dk) {
-    if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) darkC = off(cv.width, cv.height);
+    dk = Math.round(dk * 50) / 50;
+    const lit = sim.up && sim.up.lights;
+    const key = [cv.width, cv.height, cam.Z.toFixed(4), cam.ox.toFixed(1), cam.oy.toFixed(1), dk, lit ? 1 : 0, Machine.G.FEED.x0].join('|');
+    if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) { drop(darkC); darkC = off(cv.width, cv.height); darkK = ''; }
+    if (key !== darkK) { darkK = key; paintDark(sim, cam, dk, lit); }
+    drawDarkTop(sim, cam, dk, lit);
+  }
+  function paintDark(sim, cam, dk, lit) {
     const g = darkC.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
-    const lit = sim.up && sim.up.lights;
     g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.7) * dk})`; g.fillRect(0, 0, cv.width, cv.height);
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
     if (lit) {
@@ -5532,6 +5783,10 @@ const Render = (() => {
       const rg = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, R); rg.addColorStop(0, 'rgba(0,0,0,0.55)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = rg; g.fillRect(a.x - R, a.y - R, R * 2, R * 2);
     }
+    g.globalCompositeOperation = 'source-over';
+  }
+  function drawDarkTop(sim, cam, dk, lit) {
+    const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
     ctx.drawImage(darkC, 0, 0);
     // the lamps themselves: warm glow and a beam cone
     if (lit) {
@@ -5736,6 +5991,16 @@ const Render = (() => {
   }
 
   // ---------- rocks ----------
+  // stones whose sprite came from the pool: once a stone has left the simulation (crushed, delivered,
+  // scrapped) its canvas goes back, unless a broken piece is still drawn cut out of it
+  const sprOwn = new Set(); let sprSweepT = 0, sprSim = null;
+  function sweepSprites(sim, dt) {
+    if ((sprSweepT -= dt) > 0 && sprSim === sim) return;
+    sprSweepT = 0.25; sprSim = sim;
+    const live = new Set(), held = new Set();
+    for (const b of sim.rocks) { live.add(b.rock); if (b.rock.pcv) held.add(b.rock.pcv); }
+    for (const r of sprOwn) if (!live.has(r)) { if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
+  }
   function drawRockShadows(sim, L) {
     ctx.fillStyle = `rgba(10,8,6,${L.shadow})`;
     for (const b of sim.rocks) {
@@ -5747,7 +6012,7 @@ const Render = (() => {
     const r = b.rock;
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
-    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; }
+    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -5966,11 +6231,15 @@ const Render = (() => {
     ctx.globalAlpha = 1;
     for (let i = fxp.flashes.length - 1; i >= 0; i--) { const f = fxp.flashes[i]; f.life += dt; if (f.life > f.max) fxp.flashes.splice(i, 1); }
   }
+  // tinted puff sprites: the light colour drifts all shift, so the tint is rounded (steps of 6) before it
+  // is used as the key, and the cache is small (least recently used goes; its canvas is emptied)
   const puffCache = new Map();
   function tintedPuff(col, L) {
-    const lc = mixc(col, L.col, 0.35), key = (lc[0] | 0) + ',' + (lc[1] | 0) + ',' + (lc[2] | 0);
+    const lc = mixc(col, L.col, 0.35).map(v => Math.round(v / 6) * 6), key = lc[0] + ',' + lc[1] + ',' + lc[2];
     let c = puffCache.get(key);
-    if (!c) { c = off(64, 64); const g = c.getContext('2d'); g.drawImage(tex.puff, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(lc); g.fillRect(0, 0, 64, 64); puffCache.set(key, c); if (puffCache.size > 60) puffCache.delete(puffCache.keys().next().value); }
+    if (c) { puffCache.delete(key); puffCache.set(key, c); return c; }
+    c = off(64, 64); const g = c.getContext('2d'); g.drawImage(tex.puff, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(lc); g.fillRect(0, 0, 64, 64); puffCache.set(key, c);
+    if (puffCache.size > 24) { const k0 = puffCache.keys().next().value; puffCache.get(k0).width = 0; puffCache.delete(k0); }
     return c;
   }
   function drawWeather(w, dt) {

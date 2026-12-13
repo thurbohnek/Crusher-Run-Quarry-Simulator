@@ -242,13 +242,34 @@ const Rocks = (() => {
     }
     return out;
   }
+  // Sprite canvases are pooled by size bucket: a stone breaking makes several new stones a second, and a
+  // new canvas each time is costly (allocation, GPU texture, garbage). The renderer hands the canvas of a
+  // stone that has left the plant back with releaseSprite. The sprite is drawn centred, so a canvas a
+  // little bigger than needed draws the same.
+  const pool = new Map(); let poolPx = 0;
+  const POOL_PX = 6e6, POOL_PER = 12;
+  const bucket = (n) => n <= 64 ? Math.ceil(n / 8) * 8 : n <= 256 ? Math.ceil(n / 16) * 16 : Math.ceil(n / 64) * 64;
+  function takeCanvas(size) {
+    const l = pool.get(size);
+    if (l && l.length) { poolPx -= size * size; return l.pop(); }
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas'); c.width = c.height = size; return c;
+  }
+  function giveCanvas(c) {
+    if (!c || !c.width) return;
+    const n = c.width, l = pool.get(n) || []; pool.set(n, l);
+    if (l.length >= POOL_PER || poolPx + n * n > POOL_PX) { c.width = 0; return; }
+    l.push(c); poolPx += n * n;
+  }
+  function releaseSprite(r) { if (r && r.cv) { giveCanvas(r.cv); r.cv = null; r.cvk = 0; } }
   function renderSprite(r, k, wet) {
     const mat = r.mat, p = r.poly;
     const R = r.rad;
-    const size = Math.max(4, Math.ceil((R * 2 + 6) * k));
-    const c = r.cv || (typeof document !== 'undefined' ? document.createElement('canvas') : null);
+    const size = bucket(Math.max(4, Math.ceil((R * 2 + 6) * k)));
+    let c = r.cv;
+    if (c && c.width !== size) c = null;   // (not pooled: a broken piece may still be drawn from it)
+    if (!c) c = takeCanvas(size);
     if (!c) return;
-    if (c.width !== size) { c.width = size; c.height = size; }
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size);
     g.setTransform(k, 0, 0, k, size / 2, size / 2);
@@ -360,5 +381,5 @@ const Rocks = (() => {
     r.cv = c; r.cvk = k; r.dirty = false;
   }
 
-  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite };
+  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
 })();

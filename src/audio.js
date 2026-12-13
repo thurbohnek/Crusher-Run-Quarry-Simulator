@@ -204,12 +204,14 @@ const Sound = (() => {
   function click() { return buf(0.04, (d, n) => { let lp = 0; for (let i = 0; i < n; i++) { const t = i / SR; lp += ((rnd() * 2 - 1) - lp) * 0.3; d[i] = lp * Math.exp(-t / 0.006) + 0.4 * Math.sin(6.283 * 1800 * t) * Math.exp(-t / 0.004); } norm(d, 0.7); }); }
 
   function impulseResponse() {
-    // quarry: a few discrete reflections from rock faces, then a dark diffuse tail
-    return buf(2.4, (d, n, c) => {
+    // quarry: a few discrete reflections from rock faces, then a dark diffuse tail.
+    // 1.2 s (was 2.4 s: the convolver's cost grows with the length); the last 0.3 s fade out so the tail does not stop dead
+    const sec = 1.2;
+    return buf(sec, (d, n, c) => {
       const taps = [[0.031, .5], [0.047, .35], [0.068, .42], [0.093, .3], [0.121, .26], [0.166, .2], [0.214, .14]];
       for (const [t, a] of taps) { const i = Math.floor((t + (c ? 0.004 : 0)) * SR); d[i] += a * (c ? 0.9 : 1); }
       let lp = 0;
-      for (let i = 0; i < n; i++) { const t = i / SR; const k = 0.5 * Math.exp(-t * 1.4); lp += ((rnd() * 2 - 1) - lp) * (0.35 * Math.exp(-t * 1.2) + 0.05); d[i] += lp * k * (t > 0.02 ? 1 : 0); }
+      for (let i = 0; i < n; i++) { const t = i / SR; const k = 0.5 * Math.exp(-t * 1.4) * Math.min(1, (sec - t) / 0.3); lp += ((rnd() * 2 - 1) - lp) * (0.35 * Math.exp(-t * 1.2) + 0.05); d[i] += lp * k * (t > 0.02 ? 1 : 0); }
       norm(d, 0.7);
     }, 2);
   }
@@ -220,7 +222,7 @@ const Sound = (() => {
   function unlock() {
     if (!ac) return;
     try {
-      if (ac.state !== 'running') ac.resume();
+      if (ac.state !== 'running' && on) ac.resume();   // sound off: the context stays asleep (see update)
       const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0);
     } catch (e) { /* ignore */ }
   }
@@ -297,6 +299,7 @@ const Sound = (() => {
   function test() {
     init(); unlock();
     if (!ac) return 'none';
+    try { if (ac.state !== 'running') ac.resume(); } catch (e) { /* ignore */ }
     try {
       const t = ac.currentTime + 0.05;
       for (const [f, d] of [[660, 0], [880, 0.18]]) {
@@ -320,7 +323,10 @@ const Sound = (() => {
     }
   }
   const GAIN = 2.2;
-  function setOn(v) { on = v; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); }
+  // sound off: the output fades, and a second later the whole context is suspended (the oscillators, noise
+  // loops, reverb and compressors then cost nothing); turning it on again (a tap) wakes it
+  let mutedT = 0;
+  function setOn(v) { on = v; mutedT = 0; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); if (v && ac && ac.state !== 'running') { try { ac.resume(); } catch (e) { /* ignore */ } } }
 
   function play(b, o = {}) {
     if (!ac || !ready || !b) return;
@@ -340,7 +346,7 @@ const Sound = (() => {
   // ---------- live loops ----------
   function osc(type, f, g, dest) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; const gg = ac.createGain(); gg.gain.value = g; o.connect(gg).connect(dest); o.start(); return { o, g: gg }; }
   function noiseLoop(k, dest, gain, filt) {
-    const s = ac.createBufferSource(); s.buffer = noiseBuf(2, k); s.loop = true;
+    const s = ac.createBufferSource(); s.buffer = banks['noise' + k] || (banks['noise' + k] = noiseBuf(2, k)); s.loop = true;
     const f = ac.createBiquadFilter(); f.type = filt[0]; f.frequency.value = filt[1]; f.Q.value = filt[2] || 0.7;
     const g = ac.createGain(); g.gain.value = gain; s.connect(f).connect(g).connect(dest); s.start(); return { s, f, g };
   }
@@ -351,7 +357,30 @@ const Sound = (() => {
     if (filt) { const f = ac.createBiquadFilter(); f.type = filt[0]; f.frequency.value = filt[1]; f.Q.value = filt[2] || 0.7; node.connect(f); node = f; }
     node.connect(g).connect(dest); s.start(); return { s, g };
   }
-  function startLoops() {
+  // The machine loops (motor, feeder, loader, belt ...) only exist while the plant can be heard: a second
+  // after the shift is left (office, title, pause) they are faded out over 50 ms, stopped and disconnected,
+  // and built again (silent, then eased up by update) when the shift resumes. Wind and rain stay.
+  const MACH = ['motorBus', 'hum50', 'hum100', 'hum150', 'whine', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'crushBed'];
+  let machOn = false, idleT = 0;
+  function startLoops() { startMachine(); startAmb(); }
+  function startAmb() {
+    live.wind = noiseLoop(0.02, buses.amb, 0.25, ['bandpass', 420, 0.6]);
+    live.rain = noiseLoop(0.9, buses.amb, 0, ['highpass', 2500]);
+  }
+  function stopMachine() {
+    const t = ac.currentTime, nodes = [];
+    for (const k of MACH) {
+      const n = live[k]; if (!n) continue; delete live[k];
+      const g = n.g ? n.g.gain : n.gain;
+      try { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.05); } catch (e) { /* ignore */ }
+      try { if (n.s) n.s.stop(t + 0.08); if (n.o) n.o.stop(t + 0.08); } catch (e) { /* ignore */ }
+      nodes.push(n.g || n, ...(n.x || []));
+    }
+    machOn = false;
+    setTimeout(() => { for (const x of nodes) try { x.disconnect(); } catch (e) { /* ignore */ } }, 200);
+  }
+  function startMachine() {
+    machOn = true;
     const m = ac.createGain(); m.gain.value = 0; m.connect(buses.mach); live.motorBus = m;
     live.hum50 = osc('sine', 50, 0.1, m); live.hum100 = osc('sine', 100, 0.35, m); live.hum150 = osc('triangle', 150, 0.05, m);
     live.whine = osc('sine', 740, 0.015, m);
@@ -359,19 +388,17 @@ const Sound = (() => {
     live.feeder = bufLoop(banks.feederLoop, buses.mach, 0, ['highpass', 140]);
     live.engine = bufLoop(banks.dieselLoop, buses.mach, 0, ['lowpass', 1800]);
     live.hyd = osc('sawtooth', 190, 0, buses.mach);
-    { const hf = ac.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 950; hf.Q.value = 2.5; live.hyd.g.disconnect(); live.hyd.g.connect(hf); hf.connect(buses.mach); }
+    { const hf = ac.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 950; hf.Q.value = 2.5; live.hyd.g.disconnect(); live.hyd.g.connect(hf); hf.connect(buses.mach); live.hyd.x = [hf]; }
     live.slide = noiseLoop(0.25, buses.sfx, 0, ['bandpass', 900, 0.6]);
     live.pile = noiseLoop(0.6, buses.amb, 0, ['bandpass', 2600, 0.9]);
     live.fly = noiseLoop(0.05, m, 0.0, ['bandpass', 140, 1.2]);
     live.squeal = osc('sawtooth', 1650, 0, buses.mach); live.squeal2 = osc('sawtooth', 2310, 0, buses.mach);
     const sf = ac.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 2000; sf.Q.value = 3;
-    live.squeal.g.disconnect(); live.squeal2.g.disconnect(); live.squeal.g.connect(sf); live.squeal2.g.connect(sf); sf.connect(buses.mach);
+    live.squeal.g.disconnect(); live.squeal2.g.disconnect(); live.squeal.g.connect(sf); live.squeal2.g.connect(sf); sf.connect(buses.mach); live.squeal.x = [sf];
     live.beltHum = noiseLoop(0.08, buses.mach, 0, ['bandpass', 420, 0.8]);
     live.diesel = osc('sawtooth', 42, 0, buses.mach);   // kept as sub-bass for headphones
-    const df = ac.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 380; live.diesel.g.disconnect(); live.diesel.g.connect(df); df.connect(buses.mach); live.dieselF = df;
+    const df = ac.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 380; live.diesel.g.disconnect(); live.diesel.g.connect(df); df.connect(buses.mach); live.dieselF = df; live.diesel.x = [df];
     live.beep = osc('square', 1180, 0, buses.mach);
-    live.wind = noiseLoop(0.02, buses.amb, 0.25, ['bandpass', 420, 0.6]);
-    live.rain = noiseLoop(0.9, buses.amb, 0, ['highpass', 2500]);
     live.hiss = noiseLoop(0.9, buses.mach, 0, ['highpass', 3500]);
     live.crushBed = noiseLoop(0.12, buses.mach, 0, ['bandpass', 380, 0.8]);
   }
@@ -380,13 +407,17 @@ const Sound = (() => {
   let lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
   function update(sim, view, dt) {
     if (!ac || !ready || !sim) return;
+    if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { ac.suspend(); } catch (e) { /* ignore */ } } } else mutedT = 0;
     const t = ac.currentTime, M = sim.m, T = sim.tier;
     // the office and title screens are quiet: no machine running in the background
     if (view.active === false) {
-      for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+      if (machOn && (idleT += dt) > 1) stopMachine();
       for (const e of sim.fx) e._a = 1;
       return;
     }
+    idleT = 0;
+    if (!machOn) startMachine();
     const run = M.state === 'run' || M.state === 'relief';
     const w01 = M.w / M.w0;
     const loadF = clamp(M.power / M.Prated, 0, 2.5);
