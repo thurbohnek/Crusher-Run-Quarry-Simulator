@@ -374,6 +374,14 @@ const Render = (() => {
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
+    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn
+    { const C = sim.save && sim.save.cos; if (C && C.decal && C.decalOn && sim.save.company) {
+      const txt = String(sim.save.company).toUpperCase().slice(0, 24); let fs = 34;
+      g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; const w = g.measureText(txt).width; if (w > 150) { fs = Math.max(14, fs * 150 / w); g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; }
+      g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText(txt, 553, 611); g.fillStyle = 'rgba(238,233,220,.9)'; g.fillText(txt, 552, 610);
+      const N = makeNoise(txt.length * 7 + 3); g.fillStyle = rgb(paint);
+      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * 156, y = 610 - fs * 0.8 + N.r() * fs * 0.9; g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
+      g.globalAlpha = 1; } }
     // type plate
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
@@ -1215,7 +1223,7 @@ const Render = (() => {
     if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = camFor(sim).Z;
     const zq = clamp(Math.ceil(cam.zSettled * 4) / 4, 0.75, 1.5);
     QK = RS * zq;
-    const key = [RS, zq, save ? save.day : 0, sim.tier.id, weather.kind, save ? Object.keys(save.stock || {}).length : 0, save && save.up ? JSON.stringify(save.up) : ''].join('|');
+    const key = [RS, zq, save ? save.day : 0, sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', weather.kind, save ? Object.keys(save.stock || {}).length : 0, save && save.up ? JSON.stringify(save.up) : ''].join('|');
     if (key === lastKey) return;
     lastKey = key;
     layers.bgA = buildBg(save, weather, 7.5); layers.bgB = buildBg(save, weather, 14.5);

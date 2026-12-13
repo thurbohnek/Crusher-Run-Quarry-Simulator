@@ -1813,7 +1813,7 @@ class Sim {
   constructor(save, opt = {}) {
     this.save = save;                     // machine part of the career save (tier, css, wear, upgrades)
     this.rng = makeRng(opt.seed ?? (Date.now() & 0xffffff));
-    this.tier = TIERS[save.tier];
+    this.tier = (typeof Career !== 'undefined' && Career.tierLook) ? Career.tierLook(save) : TIERS[save.tier];   // the chosen paint, if any
     this.mmpx = Machine.mmpxOf(this.tier);
     // the side view shows one slice of the chamber: a wider jaw (600, 900, 1200, 1500 mm) has more slices side by side
     this.W = [1, 1.15, 1.3, 1.45][save.tier] || 1; this.TLm = TL * this.W;
@@ -3599,6 +3599,31 @@ const Career = (() => {
     return R;
   }
 
+  // ---------- looks: paint and a company decal, bought with the money you earn (no real money) ----------
+  const PAINTS = [
+    { id: 'factory', name: 'Factory colours', rgb: null, price: 0 },
+    { id: 'yellow', name: 'Safety yellow', rgb: [218, 170, 38], price: 60000 },
+    { id: 'orange', name: 'Signal orange', rgb: [214, 108, 36], price: 60000 },
+    { id: 'green', name: 'Quarry green', rgb: [72, 102, 64], price: 60000 },
+    { id: 'red', name: 'Oxide red', rgb: [138, 54, 40], price: 60000 },
+    { id: 'graphite', name: 'Graphite', rgb: [62, 66, 70], price: 90000 },
+    { id: 'white', name: 'Fleet white', rgb: [200, 202, 196], price: 90000 }
+  ];
+  const DECAL_PRICE = 45000;
+  function cos(s) { if (!s.cos) s.cos = { own: ['factory'], paint: 'factory', decal: false, decalOn: false }; return s.cos; }
+  function buyPaint(s, id) {
+    const p = PAINTS.find(x => x.id === id), c = cos(s); if (!p) return 'no';
+    if (!c.own.includes(id)) { if (s.money < p.price) return 'money'; s.money -= p.price; c.own.push(id); }
+    c.paint = id; return 'ok';
+  }
+  function buyDecal(s) { const c = cos(s); if (!c.decal) { if (s.money < DECAL_PRICE) return 'money'; s.money -= DECAL_PRICE; c.decal = true; c.decalOn = true; } else c.decalOn = !c.decalOn; return 'ok'; }
+  // the crusher's look for the drawing: the tier with the chosen paint
+  function tierLook(s) {
+    const T = TIERS[s.tier], p = s.cos && PAINTS.find(x => x.id === s.cos.paint);
+    if (!p || !p.rgb) return T;
+    return Object.assign({}, T, { paint: [p.rgb, p.rgb.map(v => Math.round(v * 0.68))] });
+  }
+
   // ---------- while you were away: a small crew keeps one line going ----------
   function awayProduction(s, hours) {
     if (!s.lastHist || !s.hist.length || s.over || hours < 1) return null;
@@ -3653,6 +3678,7 @@ const Career = (() => {
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
     endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
 })();
@@ -4565,6 +4591,14 @@ const Render = (() => {
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
+    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn
+    { const C = sim.save && sim.save.cos; if (C && C.decal && C.decalOn && sim.save.company) {
+      const txt = String(sim.save.company).toUpperCase().slice(0, 24); let fs = 34;
+      g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; const w = g.measureText(txt).width; if (w > 150) { fs = Math.max(14, fs * 150 / w); g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; }
+      g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText(txt, 553, 611); g.fillStyle = 'rgba(238,233,220,.9)'; g.fillText(txt, 552, 610);
+      const N = makeNoise(txt.length * 7 + 3); g.fillStyle = rgb(paint);
+      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * 156, y = 610 - fs * 0.8 + N.r() * fs * 0.9; g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
+      g.globalAlpha = 1; } }
     // type plate
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
@@ -5406,7 +5440,7 @@ const Render = (() => {
     if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = camFor(sim).Z;
     const zq = clamp(Math.ceil(cam.zSettled * 4) / 4, 0.75, 1.5);
     QK = RS * zq;
-    const key = [RS, zq, save ? save.day : 0, sim.tier.id, weather.kind, save ? Object.keys(save.stock || {}).length : 0, save && save.up ? JSON.stringify(save.up) : ''].join('|');
+    const key = [RS, zq, save ? save.day : 0, sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', weather.kind, save ? Object.keys(save.stock || {}).length : 0, save && save.up ? JSON.stringify(save.up) : ''].join('|');
     if (key === lastKey) return;
     lastKey = key;
     layers.bgA = buildBg(save, weather, 7.5); layers.bgB = buildBg(save, weather, 14.5);
@@ -6429,6 +6463,11 @@ const Render = (() => {
     let html = `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}<div class="spec">All four drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
     if (to) html += `<h3>New crusher</h3><div class="card"><div class="hd"><div><div class="t">${to.next.name}</div><div class="d">${to.next.note}</div></div><button class="btn sm ${save.money >= to.price ? 'pri' : ''}" id="bTier" ${save.money >= to.price ? '' : 'disabled'}>${kr(to.price)}</button></div>
       <div class="spec">Feed opening ${to.next.gape} mm · max block ${to.next.feed} mm · CSS ${to.next.css[0]}–${to.next.css[1]} mm · ${to.next.cap[0]}–${to.next.cap[1]} t/h · ${to.next.kw} kW · ${to.next.rpm} rpm · ${to.next.weight} t · trade-in −${kr(to.trade)}</div></div>`;
+    const C = Career.cos(save);
+    html += `<h3>Looks</h3><div class="card"><div class="d">Paint the crusher and the plant in your own colours. Paid with what you earn; it changes nothing but the look.</div>
+      <div class="row" style="flex-wrap:wrap">${Career.PAINTS.map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
+        return `<button class="btn sm ${on ? 'pri' : ''}" data-paint="${p.id}" ${!own && save.money < p.price ? 'disabled' : ''}><span style="display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.15em;margin-right:.4em;background:rgb(${col.join(',')});border:1px solid rgba(255,255,255,.4)"></span>${p.name}${own ? '' : ' · ' + kr(p.price)}</button>`; }).join('')}</div>
+      <div class="row"><button class="btn sm ${C.decalOn ? 'pri' : ''}" id="bDecal" ${!C.decal && save.money < Career.DECAL_PRICE ? 'disabled' : ''}>${C.decal ? (C.decalOn ? 'Company name on the crusher: on' : 'Company name on the crusher: off') : 'Company name on the crusher · ' + kr(Career.DECAL_PRICE)}</button></div></div>`;
     const groups = {};
     for (const u of UPGRADES) { if (!u.req(save) && !Career.owned(save, u.id)) continue; (groups[u.group] = groups[u.group] || []).push(u); }
     for (const g in groups) {
@@ -6442,6 +6481,8 @@ const Render = (() => {
     html += `<p class="muted">Short of money? Borrow from the bank with the machines as security.</p>`;
     el.innerHTML = html;
     if ($('bTier')) $('bTier').onclick = () => { if (Career.buyTier(save) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } };
+    el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
+    if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
     el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast('Delivered and installed.', 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); });
   }
   function tabBank(el) {
@@ -6506,6 +6547,12 @@ const Render = (() => {
         <dt>Secondary crushers</dt><dd>Cone crusher: compressive, little wear in hard rock. Impact crusher (HSI): cubical chippings that pay more, but the blow bars wear fast in hard, abrasive rock. VSI: rock-on-rock, makes manufactured sand.</dd>
         <dt>Mobile crusher</dt><dd>On crawler tracks the jaw walks to the face: a short haul, less diesel, and you choose the bench: soft rock on top, hard rock deep down.</dd>
         <dt>Seasons</dt><dd>Short days in winter: without floodlight masts the plant is dark in the morning and overtime ends at sunset. Rain makes the rock slippery, frost and snow slow the market down.</dd>
+        <dt>Flakiness (FI)</dt><dd>The share of flat, slabby stones in the chippings. Asphalt and concrete want cubical stones, FI 20–25 or less. A jaw alone makes flat stones; a cone is better, an impact crusher or VSI best. Schist and gneiss split flat, and worn plates make it worse.</dd>
+        <dt>Frame agreements</dt><dd>A regular customer takes a set amount every week for four weeks at a fixed price. Deliver every week for a 5% bonus; a week three days late ends the agreement.</dd>
+        <dt>Tenders</dt><dd>On Mondays a big job may go out to tender. Bid sharp, at list or at a premium: the lower the price, the better your chance. Reputation helps. The result comes after the next shift.</dd>
+        <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
+        <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
+        <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
         <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · Space tip load · A auto feed · S start/stop · P pause.</dd>
       </dl></div>`;
   }

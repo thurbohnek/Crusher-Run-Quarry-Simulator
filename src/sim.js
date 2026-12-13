@@ -18,7 +18,7 @@ class Sim {
   constructor(save, opt = {}) {
     this.save = save;                     // machine part of the career save (tier, css, wear, upgrades)
     this.rng = makeRng(opt.seed ?? (Date.now() & 0xffffff));
-    this.tier = TIERS[save.tier];
+    this.tier = (typeof Career !== 'undefined' && Career.tierLook) ? Career.tierLook(save) : TIERS[save.tier];   // the chosen paint, if any
     this.mmpx = Machine.mmpxOf(this.tier);
     // the side view shows one slice of the chamber: a wider jaw (600, 900, 1200, 1500 mm) has more slices side by side
     this.W = [1, 1.15, 1.3, 1.45][save.tier] || 1; this.TLm = TL * this.W;

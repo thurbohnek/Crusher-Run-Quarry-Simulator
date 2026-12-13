@@ -649,6 +649,31 @@ const Career = (() => {
     return R;
   }
 
+  // ---------- looks: paint and a company decal, bought with the money you earn (no real money) ----------
+  const PAINTS = [
+    { id: 'factory', name: 'Factory colours', rgb: null, price: 0 },
+    { id: 'yellow', name: 'Safety yellow', rgb: [218, 170, 38], price: 60000 },
+    { id: 'orange', name: 'Signal orange', rgb: [214, 108, 36], price: 60000 },
+    { id: 'green', name: 'Quarry green', rgb: [72, 102, 64], price: 60000 },
+    { id: 'red', name: 'Oxide red', rgb: [138, 54, 40], price: 60000 },
+    { id: 'graphite', name: 'Graphite', rgb: [62, 66, 70], price: 90000 },
+    { id: 'white', name: 'Fleet white', rgb: [200, 202, 196], price: 90000 }
+  ];
+  const DECAL_PRICE = 45000;
+  function cos(s) { if (!s.cos) s.cos = { own: ['factory'], paint: 'factory', decal: false, decalOn: false }; return s.cos; }
+  function buyPaint(s, id) {
+    const p = PAINTS.find(x => x.id === id), c = cos(s); if (!p) return 'no';
+    if (!c.own.includes(id)) { if (s.money < p.price) return 'money'; s.money -= p.price; c.own.push(id); }
+    c.paint = id; return 'ok';
+  }
+  function buyDecal(s) { const c = cos(s); if (!c.decal) { if (s.money < DECAL_PRICE) return 'money'; s.money -= DECAL_PRICE; c.decal = true; c.decalOn = true; } else c.decalOn = !c.decalOn; return 'ok'; }
+  // the crusher's look for the drawing: the tier with the chosen paint
+  function tierLook(s) {
+    const T = TIERS[s.tier], p = s.cos && PAINTS.find(x => x.id === s.cos.paint);
+    if (!p || !p.rgb) return T;
+    return Object.assign({}, T, { paint: [p.rgb, p.rgb.map(v => Math.round(v * 0.68))] });
+  }
+
   // ---------- while you were away: a small crew keeps one line going ----------
   function awayProduction(s, hours) {
     if (!s.lastHist || !s.hist.length || s.over || hours < 1) return null;
@@ -703,6 +728,7 @@ const Career = (() => {
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
     endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
 })();
