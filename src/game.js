@@ -1251,7 +1251,7 @@
     Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
     Studio.hooks.back = () => { if (mode === 'shift' && paused && $('bRes') && !$('ovMain').classList.contains('hidden')) { $('bRes').click(); return true; } if (mode === 'shift' && !paused) { pauseMenu(); return true; } return false; };   // Android back: pause, and back again continues
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-13a';
+    const GV = '2026-12-13b';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();
