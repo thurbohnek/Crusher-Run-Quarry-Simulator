@@ -1,0 +1,78 @@
+# Studio kit: Google Play without Play Console — status, upload, promote between tracks, store texts, tablet screenshots.
+# Script: studio-kit/ci/scripts/play.py. Package from studio.config.json (android.package).
+# Secret PLAY_SA_JSON: the service account claude-play (Google Cloud project studio-grane-play). For a NEW game, invite
+# claude-play...@studio-grane-play.iam.gserviceaccount.com in Play Console → Users and permissions → the new app.
+# The API cannot: create the app, set countries for production, show the 14-day test counter or the production application.
+name: Google Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'status, upload, promote, listing, readlisting or tablet'
+        required: true
+        default: status
+      track:
+        description: 'internal, alpha (closed test) or production'
+        required: false
+        default: alpha
+      from_track:
+        description: 'promote: from this track'
+        required: false
+        default: alpha
+      rollout:
+        description: 'promote to production: share of users, e.g. 0.2 (empty = everyone)'
+        required: false
+        default: ''
+      run_id:
+        description: 'upload: the "Android app" run to take app.aab from (always give it)'
+        required: false
+        default: ''
+      notes:
+        description: 'upload: release notes json {"en-US": "..."}'
+        required: false
+        default: '.github/play/notes.json'
+      status:
+        description: 'upload: completed or draft'
+        required: false
+        default: completed
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: app.aab from the Android app build
+        if: ${{ inputs.action == 'upload' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RID="${{ inputs.run_id }}"
+          [ -n "$RID" ] || RID=$(gh run list -w "Android app" -s success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$RID" -n android-app -D aab
+          echo "::notice::AAB from Android app run $RID"
+      - name: Google Play
+        env:
+          PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
+          ACTION: ${{ inputs.action }}
+          TRACK: ${{ inputs.track }}
+          FROM_TRACK: ${{ inputs.from_track }}
+          ROLLOUT: ${{ inputs.rollout }}
+          NOTES_FILE: ${{ inputs.notes }}
+          LISTING_FILE: .github/play/listing.json
+          TABLET_DIR: .github/play/tablet
+          STATUS: ${{ inputs.status }}
+          AAB: aab/app.aab
+        run: |
+          export PACKAGE=$(node -p 'require("./studio.config.json").android.package')
+          pip install -q google-api-python-client google-auth
+          python3 studio-kit/ci/scripts/play.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.action == 'readlisting' }}
+        with:
+          name: listing-now
+          path: out/listing-now.json
