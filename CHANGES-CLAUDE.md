@@ -17,6 +17,7 @@
 - Håndboka har nye oppslag om dette.
 **Ytelse** (agent, grenen `perf-1213`, flettet)
 - Bakgrunnen flyttes i lag ved panorering/zoom (ca. 40 % mindre JS-tid ved panorering). Lagnøkler er delt, haugene er sprites, lagene er begrenset til ~4 Mpx (iPad), steinlerreter gjenbrukes, mørkelaget lagres, og lydmotoren stopper maskinlydene ved pause eller borte fra skiftet. Romklangen er kortet til 1,2 s.
+- På live: `cee562d` (sjekket med ls-remote 13.12). «Games live» må kjøres av den felles chatten.
 - Nye tester: `test/features_test.js` (karriere) og `test/features_ui.js` (nettleser). Disse kjørte uten feil: err, e2e2, e2e_tut, e2e_leave, e2e_pile, e2e_dark, grand_test, cancel_test og balance_test.
 
 ## 2026-12-13 – stor gjennomgang (4 parallelle gjennomganger: karriere, fysikk, UI, grafikk/lyd) – `gv` 2026-12-13a
