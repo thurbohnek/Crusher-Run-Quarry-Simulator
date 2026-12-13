@@ -982,6 +982,8 @@ class Sim {
     D.kWh = M.energyJ / 3.6e6 * this.TLm;
     D.maxAmps = Math.max(D.maxAmps, M.amps);
     if (M.block > 0.5) D.jamT += dt;
+    // time the jaw ran with nothing to crush (for the advice after the shift)
+    if (this.stepN % 20 === 0 && M.state === 'run') { D.runT = (D.runT || 0) + dt * 20; if (!this.loader.busy && !this.rocks.some(b => !b.rock.passed && !b.rock.steel)) D.idleT = (D.idleT || 0) + dt * 20; }
     if (M.beltSlip > 0) D.slipT = (D.slipT || 0) + dt;
   }
   // early start: the driver has already tipped a load; the stones lie on the feeder pan at 07:00
