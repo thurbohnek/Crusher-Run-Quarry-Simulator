@@ -1223,8 +1223,7 @@
     if (vfd() && save.feedMm == null) save.feedMm = FEEDV[lv];
     const v = Sim.feedMm(save);
     $('fSlW').classList.toggle('hidden', !vfd());
-    // with the speed slider beside the gauges the panel would reach over the jaw's discharge: the percentage moves into
-    // the label and the − / + buttons close up
+    // with the speed slider in the feeder panel the percentage moves into the label (the slider takes the value's line)
     if (vfd()) { $('fSl').value = v; $('fLv').textContent = Math.round(v / 4.2) + '%'; }
     else $('fLv').textContent = lv;
     $('fLv').classList.toggle('hidden', !!vfd()); $('fLab').textContent = vfd() ? 'Feeder · ' + Math.round(v / 4.2) + '%' : 'Feeder';
@@ -1232,14 +1231,14 @@
   }
   $('fSl').oninput = () => { if (!save) return; feedFlag(); save.feedMm = +$('fSl').value; feedUi(); };
   $('fSl').onchange = () => { if (save) Career.store(save); };
-  // the whole slider box takes the finger: touch anywhere on it (or slide in from beside the knob)
+  // the whole slider strip takes the finger: touch anywhere on it (or slide in from above or below the knob)
   // and the knob jumps to the finger and follows it
   {
     const box = $('fSlW'), sl = $('fSl');
     let drag = null;
     const setFrom = (e) => {
-      const r = sl.getBoundingClientRect(), pad = r.width * 0.11;   // the rotated input: its height on screen is the track
-      const t = clamp((r.bottom - pad - e.clientY) / Math.max(1, r.height - 2 * pad), 0, 1);
+      const r = sl.getBoundingClientRect(), pad = Math.min(8, r.width * 0.08);   // about half the knob at each end of the track
+      const t = clamp((e.clientX - r.left - pad) / Math.max(1, r.width - 2 * pad), 0, 1);
       const v = Math.round(t * 420 / 5) * 5;
       if (+sl.value !== v || drag.first) { drag.first = false; sl.value = v; sl.oninput(); }
     };

@@ -382,6 +382,27 @@ const Render = (() => {
       if (best > 0) { const two = [txt.slice(0, best).trim(), txt.slice(best + 1).trim()], f2 = fit(two); if (f2 > fs) { lines = two; fs = Math.min(f2, 26); } } }
     return { lines, fs };
   }
+  // where the name decal, the type plate and the control box (emergency stop) sit on the frame, per crusher, in world
+  // units: the shift gauges (screen-fixed DOM panels, right of the jaw from 405 board units down) cover the right part of
+  // the frame at the start view, so the plates go where the frame stays free at that view (Render.camBase with no zoom):
+  // on the PE-400 in the strip left of the gauges, on the bigger ones (whose frame shows less of its width) in a row above
+  // them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
+  // Kept inside x ≤ 720 (the cached front layer ends there). test/qa_layout.js checks the gauges stay clear of them.
+  const PLATES = [
+    { s: 1, decal: [528, 410, 150], plate: [528, 640], box: [561, 820] },
+    { s: 0.676, decal: [532, 315, 116], plate: [615, 271], box: [556, 742] },
+    { s: 0.575, decal: [563, 315, 150], plate: [563, 324], box: [656, 324] },
+    { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] }
+  ];
+  const platesOf = (T) => PLATES[T.id] || PLATES[0];
+  // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
+  function plateRects(sim) {
+    const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
+    const name = sim.save && sim.save.company || 'WWWWWWWWWWWWWW WWWWWWWWWWWWWW';
+    const f = decalFit(document.createElement('canvas').getContext('2d'), name, dw), top = dy - ((f.lines.length - 1) * f.fs * 1.02 + f.fs * 0.8) * s;
+    return { decal: { x0: dx - 2 * s, y0: top, x1: dx + (dw + 6) * s, y1: dy + 4 * s }, plate: { x0: A.plate[0], y0: A.plate[1], x1: A.plate[0] + 150 * s, y1: A.plate[1] + 92 * s },
+      box: { x0: A.box[0], y0: A.box[1], x1: A.box[0] + 84 * s, y1: A.box[1] + 122 * s }, frame: { x0: G.FX + 34, y0: 262, x1: 1100, y1: G.BOT + 50 } };
+  }
   function buildMachineFront(sim, k = RS) {
     const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
@@ -391,22 +412,25 @@ const Render = (() => {
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
-    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn. It sits high on
-    // the frame (between the hopper plate and the first shadow band at y 420) so the shift gauges, which start just
-    // under it on the smallest crusher, do not cover it; the whole name is shown: smaller, or on two lines
+    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn, where the shift
+    // gauges leave it free (PLATES); the whole name is shown: smaller, or on two lines
+    const A = platesOf(T), at = (x, y, x0, y0) => { g.save(); g.translate(x, y); g.scale(A.s, A.s); g.translate(-x0, -y0); };
     { const C = sim.save && sim.save.cos; if (C && C.decal && C.decalOn && sim.save.company) {
-      const { lines, fs } = decalFit(g, sim.save.company), yB = 410, y0 = yB - (lines.length - 1) * fs * 1.02;
+      at(A.decal[0], A.decal[1], 552, 410);
+      const { lines, fs } = decalFit(g, sim.save.company, A.decal[2]), yB = 410, y0 = yB - (lines.length - 1) * fs * 1.02;
       g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'left';
       lines.forEach((t, i) => { const y = y0 + i * fs * 1.02; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText(t, 553, y + 1); g.fillStyle = 'rgba(238,233,220,.9)'; g.fillText(t, 552, y); });
       const N = makeNoise(sim.save.company.length * 7 + 3); g.fillStyle = rgb(paint);
-      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * 156, y = y0 - fs * 0.8 + N.r() * (yB - y0 + fs * 0.9); g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
-      g.globalAlpha = 1; } }
+      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * (A.decal[2] + 6), y = y0 - fs * 0.8 + N.r() * (yB - y0 + fs * 0.9); g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
+      g.globalAlpha = 1; g.restore(); } }
     // type plate
+    at(A.plate[0], A.plate[1], 552, 640);
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
     g.font = '600 15px "Barlow Condensed", "Arial Narrow", sans-serif';
     g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 564, 688); g.fillText(`Feed ${T.name.replace('PE-', '')} mm`, 564, 706); g.fillText(`${T.weight} t · built ${T.year}`, 564, 723);
     bolt(g, 560, 648, 3); bolt(g, 694, 648, 3); bolt(g, 560, 724, 3); bolt(g, 694, 724, 3);
+    g.restore();
     // hopper side plates
     const hopL = [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]];
     const hopR = [[720, 170], [760, 170], [760, 330], [G.FX + 30, 330], [G.FX - 4, 296]];
@@ -419,9 +443,11 @@ const Render = (() => {
     // skirt boards at the loading point of the belt
     g.fillStyle = '#2b2b2b'; g.fillRect(G.BELT_X1, G.BELT_Y - 64, 16, 66);
     // control box with emergency stop
+    at(A.box[0], A.box[1], 612, 820);
     g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110);
     g.fillStyle = '#d4211a'; g.beginPath(); g.arc(654, 900, 14, 0, TAU); g.fill(); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(654, 900, 20, 0, TAU); g.arc(654, 900, 14, 0, TAU, true); g.fill();
     g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('EMERGENCY STOP', 654, 934);
+    g.restore();
     return c;
   }
 
@@ -2040,5 +2066,5 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, decalFit, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, decalFit, plateRects, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
