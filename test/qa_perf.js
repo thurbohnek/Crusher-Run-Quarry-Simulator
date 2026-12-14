@@ -74,8 +74,8 @@ function baseSave() {
     const sample = async () => {
       await cdp.send('HeapProfiler.collectGarbage');
       const h = await cdp.send('Runtime.getHeapUsage'), dc = await cdp.send('Memory.getDOMCounters');
-      const r = await p.evaluate(() => { let n = 0, px = 0; for (const w of window.__cv) { const c = w.deref(); if (c && c.width > 0) { n++; px += c.width * c.height; } } return { n, px }; });
-      return { heap: h.usedSize / 1e6, nodes: dc.nodes, n: r.n, px: r.px / 1e6 };
+      const r = await p.evaluate(() => { let n = 0, px = 0, t512 = 0; for (const w of window.__cv) { const c = w.deref(); if (c && c.width > 0) { n++; px += c.width * c.height; if (c.width === 512 && c.height === 512) t512++; } } return { n, px, t512 }; });
+      return { heap: h.usedSize / 1e6, nodes: dc.nodes, n: r.n, px: r.px / 1e6, t512: r.t512 };
     };
     const play = async () => {
       await T('touchStart', [[180, 420]]); for (let i = 1; i <= 12; i++) await T('touchMove', [[180 + Math.sin(i / 3) * 90, 420 + Math.cos(i / 4) * 120]]); await T('touchEnd', []);
@@ -87,6 +87,7 @@ function baseSave() {
     const [a, z] = S; const f = (o) => `heap ${o.heap.toFixed(1)} MB, ${o.nodes} nodes, ${o.n} canvases ${o.px.toFixed(1)} Mpx`;
     console.log('     after 2 cycles: ' + f(a)); console.log(`     after ${CYC} cycles: ` + f(z));
     ok(z.n <= a.n * 1.5 + 40 && z.px <= a.px * 1.5 + 8, 'live canvases and their pixels bounded over a long session');
+    ok(z.t512 <= 12 + 2 + 2, `stockpile tiles stay within their cache (12, plus 2 yard tiles): ${z.t512} live 512×512 canvases`);
     ok(z.nodes <= a.nodes * 1.3 + 300, 'DOM node count bounded over a long session');
     ok(z.heap <= a.heap * 1.6 + 10, 'JS heap bounded over a long session');
     ok(!p.errs.length, 'no page errors (long session) ' + p.errs.join(' | '));

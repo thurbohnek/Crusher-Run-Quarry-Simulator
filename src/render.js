@@ -809,18 +809,26 @@ const Render = (() => {
   // side, damp and dark at the base, with avalanche streaks, the big stones rolled down to the toe,
   // a contact shadow and a few strays on the ground.
   // A tile costs ~150 ms and ~1 MB, so colours are rounded coarsely (the mix of rocks drifts all shift)
-  // and only the last few tiles are kept: the cache cannot grow over a long session
-  const aggTiles = new Map();
+  // and only the last 12 tiles are kept (~13 MB): the cache cannot grow over a long session. The mix drifts
+  // most in the first minute of a shift and passes the same colours day after day, so 12 (3–4 colours of
+  // the 3–4 pile sizes) are mostly found again where 6 were rebuilt (~8 → ~4 tiles a shift, each a hitch)
+  const aggTiles = new Map(), aggLum = new Map();
   function aggTile(sz, col, soil) {
     col = col.map(v => Math.round(v / 20) * 20);
     const ck = sz.join(',') + '|' + col.join(',') + (soil ? 's' : '');
     const hit = aggTiles.get(ck); if (hit) { aggTiles.delete(ck); aggTiles.set(ck, hit); return hit; }
-    while (aggTiles.size >= 6) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
+    while (aggTiles.size >= 12) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
     const n = 512, T = Math.max(sz[1] * 12, soil ? 500 : 700), c = off(n, n), g = c.getContext('2d'), N = makeNoise(sz[1] * 31 + 7);
     const base = soil ? col : mixc(col, [0, 0, 0], 0.18);
     g.fillStyle = rgb(mixc(base, [0, 0, 0], 0.35)); g.fillRect(0, 0, n, n);
-    if (!soil) { const id = g.createImageData(n, n), bc = mixc(base, [0, 0, 0], 0.25); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 23, y / 23, 3), h = N.h(x * 7, y * 3), l = 0.7 + f * 0.45 + (h - 0.5) * 0.35, o = (y * n + x) * 4; id.data[o] = bc[0] * l; id.data[o + 1] = bc[1] * l; id.data[o + 2] = bc[2] * l; id.data[o + 3] = 255; } g.putImageData(id, 0, 0); }
-    if (soil) { const id = g.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 40, y / 40, 4), h = N.h(x * 5, y * 3), l = 0.75 + f * 0.4 + (h - 0.5) * 0.18, o = (y * n + x) * 4; id.data[o] = col[0] * l; id.data[o + 1] = col[1] * l; id.data[o + 2] = col[2] * l; id.data[o + 3] = 255; } g.putImageData(id, 0, 0); }
+    // the noise under the stones does not depend on the colour: it is worked out once per stone size
+    const nk = sz[1] + (soil ? 's' : ''); let lum = aggLum.get(nk);
+    if (!lum) {
+      lum = new Float32Array(n * n);   // 1 MB per stone size (a handful of sizes)
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) lum[y * n + x] = soil ? 0.75 + N.fbm(x / 40, y / 40, 4) * 0.4 + (N.h(x * 5, y * 3) - 0.5) * 0.18 : 0.7 + N.fbm(x / 23, y / 23, 3) * 0.45 + (N.h(x * 7, y * 3) - 0.5) * 0.35;
+      aggLum.set(nk, lum); if (aggLum.size > 6) aggLum.delete(aggLum.keys().next().value);
+    }
+    { const id = g.createImageData(n, n), d = id.data, bc = soil ? col : mixc(base, [0, 0, 0], 0.25); for (let i = 0, o = 0; i < n * n; i++, o += 4) { const l = lum[i]; d[o] = bc[0] * l; d[o + 1] = bc[1] * l; d[o + 2] = bc[2] * l; d[o + 3] = 255; } g.putImageData(id, 0, 0); }
     // stones: packed until the tile is covered about twice over; drawn with wrap-around so it tiles
     const count = Math.min(5000, Math.round((soil ? 0.6 : 1.3) * Math.pow(n / (sz[1] / T * n), 2)));
     for (let i = 0; i < count; i++) {
