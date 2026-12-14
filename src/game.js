@@ -33,7 +33,10 @@
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
   let qRatio = 2, qAcc = 0, qN = 0, qT = 0, qFast = 0;
   function qualityTick(ms) {
-    if (ms <= 0 || ms > 100) return;
+    // a pause (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the
+    // average but a phone that is slow on every frame (> 100 ms) still gets fewer pixels
+    if (ms <= 0 || ms > 1000) return;
+    ms = Math.min(ms, 100);
     qAcc += ms; qN++; qT += ms;
     if (qT < 2000) return;
     const avg = qAcc / qN; qAcc = qN = qT = 0;
