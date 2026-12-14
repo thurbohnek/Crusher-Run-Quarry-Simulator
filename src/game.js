@@ -550,7 +550,7 @@
         <dt>Jaw plates</dt><dd>Manganese steel that work-hardens in use. Wears most at the bottom. Turned once, then replaced.</dd>
         <dt>Oversize blocks</dt><dd>Bigger than about 85% of the feed opening. They bridge over the opening. Break them with a sledgehammer on top of the block, or with a boom-mounted hydraulic breaker.</dd>
         <dt>Time-lapse</dt><dd>An 8-hour shift runs in about 2½ minutes, so you see a sample of the rock: every stone on screen stands for about 190 real stones. The tonnes are real: a PE-400×600 makes 130–500 t a day, a PE-600×900 400–1,400 t. The figure under Tip load shows what one tip counts as.</dd>
-        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with a chain and machine.</dd>
+        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or lower it back. It is never lowered into a running jaw.</dd>
         <dt>Point load</dt><dd>The force needed to break a rock, F ≈ Is50 · D². Granite and gabbro are tough; marble and mica schist give way more easily.</dd>
         <dt>Energy</dt><dd>Bond's law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.</dd>
         <dt>Products</dt><dd>Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120. With a cone crusher: 0/4, 4/8, 8/16, 16/32.</dd>
@@ -566,7 +566,7 @@
         <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
         <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
         <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
-        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · Space tip load · A auto feed · S start/stop · P pause.</dd>
+        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · L lower · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
       </dl></div>`;
   }
   function tabBook(el) { el.innerHTML = bookHTML(); }
@@ -686,7 +686,8 @@
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     $('bOT').classList.add('hidden');
     sim.D.otHours = otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0;
-    sim.pry = null; sim.lift = null;
+    // a block still on the hoist is settled before the books: hanging clear it is set aside (steel: scrap), still in the mouth it is let go
+    sim.pry = null; sim.liftResolve(); hoistUi();
     sim.flushTransit();
     closeDay(sim.D, early, note || null);
   }
@@ -997,12 +998,14 @@
     const st = sim.m.state;
     if (st === 'run' || st === 'relief') { sim.stop(); toast('Crusher stopped and locked out. You can now go in with the pry bar and chain.', 3200); }
     else if (st === 'trip' && sim.m.timer > 0) toast('The overload relay needs to cool down. Wait a moment.', 1800);
+    else if (sim.liftBusy()) { toast('A block is on the chain over the mouth. Wait until it hangs clear, or until it is set down.', 3200, 'bad'); sim.emit('deny'); }
     else sim.start();
     updateTools();
   };
   addEventListener('keydown', (e) => {
     if (mode !== 'shift') return;
     if (e.key === '1') setTool('hammer'); else if (e.key === '2') setTool('pry'); else if (e.key === '3') setTool('lift');
+    else if ((e.key === 'l' || e.key === 'L') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
     else if (e.key === ' ') { e.preventDefault(); $('tFeed').click(); } else if (e.key === 'a' || e.key === 'A') { autoFeed = !autoFeed; updateTools(); }
     else if (e.key === 's' || e.key === 'S') $('tMotor').click(); else if (e.key === 'p' || e.key === 'Escape') { if (paused) $('bRes') && $('bRes').click(); else pauseMenu(); }
   });
@@ -1021,6 +1024,52 @@
     m.classList.toggle('green', st === 'run' || st === 'relief'); m.classList.toggle('red', st === 'trip' || st === 'broken');
     $('tMotorName').textContent = st === 'run' || st === 'relief' ? 'Stop' : st === 'broken' ? 'Replacing' : st === 'clearing' ? 'Clearing' : 'Start';
     $('tMotorSub').textContent = st === 'run' ? 'running' : st === 'relief' ? 'hydraulics' : st === 'stop' ? 'locked out' : st === 'trip' ? (sim.m.timer > 0 ? 'wait ' + plantMin(sim.m.timer) : 'overload relay') : st === 'broken' ? 'toggle · ' + plantMin(sim.m.timer) : st === 'clearing' ? plantMin(sim.m.timer) : '';
+  }
+  // ---------- the hoist: a block hanging on the chain ----------
+  // The chain lifts the block clear of the mouth and holds it. The card over the tool bar offers the choice:
+  // set it aside (steel goes in the scrap skip) or lower it back where it came from (never into a running jaw).
+  function hoistUi() {
+    const L = sim && mode === 'shift' ? sim.lift : null, on = !!(L && L.ph === 'hang');
+    $('hoist').classList.toggle('hidden', !on); $('wrap').classList.toggle('hoisting', on);
+    if (!on) return;
+    const st = L.b.rock.steel, kg = L.b.rock.mass;
+    const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg / 10) * 10 + ' kg');
+    if ($('hoistLab').textContent !== lab) $('hoistLab').textContent = lab;
+    const a = st ? 'Scrap it' : 'Set aside'; if ($('bAside').textContent !== a) $('bAside').textContent = a;
+  }
+  $('bLower').onclick = () => {
+    if (mode !== 'shift' || paused || !sim.lift) return;
+    Sound.ui('click');
+    const r = sim.liftLower();
+    if (!r.ok && r.why === 'running') { toast('Never lower a block into a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
+    else if (!r.ok && r.why === 'clearing') toast('Wait until the chamber is cleared, then lower the block.', 2800);
+    hoistUi();
+  };
+  $('bAside').onclick = () => {
+    if (mode !== 'shift' || paused || !sim.lift) return;
+    Sound.ui('click');
+    sim.liftRemove(); hoistUi();
+  };
+  function liftFx(e) {
+    if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or lower it back once the crusher is stopped.', 5200); hoistUi(); }
+    else if (e.t === 'liftStuck') toast('The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.', 4200);
+    else if (e.t === 'liftHold') toast('The crusher is running: the hoist lifts the block clear again.', 3200, 'bad');
+    else if (e.t === 'setAside') toast('Block set aside.', 1600);
+    else if (e.t === 'scrap' && e.hoist) toast('Steel in the scrap skip.', 1600, 'good');
+  }
+  // while a block goes up (and just after) the view is eased so that the block on the hook is not hidden under
+  // the panel at the top; once it hangs the camera is left alone (pan and zoom as usual)
+  function hoistView(dt) {
+    const L = sim.lift; if (!L || !(L.ph === 'up' || (L.ph === 'hang' && L.hangT < 0.8))) return;
+    const B = sim.liftBox(), c = Render.camFor(sim), r = cv.getBoundingClientRect(); if (!r.height) return;
+    const u = H / r.height, g = $('goal'), gr = g.classList.contains('hidden') ? null : g.getBoundingClientRect();
+    let top = ($('hud').getBoundingClientRect().bottom - r.top) * u + 16;
+    if (gr && gr.height && c.ox + B.x0 * c.Z < (gr.right - r.left) * u) top = Math.max(top, (gr.bottom - r.top) * u + 12);
+    const bot = ($('tools').getBoundingClientRect().top - r.top) * u - 12;
+    const sy0 = c.oy + B.y0 * c.Z, sy1 = c.oy + B.y1 * c.Z, step = 900 * dt;
+    // the hook and the block come first; the mouth below stays in sight when there is room
+    const dy = sy0 < top ? top - sy0 : sy1 > bot && sy0 - (sy1 - bot) >= top ? bot - sy1 : 0;
+    if (Math.abs(dy) > 0.5) Render.panBy(sim, 0, Math.sign(dy) * Math.min(step, Math.abs(dy)));
   }
   function toWorld(e) { const r = cv.getBoundingClientRect(), c = Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
   // two fingers (or the mouse wheel) zoom and move the view; a tool action in progress is cancelled
@@ -1128,8 +1177,10 @@
         if (r.why === 'running') { toast('Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
         else if (r.why === 'deep') { toast('Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (sim.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (sim.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); sim.emit('deny'); }
         else if (r.why === 'covered') { toast('Another stone lies on top of it. Lift the top one first.', 2600); sim.emit('deny'); }
+        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or lower it back first.', 2800); sim.emit('deny'); }
+        else if (r.why === 'heavy') { toast(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); sim.emit('deny'); }
       }
-      else hint('lift', 'The chain hooks the block onto the hoist. Take the top ones first so the rest don\'t lock up.');
+      else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or lower it back. Take the top ones first so the rest don\'t lock up.', 6000);
       return;
     }
     pid = e.pointerId; capture(e);
@@ -1188,7 +1239,7 @@
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     $('gCss').textContent = 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm';
     $('bView').textContent = Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all';
-    updateTools();
+    updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
 
@@ -1246,7 +1297,7 @@
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
         cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
@@ -1257,6 +1308,7 @@
       }
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
+    if (sim && mode === 'shift' && !paused) hoistView(dt);
     if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;

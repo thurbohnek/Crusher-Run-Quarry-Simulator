@@ -101,6 +101,12 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
     await p.click('#bCont'); await p.waitForTimeout(500); await p.harvest('away card'); await p.closeCards();
     await p.tabs('mid'); await p.harvest('mid office');
     await p.click('#bShift'); await p.waitForTimeout(2500); await p.click('#tFeed'); await p.waitForTimeout(6000); await p.harvest('mid shift');
+    // the chain and hoist: a block hanging on the hook, its card, the warnings
+    await p.evaluate(() => { const sm = window.__rcSim(), G = Machine.G; sm.stop(); sm.m.w = 0; for (const o of sm.rocks.slice()) if (o.x < G.FX + 60 && o.y > G.TOP - 200) sm.removeRock(o);
+      const b = sm.addRock(Rocks.genBlockPoly(650 / 2 / sm.mmpx, MATS.gneis, sm.rng, 0), (G.FX + 300) / 2, G.TOP + 30, 0, MATS.gneis); sm.step(1 / 2000); sm.liftStart(b.x, b.y); });
+    await p.waitForSelector('#hoist:not(.hidden)', { timeout: 20000 }).catch(() => {}); await p.harvest('hoist');
+    await p.evaluate(() => window.__rcSim().start()); await p.click('#bLower'); await p.waitForTimeout(300); await p.harvest('hoist');
+    await p.evaluate(() => window.__rcSim().stop()); await p.click('#bAside'); await p.waitForTimeout(300); await p.harvest('hoist');
     await p.click('#bPause'); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(800); await p.harvest('mid report');
     errs.push(...p.errs); await p.context().close();
   }
