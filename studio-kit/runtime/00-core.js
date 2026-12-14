@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.4.11';
+  S.kitVersion='1.4.12';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -122,11 +122,41 @@
     S.store.set('kit.rate.at',String(Date.now()));
     try{if(S.stats&&S.stats.event)S.stats.event('rate',{at:String(kind).slice(0,20)});}catch(e){}
     try{await R.requestReview();return true;}catch(e){return false;}};
+  /* (1.4.12, Ørjan 14.12) The game's purchase, offered calmly on a good moment – not only hidden in Settings.
+     The game sets hooks.offer = () => ({title, text, product}) or null (already owned / nothing to sell).
+     Rules: player hooked (20 min played, 2nd session or later), not in the first 2 min of a session, never after a
+     loss, at most once a day and at most 5 times in all, never while playing, only when the store has a price. */
+  S.hooks.offer=S.hooks.offer||null;
+  S.offerDue=kind=>{try{
+    if(!kind||kind==='loss'||typeof S.hooks.offer!=='function'||S.hook('isPlaying'))return false;
+    if(!(S.iap&&S.iap.ready&&S.iap.ready())||!S.play||S.play.sec()<20*60||S.play.sess()<2||Date.now()-S.play.start<2*60000)return false;
+    const n=+S.store.get('kit.offer.n','0')||0,last=+S.store.get('kit.offer.at','0')||0;
+    if(n>=5||Date.now()-last<20*3600000)return false;
+    const o=S.hooks.offer();return !!(o&&o.product&&S.iap.price(o.product));}catch(e){return false;}};
+  S.offer=()=>new Promise(res=>{try{
+    const o=S.hooks.offer&&S.hooks.offer();if(!o||!o.product)return res(false);const pr=S.iap.price(o.product);if(!pr)return res(false);
+    if(document.getElementById('studioOffer'))return res(false);
+    S.store.set('kit.offer.at',String(Date.now()));S.store.set('kit.offer.n',String((+S.store.get('kit.offer.n','0')||0)+1));
+    try{if(S.stats&&S.stats.event)S.stats.event('offer',{p:o.product});}catch(e){}
+    const w=document.createElement('div');w.id='studioOffer';
+    w.style.cssText='position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483100;width:min(420px,92vw);box-sizing:border-box;padding:14px 16px 12px;border-radius:16px;background:rgba(16,19,48,.97);color:#fff;font:500 15px/1.35 system-ui,-apple-system,sans-serif;box-shadow:0 10px 36px rgba(0,0,0,.55);border:1px solid rgba(255,214,0,.6)';
+    w.innerHTML='<div class="t" style="font-weight:800;font-size:17px;margin-bottom:4px"></div><div class="x" style="opacity:.85;font-size:14px;margin-bottom:10px"></div>'
+      +'<div style="display:flex;gap:10px;justify-content:flex-end"><button class="n" style="border:0;border-radius:10px;padding:10px 14px;background:transparent;color:#cfd3ff;font:600 15px system-ui,sans-serif">No thanks</button>'
+      +'<button class="b" style="border:0;border-radius:10px;padding:10px 16px;background:#FFD600;color:#111;font:800 15px system-ui,sans-serif"></button></div>';
+    w.querySelector('.t').textContent=o.title||'Support the game';w.querySelector('.x').textContent=o.text||'';w.querySelector('.b').textContent=pr;
+    ['pointerdown','touchstart','mousedown','keydown','click'].forEach(k=>w.addEventListener(k,e=>e.stopPropagation()));
+    let done=false;const close=v=>{if(done)return;done=true;w.remove();res(v);};w._kitClose=()=>close(false);
+    w.querySelector('.n').onclick=()=>close(false);
+    w.querySelector('.b').onclick=async()=>{const b=w.querySelector('.b');b.disabled=true;b.textContent='Opening store…';let ok=false;
+      try{ok=!!(await S.iap.buy(o.product));}catch(e){}close(ok);try{if(typeof o.after==='function')o.after(ok);}catch(e){}};
+    document.body.appendChild(w);setTimeout(()=>close(false),30000);}catch(e){res(false);}});
   /* One call for every good moment (win, goal, record …): a full-screen ad if the ad rules allow it, otherwise maybe the
      store's own rating box. Never call it after a loss. */
   S.goodMoment=async kind=>{let shown=false;
     /* (1.4) the first good moment asks "share anonymous play stats?" (once) instead of an ad or rating box */
     try{if(S.ui&&S.ui.statsAskDue&&S.ui.statsAskDue(kind)){S.ui.statsAsk();return false;}}catch(e){}
+    /* (1.4.12, Ørjan 14.12) the game's one purchase is offered now and then on a good moment, instead of an ad then */
+    try{if(S.offerDue(kind)){await S.offer();return false;}}catch(e){}
     try{if(S.ads&&S.ads.moment)shown=await S.ads.moment(kind);}catch(e){}
     try{if(!shown)await S.rateMoment(kind);}catch(e){}
     return shown;};
@@ -136,7 +166,7 @@
      The stats question stays until the player answers it (back does nothing there). */
   S.kitBack=()=>{
     if(document.getElementById('studioStatsAsk'))return true;
-    for(const id of ['studioFeedback','studioCompare','studioCloud','studioUpd','studioStoreUpd']){const el=document.getElementById(id);
+    for(const id of ['studioOffer','studioFeedback','studioCompare','studioCloud','studioUpd','studioStoreUpd']){const el=document.getElementById(id);
       if(el){try{el._kitClose?el._kitClose():el.remove();}catch(e){el.remove();}return true;}}
     return false;};
   /* ---- a plain toast, used when the game has none ---- */

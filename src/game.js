@@ -1466,6 +1466,8 @@
   // The save's two backup copies (Career.load/store: .bak and .prev) stay on this phone as well.
   if (window.Studio && Studio.hooks) {
     try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'kit.noads', 'save_v5.bak', 'save_v5.prev'); } catch (e) {}
+    // (kit 1.4.12, Ørjan 14.12) Double Pay is offered now and then on a good shift (kit rules: hooked, once a day, max 5)
+    Studio.hooks.offer = () => ownPay() ? null : { product: PAY_PID, title: 'Double Pay', text: 'Every shift pays twice, for good – and no more full-screen ads. Bought once.' };
     try { if (ownPay() && Studio.store && Studio.store.get('kit.noads', '') !== '1') Studio.store.set('kit.noads', '1'); } catch (e) {}   // e.g. lost in a cloud restore
     const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
       if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };

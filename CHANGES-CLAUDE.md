@@ -1,5 +1,17 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-14 (2) – kjøpet tilbys på et godt øyeblikk (studio-kit 1.4.12, felles chat)
+- Ørjan: kjøpet («dobbel for alltid») lå bare i innstillingene. Nå tilbys det rolig i `Studio.goodMoment` via `hooks.offer`: et kort nederst med tittel, tekst, pris og «No thanks».
+- Kitets regler:
+  - spilleren er hektet: 20 min spilt totalt og 2. økt eller senere
+  - ikke de første 2 min av en økt
+  - aldri etter tap og aldri mens man spiller
+  - høyst én gang per døgn og 5 ganger totalt
+  - bare når butikken har en pris
+  - vises i stedet for en mellomreklame i det øyeblikket
+- Eier man kjøpet allerede, vises ingenting. Hendelsen `offer` logges i statistikken.
+- Røyktestet i alle fire spill, og tilbudet ble vist med riktig tekst og pris. Det kommer ikke etter tap og ikke to ganger samme dag.
+
 ## 2026-12-14 – studio-kit 1.4.11 (felles chat)
 Rettinger fra Crusher-chattens QA-liste:
 - **Tilbakeknappen:** `Studio.kitBack()` lukker kitets egne vinduer (feedback, «your stats», gjenopprettingskode og oppdateringsstriper). Statistikkspørsmålet blir stående til spilleren har svart.

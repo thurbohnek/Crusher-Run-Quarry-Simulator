@@ -78,7 +78,7 @@ function installMock() {
       window.RC_NOTOUR = 1;
       Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get() { return !!window.__hid; } });
       Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get() { return window.__hid ? 'hidden' : 'visible'; } });
-    }, [JSON.stringify(save), Object.assign({ 'rc_kit.ad.play': '5000', 'rc_kit.ad.sess': '5' }, o.ls || {})]);
+    }, [JSON.stringify(save), Object.assign({ 'rc_kit.ad.play': '5000', 'rc_kit.ad.sess': '5', 'rc_kit.offer.n': '5' }, o.ls || {})]);
     const p = await ctx.newPage(); p.errs = []; p.net = 0;
     p.on('pageerror', e => p.errs.push('PAGEERR ' + e.message));
     p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource/.test(m.text())) p.errs.push(m.text()); });
