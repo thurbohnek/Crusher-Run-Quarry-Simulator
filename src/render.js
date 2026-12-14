@@ -372,6 +372,16 @@ const Render = (() => {
     for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { g.fillStyle = '#2a2b2d'; g.fillRect(x, G.BELT_Y + 40, 12, 90); }
     return c;
   }
+  // the name decal: the whole name (up to the name field's 28 characters) in a 150-unit wide band. One line at up to
+  // 34 px; a name that would get smaller than 22 px goes on two lines (split at the space nearest the middle)
+  function decalFit(g, name, maxW = 150) {
+    const txt = String(name).toUpperCase().trim(), font = (fs) => `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    const fit = (lines) => { g.font = font(34); const w = Math.max(...lines.map(t => g.measureText(t).width)); return Math.min(34, Math.floor(34 * maxW / w * 10) / 10); };
+    let lines = [txt], fs = fit(lines);
+    if (fs < 22) { let best = -1; for (let i = 0; i < txt.length; i++) if (txt[i] === ' ' && (best < 0 || Math.abs(i - txt.length / 2) < Math.abs(best - txt.length / 2))) best = i;
+      if (best > 0) { const two = [txt.slice(0, best).trim(), txt.slice(best + 1).trim()], f2 = fit(two); if (f2 > fs) { lines = two; fs = Math.min(f2, 26); } } }
+    return { lines, fs };
+  }
   function buildMachineFront(sim, k = RS) {
     const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
@@ -381,13 +391,15 @@ const Render = (() => {
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
-    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn
+    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn. It sits high on
+    // the frame (between the hopper plate and the first shadow band at y 420) so the shift gauges, which start just
+    // under it on the smallest crusher, do not cover it; the whole name is shown: smaller, or on two lines
     { const C = sim.save && sim.save.cos; if (C && C.decal && C.decalOn && sim.save.company) {
-      const txt = String(sim.save.company).toUpperCase().slice(0, 24); let fs = 34;
-      g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; const w = g.measureText(txt).width; if (w > 150) { fs = Math.max(14, fs * 150 / w); g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; }
-      g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText(txt, 553, 611); g.fillStyle = 'rgba(238,233,220,.9)'; g.fillText(txt, 552, 610);
-      const N = makeNoise(txt.length * 7 + 3); g.fillStyle = rgb(paint);
-      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * 156, y = 610 - fs * 0.8 + N.r() * fs * 0.9; g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
+      const { lines, fs } = decalFit(g, sim.save.company), yB = 410, y0 = yB - (lines.length - 1) * fs * 1.02;
+      g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'left';
+      lines.forEach((t, i) => { const y = y0 + i * fs * 1.02; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText(t, 553, y + 1); g.fillStyle = 'rgba(238,233,220,.9)'; g.fillText(t, 552, y); });
+      const N = makeNoise(sim.save.company.length * 7 + 3); g.fillStyle = rgb(paint);
+      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * 156, y = y0 - fs * 0.8 + N.r() * (yB - y0 + fs * 0.9); g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
       g.globalAlpha = 1; } }
     // type plate
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
@@ -2012,5 +2024,5 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, decalFit, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
