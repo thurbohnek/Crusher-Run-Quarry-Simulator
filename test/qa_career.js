@@ -22,4 +22,34 @@ const uniq = (a) => new Set(a).size === a.length;
   ok(dups === 0, `frame week contracts get unique ids (${checked} cases, ${dups} duplicates)`);
 }
 
+// --- rescue during the grand project: the lots are lost, the project must come back (was stuck 'active' for ever) ---
+{
+  const D0 = fakeD(0);
+  const s = Career.newGame('T'); s.seed = 9; s.tier = 3; s.up.sikt = true; s.up.kjegle = true; s.stats.totalT = 205000; s.stats.days = 180; s.money = 5e6; s.prodAvg = 2500;
+  Career.endDay(s, D0, null);
+  const g = s.offers.find(o => o.grand); ok(g && Career.acceptOffer(s, g.id) === 'ok' && s.grand.state === 'active', 'grand project accepted');
+  s.money = -500000; s.over = true; const R = Career.rescue(s);
+  ok(R.sold.some(x => x.u.id === 'kjegle'), 'the rescue sold the cone crusher');
+  ok(s.grand.state !== 'active' && !s.contracts.length, 'grand project not left active without lots (state ' + s.grand.state + ')');
+  ok(!s.offers.some(o => !o.need && !Career.canMake(s).some(k => Career.fits(k, o.key))), 'no ordinary request left that the sold plant cannot make');
+  s.up.kjegle = true; s.money = 5e6; let back = false;
+  for (let i = 0; i < 14 && !back; i++) { s.money = 5e6; Career.endDay(s, D0, null); back = s.grand && s.grand.state === 'offered' && s.offers.some(o => o.grand); }
+  ok(back, 'with a cone crusher again the grand project is offered again');
+}
+// --- rescue while the grand project is only offered, and the plant can no longer make it ---
+{
+  const s = Career.newGame('T'); s.seed = 11; s.tier = 3; s.up.sikt = true; s.up.kjegle = true; s.stats.totalT = 205000; s.money = 5e6; s.prodAvg = 2500;
+  Career.endDay(s, fakeD(0), null);
+  ok(s.grand && s.grand.state === 'offered', 'grand offered');
+  s.money = -1500000; s.over = true; Career.rescue(s);
+  const can = Career.canMake(s), gOffers = s.offers.filter(o => o.grand);
+  ok(gOffers.every(o => can.includes(o.key)) && (gOffers.length ? s.grand.state === 'offered' : s.grand.state === 'declined'), 'grand offers either still makeable or withdrawn (declined, comes back) · ' + s.grand.state);
+}
+// --- investor share ends on time even on a day without income ---
+{
+  const s = Career.newGame('T'); s.investor = { share: 0.2, until: s.day - 1 };
+  Career.endDay(s, fakeD(0), null);
+  ok(!s.investor, 'investor gone after the last day although nothing was sold');
+}
+
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

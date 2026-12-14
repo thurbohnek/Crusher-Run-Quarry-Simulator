@@ -535,6 +535,7 @@ const Career = (() => {
       rep.baseIncome = income;
       if (pm > 1 && income > 0) { const b = income * (pm - 1); income += b; rep.lines.push(['Double Pay', b]); } }
     // after a rescue the investor takes a share of the income for a while
+    if (s.investor && day > s.investor.until) s.investor = null;   // also on a day without income, so the Overview stops showing it
     if (s.investor && income > 0) { if (day <= s.investor.until) rep.costs.push([`Investor's share of income (${Math.round(s.investor.share * 100)}%, until day ${s.investor.until})`, -Math.round(income * s.investor.share)]); else s.investor = null; }
     void repairs;
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
@@ -648,6 +649,12 @@ const Career = (() => {
     s.over = false; s.neg = 0; s.rescues = (s.rescues || 0) + 1;
     s.investor = { share: R.share, until: s.day + R.days };
     s.contracts = []; s.frames = []; s.tender = null;
+    // requests for products the sold plant can no longer make go too (the future-equipment ones stay), and a grand
+    // project that was lost with the orders, or can no longer be made, comes back later instead of hanging as 'active'
+    const mk = canMake(s), can = (o) => mk.some(k => fits(k, o.key));
+    const grandOk = s.offers.filter(o => o.grand).every(can);
+    s.offers = s.offers.filter(o => o.grand ? grandOk : (o.need || can(o)));
+    if (s.grand && (s.grand.state === 'active' || (s.grand.state === 'offered' && !grandOk))) s.grand = { state: 'declined', day: s.day };
     return R;
   }
 
