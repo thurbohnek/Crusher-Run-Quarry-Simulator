@@ -645,6 +645,77 @@ const Render = (() => {
     }
     ctx.setTransform(1, 0, 0, 1, sx * 0.5, sy * 0.5); ctx.drawImage(sceneC, 0, 0);
   }
+  // the site pickup parked by the stockpiles, side view at true size, nose to the left: a dark grey double cab with
+  // black arch flares, a roll bar on the bed, roof rails, the amber beacon of a quarry vehicle and the company's name
+  // on the doors. x0: front bumper, gy: the ground, P: mm to world units.
+  function drawPickup(g, x0, gy, P, name) {
+    const X = (mm) => x0 + P(mm), Y = (mm) => gy - P(mm), TAU2 = Math.PI * 2;
+    const wr = 410, wf = 1000, wb = 4300, arch = wr + 95, roofX1 = 3350, cabBack = 3440, bedTop = 1100;
+    const body = () => {
+      g.beginPath(); g.moveTo(X(70), Y(380)); g.lineTo(X(40), Y(620)); g.lineTo(X(60), Y(860));
+      g.quadraticCurveTo(X(140), Y(960), X(420), Y(990)); g.lineTo(X(1500), Y(1040)); g.lineTo(X(1660), Y(1070));
+      g.lineTo(X(2230), Y(1790)); g.quadraticCurveTo(X(2280), Y(1820), X(2400), Y(1820)); g.lineTo(X(roofX1 - 60), Y(1815));
+      g.quadraticCurveTo(X(roofX1 + 20), Y(1810), X(roofX1 + 40), Y(1740)); g.lineTo(X(cabBack), Y(bedTop + 20));
+      g.lineTo(X(cabBack + 40), Y(bedTop)); g.lineTo(X(5250), Y(bedTop)); g.lineTo(X(5290), Y(1060)); g.lineTo(X(5300), Y(470)); g.lineTo(X(5260), Y(380));
+      g.lineTo(X(wb + arch), Y(380)); g.arc(X(wb), Y(wr), P(arch), 0, Math.PI, true);
+      g.lineTo(X(wf + arch), Y(380)); g.arc(X(wf), Y(wr), P(arch), 0, Math.PI, true);
+      g.closePath();
+    };
+    // wheel wells, dark behind the tyres
+    g.fillStyle = '#16181a'; for (const wx of [wf, wb]) { g.beginPath(); g.arc(X(wx), Y(wr), P(arch - 20), Math.PI, 0); g.closePath(); g.fill(); }
+    // the body, shaded top to bottom, with an outline
+    const bg = g.createLinearGradient(0, Y(1820), 0, Y(380)); bg.addColorStop(0, '#5b6168'); bg.addColorStop(0.55, '#3a3f45'); bg.addColorStop(1, '#24282c');
+    g.fillStyle = bg; body(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, P(18)); body(); g.stroke();
+    // tinted glass, a reflection, the B-pillar
+    g.fillStyle = 'rgba(20,28,36,.9)';
+    g.beginPath(); g.moveTo(X(1720), Y(1100)); g.lineTo(X(2250), Y(1745)); g.lineTo(X(roofX1 - 60), Y(1745)); g.lineTo(X(cabBack - 50), Y(1120)); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(X(1800), Y(1120)); g.lineTo(X(2150), Y(1560)); g.lineTo(X(2300), Y(1560)); g.lineTo(X(1960), Y(1120)); g.closePath(); g.fill();
+    g.fillStyle = '#3a3f45'; g.fillRect(X(2800), Y(1760), P(80), P(660));
+    // door seams, handles, the mirror
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = Math.max(1, P(14));
+    for (const sx of [1720, 2790, 3420]) { g.beginPath(); g.moveTo(X(sx), Y(1080)); g.lineTo(X(sx + (sx < 2000 ? -40 : 0)), Y(430)); g.stroke(); }
+    g.beginPath(); g.moveTo(X(1690), Y(430)); g.lineTo(X(3420), Y(430)); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.45)'; for (const hx of [2560, 3200]) g.fillRect(X(hx), Y(960), P(170), P(40));
+    g.fillStyle = '#111'; g.beginPath(); g.moveTo(X(1680), Y(1110)); g.lineTo(X(1820), Y(1130)); g.lineTo(X(1830), Y(1270)); g.lineTo(X(1700), Y(1260)); g.closePath(); g.fill();
+    // shoulder line and the shadow along the sill
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = Math.max(1, P(16)); g.beginPath(); g.moveTo(X(450), Y(985)); g.lineTo(X(5240), Y(1040)); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X(wf + arch), Y(470), P(wb - wf - 2 * arch), P(90));
+    // the company's name across the doors, white letters on an amber rule
+    if (name) {
+      const txt = String(name).toUpperCase().trim(), maxW = P(1500), font = (fs) => `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      let fs = P(230); g.font = font(fs); const w = g.measureText(txt).width; if (w > maxW) { fs *= maxW / w; g.font = font(fs); }
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#f2f1ec';
+      g.fillText(txt, X(2570), Y(570));
+      g.fillStyle = '#ffb000'; g.fillRect(X(1800), Y(540), P(1540), P(40));
+    }
+    // bed: the rail, the tailgate seam, a roll bar; roof rails
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X(cabBack + 40), Y(bedTop), P(5250 - cabBack - 40), P(40));
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = Math.max(1, P(14)); g.beginPath(); g.moveTo(X(5180), Y(bedTop - 20)); g.lineTo(X(5180), Y(480)); g.stroke();
+    g.strokeStyle = '#1b1d20'; g.lineWidth = Math.max(1.5, P(70)); g.beginPath(); g.moveTo(X(cabBack + 150), Y(bedTop)); g.lineTo(X(cabBack + 260), Y(1560)); g.lineTo(X(cabBack + 900), Y(1560)); g.lineTo(X(cabBack + 1100), Y(bedTop)); g.stroke();
+    g.lineWidth = Math.max(1, P(40)); g.beginPath(); g.moveTo(X(2350), Y(1870)); g.lineTo(X(3250), Y(1870)); g.stroke();
+    // headlight, grille, chrome bar, tail light, bumpers
+    g.fillStyle = '#fff6d8'; g.beginPath(); g.moveTo(X(70), Y(830)); g.lineTo(X(380), Y(900)); g.lineTo(X(380), Y(800)); g.lineTo(X(90), Y(760)); g.closePath(); g.fill();
+    g.fillStyle = '#0d0e10'; g.fillRect(X(40), Y(750), P(120), P(250));
+    g.fillStyle = '#c9ccd0'; g.fillRect(X(40), Y(690), P(140), P(40));
+    g.fillStyle = '#c0281e'; g.fillRect(X(5240), Y(1000), P(60), P(260));
+    g.fillStyle = '#2a2c2f'; g.fillRect(X(20), Y(480), P(330), P(130)); g.fillRect(X(5100), Y(500), P(220), P(110));
+    // the amber beacon on the roof (a quarry rule)
+    g.fillStyle = '#ffb000'; g.beginPath(); g.moveTo(X(2450), Y(1830)); g.lineTo(X(2500), Y(1930)); g.lineTo(X(2740), Y(1930)); g.lineTo(X(2790), Y(1830)); g.closePath(); g.fill();
+    // tyres, dark rims with six holes, black arch flares
+    for (const wx of [wf, wb]) {
+      const cx = X(wx), cy = Y(wr);
+      g.fillStyle = '#1a1b1d'; g.beginPath(); g.arc(cx, cy, P(wr), 0, TAU2); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = Math.max(1, P(30)); g.beginPath(); g.arc(cx, cy, P(wr - 50), 0, TAU2); g.stroke();
+      const rg = g.createRadialGradient(cx - P(60), cy - P(60), 0, cx, cy, P(240)); rg.addColorStop(0, '#4a4d51'); rg.addColorStop(1, '#1f2124');
+      g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, P(235), 0, TAU2); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.45)'; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + 0.3; g.beginPath(); g.arc(cx + Math.cos(a) * P(150), cy + Math.sin(a) * P(150), P(45), 0, TAU2); g.fill(); }
+      g.fillStyle = '#2a2c2f'; g.beginPath(); g.arc(cx, cy, P(60), 0, TAU2); g.fill();
+      g.strokeStyle = '#0d0e10'; g.lineWidth = Math.max(1.5, P(90)); g.beginPath(); g.arc(cx, cy, P(arch + 30), Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    }
+    // its shadow on the ground
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(X(2650), Y(10), P(2800), P(60), 0, 0, TAU2); g.fill();
+  }
   // everyday things at true size on the yard, so the size of the machine reads:
   // a 200 litre oil drum, an IBC tank and a pickup truck
   function drawRefs(g, sim) {
@@ -671,19 +742,9 @@ const Render = (() => {
       g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x - P(10), gy - h - P(15), w + P(20), P(30));
       x += w + P(120);
     }
-    // pickup truck parked left of the plant: 5.3 m long, 1.85 m high
-    { const L = P(5300), Hh = P(1850), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L, wr = P(380), cab = P(2300), bedH = P(1050);
-      const body = '#d9d6cf', dark = '#2a2c2f';
-      g.fillStyle = body;
-      g.beginPath();
-      g.moveTo(x0 + P(100), gy - P(420)); g.lineTo(x0 + P(100), gy - P(950)); g.lineTo(x0 + P(700), gy - P(1000));   // nose and bonnet
-      g.lineTo(x0 + P(1500), gy - P(1080)); g.lineTo(x0 + P(2000), gy - Hh); g.lineTo(x0 + P(2000) + cab - P(400), gy - Hh); // windscreen and roof
-      g.lineTo(x0 + P(2000) + cab - P(300), gy - bedH); g.lineTo(x0 + L, gy - bedH); g.lineTo(x0 + L, gy - P(420)); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(60,80,100,.75)';
-      g.beginPath(); g.moveTo(x0 + P(1620), gy - P(1100)); g.lineTo(x0 + P(2060), gy - Hh + P(80)); g.lineTo(x0 + P(2000) + cab - P(480), gy - Hh + P(80)); g.lineTo(x0 + P(2000) + cab - P(440), gy - P(1100)); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0 + P(100), gy - P(620), L - P(100), P(60));
-      g.fillStyle = '#ffd000'; g.fillRect(x0 + P(2000), gy - Hh - P(90), P(500), P(90));   // beacon bar
-      for (const wx of [x0 + P(1100), x0 + L - P(1100)]) { g.fillStyle = dark; g.beginPath(); g.arc(wx, gy - wr, wr, 0, TAU); g.fill(); g.fillStyle = '#8e9296'; g.beginPath(); g.arc(wx, gy - wr, wr * 0.5, 0, TAU); g.fill(); }
+    // the site pickup parked left of the plant: 5.3 m long, 1.93 m high to the beacon
+    { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
+      drawPickup(g, x0, gy, P, sim.save && sim.save.company);
     }
   }
   // k: device pixels per unit (RS on the screen; a cache plane may use less)
