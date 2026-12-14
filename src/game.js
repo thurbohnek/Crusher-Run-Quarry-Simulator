@@ -830,7 +830,7 @@
       if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
       adCard('Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
-    $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
+    $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(); } };   // awayCheck: the app may have waited in the background on the report
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
   function awayCheck() {
@@ -891,6 +891,29 @@
     ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
     $('bSndT').onclick = () => { Sound.test(); setTimeout(() => { const st = Sound.state; const el = $('sndSt'); if (el) el.textContent = st === 'running' ? 'You should hear two short notes. If not, turn up the media volume on your phone.' : 'Sound is blocked by the browser (' + st + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     $('bSnd2').onclick = () => { save.sound = !save.sound; Sound.setOn(save.sound); $('bSnd2').textContent = save.sound ? 'Sound on' : 'Sound off'; };
+  }
+  // Android back button (studio kit 70-app.js calls hooks.back; false = the app is minimised). One level back on every
+  // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the title screen, the
+  // office overview, the bankrupt screen and "Shift interrupted" let the app go to the background.
+  let backT = 0;
+  function androidBack() {
+    const now = performance.now(); if (now - backT < 250) return true; backT = now;   // a double press is one press
+    if (['studioCloud', 'studioFeedback', 'studioStatsAsk', 'studioCompare', 'studioTiny'].some(id => { const e = $(id); return e && e.style.display !== 'none'; })) return true;   // a studio kit dialog is open: leave the game as it is
+    if ($('adCardOk')) { $('adCardOk').click(); return true; }
+    if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
+    const ovOn = !$('ovMain').classList.contains('hidden');
+    if (mode === 'shift') {
+      if (!paused || !ovOn) { if (!paused) pauseMenu(); return true; }
+      const b = $('bBk') || $('bSetBk') || $('bRes'); if (b) b.click();   // handbook / settings -> pause menu -> continue
+      return true;                                                         // the overtime question waits for an answer
+    }
+    if (mode === 'finale') { if (fin && fin.stage < 2) { finSkip(); return true; } if (!$('bBack')) return false; }
+    if (!ovOn) return false;
+    const sub = $('bOdBack') || $('bBk') || $('bSetBk') || $('bBack'); if (sub) { sub.click(); return true; }
+    if (mode === 'office' && $('tabsBar') && tab !== 'overview') { tab = 'overview'; renderOffice(); $('ovMain').scrollTop = 0; return true; }
+    if (mode === 'report' && $('bOff')) { $('bOff').click(); return true; }
+    if (mode === 'title' && $('bResc2')) { title(); return true; }   // the rescue offer opened from the title screen
+    return false;
   }
   const SPEEDS = [[1, 'Normal'], [2, '2× speed']];
   function spdUi() { const two = save && save.speed === 2; $('bSpd').textContent = two ? '2×' : '1×'; $('bSpd').classList.toggle('on', two); }
@@ -1256,8 +1279,8 @@
     Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report' && mode !== 'finale';   // a quiet live update never cuts off a paused shift or its report
-    Studio.hooks.pause = () => { if (mode === 'shift' && !paused) pauseMenu(); };
-    Studio.hooks.back = () => { if (mode === 'shift' && paused && $('bRes') && !$('ovMain').classList.contains('hidden')) { $('bRes').click(); return true; } if (mode === 'shift' && !paused) { pauseMenu(); return true; } return false; };   // Android back: pause, and back again continues
+    Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
+    Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
     const GV = '2026-12-13b';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
