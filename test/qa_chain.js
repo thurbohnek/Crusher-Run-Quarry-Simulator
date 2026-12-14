@@ -1,8 +1,8 @@
 // QA: the chain and hoist (tool "Chain · lift out"). The chain never makes a block disappear by itself:
 // it lifts the block well clear of the mouth and holds it there until the operator sets it aside (steel: scrap)
-// or lowers it back. node test/qa_chain.js
-// Checks: hangs high and steady for a long time · set aside counted once · lower puts it back gently, not counted ·
-// never lowered into a running jaw (start while hanging / while lowering) · shift end and checkpoint accounting ·
+// or drops it (the hook opens and it falls back from where it hangs, also into a running jaw). node test/qa_chain.js
+// Checks: hangs high and steady for a long time · set aside counted once · drop puts it back in the plant, not counted ·
+// drop also while the jaw runs (start refused only while it goes up) · shift end and checkpoint accounting ·
 // one lift at a time · hoist capacity · steel · the block removed by other means · hammer and breaker ignore it.
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Sim, MATS, Machine, Rocks } = L; const G = Machine.G;
@@ -58,24 +58,21 @@ for (const tier of [0, 1, 2, 3]) {
   ok(Math.abs(s.D.rejectT - want) < 1e-9 && fx.filter(t => t === 'setAside').length === 1, 'still counted once after the next steps (one setAside event)');
 }
 
-// 3. lower: slowly back into the plant, released resting, not counted
+// 3. drop: the hook opens where it hangs, the block falls back into the plant, nothing is counted
 for (const tier of [0, 1, 2, 3]) {
-  const { s, b } = setup(tier); const fx = fxLog(s); s.liftStart(b.x, b.y); const y0 = b.y; hang(s); run(s, 2);
-  s.liftBoxX = s.lift.x0; const r = s.liftLower();
-  ok(r.ok && s.lift.ph === 'down', `tier ${tier}: lowering starts`);
-  let maxV = 0, t = 0;
-  run(s, 45, () => { maxV = Math.max(maxV, Math.hypot(b.vx, b.vy) * s.mmpx); t += 1 / 120; return !!s.lift; });
-  ok(!s.lift && fx.includes('lowered'), `tier ${tier}: set down and unhooked after ${t.toFixed(1)} s`);
-  ok(s.rocks.includes(b) && !b.dead, `tier ${tier}: the block is back in the plant`);
-  const und = b.y + s.liftExt(b).lo;
-  ok(und > G.TOP - 40 && Math.abs(b.x - s.liftBoxX) < 120, `tier ${tier}: back down where it came from (underside ${und.toFixed(0)} px, mouth top ${G.TOP}; centre was ${y0.toFixed(0)})`);
-  ok(maxV < 400, `tier ${tier}: lowered gently (max ${maxV.toFixed(0)} mm/s)`);
-  let after = 0; run(s, 1, () => { after = Math.max(after, Math.hypot(b.vx, b.vy) * s.mmpx); });
-  ok(after < 1500, `tier ${tier}: no jump after the release (max ${after.toFixed(0)} mm/s)`);
-  ok(s.D.rejectT === 0 && s.D.scrap === 0, `tier ${tier}: lowering counts nothing`);
+  const { s, b } = setup(tier); const fx = fxLog(s); s.liftStart(b.x, b.y); hang(s); run(s, 2);
+  const yHang = b.y, r = s.liftLower();
+  ok(r.ok && !s.lift && s.fx.some(e => e.t === 'drop'), `tier ${tier}: Drop: the hook opens at once`);
+  let maxV = 0, bad = false;
+  run(s, 6, () => { const v = Math.hypot(b.vx, b.vy) * s.mmpx; if (!Number.isFinite(v) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) bad = true; maxV = Math.max(maxV, v); });
+  ok(!bad, `tier ${tier}: no NaN while it falls and settles`);
+  ok(s.rocks.includes(b) && !b.dead && b.y > yHang + 20, `tier ${tier}: the block fell back into the plant (from ${yHang.toFixed(0)} to ${b.y.toFixed(0)} px)`);
+  ok(maxV < 12000, `tier ${tier}: an ordinary fall, no explosion (max ${maxV.toFixed(0)} mm/s)`);
+  ok(s.D.rejectT === 0 && s.D.scrap === 0, `tier ${tier}: dropping counts nothing`);
+  ok(s.liftLower().ok === false, `tier ${tier}: a second Drop does nothing`);
 }
 
-// 4. the crusher started while a block hangs: it stays on the hook, and it is never lowered into the running jaw
+// 4. the crusher may run: start is refused only while the block is still on its way up over the mouth; Drop works while it runs
 {
   const { s, b } = setup(1); const fx = fxLog(s); s.liftStart(b.x, b.y);
   run(s, 0.5);
@@ -84,19 +81,17 @@ for (const tier of [0, 1, 2, 3]) {
   ok(s.start() === true && s.m.state === 'run', 'with the block hanging clear the crusher may start');
   run(s, 10);
   ok(s.lift && s.lift.ph === 'hang' && s.rocks.includes(b), 'it keeps hanging while the jaw runs');
-  const r = s.liftLower();
-  ok(!r.ok && r.why === 'running' && s.lift.ph === 'hang', 'Lower is refused while the jaw runs');
-  s.stop(); s.m.w = 0;
-  ok(s.liftLower().ok, 'after a stop it can be lowered');
-  run(s, 1);
-  ok(s.lift && s.lift.ph === 'down' && s.start() === false && s.m.state === 'stop', 'Start is refused while it is being lowered');
-  // someone gets the jaw running anyway (e.g. a trip reset): the hoist takes the block back up
-  s.m.state = 'run'; run(s, 0.1);
-  ok(s.lift && s.lift.ph === 'up' && fx.includes('liftHold'), 'the jaw runs while lowering: the hoist lifts it again');
-  hang(s);
-  ok(s.lift && s.lift.ph === 'hang', 'and it hangs clear again');
+  const rej0 = s.D.rejectT, r = s.liftLower();
+  ok(r.ok && !s.lift && s.fx.some(e => e.t === 'drop'), 'Drop works while the jaw runs');
+  let bad = false;
+  run(s, 20, () => { for (const o of s.rocks) if (!Number.isFinite(o.x) || !Number.isFinite(o.y)) bad = true; });
+  ok(!bad && s.m.state !== 'broken', 'the running jaw takes the dropped block without NaN or a broken toggle (state ' + s.m.state + ')');
+  ok(s.D.rejectT === rej0, 'a dropped block is not counted as set aside');
+}
+{
+  const { s, b } = setup(1); s.liftStart(b.x, b.y); hang(s);
   s.m.state = 'clearing';
-  ok(s.liftLower().why === 'clearing', 'Lower waits while the chamber is being cleared');
+  ok(s.liftLower().ok && !s.lift, 'Drop works while the chamber is being cleared too');
 }
 
 // 5. shift end with a block on the hook: settled once, never lost or counted twice

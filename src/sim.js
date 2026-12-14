@@ -823,7 +823,7 @@ class Sim {
     return { ax, ay };
   }
   // The chain and hoist: the block is slung and lifted well clear of the mouth, where it hangs on the hoist
-  // until the operator decides: set it aside (steel goes in the scrap skip) or lower it back where it came from.
+  // until the operator decides: set it aside (steel goes in the scrap skip) or let it drop from where it hangs.
   // The hoist never lets go of a block by itself in mid-air.
   onHook(b) { return !!this.lift && this.lift.b === b; }
   hoistKg() { return [3000, 5000, 9000][this.up.loader || 0]; }
@@ -879,16 +879,15 @@ class Sim {
     else { this.D.rejectT += b.rock.mass * this.TLm / 1000; this.emit('setAside', { x: L.ax, y: L.ay }); }
     return true;
   }
-  // lower it slowly back where it came from; never into a running jaw
+  // let the block drop from where it hangs: the hook opens and it falls back into the plant (the jaw may run)
   liftLower() {
     const L = this.lift; if (!L || L.ph !== 'hang') return { ok: false, why: 'none' };
-    if (this.liftOverMouth() && !this.jawStill()) return { ok: false, why: this.m.state === 'clearing' ? 'clearing' : 'running' };
-    L.ph = 'down'; L.ty = L.b.y; L.slackT = 0; L.downT = 0;
-    this.emit('lower');
+    const b = L.b; this.lift = null; b.wake();
+    this.emit('drop', { x: b.x, y: b.y });
     return { ok: true };
   }
   jawStill() { const st = this.m.state; return st === 'stop' || st === 'trip' || st === 'broken'; }
-  // a crusher start is refused while a block is on its way up or down over the mouth
+  // a crusher start is refused while a block is on its way up over the mouth
   liftBusy() { const L = this.lift; return !!L && L.ph !== 'hang' && this.liftOverMouth(); }
   // the shift ends with a block on the hoist: a block hanging clear is set aside, one still in the mouth is let go
   liftResolve() {
@@ -911,23 +910,9 @@ class Sim {
       else if (L.stuckT > 5) { this.lift = null; this.emit('liftStuck', { x: b.x, y: b.y }); return; }   // wedged fast: the chain is taken off again
     } else if (L.ph === 'hang') {
       L.hangT += dt; L.ty = hangY; b.w *= 0.9;
-    } else if (L.ph === 'down') {
-      L.downT += dt;
-      const st = this.m.state, over = this.liftOverMouth();
-      if (over && (st === 'run' || st === 'relief')) { L.ph = 'up'; L.best = b.y; L.stuckT = 0; this.emit('liftHold'); }   // someone started the jaw: back up
-      else if (over && !this.jawStill()) { L.ty = Math.min(L.ty, b.y); L.downT = 0; }   // the jaw is being opened (clearing): hold it there
-      else {
-        vmax = 150 / mm;
-        L.ty = Math.min(L.ty + vmax * dt, b.y + 60 / mm);   // the chain is paid out no faster than the block follows
-      }
     }
     if (L.ph !== 'up') L.boost = 0;
     this.springTo(b, 0, 0, L.hx, L.ty, cap, 3, vmax, L.boost || 0);
-    if (L.ph === 'down') {
-      // set down: once the block stops following the chain down (it rests on something) it is unhooked
-      L.slackT = L.downT > 0.4 && b.vy < vmax * 0.3 ? L.slackT + dt : 0;
-      if (L.slackT > 0.8 || L.downT > 40) { this.lift = null; this.emit('lowered', { x: b.x, y: b.y }); return; }
-    }
     this.liftHook();
   }
   inChamber(x, y) {

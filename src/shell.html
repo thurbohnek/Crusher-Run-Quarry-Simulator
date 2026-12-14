@@ -102,7 +102,7 @@ button{font-family:inherit;color:inherit}
 .toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:calc(var(--u)*25);font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
 .toast.show{opacity:1}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
-/* a block hanging on the hoist: set it aside or lower it back (floats above the tool bar; the toasts move up over it) */
+/* a block hanging on the hoist: set it aside or drop it (floats above the tool bar; the toasts move up over it) */
 .hoistc{position:absolute;z-index:4;left:50%;bottom:calc(var(--u)*150 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;
   padding:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*12);display:flex;flex-direction:column;gap:calc(var(--u)*8);pointer-events:auto}
 .hoistc .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -236,7 +236,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>
   <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/23</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span></div>
   <div class="toast" id="toast"></div>
-  <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Lower back</button><button class="btn pri" id="bAside">Set aside</button></div></div>
+  <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Drop it</button><button class="btn pri" id="bAside">Set aside</button></div></div>
 
   <div class="tools hidden" id="tools">
     <button class="tb on" id="tHammer"><svg viewBox="0 0 40 40"><rect x="5" y="4" width="22" height="11" rx="1.5" transform="rotate(-32 16 9)" fill="currentColor"/><path d="M18 13 L33 36" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg><span id="tHamName">Sledge</span><small id="tHamSub">hold &amp; release</small></button>

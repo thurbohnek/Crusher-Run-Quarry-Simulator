@@ -601,7 +601,7 @@
         <dt>Jaw plates</dt><dd>Manganese steel that work-hardens in use. Wears most at the bottom. Turned once, then replaced.</dd>
         <dt>Oversize blocks</dt><dd>Bigger than about 85% of the feed opening. They bridge over the opening. Break them with a sledgehammer on top of the block, or with a boom-mounted hydraulic breaker.</dd>
         <dt>Time-lapse</dt><dd>An 8-hour shift runs in about 2½ minutes, so you see a sample of the rock: every stone on screen stands for about 190 real stones. The tonnes are real: a PE-400×600 makes 130–500 t a day, a PE-600×900 400–1,400 t. The figure under Tip load shows what one tip counts as.</dd>
-        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or lower it back. It is never lowered into a running jaw.</dd>
+        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or drop it: it falls back from where it hangs.</dd>
         <dt>Point load</dt><dd>The force needed to break a rock, F ≈ Is50 · D². Granite and gabbro are tough; marble and mica schist give way more easily.</dd>
         <dt>Energy</dt><dd>Bond's law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.</dd>
         <dt>Products</dt><dd>Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120. With a cone crusher: 0/4, 4/8, 8/16, 16/32.</dd>
@@ -617,7 +617,7 @@
         <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
         <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
         <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
-        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · L lower · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
+        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
       </dl></div>`;
   }
   function tabBook(el) { el.innerHTML = bookHTML(); }
@@ -1119,7 +1119,7 @@
     if (e.key === 'p' || e.key === 'Escape') { if (paused) { if ($('bRes')) $('bRes').click(); } else if (!modal) pauseMenu(); return; }
     if (modal) return;   // (Space then presses the focused menu button, as usual)
     if (e.key === '1') setTool('hammer'); else if (e.key === '2') setTool('pry'); else if (e.key === '3') setTool('lift');
-    else if ((e.key === 'l' || e.key === 'L') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
+    else if ((e.key === 'd' || e.key === 'D') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
     else if (e.key === ' ') { e.preventDefault(); $('tFeed').click(); } else if (e.key === 'a' || e.key === 'A') { autoFeed = !autoFeed; updateTools(); }
     else if (e.key === 's' || e.key === 'S') $('tMotor').click();
   });
@@ -1141,7 +1141,7 @@
   }
   // ---------- the hoist: a block hanging on the chain ----------
   // The chain lifts the block clear of the mouth and holds it. The card over the tool bar offers the choice:
-  // set it aside (steel goes in the scrap skip) or lower it back where it came from (never into a running jaw).
+  // set it aside (steel goes in the scrap skip) or drop it: the hook opens and it falls back from where it hangs.
   function hoistUi() {
     const L = sim && mode === 'shift' ? sim.lift : null, on = !!(L && L.ph === 'hang');
     $('hoist').classList.toggle('hidden', !on); $('wrap').classList.toggle('hoisting', on);
@@ -1154,10 +1154,7 @@
   $('bLower').onclick = () => {
     if (mode !== 'shift' || paused || !sim.lift) return;
     Sound.ui('click');
-    const r = sim.liftLower();
-    if (!r.ok && r.why === 'running') { toast('Never lower a block into a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
-    else if (!r.ok && r.why === 'clearing') toast('Wait until the chamber is cleared, then lower the block.', 2800);
-    hoistUi();
+    sim.liftLower(); hoistUi();
   };
   $('bAside').onclick = () => {
     if (mode !== 'shift' || paused || !sim.lift) return;
@@ -1165,9 +1162,8 @@
     sim.liftRemove(); hoistUi();
   };
   function liftFx(e) {
-    if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or lower it back once the crusher is stopped.', 5200); hoistUi(); }
+    if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or drop it: it falls back from where it hangs.', 5200); hoistUi(); }
     else if (e.t === 'liftStuck') toast('The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.', 4200);
-    else if (e.t === 'liftHold') toast('The crusher is running: the hoist lifts the block clear again.', 3200, 'bad');
     else if (e.t === 'setAside') toast('Block set aside.', 1600);
     else if (e.t === 'scrap' && e.hoist) toast('Steel in the scrap skip.', 1600, 'good');
   }
@@ -1293,10 +1289,10 @@
         if (r.why === 'running') { toast('Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
         else if (r.why === 'deep') { toast('Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (sim.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (sim.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); sim.emit('deny'); }
         else if (r.why === 'covered') { toast('Another stone lies on top of it. Lift the top one first.', 2600); sim.emit('deny'); }
-        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or lower it back first.', 2800); sim.emit('deny'); }
+        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or drop it first.', 2800); sim.emit('deny'); }
         else if (r.why === 'heavy') { toast(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); sim.emit('deny'); }
       }
-      else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or lower it back. Take the top ones first so the rest don\'t lock up.', 6000);
+      else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or drop it. Take the top ones first so the rest don\'t lock up.', 6000);
       return;
     }
     pid = e.pointerId; capture(e);

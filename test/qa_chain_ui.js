@@ -1,8 +1,8 @@
 // QA: the chain and hoist in the browser on a phone (360×800 touch, and a small 320×568 one).
 // node build.js && node test/qa_chain_ui.js
 // Tap Chain, tap a block in the mouth of the stopped crusher: it is lifted clear and hangs (in view, under the
-// panel); the card with Lower back / Set aside appears (≥ 40 px targets, inside the board, clear of the tool bar).
-// Start while it hangs: Lower is refused with a warning. Stop, Lower back: the block is set down in the plant,
+// panel); the card with Drop it / Set aside appears (≥ 40 px targets, inside the board, clear of the tool bar).
+// Start while it hangs: the jaw runs, and Drop it lets the block fall from where it hangs into the running plant,
 // nothing counted. Lift it again, Set aside: gone, counted once. A third lift, then End shift now: the hanging block
 // is set aside once. No console errors. (A block jammed between the plates that the hoist cannot free is taken
 // off the chain with a message: covered in qa_chain.js.)
@@ -47,7 +47,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await place(500); await tapBlock();
     ok(await sim(() => !!window.__rcSim().lift), tag + ' the chain is hooked on');
     ok(!(await p.isVisible('#hoist')), tag + ' no choice yet while the block is coming up');
-    ok(await waitHang(), tag + ' the block hangs: the Lower back / Set aside card appears');
+    ok(await waitHang(), tag + ' the block hangs: the Drop it / Set aside card appears');
     // in sight: the block and the hook below the panel at the top; the card inside the board and clear of the tool bar
     const geo = await sim(() => { const S = window.__rcSim(), L = S.lift, b = L.b, c = Render.camFor(S), r = document.getElementById('cv').getBoundingClientRect(), k = r.height / 1280;
       const sy = (wy) => r.top + (c.oy + wy * c.Z) * k, e = S.liftExt(b), R = (id) => { const q = document.getElementById(id).getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom, h: q.height, w: q.width, sw: document.getElementById(id).scrollWidth, cw: document.getElementById(id).clientWidth }; };
@@ -60,23 +60,22 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await p.waitForTimeout(4000);
     let st = await state();
     ok(st.lift === 'hang' && st.inPlant && st.rejectT === 0, tag + ' still hanging after a few seconds, nothing counted');
-    // the crusher started while it hangs: Lower is refused
+    // the crusher started while it hangs, then Drop it: the hook opens and the block falls into the running plant
     await p.tap('#tMotor'); await p.waitForTimeout(300);
     ok((await state()).run === 'run', tag + ' Start with the block hanging clear: the jaw runs');
-    await p.tap('#bLower');
-    for (let i = 0; i < 40 && !toasts.some(t => /Never lower/.test(t)); i++) await p.waitForTimeout(250);   // toasts queue behind the first-time hint
-    st = await state();
-    ok(st.lift === 'hang' && toasts.some(t => /Never lower a block into a running jaw/.test(t)), tag + ' Lower back is refused while the jaw runs (warning shown)');
-    await p.tap('#tMotor'); await p.waitForTimeout(200); await sim(() => { window.__rcSim().m.w = 0; });
-    // Lower back
+    ok((await p.textContent('#bLower')).trim() === 'Drop it', tag + ' the button reads "Drop it"');
+    const yHang = (await state()).y;
     await p.tap('#bLower'); await p.waitForTimeout(200);
-    ok(!(await p.isVisible('#hoist')) && (await state()).lift === 'down', tag + ' Lower back: the card goes, the block is lowered');
-    let maxV = 0; for (let i = 0; i < 160; i++) { st = await state(); if (!st.lift) break; maxV = Math.max(maxV, st.v); await p.waitForTimeout(125); }
-    ok(!st.lift && st.inPlant && st.rejectT === 0, tag + ` set down and unhooked, back in the plant, nothing counted (y ${st.y.toFixed(0)})`);
-    ok(maxV < 400, tag + ` lowered gently (max ${maxV.toFixed(0)} mm/s)`);
-    // lift it again, Set aside
+    st = await state();
+    ok(!(await p.isVisible('#hoist')) && !st.lift, tag + ' Drop it while the jaw runs: the card goes and the hook opens');
+    await p.waitForTimeout(1500); st = await state();
+    ok(st.rejectT === 0 && (!st.inPlant || st.y > yHang + 20), tag + ` the block fell back into the plant, nothing counted (from ${yHang.toFixed(0)} to ${st.y.toFixed(0)})`);
+    await p.tap('#tMotor'); await p.waitForTimeout(200); await sim(() => { window.__rcSim().m.w = 0; });
+    ok((await state()).run === 'stop', tag + ' stopped again');
+    await place(500);
+    // a new block in the mouth, Set aside
     await p.waitForTimeout(500); await tapBlock();
-    ok(await waitHang(), tag + ' lifted again: hangs');
+    ok(await waitHang(), tag + ' the next block hangs');
     const kg = await sim(() => window.__b.rock.mass * window.__rcSim().TLm / 1000);
     await p.tap('#bAside'); await p.waitForTimeout(300);
     st = await state();
