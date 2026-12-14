@@ -823,7 +823,7 @@
       const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top;
       adCard('Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
-    $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
+    $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(); } };   // awayCheck: the app may have waited in the background on the report
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
   function awayCheck() {
