@@ -190,7 +190,7 @@
       </div>
       <div class="copy">© 2026 Studio.grane · All rights reserved</div></div>`;
     if ($('bResc')) $('bResc').onclick = () => { Sound.init(); Sound.setOn(save.sound); gameOver(); };
-    if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); const cp = Career.loadShift(save); if (cp) shiftLeft(cp); else { office(); awayCheck(); } };
+    if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); const cp = Career.loadShift(save); if (cp) shiftLeft(cp); else { const seen = save.lastSeen; office(); awayCheck(seen); } };   // office() may store (a milestone) and move lastSeen: the time away counts from before
     $('bNew').onclick = () => { Sound.init(); newCompany(); };
     $('bBook').onclick = () => { Sound.init(); handbook(() => title()); };
     $('bSet').onclick = () => { Sound.init(); settings(() => title()); };
@@ -826,10 +826,11 @@
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
-  function awayCheck() {
-    if (!save || save.over || mode !== 'office' || !save.lastSeen || $('adCard')) return;
-    const hours = (Date.now() - save.lastSeen) / 3.6e6, a = Career.awayProduction(save, hours);
-    save.lastSeen = Date.now();   // claimed once, whatever happens next
+  function awayCheck(since) {
+    since = since || save && save.lastSeen;
+    if (!save || save.over || mode !== 'office' || !since || $('adCard')) return;
+    const hours = (Date.now() - since) / 3.6e6, a = Career.awayProduction(save, hours);
+    // claimed once, whatever happens next: store() moves lastSeen on to now (never back, if the clock was turned back)
     if (!a) { Career.store(save); return; }
     Career.addStock(save, a.prod); Career.store(save); studioEv('away', { h: Math.round(a.hours), t: a.t });
     const prodTxt = Object.entries(a.prod).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([k, t]) => tt(t) + ' t ' + PRODUCTS[k].name).join(' and ');

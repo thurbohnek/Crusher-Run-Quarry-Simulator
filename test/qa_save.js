@@ -1,0 +1,89 @@
+// Save/load QA without a browser: old save formats, corrupt data, the away-production clock and the shift checkpoint.
+// node test/qa_save.js   (prints ok/FAIL, exits 1 on failure)
+const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
+const { Career } = L;
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+// a localStorage for the module's context (its global object)
+const G = Career.load.constructor('return this')();
+let mem = {}, broken = null;
+G.localStorage = {
+  getItem: (k) => { if (broken === 'all') throw new Error('SecurityError'); return k in mem ? mem[k] : null; },
+  setItem: (k, v) => { if (broken) throw new Error('QuotaExceededError'); mem[k] = String(v); },
+  removeItem: (k) => { if (broken === 'all') throw new Error('SecurityError'); delete mem[k]; }
+};
+const bad = (s) => { const out = []; const walk = (o, pre) => { for (const k in o) { const v = o[k]; if (typeof v === 'number' && !isFinite(v)) out.push(pre + k); else if (v && typeof v === 'object') walk(v, pre + k + '.'); } }; walk(s, ''); return out; };
+const D = () => ({ tonnes: 120, kg: 0, hist: Float64Array.from([6, 6, 12, 12, 24, 24, 24, 12, 0, 0, 0, 0]), byMat: { marmor: 70, skifer: 50 }, kWh: 400, crushes: 900, blows: 20, spalls: 2, splits: 1, trips: 0, toggles: 0, reliefs: 0, clears: 0, rejectT: 0, bySrc: {}, steelOut: 0, scrap: 0, maxAmps: 0, fedT: 126, dumps: 14, jamT: 3, oversizeIn: 0, leftT: 4 });
+
+// ---------- old saves ----------
+const first = { v: 5, company: 'Old Timer Ltd', day: 14, money: 251234, loan: 50000, rep: 47, seed: 31337, tier: 0, css: 70, plates0: 0.34, wearM: null, wearF: null,
+  up: { breaker: 1, vfd: true, loader: 0, lines: 0 }, spareToggle: 1, bearing: 0.9, vbelt: 0.7, lastGrease: 13,
+  stock: { k090: 40.5 }, contracts: [{ id: 131234, cust: 'County Highways', job: 'road widening', key: 'k090', t: 300, price: 160, days: 4, due: 16, need: false, made: 120 }],
+  offers: [{ id: 141, cust: 'Valley Council', job: 'footpath', key: 'k063', t: 200, price: 150, days: 3, need: false, made: 0 }], offersDay: 14,
+  stats: { totalT: 1800, totalKr: 300000, bestDay: 170, days: 13, crushes: 9000, blows: 200, ordersDone: 2 }, goals: { done: { tip1: 1, shift1: 1 }, flags: {} },
+  hist: [{ day: 13, t: 160, net: 12000, money: 251234 }], prodAvg: 150, tut: { coachOffice: 1 } };
+for (const v of [1, 2, 3, 4, 5]) {
+  mem = { rc_save_v5: JSON.stringify(Object.assign({}, first, { v })) };
+  const s = Career.load();
+  ok(s && s.money === 251234 && s.day === 14 && s.loan === 50000 && s.contracts.length === 1 && s.stock.k090 === 40.5, `v${v} save loads with money, day, loan, orders and stock`);
+  ok(s.up.lines === 0 && s.up.sikt === false && s.stats.upgrades === 0 && s.stats.ordersDone === 2 && s.goals.flags && s.tut.coachOffice === 1, `v${v}: missing upgrade/stat fields filled in, existing kept`);
+  Career.genOffers(s); const rep = Career.endDay(s, D(), null);
+  ok(s.day === 15 && !bad(s).length && !bad(rep).length && typeof rep.netDay === 'number', `v${v}: a day can be settled on it, no NaN ${bad(s).concat(bad(rep)).join(',')}`);
+  Career.store(s); const back = Career.load();
+  ok(back.day === 15 && Math.round(back.money) === Math.round(s.money), `v${v}: stored and loaded again`);
+}
+// a save with only a version and a company (fields from the first release missing too)
+mem = { rc_save_v5: JSON.stringify({ v: 1, company: 'Bare Ltd' }) };
+{ const s = Career.load(); const rep = Career.endDay(s, D(), null); ok(s && s.money > 0 && !bad(s).length && rep.day === 1, 'bare v1 save: defaults fill in, a day settles without NaN'); }
+// newer or unknown versions and junk are not loaded (the game offers New company), and do not throw
+for (const [name, raw] of [['v6', JSON.stringify(Object.assign({}, first, { v: 6 }))], ['no v', JSON.stringify({ company: 'x' })], ['truncated', '{"v":5,"money":1'], ['junk', 'abc'], ['array', '[1,2]'], ['string', '"x"']]) {
+  mem = { rc_save_v5: raw }; let s, err = null; try { s = Career.load(); } catch (e) { err = e; }
+  ok(!err && s === null, `${name}: not loaded, no exception`);
+}
+// storage that throws (private mode, quota): load gives null, store/wipe/checkpoint don't throw
+broken = 'all'; { let err = null; try { ok(Career.load() === null, 'storage unavailable: load returns null'); Career.store(Career.newGame('x')); Career.wipe(); Career.storeShift(Career.newGame('x'), { t: 0.2, D: D() }); Career.loadShift(Career.newGame('x')); Career.clearShift(); } catch (e) { err = e; } ok(!err, 'storage unavailable: store, wipe and the checkpoint never throw ' + (err || '')); }
+broken = 'quota'; { let err = null; mem = {}; try { Career.store(Career.newGame('x')); } catch (e) { err = e; } ok(!err && !mem.rc_save_v5, 'quota exceeded: store fails quietly'); }
+broken = null;
+
+// ---------- the away-production clock (lastSeen) ----------
+{
+  const H = 3.6e6, now = Date.UTC(2027, 5, 1, 12);
+  ok(Career.seenNow(undefined, now) === now && Career.seenNow(now - 5 * H, now) === now, 'seenNow: moves forward to now');
+  ok(Career.seenNow(now + 14 * H, now) === now + 14 * H, 'seenNow: a stamp ahead of the clock (clock turned back) is kept, so the paid hours are not paid again');
+  ok(Career.seenNow(now + 30 * 24 * H, now) === now, 'seenNow: a stamp weeks ahead (clock was simply wrong) is reset');
+  // the whole exploit: clock forward 14 h, claim, back, forward again -> no second claim
+  const s = Career.newGame('Clock Ltd'); s.hist = [{ day: 1, t: 100, net: 1, money: 1 }]; s.lastHist = [0.1, 0.1, 0.1, 0.1, 0.2, 0.2, 0.2, 0, 0, 0, 0, 0]; s.prodAvg = 150;
+  const realNow = Date.now; let t = now;
+  G.Date.now = () => t;
+  try {
+    s.lastSeen = now; t = now + 14 * H;
+    const a1 = Career.awayProduction(s, (t - s.lastSeen) / H); Career.store(s);
+    t = now + 0.1 * H; Career.store(s);                                  // clock back to the real time
+    t = now + 14 * H; const a2 = Career.awayProduction(s, (t - s.lastSeen) / H);
+    ok(a1 && a1.t > 0 && !a2, `clock forward, back and forward again: paid once (${a1 && a1.t} t), not twice`);
+    // clock turned back 5 h, then right again: the 5 h that never passed are not paid
+    s.lastSeen = now; t = now - 5 * H; Career.store(s); t = now + 0.05 * H;
+    ok(!Career.awayProduction(s, (t - s.lastSeen) / H), 'clock turned back and right again: no away pay for time that never passed');
+    // a bankrupt company's stamp is not touched
+    s.over = true; s.lastSeen = 5; Career.store(s); ok(s.lastSeen === 5, 'bankrupt: lastSeen untouched'); s.over = false;
+  } finally { G.Date.now = realNow; }
+}
+
+// ---------- the shift checkpoint ----------
+{
+  mem = {}; const s = Career.newGame('Cp Ltd'); s.day = 7; s.seed = 99;
+  Career.storeShift(s, { t: 0.4, carry0: 12, D: Object.assign(D(), { hist: Array.from(D().hist) }) });   // game.js checkpoint() stores hist as an array
+  const cp = Career.loadShift(s);
+  ok(cp && cp.D.tonnes === 120 && cp.D.hist.length === 12 && cp.D.hist[4] === 24 && cp.carry0 === 12, 'checkpoint round trip (hist back as an array of 12, carry kept)');
+  const s2 = JSON.parse(JSON.stringify(s)); const rep = Career.endDay(s2, cp.D, null);
+  ok(!bad(s2).length && s2.day === 8, 'a day settles from a checkpoint without NaN');
+  ok(Career.loadShift(Object.assign({}, s, { day: 8 })) === null && mem.rc_shift === undefined, 'a checkpoint of another day is dropped');
+  Career.storeShift(s, { t: 0.4, D: D() }); ok(Career.loadShift(Object.assign({}, s, { seed: 1 })) === null, 'a checkpoint of another company is dropped');
+  Career.storeShift(s, { t: 0.4, D: D() }); ok(Career.loadShift(Object.assign({}, s, { over: true })) === null, 'no checkpoint for a bankrupt company');
+  mem.rc_shift = '{"v":1,"day":7'; ok(Career.loadShift(s) === null, 'a corrupt checkpoint is ignored');
+  mem.rc_shift = JSON.stringify({ v: 1, day: 7, seed: 99, t: 0.3, D: { tonnes: 'x' } }); ok(Career.loadShift(s) === null, 'a checkpoint without a tally is ignored');
+  Career.storeShift(s, { t: 0.4, D: D() }); Career.wipe(); ok(!mem.rc_shift && !mem.rc_save_v5, 'wipe removes the save and the checkpoint');
+}
+
+console.log(fails ? `${fails} FAILED` : 'all ok');
+process.exit(fails ? 1 : 0);
