@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-14 – `qa-android` flettet og lagt ut (felles chat) – `gv` 2026-12-14c
+- `qa-android` (83 commits: QA runde 1–2, Drop it, målstripe, pickup, ytelse) er flettet inn i `main`. Ombygd `index.html` ble byte-lik den på grenen.
+- `test/qa_text.js`: blokken fra Drop it kunne fortsatt falle når neste blokk ble hentet på en treg maskin (liftStart → «covered»), så testen rydder nå også over munningen. Spillkoden er ikke endret.
+- Tester grønne: alle `qa_*` (ads, career, career_ui, chain, chain_ui, input, layout, lifecycle, perf, save, save_ui, sim, sim_ui, text), features_test, features_ui, err, e2e2, e2e_tut, grand_test og balance_test.
+
 ## 2026-12-14 (3) – Ørjans valg: Drop it, målstripe, bil (gren `qa-android`, ikke på live) – `gv` 2026-12-14c
 - Kjettingen: **Drop it** erstatter Lower back – kroken åpner seg og blokken faller fra der den henger, også mens kjeven går – `b0d1a55`.
 - Målkortet er byttet med en **målstripe** rett under HUD-en (gul GOAL-merkelapp + målet på én linje, tipset i 6 s ved nytt mål og ved trykk); «Show all» ligger i høyre ende av stripa, så ingenting dekker kjevemunningen – `38872a3`, siste commit på grenen.
