@@ -610,6 +610,11 @@
       <h3>About</h3>
       <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
+  // the shop needs the kit's ads/store to be ready (they start after the server switches load): when they get ready
+  // while Settings is open, it is redrawn so the shop appears at once
+  let setRedraw = null, setShop = '', ownN = 0;
+  const shopRefresh = () => { if (!setRedraw || !$('sSnd') || shopHTML() === setShop) return; const ov = $('ovMain'), top = ov.scrollTop; setRedraw(); ov.scrollTop = top; };
+  if (window.Studio && Studio.on) { Studio.on('adsReady', shopRefresh); Studio.on('iapReady', shopRefresh); }
   function wireSettings(redraw) {
     $('sSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
@@ -618,8 +623,23 @@
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
-    if ($('sBuy')) $('sBuy').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.buy(PAY_PID); } catch (e) {} redraw(); };
-    if ($('sRest')) $('sRest').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.restore(); } catch (e) {} redraw(); };
+    setRedraw = redraw; setShop = shopHTML();
+    // the buy button says the store is opening while the purchase sheet loads; settings are redrawn afterwards only if
+    // they are still on screen (the player may have gone on)
+    const still = (b) => b.isConnected && setRedraw === redraw;
+    if ($('sBuy')) $('sBuy').onclick = async () => {
+      const k = kitIap(), b = $('sBuy'); if (!k || b.disabled) return;
+      const txt = b.textContent; b.disabled = true; b.textContent = 'Opening store…';
+      try { await k.iap.buy(PAY_PID); } catch (e) {}
+      if (still(b)) redraw(); else { b.disabled = false; b.textContent = txt; }
+    };
+    if ($('sRest')) $('sRest').onclick = async () => {
+      const k = kitIap(), b = $('sRest'); if (!k || b.disabled) return;
+      b.disabled = true; const n0 = kitMsgN, o0 = ownN;
+      try { await k.iap.restore(); } catch (e) {}
+      if (ownN === o0 && !kitSaid(n0)) toast('No purchases to restore.', 2600);   // the kit says "Purchases restored" or "Could not reach the store" itself
+      if (still(b)) redraw(); else b.disabled = false;
+    };
     if ($('sPriv')) $('sPriv').onclick = () => { const k = window.Studio; if (adChoices()) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
     if ($('sTut')) $('sTut').onclick = () => { save.tut = { again: 1 }; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
@@ -799,10 +819,19 @@
   let adOn = false;
   const adUp = () => adOn || !!(window.Studio && Studio.ads && Studio.ads.busy);
   // a rewarded video, but first wait for a full-screen ad that goodMoment may still be loading or showing (max ~50 s)
+  // Resolves true (watched to the end), false (not watched; kitSaid() tells whether the kit has already said why) or
+  // 'late': the kit's rewarded() has no time limit, so after VID_MAX without an answer the game gives up. That attempt
+  // never pays, even if its answer comes later (the caller has moved on by then).
+  const VID_MAX = () => (DEV() && window.__rcVidMax) || 60000;
   async function watchVideo(k) {
     for (let i = 0; i < 200 && Studio.ads && Studio.ads.busy; i++) await new Promise(r => setTimeout(r, 250));
-    return !!(await k.ads.rewarded());
+    let tm = 0; const late = new Promise(r => { tm = setTimeout(() => r('late'), VID_MAX()); });
+    try { return await Promise.race([Promise.resolve(k.ads.rewarded()).then(x => !!x), late]); } finally { clearTimeout(tm); }
   }
+  // what the kit itself has told the player (its own toast: "No video is ready right now", "Purchases restored" …), so
+  // the game does not say it a second time. The kit's toast is still the one shown.
+  let kitMsgN = 0;
+  const kitSaid = (n0) => kitMsgN !== n0;
   function adCard(title, big, text, good) {
     const old = $('adCard'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'adCard';
@@ -825,8 +854,9 @@
       <div class="ledger">${prod.length ? prod.map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('') : row('Nothing came out of the crusher', '')}${rep.linesT ? row('From extra lines', tt(rep.linesT) + ' t') : ''}</div>
       ${rep.deliveries.length ? `<h3>Delivered on orders</h3><div class="ledger">${rep.deliveries.map(d => row(`${esc(d.c.cust)}: ${tt(d.take)} t`, kr(d.kr), 'pos')).join('')}</div>` : ''}
       ${rep.sales.length ? `<h3>Sold at spot price</h3><div class="ledger">${rep.sales.map(s => row(`${PRODUCTS[s.k].name}: ${tt(s.t)} t @ ${pt(s.price)}`, kr(s.t * s.price), 'pos')).join('')}</div>` : ''}
+      ${rep.lines.length ? `<h3>Other income</h3><div class="ledger">${rep.lines.map(l => row(esc(l[0]), kr(l[1]), 'pos')).join('')}</div>` : ''}
       <h3>Costs</h3>
-      <div class="ledger">${rep.lines.map(l => row(l[0], kr(l[1]), 'pos')).join('')}${rep.costs.map(c => row(c[0], kr(c[1]), 'neg')).join('')}
+      <div class="ledger">${rep.costs.map(c => row(c[0], kr(c[1]), 'neg')).join('')}
         <span class="tot">Result</span><span class="tot ${rep.netDay < 0 ? 'neg' : 'pos'}">${kr(rep.netDay)}</span><span>In the account</span><span>${kr(rep.money)}</span></div>
       ${rep.fi ? `<p class="muted">Chippings shape: flakiness index FI ${rep.fi} (lower is more cubical).</p>` : ''}
       ${rep.tip ? `<div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
@@ -837,8 +867,12 @@
       const k = kitAds(); if (!k || rep.vid || adOn) return;
       const add = rep.baseIncome ?? rep.income;   // the amount the button offered
       $('bVid').disabled = true; adOn = true;
-      let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
-      if (!ok || rep.vid) { if ($('bVid')) $('bVid').disabled = false; if (!rep.vid) adCard('No bonus this time', '', 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false); return; }
+      const n0 = kitMsgN; let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
+      if (ok !== true || rep.vid) {
+        if ($('bVid')) $('bVid').disabled = false;
+        if (!rep.vid && mode === 'report' && lastReport === rep && (ok === 'late' || !kitSaid(n0))) adCard('No bonus this time', '', ok === 'late' ? 'The video did not load, so nothing was added. Today\'s pay is already in the account, and you can try the video again.' : 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false);   // when the kit has already said "No video is ready", that is the one message
+        return;
+      }
       rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push(['Video bonus: pay doubled', add]);
       Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'shift-pay' });
       if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
@@ -863,7 +897,7 @@
         const k = kitAds(); if (!k || adOn || a.vid) return;
         b.disabled = true; adOn = true; let ok = false;
         try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
-        if (!ok || a.vid) { b.disabled = false; b.textContent = 'The video did not finish. Try again?'; return; }
+        if (ok !== true || a.vid) { b.disabled = false; b.textContent = ok === 'late' ? 'The video did not load. Try again?' : 'The video did not finish. Try again?'; return; }
         a.vid = 1; Career.addStock(save, a.prod); Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'away' });
         adCard('Doubled', '+' + tt(a.t * 2) + ' t', 'The crew\'s output is doubled. It is all in the stockpile.', true);
         if (mode === 'office') renderOffice();
@@ -1309,8 +1343,10 @@
     try { if (ownPay() && Studio.store && Studio.store.get('kit.noads', '') !== '1') Studio.store.set('kit.noads', '1'); } catch (e) {}   // e.g. lost in a cloud restore
     const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
       if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };
-    Studio.hooks.grant = (id) => { if (id === PAY_PID) own(true); };
-    Studio.hooks.owned = (id) => { if (id === PAY_PID) own(false); };
+    Studio.hooks.grant = (id) => { ownN++; if (id === PAY_PID) own(true); };
+    Studio.hooks.owned = (id) => { ownN++; if (id === PAY_PID) own(false); };
+    // the kit's own toast stays as it is (its look, above the kit's dialogs); the game only notes that the kit said something
+    Studio.hooks.toast = (text, ms) => { kitMsgN++; const h = Studio.hooks.toast; Studio.hooks.toast = null; try { Studio.toast(text, ms); } finally { Studio.hooks.toast = h; } };
     Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report' && mode !== 'finale';   // a quiet live update never cuts off a paused shift or its report
