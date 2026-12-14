@@ -313,7 +313,7 @@ const Career = (() => {
       const days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5);
       const t = Math.max(30, Math.round(avg * (0.3 + r() * 0.5) * days / 10) * 10);
       const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0);
-      const o = { id: s.day * 10 + i + Math.floor(r() * 1e6), cust, job, key, t, price: Math.round(PRODUCTS[key].price * Q(s).price * prem), days, need: future, made: 0 };
+      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * Q(s).price * prem), days, need: future, made: 0 };
       // asphalt and concrete customers ask for cubical chippings
       if (CHIPS.includes(key) && r() < 0.5) { o.fi = r() < 0.5 ? 20 : 25; o.price = Math.round(o.price * 1.06); }
       // now and then a regular customer offers a frame agreement: a set amount every week for four weeks
@@ -536,6 +536,7 @@ const Career = (() => {
       rep.baseIncome = income;
       if (pm > 1 && income > 0) { const b = income * (pm - 1); income += b; rep.lines.push(['Double Pay', b]); } }
     // after a rescue the investor takes a share of the income for a while
+    if (s.investor && day > s.investor.until) s.investor = null;   // also on a day without income, so the Overview stops showing it
     if (s.investor && income > 0) { if (day <= s.investor.until) rep.costs.push([`Investor's share of income (${Math.round(s.investor.share * 100)}%, until day ${s.investor.until})`, -Math.round(income * s.investor.share)]); else s.investor = null; }
     void repairs;
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
@@ -574,13 +575,18 @@ const Career = (() => {
 
   // ---------- frame agreements: a regular customer takes a set amount every week ----------
   function framesTick(s, rep) {
+    // an agreement with every week issued and none still open can never complete (a week was cancelled): let it go,
+    // or it holds one of the two frame slots for ever
+    if (s.frames) s.frames = s.frames.filter(f => f.left > 0 || s.contracts.some(c => c.frame === f.id));
     for (const f of (s.frames || [])) {
       if (f.left <= 0 || s.day < f.next) continue;
       f.left--; f.next = s.day + 5; f.week++;
-      s.contracts.push({ id: s.day * 100 + 71 + f.week + (f.id % 7), cust: f.cust, job: `Frame agreement, week ${f.week} of ${f.weeks}`, key: f.key, t: f.tw, price: f.price, days: 5, due: s.day + 5, made: 0, frame: f.id });
+      s.contracts.push({ id: freeId(s, s.day * 100 + 71 + f.week + (f.id % 7)), cust: f.cust, job: `Frame agreement, week ${f.week} of ${f.weeks}`, key: f.key, t: f.tw, price: f.price, days: 5, due: s.day + 5, made: 0, frame: f.id });
       rep && rep.events.push({ good: true, text: `${f.cust}: this week's ${n0(f.tw)} t ${PRODUCTS[f.key].name} under the frame agreement is on the order list.` });
     }
   }
+  // two frame agreements (or a frame week and an order) could get the same id, and the order list and Cancel find contracts by id
+  function freeId(s, id) { while (s.contracts.some(c => c.id === id) || s.offers.some(o => o.id === id)) id++; return id; }
   function frameWeekDone(s, c, rep) {
     const f = (s.frames || []).find(x => x.id === c.frame); if (!f) return 0;
     f.done++;
@@ -600,7 +606,7 @@ const Career = (() => {
     if (T && s.day > T.closes) {
       if (T.bid) {
         const r = makeRng(s.seed + T.id * 13)(), b = BIDS.find(x => x.k === T.bid);
-        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: T.id, cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
+        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: freeId(s, T.id), cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
         else rep.events.push({ good: false, text: `${T.cust} gave the tender to another quarry.` });
       }
       s.tender = null;
@@ -611,7 +617,7 @@ const Career = (() => {
       if (!key) return;
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
       const avg = Math.max(150, s.prodAvg || 300), days = 8 + Math.floor(r() * 5);
-      s.tender = { id: s.day * 1000 + 313, cust, job, key, t: Math.round(avg * Math.min(0.6, advise(s, key).share + 0.2) * days * 0.8 / 50) * 50, base: Math.round(PRODUCTS[key].price * Q(s).price * (1.22 + r() * 0.1)), days, closes: s.day + 1, bid: null };
+      s.tender = { id: s.day * 1000 + 313, cust, job, key, t: Math.round(avg * Math.min(0.6, advise(s, key).share + 0.2) * days * 0.8 / 50) * 50, base: Math.round(PRODUCTS[key].price * Q(s).price * (1.22 + r() * 0.1)), days, closes: s.day, bid: null };   // bids close after this (Monday's) shift, as the Orders tab and the report say
       rep && rep.events.push({ good: true, text: `${cust} has put out a tender for ${n0(s.tender.t)} t ${PRODUCTS[key].name}. Bids close tomorrow: see Orders.` });
     }
   }
@@ -647,6 +653,12 @@ const Career = (() => {
     s.over = false; s.neg = 0; s.rescues = (s.rescues || 0) + 1;
     s.investor = { share: R.share, until: s.day + R.days };
     s.contracts = []; s.frames = []; s.tender = null;
+    // requests for products the sold plant can no longer make go too (the future-equipment ones stay), and a grand
+    // project that was lost with the orders, or can no longer be made, comes back later instead of hanging as 'active'
+    const mk = canMake(s), can = (o) => mk.some(k => fits(k, o.key));
+    const grandOk = s.offers.filter(o => o.grand).every(can);
+    s.offers = s.offers.filter(o => o.grand ? grandOk : (o.need || can(o)));
+    if (s.grand && (s.grand.state === 'active' || (s.grand.state === 'offered' && !grandOk))) s.grand = { state: 'declined', day: s.day };
     return R;
   }
 

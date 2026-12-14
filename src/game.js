@@ -311,7 +311,7 @@
       <h3>Active orders (${save.contracts.filter(c => !c.grand && !c.frame).length}/4)</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
-        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day <= 0 ? 'due today' : (c.due - save.day) + (c.due - save.day === 1 ? ' working day left' : ' working days left')}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
+        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day < 0 ? `late by ${save.day - c.due} working day${save.day - c.due > 1 ? 's' : ''}` : c.due - save.day === 0 ? 'due today' : (c.due - save.day) + (c.due - save.day === 1 ? ' working day left' : ' working days left')}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
@@ -354,7 +354,7 @@
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
-        <span>Deadline</span><span>${c ? 'day ' + c.due + ' (' + (c.due - save.day <= 0 ? 'due today' : c.due - save.day === 1 ? '1 working day left' : (c.due - save.day) + ' working days left') + ')' : 'within ' + o.days + ' working days of accepting'}</span>
+        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + (c.due - save.day === 0 ? 'due today' : c.due - save.day === 1 ? '1 working day left' : (c.due - save.day) + ' working days left') + ')') : 'within ' + o.days + ' working days of accepting'}</span>
         ${o.fi ? `<span>Shape</span><span>Flakiness index FI ≤ ${o.fi}${lastFI() ? ' (your last chippings: FI ' + lastFI() + ')' : ''}. Flakier chippings are paid 20% less.</span>` : ''}
         <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
       <h3>How to make it</h3>
@@ -501,7 +501,7 @@
       <div class="card"><div class="t">Investment loan</div>
         <div class="d">The bank lends against the machines as security. Interest ${Math.round(Career.LOAN_RATE * 100)}% a year, charged daily, and a ${Math.round(Career.LOAN_FEE * 100)}% arrangement fee on each new loan. The account can go down to ${kr(-100000)} on overdraft (18%), but five days below that means bankruptcy.</div>
         <div class="ledger"><span>Current loan</span><span>${kr(save.loan)}</span><span>Loan limit</span><span>${kr(lim)}</span><span>Interest per day</span><span>${kr(save.loan * Career.LOAN_RATE / 250)}</span>${save.investor ? `<span>Investor</span><span>${Math.round(save.investor.share * 100)}% of income until day ${save.investor.until}</span>` : ''}</div>
-        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}<button class="btn sm" id="bR1" ${save.loan > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 ? '' : 'disabled'}>Repay all</button></div>
+        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}<button class="btn sm" id="bR1" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay all</button></div>
       </div>
       <h3>Statistics</h3>
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${save.stats.crushes.toLocaleString('en-GB')}</span><span>Sledgehammer blows</span><span>${save.stats.blows.toLocaleString('en-GB')}</span><span>Blocks split by hand</span><span>${(save.stats.splits || 0).toLocaleString('en-GB')}</span></div>
@@ -834,7 +834,7 @@
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
   function awayCheck() {
-    if (!save || save.over || mode !== 'office' || !save.lastSeen || $('adCard')) return;
+    if (!save || save.over || mode !== 'office' || !save.lastSeen || $('adCard') || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
     const hours = (Date.now() - save.lastSeen) / 3.6e6, a = Career.awayProduction(save, hours);
     save.lastSeen = Date.now();   // claimed once, whatever happens next
     if (!a) { Career.store(save); return; }
