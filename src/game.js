@@ -313,40 +313,48 @@
     el.innerHTML = `
       ${tenderHTML()}
       ${(save.frames || []).length ? `<h3>Frame agreements</h3>${save.frames.map(f => `<div class="card"><div class="hd"><div><div class="t">${esc(f.cust)}</div><div class="d">${tt(f.tw)} t ${prodName(f.key)} every week · ${pt(f.price)}</div></div><div class="spec">week ${f.week}/${f.weeks}</div></div><div class="meter"><i style="width:${f.done / f.weeks * 100}%"></i></div><div class="spec">${f.done} of ${f.weeks} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement</div></div>`).join('')}` : ''}
-      <h3>Active orders (${save.contracts.filter(c => !c.grand && !c.frame).length}/4)</h3>
+      <h3>Active orders (${Career.bookUsed(save)}/${Career.BOOK}${Career.bookHeld(save) ? ' · 1 place held for your tender bid' : ''})</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
-        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day < 0 ? `late by ${save.day - c.due} working day${save.day - c.due > 1 ? 's' : ''}` : c.due - save.day === 0 ? 'due today' : (c.due - save.day) + (c.due - save.day === 1 ? ' working day left' : ' working days left')}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
+        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${dueLeft(c)}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
+      ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${Career.BOOK}/${Career.BOOK}): finish or cancel an order${Career.bookHeld(save) ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.fi ? ` <span class="chip ${lastFI() && lastFI() > o.fi ? 'warn' : 'run'}">FI ≤ ${o.fi}</span>` : ''}${o.frameOf ? ' <span class="chip run">regular customer</span>' : ''}${o.need ? ' <span class="chip warn">needs new equipment</span>' : save.lastMain && !save.up.sikt ? (Career.fits(save.lastMain, o.key) ? ' <span class="chip run">matches your output</span>' : ' <span class="chip warn">needs finer CSS</span>') : ''}</span><b>${tt(o.t)} t</b></div>
-        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · deliver within ${o.days} working days · late delivery costs 4% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
+        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · ${o.frameOf ? `${o.frameOf.weeks} weekly deliveries` : `deliver by day ${save.day + o.days}: ${o.days + 1} working days, today included`} · late delivery costs ${o.grand ? 1 : 4}% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
       ${save.lastMain ? `<p>Last shift you made mostly <b>${prodName(save.lastMain)}</b>. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.</p>` : ''}
       <p class="muted">After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.</p>`;
     el.querySelectorAll('[data-od]').forEach(c => c.onclick = (e) => { if (e.target.closest('button')) return; orderDetail(el, +c.dataset.od); });
     el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, +b.dataset.acc) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); });
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { Career.declineOffer(save, +b.dataset.dec); Career.store(save); renderOffice(); });
-    el.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { if (!tapOk()) return; Career.placeBid(save, b.dataset.bid); Career.store(save); Sound.ui('click'); studioEv('tender-bid', { b: b.dataset.bid }); renderOffice(); });
+    el.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { if (!tapOk()) return; const k = b.dataset.bid === 'none' ? null : b.dataset.bid, r = Career.placeBid(save, k);
+      if (r === 'full') { toast('Order book full: finish or cancel an order to bid.', 2600, 'bad'); return; }
+      Career.store(save); Sound.ui('click'); studioEv('tender-bid', { b: b.dataset.bid }); renderOffice(); });
   }
   const lastFI = () => save.lastFI || null;
+  // Deadlines: an order is due on day c.due and counts as delivered on time if it is filled by the end of that day's
+  // shift (Career.endDay), so an order taken today with o.days has o.days + 1 shifts, today included. Every place that
+  // shows a deadline says it that way.
+  const shiftsLeft = (c) => c.due - save.day + 1;
+  function dueLeft(c) { const n = shiftsLeft(c); return n < 1 ? `late by ${1 - n} working day${1 - n > 1 ? 's' : ''}` : n === 1 ? 'due today: the last shift' : `${n} working days left, today included`; }
   // order book: four ordinary orders; the grand project and frame agreements (at most two) come on top
-  function canAccept(o) { return o.grand ? true : o.frameOf ? (save.frames || []).length < 2 : save.contracts.filter(c => !c.grand && !c.frame).length < 4; }
+  function canAccept(o) { return o.grand ? true : o.frameOf ? (save.frames || []).length < 2 : !Career.bookFull(save); }
   function tenderHTML() {
     const T = save.tender; if (!T) return '';
-    const P = PRODUCTS[T.key];
+    const P = PRODUCTS[T.key], full = !T.bid && Career.bookFull(save);   // a bid needs a free place in the order book
     return `<h3>Tender</h3><div class="card" style="border-color:var(--amber)"><div class="hd"><div><div class="lab" style="color:var(--amber)">Open tender · bids close after today's shift</div><div class="t">${esc(T.cust)}</div><div class="d">${esc(T.job)}</div></div></div>
       <div class="row" style="justify-content:space-between"><span>${P.name}</span><b>${tt(T.t)} t</b></div>
-      <div class="spec">Deliver within ${T.days} working days of winning. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
-      <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}">${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}</div>
-      ${T.bid ? `<div class="spec">Your bid is in. The result comes after the shift.</div>` : ''}</div>`;
+      <div class="spec">If you win, it is due on day ${T.closes + 1 + T.days}: ${T.days + 1} working days, starting tomorrow. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
+      <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}" ${full ? 'disabled' : ''}>${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}${T.bid ? '<button class="btn sm" data-bid="none">Withdraw bid</button>' : ''}</div>
+      ${full ? `<div class="spec" id="bidFull" style="color:var(--amber)">Order book full: finish or cancel an order to bid.</div>` : T.bid ? `<div class="spec">Your bid is in. It holds a place in your order book until the result comes after the shift.</div>` : ''}</div>`;
   }
   // one order in full: what it is, what to set the crusher to, and whether you can make it in time
   function orderDetail(el, id) {
     const c = save.contracts.find(x => x.id === id), o = c || save.offers.find(x => x.id === id);
     if (!o) { tabOrders(el); return; }
     const P = PRODUCTS[o.key], T = TIERS[save.tier], a = Career.advise(save, o.key);
-    const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, c.due - save.day + 1) : o.days;
+    const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, shiftsLeft(c)) : o.frameOf ? o.frameOf.weeks * 5 : o.days + 1;
     const perDay = left / days, avg = save.prodAvg || [120, 380, 1100, 2200][save.tier] * 0.5;
     const mine = avg * a.share + (save.up.lines ? avg * 0.6 * save.up.lines * a.share : 0);
     const spot = Career.spotPrice(save, o.key, save.day), val = o.t * o.price;
@@ -359,7 +367,7 @@
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
-        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + (c.due - save.day === 0 ? 'due today' : c.due - save.day === 1 ? '1 working day left' : (c.due - save.day) + ' working days left') + ')') : 'within ' + o.days + ' working days of accepting'}</span>
+        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + dueLeft(c) + ')') : o.frameOf ? `${tt(o.frameOf.tw)} t every week for ${o.frameOf.weeks} weeks` : `day ${save.day + o.days} if you accept today (${o.days + 1} working days, today included)`}</span>
         ${o.fi ? `<span>Shape</span><span>Flakiness index FI ≤ ${o.fi}${lastFI() ? ' (your last chippings: FI ' + lastFI() + ')' : ''}. Flakier chippings are paid 20% less.</span>` : ''}
         <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
       <h3>How to make it</h3>

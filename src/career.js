@@ -355,11 +355,17 @@ const Career = (() => {
       framesTick(s, null);
       return 'ok';
     }
-    if (s.contracts.filter(c => !c.grand && !c.frame).length >= 4) return 'full';
+    if (bookFull(s)) return 'full';
     const o = s.offers.splice(i, 1)[0];
     o.due = s.day + o.days; o.made = 0; s.contracts.push(o);
     return 'ok';
   }
+  // The order book: four ordinary orders (the grand project and frame weeks come on top). A tender bid holds a
+  // place until the result comes, so a won tender always fits and the book never shows 5/4.
+  const BOOK = 4;
+  function bookUsed(s) { return s.contracts.filter(c => !c.grand && !c.frame).length; }
+  function bookHeld(s) { return s.tender && s.tender.bid ? 1 : 0; }
+  function bookFull(s) { return bookUsed(s) + bookHeld(s) >= BOOK; }
   // Cancel an accepted order. Free on the day it was taken (nothing delivered yet); after that the
   // customer charges 10% of what is still undelivered and your reputation drops. The motorway goes as one.
   function cancelTerms(s, id) {
@@ -609,7 +615,9 @@ const Career = (() => {
     if (T && s.day > T.closes) {
       if (T.bid) {
         const r = makeRng(s.seed + T.id * 13)(), b = BIDS.find(x => x.k === T.bid);
-        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: freeId(s, T.id), cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
+        // a won tender needs a place in the order book (the bid held one; a save from before that rule may be full)
+        if (r < bidChance(s, T.bid) && bookUsed(s) >= BOOK) rep.events.push({ good: false, text: `${T.cust} could not give you the tender: your order book was full.` });
+        else if (r < bidChance(s, T.bid)) { s.contracts.push({ id: freeId(s, T.id), cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
         else rep.events.push({ good: false, text: `${T.cust} gave the tender to another quarry.` });
       }
       s.tender = null;
@@ -624,7 +632,12 @@ const Career = (() => {
       rep && rep.events.push({ good: true, text: `${cust} has put out a tender for ${n0(s.tender.t)} t ${PRODUCTS[key].name}. Bids close tomorrow: see Orders.` });
     }
   }
-  function placeBid(s, k) { if (!s.tender || !BIDS.some(b => b.k === k)) return 'no'; s.tender.bid = k; return 'ok'; }
+  // k null withdraws the bid. A new bid needs a free place in the order book; changing a bid keeps its place.
+  function placeBid(s, k) {
+    if (!s.tender || (k !== null && !BIDS.some(b => b.k === k))) return 'no';
+    if (k !== null && !s.tender.bid && bookFull(s)) return 'full';
+    s.tender.bid = k; return 'ok';
+  }
 
   // ---------- rescue: when the bank pulls the plug, an investor can step in (on hard terms) ----------
   function rescueTerms(s) {
@@ -743,7 +756,7 @@ const Career = (() => {
     VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
-    endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, takeLoan, repay, bookUsed, bookHeld, bookFull, BOOK, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
