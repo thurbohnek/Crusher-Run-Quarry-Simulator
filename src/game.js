@@ -1075,6 +1075,7 @@
     const tt = tool;
     if (tt === 'pry') hint('pry', 'Put the tip of the bar between two stones (or between a stone and the steel) and drag the way you want to push. A bar is a lever: it moves a stone a hand\'s width at a time. Let go and take a new bite.', 6500);
     $('tHammer').classList.toggle('on', tt === 'hammer'); $('tPry').classList.toggle('on', tt === 'pry'); $('tLift').classList.toggle('on', tt === 'lift');
+    $('wrap').classList.toggle('tooling', !!tt);   // with a tool in hand the goal card fades and lets taps through to the stones under it (small phones: it covers the jaw mouth)
   }
   $('tHammer').onclick = () => { Sound.ui('click'); setTool('hammer'); };
   $('tPry').onclick = () => { Sound.ui('click'); setTool('pry'); };
