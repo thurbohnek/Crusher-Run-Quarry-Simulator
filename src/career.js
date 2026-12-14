@@ -180,6 +180,11 @@ const Career = (() => {
     return 'ok';
   }
   function grandInfo(s) { return Q(s).grand; }
+  // what moving ends: the frame agreements (only those without an open week: an open week is an order and blocks
+  // the move) and the open tender with or without a bid. The UI lists them before the player confirms.
+  function moveLosses(s) {
+    return { frames: (s.frames || []).map(f => ({ cust: f.cust, key: f.key, left: f.weeks - f.done })), tender: s.tender ? { cust: s.tender.cust, key: s.tender.key, bid: !!s.tender.bid } : null };
+  }
   function depositBase(s) {
     if (s.quarry) return Q(s).dep(s.stats.totalT - (s.quarryT0 || 0));
     const d = s.stats.totalT;   // the more you have taken out, the deeper the bench
@@ -756,7 +761,7 @@ const Career = (() => {
     VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
-    endDay, takeLoan, repay, bookUsed, bookHeld, bookFull, BOOK, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, takeLoan, repay, bookUsed, bookHeld, bookFull, BOOK, moveLosses, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };

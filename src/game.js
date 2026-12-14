@@ -296,17 +296,26 @@
         <div class="spec">Spare toggle plates in stock: ${save.spareToggle} · CSS ${save.css} mm</div>
       </div>`;
     el.querySelectorAll('[data-mv]').forEach(b => { let armed = false; b.onclick = () => {
-      if (!armed) { armed = true; b.textContent = 'Yes, move the company'; return; }
+      // first tap: say what the move ends (frame agreements, the open tender) and ask again
+      if (!armed) { armed = true; const lost = moveLossText(); b.textContent = lost ? 'Yes, move and end them' : 'Yes, move the company'; if (lost) { const w = document.createElement('div'); w.className = 'spec'; w.id = 'mvLoss'; w.style.color = 'var(--amber)'; w.textContent = 'Moving ends ' + lost + '.'; b.parentNode.after(w); } return; }
       const r = Career.moveQuarry(save, +b.dataset.mv); Career.store(save);
       if (r === 'ok') { studioEv('quarry', { q: save.quarry }); Sound.ui('goal'); toast('Welcome to ' + Career.QUARRIES[save.quarry].name + '. New rock, new customers, and one day a new grand project.', 4200, 'good'); }
       else toast(r === 'orders' ? 'Finish or cancel your orders first.' : 'Not enough money in the account.', 2600, 'bad');
       renderOffice(); }; });
   }
+  // what a move ends, in words ('' when nothing): the frame agreements with the weeks still to come, and the open tender
+  function moveLossText() {
+    const L = Career.moveLosses(save), out = L.frames.map(f => `the frame agreement with ${f.cust} (${f.left} week${f.left === 1 ? '' : 's'} left, no bonus)`);
+    if (L.tender) out.push(L.tender.bid ? `your bid on the ${L.tender.cust} tender` : `the open tender from ${L.tender.cust}`);
+    return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0] || '';
+  }
   function quarriesHTML() {
     const mv = Career.quarryMoves(save); if (!mv.length) return '';
+    const lost = moveLossText(), n = save.contracts.length;
     return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.</p>
       ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(q.grand.job)}</div>
-        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || save.contracts.length ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div></div>`).join('')}`;
+        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || n ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
+      ${lost && !n ? `<p class="muted">Moving ends ${esc(lost)}.</p>` : ''}`;
   }
   function tabOrders(el) {
     const prodName = (k) => PRODUCTS[k].name;
