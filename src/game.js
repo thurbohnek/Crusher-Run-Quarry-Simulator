@@ -62,7 +62,7 @@
   function nextToast() {
     const el = $('toast'); tCur = tq.shift() || null;
     if (!tCur) { el.classList.remove('show'); return; }
-    el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind;
+    el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? 2600 : tCur.ms));
   }
   $('toast').onclick = () => { clearTimeout(toastT); $('toast').classList.remove('show'); setTimeout(nextToast, 120); };
