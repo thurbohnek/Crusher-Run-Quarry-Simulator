@@ -118,6 +118,14 @@ function detect() {
       || await p.screenshot({ path: `shots/qa_layout_hud_${vw}.png` });
     await p.context().close();
   }
+  // title screen with the widest possible name (28 × W) and a name with markup: the Continue / rescue button stays on the screen
+  // and shows the name as typed
+  for (const [vw, vh] of [[320, 568], [360, 800]]) for (const nm of ['WWWWWWWWWWWWWWWWWWWWWWWWWWWW', '<b>Rock</b> & Co']) for (const over of [false, true]) {
+    const s = Career.newGame(nm); s.tut = { coachOffice: 1, coachShift: 1 }; s.day = 888; s.stats.days = 887; s.over = over; s.lastSeen = Date.now();
+    const p = await page(vw, vh, s); await scan(p, `title, ${over ? 'bankrupt' : 'continue'}, name ${nm}`);
+    const t = await p.$eval(over ? '#bResc' : '#bCont', e => e.textContent); ok(t.includes(nm), `${p.tag} title button shows the name as typed: ${t}`);
+    await p.context().close();
+  }
   await b.close();
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();

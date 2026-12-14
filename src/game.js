@@ -184,7 +184,7 @@
       <div class="haz" aria-hidden="true"></div>
       <p class="lead">Your own aggregate quarry. A used jaw crusher with a vibrating feeder, a tractor with a tipping trailer and a quarry in the mountains. Crush shot rock, keep the machine alive, deliver orders and grow the plant.</p>
       <div class="row">
-        ${cont ? `<button class="btn pri" id="bCont">Continue · ${save.company}, day ${save.day}</button>` : ''}${save && save.over ? `<button class="btn pri" id="bResc">${esc(save.company)}: rescue offer</button>` : ''}
+        ${cont ? `<button class="btn pri" id="bCont">Continue · ${esc(save.company)}, day ${save.day}</button>` : ''}${save && save.over ? `<button class="btn pri" id="bResc">${esc(save.company)}: rescue offer</button>` : ''}
         <button class="btn ${cont ? '' : 'pri'}" id="bNew">New company</button>
         <button class="btn" id="bBook">Handbook</button>
         <button class="btn" id="bSet">Settings</button>
