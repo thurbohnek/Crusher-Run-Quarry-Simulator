@@ -26,14 +26,17 @@ function base(day) {
   const errs = [];
   async function context(seed, opts = {}) {
     const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await ctx.addInitScript(([sv, broken, clock]) => {
+    await ctx.addInitScript(([sv, broken, clock, extra, cap]) => {
       window.RC_NOTOUR = 1;
+      // a fake Capacitor App plugin (an Android web view that fires 'pause'/'resume'): window.__cap.fire('pause')
+      if (cap) { const L = {}; window.__cap = { fire: (ev) => (L[ev] || []).forEach(f => f()), n: (ev) => (L[ev] || []).length }; window.Capacitor = { Plugins: { App: { addListener: (ev, f) => { (L[ev] = L[ev] || []).push(f); return { remove() {} }; } } } }; }
       // a moved device clock: Date.now() runs ahead/behind by localStorage qa_off (ms)
       if (clock) { const real = Date.now.bind(Date); Date.now = () => real() + (+(localStorage.getItem('qa_off') || 0)); }
-      if (broken === 'quota') { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).indexOf('rc_') === 0) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; } return set.call(this, k, v); }; }
       if (broken === 'nostorage') { try { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }); } catch (e) {} return; }
-      try { localStorage.setItem('rc_kit.dev', '1'); if (sv !== null && !localStorage.getItem('qa_seeded')) { localStorage.setItem('qa_seeded', '1'); if (sv === '__remove__') localStorage.removeItem('rc_save_v5'); else localStorage.setItem('rc_save_v5', sv); } } catch (e) {}
-    }, [seed === undefined ? null : (typeof seed === 'string' ? seed : JSON.stringify(seed)), opts.broken || null, !!opts.clock]);
+      try { localStorage.setItem('rc_kit.dev', '1'); if (sv !== null && !localStorage.getItem('qa_seeded')) { localStorage.setItem('qa_seeded', '1'); if (sv === '__remove__') localStorage.removeItem('rc_save_v5'); else localStorage.setItem('rc_save_v5', sv); for (const k in extra || {}) localStorage.setItem(k, extra[k]); } } catch (e) {}
+      // storage full (after the seed save is in place)
+      if (broken === 'quota') { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).indexOf('rc_') === 0) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; } return set.call(this, k, v); }; }
+    }, [seed === undefined ? null : (typeof seed === 'string' ? seed : JSON.stringify(seed)), opts.broken || null, !!opts.clock, opts.extra || null, !!opts.cap]);
     const html = fs.readFileSync(HTML, 'utf8');
     await ctx.route(/^http:\/\/localhost:4719\//, r => /\/keep$/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>keep</title>' }) : r.fulfill({ contentType: 'text/html', body: html }));
     await ctx.route(/fonts\.(googleapis|gstatic)|supabase|googlesyndication|revenuecat/, r => r.abort());
@@ -376,6 +379,74 @@ function base(day) {
     await p.click('#bNew'); await p.click('#bGo'); await p.waitForTimeout(300);
     const a = await saved(p); ok(a && a.day === 1 && a.money === 140000, '12 a new company starts clean');
     await ctx.close();
+  }
+
+  // ---------- 13. round 2: backups of an unreadable save, save failures, Capacitor pause/resume, a cloud restore ----------
+  const toasts = (p) => p.evaluate(() => window.__toasts || []);
+  const watchToasts = (p) => p.evaluate(() => { window.__toasts = []; new MutationObserver(() => { const t = document.getElementById('toast'); if (t.classList.contains('show')) window.__toasts.push(t.textContent); }).observe(document.getElementById('toast'), { attributes: true, childList: true }); });
+  if (!ONLY || ONLY === '13') {
+    // unreadable save (from a newer version): kept, the title and the New company screen say so, a new company leaves it
+    { const raw = JSON.stringify(Object.assign(base(), { v: 6 }));
+      const ctx = await context(raw); let p = await ctx.open();
+      const note = await p.textContent('#ovMain');
+      ok(/could not be read\. A copy is kept on this device/.test(note) && !(await btns(p)).some(x => /bCont/.test(x)), '13 unreadable save: title says a copy is kept');
+      ok(await p.evaluate(() => localStorage.getItem('rc_save_v5.bak')) === raw, '13 unreadable save: kept in rc_save_v5.bak before anything is written');
+      await p.click('#bNew'); ok(/A copy is kept on this device/.test(await p.textContent('#ovMain')), '13 New company screen says it too');
+      await p.click('#bGo'); await p.waitForTimeout(300); ok(!!(await p.$('#bShift')), '13 new company starts with one tap (no extra menus)');
+      await kill(p); p = await ctx.open();
+      ok(await p.evaluate(() => localStorage.getItem('rc_save_v5.bak')) === raw && (await saved(p)).company === 'Rockside Ltd' && !/could not be read/.test(await p.textContent('#ovMain')), '13 reopened: new company loads, the backup is still there, no note');
+      await ctx.close(); }
+    // unreadable save, good daily backup: the backup loads with a toast; the daily backup is made at the end of a shift
+    { const prev = base(19); const ctx = await context('{"v":5,"day":20,"mo', { extra: { 'rc_save_v5.prev': JSON.stringify(prev) } }); let p = await ctx.open(); await watchToasts(p); await p.waitForTimeout(900);
+      ok((await btns(p)).some(x => /bCont.*day 19/.test(x)) && /backup from day 19 was loaded/.test(await p.textContent('#toast')), '13 corrupt save + daily backup: Continue on day 19, toast says so');
+      await cont(p); await playSome(p, 1); await endNow(p);
+      const a = await saved(p), pv = await p.evaluate(() => JSON.parse(localStorage.getItem('rc_save_v5.prev') || 'null'));
+      ok(a && a.day === 20 && pv && pv.day === 19 && pv.seed === a.seed, `13 after a shift: save day ${a && a.day}, daily backup day ${pv && pv.day}`);
+      await ctx.close(); }
+    // storage full: one warning per session, the game goes on
+    { const ctx = await context(base(), { broken: 'quota' }); const p = await ctx.open(); await watchToasts(p);
+      await cont(p); await p.click('#bShift'); await p.waitForTimeout(600);
+      for (let i = 0; i < 4; i++) { await p.click('#bSpd'); await p.waitForTimeout(100); }
+      await hide(p); await p.waitForTimeout(300);
+      const w = (await toasts(p)).filter(t => /can't be saved on this device/.test(t));
+      ok(w.length === 1, `13 storage full: the warning shows once (${w.length}) though many stores failed`);
+      await ctx.close(); }
+    // Capacitor pause/resume without visibilitychange: office and report stored on pause, away check on resume, no double pay
+    { const s = base(); s.lastSeen = Date.now() - 0.2 * 3.6e6;
+      const ctx = await context(s, { cap: true, clock: true }); let p = await ctx.open(); await cont(p);
+      ok(await p.evaluate(() => window.__cap.n('pause') >= 1 && window.__cap.n('resume') >= 1), '13 the game listens to Capacitor pause/resume');
+      await p.evaluate(() => localStorage.removeItem('rc_save_v5')); await p.evaluate(() => window.__cap.fire('pause'));
+      ok(!!(await saved(p)), '13 Capacitor pause in the office: saved');
+      await p.evaluate(() => localStorage.setItem('qa_off', String(6 * 3.6e6))); await p.evaluate(() => window.__cap.fire('resume')); await p.waitForTimeout(200);
+      const st = (x) => Math.round(Object.values(x.stock).reduce((q, w) => q + w, 0) * 10) / 10;
+      const t1 = st(await saved(p));
+      ok(!!(await p.$('#adCard')) && t1 > 0, '13 Capacitor resume after 6 h: away card');
+      await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.__cap.fire('resume'); }); await p.click('#adCardOk'); await p.waitForTimeout(200);
+      await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.__cap.fire('resume'); }); await p.waitForTimeout(200);
+      ok(st(await saved(p)) === t1 && !(await p.$('#adCard')), '13 visibilitychange and resume again: no second away pay');
+      // a paused shift (the kit only calls hooks.pause while playing): the checkpoint is still stored
+      await p.click('#bShift'); await p.waitForTimeout(600); await p.click('#bPause'); await p.waitForTimeout(200);
+      await p.evaluate(() => localStorage.removeItem('rc_shift')); await p.evaluate(() => window.__cap.fire('pause'));
+      ok(!!(await shiftCp(p)), '13 Capacitor pause with the pause menu open: shift checkpoint stored');
+      await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(400);
+      ok(/Shift over/.test(await p.textContent('#ovMain')), '13 shift ended, report');
+      const ls0 = (await saved(p)).lastSeen; await p.evaluate(() => localStorage.setItem('qa_off', String(7 * 3.6e6))); await p.evaluate(() => window.__cap.fire('pause'));
+      const ls1 = (await saved(p)).lastSeen; ok(ls1 > ls0 + 3.6e6, '13 Capacitor pause on the report: saved (lastSeen moved on)');
+      await p.evaluate(() => window.__cap.fire('resume')); await p.waitForTimeout(200); ok(!(await p.$('#adCard')), '13 resume on the report: no away card there');
+      await ctx.close(); }
+    // a save restored from the cloud (what 10-cloud.js restore writes: the game's rc_ keys, page reloaded), Double Pay on this phone
+    for (const [name, off, card] of [['old lastSeen (30 days)', -30 * 24, true], ['lastSeen 1 day ahead (other phone\'s clock)', 24, false], ['lastSeen junk', NaN, false]]) {
+      const s = base(); s.lastSeen = Number.isNaN(off) ? 'x' : Date.now() + off * 3.6e6;
+      const ctx = await context(s, { extra: { rc_pay2x: '1', rc_shift: JSON.stringify({ v: 1, day: 3, seed: 1, t: 0.5, D: { tonnes: 50 } }) } }); let p = await ctx.open(); await cont(p);
+      const a = await saved(p), stock = Object.values(a.stock).reduce((q, w) => q + w, 0);
+      ok(!!(await p.$('#adCard')) === card && Number.isFinite(stock) && stock <= 14 / 8 * 140 * 0.2 + 1 && !(await shiftCp(p)), `13 restored, ${name}: away pay ${card ? 'capped (' + Math.round(stock) + ' t)' : 'none'}, foreign checkpoint gone`);
+      ok(await p.evaluate(() => window.rcPayMul() === 2 && (!window.Studio || !Studio.store || Studio.store.get('kit.noads', '') === '1')), `13 restored, ${name}: Double Pay on, no full-screen ads`);
+      if (await p.$('#adCardOk')) await p.click('#adCardOk');
+      const m0 = a.money; await playSome(p, 1); await endNow(p);
+      const b2 = await saved(p);
+      ok(b2.day === 21 && !nanFree(b2).length && /Shift over/.test(await p.textContent('#ovMain')) && Number.isFinite(b2.lastSeen) && Math.abs(b2.lastSeen - Date.now()) < (off > 0 ? 25 : 1) * 3.6e6, `13 restored, ${name}: a shift plays and settles (money ${Math.round(m0)} -> ${Math.round(b2.money)}), lastSeen sane`);
+      await ctx.close();
+    }
   }
 
   ok(!errs.length, 'no page errors ' + errs.slice(0, 5).join(' | '));

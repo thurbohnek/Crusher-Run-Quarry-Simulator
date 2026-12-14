@@ -67,6 +67,12 @@
   }
   $('toast').onclick = () => { clearTimeout(toastT); $('toast').classList.remove('show'); setTimeout(nextToast, 120); };
   const buzz = (pat) => { try { if (save && save.haptics !== false && navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* ignore */ } };
+  // saving: a write that fails (storage full, private mode) is told once per session; a save that could not be read
+  // (Career.load: kept in a backup key) is told on the title, and a fallback to the daily backup with a toast
+  let saveWarned = false;
+  Career.onFail(() => { if (saveWarned) return; saveWarned = true; toast('Progress can\'t be saved on this device right now: the storage is full or blocked.', 6000, 'bad'); });
+  let lostNote = Career.loadInfo.lost && !save ? (Career.loadInfo.kept ? 'Your saved company could not be read. A copy is kept on this device, so a new company won\'t delete it.' : 'Your saved company could not be read, and a new company replaces it.') : '';
+  if (save && Career.loadInfo.prevDay) setTimeout(() => toast(`Your save could not be read, so the backup from day ${save.day} was loaded.`, 6000, 'bad'), 600);
   const hint = (key, msg, ms = 5200) => { if (!save || save.tut[key] || mode !== 'shift' || paused) return; save.tut[key] = 1; toast(msg, ms); };
   const kr = (v) => fmt.kr(v), pt = (v) => fmt.pt(v), tt = (v) => fmt.t(v);
   function pickMat() {
@@ -192,7 +198,7 @@
         <button class="btn" id="bBook">Handbook</button>
         <button class="btn" id="bSet">Settings</button>
         <button class="btn sm" id="bSnd">${(save ? save.sound : true) ? 'Sound on' : 'Sound off'}</button>
-      </div>
+      </div>${lostNote && !save ? `<p class="muted" id="lostNote">${lostNote}</p>` : ''}
       <div class="copy">© 2026 Studio.grane. All rights reserved.</div></div>`;
     if ($('bResc')) $('bResc').onclick = () => { Sound.init(); Sound.setOn(save.sound); gameOver(); };
     if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); const cp = Career.loadShift(save); if (cp) shiftLeft(cp); else if (save.goals && save.goals.done.grand && !save.finalShown) finale(); else { const seen = save.lastSeen; office(); awayCheck(seen); } };   // office() may store (a milestone) and move lastSeen: the time away counts from before
@@ -215,13 +221,13 @@
         <li>Watch the ammeter. Overload trips the motor overload relay, steel snaps the toggle plate.</li>
         <li>After the shift: deliver orders, pay the bills, maintain and invest.</li>
       </ul>
-      ${save && !save.over ? '<p class="muted">A new company deletes the one you have now.</p>' : ''}
+      ${save && !save.over ? '<p class="muted">A new company deletes the one you have now.</p>' : lostNote && !save ? `<p class="muted">${lostNote}</p>` : ''}
       <div class="row"><button class="btn pri" id="bGo">Start company</button><button class="btn" id="bBack">Back</button></div></div>`;
     let armed = !(save && !save.over);
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      Career.clearShift(); save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
+      Career.clearShift(); lostNote = ''; save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -926,7 +932,12 @@
   function spdUi() { const two = save && save.speed === 2; $('bSpd').textContent = two ? '2×' : '1×'; $('bSpd').classList.toggle('on', two); }
   $('bSpd').onclick = () => { if (!save) return; save.speed = save.speed === 2 ? 1 : 2; Career.store(save); spdUi(); };
   $('bPause').onclick = pauseMenu;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } if (document.hidden && mode === 'office' && save) Career.store(save); if (!document.hidden && mode === 'office') awayCheck(); });
+  // put away: keep everything (the shift as a checkpoint); back: the time away (awayCheck pays once: it moves lastSeen on).
+  // Some Android web views fire only Capacitor's App 'pause'/'resume', not visibilitychange: both lead here (as in audio.js)
+  function bgSave() { if (!save) return; if (mode === 'shift') checkpoint(); else if (mode === 'office' || mode === 'report') Career.store(save); }
+  function fgBack() { if (mode === 'office') awayCheck(); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { bgSave(); if (mode === 'shift' && !paused) pauseMenu(); } else fgBack(); });
+  try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', bgSave); AP.addListener('resume', fgBack); } } catch (e) {}
 
   // ---------- leaving mid-shift ----------
   // The company save holds the morning; the shift itself lives in memory until endShift. When the app is swapped out,
@@ -1280,8 +1291,9 @@
   // good shifts once the player is hooked (Studio.goodMoment in endShift); one purchase, crusher_pay2x "Double Pay",
   // doubles every shift's income for good and removes the full-screen ads. Kept outside the company save (rc_pay2x)
   // so a new or deleted company keeps it, and out of the cloud backup (purchases come back with Restore purchases).
+  // The save's two backup copies (Career.load/store: .bak and .prev) stay on this phone as well.
   if (window.Studio && Studio.hooks) {
-    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'kit.noads'); } catch (e) {}
+    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'kit.noads', 'save_v5.bak', 'save_v5.prev'); } catch (e) {}
     try { if (ownPay() && Studio.store && Studio.store.get('kit.noads', '') !== '1') Studio.store.set('kit.noads', '1'); } catch (e) {}   // e.g. lost in a cloud restore
     const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
       if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };

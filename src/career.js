@@ -100,26 +100,90 @@ const Career = (() => {
       hist: [], neg: 0, over: false, tut: {}, sound: true, speed: 1, feedLv: 3, prodAvg: 0
     };
   }
-  function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v >= 1 && s.v <= VERSION) { const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {}); return out; } } catch (e) {}
-    return null;
+  // ---------- saving ----------
+  // Two copies next to the save, both only on this device (game.js keeps them out of the cloud backup):
+  // - BAK: a save that exists but can't be read (corrupt, from a newer version, wrong shape) is copied here before
+  //   anything can overwrite it. The first one is kept: a later unreadable save never pushes it out.
+  // - PREV: once a day (the first store after the day moves on) the save as it was is copied here; if the save
+  //   itself can't be read, this copy is loaded instead (game.js says so with a toast).
+  // A write that fails (quota, private mode) is reported once to game.js through onFail; nothing ever throws.
+  const BAK = KEY + '.bak', PREV = KEY + '.prev';
+  let failFn = null, lastTag = null;   // lastTag: day and seed of what is in KEY now, as far as this session knows
+  const loadInfo = {};                 // what load() found: lost (unreadable save), kept (it is in BAK), prevDay (PREV loaded)
+  function onFail(fn) { failFn = fn; }
+  function failed(e) { try { if (failFn) failFn(e); } catch (x) { /* ignore */ } }
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+  const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
+  const obj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+  function fromRaw(raw) {
+    let s = null; try { s = JSON.parse(raw); } catch (e) { return null; }
+    if (!obj(s) || !(s.v >= 1 && s.v <= VERSION)) return null;
+    // the fields the game reads without a check: a save that has them must have them in the right shape
+    for (const k of ['day', 'money', 'loan', 'rep', 'seed', 'tier']) if (k in s && !Number.isFinite(s[k])) return null;
+    if ('day' in s && !(s.day >= 1)) return null;
+    if ('tier' in s && !TIERS[s.tier]) return null;
+    if ('company' in s && typeof s.company !== 'string') return null;
+    for (const k of ['contracts', 'offers', 'hist']) if (k in s && !Array.isArray(s[k])) return null;
+    for (const k of ['stock', 'up', 'stats', 'goals', 'tut']) if (k in s && s[k] !== null && !obj(s[k])) return null;
+    if ('stock' in s && !obj(s.stock)) return null;
+    const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {});
+    if (!obj(out.goals.done) || !obj(out.goals.flags)) return null;
+    return out;
   }
-  function store(s) { try { if (s && !s.over) s.lastSeen = seenNow(s.lastSeen, Date.now()); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }   // lastSeen: for the production while away
+  function load() {
+    for (const k in loadInfo) delete loadInfo[k];
+    lastTag = null;
+    const raw = lsGet(KEY);
+    if (raw === null) return null;
+    const s = fromRaw(raw);
+    if (s) {
+      lastTag = s.day + '|' + s.seed;
+      const p = lsGet(PREV), q = p !== null && fromRaw(p); if (p !== null && (!q || q.seed !== s.seed)) lsDel(PREV);   // only a copy of this company is a backup of it
+      return s;
+    }
+    loadInfo.lost = true;
+    const bak = lsGet(BAK);
+    loadInfo.kept = bak === raw || (bak === null && lsSet(BAK, raw));
+    const p = fromRaw(lsGet(PREV));
+    if (p) loadInfo.prevDay = p.day;
+    return p;
+  }
+  function store(s) {
+    if (!s) return false;
+    let json;
+    try { if (!s.over) s.lastSeen = seenNow(s.lastSeen, Date.now()); json = JSON.stringify(s); } catch (e) { return false; }   // lastSeen: for the production while away
+    const tag = s.day + '|' + s.seed;
+    // the day has moved on (same company): what is in KEY now becomes the rolling backup
+    let old = null;
+    if (lastTag && lastTag !== tag) {
+      if (lastTag.split('|')[1] !== String(s.seed)) lsDel(PREV);   // a new company: the old one's backup goes
+      else { old = lsGet(KEY); if (!fromRaw(old)) old = null; }
+    }
+    let ok = lsSet(KEY, json);
+    if (!ok && lsGet(PREV) !== null) { lsDel(PREV); ok = lsSet(KEY, json); }   // storage full: the save matters more than its backup
+    if (!ok) { failed('save'); return false; }
+    lastTag = tag;
+    if (old) lsSet(PREV, old);   // a failed backup keeps the older one
+    return true;
+  }
   // lastSeen never moves back: with the phone's clock turned back (and then forward again) the hours already paid
   // out would be paid again. A stamp more than two days ahead is taken as a clock that was simply wrong.
   function seenNow(last, now) { last = +last || 0; return last > now && last - now < 2 * 86400000 ? last : now; }
-  function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(SHIFT_KEY); } catch (e) {} }
+  function wipe() { lsDel(KEY); lsDel(PREV); lsDel(SHIFT_KEY); lastTag = null; }   // BAK stays: it is another, unreadable save, not this company
   // A shift lives in memory until it ends (game.js endShift). So that closing the app mid-shift doesn't throw it away,
   // game.js keeps the shift's tally so far here (a checkpoint, same rc_ prefix as the save, so the cloud backup carries
   // both together). It belongs to one day of one company (day + seed) and is used once: settling or replaying the day
   // stores the save first and then clears it, and a checkpoint that doesn't match the save is thrown away.
   const SHIFT_KEY = 'rc_shift';
-  function storeShift(s, cp) { try { localStorage.setItem(SHIFT_KEY, JSON.stringify(Object.assign({ v: 1, day: s.day, seed: s.seed }, cp))); } catch (e) {} }
-  function clearShift() { try { localStorage.removeItem(SHIFT_KEY); } catch (e) {} }
+  function storeShift(s, cp) { let json; try { json = JSON.stringify(Object.assign({ v: 1, day: s.day, seed: s.seed }, cp)); } catch (e) { return false; } if (lsSet(SHIFT_KEY, json)) return true; failed('shift'); return false; }
+  function clearShift() { lsDel(SHIFT_KEY); }
   function loadShift(s) {
-    let cp = null; try { cp = JSON.parse(localStorage.getItem(SHIFT_KEY) || 'null'); } catch (e) {}
-    if (!cp) return null;
-    if (!s || s.over || cp.v !== 1 || cp.day !== s.day || cp.seed !== s.seed || !cp.D || typeof cp.D.tonnes !== 'number') { clearShift(); return null; }
+    const raw = lsGet(SHIFT_KEY);
+    if (raw === null) return null;
+    let cp = null; try { cp = JSON.parse(raw); } catch (e) {}
+    // unreadable, or not this day of this company: deleted, so it can never turn up later
+    if (!obj(cp) || !s || s.over || cp.v !== 1 || cp.day !== s.day || cp.seed !== s.seed || !obj(cp.D) || typeof cp.D.tonnes !== 'number' || (cp.D.hist != null && !Array.isArray(cp.D.hist))) { clearShift(); return null; }
     cp.D.hist = Float64Array.from(cp.D.hist || []);
     return cp;
   }
@@ -692,7 +756,7 @@ const Career = (() => {
 
   // ---------- while you were away: a small crew keeps one line going ----------
   function awayProduction(s, hours) {
-    if (!s.lastHist || !s.hist.length || s.over || hours < 1) return null;
+    if (!s.lastHist || !s.hist.length || s.over || !(hours >= 1)) return null;   // NaN too (a lastSeen that is not a time)
     const h = Math.min(14, hours), t = Math.round(h / 8 * (s.prodAvg || 0) * (0.2 + 0.35 * s.up.lines));
     if (t < 1) return null;
     return { hours: h, t, prod: classify(s, s.lastHist.map(v => v * t), t) };
@@ -740,7 +804,7 @@ const Career = (() => {
   function repay(s, amt) { const a = Math.min(amt, s.loan, Math.max(0, s.money)); if (a <= 0) return 'no'; s.loan -= a; s.money -= a; return 'ok'; }
 
   return {
-    VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
+    VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
     endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
