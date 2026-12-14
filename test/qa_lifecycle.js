@@ -9,6 +9,7 @@ const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'si
 const { Career } = L;
 // served from a fake http origin (as features_ui.js): over file:// Chromium sometimes lost localStorage on a reload
 const HTML = fs.readFileSync(path.resolve(__dirname, '..', 'rock-crusher.html'), 'utf8'), URL = 'http://test.local/?nointro';
+const SHOTS = '/tmp/claude-0/s/501786425057/scratchpad/cr/platform'; try { fs.mkdirSync(SHOTS, { recursive: true }); } catch (e) {}
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 
 function baseSave(f) {
@@ -47,6 +48,13 @@ function baseSave(f) {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' });
     document.dispatchEvent(new Event('visibilitychange')); if (h) window.dispatchEvent(new Event('pagehide')); else window.dispatchEvent(new Event('pageshow'));
   }, h);
+  // a root screen: the first back press is used ("Press back again to leave" toast), a second one within 2 s lets the
+  // app go to the background (false); after a pause of more than 2 s it asks again
+  const toastTxt = (p) => p.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('show') ? t.textContent : ''; });
+  const leave = async (p, label) => {
+    const r1 = await backW(p), t1 = await toastTxt(p), r2 = await backW(p);
+    ok(r1 === true && t1 === 'Press back again to leave' && r2 === false, `${label}: 1st back shows "Press back again to leave" (${r1}, "${t1}"), 2nd back minimises (${r2})`);
+  };
   const h2 = (p) => p.evaluate(() => { const e = document.querySelector('#ovMain h2'); return document.getElementById('ovMain').classList.contains('hidden') ? '(hidden)' : e ? e.textContent : ''; });
   const has = (p, id) => p.evaluate((id) => !!document.getElementById(id), id);
   const tabOn = (p) => p.evaluate(() => { const e = document.querySelector('.tabs .on'); return e ? e.dataset.t : null; });
@@ -56,7 +64,11 @@ function baseSave(f) {
   // ---------- 1. Back on every menu screen ----------
   {
     const p = await open(baseSave());
-    ok(await backW(p) === false && await has(p, 'bCont'), 'title: back lets the app go to the background (minimise), the title stays');
+    await leave(p, 'title'); ok(await has(p, 'bCont'), 'title: the title stays');
+    { const r1 = await backW(p); await p.waitForTimeout(2300); const r2 = await backW(p), t = await toastTxt(p);
+      ok(r1 === true && r2 === true && t === 'Press back again to leave', 'title: a 2nd press after more than 2 s asks again (does not minimise)'); await p.waitForTimeout(2300); }
+    { const r1 = await backW(p); await p.click('#bSet'); const r2 = await backW(p), r3 = await backW(p);
+      ok(r1 === true && r2 === true && r3 === true && await has(p, 'bCont'), 'title: back, then Settings, back twice: back to the title, never minimised'); await p.waitForTimeout(2300); }
     await p.click('#bBook'); ok(await backW(p) === true && await has(p, 'bCont'), 'title > handbook: back returns to the title');
     await p.click('#bSet'); ok(await backW(p) === true && await has(p, 'bCont'), 'title > settings: back returns to the title');
     await p.click('#bNew'); ok(await backW(p) === true && await has(p, 'bCont'), 'title > new company: back returns to the title');
@@ -65,7 +77,8 @@ function baseSave(f) {
       await p.click(`[data-t="${t}"]`); await p.waitForTimeout(80);
       ok(await backW(p) === true && await tabOn(p) === 'overview', `office ${t}: back goes to the overview tab`);
     }
-    ok(await backW(p) === false && await tabOn(p) === 'overview', 'office overview: back minimises, the office stays');
+    await leave(p, 'office overview'); ok(await tabOn(p) === 'overview', 'office overview: the office stays');
+    await p.waitForTimeout(2300);
     await p.click('[data-t="orders"]'); await p.waitForTimeout(80);
     const card = await p.$('[data-od]');
     if (card) { await card.click(); ok(await has(p, 'bOdBack'), 'order detail open'); ok(await backW(p) === true && !(await has(p, 'bOdBack')) && await tabOn(p) === 'orders', 'order detail: back returns to the order list'); }
@@ -115,7 +128,7 @@ function baseSave(f) {
     await p.click('#bOtNo'); await p.waitForTimeout(500);
     ok(/Shift over/.test(await h2(p)), 'report shown');
     ok(await p.evaluate(() => Studio.hook('canReload') === false), 'report: no live-update reload');
-    ok(await backW(p) === true && await tabOn(p) === 'overview', 'report: back goes on to the office (was: app minimised)');
+    ok(await backW(p) === true && await tabOn(p) === 'overview' && await toastTxt(p) !== 'Press back again to leave', 'report: back goes on to the office (was: app minimised), no "press again" toast');
     ok(!p.errs.length, 'no errors ' + p.errs.join(' | '));
     await p.context().close();
   }
@@ -225,10 +238,101 @@ function baseSave(f) {
       ok(await backW(p) === true, 'finale: back skips ahead (credits -> rank)');
       await p.waitForTimeout(600);
       ok(await p.evaluate(() => !document.getElementById('finEnd').classList.contains('hidden')), 'finale: rank screen');
-      ok(await backW(p) === false, 'finale rank screen: back minimises');
+      await leave(p, 'finale rank screen');
+      await p.screenshot({ path: SHOTS + '/back_finale_rank.png' }).catch(() => {});
       await p.click('#bFinNew'); await p.waitForTimeout(100);
       ok(await backW(p) === true && await has(p, 'bCont'), 'finale > new company: back returns to the title');
     }
+    ok(!p.errs.length, 'no errors ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+
+  // ---------- 5b. Root screens: bankrupt screen from a report, "Shift interrupted" ----------
+  {
+    const p = await open(baseSave((s) => { s.money = -900000; s.neg = 4; }));
+    await p.click('#bCont'); await p.waitForTimeout(300); if (await has(p, 'adCardOk')) await p.click('#adCardOk');
+    await p.click('#bShift'); await p.waitForTimeout(400); await backW(p); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(500);
+    await p.click('#bOff'); await p.waitForTimeout(300);
+    ok(await h2(p) === 'Bankrupt', 'bankrupt screen reached from the report');
+    await leave(p, 'bankrupt screen'); ok(await h2(p) === 'Bankrupt', 'bankrupt screen stays');
+    await p.screenshot({ path: SHOTS + '/back_bankrupt.png' }).catch(() => {});
+    ok(!p.errs.length, 'no errors ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+  {
+    const p = await open(baseSave());
+    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('#bShift'); await p.waitForTimeout(1500);
+    await hide(p, true); await p.waitForTimeout(200);
+    await p.reload(); await p.waitForTimeout(700); await p.click('#bCont'); await p.waitForTimeout(400);
+    ok(await h2(p) === 'Shift interrupted', '"Shift interrupted" reached (' + await h2(p) + ')');
+    await leave(p, '"Shift interrupted"'); ok(await has(p, 'bLeftEnd'), '"Shift interrupted" stays');
+    ok(!p.errs.length, 'no errors ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+
+  // ---------- 5c. Browser back (web/PWA) in a shift = the phone's back; keyboard shortcuts only on the running plant ----------
+  {
+    const p = await open(baseSave());
+    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('#bShift'); await p.waitForTimeout(700);
+    await p.evaluate(() => history.back()); await p.waitForTimeout(400);
+    ok(await h2(p) === 'Pause' && !(await playing(p)), 'browser back in a shift: pause menu');
+    await p.click('#bHB'); await p.waitForTimeout(100);
+    await p.evaluate(() => history.back()); await p.waitForTimeout(400);
+    ok(await h2(p) === 'Pause', 'browser back in pause > handbook: back to the pause menu');
+    await p.evaluate(() => history.back()); await p.waitForTimeout(400);
+    ok(await h2(p) === '(hidden)' && await playing(p) && /^http:\/\/test\.local\//.test(p.url()), 'browser back in the pause menu: continue, still on the game page');
+    // keys while the pause menu is up
+    await p.evaluate(() => { window.__feeds = 0; document.getElementById('tFeed').addEventListener('click', () => window.__feeds++, true); });
+    const st = () => p.evaluate(() => ({ m: window.__rcSim().m.state, tool: ['tHammer', 'tPry', 'tLift'].filter(id => document.getElementById(id).classList.contains('on')).join(), feeds: window.__feeds, auto: document.getElementById('tAuto').classList.contains('on') }));
+    await p.keyboard.press('p'); await p.waitForTimeout(100);
+    ok(await h2(p) === 'Pause', 'key P: pause menu');
+    const s0 = await st();
+    for (const k of [' ', 's', '1', '2', '3', 'a']) await p.keyboard.press(k === ' ' ? 'Space' : k);
+    await p.waitForTimeout(100);
+    ok(JSON.stringify(await st()) === JSON.stringify(s0) && await h2(p) === 'Pause', 'pause menu: Space, S, 1/2/3, A do nothing ' + JSON.stringify(s0) + ' -> ' + JSON.stringify(await st()));
+    await p.click('#bHB'); for (const k of ['Space', 's', '2']) await p.keyboard.press(k); await p.waitForTimeout(100);
+    ok(JSON.stringify(await st()) === JSON.stringify(s0), 'pause > handbook: keys do nothing');
+    await p.click('#bBk').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    ok(await h2(p) === '(hidden)' && await playing(p), 'Escape in the pause menu: continue');
+    await p.keyboard.press('2'); await p.waitForTimeout(50);
+    ok((await st()).tool === 'tPry', 'running shift: key 2 picks the pry bar');
+    await p.keyboard.press('2');
+    // overtime question
+    await p.evaluate(() => { const s = window.__rcSim(); s.m.state = 'trip'; s.m.timer = 1e9; });
+    for (let i = 0; i < 60 && !(await has(p, 'bOtNo')); i++) await p.waitForTimeout(500);
+    const s1 = await st();
+    for (const k of ['Space', 's', '1', 'a', 'p', 'Escape']) await p.keyboard.press(k);
+    await p.waitForTimeout(100);
+    ok(await has(p, 'bOtNo') && JSON.stringify(await st()) === JSON.stringify(s1), 'overtime question: keys do nothing, the question stays');
+    await p.click('#bOtNo'); await p.waitForTimeout(400);
+    // the report: keys do nothing (mode report)
+    await p.keyboard.press('Space'); await p.keyboard.press('s');
+    ok(/Shift over/.test(await h2(p)), 'report: keys do nothing');
+    ok(!p.errs.length, 'no errors ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+
+  // ---------- 5d. Toasts never take a tap (shift, report) and are drawn above the screens ----------
+  {
+    const p = await open(baseSave());
+    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('#bShift'); await p.waitForTimeout(700);
+    await p.keyboard.press('s'); await p.waitForTimeout(400);   // "Crusher stopped and locked out …"
+    const T = await p.evaluate(() => { const t = document.getElementById('toast'), r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, under = document.elementFromPoint(x, y);
+      return { on: t.classList.contains('show'), pe: getComputedStyle(t).pointerEvents, under: under && (under.id || under.tagName), x, y }; });
+    ok(T.on && T.pe === 'none' && T.under !== 'toast', 'shift: a toast lets taps through to what is under it (' + JSON.stringify(T) + ')');
+    await p.touchscreen.tap(T.x, T.y); await p.waitForTimeout(300);
+    { const t = await toastTxt(p); ok(!/Crusher stopped/.test(t), 'shift: a tap on the toast still dismisses it (' + t + ')'); }
+    // the report: a toast over the buttons does not block them
+    await backW(p); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const ov = document.getElementById('ovMain'); ov.scrollTop = ov.scrollHeight; });
+    const B = await p.evaluate(() => { const r = document.getElementById('bOff').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await p.evaluate(() => { const t = document.getElementById('toast'); t.textContent = 'A long message that sits over the buttons of the report for a while'; t.className = 'toast show'; });
+    await p.evaluate(([x, y]) => { const t = document.getElementById('toast'); t.style.bottom = 'auto'; t.style.top = (y - 20) + 'px'; }, [B.x, B.y]);
+    const z = await p.evaluate(() => +getComputedStyle(document.getElementById('toast')).zIndex > +getComputedStyle(document.getElementById('ovMain')).zIndex);
+    ok(z, 'report: the toast is drawn above the report (readable)');
+    await p.touchscreen.tap(B.x, B.y); await p.waitForTimeout(400);
+    ok(await tabOn(p) === 'overview', 'report: "To the office" under a toast still works');
+    await p.evaluate(() => { const t = document.getElementById('toast'); t.style.top = ''; t.style.bottom = ''; });
     ok(!p.errs.length, 'no errors ' + p.errs.join(' | '));
     await p.context().close();
   }
