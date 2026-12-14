@@ -135,10 +135,14 @@
   // the strip sits right under the HUD; the Show all pill goes under the strip
   let goalShown = null, goalOpenT = 0;
   function placeGoal() {
-    const el = $('goal'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
-    if (el.classList.contains('hidden') || !h.height) { $('bView').style.top = ''; return; }
+    const el = $('goal'), bv = $('bView'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
+    if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; return; }
     el.style.top = (h.bottom - w.top) + 'px';
-    $('bView').style.top = (h.bottom - w.top + el.getBoundingClientRect().height + 10) + 'px';
+    // Show all rides at the right end of the strip, so nothing lies over the jaw mouth
+    bv.classList.add('instrip'); bv.style.left = 'auto'; bv.style.right = (w.width * 18 / 720) + 'px';
+    const b = bv.getBoundingClientRect(), n = $('goalName').getBoundingClientRect();
+    el.style.paddingRight = (b.width + w.width * 32 / 720) + 'px';
+    bv.style.top = (n.top + n.height / 2 - b.height / 2 - w.top) + 'px';
   }
   function goalOpen(ms) { const el = $('goal'); el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
   addEventListener('resize', () => setTimeout(placeGoal, 50));

@@ -224,7 +224,7 @@ function sizes() {
       g.tabs = tabs; geo.push(g); await p.context().close();
     }
     const [a, c] = geo;
-    if (vh === 640) ok(c.clock >= 30 && c.tabs >= 30 && c.view >= c.hudB && c.goal > c.view && c.toolB <= c.vh - 24 && a.clock < 30 && a.toolB > c.toolB, `${vw}x${vh} safe area respected where it reaches into the board ${JSON.stringify(geo)}`);
+    if (vh === 640) ok(c.clock >= 30 && c.tabs >= 30 && c.view >= c.hudB && c.goal >= c.hudB - 1 && c.toolB <= c.vh - 24 && a.clock < 30 && a.toolB > c.toolB, `${vw}x${vh} safe area respected where it reaches into the board ${JSON.stringify(geo)}`);
     else ok(JSON.stringify(a) === JSON.stringify(c), `${vw}x${vh} safe area outside the board: nothing moves ${JSON.stringify(geo)}`);
   }
   // the company-name decal on the crusher: the whole name (up to the name field's 28 characters), smaller or on

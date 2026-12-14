@@ -125,7 +125,11 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
       const b = sm.addRock(Rocks.genBlockPoly(650 / 2 / sm.mmpx, MATS.gneis, sm.rng, 0), (G.FX + 300) / 2, G.TOP + 30, 0, MATS.gneis); sm.step(1 / 2000); sm.liftStart(b.x, b.y); });
     await p.waitForSelector('#hoist:not(.hidden)', { timeout: 20000 }).catch(() => {}); await p.harvest('hoist');
     await p.evaluate(() => window.__rcSim().start()); await p.click('#bLower'); await p.waitForTimeout(300); await p.harvest('hoist');
-    await p.evaluate(() => window.__rcSim().stop()); await p.click('#bAside'); await p.waitForTimeout(300); await p.harvest('hoist');
+    // Drop it let that block fall: hook another one, then set it aside
+    await p.evaluate(() => { const sm = window.__rcSim(), G = Machine.G; sm.stop(); sm.m.w = 0; for (const o of sm.rocks.slice()) if (o.x < G.FX + 60 && o.y > G.TOP - 200) sm.removeRock(o);
+      const b = sm.addRock(Rocks.genBlockPoly(650 / 2 / sm.mmpx, MATS.gneis, sm.rng, 0), (G.FX + 300) / 2, G.TOP + 30, 0, MATS.gneis); sm.step(1 / 2000); sm.liftStart(b.x, b.y); });
+    await p.waitForSelector('#hoist:not(.hidden)', { timeout: 20000 }).catch(() => {});
+    await p.click('#bAside'); await p.waitForTimeout(300); await p.harvest('hoist');
     await p.click('#bPause'); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(800); await p.harvest('mid report');
     errs.push(...p.errs); await p.context().close();
   }
