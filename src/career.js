@@ -66,7 +66,7 @@ const GOALS = [
   { id: 'day150', name: 'Deliver 150 t in one day', how: 'Keep the chamber full all day: AUTO feed, the right feeder speed, and clear jams fast.', live: true, check: (s, D) => s.stats.bestDay >= 150 || (D && D.tonnes >= 150), rep: 2 },
   { id: 'spare', name: 'Keep a spare toggle plate in stock', how: 'Workshop → Spare toggle plate. Steel in the jaw snaps it; without a spare the plant stands for hours.', check: (s) => s.spareToggle >= 1 || s.up.hydro, rep: 1 },
   { id: 'plates', name: 'Turn or replace the jaw plates', how: 'Workshop → turn a plate when the bottom teeth are 30–50% worn, replace when both ends are gone.', check: (s, D, f) => !!f.plates, rep: 1 },
-  { id: 'upgrade1', name: 'Buy your first upgrade', how: 'Equipment. Small things first: a spare, the frequency converter, early start.', check: (s) => (s.stats.upgrades || 0) >= 1, rep: 2 },
+  { id: 'upgrade1', name: 'Buy your first upgrade', how: 'Equipment. Small things first: the frequency converter, early start or automatic lubrication.', check: (s) => (s.stats.upgrades || 0) >= 1, rep: 2 },
   { id: 'week', name: 'Run the quarry for two weeks', how: 'Ten working days without going bust.', check: (s) => s.stats.days >= 10, rep: 2 },
   { id: 'tier1', name: 'Buy the PE-600×900', how: 'Equipment → New crusher. Save up, or borrow against the machines in the Bank.', check: (s) => s.tier >= 1, rep: 4 },
   { id: 'sikt', name: 'Install the screening plant', how: 'Equipment → Plant. Screened products pay better and open new orders.', check: (s) => s.up.sikt, rep: 3 },
@@ -194,6 +194,7 @@ const Career = (() => {
     for (let i = 0; i < hist.length; i++) { acc += hist[i]; if (acc / tot >= 0.95) return SIEVE[i]; }
     return 9999;
   }
+  const n0 = (v) => Math.round(v).toLocaleString('en-GB');   // whole numbers with a thousands separator, like the UI (fmt.t)
   const ALLIN = ['k063', 'k090', 'k0120', 'k0250'];
   function fits(have, want) { return have === want || (ALLIN.includes(want) && ALLIN.indexOf(have) >= 0 && ALLIN.indexOf(have) < ALLIN.indexOf(want)); }
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
@@ -243,7 +244,7 @@ const Career = (() => {
       if (!s.up.sikt) r.needs.push('screening plant'); if (!s.up.kjegle && !s.up.hsi) r.needs.push('cone or impact crusher');
       r.css = Math.round((lo + (hi - lo) * 0.3) / 5) * 5;
       const sh = { f04: 0.2, f48: 0.14, f816: 0.27, f1632: 0.39 }[key];
-      r.share = sh * 0.85; r.note = 'The cone crusher makes these from everything over 32 mm. A smaller CSS on the jaw gives the cone less work and more capacity.';
+      r.share = sh * 0.85; r.note = 'The secondary crusher makes these from everything over 32 mm. A smaller CSS on the jaw gives it less work and more capacity.';
       return r;
     }
     if (RANGE[key]) {
@@ -318,7 +319,7 @@ const Career = (() => {
       // now and then a regular customer offers a frame agreement: a set amount every week for four weeks
       if (!future && s.stats.days >= 6 && (s.frames || []).length < 2 && !s.offers.some(x => x.frameOf) && r() < 0.22) {
         const tw = Math.max(40, Math.round(avg * 0.45 * 5 / 10) * 10);
-        Object.assign(o, { job: 'Frame agreement: ' + tw + ' t every week for 4 weeks', t: tw * 4, price: Math.round(PRODUCTS[key].price * Q(s).price * (1.04 + s.rep / 1000)), days: 20, frameOf: { tw, weeks: 4 } });
+        Object.assign(o, { job: 'Frame agreement: ' + n0(tw) + ' t every week for 4 weeks', t: tw * 4, price: Math.round(PRODUCTS[key].price * Q(s).price * (1.04 + s.rep / 1000)), days: 20, frameOf: { tw, weeks: 4 } });
         delete o.fi;
       }
       s.offers.push(o);
@@ -476,7 +477,7 @@ const Career = (() => {
     function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : 1); }
     const done = [], late = [];
     for (const c of s.contracts) {
-      if (c.made >= c.t - 0.5) { done.push(c); s.rep = Math.min(100, s.rep + 3); if (c.frame) income += frameWeekDone(s, c, rep); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${Math.round(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
+      if (c.made >= c.t - 0.5) { done.push(c); s.rep = Math.min(100, s.rep + 3); if (c.frame) income += frameWeekDone(s, c, rep); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
         if (c.grand && s.grand) { s.grand.done = (s.grand.done || 0) + 1; if (s.grand.done >= s.grand.lots) { s.grand.state = 'done'; s.grand.end = day; s.grand.late = Math.max(0, day - c.due); rep.events.push({ good: true, text: Q(s).grand.done }); if (s.quarry) { const g = 400000 + 200000 * (s.quarriesDone || []).length; income += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, ' + Q(s).grand.short, g]); } if (quarryMoves(s).length) rep.events.push({ good: true, text: 'Word is out. Landowners are offering you new quarries: see Overview.' }); } } }
       else if (day >= c.due) {
         const over = day - c.due + 1;
@@ -511,8 +512,8 @@ const Career = (() => {
     const wage = 3400;                                  // your own day's pay (operator)
     // blow bars and aprons in the impactor wear with the abrasiveness of the rock
     if (s.up.hsi && !s.up.kjegle && prod._sec) { let t = 0, a = 0; for (const k in D.byMat) { if (!MATS[k] || MATS[k].soil) continue; t += D.byMat[k]; a += D.byMat[k] * MATS[k].ai; } const ai = t ? a / t : 0.3; rep.costs.push(['Blow bars and aprons, impact crusher (' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock)', -Math.round(prod._sec * (2 + 60 * ai))]); }
-    if (s.strip) rep.costs.push(['Stripping overburden (' + Math.round(fedT) + ' t)', -Math.round(fedT * 4)]);
-    rep.costs.push(['Drilling and blasting, ' + (Sim.BLAST[s.blastPlan || 'normal'] || Sim.BLAST.normal).name.toLowerCase() + ' plan (' + Math.round(fedT) + ' t)', -blastKr], ['Haulage from the bench (' + (s.up.truck2 ? 'two trucks, ' : '') + (s.up.mobile ? 'short haul, ' : '') + 'drivers and diesel)', -loaderKr], ['Electricity (' + Math.round(D.kWh) + ' kWh)', -energyKr],
+    if (s.strip) rep.costs.push(['Stripping overburden (' + n0(fedT) + ' t)', -Math.round(fedT * 4)]);
+    rep.costs.push(['Drilling and blasting, ' + (Sim.BLAST[s.blastPlan || 'normal'] || Sim.BLAST.normal).name.toLowerCase() + ' plan (' + n0(fedT) + ' t)', -blastKr], ['Haulage from the bench (' + (s.up.truck2 ? 'two trucks, ' : '') + (s.up.mobile ? 'short haul, ' : '') + 'drivers and diesel)', -loaderKr], ['Electricity (' + n0(D.kWh) + ' kWh)', -energyKr],
       ['Wear parts and service (per tonne)', -wearKr], ['Your own wages', -wage],
       ['Landowner royalty (per tonne)', -royalty], ['Insurance, permits, office', -fixed]);
     if (D.otHours > 0.05) { rep.otHours = D.otHours; rep.costs.push(['Overtime ' + D.otHours.toFixed(1) + ' h (50% premium)', -Math.round(D.otHours * (wage / 8 + loaderKr / 8 * (1 + s.up.lines * 0.3)) * 1.5)]); }
@@ -521,12 +522,12 @@ const Career = (() => {
     if (s.up.sales) rep.costs.push(['Sales office', -900]);
     if (s.up.stockloader) rep.costs.push(['Wheel loader, stockpile (driver and diesel)', -1400]);
     if (s.up.lights && D.darkT > 0.05) rep.costs.push(['Floodlights (' + D.darkT.toFixed(1) + ' h)', -Math.round(D.darkT * 24 * 1.35)]);
-    if (D.leftT > 0.5) rep.events.push({ good: true, text: Math.round(D.leftT) + ' t of rock is still in the hopper and on the feeder. It waits there for tomorrow and is only paid for when it is crushed.' });
+    if (D.leftT > 0.5) rep.events.push({ good: true, text: n0(D.leftT) + ' t of rock is still in the hopper and on the feeder. It waits there for tomorrow and is only paid for when it is crushed.' });
     if (grease) rep.costs.push(['Bearing lubrication', -grease]);
     if (interest) rep.costs.push(['Interest', -interest]);
     if (D.toggleKr) rep.costs.push(['Toggle plate', -D.toggleKr]);
     if (D.claimKr) rep.costs.push(['Claim: steel in the delivery', -D.claimKr]);
-    if (D.beltDmgKr) { rep.costs.push(['Repair: rock over the edge (' + D.overspill + ' pcs)', -D.beltDmgKr]); rep.events.push({ good: false, text: `${D.overspill} rocks went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.` }); }
+    if (D.beltDmgKr) { rep.costs.push(['Repair: rock over the edge (' + D.overspill + ' pcs)', -D.beltDmgKr]); rep.events.push({ good: false, text: `${D.overspill} ${D.overspill === 1 ? 'rock' : 'rocks'} went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.` }); }
     if ((s.guard ?? 1) <= 0) rep.events.push({ good: false, text: 'The guard plate over the flywheel is smashed. Replace it in the Workshop before the next shift.' });
     else if (D.guardHits > 6) rep.events.push({ good: false, text: `The guard plate took ${D.guardHits} heavy hits today. The hopper has been overfilled.` });
     if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + D.scrap + ' pcs)', D.scrap * 450]);
@@ -577,7 +578,7 @@ const Career = (() => {
       if (f.left <= 0 || s.day < f.next) continue;
       f.left--; f.next = s.day + 5; f.week++;
       s.contracts.push({ id: s.day * 100 + 71 + f.week + (f.id % 7), cust: f.cust, job: `Frame agreement, week ${f.week} of ${f.weeks}`, key: f.key, t: f.tw, price: f.price, days: 5, due: s.day + 5, made: 0, frame: f.id });
-      rep && rep.events.push({ good: true, text: `${f.cust}: this week's ${f.tw} t ${PRODUCTS[f.key].name} under the frame agreement is on the order list.` });
+      rep && rep.events.push({ good: true, text: `${f.cust}: this week's ${n0(f.tw)} t ${PRODUCTS[f.key].name} under the frame agreement is on the order list.` });
     }
   }
   function frameWeekDone(s, c, rep) {
@@ -599,7 +600,7 @@ const Career = (() => {
     if (T && s.day > T.closes) {
       if (T.bid) {
         const r = makeRng(s.seed + T.id * 13)(), b = BIDS.find(x => x.k === T.bid);
-        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: T.id, cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${T.t} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
+        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: T.id, cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
         else rep.events.push({ good: false, text: `${T.cust} gave the tender to another quarry.` });
       }
       s.tender = null;
@@ -611,7 +612,7 @@ const Career = (() => {
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
       const avg = Math.max(150, s.prodAvg || 300), days = 8 + Math.floor(r() * 5);
       s.tender = { id: s.day * 1000 + 313, cust, job, key, t: Math.round(avg * Math.min(0.6, advise(s, key).share + 0.2) * days * 0.8 / 50) * 50, base: Math.round(PRODUCTS[key].price * Q(s).price * (1.22 + r() * 0.1)), days, closes: s.day + 1, bid: null };
-      rep && rep.events.push({ good: true, text: `${cust} has put out a tender for ${s.tender.t} t ${PRODUCTS[key].name}. Bids close tomorrow: see Orders.` });
+      rep && rep.events.push({ good: true, text: `${cust} has put out a tender for ${n0(s.tender.t)} t ${PRODUCTS[key].name}. Bids close tomorrow: see Orders.` });
     }
   }
   function placeBid(s, k) { if (!s.tender || !BIDS.some(b => b.k === k)) return 'no'; s.tender.bid = k; return 'ok'; }
@@ -686,14 +687,14 @@ const Career = (() => {
   // ---------- the foreman's tip after a shift: the one thing most worth changing ----------
   function advice(s, rep, D) {
     const run = Math.max(1, D.runT || 0), tips = [];
-    if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? 'Steel broke the toggle plate today. Keep a spare in stock; hydraulic overload protection (Equipment) passes tramp steel by itself.' : 'Steel broke the toggle plate today. A magnet over the feeder (Equipment) catches most of it before the jaw.');
+    if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? 'Steel broke the toggle plate today. Keep a spare in stock; hydraulic overload protection (Equipment) passes tramp steel by itself.' : 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.');
     if (D.trips >= 2) tips.push(`The overload relay tripped ${D.trips} times. Slow the feeder with − when the ammeter turns red, or open the CSS a little.`);
     if (D.jamT / run > 0.15) tips.push(`Rock was stuck in the feed opening ${Math.round(D.jamT / run * 100)}% of the time. ${s.up.breaker ? 'Use the breaker on the big blocks sooner,' : 'Hit the blocks with the sledge sooner, or buy a breaker,'} and a finer blast plan (Workshop) gives smaller blocks.`);
-    if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO on Tip load${s.up.loader < 2 ? ', or a bigger loader (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
+    if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO on Tip load${s.up.loader < 2 ? ', or a bigger truck (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
     if (plateLife(s) < 0.22) tips.push('The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.');
     if (!s.up.autogrease && day0(s) - s.lastGrease > 1) tips.push('The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.');
     const late = s.contracts.find(c => c.due - s.day <= 1 && c.t - c.made > Math.max(20, (s.prodAvg || 0) * 0.8));
-    if (late) tips.push(`${late.cust} needs ${Math.round(late.t - late.made)} t more by day ${late.due}. Set the CSS for ${PRODUCTS[late.key].name} and run a full shift, with overtime if needed.`);
+    if (late) tips.push(`${late.cust} needs ${n0(late.t - late.made)} t more by day ${late.due}. Set the CSS for ${PRODUCTS[late.key].name} and run a full shift, with overtime if needed.`);
     const stockT = Object.values(s.stock).reduce((a, b) => a + b, 0);
     if (stockT > Math.max(400, (s.prodAvg || 0) * 2.5)) tips.push('Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.');
     if (rep.fi && rep.fi > 22 && s.contracts.some(c => c.fi)) tips.push(`Your chippings measure FI ${rep.fi}. An impact crusher or VSI makes them more cubical.`);

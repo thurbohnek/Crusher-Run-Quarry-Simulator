@@ -182,13 +182,13 @@
       <div class="haz" aria-hidden="true"></div>
       <p class="lead">Your own aggregate quarry. A used jaw crusher with a vibrating feeder, a tractor with a tipping trailer and a quarry in the mountains. Crush shot rock, keep the machine alive, deliver orders and grow the plant.</p>
       <div class="row">
-        ${cont ? `<button class="btn pri" id="bCont">Continue · ${save.company}, day ${save.day}</button>` : ''}${save && save.over ? `<button class="btn pri" id="bResc">${esc(save.company)}: rescue offer</button>` : ''}
+        ${cont ? `<button class="btn pri" id="bCont">Continue · ${esc(save.company)}, day ${save.day}</button>` : ''}${save && save.over ? `<button class="btn pri" id="bResc">${esc(save.company)}: rescue offer</button>` : ''}
         <button class="btn ${cont ? '' : 'pri'}" id="bNew">New company</button>
         <button class="btn" id="bBook">Handbook</button>
         <button class="btn" id="bSet">Settings</button>
         <button class="btn sm" id="bSnd">${(save ? save.sound : true) ? 'Sound on' : 'Sound off'}</button>
       </div>
-      <div class="copy">© 2026 Studio.grane · All rights reserved</div></div>`;
+      <div class="copy">© 2026 Studio.grane. All rights reserved.</div></div>`;
     if ($('bResc')) $('bResc').onclick = () => { Sound.init(); Sound.setOn(save.sound); gameOver(); };
     if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); const cp = Career.loadShift(save); if (cp) shiftLeft(cp); else { office(); awayCheck(); } };
     $('bNew').onclick = () => { Sound.init(); newCompany(); };
@@ -311,7 +311,7 @@
       <h3>Active orders (${save.contracts.filter(c => !c.grand && !c.frame).length}/4)</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
-        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day <= 0 ? 'due today' : (c.due - save.day) + ' working days left'}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
+        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day <= 0 ? 'due today' : (c.due - save.day) + (c.due - save.day === 1 ? ' working day left' : ' working days left')}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
@@ -354,7 +354,7 @@
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
-        <span>Deadline</span><span>${c ? 'day ' + c.due + ' (' + Math.max(0, c.due - save.day) + ' working days left)' : 'within ' + o.days + ' working days of accepting'}</span>
+        <span>Deadline</span><span>${c ? 'day ' + c.due + ' (' + (c.due - save.day <= 0 ? 'due today' : c.due - save.day === 1 ? '1 working day left' : (c.due - save.day) + ' working days left') + ')' : 'within ' + o.days + ' working days of accepting'}</span>
         ${o.fi ? `<span>Shape</span><span>Flakiness index FI ≤ ${o.fi}${lastFI() ? ' (your last chippings: FI ' + lastFI() + ')' : ''}. Flakier chippings are paid 20% less.</span>` : ''}
         <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
       <h3>How to make it</h3>
@@ -371,7 +371,7 @@
         <div class="d">${verdict}</div>
       </div>
       ${!c ? `<div class="row"><button class="btn pri" id="bOdAcc" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept the ' + Career.grandInfo(save).short + ' (all 3 lots)' : o.frameOf ? 'Sign the frame agreement' : 'Accept order'}</button><button class="btn" id="bOdDec">Decline</button></div>` : ''}
-      ${c ? (() => { const T = Career.cancelTerms(save, id); return `<h3>Cancel</h3><div class="card"><div class="d">${T.fee ? `The customer charges ${kr(T.fee)} (10% of what is still undelivered)${T.set.length > 1 ? ' for all three lots' : ''}, and your reputation drops by ${T.rep}.` : 'You took it today and nothing is delivered yet: cancelling is free.'}${c.grand ? ' The motorway contract is cancelled as a whole; the consortium asks again in ten days.' : ''} What you have already delivered stays paid.</div><div class="row"><button class="btn sm" id="bOdCan" style="border-color:var(--red)">${c.grand ? 'Cancel the motorway contract' : 'Cancel order'}</button></div></div>`; })() : ''}
+      ${c ? (() => { const T = Career.cancelTerms(save, id); return `<h3>Cancel</h3><div class="card"><div class="d">${T.fee ? `The customer charges ${kr(T.fee)} (10% of what is still undelivered)${T.set.length > 1 ? ' for all three lots' : ''}, and your reputation drops by ${T.rep}.` : 'You took it today and nothing is delivered yet: cancelling is free.'}${c.grand ? ` The ${Career.grandInfo(save).short} is cancelled as a whole; ${esc(Career.grandInfo(save).cust)} asks again in ten days.` : ''} What you have already delivered stays paid.</div><div class="row"><button class="btn sm" id="bOdCan" style="border-color:var(--red)">${c.grand ? 'Cancel the ' + Career.grandInfo(save).short : 'Cancel order'}</button></div></div>`; })() : ''}
       <p class="muted">Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.</p>`;
     $('bOdBack').onclick = () => tabOrders(el);
     if ($('bOdCss')) $('bOdCss').onclick = () => { save.css = a.css; Career.store(save); toast(save.up.hydro ? `CSS set to ${a.css} mm.` : `Shims changed: CSS ${a.css} mm.`, 2400, 'good'); orderDetail(el, id); };
@@ -550,7 +550,7 @@
         <dt>Energy</dt><dd>Bond's law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.</dd>
         <dt>Products</dt><dd>Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120. With a cone crusher: 0/4, 4/8, 8/16, 16/32.</dd>
         <dt>Blast plan</dt><dd>The rock size comes from the bench, not from the crusher. Fine blasting costs more explosive but gives rock a small jaw can take; coarse blasting is cheaper but makes blocks a small jaw chokes on. A big jaw pays for itself on cheap, coarse rock.</dd>
-        <dt>Haulage</dt><dd>The truck sets the load: a tractor trailer, a 25 t articulated hauler or a 40 t rigid truck. A bigger crusher eats a load faster, so a bigger truck or a second one keeps it fed.</dd>
+        <dt>Haulage</dt><dd>The truck sets the load: a tractor with a tipping trailer, a 25 t dump truck or a 40 t dump truck. A bigger crusher eats a load faster, so a bigger truck or a second one keeps it fed.</dd>
         <dt>Soil and fill</dt><dd>The top of the bench brings soil and gravel. Stripping the overburden keeps it out of the loads; a scalper under the grizzly takes what still comes and makes cheap fill of it, so it does not spoil your product.</dd>
         <dt>Secondary crushers</dt><dd>Cone crusher: compressive, little wear in hard rock. Impact crusher (HSI): cubical chippings that pay more, but the blow bars wear fast in hard, abrasive rock. VSI: rock-on-rock, makes manufactured sand.</dd>
         <dt>Mobile crusher</dt><dd>On crawler tracks the jaw walks to the face: a short haul, less diesel, and you choose the bench: soft rock on top, hard rock deep down.</dd>
@@ -589,7 +589,7 @@
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
       ${shopHTML()}
-      ${window.Studio && Studio.ui && Studio.ui.cloud && Studio.cloud && Studio.cloud.on ? '<h3>Backup</h3><div class="row"><button class="btn sm" id="sCloud">Backup &amp; restore code</button></div><p class="muted">Your company is backed up with a restore code, so you can move it to a new phone.</p>' : ''}
+      ${window.Studio && Studio.ui && Studio.ui.cloud && Studio.cloud && Studio.cloud.on ? '<h3>Backup</h3><div class="row"><button class="btn sm" id="sCloud">Backup and restore code</button></div><p class="muted">Your company is backed up with a restore code, so you can move it to a new phone.</p>' : ''}
       <h3>Feedback</h3>
       <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
       <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the <a href="https://studio.grane.app/crusher/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>

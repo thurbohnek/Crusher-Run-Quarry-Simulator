@@ -1,0 +1,167 @@
+// QA: every player-visible string, scanned in the running game (360×800 phone).
+// Visits title, new company, handbook, settings, every office tab at three stages of a career, order details,
+// a shift (HUD, canvas text, pause, overtime), the shift report, the finale, the rescue screen, the away card and
+// the "shift interrupted" screen. Collects document text, attribute text (aria-label, title, placeholder), every
+// text node the page ever shows (MutationObserver: toasts, captions, hints) and every string drawn on a canvas
+// (fillText/strokeText). Fails on placeholder bugs, Norwegian ids, singular/plural slips and mismatched names.
+// node test/qa_text.js   (needs node build.js first)
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
+const { Career } = L;
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'rock-crusher.html'), 'utf8');
+
+function midSave() {
+  const s = Career.newGame('Granite & Co'); s.seed = 7; s.day = 30; s.tier = 2; s.up.sikt = true; s.up.kjegle = true; s.css = 110; s.prodAvg = 900; s.stats.days = 29; s.stats.totalT = 30000;
+  s.hist = [{ day: 28, t: 850, net: 30000, money: 460000 }, { day: 29, t: 900, net: 40000, money: 500000 }]; s.lastHist = [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0]; s.lastCss = 110; s.money = 500000; s.lastMain = 'f816';
+  s.tut = { coachOffice: 1, coachShift: 1 }; s.goals.done = { tip1: 3, crush5: 3, feed: 3, sledge: 3, shift1: 1, order1: 2, deliver1: 4, week: 10, tier1: 12, sikt: 14, t5000: 15, tier2: 20, kjegle: 25 };
+  s.stock = { f816: 120, f04: 2400.4 }; s.spareToggle = 1;
+  s.tender = { id: 30313, cust: 'County Highways', job: 'road widening', key: 'f032', t: 4000, base: 170, days: 10, closes: 30, bid: null };
+  s.offers = [{ id: 1, cust: 'Baker & Sons Builders', job: 'Frame agreement: 400 t every week for 4 weeks', key: 'f816', t: 1600, price: 160, days: 20, made: 0, frameOf: { tw: 400, weeks: 4 } },
+    { id: 2, cust: 'City Asphalt Works', job: 'aggregate for asphalt', key: 'f48', t: 600, price: 220, days: 5, made: 0, fi: 20 }];
+  s.contracts = [{ id: 11, cust: 'Riverside Council', job: 'water main trench', key: 'f1632', t: 1200, price: 190, days: 3, due: 31, made: 300 },
+    { id: 12, cust: 'Valley Council', job: 'footpath and cycle track', key: 'f04', t: 300, price: 120, days: 2, due: 30, made: 10 }];
+  s.frames = [{ id: 99, cust: 'Stonebridge Construction', key: 'f816', tw: 300, price: 165, weeks: 4, left: 3, done: 1, week: 2, next: 33 }];
+  return s;
+}
+function lateSave() {
+  const s = midSave(); s.day = 140; s.tier = 3; s.css = 200; s.prodAvg = 2400; s.stats.days = 139; s.stats.totalT = 330000; s.money = 3500000; s.loan = 400000; s.rep = 80;
+  Object.assign(s.up, { breaker: 2, hydro: true, magnet: true, vfd: true, early: true, autogrease: true, lights: true, sales: true, stockloader: true, loader: 2, blast: true, dust: true, lines: 2, truck2: true, scalper: true, mobile: true, vsi: true });
+  s.feedMm = 250; s.bench = 'hard'; s.quarry = 1; s.quarryT0 = 260000; s.quarriesDone = [0]; s.grand = { state: 'active', day: 135, lots: 3, done: 0, start: 135 };
+  const G = Career.QUARRIES[1].grand;
+  s.contracts = [1, 2, 3].map(i => ({ id: 1350777 + i, cust: G.cust, job: G.job + ' · Lot ' + i, key: ['f816', 'f1632', 'f63120'][i - 1], t: 9000, price: 250, days: 24, due: 159, made: 1000 * i, grand: true }));
+  s.investor = { share: 0.2, until: 170 }; s.cos = { own: ['factory', 'yellow'], paint: 'yellow', decal: true, decalOn: true };
+  for (const g of Career.GOALS) if (g.id !== 'grand') s.goals.done[g.id] = s.goals.done[g.id] || 100;
+  s.goals.done.grand = 120; s.finalShown = 1;
+  return s;
+}
+function finaleSave() {
+  const s = lateSave(); s.quarry = 0; s.quarryT0 = 0; s.quarriesDone = []; s.contracts = []; s.investor = null;
+  // the last of the three lots is all but delivered: tonight's books finish it, and the last milestone falls
+  s.grand = { state: 'active', day: 120, lots: 3, done: 2, start: 120 };
+  s.contracts = [{ id: 1200779, cust: Career.QUARRIES[0].grand.cust, job: Career.QUARRIES[0].grand.job + ' · Lot 3', key: 'f63120', t: 3000, price: 200, days: 24, due: 144, made: 2999.8, grand: true }];
+  delete s.goals.done.grand; delete s.finalShown; return s;
+}
+function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.neg = 5; s.up.breaker = 1; s.up.magnet = true; return s; }
+
+(async () => {
+  const b = await chromium.launch(); let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
+  const all = new Map();   // text -> where it was seen
+  const add = (t, where) => { for (const line of String(t).split('\n')) { const l = line.trim(); if (l && !all.has(l)) all.set(l, where); } };
+  async function page(save, extra) {
+    const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await ctx.addInitScript(([sv, ex]) => {
+      try { localStorage.setItem('rc_kit.dev', '1'); if (!sessionStorage.getItem('seeded')) { if (sv) localStorage.setItem('rc_save_v5', sv); else localStorage.removeItem('rc_save_v5'); if (ex) localStorage.setItem('rc_shift', ex); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
+      window.RC_NOTOUR = 1; window.__txt = [];
+      for (const fn of ['fillText', 'strokeText']) { const o = CanvasRenderingContext2D.prototype[fn]; CanvasRenderingContext2D.prototype[fn] = function (t, ...a) { if (window.__txt.length < 20000 && !window.__txt.includes('C:' + t)) window.__txt.push('C:' + t); return o.call(this, t, ...a); }; }
+      const grab = (n) => { if (n.nodeType === 3) { if (n.parentNode && /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) return; const v = n.nodeValue.trim(); if (v && window.__txt.length < 20000) window.__txt.push('M:' + v); } else if (n.nodeType === 1 && !/^(SCRIPT|STYLE)$/.test(n.nodeName)) { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let x = w.nextNode(); x; x = w.nextNode()) grab(x); } };
+      new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') grab(m.target); else if (/^(SCRIPT|STYLE)$/.test(m.target.nodeName)) continue; else m.addedNodes.forEach(grab); } }).observe(document, { subtree: true, childList: true, characterData: true });
+    }, [save ? JSON.stringify(save) : null, extra ? JSON.stringify(extra) : null]);
+    const p = await ctx.newPage(); p.errs = [];
+    p.on('pageerror', e => p.errs.push('PAGEERR ' + e.message));
+    await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+    await p.route(/^http:\/\/test\.local\//, r => r.fulfill({ contentType: 'text/html', body: HTML }));
+    await p.goto('http://test.local/?nointro'); await p.waitForTimeout(900);
+    p.snap = async (where) => {
+      const t = await p.evaluate(() => {
+        const out = [document.body.innerText];
+        document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(e => { for (const a of ['aria-label', 'title', 'placeholder']) if (e.getAttribute(a)) out.push(e.getAttribute(a)); });
+        return out.join('\n');
+      });
+      add(t, where);
+    };
+    p.harvest = async (where) => { await p.snap(where); for (const t of await p.evaluate(() => window.__txt.splice(0))) add(t.slice(2), where + (t[0] === 'C' ? ' (canvas)' : ' (dom)')); };
+    p.tabs = async (where) => { for (const t of ['overview', 'orders', 'workshop', 'equipment', 'bank', 'hb', 'set']) { await p.click(`[data-t="${t}"]`); await p.waitForTimeout(120); await p.snap(where + ' tab ' + t); }
+      await p.click('[data-t="orders"]'); await p.waitForTimeout(100);
+      const ids = await p.$$eval('[data-od]', els => els.map(e => e.dataset.od));
+      for (const id of ids) { await p.click(`[data-od="${id}"] .t`); await p.waitForTimeout(120); await p.snap(where + ' order ' + id); if (await p.$('#bOdCan')) { await p.click('#bOdCan'); await p.snap(where + ' cancel ' + id); } await p.click('#bOdBack'); await p.waitForTimeout(80); } };
+    p.closeCards = async () => { for (let i = 0; i < 3; i++) { if (await p.$('#adCardOk')) { await p.click('#adCardOk'); await p.waitForTimeout(100); } } };
+    return p;
+  }
+  const errs = [];
+  // 1: fresh install: title, handbook, settings, new company, day 1, the first shift and its report
+  {
+    const p = await page(null);
+    await p.harvest('title');
+    await p.click('#bBook'); await p.waitForTimeout(150); await p.harvest('handbook'); await p.click('#bBk');
+    await p.click('#bSet'); await p.waitForTimeout(150); await p.harvest('settings (title)'); await p.click('#bSetBk');
+    await p.click('#bNew'); await p.waitForTimeout(150); await p.harvest('new company');
+    await p.click('#bGo'); await p.waitForTimeout(400); await p.tabs('day 1');
+    await p.click('#bShift'); await p.waitForTimeout(2500); await p.click('#tFeed'); await p.waitForTimeout(7000);
+    await p.click('#tHammer'); await p.waitForTimeout(300); await p.click('#tPry'); await p.click('#tLift'); await p.click('#tMotor'); await p.waitForTimeout(500); await p.click('#tFeed'); await p.waitForTimeout(800); await p.click('#tMotor');
+    await p.harvest('first shift');
+    await p.click('#bPause'); await p.waitForTimeout(150); await p.harvest('pause');
+    await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(800); await p.harvest('report day 1');
+    await p.click('#bOff'); await p.waitForTimeout(400); await p.harvest('office day 2');
+    errs.push(...p.errs); await p.context().close();
+  }
+  // 2: mid-career: away card, tender, frame agreement, contracts due today and tomorrow
+  {
+    const s = midSave(); s.lastSeen = Date.now() - 6 * 3.6e6;
+    const p = await page(s);
+    await p.click('#bCont'); await p.waitForTimeout(500); await p.harvest('away card'); await p.closeCards();
+    await p.tabs('mid'); await p.harvest('mid office');
+    await p.click('#bShift'); await p.waitForTimeout(2500); await p.click('#tFeed'); await p.waitForTimeout(6000); await p.harvest('mid shift');
+    await p.click('#bPause'); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(800); await p.harvest('mid report');
+    errs.push(...p.errs); await p.context().close();
+  }
+  // 3: late career at a second quarry: grand project active, every upgrade, hydraulics, breaker, investor, overtime
+  {
+    const p = await page(lateSave());
+    await p.click('#bCont'); await p.waitForTimeout(500); await p.closeCards();
+    await p.tabs('late'); await p.harvest('late office');
+    await p.click('#bShift'); await p.waitForTimeout(2500); await p.click('#tFeed'); await p.waitForTimeout(5000); await p.click('#cPlus'); await p.waitForTimeout(500); await p.harvest('late shift');
+    // spool the clock: a "toggle broken" wait runs the clock 14× (the same as a real repair)
+    await p.evaluate(() => { const sm = window.__rcSim(); sm.m.state = 'broken'; sm.m.timer = 1e6; });
+    await p.waitForFunction(() => document.getElementById('bOtNo') || document.getElementById('bOff'), null, { timeout: 60000 }).catch(() => {});
+    await p.harvest('overtime ask');
+    if (await p.$('#bOtYes')) { await p.click('#bOtYes'); await p.waitForTimeout(300); await p.harvest('overtime'); await p.waitForFunction(() => document.getElementById('bOff'), null, { timeout: 60000 }).catch(() => {}); }
+    else if (await p.$('#bOtNo')) await p.click('#bOtNo');
+    await p.waitForTimeout(500); await p.harvest('late report');
+    ok(!!(await p.$('#bOff')), 'late shift reached the report');
+    errs.push(...p.errs); await p.context().close();
+  }
+  // 4: the finale (last milestone falls on this shift's books)
+  {
+    const p = await page(finaleSave());
+    await p.click('#bCont'); await p.waitForTimeout(500); await p.closeCards();
+    await p.click('#bShift'); await p.waitForTimeout(1500); await p.click('#bPause'); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(800); await p.harvest('finale report');
+    await p.click('#bOff'); await p.waitForTimeout(17500); await p.harvest('finale captions');
+    await p.mouse.click(180, 400); await p.waitForTimeout(2500); await p.harvest('finale roll');
+    await p.mouse.click(180, 400); await p.waitForTimeout(1000); await p.harvest('finale end');
+    ok(!!(await p.$('#bFinGo')), 'finale reached its end card');
+    errs.push(...p.errs); await p.context().close();
+  }
+  // 5: bankrupt: rescue offer
+  {
+    const p = await page(overSave());
+    await p.harvest('title (bankrupt)'); await p.click('#bResc'); await p.waitForTimeout(300); await p.harvest('rescue');
+    errs.push(...p.errs); await p.context().close();
+  }
+  // 6: a shift left half-way (checkpoint)
+  {
+    const s = midSave(); s.contracts = []; const D = { tonnes: 1, dumps: 1, fedT: 1, hist: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], byMat: { marmor: 1 }, kWh: 3, crushes: 3, blows: 0, splits: 0, spalls: 0, toggles: 0, trips: 0, jamT: 0, idleT: 0, runT: 10 };
+    const p = await page(s, { v: 1, day: s.day, seed: s.seed, t: 0.4, carry0: 0, D });
+    await p.click('#bCont'); await p.waitForTimeout(400); await p.harvest('shift interrupted');
+    await p.click('#bLeftEnd'); await p.waitForTimeout(600); await p.harvest('report after leaving');
+    errs.push(...p.errs); await p.context().close();
+  }
+  await b.close();
+
+  const texts = [...all.keys()];
+  const out = path.join(require('os').tmpdir(), 'qa_text_strings.txt'); fs.writeFileSync(out, texts.map(t => all.get(t) + '\t' + t).join('\n'));
+  ok(texts.length > 400, 'collected ' + texts.length + ' distinct strings');
+  ok(!errs.length, 'no page errors ' + errs.join(' | '));
+  const bad = (re, what, filter) => { const hits = texts.filter(t => re.test(t) && (!filter || filter(t))); ok(!hits.length, what + (hits.length ? ': ' + hits.slice(0, 6).map(t => `[${all.get(t)}] ${t.slice(0, 140)}`).join(' || ') : '')); };
+  bad(/\bundefined\b|\bNaN\b|Infinity|\[object|\bnull\b/, 'no undefined/NaN/Infinity/null/[object]');
+  bad(/\S {2,}\S/, 'no double spaces');
+  bad(/\b(granitt|gneis|skifer|marmor|kjegle|sikt|spreng|jord|stein|knuser|steinbrudd|pukk|grus|kunde|ordre|dag|uke|skift|kr)\b/i, 'no Norwegian words or internal ids');
+  bad(/norw|norge|norsk|steel ?works|stålverk|mo i rana|[æøåÆØÅ]/i, 'no references to Norway or the steel works');
+  bad(/(^|[^\d.,])1 (days|working days|trucks|tonnes|rocks|loads|times|hours|weeks|lots|orders|blocks|stones|lines|stars)\b/, 'no "1 <plural>"');
+  bad(/\b(colors?|catalog|millimeters?|meters?|tons)\b/i, 'UK spelling throughout (colour, catalogue, millimetre, metre, tonne)');
+  bad(/\d{4,}\s?t\b/, 'tonnages of 1,000 and more have a thousands separator', t => !/\b(19|20)\d\d\b/.test(t));
+  bad(/motorway/i, 'no motorway wording at another quarry\'s grand project', t => /^Cancel|cancelled as a whole/.test(t));
+  bad(/Feed (\d+)×(\d+) mm/, 'type plate feed opening matches the model name', t => { const m = t.match(/Feed (\d+)×(\d+) mm/); return !['400×600', '600×900', '900×1200', '1200×1500'].includes(m[1] + '×' + m[2]); });
+  bad(/bigger loader/, 'trucks are called trucks (no "bigger loader")');
+  bad(/magnet over the feeder/i, 'no tip promising the magnet stops steel before the jaw');
+  console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
+})();
