@@ -201,11 +201,17 @@
     $('bSet').onclick = () => { Sound.init(); settings(() => title()); };
     $('bSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); $('bSnd').textContent = v ? 'Sound on' : 'Sound off'; };
   }
+  // the head start after the finale ("New company with a head start") waits in storage until a company is started,
+  // so closing the app before Start company does not lose it; it is used once
+  const LEGACY_KEY = 'rc_legacy';
+  const legacyGet = () => { let n = legacyNext; try { n = n || +localStorage.getItem(LEGACY_KEY) || 0; } catch (e) {} return n > 0 ? Math.floor(n) : 0; };
+  const legacySet = (n) => { legacyNext = n; try { if (n) localStorage.setItem(LEGACY_KEY, String(n)); else localStorage.removeItem(LEGACY_KEY); } catch (e) {} };
   function newCompany() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
+    const lg = legacyGet();
     ov.innerHTML = `<div class="pad">
       <h2>New company</h2>
-      <p class="lead">You have bought a used 1998 PE-400×600, hired a tractor with a tipping trailer and a driver, and got permission to take rock from a bench in the quarry. The plates are half worn. There is ${kr(140000)} in the account.</p>
+      <p class="lead">You have bought a used 1998 PE-400×600, hired a tractor with a tipping trailer and a driver, and got permission to take rock from a bench in the quarry. The plates are half worn. There is ${kr(140000 + (lg ? 100000 : 0))} in the account${lg ? ', with your head start: customers know your name' : ''}.</p>
       <label for="iName" class="lab">Company name</label>
       <input type="text" id="iName" maxlength="28" value="Rockside Ltd" autocomplete="off">
       <h3>How a day works</h3>
@@ -221,7 +227,8 @@
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      Career.clearShift(); save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
+      const lg = legacyGet();
+      Career.clearShift(); save = Career.newGame(n); if (lg) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = lg; } Career.genOffers(save); Career.store(save); if (lg) legacySet(0); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -777,7 +784,7 @@
       <div class="finskip" id="finSkip">Tap to skip</div>`;
     ov.onclick = (e) => { if (e.target.closest('button')) return; finSkip(); };
     $('bFinGo').onclick = () => { fin = null; $('ovMain').onclick = null; tab = 'overview'; office(); };
-    $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacyNext = (save.legacy || 0) + 1; newCompany(); };
+    $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacySet((save.legacy || 0) + 1); newCompany(); };
     Sound.ui('shiftEnd'); setTimeout(() => Sound.ui('shiftEnd'), 1800);
     studioEv('finale', { days, stars });
   }
