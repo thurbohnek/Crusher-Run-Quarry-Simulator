@@ -1095,10 +1095,14 @@
     Machine.setCSS(sim, cssNow); cssCache = null; cssT = 0;
   }
   let pid = null;
+  const capture = (e) => { try { cv.setPointerCapture(e.pointerId); } catch (er) { /* the pointer can already be gone */ } };
   cv.addEventListener('pointerdown', (e) => {
     Sound.init();
+    // a primary pointerdown starts a new gesture with no fingers down: a pointer whose pointerup/pointercancel was lost
+    // (WebView interruptions, system gestures) must not keep every tool dead for the rest of the session
+    if (e.isPrimary && pid !== null) { pid = null; panP = null; }
     if (mode !== 'shift' || paused || pid !== null || pinching) return;
-    if (!tool) { panP = scr(e); pid = e.pointerId; cv.setPointerCapture(e.pointerId); return; }
+    if (!tool) { panP = scr(e); pid = e.pointerId; capture(e); return; }
     const p = toWorld(e);
     if (tool === 'hammer') {
       if (sim.up.breaker) {
@@ -1121,7 +1125,7 @@
       else hint('lift', 'The chain hooks the block onto the hoist. Take the top ones first so the rest don\'t lock up.');
       return;
     }
-    pid = e.pointerId; cv.setPointerCapture(e.pointerId);
+    pid = e.pointerId; capture(e);
   });
   cv.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pid || pinching) return;
