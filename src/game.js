@@ -519,18 +519,20 @@
     const lim = Career.loanLimit(save);
     // PTL M-02: never offer more than the bank will lend (takeLoan caps at the limit)
     const room = Math.max(0, lim - save.loan), room1 = Math.min(100000, room), room5 = Math.min(500000, room);
+    const pay = Career.repayable(save);   // the repay buttons show what is really repaid: never more than the account holds
     el.innerHTML = `
       <div class="card"><div class="t">Investment loan</div>
         <div class="d">The bank lends against the machines as security. Interest ${Math.round(Career.LOAN_RATE * 100)}% a year, charged daily, and a ${Math.round(Career.LOAN_FEE * 100)}% arrangement fee on each new loan. The account can go down to ${kr(-100000)} on overdraft (18%), but five days below that means bankruptcy.</div>
         <div class="ledger"><span>Current loan</span><span>${kr(save.loan)}</span><span>Loan limit</span><span>${kr(lim)}</span><span>Interest per day</span><span>${kr(save.loan * Career.LOAN_RATE / 250)}</span>${save.investor ? `<span>Investor</span><span>${Math.round(save.investor.share * 100)}% of income until day ${save.investor.until}</span>` : ''}</div>
-        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}<button class="btn sm" id="bR1" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay all</button></div>
+        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}${pay > 100000 ? `<button class="btn sm" id="bR1">Repay ${kr(100000)}</button>` : ''}<button class="btn sm" id="bRA" ${pay ? '' : 'disabled'}>${pay && pay >= save.loan ? 'Repay all · ' + kr(pay) : pay ? 'Repay ' + kr(pay) + ' (all in the account)' : 'Repay'}</button></div>
+        ${save.loan > 0 && !pay ? '<div class="spec">Nothing to repay with: the account is empty.</div>' : ''}
       </div>
       <h3>Statistics</h3>
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${save.stats.crushes.toLocaleString('en-GB')}</span><span>Sledgehammer blows</span><span>${save.stats.blows.toLocaleString('en-GB')}</span><span>Blocks split by hand</span><span>${(save.stats.splits || 0).toLocaleString('en-GB')}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
       <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
-    a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
+    a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); if ($('bR1')) a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
   function bookHTML() {
     return `<div class="hb" style="display:flex;flex-direction:column;gap:calc(var(--u)*16)">

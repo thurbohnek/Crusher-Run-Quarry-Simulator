@@ -101,7 +101,7 @@ const Career = (() => {
     };
   }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v >= 1 && s.v <= VERSION) { const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {}); return out; } } catch (e) {}
+    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v >= 1 && s.v <= VERSION) { const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {}); out.loan = Math.max(0, Math.round(+out.loan || 0)); return out; } } catch (e) {}
     return null;
   }
   function store(s) { try { if (s && !s.over) s.lastSeen = seenNow(s.lastSeen, Date.now()); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }   // lastSeen: for the production while away
@@ -646,7 +646,7 @@ const Career = (() => {
 
   // ---------- rescue: when the bank pulls the plug, an investor can step in (on hard terms) ----------
   function rescueTerms(s) {
-    const debt = Math.max(0, -s.money), n = s.rescues || 0;
+    const debt = Math.max(0, Math.round(-s.money)), n = s.rescues || 0;
     // equipment is sold at half price, most valuable first, until the overdraft is covered,
     // but never a piece that another machine you keep depends on
     const sold = []; let cover = 0;
@@ -670,7 +670,7 @@ const Career = (() => {
   function rescue(s) {
     if (!s.over) return 'no';
     const R = rescueTerms(s);
-    s.up = R.up; s.money = Math.max(0, s.money + R.cover) + 40000; s.loan += R.loan; s.rep = Math.max(0, s.rep - R.rep);
+    s.up = R.up; s.money = Math.round(Math.max(0, s.money + R.cover) + 40000); s.loan = Math.round(s.loan + R.loan); s.rep = Math.max(0, s.rep - R.rep);
     s.over = false; s.neg = 0; s.rescues = (s.rescues || 0) + 1;
     s.investor = { share: R.share, until: s.day + R.days };
     s.contracts = []; s.frames = []; s.tender = null;
@@ -765,14 +765,17 @@ const Career = (() => {
   function nextGoal(s) { if (!s.goals) return null; return GOALS.find(g => !s.goals.done[g.id]) || null; }
   function goalsDone(s) { return s.goals ? Object.keys(s.goals.done).length : 0; }
   const LOAN_RATE = 0.12, LOAN_FEE = 0.02;
-  function takeLoan(s, amt) { const lim = loanLimit(s); const a = Math.min(amt, lim - s.loan); if (a <= 0) return 'limit'; s.loan += a; s.money += a - Math.round(a * LOAN_FEE); return 'ok'; }
-  function repay(s, amt) { const a = Math.min(amt, s.loan, Math.max(0, s.money)); if (a <= 0) return 'no'; s.loan -= a; s.money -= a; return 'ok'; }
+  // loans move in whole dollars (a rescue used to leave cents on the loan)
+  function takeLoan(s, amt) { const lim = loanLimit(s); const a = Math.floor(Math.min(amt, lim - s.loan)); if (a <= 0) return 'limit'; s.loan += a; s.money += a - Math.round(a * LOAN_FEE); return 'ok'; }
+  // what a repayment can be: no more than the loan, and no more than the whole dollars in the account
+  function repayable(s, amt = Infinity) { return Math.max(0, Math.min(amt, Math.ceil(s.loan), Math.floor(Math.max(0, s.money)))); }
+  function repay(s, amt) { const a = repayable(s, amt); if (a <= 0) return 'no'; s.loan = Math.max(0, s.loan - a); s.money -= a; return 'ok'; }
 
   return {
     VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
-    endDay, takeLoan, repay, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, takeLoan, repay, repayable, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
