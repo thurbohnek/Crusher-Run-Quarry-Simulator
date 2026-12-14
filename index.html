@@ -39,7 +39,10 @@
 html{box-sizing:border-box;height:100%} *,*::before,*::after{box-sizing:inherit}
 html,body{margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
 body{height:100%;position:relative;font-family:var(--ui);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-#wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1a1a1a;--u:.5px}
+#wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1a1a1a;--u:.5px;
+  /* safe area (status bar, notch / cutout, gesture bar) when the app shows the system bars: only the part that reaches into
+     the board counts (--bt = the board's distance from the top and bottom of the screen, set by resize) */
+  --sat:max(0px,calc(env(safe-area-inset-top,0px) - var(--bt,0px)));--sab:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--bt,0px)))}
 #cv{display:block;width:100%;height:100%;touch-action:none}
 html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .ov{touch-action:pan-y}
@@ -47,8 +50,8 @@ button{font-family:inherit;color:inherit}
 .hidden{display:none!important}
 
 /* ---------- HUD ---------- */
-.hud{position:absolute;left:0;right:0;top:0;padding-top:env(safe-area-inset-top);display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:calc(var(--u)*16);
-  padding:calc(var(--u)*12) calc(var(--u)*18);background:linear-gradient(rgba(12,13,15,.92),rgba(12,13,15,.55));border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.45);pointer-events:none}
+.hud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:calc(var(--u)*16);
+  padding:calc(var(--u)*12 + var(--sat)) calc(var(--u)*18) calc(var(--u)*12);background:linear-gradient(rgba(12,13,15,.92),rgba(12,13,15,.55));border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.45);pointer-events:none}
 .hud .blk{display:flex;flex-direction:column;line-height:1.02;min-width:0}
 /* a long state chip (Overload relay ⏩, Toggle broken ⏩) or a long weather line must not squeeze "Delivered today" to nothing:
    the middle column keeps a minimum, the value column its full width, and the small labels end in … instead of wrapping */
@@ -58,83 +61,97 @@ button{font-family:inherit;color:inherit}
 .hud .blk:nth-child(3){min-width:max-content}
 .lab{font-size:max(10px,calc(var(--u)*16));color:var(--muted);text-transform:uppercase;letter-spacing:.13em}
 .val{font-size:calc(var(--u)*34);font-weight:700;font-variant-numeric:tabular-nums}
-.val small{font-size:.55em;color:var(--muted);font-weight:600;margin-left:.2em}
-.chip{display:inline-flex;align-items:center;gap:calc(var(--u)*6);font-size:calc(var(--u)*18);font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:calc(var(--u)*3) calc(var(--u)*10);border-radius:calc(var(--u)*4);background:#2a2d31;color:var(--ink)}
+.val small{font-size:max(10px,.55em);color:var(--muted);font-weight:600;margin-left:.2em}
+.chip{display:inline-flex;align-items:center;gap:calc(var(--u)*6);font-size:max(10px,calc(var(--u)*18));font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:calc(var(--u)*3) calc(var(--u)*10);border-radius:calc(var(--u)*4);background:#2a2d31;color:var(--ink)}
 .chip.run{background:#294a22;color:#c7f0a6}.chip.warn{background:#5a3d0a;color:#ffd892}.chip.bad{background:#5e1c12;color:#ffc2b5;animation:blink .6s steps(2) infinite}
 .chip.stop{background:#2c3e57;color:#cfe3ff}
 @keyframes blink{50%{filter:brightness(1.4)}}
-.prodline{font-size:calc(var(--u)*19);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prodline{font-size:max(10.5px,calc(var(--u)*19));color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pause.spd{font-size:calc(var(--u)*22)}
 .pause.spd.on{background:#ffd000;color:#14161a;border-color:#ffd000}
 .card.tap{cursor:pointer}
-.card .more{margin-top:calc(var(--u)*6);font-size:calc(var(--u)*17);color:#ffd000;letter-spacing:.03em}
+.card .more{margin-top:calc(var(--u)*6);font-size:max(10.5px,calc(var(--u)*17));color:#ffd000;letter-spacing:.03em}
 .card.warnc{border-color:#ffd000}
-#fLv{display:inline-block;width:calc(var(--u)*84);text-align:center}
-#fSpd{display:inline-block;width:calc(var(--u)*120);white-space:nowrap}
-.fslw{position:relative;width:calc(var(--u)*44);height:calc(var(--u)*300);flex-shrink:0}
-.gauge.fslbox{padding:calc(var(--u)*10) calc(var(--u)*4)}
-.fslw input.fsl{position:absolute;left:calc(var(--u)*-128);top:calc(var(--u)*128);width:calc(var(--u)*300);height:calc(var(--u)*44);transform:rotate(-90deg);accent-color:#ffd000;margin:0;touch-action:none;cursor:pointer;pointer-events:none}
-.gauge.fslbox{touch-action:none;cursor:pointer}
+/* the feeder's speed slider (frequency converter) runs across the feeder panel; the whole strip takes the finger */
+.fslw{position:relative;width:100%;height:max(26px,calc(var(--u)*50));touch-action:none;cursor:pointer;pointer-events:auto}
+.fslw input.fsl{position:absolute;left:0;top:0;width:100%;height:100%;accent-color:#ffd000;margin:0;touch-action:none;cursor:pointer;pointer-events:none}
 .fsl.hidden,.fc.hidden{display:none}
-.gchip{font-size:calc(var(--u)*15);letter-spacing:.06em;color:#8fc46a;font-weight:700}
+.gchip{font-size:max(10px,calc(var(--u)*15));letter-spacing:.06em;color:#8fc46a;font-weight:700}
 .gchip.hot{color:#ffb3a3}
-.pause{pointer-events:auto;width:max(38px,calc(var(--u)*56));height:max(38px,calc(var(--u)*56));border-radius:calc(var(--u)*8);border:calc(var(--u)*2) solid var(--line);background:rgba(30,32,36,.9);font-size:calc(var(--u)*24);font-weight:700}
-.gauges{position:absolute;right:calc(var(--u)*10);top:calc(var(--u)*560);display:flex;flex-direction:row;gap:calc(var(--u)*8);align-items:flex-start;pointer-events:none}
-.gcol{display:flex;flex-direction:column;gap:calc(var(--u)*8);align-items:flex-end}
+.pause{pointer-events:auto;width:max(40px,calc(var(--u)*56));height:max(40px,calc(var(--u)*56));border-radius:calc(var(--u)*8);border:calc(var(--u)*2) solid var(--line);background:rgba(30,32,36,.9);font-size:calc(var(--u)*24);font-weight:700}
+/* the shift gauges: one tidy column on the crusher's frame, right of the jaw. It is fixed on the screen (zoom and pan move the
+   machine under it, the panels keep their size) and sized so that it sits on the frame at the start view of every crusher,
+   PE-400 to PE-1200, under the type plate and clear of the control box and the name decal (Render.plateRects). The column
+   is as narrow as two 40-px buttons side by side allow */
+.gauges{position:absolute;right:calc(var(--u)*6);top:calc(var(--u)*405);display:flex;flex-direction:column;pointer-events:none}
+.gcol{display:flex;flex-direction:column;gap:calc(var(--u)*7);align-items:stretch;width:max(calc(var(--u)*188),calc(80px + var(--u)*28))}
 .feedctl{pointer-events:auto}
-.fc{display:flex;align-items:center;gap:calc(var(--u)*10)}
-.fc button{appearance:none;width:max(36px,calc(var(--u)*48));height:max(36px,calc(var(--u)*48));border-radius:calc(var(--u)*24);border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:#25282d;color:var(--ink);font-size:calc(var(--u)*30);font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
-.gauge{background:rgba(14,15,17,.82);border:calc(var(--u)*2) solid var(--line);border-radius:calc(var(--u)*10);padding:calc(var(--u)*8) calc(var(--u)*10);display:flex;gap:calc(var(--u)*10);align-items:center}
-.gauge svg{width:calc(var(--u)*92);height:calc(var(--u)*70)}
-.gauge .gv{display:flex;flex-direction:column;line-height:1.05}
+.fc{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*6);margin:calc(var(--u)*3) 0}
+.fc button{appearance:none;flex:1 1 0;min-width:40px;height:max(40px,calc(var(--u)*48));border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:#25282d;color:var(--ink);font-size:calc(var(--u)*30);font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
+.gauge{background:rgba(14,15,17,.82);border:calc(var(--u)*2) solid var(--line);border-radius:calc(var(--u)*10);padding:calc(var(--u)*7) calc(var(--u)*9);display:flex;gap:calc(var(--u)*8);align-items:center}
+.gauge svg{width:calc(var(--u)*68);height:calc(var(--u)*52);flex-shrink:0}
+.gauge .gv{display:flex;flex-direction:column;line-height:1.05;flex:1;min-width:0}
 .gauge .gv b{font-size:calc(var(--u)*28);font-variant-numeric:tabular-nums}
-.viewbtn{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*128);z-index:4;appearance:none;border:calc(var(--u)*2) solid rgba(241,236,226,.3);background:rgba(14,15,17,.82);color:var(--ink);font-weight:700;font-size:calc(var(--u)*22);letter-spacing:.04em;padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:calc(var(--u)*30);cursor:pointer}
+.viewbtn{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*128 + var(--sat));z-index:4;appearance:none;border:calc(var(--u)*2) solid rgba(241,236,226,.3);background:rgba(14,15,17,.82);color:var(--ink);font-weight:700;font-size:calc(var(--u)*22);letter-spacing:.04em;padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:calc(var(--u)*30);cursor:pointer}
 .viewbtn.hidden{display:none}
-.otbtn{top:calc(var(--u)*196);border-color:rgba(255,190,80,.7);color:#ffd27a}
+.otbtn{top:calc(var(--u)*196 + var(--sat));border-color:rgba(255,190,80,.7);color:#ffd27a}
 /* on a phone these two pills are only ~26 px tall: an invisible margin makes the touch target 40 px (they sit 8u apart, so each grows away from the other) */
 .viewbtn::before{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-4px}
 .otbtn::before{top:-4px;bottom:-13px}
-.goalc{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*196);z-index:4;width:calc(var(--u)*400);background:rgba(14,15,17,.86);border-left:calc(var(--u)*6) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;padding:calc(var(--u)*10) calc(var(--u)*14);display:flex;flex-direction:column;gap:calc(var(--u)*3);pointer-events:auto;cursor:pointer;transition:border-color .3s}
+.goalc{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*196 + var(--sat));z-index:4;width:calc(var(--u)*400);background:rgba(14,15,17,.86);border-left:calc(var(--u)*6) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;padding:calc(var(--u)*10) calc(var(--u)*14);display:flex;flex-direction:column;gap:calc(var(--u)*3);pointer-events:auto;cursor:pointer;transition:border-color .3s}
 .goalc b{font-size:calc(var(--u)*24);line-height:1.1}
-.goalc .how{font-size:calc(var(--u)*17);color:var(--muted);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.goalc .how{font-size:max(11px,calc(var(--u)*17));color:var(--muted);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#wrap.tooling .goalc{opacity:.3;pointer-events:none;transition:opacity .2s}
 .goalc.done{border-left-color:var(--green)}.goalc.done .lab{color:var(--green)}
 .goalbox{border-left:calc(var(--u)*6) solid var(--amber)}
 .ms{display:flex;flex-direction:column;gap:calc(var(--u)*6)}
-.msi{display:flex;gap:calc(var(--u)*12);align-items:flex-start;padding:calc(var(--u)*8) calc(var(--u)*10);background:var(--card);border-radius:calc(var(--u)*8);font-size:calc(var(--u)*21)}
+.msi{display:flex;gap:calc(var(--u)*12);align-items:flex-start;padding:calc(var(--u)*8) calc(var(--u)*10);background:var(--card);border-radius:calc(var(--u)*8);font-size:max(11px,calc(var(--u)*21))}
 .msi .tick{width:calc(var(--u)*28);color:var(--muted);font-weight:700;flex-shrink:0}
 .msi.ok .tick{color:var(--green)}.msi.ok b{color:var(--muted)}
-.msi b{display:block}.msi .spec{display:block;font-size:calc(var(--u)*17);color:var(--muted)}
+.msi b{display:block}.msi .spec{display:block;font-size:max(10.5px,calc(var(--u)*17));color:var(--muted)}
 .coach{position:absolute;inset:0;z-index:8;pointer-events:auto}
 .coach .hole{position:absolute;border-radius:calc(var(--u)*14);box-shadow:0 0 0 9999px rgba(0,0,0,.66);border:calc(var(--u)*3) solid var(--amber);pointer-events:none}
 .coach .bub{position:absolute;left:5%;width:90%;background:#1b1d21;border:calc(var(--u)*2) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*18) calc(var(--u)*20);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
 .coach .bub p{font-size:calc(var(--u)*25);line-height:1.3}
 .gauge.hot{border-color:var(--red);animation:blink .6s steps(2) infinite}
-.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186);transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
+.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:calc(var(--u)*25);font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
-.toast.show{opacity:1;pointer-events:auto}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
+.toast.show{opacity:1}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
+/* a block hanging on the hoist: set it aside or lower it back (floats above the tool bar; the toasts move up over it) */
+.hoistc{position:absolute;z-index:4;left:50%;bottom:calc(var(--u)*150 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;
+  padding:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*12);display:flex;flex-direction:column;gap:calc(var(--u)*8);pointer-events:auto}
+.hoistc .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hoistc .row{flex-wrap:nowrap}
+.hoistc .btn{flex:1 1 0;min-width:0;min-height:max(44px,calc(var(--u)*88));font-size:max(14px,calc(var(--u)*26));padding:calc(var(--u)*8) calc(var(--u)*10);overflow:hidden;text-overflow:ellipsis}
+#wrap.hoisting .toast{bottom:calc(var(--u)*330 + var(--sab))}
 
 /* ---------- tools ---------- */
-.tools{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*10) calc(var(--u)*14);
+.tools{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*10) calc(var(--u)*14 + var(--sab));
   background:linear-gradient(rgba(12,13,15,.4),rgba(12,13,15,.95))}
 .tb{appearance:none;border:calc(var(--u)*3) solid rgba(241,236,226,.2);background:rgba(30,32,36,.94);font-weight:700;font-size:calc(var(--u)*23);text-transform:uppercase;letter-spacing:.05em;
   padding:calc(var(--u)*9) calc(var(--u)*4);border-radius:calc(var(--u)*8);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*3);cursor:pointer;position:relative;overflow:hidden;touch-action:manipulation;min-height:calc(var(--u)*112)}
 .tb svg{width:calc(var(--u)*40);height:calc(var(--u)*40)}
-.tb small{font-size:calc(var(--u)*14);font-weight:500;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.tb small{font-size:max(10px,calc(var(--u)*14));font-weight:500;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .tb.on{background:var(--amber);color:#1b1206;border-color:#ffd790}.tb.on small{color:#4a2e06}
 .tb.red{background:#6d1f14;border-color:#ff9c88}.tb.green{background:#284a1f;border-color:#a7dd86}
 .tb:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*-6)}
-.tb .auto{position:absolute;top:calc(var(--u)*6);right:calc(var(--u)*6);font-size:calc(var(--u)*13);padding:calc(var(--u)*2) calc(var(--u)*6);border-radius:calc(var(--u)*4);background:#2a2d31;color:var(--muted)}
+.tb .auto{position:absolute;top:calc(var(--u)*6);right:calc(var(--u)*6);font-size:max(9px,calc(var(--u)*13));line-height:1.1;padding:calc(var(--u)*2) calc(var(--u)*6);border-radius:calc(var(--u)*4);background:#2a2d31;color:var(--muted)}
 .tb .auto.on{background:var(--green);color:#132008}
 .tb .bar{position:absolute;left:0;bottom:0;height:calc(var(--u)*5);background:var(--amber);width:0}
+/* phone-sized board: the sub-labels stay ≥ 10 px, in small letters (narrower than capitals) and on two lines when long
+   (hold & release, overload relay); the AUTO badge sits above the icon's corner */
+.narrow .tb small{text-transform:none;letter-spacing:.02em;line-height:1.05;text-align:center}
+.narrow .goalc .how{-webkit-line-clamp:3}
 
 /* ---------- overlays ---------- */
-.ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5;
+  border:solid transparent;border-width:var(--sat) 0 var(--sab)}   /* the safe area: a border, so the sticky tab bar and Start shift bar stay clear of it */
 .ov.clear{background:linear-gradient(rgba(10,10,12,.2),rgba(10,10,12,.85) 45%,rgba(10,10,12,.97))}
 .ov>*{flex-shrink:0}
 .pad{padding:calc(var(--u)*34) calc(var(--u)*34) calc(var(--u)*30);display:flex;flex-direction:column;gap:calc(var(--u)*18)}
 h1.title{font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*112);line-height:.86;margin:0;color:var(--amber);text-shadow:0 calc(var(--u)*6) 0 #111;letter-spacing:.01em}
 h2{font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*54);line-height:.95;margin:0;color:var(--amber)}
-h3{margin:calc(var(--u)*10) 0 0;font-size:calc(var(--u)*21);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:700}
+h3{margin:calc(var(--u)*10) 0 0;font-size:max(11px,calc(var(--u)*21));letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:700}
 p,li{font-size:calc(var(--u)*25);line-height:1.32;margin:0}
 p.lead{font-size:calc(var(--u)*28);max-width:34ch}
 .muted{color:var(--muted)}
@@ -144,7 +161,8 @@ p.lead{font-size:calc(var(--u)*28);max-width:34ch}
 .btn.pri{background:var(--amber);color:#111;border-color:#fff07a}
 /* the title buttons carry the company name (up to 28 characters): they may wrap instead of running off the screen */
 #bCont,#bResc{white-space:normal;overflow-wrap:anywhere;max-width:100%;text-align:left}
-.btn.sm{min-height:36px;font-size:max(12px,calc(var(--u)*20));padding:calc(var(--u)*10) calc(var(--u)*14)}
+.btn{min-height:40px}
+.btn.sm{min-height:40px;font-size:max(12px,calc(var(--u)*20));padding:calc(var(--u)*10) calc(var(--u)*14)}
 .btn[disabled]{opacity:.4;cursor:default}
 .btn:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*2)}
 input[type=text]{font-family:var(--ui);font-size:calc(var(--u)*30);padding:calc(var(--u)*14) calc(var(--u)*16);border-radius:calc(var(--u)*8);border:calc(var(--u)*3) solid var(--line);background:#121316;color:var(--ink);width:100%}
@@ -168,23 +186,23 @@ input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .stars{font-size:calc(var(--u)*96);color:var(--amber);letter-spacing:.1em;text-shadow:0 0 24px rgba(242,165,30,.45)}
 .finskip{position:absolute;right:calc(var(--u)*24);top:calc(var(--u)*24 + env(safe-area-inset-top));font-size:calc(var(--u)*20);color:var(--dim);letter-spacing:.06em}
 .card.grand{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
-.copy{font-family:var(--ui);font-size:calc(var(--u)*20);color:var(--dim);letter-spacing:.04em;margin-top:calc(var(--u)*18);text-align:center}
+.copy{font-family:var(--ui);font-size:max(10.5px,calc(var(--u)*20));color:var(--dim);letter-spacing:.04em;margin-top:calc(var(--u)*18);text-align:center}
 .subtitle{font-family:var(--ui);font-weight:700;font-size:calc(var(--u)*30);letter-spacing:.32em;text-transform:uppercase;color:var(--ink);margin-top:calc(var(--u)*-6)}
 /* Hi-vis hazard stripe under the title: the game's own mark (construction-site yellow and black, not furnace orange). */
 .haz{height:calc(var(--u)*18);width:calc(var(--u)*300);margin:calc(var(--u)*14) 0 calc(var(--u)*4);border-radius:calc(var(--u)*2);background:repeating-linear-gradient(-45deg,#ffd000 0 calc(var(--u)*14),#111 calc(var(--u)*14) calc(var(--u)*28))}
-.credit{font-family:var(--brand);font-size:calc(var(--u)*18);letter-spacing:.05em;color:var(--muted)}
+.credit{font-family:var(--brand);font-size:max(10px,calc(var(--u)*18));letter-spacing:.05em;color:var(--muted)}
 .card{background:var(--card);border:calc(var(--u)*2) solid var(--line);border-radius:calc(var(--u)*10);padding:calc(var(--u)*16) calc(var(--u)*18);display:flex;flex-direction:column;gap:calc(var(--u)*8)}
 .card .hd{display:flex;justify-content:space-between;gap:calc(var(--u)*12);align-items:flex-start}
 .card .t{font-size:calc(var(--u)*28);font-weight:700;line-height:1.1}
-.card .d{font-size:calc(var(--u)*21);color:#d6cfc0;line-height:1.28}
-.card .spec{font-size:calc(var(--u)*18);color:var(--muted);letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.card .d{font-size:max(11px,calc(var(--u)*21));color:#d6cfc0;line-height:1.28}
+.card .spec{font-size:max(10.5px,calc(var(--u)*18));color:var(--muted);letter-spacing:.03em;font-variant-numeric:tabular-nums}
 .card.owned{opacity:.55}
 .meter{height:calc(var(--u)*12);background:#0d0e10;border-radius:calc(var(--u)*6);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--green)}
 .meter i.w{background:var(--amber)}.meter i.b{background:var(--red)}
 .tabs{display:flex;gap:calc(var(--u)*4);overflow-x:auto;border-bottom:calc(var(--u)*2) solid var(--line);position:sticky;top:0;background:#121316;z-index:2;padding:0 calc(var(--u)*14);scrollbar-width:none}
 .tabs.more{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
-.tabs button{appearance:none;background:none;border:0;border-bottom:calc(var(--u)*5) solid transparent;font-size:calc(var(--u)*21);font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:calc(var(--u)*16) calc(var(--u)*9);color:var(--muted);cursor:pointer;white-space:nowrap}
+.tabs button{appearance:none;background:none;border:0;border-bottom:calc(var(--u)*5) solid transparent;font-size:max(11px,calc(var(--u)*21));font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:calc(var(--u)*16) calc(var(--u)*9);color:var(--muted);cursor:pointer;white-space:nowrap}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--amber)}
 .tabs button{min-height:40px}
 .ofhead{padding:calc(var(--u)*22) calc(var(--u)*24) calc(var(--u)*14);background:#121316;display:flex;flex-direction:column;gap:calc(var(--u)*8)}
@@ -227,12 +245,13 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
       <div class="gv"><span class="lab">Motor</span><b id="gAmp">0 A</b><span class="lab" id="gRpm">0 rpm</span></div>
     </div>
     <div class="gauge"><div class="gv"><span class="lab">Jaw plates</span><b id="gPlate">—</b><span class="lab" id="gCss">CSS —</span><div class="fc hidden" id="cssCtl" style="pointer-events:auto"><button id="cMinus" aria-label="Tighter setting">−</button><button id="cPlus" aria-label="Wider setting">+</button></div><span class="gchip hidden" id="gHyd">HYDRAULIC</span></div></div>
-    <div class="gauge feedctl"><div class="gv"><span class="lab">Feeder</span><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><b id="fLv">3</b><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab" id="fSpd">170 mm/s</span></div></div></div><div class="gauge feedctl fslbox hidden" id="fSlW"><div class="fslw"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div></div>
+    <div class="gauge feedctl"><div class="gv"><span class="lab" id="fLab">Feeder</span><b id="fLv">3</b><div class="fslw hidden" id="fSlW"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab" id="fSpd">170 mm/s</span></div></div></div>
   </div>
   <button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button>
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>
-  <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/22</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span></div>
+  <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/23</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span></div>
   <div class="toast" id="toast"></div>
+  <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Lower back</button><button class="btn pri" id="bAside">Set aside</button></div></div>
 
   <div class="tools hidden" id="tools">
     <button class="tb on" id="tHammer"><svg viewBox="0 0 40 40"><rect x="5" y="4" width="22" height="11" rx="1.5" transform="rotate(-32 16 9)" fill="currentColor"/><path d="M18 13 L33 36" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg><span id="tHamName">Sledge</span><small id="tHamSub">hold &amp; release</small></button>
@@ -398,7 +417,12 @@ const DEV = (() => { let v = null, t = 0; return () => { const n = Date.now(); i
 const fmt = {
   cur: 'USD',
   setCur() {},
-  t(v) { return v >= 100 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1); },
+  // whole numbers in text, UK style with a thousands separator: 1,234
+  n(v) { return Math.round(v).toLocaleString('en-GB'); },
+  // a count with its noun in the right number: pl(1, 'working day') → '1 working day', pl(2, 'piece') → '2 pieces'
+  pl(c, one, many) { return fmt.n(c) + ' ' + (Math.round(c) === 1 ? one : many || one + 's'); },
+  // tonnes: one decimal below 100 t, whole tonnes with a thousands separator above
+  t(v) { return v >= 100 ? fmt.n(v) : v.toFixed(1); },
   // whole amounts: rounded to a sensible step in the chosen currency
   kr(v) {
     const C = CURRENCIES[this.cur] || CURRENCIES.USD, x = Math.abs(v) * C.rate;
@@ -2191,9 +2215,34 @@ class Sim {
       const j = this.parts.findIndex(q => q.st >= 2 && q.st <= 4);
       if (j >= 0) { const q = this.parts[j]; if (q.st < 4) { if (q.counted) this.pileT = (this.pileT || 0) + q.kg * this.TLm / 1000; else this.deliver(q.kg, q.size, q.mat, q.src); } this.parts.splice(j, 1); }
       else if (passed) { this.deliver(kg, sizeMm, mat, this._src || 'other'); return; }
+      else if (this.parts.length > 1800) this.mergeGrains(1600);
     }
     const r = clamp(sizeMm / this.mmpx * 0.5, 0.8, 5.5);
     this.parts.push({ src: this._src || 'other', x, y, vx, vy, r, kg, size: sizeMm, mat, c: mat.grav ? mat.grav[(this.rng() * mat.grav.length) | 0] : '#999', st: 0, passed: !!passed, rot: this.rng() * 3 });
+  }
+  // Soil crumbs and grit lying on a heaped feeder are not yet product and cannot be counted out. Over the
+  // cap (2500 crumbs were seen on a dirty heaped load) the oldest of them are merged into a like grain close by
+  // (same material, source, size class and kind): the mass stays in the plant and is counted when it passes.
+  mergeGrains(target) {
+    const P = this.parts, cs = 12, H = new Map(), key = (x, y) => Math.floor(x / cs) * 8192 + Math.floor(y / cs);
+    const like = (p) => p.st === 0 && !p.passed && !p.grizzly && !p.chunk;
+    for (const p of P) if (like(p)) { const k = key(p.x, p.y); let a = H.get(k); if (!a) H.set(k, a = []); a.push(p); }
+    let n = P.length;
+    for (const p of P) {   // oldest first
+      if (n <= target) break;
+      if (!like(p) || p.gone) continue;
+      const cx = Math.floor(p.x / cs), cy = Math.floor(p.y / cs), bin = Sim.sieveBin(p.size); let best = null, bd = cs * cs * 4;
+      for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iy = cy - 1; iy <= cy + 1; iy++) {
+        const a = H.get(ix * 8192 + iy); if (!a) continue;
+        for (const q of a) {
+          if (q === p || q.gone || q.mat !== p.mat || q.src !== p.src || !q.soil !== !p.soil || !q.fine !== !p.fine || Sim.sieveBin(q.size) !== bin) continue;
+          const d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y); if (d < bd) { bd = d; best = q; }
+        }
+      }
+      if (!best) continue;
+      best.kg += p.kg; p.gone = true; n--;
+    }
+    if (n < P.length) { let w = 0; for (let i = 0; i < P.length; i++) if (!P[i].gone) P[w++] = P[i]; P.length = w; }
   }
   toParticles(x, y, vx, vy, kg, sizeMm, mat, passed, spread) {
     const n = clamp(Math.round(sizeMm / 6) + 1, 1, 6);
@@ -2472,7 +2521,7 @@ class Sim {
   // the sledge comes down from above: first rock surface met at column x
   topHit(x) {
     let best = null;
-    const h = this.world.rayCast(x, -2500, x, 1300, s => !!s.body.rock || s.body === this.m.pit || s.body === this.m.fix || s.body === this.m.hop);
+    const h = this.world.rayCast(x, -2500, x, 1300, s => (!!s.body.rock && !this.onHook(s.body)) || s.body === this.m.pit || s.body === this.m.fix || s.body === this.m.hop);
     if (h && h.shape.body.rock) best = { b: h.shape.body, x: h.x, y: h.y, nx: h.nx, ny: h.ny };
     else if (h) best = { b: null, x: h.x, y: h.y, nx: h.nx, ny: h.ny, steelHit: true };
     return best;
@@ -2585,7 +2634,7 @@ class Sim {
   breakerReach(x, y) { const B = { x: 690, y: 150 }; return Math.hypot(x - B.x, y - B.y) < 640 && y < Machine.G.TOP + (Machine.G.BOT - Machine.G.TOP) * 0.38 && x > 90; }
   breakerBlow(x, y) {
     const E = this.up.breaker >= 2 ? 2000 : 900;
-    const h = this.world.pointQuery(x, y + 4, s => !!s.body.rock)[0] || this.world.pointQuery(x, y + 14, s => !!s.body.rock)[0];
+    const h = this.world.pointQuery(x, y + 4, s => !!s.body.rock && !this.onHook(s.body))[0] || this.world.pointQuery(x, y + 14, s => !!s.body.rock && !this.onHook(s.body))[0];
     this.emit('breaker', { x, y, hit: !!h });
     if (!h) { const st = this.world.pointQuery(x, y + 6, s => s.body === this.m.pit || s.body === this.m.fix || s.body === this.m.hop)[0]; if (st) this.emit('sparks', { x, y }); return; }
     const b = h.body; b.applyImpulse(0, 25 * 1000 / this.mmpx, x, y);
@@ -2596,7 +2645,7 @@ class Sim {
   pryStart(x, y) {
     const inCh = this.inChamber(x, y);
     if (inCh && this.m.state === 'run') return { ok: false, why: 'running' };
-    const s = this.world.pointQuery(x, y, sh => !!sh.body.rock)[0] || this.world.pointQuery(x, y + 10, sh => !!sh.body.rock)[0];
+    const s = this.world.pointQuery(x, y, sh => !!sh.body.rock && !this.onHook(sh.body))[0] || this.world.pointQuery(x, y + 10, sh => !!sh.body.rock && !this.onHook(sh.body))[0];
     if (!s) return { ok: false, why: 'none' };
     const b = s.body; const lp = b.toLocal(x, y);
     // a pry bar is a lever, not a crane: the tip bites where you put it and can only move a short
@@ -2632,20 +2681,113 @@ class Sim {
     if (Math.abs(dx) > 2) p.side = dx > 0 ? 1 : -1;
     return { ax, ay };
   }
+  // The chain and hoist: the block is slung and lifted well clear of the mouth, where it hangs on the hoist
+  // until the operator decides: set it aside (steel goes in the scrap skip) or lower it back where it came from.
+  // The hoist never lets go of a block by itself in mid-air.
+  onHook(b) { return !!this.lift && this.lift.b === b; }
+  hoistKg() { return [3000, 5000, 9000][this.up.loader || 0]; }
   liftStart(x, y) {
+    if (this.lift) return { ok: false, why: 'busy' };
     if (this.inChamber(x, y) && this.m.state === 'run') return { ok: false, why: 'running' };
     const s = this.world.pointQuery(x, y, sh => !!sh.body.rock)[0] || this.world.pointQuery(x, y + 10, sh => !!sh.body.rock)[0];
     if (!s) return { ok: false, why: 'none' };
-    const b = s.body; const lp = b.toLocal(x, y);
+    const b = s.body;
     // A chain has to go round the block: only a stone in the mouth, with its top free, can be slung.
     // Down in the chamber there is no room for a chain between the plates.
     const G = Machine.G, r = b.rock.rad || 30, top = b.y - r;
     const inMouth = b.x < G.FX + 30 && b.y > G.TOP - 40;
     if (inMouth && top > G.TOP + (G.BOT - G.TOP) * 0.28) return { ok: false, why: 'deep' };
     if (inMouth) for (const o of this.rocks) { if (o === b || !o.rock || o.rock.passed) continue; const orr = o.rock.rad || 20; if (o.y < b.y - r * 0.4 && Math.abs(o.x - b.x) < r * 0.8 + orr * 0.5 && o.y + orr > top - 4) return { ok: false, why: 'covered' }; }
-    this.lift = { b, lx: lp.x, ly: lp.y, hx: x, ax: x, ay: y, t: 0 };
+    // the hoist (on the loader) has a rated load: a heavier block is not even tried
+    if (b.rock.mass > this.hoistKg() * 0.95) return { ok: false, why: 'heavy', kg: b.rock.mass, cap: this.hoistKg() };
+    // slung round the middle: it comes up level and hangs steady under the hook
+    const e = this.liftExt(b);
+    this.lift = { b, lx: 0, ly: 0, hx: b.x, ax: b.x, ay: b.y + e.hi, t: 0, ph: 'up', x0: b.x, y0: b.y, ty: b.y, line: this.hangLine(b), best: b.y, stuckT: 0, slackT: 0, hangT: 0 };
+    this.liftHook();
     this.emit('chain');
     return { ok: true };
+  }
+  // how far the block reaches above (hi < 0) and below (lo > 0) its centre, as it lies now
+  liftExt(b) {
+    const c = Math.cos(b.a), s = Math.sin(b.a); let hi = 0, lo = 0;
+    for (const q of b.rock.poly) { const dy = q.x * s + q.y * c; if (dy < hi) hi = dy; if (dy > lo) lo = dy; }
+    return { hi, lo };
+  }
+  // the underside of a hanging block stays above this line: well clear of the operator platform, the mouth and the feeder pan
+  hangLine(b) {
+    const G = Machine.G, F = G.FEED, r = b.rock.rad || 30, xr = b.x + r;
+    let top = G.PLAT_L;
+    if (xr > F.x0) { const xx = Math.min(xr, F.x1); top = Math.min(top, F.y0 + (F.y1 - F.y0) * (xx - F.x0) / (F.x1 - F.x0) - 60); }
+    return top - 110;
+  }
+  liftHook() { const L = this.lift, b = L.b, e = this.liftExt(b); L.ax = b.x; L.ay = b.y + e.hi - Math.max(18, (b.rock.rad || 30) * 0.45); }
+  // what has to be in sight while a block goes up: the hook and the block where it will hang, and the mouth under it
+  liftBox() {
+    const L = this.lift, b = L.b, e = this.liftExt(b), r = b.rock.rad || 30, sling = Math.max(18, r * 0.45);
+    const hangY = L.line - e.lo, y = Math.min(b.y, hangY);
+    return { x0: b.x - r - 20, x1: b.x + r + 20, y0: y + e.hi - sling - 40, y1: Math.max(b.y + e.lo, Machine.G.TOP) + 30 };
+  }
+  liftOverMouth() { const L = this.lift; return !!L && L.b.x - (L.b.rock.rad || 30) < Machine.G.FX + 40; }
+  // the block hangs clear (its underside above the mouth and the feeder)
+  liftClear() { const L = this.lift; return !!L && L.b.y + this.liftExt(L.b).lo <= L.line + 12; }
+  // set the hanging block aside (steel: into the scrap skip). Only once it hangs clear.
+  liftRemove() {
+    const L = this.lift; if (!L || (L.ph !== 'hang' && !this.liftClear())) return false;
+    const b = L.b; this.removeRock(b); this.lift = null;
+    if (b.rock.steel) { this.D.scrap++; this.emit('scrap', { x: L.ax, y: L.ay, hoist: true }); }
+    else { this.D.rejectT += b.rock.mass * this.TLm / 1000; this.emit('setAside', { x: L.ax, y: L.ay }); }
+    return true;
+  }
+  // lower it slowly back where it came from; never into a running jaw
+  liftLower() {
+    const L = this.lift; if (!L || L.ph !== 'hang') return { ok: false, why: 'none' };
+    if (this.liftOverMouth() && !this.jawStill()) return { ok: false, why: this.m.state === 'clearing' ? 'clearing' : 'running' };
+    L.ph = 'down'; L.ty = L.b.y; L.slackT = 0; L.downT = 0;
+    this.emit('lower');
+    return { ok: true };
+  }
+  jawStill() { const st = this.m.state; return st === 'stop' || st === 'trip' || st === 'broken'; }
+  // a crusher start is refused while a block is on its way up or down over the mouth
+  liftBusy() { const L = this.lift; return !!L && L.ph !== 'hang' && this.liftOverMouth(); }
+  // the shift ends with a block on the hoist: a block hanging clear is set aside, one still in the mouth is let go
+  liftResolve() {
+    const L = this.lift; if (!L) return null;
+    if (L.b.rock && !L.b.dead && this.rocks.includes(L.b) && (L.ph === 'hang' || this.liftClear())) { const st = L.b.rock.steel; this.liftRemove(); return st ? 'scrap' : 'setAside'; }
+    this.lift = null; return 'released';
+  }
+  liftStep(dt) {
+    const L = this.lift, b = L.b, mm = this.mmpx; L.t += dt;
+    const cap = this.hoistKg() * 9.81 * 1000 / mm;
+    const e = this.liftExt(b), hangY = L.line - e.lo;
+    let vmax = 300 / mm;
+    if (L.ph === 'up') {
+      L.ty = hangY;
+      if (b.y < L.best - 20 / mm) { L.best = b.y; L.stuckT = 0; } else L.stuckT += dt;
+      // a block that will not come (caught on the teeth, wedged between the plates): the hoist takes up more
+      // and more of its rated load, and eases off again as soon as the block moves
+      L.boost = b.vy > -vmax * 0.3 && b.y - hangY > 10 ? Math.min(cap, (L.boost || 0) + cap * 0.35 * dt) : (L.boost || 0) * 0.8;
+      if (this.liftClear() && Math.abs(b.vy) < 60 / mm && b.y - hangY < 8) { L.ph = 'hang'; L.hangT = 0; this.emit('hang', { x: b.x, y: b.y }); }
+      else if (L.stuckT > 5) { this.lift = null; this.emit('liftStuck', { x: b.x, y: b.y }); return; }   // wedged fast: the chain is taken off again
+    } else if (L.ph === 'hang') {
+      L.hangT += dt; L.ty = hangY; b.w *= 0.9;
+    } else if (L.ph === 'down') {
+      L.downT += dt;
+      const st = this.m.state, over = this.liftOverMouth();
+      if (over && (st === 'run' || st === 'relief')) { L.ph = 'up'; L.best = b.y; L.stuckT = 0; this.emit('liftHold'); }   // someone started the jaw: back up
+      else if (over && !this.jawStill()) { L.ty = Math.min(L.ty, b.y); L.downT = 0; }   // the jaw is being opened (clearing): hold it there
+      else {
+        vmax = 150 / mm;
+        L.ty = Math.min(L.ty + vmax * dt, b.y + 60 / mm);   // the chain is paid out no faster than the block follows
+      }
+    }
+    if (L.ph !== 'up') L.boost = 0;
+    this.springTo(b, 0, 0, L.hx, L.ty, cap, 3, vmax, L.boost || 0);
+    if (L.ph === 'down') {
+      // set down: once the block stops following the chain down (it rests on something) it is unhooked
+      L.slackT = L.downT > 0.4 && b.vy < vmax * 0.3 ? L.slackT + dt : 0;
+      if (L.slackT > 0.8 || L.downT > 40) { this.lift = null; this.emit('lowered', { x: b.x, y: b.y }); return; }
+    }
+    this.liftHook();
   }
   inChamber(x, y) {
     const G = Machine.G;
@@ -2656,12 +2798,13 @@ class Sim {
     const lx = ft.x + (fb.x - ft.x) * (y - ft.y) / (fb.y - ft.y);
     return x > lx - 20 && x < G.FX + 10;
   }
-  springTo(b, lx, ly, tx, ty, Fmax, k, vmax) {
+  // a chain only pulls: it never pushes a block down
+  springTo(b, lx, ly, tx, ty, Fmax, k, vmax, pull = 0) {
     const c = Math.cos(b.a), s = Math.sin(b.a);
     const ax = b.x + lx * c - ly * s, ay = b.y + lx * s + ly * c;
     let dvx = (tx - ax) * k, dvy = (ty - ay) * k; const dl = Math.hypot(dvx, dvy); if (dl > vmax) { dvx *= vmax / dl; dvy *= vmax / dl; }
     const v = b.velAt(ax, ay);
-    let Fx = b.m * (dvx - v.x) / 0.05, Fy = b.m * (dvy - v.y) / 0.05 - b.m * this.g;
+    let Fx = b.m * (dvx - v.x) / 0.05, Fy = Math.min(0, b.m * (dvy - v.y) / 0.05 - b.m * this.g - pull);
     const Fm = Math.hypot(Fx, Fy); if (Fm > Fmax) { Fx *= Fmax / Fm; Fy *= Fmax / Fm; }
     b.applyForce(Fx, Fy, ax, ay);
     b.w *= 0.96;
@@ -2672,6 +2815,7 @@ class Sim {
   stop() { const M = this.m; if (M.state === 'run' || M.state === 'relief') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
   start() {
     const M = this.m;
+    if (this.liftBusy()) return false;   // a block on its way up or down over the mouth: the jaw stays locked out
     if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { M.state = 'run'; M.heat = Math.min(M.heat, 0.5); M.stallT = 0; this.emit('start'); return true; }
     return false;
   }
@@ -2701,19 +2845,9 @@ class Sim {
       }
     }
     if (this.lift) {
-      const L = this.lift; L.t += dt;
-      if (!L.b.rock || L.b.dead) this.lift = null;
-      else {
-        const cap = [3000, 5000, 9000][this.up.loader || 0] * 9.81 * 1000 / this.mmpx;
-        const r = this.springTo(L.b, L.lx, L.ly, L.hx, L.ay - 300, cap, 3, 350 / this.mmpx);
-        L.ax = r.ax; L.ay = r.ay;
-        if (L.b.y < 70) {
-          const b = L.b; this.removeRock(b);
-          if (b.rock.steel) { this.D.scrap++; this.emit('scrap', { x: r.ax, y: 120 }); }
-          else { this.D.rejectT += b.rock.mass * this.TLm / 1000; this.emit('setAside', { x: r.ax, y: 120 }); }
-          this.lift = null;
-        }
-      }
+      const L = this.lift;
+      if (!L.b.rock || L.b.dead || !this.rocks.includes(L.b)) this.lift = null;
+      else this.liftStep(dt);
     }
     // feeder: vibration walks the stones down the pan; speed set by the operator (0 = off)
     { const F = G.FEED, on = M.state === 'run' || M.state === 'relief';   // interlocked with the crusher
@@ -2771,8 +2905,12 @@ class Sim {
       const b = this.rocks[i], r = b.rock;
       if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.5);
       if (r.archT > 0) r.archT = Math.max(0, r.archT - dt * 0.25);
+      // a stone that got under the feeder pan (squeezed out past the back plate by a heaped load) or into the
+      // frame never went through the jaw: it is shovelled back onto the feeder; only stones under the jaw pass
+      const F = G.FEED;
+      if (!r.passed && b.x > G.BELT_X1 + 40 && b.y > F.y0 + (F.y1 - F.y0) * clamp((b.x - F.x0) / (F.x1 - F.x0), 0, 1) + 150) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
       // passed: below the jaw, or resting on the belt under the jaw lip (it must be free to ride out)
-      if (!r.passed && (b.y > G.BOT + 14 || (b.y > G.BOT - 40 && b.y + r.rad * 0.75 > G.BELT_Y - 6))) {
+      if (!r.passed && b.x < G.BELT_X1 + 40 && (b.y > G.BOT + 14 || (b.y > G.BOT - 40 && b.y + r.rad * 0.75 > G.BELT_Y - 6))) {
         r.passed = true; b.cat = 2;
         if (!r.steel && r.A < 1400) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
@@ -2886,6 +3024,8 @@ class Sim {
         const b = this.addRock(it.poly, p1.H.x + rx, p1.H.y + ry, it.a - p1.tilt, it.mat, { fol: it.fol, tex: it.tex });
         this._src = null;
         if (!b) continue;
+        // the stone keeps the look it had in the bed: the renderer's sprite of it (same outline, texture and wetness)
+        if (it.cv) { const r = b.rock; r.cv = it.cv; r.cvk = it.cvk; r.cvWet = it.cvWet; r.vpoly = it.vpoly; r.dirty = false; r.fromLoad = true; it.cv = null; }
         const sp = 350 / this.mmpx;   // sliding off the bed
         b.vx = -Math.cos(p1.tilt) * sp + this.rng.range(-40, 40); b.vy = Math.sin(p1.tilt) * sp * 0.5; b.w = this.rng.range(-1.5, 1.5);
         if (it.mat.steel) this.emit('steelIn');
@@ -3067,7 +3207,8 @@ const GOALS = [
   { id: 'tier3', name: 'Buy the PE-1200×1500', how: 'The biggest jaw in the catalogue.', check: (s) => s.tier >= 3, rep: 6 },
   { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
   { id: 'quarry', name: 'A real quarry: 250,000 tonnes', how: 'From a used PE-400 and a tractor to a quarry that supplies the whole region.', check: (s) => s.stats.totalT >= 250000, rep: 6 },
-  { id: 'grand', name: 'The Coastal Motorway', how: 'With the biggest jaw and 200,000 t behind you, the motorway consortium asks for three lots of aggregate for the last stretch. Deliver all three.', check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true }
+  // the milestone is the first quarry's grand project: its name and story come from the quarry data (Career.QUARRIES)
+  { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With the biggest jaw and 200,000 t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true }
 ];
 
 const Career = (() => {
@@ -3090,26 +3231,91 @@ const Career = (() => {
       hist: [], neg: 0, over: false, tut: {}, sound: true, speed: 1, feedLv: 3, prodAvg: 0
     };
   }
-  function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v >= 1 && s.v <= VERSION) { const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {}); return out; } } catch (e) {}
-    return null;
+  // ---------- saving ----------
+  // Two copies next to the save, both only on this device (game.js keeps them out of the cloud backup):
+  // - BAK: a save that exists but can't be read (corrupt, from a newer version, wrong shape) is copied here before
+  //   anything can overwrite it. The first one is kept: a later unreadable save never pushes it out.
+  // - PREV: once a day (the first store after the day moves on) the save as it was is copied here; if the save
+  //   itself can't be read, this copy is loaded instead (game.js says so with a toast).
+  // A write that fails (quota, private mode) is reported once to game.js through onFail; nothing ever throws.
+  const BAK = KEY + '.bak', PREV = KEY + '.prev';
+  let failFn = null, lastTag = null;   // lastTag: day and seed of what is in KEY now, as far as this session knows
+  const loadInfo = {};                 // what load() found: lost (unreadable save), kept (it is in BAK), prevDay (PREV loaded)
+  function onFail(fn) { failFn = fn; }
+  function failed(e) { try { if (failFn) failFn(e); } catch (x) { /* ignore */ } }
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+  const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
+  const obj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+  function fromRaw(raw) {
+    let s = null; try { s = JSON.parse(raw); } catch (e) { return null; }
+    if (!obj(s) || !(s.v >= 1 && s.v <= VERSION)) return null;
+    // the fields the game reads without a check: a save that has them must have them in the right shape
+    for (const k of ['day', 'money', 'loan', 'rep', 'seed', 'tier']) if (k in s && !Number.isFinite(s[k])) return null;
+    if ('day' in s && !(s.day >= 1)) return null;
+    if ('tier' in s && !TIERS[s.tier]) return null;
+    if ('company' in s && typeof s.company !== 'string') return null;
+    for (const k of ['contracts', 'offers', 'hist']) if (k in s && !Array.isArray(s[k])) return null;
+    for (const k of ['stock', 'up', 'stats', 'goals', 'tut']) if (k in s && s[k] !== null && !obj(s[k])) return null;
+    if ('stock' in s && !obj(s.stock)) return null;
+    const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {});
+    if (!obj(out.goals.done) || !obj(out.goals.flags)) return null;
+    out.loan = Math.max(0, Math.round(out.loan || 0));   // loans are in whole units (older saves could hold a fraction)
+    return out;
   }
-  function store(s) { try { if (s && !s.over) s.lastSeen = seenNow(s.lastSeen, Date.now()); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }   // lastSeen: for the production while away
+  function load() {
+    for (const k in loadInfo) delete loadInfo[k];
+    lastTag = null;
+    const raw = lsGet(KEY);
+    if (raw === null) return null;
+    const s = fromRaw(raw);
+    if (s) {
+      lastTag = s.day + '|' + s.seed;
+      const p = lsGet(PREV), q = p !== null && fromRaw(p); if (p !== null && (!q || q.seed !== s.seed)) lsDel(PREV);   // only a copy of this company is a backup of it
+      return s;
+    }
+    loadInfo.lost = true;
+    const bak = lsGet(BAK);
+    loadInfo.kept = bak === raw || (bak === null && lsSet(BAK, raw));
+    const p = fromRaw(lsGet(PREV));
+    if (p) loadInfo.prevDay = p.day;
+    return p;
+  }
+  function store(s) {
+    if (!s) return false;
+    let json;
+    try { if (!s.over) s.lastSeen = seenNow(s.lastSeen, Date.now()); json = JSON.stringify(s); } catch (e) { return false; }   // lastSeen: for the production while away
+    const tag = s.day + '|' + s.seed;
+    // the day has moved on (same company): what is in KEY now becomes the rolling backup
+    let old = null;
+    if (lastTag && lastTag !== tag) {
+      if (lastTag.split('|')[1] !== String(s.seed)) lsDel(PREV);   // a new company: the old one's backup goes
+      else { old = lsGet(KEY); if (!fromRaw(old)) old = null; }
+    }
+    let ok = lsSet(KEY, json);
+    if (!ok && lsGet(PREV) !== null) { lsDel(PREV); ok = lsSet(KEY, json); }   // storage full: the save matters more than its backup
+    if (!ok) { failed('save'); return false; }
+    lastTag = tag;
+    if (old) lsSet(PREV, old);   // a failed backup keeps the older one
+    return true;
+  }
   // lastSeen never moves back: with the phone's clock turned back (and then forward again) the hours already paid
   // out would be paid again. A stamp more than two days ahead is taken as a clock that was simply wrong.
   function seenNow(last, now) { last = +last || 0; return last > now && last - now < 2 * 86400000 ? last : now; }
-  function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(SHIFT_KEY); } catch (e) {} }
+  function wipe() { lsDel(KEY); lsDel(PREV); lsDel(SHIFT_KEY); lastTag = null; }   // BAK stays: it is another, unreadable save, not this company
   // A shift lives in memory until it ends (game.js endShift). So that closing the app mid-shift doesn't throw it away,
   // game.js keeps the shift's tally so far here (a checkpoint, same rc_ prefix as the save, so the cloud backup carries
   // both together). It belongs to one day of one company (day + seed) and is used once: settling or replaying the day
   // stores the save first and then clears it, and a checkpoint that doesn't match the save is thrown away.
   const SHIFT_KEY = 'rc_shift';
-  function storeShift(s, cp) { try { localStorage.setItem(SHIFT_KEY, JSON.stringify(Object.assign({ v: 1, day: s.day, seed: s.seed }, cp))); } catch (e) {} }
-  function clearShift() { try { localStorage.removeItem(SHIFT_KEY); } catch (e) {} }
+  function storeShift(s, cp) { let json; try { json = JSON.stringify(Object.assign({ v: 1, day: s.day, seed: s.seed }, cp)); } catch (e) { return false; } if (lsSet(SHIFT_KEY, json)) return true; failed('shift'); return false; }
+  function clearShift() { lsDel(SHIFT_KEY); }
   function loadShift(s) {
-    let cp = null; try { cp = JSON.parse(localStorage.getItem(SHIFT_KEY) || 'null'); } catch (e) {}
-    if (!cp) return null;
-    if (!s || s.over || cp.v !== 1 || cp.day !== s.day || cp.seed !== s.seed || !cp.D || typeof cp.D.tonnes !== 'number') { clearShift(); return null; }
+    const raw = lsGet(SHIFT_KEY);
+    if (raw === null) return null;
+    let cp = null; try { cp = JSON.parse(raw); } catch (e) {}
+    // unreadable, or not this day of this company: deleted, so it can never turn up later
+    if (!obj(cp) || !s || s.over || cp.v !== 1 || cp.day !== s.day || cp.seed !== s.seed || !obj(cp.D) || typeof cp.D.tonnes !== 'number' || (cp.D.hist != null && !Array.isArray(cp.D.hist))) { clearShift(); return null; }
     cp.D.hist = Float64Array.from(cp.D.hist || []);
     return cp;
   }
@@ -3146,16 +3352,16 @@ const Career = (() => {
   // ---------- quarries: after the first grand project the company can open new ones ----------
   const QUARRIES = [
     { name: 'Rockside Quarry', move: 0, price: 1, demand: 1, haul: 1, desc: 'Where it all started.',
-      grand: { cust: 'Coastline Motorway Consortium', job: 'The Coastal Motorway: the last 12 km', short: 'motorway contract', done: 'All three lots are in. The Coastal Motorway will open on your rock.' } },
+      grand: { cust: 'Coastline Motorway Consortium', job: 'The Coastal Motorway: the last 12 km', name: 'The Coastal Motorway', what: 'the last stretch of the motorway', opens: 'opens on your rock.', short: 'motorway contract', done: 'All three lots are in. The Coastal Motorway will open on your rock.' } },
     { name: 'Northern Ridge', move: 450000, price: 1.12, demand: 0.9, haul: 1.15, desc: 'Hard granite and gabbro high on the ridge. Tough on plates, but the rock fetches top prices.',
       dep: (d) => d < 20000 ? { granitt: 55, gneis: 30, gabbro: 15 } : { granitt: 45, gabbro: 45, gneis: 10 },
-      grand: { cust: 'Northern Rail Partnership', job: 'The Ridge Rail Link: track ballast and formation', short: 'rail contract', done: 'All three lots are in. The first trains will run on your ballast.' } },
+      grand: { cust: 'Northern Rail Partnership', job: 'The Ridge Rail Link: track ballast and formation', name: 'The Ridge Rail Link', what: 'the track ballast and formation', opens: 'runs on your ballast.', short: 'rail contract', done: 'All three lots are in. The first trains will run on your ballast.' } },
     { name: 'Harbour Cliffs', move: 650000, price: 0.97, demand: 1.3, haul: 0.8, desc: 'Gneiss and schist right by the sea. Short haul and a big market by the harbour, but softer, flakier rock.',
       dep: (d) => d < 20000 ? { gneis: 50, skifer: 35, marmor: 15 } : { gneis: 60, skifer: 20, granitt: 20 },
-      grand: { cust: 'Port Authority', job: 'The new outer breakwater', short: 'breakwater contract', done: 'All three lots are in. The new breakwater holds back the sea with your rock.' } },
+      grand: { cust: 'Port Authority', job: 'The new outer breakwater', name: 'The Outer Breakwater', what: 'the new outer breakwater', opens: 'holds back the sea with your rock.', short: 'breakwater contract', done: 'All three lots are in. The new breakwater holds back the sea with your rock.' } },
     { name: 'Black Fell', move: 900000, price: 1.2, demand: 1.05, haul: 1.1, desc: 'Deep dark gabbro. The hardest rock in the region and the best chippings money can buy.',
       dep: (d) => d < 20000 ? { gabbro: 60, granitt: 30, gneis: 10 } : { gabbro: 75, granitt: 25 },
-      grand: { cust: 'Regional Airport Ltd', job: 'The new runway: 3 km of pavement', short: 'runway contract', done: 'All three lots are in. The first jets will land on your aggregate.' } }
+      grand: { cust: 'Regional Airport Ltd', job: 'The new runway: 3 km of pavement', name: 'The New Runway', what: '3 km of runway pavement', opens: 'lands its first jets on your aggregate.', short: 'runway contract', done: 'All three lots are in. The first jets will land on your aggregate.' } }
   ];
   const Q = (s) => QUARRIES[s.quarry || 0] || QUARRIES[0];
   // a new quarry opens once the grand project of this one is delivered
@@ -3170,6 +3376,11 @@ const Career = (() => {
     return 'ok';
   }
   function grandInfo(s) { return Q(s).grand; }
+  // what moving ends: the frame agreements (only those without an open week: an open week is an order and blocks
+  // the move) and the open tender with or without a bid. The UI lists them before the player confirms.
+  function moveLosses(s) {
+    return { frames: (s.frames || []).map(f => ({ cust: f.cust, key: f.key, left: f.weeks - f.done })), tender: s.tender ? { cust: s.tender.cust, key: s.tender.key, bid: !!s.tender.bid } : null };
+  }
   function depositBase(s) {
     if (s.quarry) return Q(s).dep(s.stats.totalT - (s.quarryT0 || 0));
     const d = s.stats.totalT;   // the more you have taken out, the deeper the bench
@@ -3187,7 +3398,7 @@ const Career = (() => {
     for (let i = 0; i < hist.length; i++) { acc += hist[i]; if (acc / tot >= 0.95) return SIEVE[i]; }
     return 9999;
   }
-  const n0 = (v) => Math.round(v).toLocaleString('en-GB');   // whole numbers with a thousands separator, like the UI (fmt.t)
+  const n0 = fmt.n, pl = fmt.pl;   // the same number and plural formatting as the UI (util.js)
   const ALLIN = ['k063', 'k090', 'k0120', 'k0250'];
   function fits(have, want) { return have === want || (ALLIN.includes(want) && ALLIN.indexOf(have) >= 0 && ALLIN.indexOf(have) < ALLIN.indexOf(want)); }
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
@@ -3345,11 +3556,17 @@ const Career = (() => {
       framesTick(s, null);
       return 'ok';
     }
-    if (s.contracts.filter(c => !c.grand && !c.frame).length >= 4) return 'full';
+    if (bookFull(s)) return 'full';
     const o = s.offers.splice(i, 1)[0];
     o.due = s.day + o.days; o.made = 0; s.contracts.push(o);
     return 'ok';
   }
+  // The order book: four ordinary orders (the grand project and frame weeks come on top). A tender bid holds a
+  // place until the result comes, so a won tender always fits and the book never shows 5/4.
+  const BOOK = 4;
+  function bookUsed(s) { return s.contracts.filter(c => !c.grand && !c.frame).length; }
+  function bookHeld(s) { return s.tender && s.tender.bid ? 1 : 0; }
+  function bookFull(s) { return bookUsed(s) + bookHeld(s) >= BOOK; }
   // Cancel an accepted order. Free on the day it was taken (nothing delivered yet); after that the
   // customer charges 10% of what is still undelivered and your reputation drops. The motorway goes as one.
   function cancelTerms(s, id) {
@@ -3520,10 +3737,10 @@ const Career = (() => {
     if (interest) rep.costs.push(['Interest', -interest]);
     if (D.toggleKr) rep.costs.push(['Toggle plate', -D.toggleKr]);
     if (D.claimKr) rep.costs.push(['Claim: steel in the delivery', -D.claimKr]);
-    if (D.beltDmgKr) { rep.costs.push(['Repair: rock over the edge (' + D.overspill + ' pcs)', -D.beltDmgKr]); rep.events.push({ good: false, text: `${D.overspill} ${D.overspill === 1 ? 'rock' : 'rocks'} went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.` }); }
+    if (D.beltDmgKr) { rep.costs.push(['Repair: rock over the edge (' + pl(D.overspill, 'piece') + ')', -D.beltDmgKr]); rep.events.push({ good: false, text: `${pl(D.overspill, 'rock')} went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.` }); }
     if ((s.guard ?? 1) <= 0) rep.events.push({ good: false, text: 'The guard plate over the flywheel is smashed. Replace it in the Workshop before the next shift.' });
     else if (D.guardHits > 6) rep.events.push({ good: false, text: `The guard plate took ${D.guardHits} heavy hits today. The hopper has been overfilled.` });
-    if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + D.scrap + ' pcs)', D.scrap * 450]);
+    if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + pl(D.scrap, 'piece') + ')', D.scrap * 450]);
     // "Double Pay" (in-app purchase crusher_pay2x, set by game.js): every shift's income counts twice
     { const pm = (typeof globalThis !== 'undefined' && typeof globalThis.rcPayMul === 'function') ? globalThis.rcPayMul() : 1;
       rep.baseIncome = income;
@@ -3599,7 +3816,9 @@ const Career = (() => {
     if (T && s.day > T.closes) {
       if (T.bid) {
         const r = makeRng(s.seed + T.id * 13)(), b = BIDS.find(x => x.k === T.bid);
-        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: freeId(s, T.id), cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
+        // a won tender needs a place in the order book (the bid held one; a save from before that rule may be full)
+        if (r < bidChance(s, T.bid) && bookUsed(s) >= BOOK) rep.events.push({ good: false, text: `${T.cust} could not give you the tender: your order book was full.` });
+        else if (r < bidChance(s, T.bid)) { s.contracts.push({ id: freeId(s, T.id), cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
         else rep.events.push({ good: false, text: `${T.cust} gave the tender to another quarry.` });
       }
       s.tender = null;
@@ -3614,11 +3833,16 @@ const Career = (() => {
       rep && rep.events.push({ good: true, text: `${cust} has put out a tender for ${n0(s.tender.t)} t ${PRODUCTS[key].name}. Bids close tomorrow: see Orders.` });
     }
   }
-  function placeBid(s, k) { if (!s.tender || !BIDS.some(b => b.k === k)) return 'no'; s.tender.bid = k; return 'ok'; }
+  // k null withdraws the bid. A new bid needs a free place in the order book; changing a bid keeps its place.
+  function placeBid(s, k) {
+    if (!s.tender || (k !== null && !BIDS.some(b => b.k === k))) return 'no';
+    if (k !== null && !s.tender.bid && bookFull(s)) return 'full';
+    s.tender.bid = k; return 'ok';
+  }
 
   // ---------- rescue: when the bank pulls the plug, an investor can step in (on hard terms) ----------
   function rescueTerms(s) {
-    const debt = Math.max(0, -s.money), n = s.rescues || 0;
+    const debt = Math.max(0, Math.round(-s.money)), n = s.rescues || 0;
     // equipment is sold at half price, most valuable first, until the overdraft is covered,
     // but never a piece that another machine you keep depends on
     const sold = []; let cover = 0;
@@ -3642,7 +3866,7 @@ const Career = (() => {
   function rescue(s) {
     if (!s.over) return 'no';
     const R = rescueTerms(s);
-    s.up = R.up; s.money = Math.max(0, s.money + R.cover) + 40000; s.loan += R.loan; s.rep = Math.max(0, s.rep - R.rep);
+    s.up = R.up; s.money = Math.round(Math.max(0, s.money + R.cover) + 40000); s.loan = Math.round(s.loan + R.loan); s.rep = Math.max(0, s.rep - R.rep);
     s.over = false; s.neg = 0; s.rescues = (s.rescues || 0) + 1;
     s.investor = { share: R.share, until: s.day + R.days };
     s.contracts = []; s.frames = []; s.tender = null;
@@ -3682,7 +3906,7 @@ const Career = (() => {
 
   // ---------- while you were away: a small crew keeps one line going ----------
   function awayProduction(s, hours) {
-    if (!s.lastHist || !s.hist.length || s.over || hours < 1) return null;
+    if (!s.lastHist || !s.hist.length || s.over || !(hours >= 1)) return null;   // NaN too (a lastSeen that is not a time)
     const h = Math.min(14, hours), t = Math.round(h / 8 * (s.prodAvg || 0) * (0.2 + 0.35 * s.up.lines));
     if (t < 1) return null;
     return { hours: h, t, prod: classify(s, s.lastHist.map(v => v * t), t) };
@@ -3722,18 +3946,32 @@ const Career = (() => {
     }
     return out;
   }
+  // milestones reached at the end of a shift: a grant is money in the account, so it goes on the report as a line
+  // (Result + the old balance = In the account), and into the day's history
+  function goalsAfterShift(s, rep) {
+    const got = checkGoals(s, null);
+    for (const g of got) if (g.grant) {
+      rep.lines.push(['Start-up grant: ' + g.name, g.grant]); rep.netDay += g.grant; rep.grants = (rep.grants || 0) + g.grant;
+      const h = s.hist[s.hist.length - 1]; if (h && h.day === rep.day) h.net = Math.round(h.net + g.grant);
+    }
+    rep.money = s.money; { const h = s.hist[s.hist.length - 1]; if (h && h.day === rep.day) h.money = Math.round(s.money); }
+    return got;
+  }
   // the next goal to show: the first not done (tutorial goals in order, later ones as they come)
   function nextGoal(s) { if (!s.goals) return null; return GOALS.find(g => !s.goals.done[g.id]) || null; }
   function goalsDone(s) { return s.goals ? Object.keys(s.goals.done).length : 0; }
   const LOAN_RATE = 0.12, LOAN_FEE = 0.02;
-  function takeLoan(s, amt) { const lim = loanLimit(s); const a = Math.min(amt, lim - s.loan); if (a <= 0) return 'limit'; s.loan += a; s.money += a - Math.round(a * LOAN_FEE); return 'ok'; }
-  function repay(s, amt) { const a = Math.min(amt, s.loan, Math.max(0, s.money)); if (a <= 0) return 'no'; s.loan -= a; s.money -= a; return 'ok'; }
+  // loans move in whole dollars (a rescue used to leave cents on the loan)
+  function takeLoan(s, amt) { const lim = loanLimit(s); const a = Math.floor(Math.min(amt, lim - s.loan)); if (a <= 0) return 'limit'; s.loan += a; s.money += a - Math.round(a * LOAN_FEE); return 'ok'; }
+  // what a repayment can be: no more than the loan, and no more than the whole dollars in the account
+  function repayable(s, amt = Infinity) { return Math.max(0, Math.min(amt, Math.ceil(s.loan), Math.floor(Math.max(0, s.money)))); }
+  function repay(s, amt) { const a = repayable(s, amt); if (a <= 0) return 'no'; s.loan = Math.max(0, s.loan - a); s.money -= a; return 'ok'; }
 
   return {
-    VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
+    VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
-    endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, takeLoan, repay, repayable, GOALS, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
@@ -4318,7 +4556,7 @@ const Render = (() => {
   const W = 720, H = 1280;
   let cv, ctx, RS = 1, QK = 1, dpr = 1, spriteBudget = 4;
   let layers = {}, tex = {}, view = { hour: 7, sunA: -0.6, month: null }, fxp = { dust: [], sparks: [], chips: [], flashes: [], drops: [] };
-  let lastKey = '', dayInfo = null;
+  let lastKey = '', dayInfo = null, lowQ = false;
   const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -4480,16 +4718,18 @@ const Render = (() => {
   // drill-hole traces, joints and facets, rust and water stains, scree at each toe, the berms, and
   // soil and trees on the rim. 300 m wide and 42 m high, 8 px per metre.
   const FACE = { Wm: 300, Hm: 42, ppm: 8, rim: 1.5, benches: [[1.5, 13], [14.5, 27], [28.5, 42]] };
-  function buildFace(save, weather) {
+  function buildFace(save, weather) { return drain(faceGen(save, weather)); }
+  // (a generator: the pixel loop yields every 8 rows, so it can be painted in idle time while the office shows)
+  // (what it is painted from is read when the generator is made, not when it runs)
+  function* faceGen(save, weather, dep = save ? Career.deposit(save) : { gneis: 1 }, seed = save ? save.seed % 1000 : 0) {
     const ppm = FACE.ppm, FW = FACE.Wm * ppm, FH = FACE.Hm * ppm, c = off(FW, FH + 40 * 1), g = c.getContext('2d');
-    const N = makeNoise(4242 + (save ? save.seed % 1000 : 0)), id = g.createImageData(FW, FH), d = id.data;
-    const dep = save ? Career.deposit(save) : { gneis: 1 };
+    const N = makeNoise(4242 + seed), id = g.createImageData(FW, FH), d = id.data;
     let rc = [0, 0, 0], tw = 0; for (const k in dep) { const m = MATS[k]; if (!m) continue; const w = dep[k], col = mixc(m.base, m.rind, 0.35); rc = rc.map((v, i) => v + col[i] * w); tw += w; }
     rc = rc.map(v => v / Math.max(1, tw));
     const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const B = FACE.benches;
     const edge = (x, i) => (N.fbm(x * 0.02, i * 7.1, 3) - 0.5) * 1.6;   // ragged bench crests (m)
-    for (let py = 0; py < FH; py++) {
+    const rows = (y0, y1) => { for (let py = y0; py < y1; py++) {
       const v = py / ppm;
       for (let px = 0; px < FW; px++) {
         const u = px / ppm; let r, gg, b;
@@ -4528,7 +4768,8 @@ const Render = (() => {
         const hz = 0.08 + (1 - v / FACE.Hm) * 0.14; const o = (py * FW + px) * 4;
         d[o] = r * (1 - hz) + 200 * hz; d[o + 1] = gg * (1 - hz) + 204 * hz; d[o + 2] = b * (1 - hz) + 206 * hz; d[o + 3] = 255;
       }
-    }
+    } };
+    for (let y = 0; y < FH; y += 8) { rows(y, Math.min(FH, y + 8)); yield; }
     g.putImageData(id, 0, 40 * 0);
     // shading under each crest (the face leans back a little; the overhang casts a soft shadow)
     for (const [t0] of B) { const gr = g.createLinearGradient(0, t0 * ppm, 0, (t0 + 3) * ppm); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, t0 * ppm, FW, 3 * ppm); }
@@ -4551,13 +4792,19 @@ const Render = (() => {
     void mach;
     return c;
   }
+  // run a generator painter to the end; its return value is the canvas
+  function drain(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }
   // tile of the yard surface: compacted crusher dust and gravel, pebbles seen at a low angle (3 m square)
-  function buildGravel(weather) {
+  function buildGravel(weather) { return drain(gravelGen(weather)); }
+  function* gravelGen(weather) {
     const n = 512, c = off(n, n), g = c.getContext('2d'), N = makeNoise(99);
     const winter = weather && (weather.kind === 'snow'), wet = weather && weather.wet > 0.5;
     const base = winter ? [206, 210, 214] : wet ? [104, 98, 88] : [140, 132, 118];
     const id = g.createImageData(n, n), d = id.data;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 64, y / 64, 4), h = N.h(x * 3, y * 7), l = 0.86 + f * 0.26 + (h - 0.5) * 0.1, o = (y * n + x) * 4; d[o] = base[0] * l; d[o + 1] = base[1] * l; d[o + 2] = base[2] * l; d[o + 3] = 255; }
+    for (let y0 = 0; y0 < n; y0 += 64) {
+      for (let y = y0; y < y0 + 64; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 64, y / 64, 4), h = N.h(x * 3, y * 7), l = 0.86 + f * 0.26 + (h - 0.5) * 0.1, o = (y * n + x) * 4; d[o] = base[0] * l; d[o + 1] = base[1] * l; d[o + 2] = base[2] * l; d[o + 3] = 255; }
+      yield;
+    }
     g.putImageData(id, 0, 0);
     for (let i = 0; i < 2600; i++) { const x = N.r() * n, y = N.r() * n, r = 0.8 + Math.pow(N.r(), 3) * 7, t = N.r(); g.fillStyle = rgb(mixc(base, t < 0.5 ? [60, 56, 50] : [230, 226, 216], 0.2 + N.r() * 0.3)); g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0, 0, TAU); g.fill(); if (r > 2.5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + r * 0.2, y + r * 0.45, r * 0.9, r * 0.25, 0, 0, TAU); g.fill(); } }
     if (winter) { g.fillStyle = 'rgba(250,252,253,.5)'; for (let i = 0; i < 160; i++) { g.beginPath(); g.ellipse(N.r() * n, N.r() * n, 6 + N.r() * 30, 2 + N.r() * 6, 0, 0, TAU); g.fill(); } }
@@ -4676,6 +4923,37 @@ const Render = (() => {
     for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { g.fillStyle = '#2a2b2d'; g.fillRect(x, G.BELT_Y + 40, 12, 90); }
     return c;
   }
+  // the name decal: the whole name (up to the name field's 28 characters) in a 150-unit wide band. One line at up to
+  // 34 px; a name that would get smaller than 22 px goes on two lines (split at the space nearest the middle)
+  function decalFit(g, name, maxW = 150) {
+    const txt = String(name).toUpperCase().trim(), font = (fs) => `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    const fit = (lines) => { g.font = font(34); const w = Math.max(...lines.map(t => g.measureText(t).width)); return Math.min(34, Math.floor(34 * maxW / w * 10) / 10); };
+    let lines = [txt], fs = fit(lines);
+    if (fs < 22) { let best = -1; for (let i = 0; i < txt.length; i++) if (txt[i] === ' ' && (best < 0 || Math.abs(i - txt.length / 2) < Math.abs(best - txt.length / 2))) best = i;
+      if (best > 0) { const two = [txt.slice(0, best).trim(), txt.slice(best + 1).trim()], f2 = fit(two); if (f2 > fs) { lines = two; fs = Math.min(f2, 26); } } }
+    return { lines, fs };
+  }
+  // where the name decal, the type plate and the control box (emergency stop) sit on the frame, per crusher, in world
+  // units: the shift gauges (screen-fixed DOM panels, right of the jaw from 405 board units down) cover the right part of
+  // the frame at the start view, so the plates go where the frame stays free at that view (Render.camBase with no zoom):
+  // on the PE-400 in the strip left of the gauges, on the bigger ones (whose frame shows less of its width) in a row above
+  // them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
+  // Kept inside x ≤ 720 (the cached front layer ends there). test/qa_layout.js checks the gauges stay clear of them.
+  const PLATES = [
+    { s: 1, decal: [528, 410, 150], plate: [528, 640], box: [561, 820] },
+    { s: 0.676, decal: [532, 315, 116], plate: [615, 271], box: [556, 742] },
+    { s: 0.575, decal: [563, 315, 150], plate: [563, 324], box: [656, 324] },
+    { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] }
+  ];
+  const platesOf = (T) => PLATES[T.id] || PLATES[0];
+  // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
+  function plateRects(sim) {
+    const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
+    const name = sim.save && sim.save.company || 'WWWWWWWWWWWWWW WWWWWWWWWWWWWW';
+    const f = decalFit(document.createElement('canvas').getContext('2d'), name, dw), top = dy - ((f.lines.length - 1) * f.fs * 1.02 + f.fs * 0.8) * s;
+    return { decal: { x0: dx - 2 * s, y0: top, x1: dx + (dw + 6) * s, y1: dy + 4 * s }, plate: { x0: A.plate[0], y0: A.plate[1], x1: A.plate[0] + 150 * s, y1: A.plate[1] + 92 * s },
+      box: { x0: A.box[0], y0: A.box[1], x1: A.box[0] + 84 * s, y1: A.box[1] + 122 * s }, frame: { x0: G.FX + 34, y0: 262, x1: 1100, y1: G.BOT + 50 } };
+  }
   function buildMachineFront(sim, k = RS) {
     const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
@@ -4685,20 +4963,25 @@ const Render = (() => {
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
-    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn
+    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn, where the shift
+    // gauges leave it free (PLATES); the whole name is shown: smaller, or on two lines
+    const A = platesOf(T), at = (x, y, x0, y0) => { g.save(); g.translate(x, y); g.scale(A.s, A.s); g.translate(-x0, -y0); };
     { const C = sim.save && sim.save.cos; if (C && C.decal && C.decalOn && sim.save.company) {
-      const txt = String(sim.save.company).toUpperCase().slice(0, 24); let fs = 34;
-      g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; const w = g.measureText(txt).width; if (w > 150) { fs = Math.max(14, fs * 150 / w); g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; }
-      g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText(txt, 553, 611); g.fillStyle = 'rgba(238,233,220,.9)'; g.fillText(txt, 552, 610);
-      const N = makeNoise(txt.length * 7 + 3); g.fillStyle = rgb(paint);
-      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * 156, y = 610 - fs * 0.8 + N.r() * fs * 0.9; g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
-      g.globalAlpha = 1; } }
+      at(A.decal[0], A.decal[1], 552, 410);
+      const { lines, fs } = decalFit(g, sim.save.company, A.decal[2]), yB = 410, y0 = yB - (lines.length - 1) * fs * 1.02;
+      g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'left';
+      lines.forEach((t, i) => { const y = y0 + i * fs * 1.02; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText(t, 553, y + 1); g.fillStyle = 'rgba(238,233,220,.9)'; g.fillText(t, 552, y); });
+      const N = makeNoise(sim.save.company.length * 7 + 3); g.fillStyle = rgb(paint);
+      for (let i = 0; i < 70; i++) { const x = 550 + N.r() * (A.decal[2] + 6), y = y0 - fs * 0.8 + N.r() * (yB - y0 + fs * 0.9); g.globalAlpha = 0.35 + N.r() * 0.5; g.fillRect(x, y, 1 + N.r() * 2.5, 1 + N.r() * 1.5); }
+      g.globalAlpha = 1; g.restore(); } }
     // type plate
+    at(A.plate[0], A.plate[1], 552, 640);
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
     g.font = '600 15px "Barlow Condensed", "Arial Narrow", sans-serif';
     g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 564, 688); g.fillText(`Feed ${T.name.replace('PE-', '')} mm`, 564, 706); g.fillText(`${T.weight} t · built ${T.year}`, 564, 723);
     bolt(g, 560, 648, 3); bolt(g, 694, 648, 3); bolt(g, 560, 724, 3); bolt(g, 694, 724, 3);
+    g.restore();
     // hopper side plates
     const hopL = [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]];
     const hopR = [[720, 170], [760, 170], [760, 330], [G.FX + 30, 330], [G.FX - 4, 296]];
@@ -4711,9 +4994,11 @@ const Render = (() => {
     // skirt boards at the loading point of the belt
     g.fillStyle = '#2b2b2b'; g.fillRect(G.BELT_X1, G.BELT_Y - 64, 16, 66);
     // control box with emergency stop
+    at(A.box[0], A.box[1], 612, 820);
     g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110);
     g.fillStyle = '#d4211a'; g.beginPath(); g.arc(654, 900, 14, 0, TAU); g.fill(); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(654, 900, 20, 0, TAU); g.arc(654, 900, 14, 0, TAU, true); g.fill();
     g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('EMERGENCY STOP', 654, 934);
+    g.restore();
     return c;
   }
 
@@ -5117,11 +5402,16 @@ const Render = (() => {
   // most in the first minute of a shift and passes the same colours day after day, so 12 (3–4 colours of
   // the 3–4 pile sizes) are mostly found again where 6 were rebuilt (~8 → ~4 tiles a shift, each a hitch)
   const aggTiles = new Map(), aggLum = new Map();
+  const aggKey = (sz, col, soil) => sz.join(',') + '|' + col.map(v => Math.round(v / 20) * 20).join(',') + (soil ? 's' : '');
   function aggTile(sz, col, soil) {
+    const ck = aggKey(sz, col, soil);
+    const hit = aggTiles.get(ck); if (hit) { aggTiles.delete(ck); aggTiles.set(ck, hit); return hit; }
+    const j = jobs.get('agg|' + ck); if (j) { finishJob('agg|' + ck); const t = aggTiles.get(ck); if (t) return t; }
+    return drain(aggGen(sz, col, soil));
+  }
+  function* aggGen(sz, col, soil) {
     col = col.map(v => Math.round(v / 20) * 20);
     const ck = sz.join(',') + '|' + col.join(',') + (soil ? 's' : '');
-    const hit = aggTiles.get(ck); if (hit) { aggTiles.delete(ck); aggTiles.set(ck, hit); return hit; }
-    while (aggTiles.size >= 12) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
     const n = 512, T = Math.max(sz[1] * 12, soil ? 500 : 700), c = off(n, n), g = c.getContext('2d'), N = makeNoise(sz[1] * 31 + 7);
     const base = soil ? col : mixc(col, [0, 0, 0], 0.18);
     g.fillStyle = rgb(mixc(base, [0, 0, 0], 0.35)); g.fillRect(0, 0, n, n);
@@ -5129,13 +5419,14 @@ const Render = (() => {
     const nk = sz[1] + (soil ? 's' : ''); let lum = aggLum.get(nk);
     if (!lum) {
       lum = new Float32Array(n * n);   // 1 MB per stone size (a handful of sizes)
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) lum[y * n + x] = soil ? 0.75 + N.fbm(x / 40, y / 40, 4) * 0.4 + (N.h(x * 5, y * 3) - 0.5) * 0.18 : 0.7 + N.fbm(x / 23, y / 23, 3) * 0.45 + (N.h(x * 7, y * 3) - 0.5) * 0.35;
+      for (let y = 0; y < n; y++) { if (y % 128 === 127) yield; for (let x = 0; x < n; x++) lum[y * n + x] = soil ? 0.75 + N.fbm(x / 40, y / 40, 4) * 0.4 + (N.h(x * 5, y * 3) - 0.5) * 0.18 : 0.7 + N.fbm(x / 23, y / 23, 3) * 0.45 + (N.h(x * 7, y * 3) - 0.5) * 0.35; }
       aggLum.set(nk, lum); if (aggLum.size > 6) aggLum.delete(aggLum.keys().next().value);
     }
     { const id = g.createImageData(n, n), d = id.data, bc = soil ? col : mixc(base, [0, 0, 0], 0.25); for (let i = 0, o = 0; i < n * n; i++, o += 4) { const l = lum[i]; d[o] = bc[0] * l; d[o + 1] = bc[1] * l; d[o + 2] = bc[2] * l; d[o + 3] = 255; } g.putImageData(id, 0, 0); }
     // stones: packed until the tile is covered about twice over; drawn with wrap-around so it tiles
     const count = Math.min(5000, Math.round((soil ? 0.6 : 1.3) * Math.pow(n / (sz[1] / T * n), 2)));
     for (let i = 0; i < count; i++) {
+      if (i % 400 === 399) yield;
       let d = sz[0] + (sz[1] - sz[0]) * Math.pow(N.r(), 0.9); if (N.r() < 0.06) d = sz[1] + (sz[2] - sz[1]) * Math.pow(N.r(), 2);
       if (soil && N.r() < 0.7) d *= 0.4;
       const r = Math.min(n * 0.3, d / T * n / 2); if (r < 0.7) continue;
@@ -5152,7 +5443,9 @@ const Render = (() => {
     }
     // prefiltered copies for distance (a pattern does not mipmap)
     const mips = [c]; let prev = c; for (const m of [128, 32]) { const q = off(m, m), qg = q.getContext('2d'); qg.imageSmoothingQuality = 'high'; qg.drawImage(prev, 0, 0, m, m); mips.push(q); prev = q; }
-    const tile = { mips, T }; aggTiles.set(ck, tile); return tile;
+    const tile = { mips, T };
+    while (aggTiles.size >= 12) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
+    aggTiles.set(ck, tile); return tile;
   }
   function pileColor(sim) {
     let t = 0, c = [0, 0, 0]; const bm = sim.D.byMat || {};
@@ -5560,8 +5853,18 @@ const Render = (() => {
     ctx.lineCap = 'round'; ctx.strokeStyle = '#3d4044'; lw(220); ctx.beginPath(); ctx.moveTo(ramA.x, ramA.y); ctx.lineTo(ramM.x, ramM.y); ctx.stroke();
     ctx.strokeStyle = lin(ramM.x, ramM.y, ramM.x + 80, ramM.y + 80, [[0, '#e6e8ea'], [1, '#8c9094']]); lw(110); ctx.beginPath(); ctx.moveTo(ramM.x, ramM.y); ctx.lineTo(ramB.x, ramB.y); ctx.stroke(); ctx.lineCap = 'butt';
     ctx.restore();
-    // load (world units)
-    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl); for (const it of Lo.items) if (!it.out) { const lx = it.lx - (it.sl || 0); drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet); } }
+    // load (world units). A heaped load is 300–500 stones; most of them lie wholly behind the side plate of the
+    // body: those are not drawn, and their sprites are painted a few at a time while the truck comes (the stone
+    // keeps its sprite when it slides out onto the feeder). Painting them all in one frame was a ~0.5 s freeze
+    // on a slow phone each time a truck arrived.
+    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb), hid = [];
+      loadMs = 0;
+      for (const it of Lo.items) if (!it.out) {
+        const lx = it.lx - (it.sl || 0);
+        if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet) hid.push(it); continue; }
+        drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet);
+      }
+      for (const it of hid) { if (loadMs >= LOAD_MS) break; loadSprite(it, wet); } }
     // the body (side plate in front of the load), in its own tilted frame, millimetres
     ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(-tl); ctx.scale(1 / mm, 1 / mm);
     if (lv === 0) {
@@ -5613,11 +5916,35 @@ const Render = (() => {
     return T;
   }
   // ---------- excavator feeding the hopper (true size; tracks and cab stand behind the crusher) ----------
+  // the opaque side of the dump body (the plate drawn in front of the load), in the tilted frame of the bed, mm
+  function sideOf(lv, Lb, Hb) {
+    if (lv === 0) return [[-80, 60], [Lb, 60], [Lb + 40, -Hb], [-80, -Hb * 0.9]];
+    const can = lv === 2 ? 2200 : 700;
+    return [[-200, 60], [Lb * 0.3, 140], [Lb, 140], [Lb + 120, -Hb], [Lb + can, -Hb - 160], [Lb + can, -Hb - 340], [Lb * 0.25, -Hb - 60], [-260, -Hb * 0.55]];
+  }
+  // is the disc (x, y, r) wholly inside the polygon?
+  function insideBy(P, x, y, r) {
+    let inn = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn;
+      const dx = xi - xj, dy = yi - yj, t = clamp(((x - xj) * dx + (y - yj) * dy) / (dx * dx + dy * dy || 1), 0, 1), ex = xj + dx * t - x, ey = yj + dy * t - y;
+      if (ex * ex + ey * ey < r * r) return false;
+    }
+    return inn;
+  }
+  // sprites of the load: at most LOAD_MS of painting a frame (the rest wait, drawn flat meanwhile)
+  const LOAD_MS = 8; let loadMs = 0;
+  function loadSprite(it, wet) {
+    const t = performance.now();
+    it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet;
+    loadMs += performance.now() - t;
+  }
   function drawLoadRock(it, x, y, a, wet) {
-    if (!it.cv || it.cvk !== QK) { if (spriteBudget <= 0 && it.cv) { /* keep old */ } else { it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; spriteBudget--; Rocks.renderSprite(it, QK, wet); } }
-    if (!it.cv) return;
-    const sz = it.cv.width / (it.cvk || QK);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz);
+    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet) && loadMs < LOAD_MS) loadSprite(it, wet);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
+    else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill('evenodd');
     ctx.restore();
   }
@@ -5694,14 +6021,62 @@ const Render = (() => {
   const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * H));
   let upStr = '', upObj = null, upT = 0, layerGen = 0;
   const drop = (c) => { if (c) c.width = 0; };
-  // a two-entry cache of built canvases (least recently used is emptied when a third is made)
+  // a two-entry cache of built canvases (least recently used is emptied when a third is made; the one in use,
+  // if given, is never emptied)
   const faceC = new Map(), gravC = new Map();
-  function keep(m, k, build) {
+  function keep(m, k, build, inUse) {
     let c = m.get(k);
     if (c) { m.delete(k); m.set(k, c); return c; }
     c = build(); m.set(k, c);
-    while (m.size > 2) { const k0 = m.keys().next().value; drop(m.get(k0)); m.delete(k0); }
+    for (const k0 of [...m.keys()]) { if (m.size <= 2) break; if (k0 !== k && m.get(k0) !== inUse) { drop(m.get(k0)); m.delete(k0); } }
     return c;
+  }
+  // ---------- painting in idle time ----------
+  // The sky, the quarry face, the yard tile and the stockpile tiles of the next shift cost ~0.5 s on a fast
+  // phone (seconds on a slow one) in the first frame of the shift. While the office shows they are painted in
+  // small slices when the phone is idle; whatever is not finished when the shift starts is finished then.
+  const jobs = new Map(); let jobT = 0, preSky = null;
+  const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 250 }) : setTimeout(() => f(null), 30));
+  // make the browser raster what was drawn on a canvas now, not when it is first drawn on the screen
+  function settle(c) { try { if (window.createImageBitmap) createImageBitmap(c, 0, 0, 1, 1).then(b => b.close && b.close(), () => {}); else c.getContext('2d').getImageData(0, 0, 1, 1); } catch (e) { /* ignore */ } }
+  function addJob(key, gen, done) { if (jobs.has(key)) return; jobs.set(key, { gen, done }); if (!jobT) jobT = idle(pump); }
+  function finishJob(key) { const j = jobs.get(key); if (!j) return; jobs.delete(key); j.done(drain(j.gen)); }
+  function pump(dl) {
+    jobT = 0;
+    const t0 = performance.now(), left = () => dl && dl.timeRemaining ? dl.timeRemaining() > 1 : performance.now() - t0 < 8;
+    while (jobs.size && left()) {
+      const [key, j] = jobs.entries().next().value;
+      const r = j.gen.next(); if (r.done) { jobs.delete(key); j.done(r.value); }
+    }
+    if (jobs.size) jobT = idle(pump);
+  }
+  function* skyGen(save, weather, k) {
+    const a = buildBg(save, weather, 7.5, k / 2); settle(a); yield;
+    const b = buildBg(save, weather, 14.5, k / 2); settle(b); yield;
+    const r = buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
+    return { bgA: a, bgB: b, range: r };
+  }
+  const skyKeyOf = (save, weather) => [RS, save ? save.day : 0, weather.kind].join('|');
+  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost'].join('|');
+  const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow'].join('|');
+  // the stockpiles of a shift start grey (nothing crushed yet) and turn the colour of the rock being crushed
+  function prewarm(save, weather) {
+    if (!save || !weather || typeof document === 'undefined') return;
+    const skyK = skyKeyOf(save, weather), faceK = faceKeyOf(save, weather), gravK = gravKeyOf(weather), wet = weather.wet > 0.5;
+    if (layers.skyKey !== skyK && !(preSky && preSky.key === skyK)) {
+      const k = RS; addJob('sky|' + skyK, skyGen(save, weather, k), (o) => { if (preSky && preSky.key !== skyK) { drop(preSky.bgA); drop(preSky.bgB); drop(preSky.range); } preSky = Object.assign({ key: skyK }, o); });
+    }
+    if (!faceC.has(faceK)) addJob('face|' + faceK, faceGen(save, weather), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); });
+    if (!gravC.has(gravK)) addJob('grav|' + gravK, gravelGen(weather), (c) => { settle(c); keep(gravC, gravK, () => c, layers.gravel); });
+    const up = save.up || {}, sz = up.sikt ? [63, 90, 120] : [4, 22, Math.round((save.css || 80) * 1.45)];
+    const dep = Career.deposit(save); let t = 0, c = [0, 0, 0];
+    for (const key in dep) { const m = MATS[key]; if (!m || m.steel || m.soil) continue; const w = dep[key], col = mixc(m.base, m.fresh, 0.55); c = c.map((v, i) => v + col[i] * w); t += w; }
+    const cols = [[160, 156, 148]]; if (t > 0) cols.push(c.map(v => v / t));
+    const tiles = cols.map(col => [sz, col, false]); if (up.scalper) tiles.push([[1, 6, 50], [118, 98, 74], true]);
+    for (const [z, col0, soil] of tiles) {
+      let col = wet ? mixc(col0, [38, 36, 34], 0.3) : col0; col = col.map(v => Math.round(v / 4) * 4);
+      const ck = aggKey(z, col, soil); if (!aggTiles.has(ck)) addJob('agg|' + ck, aggGen(z, col, soil), (tile) => { for (const m of tile.mips) settle(m); });
+    }
   }
   function ensureLayers(sim, save, weather, dt) {
     // detail follows the zoom once the pinch has settled
@@ -5711,24 +6086,27 @@ const Render = (() => {
     const up = save && save.up; upT -= dt;
     if (up !== upObj || upT <= 0) { upStr = up ? JSON.stringify(up) : ''; upObj = up; upT = 0.25; }
     const day = save ? save.day : 0;
-    const skyK = [RS, day, weather.kind].join('|');
+    const skyK = skyKeyOf(save, weather); void day;
     // the quarry face and the yard tile are costly to paint (~0.5 s on a fast phone, seconds on an old one):
     // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
-    const wetK = !!(weather && weather.wet > 0.5);
-    const faceK = [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', wetK, weather.kind === 'snow' || weather.kind === 'frost'].join('|');
-    const gravK = [wetK, weather.kind === 'snow'].join('|');
+    const faceK = faceKeyOf(save, weather);
+    const gravK = gravKeyOf(weather);
     const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : ''].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
     if (layers.skyKey !== skyK) {
       drop(layers.bgA); drop(layers.bgB); drop(layers.range);
-      layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2);
-      layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6);   // drawn at most at 0.6 × RS (half-size far scene, ≤ 1.2 scale)
+      finishJob('sky|' + skyK);   // painted (or begun) while the office showed?
+      if (preSky && preSky.key === skyK) { layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; }
+      else {
+        layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2);
+        layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6);   // drawn at most at 0.6 × RS (half-size far scene, ≤ 1.2 scale)
+      }
       layers.skyKey = skyK;
     }
-    if (layers.faceKey !== faceK) { layers.face = keep(faceC, faceK, () => buildFace(save, weather)); layers.faceKey = faceK; }
-    if (layers.gravKey !== gravK) { layers.gravel = keep(gravC, gravK, () => buildGravel(weather)); layers.gravKey = gravK; }
+    if (layers.faceKey !== faceK) { finishJob('face|' + faceK); layers.face = keep(faceC, faceK, () => buildFace(save, weather), layers.face); layers.faceKey = faceK; }
+    if (layers.gravKey !== gravK) { finishJob('grav|' + gravK); layers.gravel = keep(gravC, gravK, () => buildGravel(weather), layers.gravel); layers.gravKey = gravK; }
     if (layers.machKey !== machK) {
       const k = Math.min(QK, kCap);
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
@@ -5743,7 +6121,7 @@ const Render = (() => {
     const dt = opt.dt || 0.016;
     view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
-    spriteBudget = 4;
+    spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
@@ -5865,12 +6243,15 @@ const Render = (() => {
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
     const len = m * perM, x = 22, y = 1112;
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
-    ctx.fillStyle = 'rgba(14,15,17,.55)'; ctx.fillRect(x - 8, y - 26, len + 16, 36);
+    // the label stays at least ~10.5 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
+    const fs = Math.max(17, 10.5 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
+    ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
+    ctx.fillStyle = 'rgba(14,15,17,.55)'; ctx.fillRect(x - 8, y - 12 - fs, Math.max(len, ctx.measureText(lab).width) + 16, fs + 22);
     ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y, len, 4);
     const half = len / 2; ctx.fillStyle = '#14161a'; ctx.fillRect(x + half, y, half, 4);
     ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y - 6, 2, 14); ctx.fillRect(x + len - 2, y - 6, 2, 14);
-    ctx.font = '700 17px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(m < 1 ? (m * 100) + ' cm' : m + ' m', x, y - 9);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(lab, x, y - 9);
   }
 
   // ---------- moving machine parts ----------
@@ -6070,6 +6451,7 @@ const Render = (() => {
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
     if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
+    else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -6083,6 +6465,10 @@ const Render = (() => {
     const sz = r.cv.width / (r.cvk || QK);
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
     ctx.drawImage(r.cv, -sz / 2, -sz / 2, sz, sz);
+    // a phone that has had to lower the resolution draws a pebble under ~3 px across with its sprite alone, and
+    // leaves out bevels under ~half a pixel wide (they cannot be seen; they are up to a dozen paths a stone)
+    const spx = view.camZ * RS;
+    if (lowQ && r.rad * spx < 1.5) { ctx.restore(); return; }
     // facet lighting in world space (rotates correctly with the stone)
     const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
     const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
@@ -6095,7 +6481,7 @@ const Render = (() => {
     ctx.fillStyle = gb; ctx.fill();
     // narrow bevels along the edges: lit edges catch light, edges facing away fall into shade
     const bw = clamp(R * 0.07, 1.2, 6);
-    for (let i = 0; i < p.length; i++) {
+    if (!(lowQ && bw * spx < 0.6)) for (let i = 0; i < p.length; i++) {
       const a = p[i], q = p[(i + 1) % p.length];
       let nx = q.y - a.y, ny = -(q.x - a.x); const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }          // outward
@@ -6209,11 +6595,27 @@ const Render = (() => {
       ctx.strokeStyle = k > 0.95 ? '#e2452c' : '#f59b23'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(tip.x, tip.y, 20, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.04, k)); ctx.stroke();
       ctx.restore();
     }
-    if (sim.lift) {
-      const l = sim.lift, link = Math.max(6, 28 / mm);
-      ctx.save();
-      for (let y = -10; y < l.ay - 10; y += link) { ctx.strokeStyle = '#4a4d50'; ctx.lineWidth = Math.max(2, 8 / mm); ctx.beginPath(); ctx.ellipse(l.hx + (l.ax - l.hx) * (y / l.ay), y, link * 0.28, link * 0.5, (y / link) % 2 ? 0 : Math.PI / 2, 0, TAU); ctx.stroke(); }
-      ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = Math.max(3, 14 / mm); ctx.beginPath(); ctx.arc(l.ax, l.ay - 12, Math.max(8, 40 / mm), 0.3, Math.PI * 1.35); ctx.stroke();
+    if (sim.lift && sim.lift.b && sim.lift.b.rock) {
+      // the hoist chain comes down from above the picture to a hook; two legs of the sling go round the block
+      const l = sim.lift, b = l.b, link = Math.max(6, 28 / mm), lw = Math.max(2, 8 / mm), hr = Math.max(8, 40 / mm);
+      const cm = camFor(sim), top = Math.min(l.ay - 2 * hr, -cm.oy / cm.Z - link * 2);
+      const hy = l.ay - hr * 1.6;   // the bottom link of the hoist chain, just above the hook
+      let n = Math.ceil((hy - top) / link); if (n > 400) n = 400;
+      ctx.save(); ctx.lineCap = 'round';
+      // shadow line behind the links reads as one chain from afar
+      ctx.strokeStyle = 'rgba(20,22,24,.55)'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(l.hx, hy - n * link); ctx.lineTo(l.ax, hy); ctx.stroke();
+      ctx.strokeStyle = '#4a4d50'; ctx.lineWidth = lw;
+      for (let i = 0; i < n; i++) { const y = hy - i * link, x = l.ax + (l.hx - l.ax) * (i / Math.max(1, n)); ctx.beginPath(); ctx.ellipse(x, y, link * 0.28, link * 0.5, i % 2 ? 0 : Math.PI / 2, 0, TAU); ctx.stroke(); }
+      // sling legs to the upper corners of the block
+      const c = Math.cos(b.a), sn = Math.sin(b.a); let pl = null, pr = null, bl = Infinity, brr = Infinity;
+      for (const q of b.rock.poly) { const wx = b.x + q.x * c - q.y * sn, wy = b.y + q.x * sn + q.y * c, dx = wx - b.x;
+        if (wy + dx < bl) { bl = wy + dx; pl = { x: wx, y: wy }; } if (wy - dx < brr) { brr = wy - dx; pr = { x: wx, y: wy }; } }
+      ctx.strokeStyle = '#3c3f42'; ctx.lineWidth = lw * 1.1; ctx.setLineDash([link * 0.55, link * 0.25]);
+      for (const p of [pl, pr]) if (p) { ctx.beginPath(); ctx.moveTo(l.ax, l.ay); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+      ctx.setLineDash([]);
+      // the hook
+      ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = Math.max(3, 14 / mm); ctx.beginPath(); ctx.arc(l.ax, l.ay - hr * 0.6, hr * 0.6, 0.3, Math.PI * 1.35); ctx.stroke();
+      ctx.fillStyle = '#d99f18'; ctx.fillRect(l.ax - hr * 0.45, hy - hr * 0.5, hr * 0.9, hr * 0.7);
       ctx.restore();
     }
     const br = opt.breaker;
@@ -6313,7 +6715,7 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
 
 /* ---- game.js ---- */
@@ -6346,10 +6748,16 @@ const Render = (() => {
     const vw = document.documentElement.clientWidth, vh = document.body.clientHeight || innerHeight;
     const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
+    // the board's distance from the top/bottom of the screen: the HUD and tool bar only move in by the part of a
+    // notch / status bar / gesture bar (safe-area inset) that reaches into the board (none on a tall phone)
+    wrap.style.setProperty('--bt', Math.max(0, (vh - h) / 2) + 'px');
+    wrap.classList.toggle('narrow', w < 600);   // phone-sized board: tool sub-labels in small letters, may wrap
+    // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
+    if (!qInit && w > 0) { qInit = true; qRatio = clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2); }
     Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
   }
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
-  let qRatio = 2, qAcc = 0, qN = 0, qT = 0, qFast = 0;
+  let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0;
   function qualityTick(ms) {
     // a pause (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the
     // average but a phone that is slow on every frame (> 100 ms) still gets fewer pixels
@@ -6360,6 +6768,8 @@ const Render = (() => {
     const avg = qAcc / qN; qAcc = qN = qT = 0;
     const dpr = window.devicePixelRatio || 1, cur = Math.min(qRatio, dpr);
     if (avg > 21 && cur > 1) { qRatio = Math.max(1, cur - 0.25); qFast = 0; resize(); }
+    // a very slow phone (under ~30 fps at one canvas pixel per CSS pixel) goes on down to 0.75
+    else if (avg > 30 && cur > 0.75) { qRatio = Math.max(0.75, cur - 0.25); qFast = 0; resize(); }
     else if (avg < 12.5 && qRatio < Math.min(2, dpr)) { if (++qFast >= 4) { qRatio = Math.min(2, qRatio + 0.25); qFast = 0; resize(); } }
     else qFast = 0;
   }
@@ -6380,13 +6790,27 @@ const Render = (() => {
   function nextToast() {
     const el = $('toast'); tCur = tq.shift() || null;
     if (!tCur) { el.classList.remove('show'); return; }
-    el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind;
+    el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? 2600 : tCur.ms));
   }
-  $('toast').onclick = () => { clearTimeout(toastT); $('toast').classList.remove('show'); setTimeout(nextToast, 120); };
+  // a toast never takes a tap from what is under it (tools, the hopper, the report's buttons): it lets every tap through
+  // (pointer-events:none) and a tap on it only dismisses it on the way
+  addEventListener('pointerdown', (e) => { const el = $('toast'); if (!el.classList.contains('show')) return; const r = el.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { clearTimeout(toastT); el.classList.remove('show'); setTimeout(nextToast, 120); } }, true);
+  // a toast that must show now (e.g. "Press back again to leave"): in front of the queue, the current one waits behind it
+  function toastNow(msg, ms, kind = '') {
+    if (tCur && tCur.msg === msg) return;
+    const q = tq.filter(t => t.msg !== msg); tq.length = 0; tq.push({ msg, ms, kind }, ...(tCur ? [tCur] : []), ...q.slice(0, 2));
+    clearTimeout(toastT); nextToast();
+  }
   const buzz = (pat) => { try { if (save && save.haptics !== false && navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* ignore */ } };
+  // saving: a write that fails (storage full, private mode) is told once per session; a save that could not be read
+  // (Career.load: kept in a backup key) is told on the title, and a fallback to the daily backup with a toast
+  let saveWarned = false;
+  Career.onFail(() => { if (saveWarned) return; saveWarned = true; toast('Progress can\'t be saved on this device right now: the storage is full or blocked.', 6000, 'bad'); });
+  let lostNote = Career.loadInfo.lost && !save ? (Career.loadInfo.kept ? 'Your saved company could not be read. A copy is kept on this device, so a new company won\'t delete it.' : 'Your saved company could not be read, and a new company replaces it.') : '';
+  if (save && Career.loadInfo.prevDay) setTimeout(() => toast(`Your save could not be read, so the backup from day ${save.day} was loaded.`, 6000, 'bad'), 600);
   const hint = (key, msg, ms = 5200) => { if (!save || save.tut[key] || mode !== 'shift' || paused) return; save.tut[key] = 1; toast(msg, ms); };
-  const kr = (v) => fmt.kr(v), pt = (v) => fmt.pt(v), tt = (v) => fmt.t(v);
+  const kr = (v) => fmt.kr(v), pt = (v) => fmt.pt(v), tt = (v) => fmt.t(v), pl = fmt.pl;
   function pickMat() {
     const d = Career.deposit(save); let t = 0; for (const k in d) t += d[k];
     let r = sim.rng() * t; for (const k in d) { r -= d[k]; if (r <= 0) return MATS[k]; } return MATS.marmor;
@@ -6493,7 +6917,7 @@ const Render = (() => {
   function tapOk() { const n = performance.now(); if (n - lastTap < 350) return false; lastTap = n; return true; }
   function title() {
     mode = 'title'; paused = false; Render.resetView();
-    $('goal').classList.add('hidden'); $('bOT').classList.add('hidden'); tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show');
+    $('goal').classList.add('hidden'); $('bOT').classList.add('hidden'); tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;   // (a toast still current here blocked every later toast)
     if (!sim || !sim.demo) sim = demoSim();
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false);
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
@@ -6510,7 +6934,7 @@ const Render = (() => {
         <button class="btn" id="bBook">Handbook</button>
         <button class="btn" id="bSet">Settings</button>
         <button class="btn sm" id="bSnd">${(save ? save.sound : true) ? 'Sound on' : 'Sound off'}</button>
-      </div>
+      </div>${lostNote && !save ? `<p class="muted" id="lostNote">${lostNote}</p>` : ''}
       <div class="copy">© 2026 Studio.grane. All rights reserved.</div></div>`;
     if ($('bResc')) $('bResc').onclick = () => { Sound.init(); Sound.setOn(save.sound); gameOver(); };
     if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); const cp = Career.loadShift(save); if (cp) shiftLeft(cp); else if (save.goals && save.goals.done.grand && !save.finalShown) finale(); else { const seen = save.lastSeen; office(); awayCheck(seen); } };   // office() may store (a milestone) and move lastSeen: the time away counts from before
@@ -6519,11 +6943,17 @@ const Render = (() => {
     $('bSet').onclick = () => { Sound.init(); settings(() => title()); };
     $('bSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); $('bSnd').textContent = v ? 'Sound on' : 'Sound off'; };
   }
+  // the head start after the finale ("New company with a head start") waits in storage until a company is started,
+  // so closing the app before Start company does not lose it; it is used once
+  const LEGACY_KEY = 'rc_legacy';
+  const legacyGet = () => { let n = legacyNext; try { n = n || +localStorage.getItem(LEGACY_KEY) || 0; } catch (e) {} return n > 0 ? Math.floor(n) : 0; };
+  const legacySet = (n) => { legacyNext = n; try { if (n) localStorage.setItem(LEGACY_KEY, String(n)); else localStorage.removeItem(LEGACY_KEY); } catch (e) {} };
   function newCompany() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
+    const lg = legacyGet();
     ov.innerHTML = `<div class="pad">
       <h2>New company</h2>
-      <p class="lead">You have bought a used 1998 PE-400×600, hired a tractor with a tipping trailer and a driver, and got permission to take rock from a bench in the quarry. The plates are half worn. There is ${kr(140000)} in the account.</p>
+      <p class="lead">You have bought a used 1998 PE-400×600, hired a tractor with a tipping trailer and a driver, and got permission to take rock from a bench in the quarry. The plates are half worn. There is ${kr(140000 + (lg ? 100000 : 0))} in the account${lg ? ', with your head start: customers know your name' : ''}.</p>
       <label for="iName" class="lab">Company name</label>
       <input type="text" id="iName" maxlength="28" value="Rockside Ltd" autocomplete="off">
       <h3>How a day works</h3>
@@ -6533,13 +6963,14 @@ const Render = (() => {
         <li>Watch the ammeter. Overload trips the motor overload relay, steel snaps the toggle plate.</li>
         <li>After the shift: deliver orders, pay the bills, maintain and invest.</li>
       </ul>
-      ${save && !save.over ? '<p class="muted">A new company deletes the one you have now.</p>' : ''}
+      ${save && !save.over ? '<p class="muted">A new company deletes the one you have now.</p>' : lostNote && !save ? `<p class="muted">${lostNote}</p>` : ''}
       <div class="row"><button class="btn pri" id="bGo">Start company</button><button class="btn" id="bBack">Back</button></div></div>`;
     let armed = !(save && !save.over);
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      Career.clearShift(); save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
+      const lg = legacyGet();
+      Career.clearShift(); lostNote = ''; save = Career.newGame(n); if (lg) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = lg; } Career.genOffers(save); Career.store(save); if (lg) legacySet(0); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -6552,6 +6983,7 @@ const Render = (() => {
     if (save.offersDay !== save.day && save.offers.length < 2) Career.genOffers(save);
     goalsTick(null);
     renderOffice();
+    Render.prewarm(save, Career.weather(save, save.day));   // the next shift's sky, quarry face and tiles, in idle time
     setTimeout(officeCoach, 350);
   }
   function renderOffice() {
@@ -6591,7 +7023,7 @@ const Render = (() => {
       chart = `<svg class="chart" viewBox="0 0 ${W2} ${H2 + 20}" role="img" aria-label="Output and result for recent days">
         ${h.map((d, i) => `<rect x="${i * bw + 4}" y="${H2 - d.t / mx * (H2 - 20)}" width="${bw - 8}" height="${d.t / mx * (H2 - 20)}" fill="#6b6457"/><text x="${i * bw + bw / 2}" y="${H2 + 16}" fill="#a59f92" font-size="13" text-anchor="middle">${d.day}</text>`).join('')}
         <polyline fill="none" stroke="#ffd000" stroke-width="3" points="${h.map((d, i) => `${i * bw + bw / 2},${H2 - (d.net - mn) / (mxn - mn) * (H2 - 30) - 10}`).join(' ')}"/>
-      </svg><div class="row muted" style="font-size:calc(var(--u)*18)"><span>Bars: tonnes delivered</span><span style="color:#ffd000">Line: result per day</span></div>`;
+      </svg><div class="row muted" style="font-size:max(10.5px,calc(var(--u)*18))"><span>Bars: tonnes delivered</span><span style="color:#ffd000">Line: result per day</span></div>`;
     }
     const stock = Object.entries(save.stock).filter(([, t]) => t > 0.5);
     const g = Career.nextGoal(save), nd = Career.goalsDone(save);
@@ -6614,57 +7046,76 @@ const Render = (() => {
         <div class="spec">Spare toggle plates in stock: ${save.spareToggle} · CSS ${save.css} mm</div>
       </div>`;
     el.querySelectorAll('[data-mv]').forEach(b => { let armed = false; b.onclick = () => {
-      if (!armed) { armed = true; b.textContent = 'Yes, move the company'; return; }
+      // first tap: say what the move ends (frame agreements, the open tender) and ask again
+      if (!armed) { armed = true; const lost = moveLossText(); b.textContent = lost ? 'Yes, move and end them' : 'Yes, move the company'; if (lost) { const w = document.createElement('div'); w.className = 'spec'; w.id = 'mvLoss'; w.style.color = 'var(--amber)'; w.textContent = 'Moving ends ' + lost + '.'; b.parentNode.after(w); } return; }
       const r = Career.moveQuarry(save, +b.dataset.mv); Career.store(save);
       if (r === 'ok') { studioEv('quarry', { q: save.quarry }); Sound.ui('goal'); toast('Welcome to ' + Career.QUARRIES[save.quarry].name + '. New rock, new customers, and one day a new grand project.', 4200, 'good'); }
       else toast(r === 'orders' ? 'Finish or cancel your orders first.' : 'Not enough money in the account.', 2600, 'bad');
       renderOffice(); }; });
   }
+  // a grand project's title inside a sentence: 'The Ridge Rail Link: track ballast' → 'the Ridge Rail Link (track ballast)'
+  const grandName = (job) => job.replace(/^The /, 'the ').replace(/: (.+)$/, ' ($1)');
+  // what a move ends, in words ('' when nothing): the frame agreements with the weeks still to come, and the open tender
+  function moveLossText() {
+    const L = Career.moveLosses(save), out = L.frames.map(f => `the frame agreement with ${f.cust} (${f.left} week${f.left === 1 ? '' : 's'} left, no bonus)`);
+    if (L.tender) out.push(L.tender.bid ? `your bid on the ${L.tender.cust} tender` : `the open tender from ${L.tender.cust}`);
+    return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0] || '';
+  }
   function quarriesHTML() {
     const mv = Career.quarryMoves(save); if (!mv.length) return '';
+    const lost = moveLossText(), n = save.contracts.length;
     return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.</p>
-      ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(q.grand.job)}</div>
-        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || save.contracts.length ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div></div>`).join('')}`;
+      ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(grandName(q.grand.job))}</div>
+        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || n ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
+      ${lost && !n ? `<p class="muted">Moving ends ${esc(lost)}.</p>` : ''}`;
   }
   function tabOrders(el) {
     const prodName = (k) => PRODUCTS[k].name;
     el.innerHTML = `
       ${tenderHTML()}
       ${(save.frames || []).length ? `<h3>Frame agreements</h3>${save.frames.map(f => `<div class="card"><div class="hd"><div><div class="t">${esc(f.cust)}</div><div class="d">${tt(f.tw)} t ${prodName(f.key)} every week · ${pt(f.price)}</div></div><div class="spec">week ${f.week}/${f.weeks}</div></div><div class="meter"><i style="width:${f.done / f.weeks * 100}%"></i></div><div class="spec">${f.done} of ${f.weeks} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement</div></div>`).join('')}` : ''}
-      <h3>Active orders (${save.contracts.filter(c => !c.grand && !c.frame).length}/4)</h3>
+      <h3>Active orders (${Career.bookUsed(save)}/${Career.BOOK}${Career.bookHeld(save) ? ' · 1 place held for your tender bid' : ''})</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
-        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day < 0 ? `late by ${save.day - c.due} working day${save.day - c.due > 1 ? 's' : ''}` : c.due - save.day === 0 ? 'due today' : (c.due - save.day) + (c.due - save.day === 1 ? ' working day left' : ' working days left')}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
+        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${dueLeft(c)}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
+      ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${Career.BOOK}/${Career.BOOK}): finish or cancel an order${Career.bookHeld(save) ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.fi ? ` <span class="chip ${lastFI() && lastFI() > o.fi ? 'warn' : 'run'}">FI ≤ ${o.fi}</span>` : ''}${o.frameOf ? ' <span class="chip run">regular customer</span>' : ''}${o.need ? ' <span class="chip warn">needs new equipment</span>' : save.lastMain && !save.up.sikt ? (Career.fits(save.lastMain, o.key) ? ' <span class="chip run">matches your output</span>' : ' <span class="chip warn">needs finer CSS</span>') : ''}</span><b>${tt(o.t)} t</b></div>
-        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · deliver within ${o.days} working days · late delivery costs 4% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
+        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · ${o.frameOf ? `${o.frameOf.weeks} weekly deliveries` : `deliver by day ${save.day + o.days}: ${o.days + 1} working days, today included`} · late delivery costs ${o.grand ? 1 : 4}% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
       ${save.lastMain ? `<p>Last shift you made mostly <b>${prodName(save.lastMain)}</b>. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.</p>` : ''}
       <p class="muted">After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.</p>`;
     el.querySelectorAll('[data-od]').forEach(c => c.onclick = (e) => { if (e.target.closest('button')) return; orderDetail(el, +c.dataset.od); });
     el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, +b.dataset.acc) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); });
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { Career.declineOffer(save, +b.dataset.dec); Career.store(save); renderOffice(); });
-    el.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { if (!tapOk()) return; Career.placeBid(save, b.dataset.bid); Career.store(save); Sound.ui('click'); studioEv('tender-bid', { b: b.dataset.bid }); renderOffice(); });
+    el.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { if (!tapOk()) return; const k = b.dataset.bid === 'none' ? null : b.dataset.bid, r = Career.placeBid(save, k);
+      if (r === 'full') { toast('Order book full: finish or cancel an order to bid.', 2600, 'bad'); return; }
+      Career.store(save); Sound.ui('click'); studioEv('tender-bid', { b: b.dataset.bid }); renderOffice(); });
   }
   const lastFI = () => save.lastFI || null;
+  // Deadlines: an order is due on day c.due and counts as delivered on time if it is filled by the end of that day's
+  // shift (Career.endDay), so an order taken today with o.days has o.days + 1 shifts, today included. Every place that
+  // shows a deadline says it that way.
+  const shiftsLeft = (c) => c.due - save.day + 1;
+  function dueLeft(c) { const n = shiftsLeft(c); return n < 1 ? `late by ${1 - n} working day${1 - n > 1 ? 's' : ''}` : n === 1 ? 'due today: the last shift' : `${n} working days left, today included`; }
   // order book: four ordinary orders; the grand project and frame agreements (at most two) come on top
-  function canAccept(o) { return o.grand ? true : o.frameOf ? (save.frames || []).length < 2 : save.contracts.filter(c => !c.grand && !c.frame).length < 4; }
+  function canAccept(o) { return o.grand ? true : o.frameOf ? (save.frames || []).length < 2 : !Career.bookFull(save); }
   function tenderHTML() {
     const T = save.tender; if (!T) return '';
-    const P = PRODUCTS[T.key];
+    const P = PRODUCTS[T.key], full = !T.bid && Career.bookFull(save);   // a bid needs a free place in the order book
     return `<h3>Tender</h3><div class="card" style="border-color:var(--amber)"><div class="hd"><div><div class="lab" style="color:var(--amber)">Open tender · bids close after today's shift</div><div class="t">${esc(T.cust)}</div><div class="d">${esc(T.job)}</div></div></div>
       <div class="row" style="justify-content:space-between"><span>${P.name}</span><b>${tt(T.t)} t</b></div>
-      <div class="spec">Deliver within ${T.days} working days of winning. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
-      <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}">${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}</div>
-      ${T.bid ? `<div class="spec">Your bid is in. The result comes after the shift.</div>` : ''}</div>`;
+      <div class="spec">If you win, it is due on day ${T.closes + 1 + T.days}: ${T.days + 1} working days, starting tomorrow. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
+      <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}" ${full ? 'disabled' : ''}>${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}${T.bid ? '<button class="btn sm" data-bid="none">Withdraw bid</button>' : ''}</div>
+      ${full ? `<div class="spec" id="bidFull" style="color:var(--amber)">Order book full: finish or cancel an order to bid.</div>` : T.bid ? `<div class="spec">Your bid is in. It holds a place in your order book until the result comes after the shift.</div>` : ''}</div>`;
   }
   // one order in full: what it is, what to set the crusher to, and whether you can make it in time
   function orderDetail(el, id) {
     const c = save.contracts.find(x => x.id === id), o = c || save.offers.find(x => x.id === id);
     if (!o) { tabOrders(el); return; }
     const P = PRODUCTS[o.key], T = TIERS[save.tier], a = Career.advise(save, o.key);
-    const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, c.due - save.day + 1) : o.days;
+    const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, shiftsLeft(c)) : o.frameOf ? o.frameOf.weeks * 5 : o.days + 1;
     const perDay = left / days, avg = save.prodAvg || [120, 380, 1100, 2200][save.tier] * 0.5;
     const mine = avg * a.share + (save.up.lines ? avg * 0.6 * save.up.lines * a.share : 0);
     const spot = Career.spotPrice(save, o.key, save.day), val = o.t * o.price;
@@ -6677,7 +7128,7 @@ const Render = (() => {
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
-        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + (c.due - save.day === 0 ? 'due today' : c.due - save.day === 1 ? '1 working day left' : (c.due - save.day) + ' working days left') + ')') : 'within ' + o.days + ' working days of accepting'}</span>
+        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + dueLeft(c) + ')') : o.frameOf ? `${tt(o.frameOf.tw)} t every week for ${o.frameOf.weeks} weeks` : `day ${save.day + o.days} if you accept today (${o.days + 1} working days, today included)`}</span>
         ${o.fi ? `<span>Shape</span><span>Flakiness index FI ≤ ${o.fi}${lastFI() ? ' (your last chippings: FI ' + lastFI() + ')' : ''}. Flakier chippings are paid 20% less.</span>` : ''}
         <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
       <h3>How to make it</h3>
@@ -6739,7 +7190,7 @@ const Render = (() => {
       <h3>Drive</h3>
       <div class="card">${meter(save.vbelt, 'V-belts')}<div class="d">Worn belts slip and squeal when the jaw is full, and the crusher loses power.</div><div class="row"><button class="btn sm" id="bBelts">New V-belts · ${kr([3200, 5400, 11800, 19600][save.tier])}</button></div></div>
       <div class="card">${meter(save.bearing, 'Eccentric bearings')}<div class="d">The bearings carry the full crushing force. Bad bearings mean heat, friction and in the end a breakdown.</div><div class="row"><button class="btn sm" id="bBear">Bearing service · ${kr([18000, 34000, 72000, 140000][save.tier])}</button></div></div>
-      <div class="card"><div class="hd"><div><div class="t">Spare toggle plate</div><div class="d">The toggle plate is the crusher's fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div></div><b>${save.spareToggle} pcs</b></div>
+      <div class="card"><div class="hd"><div><div class="t">Spare toggle plate</div><div class="d">The toggle plate is the crusher's fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div></div><b>${save.spareToggle} in stock</b></div>
         <div class="row"><button class="btn sm" id="bTog">Buy one · ${kr(T.toggle)}</button></div></div>`;
     const sld = $('iCss');
     sld.oninput = () => { save.css = +sld.value; const top = save.css * 1.45; $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = `expected top size approx. ${Math.round(top)} mm · ${save.up.sikt ? 'screened product' : PRODUCTS[top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : 'k0250'].name}`; Career.store(save); };
@@ -6820,18 +7271,20 @@ const Render = (() => {
     const lim = Career.loanLimit(save);
     // PTL M-02: never offer more than the bank will lend (takeLoan caps at the limit)
     const room = Math.max(0, lim - save.loan), room1 = Math.min(100000, room), room5 = Math.min(500000, room);
+    const pay = Career.repayable(save);   // the repay buttons show what is really repaid: never more than the account holds
     el.innerHTML = `
       <div class="card"><div class="t">Investment loan</div>
         <div class="d">The bank lends against the machines as security. Interest ${Math.round(Career.LOAN_RATE * 100)}% a year, charged daily, and a ${Math.round(Career.LOAN_FEE * 100)}% arrangement fee on each new loan. The account can go down to ${kr(-100000)} on overdraft (18%), but five days below that means bankruptcy.</div>
         <div class="ledger"><span>Current loan</span><span>${kr(save.loan)}</span><span>Loan limit</span><span>${kr(lim)}</span><span>Interest per day</span><span>${kr(save.loan * Career.LOAN_RATE / 250)}</span>${save.investor ? `<span>Investor</span><span>${Math.round(save.investor.share * 100)}% of income until day ${save.investor.until}</span>` : ''}</div>
-        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}<button class="btn sm" id="bR1" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay all</button></div>
+        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}${pay > 100000 ? `<button class="btn sm" id="bR1">Repay ${kr(100000)}</button>` : ''}<button class="btn sm" id="bRA" ${pay ? '' : 'disabled'}>${pay && pay >= save.loan ? 'Repay all · ' + kr(pay) : pay ? 'Repay ' + kr(pay) + ' (all in the account)' : 'Repay'}</button></div>
+        ${save.loan > 0 && !pay ? '<div class="spec">Nothing to repay with: the account is empty.</div>' : ''}
       </div>
       <h3>Statistics</h3>
-      <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${save.stats.crushes.toLocaleString('en-GB')}</span><span>Sledgehammer blows</span><span>${save.stats.blows.toLocaleString('en-GB')}</span><span>Blocks split by hand</span><span>${(save.stats.splits || 0).toLocaleString('en-GB')}</span></div>
+      <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${fmt.n(save.stats.crushes)}</span><span>Sledgehammer blows</span><span>${fmt.n(save.stats.blows)}</span><span>Blocks split by hand</span><span>${fmt.n(save.stats.splits || 0)}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
       <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
-    a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
+    a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); if ($('bR1')) a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
   function bookHTML() {
     return `<div class="hb" style="display:flex;flex-direction:column;gap:calc(var(--u)*16)">
@@ -6868,7 +7321,7 @@ const Render = (() => {
         <dt>Jaw plates</dt><dd>Manganese steel that work-hardens in use. Wears most at the bottom. Turned once, then replaced.</dd>
         <dt>Oversize blocks</dt><dd>Bigger than about 85% of the feed opening. They bridge over the opening. Break them with a sledgehammer on top of the block, or with a boom-mounted hydraulic breaker.</dd>
         <dt>Time-lapse</dt><dd>An 8-hour shift runs in about 2½ minutes, so you see a sample of the rock: every stone on screen stands for about 190 real stones. The tonnes are real: a PE-400×600 makes 130–500 t a day, a PE-600×900 400–1,400 t. The figure under Tip load shows what one tip counts as.</dd>
-        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with a chain and machine.</dd>
+        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or lower it back. It is never lowered into a running jaw.</dd>
         <dt>Point load</dt><dd>The force needed to break a rock, F ≈ Is50 · D². Granite and gabbro are tough; marble and mica schist give way more easily.</dd>
         <dt>Energy</dt><dd>Bond's law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.</dd>
         <dt>Products</dt><dd>Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120. With a cone crusher: 0/4, 4/8, 8/16, 16/32.</dd>
@@ -6884,7 +7337,7 @@ const Render = (() => {
         <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
         <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
         <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
-        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · Space tip load · A auto feed · S start/stop · P pause.</dd>
+        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · L lower · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
       </dl></div>`;
   }
   function tabBook(el) { el.innerHTML = bookHTML(); }
@@ -6920,6 +7373,11 @@ const Render = (() => {
       <h3>About</h3>
       <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
+  // the shop needs the kit's ads/store to be ready (they start after the server switches load): when they get ready
+  // while Settings is open, it is redrawn so the shop appears at once
+  let setRedraw = null, setShop = '', ownN = 0;
+  const shopRefresh = () => { if (!setRedraw || !$('sSnd') || shopHTML() === setShop) return; const ov = $('ovMain'), top = ov.scrollTop; setRedraw(); ov.scrollTop = top; };
+  if (window.Studio && Studio.on) { Studio.on('adsReady', shopRefresh); Studio.on('iapReady', shopRefresh); }
   function wireSettings(redraw) {
     $('sSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
@@ -6928,8 +7386,23 @@ const Render = (() => {
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
-    if ($('sBuy')) $('sBuy').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.buy(PAY_PID); } catch (e) {} redraw(); };
-    if ($('sRest')) $('sRest').onclick = async () => { const k = kitIap(); if (!k) return; try { await k.iap.restore(); } catch (e) {} redraw(); };
+    setRedraw = redraw; setShop = shopHTML();
+    // the buy button says the store is opening while the purchase sheet loads; settings are redrawn afterwards only if
+    // they are still on screen (the player may have gone on)
+    const still = (b) => b.isConnected && setRedraw === redraw;
+    if ($('sBuy')) $('sBuy').onclick = async () => {
+      const k = kitIap(), b = $('sBuy'); if (!k || b.disabled) return;
+      const txt = b.textContent; b.disabled = true; b.textContent = 'Opening store…';
+      try { await k.iap.buy(PAY_PID); } catch (e) {}
+      if (still(b)) redraw(); else { b.disabled = false; b.textContent = txt; }
+    };
+    if ($('sRest')) $('sRest').onclick = async () => {
+      const k = kitIap(), b = $('sRest'); if (!k || b.disabled) return;
+      b.disabled = true; const n0 = kitMsgN, o0 = ownN;
+      try { await k.iap.restore(); } catch (e) {}
+      if (ownN === o0 && !kitSaid(n0)) toast('No purchases to restore.', 2600);   // the kit says "Purchases restored" or "Could not reach the store" itself
+      if (still(b)) redraw(); else b.disabled = false;
+    };
     if ($('sPriv')) $('sPriv').onclick = () => { const k = window.Studio; if (adChoices()) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
     if ($('sTut')) $('sTut').onclick = () => { save.tut = { again: 1 }; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
@@ -6966,7 +7439,7 @@ const Render = (() => {
       if (save.up.early) for (let i = 0; i < Sim.truckBuckets(save.up.loader) * (save.up.truck2 ? 2 : 1); i++) items.push(...sim.makeLoad(pickMat, x50));
       if (items.length) sim.preload(items);
       if (save.up.early) setTimeout(() => toast('The driver started early: the feeder is loaded and ready.', 3000, 'good'), 1200);
-      else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${Math.round(carry)} t). Start crushing.`, 3000), 1200);
+      else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${fmt.n(carry)} t). Start crushing.`, 3000), 1200);
       carry0 = save.carryT || 0; save.carryT = 0;
     }
     Career.clearShift(); checkpoint(); cpT = 0;
@@ -7004,7 +7477,8 @@ const Render = (() => {
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     $('bOT').classList.add('hidden');
     sim.D.otHours = otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0;
-    sim.pry = null; sim.lift = null;
+    // a block still on the hoist is settled before the books: hanging clear it is set aside (steel: scrap), still in the mouth it is let go
+    sim.pry = null; sim.liftResolve(); hoistUi();
     sim.flushTransit();
     closeDay(sim.D, early, note || null);
   }
@@ -7015,18 +7489,17 @@ const Render = (() => {
     save.carryT = D.leftT || 0;
     lastReport = rep;
     if (note) rep.events.unshift(note);
-    const got = Career.checkGoals(save, null);
+    const got = Career.goalsAfterShift(save, rep);   // a milestone grant becomes a report line, and rep.money the new balance
     try { rep.tip = Career.advice(save, rep, D); } catch (e) { rep.tip = null; }
     for (const g of got) rep.events.push({ good: true, text: `Milestone reached: ${g.name}.${g.rep ? ' Reputation +' + g.rep + '.' : ''}${g.grant ? ' The regional business fund pays out a ' + kr(g.grant) + ' start-up grant.' : ''}` });
-    rep.money = save.money; // PTL M-01: milestone grants are paid in checkGoals, after endDay set rep.money
     if (got.length) Sound.ui('goal');
     if (rep.income > 0) setTimeout(() => Sound.ui('cash'), 500);
     Career.store(save); Career.clearShift();   // in this order: the day has moved on before the checkpoint goes
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
-    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
+    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay - (rep.grants || 0)), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
     /* only on good shifts (Ørjan 5.12): never after a loss-making day or the day the bank pulled the plug, never over a card */
-    if ((got.length || rep.newBest) && rep.netDay >= 0 && !save.over && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && lastReport === rep && !adUp() && !$('adCard')) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);
+    if ((got.length || rep.newBest) && rep.netDay - (rep.grants || 0) >= 0 && !save.over && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && lastReport === rep && !adUp() && !$('adCard')) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);
     if (got.some(g => g.final) && !save.finalShown) pendingFinale = true;   // finalShown is stored when it plays (closed on the report, it plays on Continue)
   }
   // ---------- the finale ----------
@@ -7038,7 +7511,7 @@ const Render = (() => {
     mode = 'finale'; paused = false; pendingFinale = false;
     if (!save.finalShown) { save.finalShown = 1; Career.store(save); }
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
-    tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show');
+    tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const s2 = JSON.parse(JSON.stringify(save));
     let d = save.day; for (let i = 0; i < 90; i++) { const w = Career.weather(save, save.day + i); if (w.kind === 'sun' || w.kind === 'clear') { d = save.day + i; break; } }
     weather = Career.weather(save, d);
@@ -7050,7 +7523,7 @@ const Render = (() => {
       [1.0, 'Day 1', `A used PE-400×600, a tractor with a tipping trailer and ${kr(140000)}.`],
       [6.0, `Day ${days}`, `${T.name.replace('PE-', 'A PE-')}${lines ? `, ${lines + 1} crushing lines` : ''}${save.up.kjegle ? ', a cone crusher' : save.up.hsi ? ', an impact crusher' : ''}${save.up.sikt ? ' and a screening plant' : ''}.`],
       [11.0, `${tt(st.totalT)} tonnes`, 'of crushed rock out of one mountain.'],
-      [16.0, 'The Coastal Motorway', 'opens on your rock.']
+      [16.0, Career.grandInfo(save).name, Career.grandInfo(save).opens]   // the grand project of the quarry where it was delivered
     ] };
     const ov = $('ovMain'); ov.className = 'ov clear finale'; ov.classList.remove('hidden');
     const row = (a, b) => `<span>${a}</span><span>${b}</span>`;
@@ -7071,13 +7544,13 @@ const Render = (() => {
         <span class="lab">Final rank</span>
         <div class="stars">${'★'.repeat(stars)}<span style="opacity:.25">${'★'.repeat(3 - stars)}</span></div>
         <h2>${rank}</h2>
-        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `Under ${stars === 1 ? 320 : 220} days gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
+        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `${stars === 1 ? 320 : 220} working days or fewer gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
         <div class="row" style="justify-content:center"><button class="btn pri" id="bFinGo">Keep running the quarry</button><button class="btn" id="bFinNew">New company with a head start</button></div>
         <p class="muted">The head start: ${kr(100000)} more in the bank and a better reputation with the customers.</p></div></div>
       <div class="finskip" id="finSkip">Tap to skip</div>`;
     ov.onclick = (e) => { if (e.target.closest('button')) return; finSkip(); };
     $('bFinGo').onclick = () => { fin = null; $('ovMain').onclick = null; tab = 'overview'; office(); };
-    $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacyNext = (save.legacy || 0) + 1; newCompany(); };
+    $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacySet((save.legacy || 0) + 1); newCompany(); };
     Sound.ui('shiftEnd'); setTimeout(() => Sound.ui('shiftEnd'), 1800);
     studioEv('finale', { days, stars });
   }
@@ -7109,10 +7582,19 @@ const Render = (() => {
   let adOn = false;
   const adUp = () => adOn || !!(window.Studio && Studio.ads && Studio.ads.busy);
   // a rewarded video, but first wait for a full-screen ad that goodMoment may still be loading or showing (max ~50 s)
+  // Resolves true (watched to the end), false (not watched; kitSaid() tells whether the kit has already said why) or
+  // 'late': the kit's rewarded() has no time limit, so after VID_MAX without an answer the game gives up. That attempt
+  // never pays, even if its answer comes later (the caller has moved on by then).
+  const VID_MAX = () => (DEV() && window.__rcVidMax) || 60000;
   async function watchVideo(k) {
     for (let i = 0; i < 200 && Studio.ads && Studio.ads.busy; i++) await new Promise(r => setTimeout(r, 250));
-    return !!(await k.ads.rewarded());
+    let tm = 0; const late = new Promise(r => { tm = setTimeout(() => r('late'), VID_MAX()); });
+    try { return await Promise.race([Promise.resolve(k.ads.rewarded()).then(x => !!x), late]); } finally { clearTimeout(tm); }
   }
+  // what the kit itself has told the player (its own toast: "No video is ready right now", "Purchases restored" …), so
+  // the game does not say it a second time. The kit's toast is still the one shown.
+  let kitMsgN = 0;
+  const kitSaid = (n0) => kitMsgN !== n0;
   function adCard(title, big, text, good) {
     const old = $('adCard'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'adCard';
@@ -7121,7 +7603,7 @@ const Render = (() => {
       <h2>${esc(title)}</h2>${big ? `<b style="font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*64);line-height:1;color:var(--green)">${esc(big)}</b>` : ''}
       <p class="lead">${esc(text)}</p><div class="row"><button class="btn pri" id="adCardOk">OK</button></div></div>`;
     $('ovMain').parentNode.appendChild(d);
-    $('adCardOk').onclick = () => d.remove();
+    $('adCardOk').onclick = () => { d.remove(); if (awayPend && mode === 'office' && !$('adCard')) awayCheck(awayPend); };   // time away that came while the card was open
   }
   function showReport(rep, early) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -7130,13 +7612,14 @@ const Render = (() => {
     ov.innerHTML = `<div class="pad">
       <span class="lab">${cap(rep.date)}${early ? ' · ended early' : ''}${rep.otHours > 0.05 ? ' · overtime ' + rep.otHours.toFixed(1) + ' h' : ''}</span>
       <h2>Shift over${rep.newBest ? ' · best day so far' : ''}</h2>
-      <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:.5em;color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
+      <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:max(10px,.5em);color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
       <h3>Produced</h3>
       <div class="ledger">${prod.length ? prod.map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('') : row('Nothing came out of the crusher', '')}${rep.linesT ? row('From extra lines', tt(rep.linesT) + ' t') : ''}</div>
       ${rep.deliveries.length ? `<h3>Delivered on orders</h3><div class="ledger">${rep.deliveries.map(d => row(`${esc(d.c.cust)}: ${tt(d.take)} t`, kr(d.kr), 'pos')).join('')}</div>` : ''}
       ${rep.sales.length ? `<h3>Sold at spot price</h3><div class="ledger">${rep.sales.map(s => row(`${PRODUCTS[s.k].name}: ${tt(s.t)} t @ ${pt(s.price)}`, kr(s.t * s.price), 'pos')).join('')}</div>` : ''}
+      ${rep.lines.length ? `<h3>Other income</h3><div class="ledger">${rep.lines.map(l => row(esc(l[0]), kr(l[1]), 'pos')).join('')}</div>` : ''}
       <h3>Costs</h3>
-      <div class="ledger">${rep.lines.map(l => row(l[0], kr(l[1]), 'pos')).join('')}${rep.costs.map(c => row(c[0], kr(c[1]), 'neg')).join('')}
+      <div class="ledger">${rep.costs.map(c => row(c[0], kr(c[1]), 'neg')).join('')}
         <span class="tot">Result</span><span class="tot ${rep.netDay < 0 ? 'neg' : 'pos'}">${kr(rep.netDay)}</span><span>In the account</span><span>${kr(rep.money)}</span></div>
       ${rep.fi ? `<p class="muted">Chippings shape: flakiness index FI ${rep.fi} (lower is more cubical).</p>` : ''}
       ${rep.tip ? `<div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
@@ -7147,8 +7630,12 @@ const Render = (() => {
       const k = kitAds(); if (!k || rep.vid || adOn) return;
       const add = rep.baseIncome ?? rep.income;   // the amount the button offered
       $('bVid').disabled = true; adOn = true;
-      let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
-      if (!ok || rep.vid) { if ($('bVid')) $('bVid').disabled = false; if (!rep.vid) adCard('No bonus this time', '', 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false); return; }
+      const n0 = kitMsgN; let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
+      if (ok !== true || rep.vid) {
+        if ($('bVid')) $('bVid').disabled = false;
+        if (!rep.vid && mode === 'report' && lastReport === rep && (ok === 'late' || !kitSaid(n0))) adCard('No bonus this time', '', ok === 'late' ? 'The video did not load, so nothing was added. Today\'s pay is already in the account, and you can try the video again.' : 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false);   // when the kit has already said "No video is ready", that is the one message
+        return;
+      }
       rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push(['Video bonus: pay doubled', add]);
       Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'shift-pay' });
       if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
@@ -7157,9 +7644,14 @@ const Render = (() => {
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { const seen = save.lastSeen; tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(seen); } };   // awayCheck: the app may have waited in the background on the report
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
+  // Back in the office while a card is open (the away card, Pay doubled): that time away is not lost, it is kept in
+  // awayPend and counted when the card closes. Kept in memory only (stores move lastSeen on meanwhile), and claimed once.
+  let awayPend = 0;
   function awayCheck(since) {
     since = since || save && save.lastSeen;
-    if (!save || save.over || mode !== 'office' || !since || $('adCard') || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
+    if (!save || save.over || mode !== 'office' || !since || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
+    if ($('adCard')) { awayPend = awayPend ? Math.min(awayPend, since) : since; return; }
+    if (awayPend) { since = Math.min(since, awayPend); awayPend = 0; }
     const hours = (Date.now() - since) / 3.6e6, a = Career.awayProduction(save, hours);
     // claimed once, whatever happens next: store() moves lastSeen on to now (never back, if the clock was turned back)
     if (!a) { Career.store(save); return; }
@@ -7173,7 +7665,7 @@ const Render = (() => {
         const k = kitAds(); if (!k || adOn || a.vid) return;
         b.disabled = true; adOn = true; let ok = false;
         try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
-        if (!ok || a.vid) { b.disabled = false; b.textContent = 'The video did not finish. Try again?'; return; }
+        if (ok !== true || a.vid) { b.disabled = false; b.textContent = ok === 'late' ? 'The video did not load. Try again?' : 'The video did not finish. Try again?'; return; }
         a.vid = 1; Career.addStock(save, a.prod); Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'away' });
         adCard('Doubled', '+' + tt(a.t * 2) + ' t', 'The crew\'s output is doubled. It is all in the stockpile.', true);
         if (mode === 'office') renderOffice();
@@ -7184,13 +7676,13 @@ const Render = (() => {
   function gameOver() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     const R = Career.rescueTerms(save);
-    ov.innerHTML = `<div class="pad"><h2>Bankrupt</h2><p class="lead">The bank has closed the overdraft. ${esc(save.company)} ran for ${save.stats.days} days and delivered ${tt(save.stats.totalT)} tonnes.</p>
+    ov.innerHTML = `<div class="pad"><h2>Bankrupt</h2><p class="lead">The bank has closed the overdraft. ${esc(save.company)} ran for ${pl(save.stats.days, 'working day')} and delivered ${tt(save.stats.totalT)} tonnes.</p>
       <div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Rescue offer</div><div class="t">An investor will keep the quarry going</div>
         <div class="d">On hard terms: equipment is sold at half price to clear the overdraft, the rest becomes a loan, and the investor takes a share of your income for a while.</div>
         <div class="ledger"><span>Overdraft to clear</span><span>${kr(R.debt)}</span>
-          <span>Equipment sold</span><span>${R.sold.length ? R.sold.map(x => esc(x.u.name) + ' (' + kr(x.v) + ')').join(', ') : 'nothing'}</span>
+          <span>Equipment sold</span><span>${R.sold.length ? R.sold.map(x => esc(x.u.name) + ' for ' + kr(x.v)).join(', ') : 'nothing'}</span>
           <span>Added to the loan</span><span>${kr(R.loan)} (incl. ${kr(40000)} working capital)</span>
-          <span>Investor's share</span><span>${Math.round(R.share * 100)}% of income for ${R.days} working days</span>
+          <span>Investor's share</span><span>${Math.round(R.share * 100)}% of income for ${pl(R.days, 'working day')}</span>
           <span>Reputation</span><span>−${R.rep}</span><span>Orders</span><span>all active orders are lost</span></div>
         <div class="row"><button class="btn pri" id="bResc2">Accept the rescue</button></div></div>
       <div class="row"><button class="btn" id="bNew2">Start a new company instead</button></div></div>`;
@@ -7199,12 +7691,17 @@ const Render = (() => {
   }
   // PTL M-04: the phone's Back button (Android WebView history) opens the pause menu during a shift instead of closing the app
   const armBack = () => { try { if (!(history.state && history.state.rcShift)) history.pushState({ rcShift: 1 }, ''); } catch (e) { /* no history API */ } };
-  window.addEventListener('popstate', () => { if (mode === 'shift') { if (!paused) pauseMenu(); armBack(); } });
+  // the browser's own Back (web / PWA) during a shift does what the phone's Back does (one level: pause, close the
+  // sub-screen, continue). Outside a shift the game keeps no history entries, so Back there is the browser's own.
+  window.addEventListener('popstate', () => { if (mode === 'shift') { androidBack(); armBack(); } });
   function pauseMenu() {
     if (mode !== 'shift') return;
     paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
+    // the HUD shortens the date and may cut the weather with … next to a long state chip: here it is in full
+    const wName = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[weather.kind] || '';
     ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Pause</h2>
+      <span class="lab" id="pDate">${cap(Career.dateStr(save.day))} · ${wName}${wName ? ', ' : ''}${weather.temp} °C</span>
       <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${save.sound ? 'Sound on' : 'Sound off'}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
       <span class="lab">Speed</span>
       <div class="row">${SPEEDS.map(([v, n]) => `<button class="btn sm ${(save.speed === 2 ? 2 : 1) === v ? 'pri' : ''}" data-spd="${v}">${n}</button>`).join('')}</div>
@@ -7218,12 +7715,22 @@ const Render = (() => {
     $('bSnd2').onclick = () => { save.sound = !save.sound; Sound.setOn(save.sound); $('bSnd2').textContent = save.sound ? 'Sound on' : 'Sound off'; };
   }
   // Android back button (studio kit 70-app.js calls hooks.back; false = the app is minimised). One level back on every
-  // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the title screen, the
-  // office overview, the bankrupt screen and "Shift interrupted" let the app go to the background.
-  let backT = 0;
+  // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the root screens (the
+  // title screen, the office overview, the bankrupt screen, "Shift interrupted" and the finale's rank screen) let the app
+  // go to the background, and only on a second press within 2 s: the first one says "Press back again to leave".
+  const kitDlg = () => ['studioCloud', 'studioFeedback', 'studioStatsAsk', 'studioCompare', 'studioTiny'].some(id => { const e = $(id); return e && e.style.display !== 'none'; });
+  let backT = 0, leaveT = 0, leaveK = '';
+  const LEAVE_MS = 2000;
   function androidBack() {
     const now = performance.now(); if (now - backT < 250) return true; backT = now;   // a double press is one press
-    if (['studioCloud', 'studioFeedback', 'studioStatsAsk', 'studioCompare', 'studioTiny'].some(id => { const e = $(id); return e && e.style.display !== 'none'; })) return true;   // a studio kit dialog is open: leave the game as it is
+    if (backStep()) { leaveT = 0; return true; }
+    const h = document.querySelector('#ovMain h2'), k = mode + ':' + (h ? h.textContent : '') + ':' + ($('finEnd') && !$('finEnd').classList.contains('hidden') ? 'fin' : '');   // the same root screen
+    if (leaveT && now - leaveT < LEAVE_MS && k === leaveK) { leaveT = 0; return false; }
+    leaveT = now; leaveK = k; toastNow('Press back again to leave', LEAVE_MS);
+    return true;
+  }
+  function backStep() {   // true = back was used on this screen; false = a root screen (the app may go to the background)
+    if (kitDlg()) return true;   // a studio kit dialog is open: leave the game as it is
     if ($('adCardOk')) { $('adCardOk').click(); return true; }
     if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
     const ovOn = !$('ovMain').classList.contains('hidden');
@@ -7244,7 +7751,12 @@ const Render = (() => {
   function spdUi() { const two = save && save.speed === 2; $('bSpd').textContent = two ? '2×' : '1×'; $('bSpd').classList.toggle('on', two); }
   $('bSpd').onclick = () => { if (!save) return; save.speed = save.speed === 2 ? 1 : 2; Career.store(save); spdUi(); };
   $('bPause').onclick = pauseMenu;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } if (document.hidden && mode === 'office' && save) Career.store(save); if (!document.hidden && mode === 'office') awayCheck(); });
+  // put away: keep everything (the shift as a checkpoint); back: the time away (awayCheck pays once: it moves lastSeen on).
+  // Some Android web views fire only Capacitor's App 'pause'/'resume', not visibilitychange: both lead here (as in audio.js)
+  function bgSave() { if (!save) return; if (mode === 'shift') checkpoint(); else if (mode === 'office' || mode === 'report') Career.store(save); }
+  function fgBack() { if (mode === 'office') awayCheck(); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { bgSave(); if (mode === 'shift' && !paused) pauseMenu(); } else fgBack(); });
+  try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', bgSave); AP.addListener('resume', fgBack); } } catch (e) {}
 
   // ---------- leaving mid-shift ----------
   // The company save holds the morning; the shift itself lives in memory until endShift. When the app is swapped out,
@@ -7288,6 +7800,7 @@ const Render = (() => {
     const tt = tool;
     if (tt === 'pry') hint('pry', 'Put the tip of the bar between two stones (or between a stone and the steel) and drag the way you want to push. A bar is a lever: it moves a stone a hand\'s width at a time. Let go and take a new bite.', 6500);
     $('tHammer').classList.toggle('on', tt === 'hammer'); $('tPry').classList.toggle('on', tt === 'pry'); $('tLift').classList.toggle('on', tt === 'lift');
+    $('wrap').classList.toggle('tooling', !!tt);   // with a tool in hand the goal card fades and lets taps through to the stones under it (small phones: it covers the jaw mouth)
   }
   $('tHammer').onclick = () => { Sound.ui('click'); setTool('hammer'); };
   $('tPry').onclick = () => { Sound.ui('click'); setTool('pry'); };
@@ -7315,14 +7828,20 @@ const Render = (() => {
     const st = sim.m.state;
     if (st === 'run' || st === 'relief') { sim.stop(); toast('Crusher stopped and locked out. You can now go in with the pry bar and chain.', 3200); }
     else if (st === 'trip' && sim.m.timer > 0) toast('The overload relay needs to cool down. Wait a moment.', 1800);
+    else if (sim.liftBusy()) { toast('A block is on the chain over the mouth. Wait until it hangs clear, or until it is set down.', 3200, 'bad'); sim.emit('deny'); }
     else sim.start();
     updateTools();
   };
   addEventListener('keydown', (e) => {
-    if (mode !== 'shift') return;
+    if (mode !== 'shift' || e.ctrlKey || e.metaKey || e.altKey) return;
+    // nothing reaches the plant while a menu, the overtime question, a card, the guided tour or a kit dialog is up
+    const modal = paused || !$('ovMain').classList.contains('hidden') || !!$('adCard') || !$('coach').classList.contains('hidden') || kitDlg();
+    if (e.key === 'p' || e.key === 'Escape') { if (paused) { if ($('bRes')) $('bRes').click(); } else if (!modal) pauseMenu(); return; }
+    if (modal) return;   // (Space then presses the focused menu button, as usual)
     if (e.key === '1') setTool('hammer'); else if (e.key === '2') setTool('pry'); else if (e.key === '3') setTool('lift');
+    else if ((e.key === 'l' || e.key === 'L') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
     else if (e.key === ' ') { e.preventDefault(); $('tFeed').click(); } else if (e.key === 'a' || e.key === 'A') { autoFeed = !autoFeed; updateTools(); }
-    else if (e.key === 's' || e.key === 'S') $('tMotor').click(); else if (e.key === 'p' || e.key === 'Escape') { if (paused) $('bRes') && $('bRes').click(); else pauseMenu(); }
+    else if (e.key === 's' || e.key === 'S') $('tMotor').click();
   });
   // remaining time shown on the shift clock's scale (plant time), not in game seconds
   function plantMin(t) { const m = Math.ceil(t * TL / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min' : m + ' min'; }
@@ -7339,6 +7858,52 @@ const Render = (() => {
     m.classList.toggle('green', st === 'run' || st === 'relief'); m.classList.toggle('red', st === 'trip' || st === 'broken');
     $('tMotorName').textContent = st === 'run' || st === 'relief' ? 'Stop' : st === 'broken' ? 'Replacing' : st === 'clearing' ? 'Clearing' : 'Start';
     $('tMotorSub').textContent = st === 'run' ? 'running' : st === 'relief' ? 'hydraulics' : st === 'stop' ? 'locked out' : st === 'trip' ? (sim.m.timer > 0 ? 'wait ' + plantMin(sim.m.timer) : 'overload relay') : st === 'broken' ? 'toggle · ' + plantMin(sim.m.timer) : st === 'clearing' ? plantMin(sim.m.timer) : '';
+  }
+  // ---------- the hoist: a block hanging on the chain ----------
+  // The chain lifts the block clear of the mouth and holds it. The card over the tool bar offers the choice:
+  // set it aside (steel goes in the scrap skip) or lower it back where it came from (never into a running jaw).
+  function hoistUi() {
+    const L = sim && mode === 'shift' ? sim.lift : null, on = !!(L && L.ph === 'hang');
+    $('hoist').classList.toggle('hidden', !on); $('wrap').classList.toggle('hoisting', on);
+    if (!on) return;
+    const st = L.b.rock.steel, kg = L.b.rock.mass;
+    const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg / 10) * 10 + ' kg');
+    if ($('hoistLab').textContent !== lab) $('hoistLab').textContent = lab;
+    const a = st ? 'Scrap it' : 'Set aside'; if ($('bAside').textContent !== a) $('bAside').textContent = a;
+  }
+  $('bLower').onclick = () => {
+    if (mode !== 'shift' || paused || !sim.lift) return;
+    Sound.ui('click');
+    const r = sim.liftLower();
+    if (!r.ok && r.why === 'running') { toast('Never lower a block into a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
+    else if (!r.ok && r.why === 'clearing') toast('Wait until the chamber is cleared, then lower the block.', 2800);
+    hoistUi();
+  };
+  $('bAside').onclick = () => {
+    if (mode !== 'shift' || paused || !sim.lift) return;
+    Sound.ui('click');
+    sim.liftRemove(); hoistUi();
+  };
+  function liftFx(e) {
+    if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or lower it back once the crusher is stopped.', 5200); hoistUi(); }
+    else if (e.t === 'liftStuck') toast('The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.', 4200);
+    else if (e.t === 'liftHold') toast('The crusher is running: the hoist lifts the block clear again.', 3200, 'bad');
+    else if (e.t === 'setAside') toast('Block set aside.', 1600);
+    else if (e.t === 'scrap' && e.hoist) toast('Steel in the scrap skip.', 1600, 'good');
+  }
+  // while a block goes up (and just after) the view is eased so that the block on the hook is not hidden under
+  // the panel at the top; once it hangs the camera is left alone (pan and zoom as usual)
+  function hoistView(dt) {
+    const L = sim.lift; if (!L || !(L.ph === 'up' || (L.ph === 'hang' && L.hangT < 0.8))) return;
+    const B = sim.liftBox(), c = Render.camFor(sim), r = cv.getBoundingClientRect(); if (!r.height) return;
+    const u = H / r.height, g = $('goal'), gr = g.classList.contains('hidden') ? null : g.getBoundingClientRect();
+    let top = ($('hud').getBoundingClientRect().bottom - r.top) * u + 16;
+    if (gr && gr.height && c.ox + B.x0 * c.Z < (gr.right - r.left) * u) top = Math.max(top, (gr.bottom - r.top) * u + 12);
+    const bot = ($('tools').getBoundingClientRect().top - r.top) * u - 12;
+    const sy0 = c.oy + B.y0 * c.Z, sy1 = c.oy + B.y1 * c.Z, step = 900 * dt;
+    // the hook and the block come first; the mouth below stays in sight when there is room
+    const dy = sy0 < top ? top - sy0 : sy1 > bot && sy0 - (sy1 - bot) >= top ? bot - sy1 : 0;
+    if (Math.abs(dy) > 0.5) Render.panBy(sim, 0, Math.sign(dy) * Math.min(step, Math.abs(dy)));
   }
   function toWorld(e) { const r = cv.getBoundingClientRect(), c = Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
   // two fingers (or the mouse wheel) zoom and move the view; a tool action in progress is cancelled
@@ -7384,20 +7949,22 @@ const Render = (() => {
     if (vfd() && save.feedMm == null) save.feedMm = FEEDV[lv];
     const v = Sim.feedMm(save);
     $('fSlW').classList.toggle('hidden', !vfd());
+    // with the speed slider in the feeder panel the percentage moves into the label (the slider takes the value's line)
     if (vfd()) { $('fSl').value = v; $('fLv').textContent = Math.round(v / 4.2) + '%'; }
     else $('fLv').textContent = lv;
+    $('fLv').classList.toggle('hidden', !!vfd()); $('fLab').textContent = vfd() ? 'Feeder · ' + Math.round(v / 4.2) + '%' : 'Feeder';
     $('fSpd').textContent = v ? v + ' mm/s' : 'off';
   }
   $('fSl').oninput = () => { if (!save) return; feedFlag(); save.feedMm = +$('fSl').value; feedUi(); };
   $('fSl').onchange = () => { if (save) Career.store(save); };
-  // the whole slider box takes the finger: touch anywhere on it (or slide in from beside the knob)
+  // the whole slider strip takes the finger: touch anywhere on it (or slide in from above or below the knob)
   // and the knob jumps to the finger and follows it
   {
     const box = $('fSlW'), sl = $('fSl');
     let drag = null;
     const setFrom = (e) => {
-      const r = sl.getBoundingClientRect(), pad = r.width * 0.11;   // the rotated input: its height on screen is the track
-      const t = clamp((r.bottom - pad - e.clientY) / Math.max(1, r.height - 2 * pad), 0, 1);
+      const r = sl.getBoundingClientRect(), pad = Math.min(8, r.width * 0.08);   // about half the knob at each end of the track
+      const t = clamp((e.clientX - r.left - pad) / Math.max(1, r.width - 2 * pad), 0, 1);
       const v = Math.round(t * 420 / 5) * 5;
       if (+sl.value !== v || drag.first) { drag.first = false; sl.value = v; sl.oninput(); }
     };
@@ -7446,8 +8013,10 @@ const Render = (() => {
         if (r.why === 'running') { toast('Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
         else if (r.why === 'deep') { toast('Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (sim.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (sim.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); sim.emit('deny'); }
         else if (r.why === 'covered') { toast('Another stone lies on top of it. Lift the top one first.', 2600); sim.emit('deny'); }
+        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or lower it back first.', 2800); sim.emit('deny'); }
+        else if (r.why === 'heavy') { toast(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); sim.emit('deny'); }
       }
-      else hint('lift', 'The chain hooks the block onto the hoist. Take the top ones first so the rest don\'t lock up.');
+      else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or lower it back. Take the top ones first so the rest don\'t lock up.', 6000);
       return;
     }
     pid = e.pointerId; capture(e);
@@ -7506,7 +8075,7 @@ const Render = (() => {
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     $('gCss').textContent = 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm';
     $('bView').textContent = Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all';
-    updateTools();
+    updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
 
@@ -7564,7 +8133,7 @@ const Render = (() => {
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
         cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
@@ -7575,6 +8144,7 @@ const Render = (() => {
       }
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
+    if (sim && mode === 'shift' && !paused) hoistView(dt);
     if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
@@ -7591,6 +8161,9 @@ const Render = (() => {
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
   window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)
+  // for automated tests (developer mode only): run the shift clock on by some hours, e.g. __rcSkip(8) → 15:00 and the overtime
+  // question on the next frame. Returns the new clock hour, or undefined outside developer mode or a shift.
+  window.__rcSkip = (h) => { if (!DEV() || mode !== 'shift' || !(h > 0)) return undefined; shiftT = Math.min(shiftT + h / 8 * DAY_LEN, DAY_LEN * OT_MAX); return 7 + 8 * shiftT / DAY_LEN; };
   requestAnimationFrame(frame);
   sim = demoSim();
   // ---------- studio kit: anonymous play stats, Send feedback (studio-kit/runtime/25-stats.js) ----------
@@ -7598,20 +8171,23 @@ const Render = (() => {
   // good shifts once the player is hooked (Studio.goodMoment in endShift); one purchase, crusher_pay2x "Double Pay",
   // doubles every shift's income for good and removes the full-screen ads. Kept outside the company save (rc_pay2x)
   // so a new or deleted company keeps it, and out of the cloud backup (purchases come back with Restore purchases).
+  // The save's two backup copies (Career.load/store: .bak and .prev) stay on this phone as well.
   if (window.Studio && Studio.hooks) {
-    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'kit.noads'); } catch (e) {}
+    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'kit.noads', 'save_v5.bak', 'save_v5.prev'); } catch (e) {}
     try { if (ownPay() && Studio.store && Studio.store.get('kit.noads', '') !== '1') Studio.store.set('kit.noads', '1'); } catch (e) {}   // e.g. lost in a cloud restore
     const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
       if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };
-    Studio.hooks.grant = (id) => { if (id === PAY_PID) own(true); };
-    Studio.hooks.owned = (id) => { if (id === PAY_PID) own(false); };
+    Studio.hooks.grant = (id) => { ownN++; if (id === PAY_PID) own(true); };
+    Studio.hooks.owned = (id) => { ownN++; if (id === PAY_PID) own(false); };
+    // the kit's own toast stays as it is (its look, above the kit's dialogs); the game only notes that the kit said something
+    Studio.hooks.toast = (text, ms) => { kitMsgN++; const h = Studio.hooks.toast; Studio.hooks.toast = null; try { Studio.toast(text, ms); } finally { Studio.hooks.toast = h; } };
     Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report' && mode !== 'finale';   // a quiet live update never cuts off a paused shift or its report
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-14a';
+    const GV = '2026-12-14b';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();
