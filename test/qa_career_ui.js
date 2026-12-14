@@ -33,5 +33,22 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
   ok(/late: a penalty every day/.test(await p.$eval('#tabBody', e => e.textContent)), 'order detail marks the deadline as passed');
   const txt = await p.$eval('#ovMain', e => e.innerText); ok(!/NaN|Infinity|undefined/.test(txt), 'no NaN/undefined in the office');
   ok(!p.errs.length, 'no page errors ' + p.errs.join(' | '));
+  // 'Shift interrupted' choice must survive coming back to the app after hours (away production used to re-render the office over it)
+  {
+    const s2 = Career.newGame('Left'); s2.seed = 8; s2.day = 5; s2.stats.days = 4; s2.prodAvg = 100; s2.tut = { coachOffice: 1, coachShift: 1 };
+    s2.hist = [{ day: 4, t: 100, net: 1000, money: 140000 }]; s2.lastHist = [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0]; s2.lastCss = 70;
+    const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript((a) => { try { localStorage.setItem('rc_kit.dev', '1'); if (!sessionStorage.getItem('x')) { const sv = JSON.parse(a.sv); sv.lastSeen = Date.now() - 5 * 3.6e6; localStorage.setItem('rc_save_v5', JSON.stringify(sv)); localStorage.setItem('rc_shift', JSON.stringify({ v: 1, day: sv.day, seed: sv.seed, t: 0.5, D: { tonnes: 40, hist: [4, 4, 6, 8, 8, 6, 4, 0, 0, 0, 0, 0], byMat: { marmor: 40 }, fedT: 42, kWh: 50, crushes: 0, blows: 0 } })); sessionStorage.setItem('x', '1'); } } catch (e) {} window.RC_NOTOUR = 1; }, { sv: JSON.stringify(s2) });
+    const p2 = await ctx.newPage(); const errs = []; p2.on('pageerror', e => errs.push(e.message));
+    await p2.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+    await p2.route(/^http:\/\/test\.local\//, r => r.fulfill({ contentType: 'text/html', body: html }));
+    await p2.goto('http://test.local/?nointro'); await p2.waitForTimeout(700); await p2.click('#bCont'); await p2.waitForTimeout(300);
+    ok(await p2.$('#bLeftEnd'), 'shift interrupted screen shown');
+    // back in the app (the save was last seen 5 hours ago)
+    await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p2.waitForTimeout(300);
+    ok(await p2.$('#bLeftEnd'), 'still on the shift interrupted screen after returning to the app');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
   await b.close(); console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();

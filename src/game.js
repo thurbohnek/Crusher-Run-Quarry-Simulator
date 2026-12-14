@@ -827,7 +827,7 @@
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
   function awayCheck() {
-    if (!save || save.over || mode !== 'office' || !save.lastSeen || $('adCard')) return;
+    if (!save || save.over || mode !== 'office' || !save.lastSeen || $('adCard') || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
     const hours = (Date.now() - save.lastSeen) / 3.6e6, a = Career.awayProduction(save, hours);
     save.lastSeen = Date.now();   // claimed once, whatever happens next
     if (!a) { Career.store(save); return; }
