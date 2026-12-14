@@ -312,7 +312,7 @@ const Career = (() => {
       const days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5);
       const t = Math.max(30, Math.round(avg * (0.3 + r() * 0.5) * days / 10) * 10);
       const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0);
-      const o = { id: s.day * 10 + i + Math.floor(r() * 1e6), cust, job, key, t, price: Math.round(PRODUCTS[key].price * Q(s).price * prem), days, need: future, made: 0 };
+      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * Q(s).price * prem), days, need: future, made: 0 };
       // asphalt and concrete customers ask for cubical chippings
       if (CHIPS.includes(key) && r() < 0.5) { o.fi = r() < 0.5 ? 20 : 25; o.price = Math.round(o.price * 1.06); }
       // now and then a regular customer offers a frame agreement: a set amount every week for four weeks
@@ -576,10 +576,12 @@ const Career = (() => {
     for (const f of (s.frames || [])) {
       if (f.left <= 0 || s.day < f.next) continue;
       f.left--; f.next = s.day + 5; f.week++;
-      s.contracts.push({ id: s.day * 100 + 71 + f.week + (f.id % 7), cust: f.cust, job: `Frame agreement, week ${f.week} of ${f.weeks}`, key: f.key, t: f.tw, price: f.price, days: 5, due: s.day + 5, made: 0, frame: f.id });
+      s.contracts.push({ id: freeId(s, s.day * 100 + 71 + f.week + (f.id % 7)), cust: f.cust, job: `Frame agreement, week ${f.week} of ${f.weeks}`, key: f.key, t: f.tw, price: f.price, days: 5, due: s.day + 5, made: 0, frame: f.id });
       rep && rep.events.push({ good: true, text: `${f.cust}: this week's ${f.tw} t ${PRODUCTS[f.key].name} under the frame agreement is on the order list.` });
     }
   }
+  // two frame agreements (or a frame week and an order) could get the same id, and the order list and Cancel find contracts by id
+  function freeId(s, id) { while (s.contracts.some(c => c.id === id) || s.offers.some(o => o.id === id)) id++; return id; }
   function frameWeekDone(s, c, rep) {
     const f = (s.frames || []).find(x => x.id === c.frame); if (!f) return 0;
     f.done++;
@@ -599,7 +601,7 @@ const Career = (() => {
     if (T && s.day > T.closes) {
       if (T.bid) {
         const r = makeRng(s.seed + T.id * 13)(), b = BIDS.find(x => x.k === T.bid);
-        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: T.id, cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${T.t} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
+        if (r < bidChance(s, T.bid)) { s.contracts.push({ id: freeId(s, T.id), cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${T.t} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
         else rep.events.push({ good: false, text: `${T.cust} gave the tender to another quarry.` });
       }
       s.tender = null;
