@@ -4134,7 +4134,7 @@ const GOALS = [
   { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
   { id: 'quarry', name: 'A real quarry: 250,000 tonnes', how: 'From a used PE-400 and a tractor to a quarry that supplies the whole region.', check: (s) => s.stats.totalT >= 250000, rep: 6 },
   // the milestone is the first quarry's grand project: its name and story come from the quarry data (Career.QUARRIES)
-  { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With the biggest jaw and 200,000 t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true }
+  { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With the biggest jaw and ${fmt.n(Career.grandT(Career.goalSave()))} t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true }
 ];
 
 const Career = (() => {
@@ -4146,7 +4146,7 @@ const Career = (() => {
 
   function newGame(company) {
     return {
-      v: VERSION, company: company || 'Rockside Ltd', day: 1, money: 140000, loan: 0, rep: 40, seed: (Math.random() * 1e9) | 0,
+      v: VERSION, econ: ECON_NEW, company: company || 'Rockside Ltd', day: 1, money: 140000, loan: 0, rep: 40, seed: (Math.random() * 1e9) | 0,
       tier: 0, css: 70, plates0: 0.34, wearM: null, wearF: null, turnedM: false, turnedF: false,
       up: { breaker: 0, hydro: false, magnet: false, vfd: false, early: false, autogrease: false, lights: false, sales: false, stockloader: false, sikt: false, kjegle: false, loader: 0, blast: false, dust: false, lines: 0, truck2: false, scalper: false, mobile: false, hsi: false, vsi: false },
       blastPlan: 'normal', strip: false, bench: 'mixed',
@@ -4186,9 +4186,11 @@ const Career = (() => {
     if ('stock' in s && !obj(s.stock)) return null;
     const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {});
     if (!obj(out.goals.done) || !obj(out.goals.flags)) return null;
+    if (!('econ' in s)) out.econ = 1;   // a company started before the longer economy keeps its prices and goals
     out.loan = Math.max(0, Math.round(out.loan || 0));   // loans are in whole units (older saves could hold a fraction)
     return out;
   }
+  const ECON_NEW = 6;
   function load() {
     for (const k in loadInfo) delete loadInfo[k];
     lastTag = null;
@@ -4295,8 +4297,8 @@ const Career = (() => {
   function moveQuarry(s, i) {
     const q = QUARRIES[i]; if (!q || !quarryMoves(s).some(x => x.i === i)) return 'no';
     if (s.contracts.length) return 'orders';
-    if (s.money < q.move) return 'money';
-    s.money -= q.move; s.quarriesDone = (s.quarriesDone || []).concat([s.quarry || 0]);
+    const mc = moveCost(s, q); if (s.money < mc) return 'money';
+    s.money -= mc; s.quarriesDone = (s.quarriesDone || []).concat([s.quarry || 0]);
     s.quarry = i; s.quarryT0 = s.stats.totalT; s.grand = null; s.offers = s.offers.filter(o => !o.grand);
     s.bench = 'mixed'; s.frames = []; s.tender = null;
     return 'ok';
@@ -4457,7 +4459,7 @@ const Career = (() => {
     s.offersDay = s.day;
   }
   // The grand project: the last stretch of a motorway, three lots at once, the game's final job
-  function grandReady(s) { return !s.grand && s.tier >= 3 && (s.up.kjegle || s.up.hsi) && s.stats.totalT - (s.quarryT0 || 0) >= (s.quarry ? 120000 : 200000); }
+  function grandReady(s) { return !s.grand && s.tier >= 3 && (s.up.kjegle || s.up.hsi) && s.stats.totalT - (s.quarryT0 || 0) >= grandT(s, !!s.quarry); }
   function offerGrand(s) {
     const mk = canMake(s), pick = (list) => list.find(k => mk.includes(k));
     const keys = [pick(['f816', 'f48', 'f032']), pick(['f1632', 'f3263', 'f032']), pick(['f63120', 'f3263', 'f032'])];
@@ -4514,7 +4516,7 @@ const Career = (() => {
 
   // ---------- money ----------
   function machineValue(s) {
-    let v = TIERS[s.tier].price || 180000;
+    let v = tierPrice(s, TIERS[s.tier]);
     for (const u of UPGRADES) if (owned(s, u.id)) v += priceOf(s, u) * 0.6;
     return v;
   }
@@ -4528,11 +4530,20 @@ const Career = (() => {
     }
     return !!u[id];
   }
+  // The economy (14.12.2026): a new company pays ECON_NEW× for crushers, equipment and moving quarry, and the grand project
+  // needs ten times the tonnes, so the road to the finale takes about five times as many shifts. A company started
+  // before that keeps econ 1 (the old prices and goals) for good.
+  function ek(s) { return (s && s.econ) || 1; }
+  function grandT(s, other) { return (ek(s) > 1 ? 2000000 : 200000) * (other ? 0.6 : 1); }
+  function tierPrice(s, T) { return (T.price || 180000) * ek(s); }
+  function moveCost(s, q) { return q.move * ek(s); }
+  function starDays(s) { return ek(s) > 1 ? [360, 520] : [220, 320]; }
   function priceOf(s, u) {
-    if (u.id === 'hydro') return [0, 240000, 620000, 1100000][s.tier];
-    if (u.id === 'line') return u.price * (s.up.lines + 1);
-    if (u.id === 'mobile') return [0, 380000, 720000, 1300000][s.tier];
-    return u.price;
+    const k = ek(s);
+    if (u.id === 'hydro') return [0, 240000, 620000, 1100000][s.tier] * k;
+    if (u.id === 'line') return u.price * (s.up.lines + 1) * k;
+    if (u.id === 'mobile') return [0, 380000, 720000, 1300000][s.tier] * k;
+    return u.price * k;
   }
   function buyUpgrade(s, id) {
     const u = UPGRADES.find(x => x.id === id); if (!u || owned(s, id) || !u.req(s)) return 'no';
@@ -4547,14 +4558,14 @@ const Career = (() => {
   }
   function buyTier(s) {
     const next = TIERS[s.tier + 1]; if (!next) return 'no';
-    const trade = Math.round((TIERS[s.tier].price || 180000) * 0.32);
-    const p = next.price - trade; if (s.money < p) return 'money';
+    const trade = Math.round(tierPrice(s, TIERS[s.tier]) * 0.32);
+    const p = tierPrice(s, next) - trade; if (s.money < p) return 'money';
     s.money -= p; s.tier++;
     s.wearM = null; s.wearF = null; s.plates0 = 0; s.hiMn = false; s.turnedM = s.turnedF = false; s.up.hydro = false; s.up.mobile = false; s.bench = 'mixed'; s.spareToggle = 0;
     s.css = Math.round((next.css[0] + next.css[1]) / 2 / 5) * 5; s.bearing = 1; s.vbelt = 1;
     return 'ok';
   }
-  function tierOffer(s) { const next = TIERS[s.tier + 1]; if (!next) return null; const trade = Math.round((TIERS[s.tier].price || 180000) * 0.32); return { next, trade, price: next.price - trade }; }
+  function tierOffer(s) { const next = TIERS[s.tier + 1]; if (!next) return null; const trade = Math.round(tierPrice(s, TIERS[s.tier]) * 0.32); return { next, trade, price: tierPrice(s, next) - trade }; }
 
   // ---------- maintenance ----------
   function turnPlates(s, which) {
@@ -4781,7 +4792,7 @@ const Career = (() => {
       const x = can.filter(c => c.v >= debt - cover).sort((a, b) => a.v - b.v)[0] || can[0];
       sellUp(up, x.u.id); sold.push(x); cover += x.v;
     }
-    if (cover < debt && s.up.lines) { const v = Math.round(UPGRADES.find(u => u.id === 'line').price * 0.5); while (cover < debt && up.lines > 0) { up.lines--; cover += v; sold.push({ u: { id: 'line', name: 'Extra line' }, v }); } }
+    if (cover < debt && s.up.lines) { const v = Math.round(UPGRADES.find(u => u.id === 'line').price * ek(s) * 0.5); while (cover < debt && up.lines > 0) { up.lines--; cover += v; sold.push({ u: { id: 'line', name: 'Extra line' }, v }); } }
     return { debt, sold, cover, up, loan: Math.max(0, debt - cover) + 40000, share: Math.min(0.5, 0.2 + n * 0.1), days: 40 + n * 20, rep: 15 };
   }
   function sellUp(up, id) {
@@ -4884,7 +4895,8 @@ const Career = (() => {
     return got;
   }
   // the next goal to show: the first not done (tutorial goals in order, later ones as they come)
-  function nextGoal(s) { if (!s.goals) return null; return GOALS.find(g => !s.goals.done[g.id]) || null; }
+  let goalSave = null;   // the company the goal texts are read for (the grand project's tonnes depend on its economy)
+  function nextGoal(s) { goalSave = s; if (!s.goals) return null; return GOALS.find(g => !s.goals.done[g.id]) || null; }
   function goalsDone(s) { return s.goals ? Object.keys(s.goals.done).length : 0; }
   const LOAN_RATE = 0.12, LOAN_FEE = 0.02;
   // loans move in whole dollars (a rescue used to leave cents on the loan)
@@ -4896,7 +4908,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
+    machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
     endDay, takeLoan, repay, repayable, GOALS, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
@@ -8069,7 +8081,7 @@ const Render = (() => {
     const lost = moveLossText(), n = save.contracts.length;
     return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.</p>
       ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(grandName(q.grand.job))}</div>
-        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || n ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
+        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < Career.moveCost(save, q) || n ? 'disabled' : ''}>Move here · ${kr(Career.moveCost(save, q))}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
       ${lost && !n ? `<p class="muted">Moving ends ${esc(lost)}.</p>` : ''}`;
   }
   function tabOrders(el) {
@@ -8285,7 +8297,7 @@ const Render = (() => {
       <h3>Statistics</h3>
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${fmt.n(save.stats.crushes)}</span><span>Sledgehammer blows</span><span>${fmt.n(save.stats.blows)}</span><span>Blocks split by hand</span><span>${fmt.n(save.stats.splits || 0)}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
-      <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
+      <div class="ms">${(Career.nextGoal(save), Career.GOALS).map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
     a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); if ($('bR1')) a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
@@ -8521,7 +8533,7 @@ const Render = (() => {
     sim = newSim(s2, 2027); sim.demo = true; sim.finale = true;
     Render.resetView();
     const st = save.stats, T = TIERS[save.tier], lines = save.up.lines || 0;
-    const days = st.days, stars = days <= 220 ? 3 : days <= 320 ? 2 : 1, rank = ['Quarry Foreman', 'Quarry Manager', 'Quarry Master'][stars - 1];
+    const days = st.days, SD = Career.starDays(save), stars = days <= SD[0] ? 3 : days <= SD[1] ? 2 : 1, rank = ['Quarry Foreman', 'Quarry Manager', 'Quarry Master'][stars - 1];
     fin = { t: 0, stage: 0, cap: -1, stars, rank, caps: [
       [1.0, 'Day 1', `A used PE-400×600, a tractor with a tipping trailer and ${kr(140000)}.`],
       [6.0, `Day ${days}`, `${T.name.replace('PE-', 'A PE-')}${lines ? `, ${lines + 1} crushing lines` : ''}${save.up.kjegle ? ', a cone crusher' : save.up.hsi ? ', an impact crusher' : ''}${save.up.sikt ? ' and a screening plant' : ''}.`],
@@ -8547,7 +8559,7 @@ const Render = (() => {
         <span class="lab">Final rank</span>
         <div class="stars">${'★'.repeat(stars)}<span style="opacity:.25">${'★'.repeat(3 - stars)}</span></div>
         <h2>${rank}</h2>
-        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `${stars === 1 ? 320 : 220} working days or fewer gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
+        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `${stars === 1 ? SD[1] : SD[0]} working days or fewer gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
         <div class="row" style="justify-content:center"><button class="btn pri" id="bFinGo">Keep running the quarry</button><button class="btn" id="bFinNew">New company with a head start</button></div>
         <p class="muted">The head start: ${kr(100000)} more in the bank and a better reputation with the customers.</p></div></div>
       <div class="finskip" id="finSkip">Tap to skip</div>`;
@@ -9188,7 +9200,7 @@ const Render = (() => {
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-14c';
+    const GV = '2026-12-14d';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();

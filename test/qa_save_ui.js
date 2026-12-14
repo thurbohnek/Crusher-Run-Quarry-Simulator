@@ -14,7 +14,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 const ONLY = process.argv[2] || '';
 
 function base(day) {
-  const s = Career.newGame('Save QA Ltd'); s.seed = 4711; s.day = day || 20; s.money = 600000; s.prodAvg = 140;
+  const s = Career.newGame('Save QA Ltd'); s.econ = 1; s.seed = 4711; s.day = day || 20; s.money = 600000; s.prodAvg = 140;
   s.stats.days = s.day - 1; s.stats.totalT = 2000; s.hist = [{ day: s.day - 1, t: 140, net: 9000, money: 600000 }];
   s.lastHist = [0.05, 0.05, 0.1, 0.1, 0.2, 0.2, 0.2, 0.1, 0, 0, 0, 0]; s.lastCss = 70; s.up.autogrease = true;
   s.tut = { coachOffice: 1, coachShift: 1 }; s.goals.done = { tip1: 1, crush5: 1, feed: 1, sledge: 1, shift1: 1, grease: 1, order1: 1 };

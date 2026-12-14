@@ -180,7 +180,7 @@ const uniq = (a) => new Set(a).size === a.length;
     for (let d = 0; d < (strat === 'rich' ? 700 : 300); d++) {
       if (s.over) { Career.rescue(s); rescues++; if (s.over || s.money < 0) note('rescue', s.money); }
       Career.grease(s);
-      if (strat === 'rich') { s.money = Math.max(s.money, 8e6); for (const id of ['sikt', 'kjegle', 'vsi', 'line', 'line', 'loader2', 'truck2']) Career.buyUpgrade(s, id); while (Career.buyTier(s) === 'ok'); for (const o of s.offers.filter(o => o.grand)) Career.acceptOffer(s, o.id); }
+      if (strat === 'rich') { s.econ = 1; s.money = Math.max(s.money, 8e6); for (const id of ['sikt', 'kjegle', 'vsi', 'line', 'line', 'loader2', 'truck2']) Career.buyUpgrade(s, id); while (Career.buyTier(s) === 'ok'); for (const o of s.offers.filter(o => o.grand)) Career.acceptOffer(s, o.id); }
       if (strat === 'maxloan' || (strat === 'stupid' && r() < 0.3)) Career.takeLoan(s, 1e9);
       for (const o of s.offers.slice()) if (r() < (strat === 'stupid' ? 0.9 : 0.5)) Career.acceptOffer(s, o.id);
       if (s.tender && !s.tender.bid && r() < 0.7) Career.placeBid(s, ['low', 'mid', 'high'][Math.floor(r() * 3)]);

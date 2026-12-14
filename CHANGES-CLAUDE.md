@@ -28,6 +28,11 @@ Rettinger fra Crusher-chattens QA-liste:
 - `qa-android` (83 commits: QA runde 1–2, Drop it, målstripe, pickup, ytelse) er flettet inn i `main`. Ombygd `index.html` ble byte-lik den på grenen.
 - `test/qa_text.js`: blokken fra Drop it kunne fortsatt falle når neste blokk ble hentet på en treg maskin (liftStart → «covered»), så testen rydder nå også over munningen. Spillkoden er ikke endret.
 - Tester grønne: alle `qa_*` (ads, career, career_ui, chain, chain_ui, input, layout, lifecycle, perf, save, save_ui, sim, sim_ui, text), features_test, features_ui, err, e2e2, e2e_tut, grand_test og balance_test.
+## 2026-12-14 (4) – lengre økonomi for nye firma (gren `qa-android`, ikke på live) – `gv` 2026-12-14d
+- Ørjan: spillet var for kort (vanlig spiller ca. 90 arbeidsdager til finalen, 4–7 timer). **Nye firma** (`econ: 6` i lagringen): knusere, utstyr og flytting av steinbrudd koster 6×, det store prosjektet krever 2 000 000 t (1 200 000 ved senere steinbrudd), stjerner for ≤360/≤520 arbeidsdager. Vanlig spiller (video annenhver dag) ca. 480 dager, ca. 20–30 timer; god spiller med alle videoer og Double Pay minst ca. 240 dager – `99c1ae2`.
+- **Gamle lagringer** (uten `econ`) beholder gamle priser, 200 000 t og gamle stjernegrenser for alltid. Videoer og Double Pay virker som før.
+- Ny test `test/qa_econ.js` (priser, gamle lagringer, terskel, og en økonomikjøring med karriere-botens kjøpsrekkefølge). Testoppsett som tester funksjoner med faste beløp er satt til `econ: 1`. Alle 35 tester grønne (qa_chain_ui feilet én gang i fullkjøringen, grønn ved ny kjøring).
+- Spilletid-anslaget bygger på økonomisimulering med produksjonen den ekte fysikk-boten oppnådde på PE-400 (ca. 680 t/dag) og målt på PE-900/1200 (ca. 3 700/5 800 t/dag); PE-600 er anslått. Ikke testet med en ekte gjennomspilling.
 
 ## 2026-12-14 (3) – Ørjans valg: Drop it, målstripe, bil (gren `qa-android`, ikke på live) – `gv` 2026-12-14c
 - Kjettingen: **Drop it** erstatter Lower back – kroken åpner seg og blokken faller fra der den henger, også mens kjeven går – `b0d1a55`.

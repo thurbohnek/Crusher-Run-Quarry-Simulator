@@ -5,7 +5,7 @@ const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'si
 const { Career } = L;
 fs.mkdirSync('shots', { recursive: true });
 function baseSave() {
-  const s = Career.newGame('Granite & Co'); s.seed = 7; s.day = 30; s.tier = 2; s.up.sikt = true; s.up.kjegle = true; s.css = 110; s.prodAvg = 900; s.stats.days = 29; s.stats.totalT = 30000;
+  const s = Career.newGame('Granite & Co'); s.econ = 1; s.seed = 7; s.day = 30; s.tier = 2; s.up.sikt = true; s.up.kjegle = true; s.css = 110; s.prodAvg = 900; s.stats.days = 29; s.stats.totalT = 30000;
   s.hist = [{ day: 29, t: 900, net: 40000, money: 500000 }]; s.lastHist = [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0]; s.lastCss = 110; s.money = 500000;
   s.tut = { coachOffice: 1, coachShift: 1 }; s.goals.done = { shift1: 1, order1: 1, deliver1: 1, week: 1, tier1: 1, sikt: 1, t5000: 1, tier2: 1, kjegle: 1 };
   return s;
