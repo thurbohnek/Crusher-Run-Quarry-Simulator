@@ -761,7 +761,7 @@
         <span class="lab">Final rank</span>
         <div class="stars">${'★'.repeat(stars)}<span style="opacity:.25">${'★'.repeat(3 - stars)}</span></div>
         <h2>${rank}</h2>
-        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `Under ${stars === 1 ? 320 : 220} days gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
+        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `${stars === 1 ? 320 : 220} working days or fewer gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
         <div class="row" style="justify-content:center"><button class="btn pri" id="bFinGo">Keep running the quarry</button><button class="btn" id="bFinNew">New company with a head start</button></div>
         <p class="muted">The head start: ${kr(100000)} more in the bank and a better reputation with the customers.</p></div></div>
       <div class="finskip" id="finSkip">Tap to skip</div>`;
