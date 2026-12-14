@@ -637,7 +637,7 @@ class Sim {
   // the sledge comes down from above: first rock surface met at column x
   topHit(x) {
     let best = null;
-    const h = this.world.rayCast(x, -2500, x, 1300, s => !!s.body.rock || s.body === this.m.pit || s.body === this.m.fix || s.body === this.m.hop);
+    const h = this.world.rayCast(x, -2500, x, 1300, s => (!!s.body.rock && !this.onHook(s.body)) || s.body === this.m.pit || s.body === this.m.fix || s.body === this.m.hop);
     if (h && h.shape.body.rock) best = { b: h.shape.body, x: h.x, y: h.y, nx: h.nx, ny: h.ny };
     else if (h) best = { b: null, x: h.x, y: h.y, nx: h.nx, ny: h.ny, steelHit: true };
     return best;
@@ -750,7 +750,7 @@ class Sim {
   breakerReach(x, y) { const B = { x: 690, y: 150 }; return Math.hypot(x - B.x, y - B.y) < 640 && y < Machine.G.TOP + (Machine.G.BOT - Machine.G.TOP) * 0.38 && x > 90; }
   breakerBlow(x, y) {
     const E = this.up.breaker >= 2 ? 2000 : 900;
-    const h = this.world.pointQuery(x, y + 4, s => !!s.body.rock)[0] || this.world.pointQuery(x, y + 14, s => !!s.body.rock)[0];
+    const h = this.world.pointQuery(x, y + 4, s => !!s.body.rock && !this.onHook(s.body))[0] || this.world.pointQuery(x, y + 14, s => !!s.body.rock && !this.onHook(s.body))[0];
     this.emit('breaker', { x, y, hit: !!h });
     if (!h) { const st = this.world.pointQuery(x, y + 6, s => s.body === this.m.pit || s.body === this.m.fix || s.body === this.m.hop)[0]; if (st) this.emit('sparks', { x, y }); return; }
     const b = h.body; b.applyImpulse(0, 25 * 1000 / this.mmpx, x, y);
@@ -761,7 +761,7 @@ class Sim {
   pryStart(x, y) {
     const inCh = this.inChamber(x, y);
     if (inCh && this.m.state === 'run') return { ok: false, why: 'running' };
-    const s = this.world.pointQuery(x, y, sh => !!sh.body.rock)[0] || this.world.pointQuery(x, y + 10, sh => !!sh.body.rock)[0];
+    const s = this.world.pointQuery(x, y, sh => !!sh.body.rock && !this.onHook(sh.body))[0] || this.world.pointQuery(x, y + 10, sh => !!sh.body.rock && !this.onHook(sh.body))[0];
     if (!s) return { ok: false, why: 'none' };
     const b = s.body; const lp = b.toLocal(x, y);
     // a pry bar is a lever, not a crane: the tip bites where you put it and can only move a short
@@ -797,20 +797,113 @@ class Sim {
     if (Math.abs(dx) > 2) p.side = dx > 0 ? 1 : -1;
     return { ax, ay };
   }
+  // The chain and hoist: the block is slung and lifted well clear of the mouth, where it hangs on the hoist
+  // until the operator decides: set it aside (steel goes in the scrap skip) or lower it back where it came from.
+  // The hoist never lets go of a block by itself in mid-air.
+  onHook(b) { return !!this.lift && this.lift.b === b; }
+  hoistKg() { return [3000, 5000, 9000][this.up.loader || 0]; }
   liftStart(x, y) {
+    if (this.lift) return { ok: false, why: 'busy' };
     if (this.inChamber(x, y) && this.m.state === 'run') return { ok: false, why: 'running' };
     const s = this.world.pointQuery(x, y, sh => !!sh.body.rock)[0] || this.world.pointQuery(x, y + 10, sh => !!sh.body.rock)[0];
     if (!s) return { ok: false, why: 'none' };
-    const b = s.body; const lp = b.toLocal(x, y);
+    const b = s.body;
     // A chain has to go round the block: only a stone in the mouth, with its top free, can be slung.
     // Down in the chamber there is no room for a chain between the plates.
     const G = Machine.G, r = b.rock.rad || 30, top = b.y - r;
     const inMouth = b.x < G.FX + 30 && b.y > G.TOP - 40;
     if (inMouth && top > G.TOP + (G.BOT - G.TOP) * 0.28) return { ok: false, why: 'deep' };
     if (inMouth) for (const o of this.rocks) { if (o === b || !o.rock || o.rock.passed) continue; const orr = o.rock.rad || 20; if (o.y < b.y - r * 0.4 && Math.abs(o.x - b.x) < r * 0.8 + orr * 0.5 && o.y + orr > top - 4) return { ok: false, why: 'covered' }; }
-    this.lift = { b, lx: lp.x, ly: lp.y, hx: x, ax: x, ay: y, t: 0 };
+    // the hoist (on the loader) has a rated load: a heavier block is not even tried
+    if (b.rock.mass > this.hoistKg() * 0.95) return { ok: false, why: 'heavy', kg: b.rock.mass, cap: this.hoistKg() };
+    // slung round the middle: it comes up level and hangs steady under the hook
+    const e = this.liftExt(b);
+    this.lift = { b, lx: 0, ly: 0, hx: b.x, ax: b.x, ay: b.y + e.hi, t: 0, ph: 'up', x0: b.x, y0: b.y, ty: b.y, line: this.hangLine(b), best: b.y, stuckT: 0, slackT: 0, hangT: 0 };
+    this.liftHook();
     this.emit('chain');
     return { ok: true };
+  }
+  // how far the block reaches above (hi < 0) and below (lo > 0) its centre, as it lies now
+  liftExt(b) {
+    const c = Math.cos(b.a), s = Math.sin(b.a); let hi = 0, lo = 0;
+    for (const q of b.rock.poly) { const dy = q.x * s + q.y * c; if (dy < hi) hi = dy; if (dy > lo) lo = dy; }
+    return { hi, lo };
+  }
+  // the underside of a hanging block stays above this line: well clear of the operator platform, the mouth and the feeder pan
+  hangLine(b) {
+    const G = Machine.G, F = G.FEED, r = b.rock.rad || 30, xr = b.x + r;
+    let top = G.PLAT_L;
+    if (xr > F.x0) { const xx = Math.min(xr, F.x1); top = Math.min(top, F.y0 + (F.y1 - F.y0) * (xx - F.x0) / (F.x1 - F.x0) - 60); }
+    return top - 110;
+  }
+  liftHook() { const L = this.lift, b = L.b, e = this.liftExt(b); L.ax = b.x; L.ay = b.y + e.hi - Math.max(18, (b.rock.rad || 30) * 0.45); }
+  // what has to be in sight while a block goes up: the hook and the block where it will hang, and the mouth under it
+  liftBox() {
+    const L = this.lift, b = L.b, e = this.liftExt(b), r = b.rock.rad || 30, sling = Math.max(18, r * 0.45);
+    const hangY = L.line - e.lo, y = Math.min(b.y, hangY);
+    return { x0: b.x - r - 20, x1: b.x + r + 20, y0: y + e.hi - sling - 40, y1: Math.max(b.y + e.lo, Machine.G.TOP) + 30 };
+  }
+  liftOverMouth() { const L = this.lift; return !!L && L.b.x - (L.b.rock.rad || 30) < Machine.G.FX + 40; }
+  // the block hangs clear (its underside above the mouth and the feeder)
+  liftClear() { const L = this.lift; return !!L && L.b.y + this.liftExt(L.b).lo <= L.line + 12; }
+  // set the hanging block aside (steel: into the scrap skip). Only once it hangs clear.
+  liftRemove() {
+    const L = this.lift; if (!L || (L.ph !== 'hang' && !this.liftClear())) return false;
+    const b = L.b; this.removeRock(b); this.lift = null;
+    if (b.rock.steel) { this.D.scrap++; this.emit('scrap', { x: L.ax, y: L.ay, hoist: true }); }
+    else { this.D.rejectT += b.rock.mass * this.TLm / 1000; this.emit('setAside', { x: L.ax, y: L.ay }); }
+    return true;
+  }
+  // lower it slowly back where it came from; never into a running jaw
+  liftLower() {
+    const L = this.lift; if (!L || L.ph !== 'hang') return { ok: false, why: 'none' };
+    if (this.liftOverMouth() && !this.jawStill()) return { ok: false, why: this.m.state === 'clearing' ? 'clearing' : 'running' };
+    L.ph = 'down'; L.ty = L.b.y; L.slackT = 0; L.downT = 0;
+    this.emit('lower');
+    return { ok: true };
+  }
+  jawStill() { const st = this.m.state; return st === 'stop' || st === 'trip' || st === 'broken'; }
+  // a crusher start is refused while a block is on its way up or down over the mouth
+  liftBusy() { const L = this.lift; return !!L && L.ph !== 'hang' && this.liftOverMouth(); }
+  // the shift ends with a block on the hoist: a block hanging clear is set aside, one still in the mouth is let go
+  liftResolve() {
+    const L = this.lift; if (!L) return null;
+    if (L.b.rock && !L.b.dead && this.rocks.includes(L.b) && (L.ph === 'hang' || this.liftClear())) { const st = L.b.rock.steel; this.liftRemove(); return st ? 'scrap' : 'setAside'; }
+    this.lift = null; return 'released';
+  }
+  liftStep(dt) {
+    const L = this.lift, b = L.b, mm = this.mmpx; L.t += dt;
+    const cap = this.hoistKg() * 9.81 * 1000 / mm;
+    const e = this.liftExt(b), hangY = L.line - e.lo;
+    let vmax = 300 / mm;
+    if (L.ph === 'up') {
+      L.ty = hangY;
+      if (b.y < L.best - 20 / mm) { L.best = b.y; L.stuckT = 0; } else L.stuckT += dt;
+      // a block that will not come (caught on the teeth, wedged between the plates): the hoist takes up more
+      // and more of its rated load, and eases off again as soon as the block moves
+      L.boost = b.vy > -vmax * 0.3 && b.y - hangY > 10 ? Math.min(cap, (L.boost || 0) + cap * 0.35 * dt) : (L.boost || 0) * 0.8;
+      if (this.liftClear() && Math.abs(b.vy) < 60 / mm && b.y - hangY < 8) { L.ph = 'hang'; L.hangT = 0; this.emit('hang', { x: b.x, y: b.y }); }
+      else if (L.stuckT > 5) { this.lift = null; this.emit('liftStuck', { x: b.x, y: b.y }); return; }   // wedged fast: the chain is taken off again
+    } else if (L.ph === 'hang') {
+      L.hangT += dt; L.ty = hangY; b.w *= 0.9;
+    } else if (L.ph === 'down') {
+      L.downT += dt;
+      const st = this.m.state, over = this.liftOverMouth();
+      if (over && (st === 'run' || st === 'relief')) { L.ph = 'up'; L.best = b.y; L.stuckT = 0; this.emit('liftHold'); }   // someone started the jaw: back up
+      else if (over && !this.jawStill()) { L.ty = Math.min(L.ty, b.y); L.downT = 0; }   // the jaw is being opened (clearing): hold it there
+      else {
+        vmax = 150 / mm;
+        L.ty = Math.min(L.ty + vmax * dt, b.y + 60 / mm);   // the chain is paid out no faster than the block follows
+      }
+    }
+    if (L.ph !== 'up') L.boost = 0;
+    this.springTo(b, 0, 0, L.hx, L.ty, cap, 3, vmax, L.boost || 0);
+    if (L.ph === 'down') {
+      // set down: once the block stops following the chain down (it rests on something) it is unhooked
+      L.slackT = L.downT > 0.4 && b.vy < vmax * 0.3 ? L.slackT + dt : 0;
+      if (L.slackT > 0.8 || L.downT > 40) { this.lift = null; this.emit('lowered', { x: b.x, y: b.y }); return; }
+    }
+    this.liftHook();
   }
   inChamber(x, y) {
     const G = Machine.G;
@@ -821,12 +914,13 @@ class Sim {
     const lx = ft.x + (fb.x - ft.x) * (y - ft.y) / (fb.y - ft.y);
     return x > lx - 20 && x < G.FX + 10;
   }
-  springTo(b, lx, ly, tx, ty, Fmax, k, vmax) {
+  // a chain only pulls: it never pushes a block down
+  springTo(b, lx, ly, tx, ty, Fmax, k, vmax, pull = 0) {
     const c = Math.cos(b.a), s = Math.sin(b.a);
     const ax = b.x + lx * c - ly * s, ay = b.y + lx * s + ly * c;
     let dvx = (tx - ax) * k, dvy = (ty - ay) * k; const dl = Math.hypot(dvx, dvy); if (dl > vmax) { dvx *= vmax / dl; dvy *= vmax / dl; }
     const v = b.velAt(ax, ay);
-    let Fx = b.m * (dvx - v.x) / 0.05, Fy = b.m * (dvy - v.y) / 0.05 - b.m * this.g;
+    let Fx = b.m * (dvx - v.x) / 0.05, Fy = Math.min(0, b.m * (dvy - v.y) / 0.05 - b.m * this.g - pull);
     const Fm = Math.hypot(Fx, Fy); if (Fm > Fmax) { Fx *= Fmax / Fm; Fy *= Fmax / Fm; }
     b.applyForce(Fx, Fy, ax, ay);
     b.w *= 0.96;
@@ -837,6 +931,7 @@ class Sim {
   stop() { const M = this.m; if (M.state === 'run' || M.state === 'relief') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
   start() {
     const M = this.m;
+    if (this.liftBusy()) return false;   // a block on its way up or down over the mouth: the jaw stays locked out
     if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { M.state = 'run'; M.heat = Math.min(M.heat, 0.5); M.stallT = 0; this.emit('start'); return true; }
     return false;
   }
@@ -866,19 +961,9 @@ class Sim {
       }
     }
     if (this.lift) {
-      const L = this.lift; L.t += dt;
-      if (!L.b.rock || L.b.dead) this.lift = null;
-      else {
-        const cap = [3000, 5000, 9000][this.up.loader || 0] * 9.81 * 1000 / this.mmpx;
-        const r = this.springTo(L.b, L.lx, L.ly, L.hx, L.ay - 300, cap, 3, 350 / this.mmpx);
-        L.ax = r.ax; L.ay = r.ay;
-        if (L.b.y < 70) {
-          const b = L.b; this.removeRock(b);
-          if (b.rock.steel) { this.D.scrap++; this.emit('scrap', { x: r.ax, y: 120 }); }
-          else { this.D.rejectT += b.rock.mass * this.TLm / 1000; this.emit('setAside', { x: r.ax, y: 120 }); }
-          this.lift = null;
-        }
-      }
+      const L = this.lift;
+      if (!L.b.rock || L.b.dead || !this.rocks.includes(L.b)) this.lift = null;
+      else this.liftStep(dt);
     }
     // feeder: vibration walks the stones down the pan; speed set by the operator (0 = off)
     { const F = G.FEED, on = M.state === 'run' || M.state === 'relief';   // interlocked with the crusher

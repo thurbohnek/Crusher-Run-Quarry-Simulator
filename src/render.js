@@ -1920,11 +1920,27 @@ const Render = (() => {
       ctx.strokeStyle = k > 0.95 ? '#e2452c' : '#f59b23'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(tip.x, tip.y, 20, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.04, k)); ctx.stroke();
       ctx.restore();
     }
-    if (sim.lift) {
-      const l = sim.lift, link = Math.max(6, 28 / mm);
-      ctx.save();
-      for (let y = -10; y < l.ay - 10; y += link) { ctx.strokeStyle = '#4a4d50'; ctx.lineWidth = Math.max(2, 8 / mm); ctx.beginPath(); ctx.ellipse(l.hx + (l.ax - l.hx) * (y / l.ay), y, link * 0.28, link * 0.5, (y / link) % 2 ? 0 : Math.PI / 2, 0, TAU); ctx.stroke(); }
-      ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = Math.max(3, 14 / mm); ctx.beginPath(); ctx.arc(l.ax, l.ay - 12, Math.max(8, 40 / mm), 0.3, Math.PI * 1.35); ctx.stroke();
+    if (sim.lift && sim.lift.b && sim.lift.b.rock) {
+      // the hoist chain comes down from above the picture to a hook; two legs of the sling go round the block
+      const l = sim.lift, b = l.b, link = Math.max(6, 28 / mm), lw = Math.max(2, 8 / mm), hr = Math.max(8, 40 / mm);
+      const cm = camFor(sim), top = Math.min(l.ay - 2 * hr, -cm.oy / cm.Z - link * 2);
+      const hy = l.ay - hr * 1.6;   // the bottom link of the hoist chain, just above the hook
+      let n = Math.ceil((hy - top) / link); if (n > 400) n = 400;
+      ctx.save(); ctx.lineCap = 'round';
+      // shadow line behind the links reads as one chain from afar
+      ctx.strokeStyle = 'rgba(20,22,24,.55)'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(l.hx, hy - n * link); ctx.lineTo(l.ax, hy); ctx.stroke();
+      ctx.strokeStyle = '#4a4d50'; ctx.lineWidth = lw;
+      for (let i = 0; i < n; i++) { const y = hy - i * link, x = l.ax + (l.hx - l.ax) * (i / Math.max(1, n)); ctx.beginPath(); ctx.ellipse(x, y, link * 0.28, link * 0.5, i % 2 ? 0 : Math.PI / 2, 0, TAU); ctx.stroke(); }
+      // sling legs to the upper corners of the block
+      const c = Math.cos(b.a), sn = Math.sin(b.a); let pl = null, pr = null, bl = Infinity, brr = Infinity;
+      for (const q of b.rock.poly) { const wx = b.x + q.x * c - q.y * sn, wy = b.y + q.x * sn + q.y * c, dx = wx - b.x;
+        if (wy + dx < bl) { bl = wy + dx; pl = { x: wx, y: wy }; } if (wy - dx < brr) { brr = wy - dx; pr = { x: wx, y: wy }; } }
+      ctx.strokeStyle = '#3c3f42'; ctx.lineWidth = lw * 1.1; ctx.setLineDash([link * 0.55, link * 0.25]);
+      for (const p of [pl, pr]) if (p) { ctx.beginPath(); ctx.moveTo(l.ax, l.ay); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+      ctx.setLineDash([]);
+      // the hook
+      ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = Math.max(3, 14 / mm); ctx.beginPath(); ctx.arc(l.ax, l.ay - hr * 0.6, hr * 0.6, 0.3, Math.PI * 1.35); ctx.stroke();
+      ctx.fillStyle = '#d99f18'; ctx.fillRect(l.ax - hr * 0.45, hy - hr * 0.5, hr * 0.9, hr * 0.7);
       ctx.restore();
     }
     const br = opt.breaker;
