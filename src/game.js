@@ -28,10 +28,12 @@
     const vw = document.documentElement.clientWidth, vh = document.body.clientHeight || innerHeight;
     const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
+    // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
+    if (!qInit && w > 0) { qInit = true; qRatio = clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2); }
     Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
   }
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
-  let qRatio = 2, qAcc = 0, qN = 0, qT = 0, qFast = 0;
+  let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0;
   function qualityTick(ms) {
     // a pause (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the
     // average but a phone that is slow on every frame (> 100 ms) still gets fewer pixels
@@ -42,6 +44,8 @@
     const avg = qAcc / qN; qAcc = qN = qT = 0;
     const dpr = window.devicePixelRatio || 1, cur = Math.min(qRatio, dpr);
     if (avg > 21 && cur > 1) { qRatio = Math.max(1, cur - 0.25); qFast = 0; resize(); }
+    // a very slow phone (under ~30 fps at one canvas pixel per CSS pixel) goes on down to 0.75
+    else if (avg > 30 && cur > 0.75) { qRatio = Math.max(0.75, cur - 0.25); qFast = 0; resize(); }
     else if (avg < 12.5 && qRatio < Math.min(2, dpr)) { if (++qFast >= 4) { qRatio = Math.min(2, qRatio + 0.25); qFast = 0; resize(); } }
     else qFast = 0;
   }

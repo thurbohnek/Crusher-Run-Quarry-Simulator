@@ -3,6 +3,7 @@
 // 2. adaptive resolution also steps down on a phone whose every frame is slower than 100 ms
 // 3. a long session (many shift cycles with panning and zooming) does not grow canvases, DOM nodes or the heap without bound
 // 4. a truck load (300–500 stones) does not paint all its sprites in one frame, and the stones keep them when they slide out
+// 7. adaptive resolution: a phone starts crisp, a very slow one goes below one pixel per CSS pixel, a big tablet starts at ~2 Mpx
 // 5. the sky, the quarry face and the yard tile of the next shift are painted while the office shows, not in the shift's first frame
 const { chromium } = require('playwright'); const fs = require('fs');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
@@ -136,6 +137,33 @@ function baseSave() {
     ok(r.length === 3 && r.every(x => !x.big), `no sky, mountain or quarry-face canvas painted in the first frame of a shift (${r.map(x => x.big || '-').join(' | ')})`);
     ok(!p.errs.length, 'no page errors (painting in idle time) ' + p.errs.join(' | '));
     await p.context().close();
+  }
+
+  // 7: adaptive resolution
+  {
+    const p = await page(baseSave());
+    await click(p, 'bCont'); await p.waitForTimeout(400); await click(p, 'bShift'); await p.waitForTimeout(600);
+    const w0 = await p.evaluate(() => document.querySelector('canvas').width);
+    ok(w0 === 720, `a phone (360 CSS px, DPR 2) starts at full resolution (${w0} px wide)`);
+    await p.evaluate(() => { const f = Render.frame; Render.frame = function (...a) { const t = performance.now(); while (performance.now() - t < 130); return f.apply(this, a); }; });
+    await p.waitForTimeout(19000);
+    const r = await p.evaluate(() => { const c = document.querySelector('canvas'); return { w: c.width, cw: c.clientWidth }; });
+    ok(r.w < r.cw && r.w >= r.cw * 0.74, `a very slow phone goes below one canvas pixel per CSS pixel, to 0.75 at the least (${r.w} px for ${r.cw} CSS px)`);
+    ok(!p.errs.length, 'no page errors (very slow phone) ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+  {
+    const ctx = await b.newContext({ viewport: { width: 800, height: 1280 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await ctx.addInitScript((sv) => { try { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', sv); } catch (e) {} window.RC_NOTOUR = 1; }, JSON.stringify(baseSave()));
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+    await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+    await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width"></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
+    await p.goto('http://test.local/'); await p.waitForTimeout(900);
+    await click(p, 'bCont'); await p.waitForTimeout(400); await click(p, 'bShift'); await p.waitForTimeout(600);
+    const c = await p.evaluate(() => { const c = document.querySelector('canvas'); return { w: c.width, h: c.height, cw: c.clientWidth }; });
+    ok(c.w * c.h <= 2.2e6 && c.w >= c.cw, `a tablet (800×1280, DPR 2) starts at ${c.w}×${c.h} (${(c.w * c.h / 1e6).toFixed(2)} Mpx, was 3.7)`);
+    ok(!errs.length, 'no page errors (tablet) ' + errs.join(' | '));
+    await ctx.close();
   }
   await b.close();
   console.log(fail ? `${fail} FAILED` : 'all ok'); process.exit(fail ? 1 : 0);
