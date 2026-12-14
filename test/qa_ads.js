@@ -19,6 +19,7 @@ function baseSave(f) {
   s.hist = [{ day: 29, t: 900, net: 40000, money: 500000 }]; s.lastHist = [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0]; s.lastCss = 110; s.money = 500000;
   s.tut = { coachOffice: 1, coachShift: 1 }; s.goals.done = {}; for (const g of Career.GOALS || []) s.goals.done[g.id] = 1;
   if (!Career.GOALS) s.goals.done = { shift1: 1, order1: 1, deliver1: 1, week: 1, tier1: 1, sikt: 1, t5000: 1, tier2: 1, kjegle: 1 };
+  s.finalShown = 1;   // all goals done includes the grand project: the finale was seen (otherwise Continue plays it)
   if (f) f(s);
   return s;
 }
@@ -157,8 +158,9 @@ function installMock() {
     ok(await p.evaluate(() => /No bonus/.test((document.getElementById('adCard') || {}).innerText || '')), mode + ': card says nothing was added');
     await p.click('#adCardOk'); await p.waitForTimeout(1100);
     ok(await p.evaluate(() => !document.getElementById('bVid').disabled), mode + ': button can be tapped again');
-    await p.evaluate(() => { window.__adMode = 'ok'; }); await p.click('#bVid'); await p.waitForTimeout(500);
-    ok(await money(p) - m0 === 90000, mode + ' then ok: reward once');
+    await p.evaluate(() => { window.__adMode = 'ok'; }); await p.click('#bVid');
+    await p.waitForFunction(m => Career.load().money !== m, m0, { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(1000);   // the video may wait for the ad layer to settle; then make sure it pays only once
+    { const dm = await money(p) - m0; ok(dm === 90000, mode + ' then ok: reward once (+' + dm + ')'); }
     ok(!p.errs.length, mode + ': no errors ' + p.errs.join(' | '));
     await p.context().close();
   }

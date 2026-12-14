@@ -191,7 +191,7 @@ function baseSave(f) {
     ok(/Shift over/.test(await h2(p)), 'shift ended early: report');
     const s2 = await stock();
     await hide(p, true);
-    await p.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 5 * 3.6e6; });
+    await p.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 11 * 3.6e6; });   // the reload above dropped the 6 h offset that the save remembers: go 5 h past it (a clock turned back pays nothing)
     await hide(p, false); await p.waitForTimeout(200);
     await p.click('#bOff'); await p.waitForTimeout(300);
     ok(await has(p, 'adCard') && await stock() > s2, `report left 5 h in the background, then To the office: away card (stock ${Math.round(s2)} -> ${Math.round(await stock())} t; was: lost)`);
