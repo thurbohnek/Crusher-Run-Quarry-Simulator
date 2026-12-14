@@ -362,7 +362,7 @@
     const lost = moveLossText(), n = save.contracts.length;
     return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.</p>
       ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(grandName(q.grand.job))}</div>
-        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || n ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
+        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < Career.moveCost(save, q) || n ? 'disabled' : ''}>Move here · ${kr(Career.moveCost(save, q))}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
       ${lost && !n ? `<p class="muted">Moving ends ${esc(lost)}.</p>` : ''}`;
   }
   function tabOrders(el) {
@@ -578,7 +578,7 @@
       <h3>Statistics</h3>
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${fmt.n(save.stats.crushes)}</span><span>Sledgehammer blows</span><span>${fmt.n(save.stats.blows)}</span><span>Blocks split by hand</span><span>${fmt.n(save.stats.splits || 0)}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
-      <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
+      <div class="ms">${(Career.nextGoal(save), Career.GOALS).map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
     a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); if ($('bR1')) a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
@@ -814,7 +814,7 @@
     sim = newSim(s2, 2027); sim.demo = true; sim.finale = true;
     Render.resetView();
     const st = save.stats, T = TIERS[save.tier], lines = save.up.lines || 0;
-    const days = st.days, stars = days <= 220 ? 3 : days <= 320 ? 2 : 1, rank = ['Quarry Foreman', 'Quarry Manager', 'Quarry Master'][stars - 1];
+    const days = st.days, SD = Career.starDays(save), stars = days <= SD[0] ? 3 : days <= SD[1] ? 2 : 1, rank = ['Quarry Foreman', 'Quarry Manager', 'Quarry Master'][stars - 1];
     fin = { t: 0, stage: 0, cap: -1, stars, rank, caps: [
       [1.0, 'Day 1', `A used PE-400×600, a tractor with a tipping trailer and ${kr(140000)}.`],
       [6.0, `Day ${days}`, `${T.name.replace('PE-', 'A PE-')}${lines ? `, ${lines + 1} crushing lines` : ''}${save.up.kjegle ? ', a cone crusher' : save.up.hsi ? ', an impact crusher' : ''}${save.up.sikt ? ' and a screening plant' : ''}.`],
@@ -840,7 +840,7 @@
         <span class="lab">Final rank</span>
         <div class="stars">${'★'.repeat(stars)}<span style="opacity:.25">${'★'.repeat(3 - stars)}</span></div>
         <h2>${rank}</h2>
-        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `${stars === 1 ? 320 : 220} working days or fewer gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
+        <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `${stars === 1 ? SD[1] : SD[0]} working days or fewer gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
         <div class="row" style="justify-content:center"><button class="btn pri" id="bFinGo">Keep running the quarry</button><button class="btn" id="bFinNew">New company with a head start</button></div>
         <p class="muted">The head start: ${kr(100000)} more in the bank and a better reputation with the customers.</p></div></div>
       <div class="finskip" id="finSkip">Tap to skip</div>`;

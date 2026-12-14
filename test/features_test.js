@@ -57,12 +57,12 @@ const fakeD = (t, byMat) => ({ tonnes: t, kg: t * 1000, hist: Float64Array.from(
 }
 // --- quarries ---
 {
-  const s = Career.newGame('T'); s.tier = 3; s.up.sikt = s.up.kjegle = true; s.money = 2e6; s.stats.totalT = 250000; s.grand = { state: 'done' };
+  const s = Career.newGame('T'); s.tier = 3; s.up.sikt = s.up.kjegle = true; s.money = 2e6 * Career.ek(s); s.stats.totalT = Career.grandT(s) + 50000; s.grand = { state: 'done' };
   const mv = Career.quarryMoves(s); ok(mv.length === 3, 'three quarries offered after the grand project');
   ok(Career.moveQuarry(s, 1) === 'ok' && s.quarry === 1 && s.grand === null, 'moved to ' + Career.QUARRIES[1].name);
   const d = Career.deposit(s); ok(d.granitt > 0 && !d.marmor, 'new deposit: ' + Career.depositName(s));
   ok(Career.spotPrice(s, 'f816', s.day) > PRODUCTS.f816.price, 'harder rock pays more');
-  s.stats.totalT += 130000; Career.endDay(s, fakeD(800), null);
+  s.stats.totalT += Career.grandT(s, true) + 10000; Career.endDay(s, fakeD(800), null);
   ok(s.grand && s.grand.state === 'offered' && s.offers.some(o => o.grand && o.cust === Career.QUARRIES[1].grand.cust), 'new grand project at the new quarry');
 }
 // --- advice ---
