@@ -104,7 +104,10 @@ const Career = (() => {
     try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v >= 1 && s.v <= VERSION) { const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {}); return out; } } catch (e) {}
     return null;
   }
-  function store(s) { try { if (s && !s.over) s.lastSeen = Date.now(); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }   // lastSeen: for the production while away
+  function store(s) { try { if (s && !s.over) s.lastSeen = seenNow(s.lastSeen, Date.now()); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }   // lastSeen: for the production while away
+  // lastSeen never moves back: with the phone's clock turned back (and then forward again) the hours already paid
+  // out would be paid again. A stamp more than two days ahead is taken as a clock that was simply wrong.
+  function seenNow(last, now) { last = +last || 0; return last > now && last - now < 2 * 86400000 ? last : now; }
   function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(SHIFT_KEY); } catch (e) {} }
   // A shift lives in memory until it ends (game.js endShift). So that closing the app mid-shift doesn't throw it away,
   // game.js keeps the shift's tally so far here (a checkpoint, same rc_ prefix as the save, so the cloud backup carries
@@ -737,7 +740,7 @@ const Career = (() => {
   function repay(s, amt) { const a = Math.min(amt, s.loan, Math.max(0, s.money)); if (a <= 0) return 'no'; s.loan -= a; s.money -= a; return 'ok'; }
 
   return {
-    VERSION, newGame, load, store, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
+    VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
     endDay, takeLoan, repay, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
