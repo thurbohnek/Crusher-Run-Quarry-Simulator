@@ -1073,8 +1073,11 @@
     if (vfd() && save.feedMm == null) save.feedMm = FEEDV[lv];
     const v = Sim.feedMm(save);
     $('fSlW').classList.toggle('hidden', !vfd());
+    // with the speed slider beside the gauges the panel would reach over the jaw's discharge: the percentage moves into
+    // the label and the − / + buttons close up
     if (vfd()) { $('fSl').value = v; $('fLv').textContent = Math.round(v / 4.2) + '%'; }
     else $('fLv').textContent = lv;
+    $('fLv').classList.toggle('hidden', !!vfd()); $('fLab').textContent = vfd() ? 'Feeder · ' + Math.round(v / 4.2) + '%' : 'Feeder';
     $('fSpd').textContent = v ? v + ' mm/s' : 'off';
   }
   $('fSl').oninput = () => { if (!save) return; feedFlag(); save.feedMm = +$('fSl').value; feedUi(); };

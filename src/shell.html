@@ -57,7 +57,7 @@ button{font-family:inherit;color:inherit}
 .card.tap{cursor:pointer}
 .card .more{margin-top:calc(var(--u)*6);font-size:max(10.5px,calc(var(--u)*17));color:#ffd000;letter-spacing:.03em}
 .card.warnc{border-color:#ffd000}
-#fLv{display:inline-block;width:calc(var(--u)*84);text-align:center}
+#fLv{display:inline-block;width:calc(var(--u)*64);text-align:center}
 #fSpd{display:inline-block;width:calc(var(--u)*120);white-space:nowrap}
 .fslw{position:relative;width:calc(var(--u)*44);height:calc(var(--u)*300);flex-shrink:0}
 .gauge.fslbox{padding:calc(var(--u)*10) calc(var(--u)*4)}
@@ -69,6 +69,8 @@ button{font-family:inherit;color:inherit}
 .pause{pointer-events:auto;width:max(40px,calc(var(--u)*56));height:max(40px,calc(var(--u)*56));border-radius:calc(var(--u)*8);border:calc(var(--u)*2) solid var(--line);background:rgba(30,32,36,.9);font-size:calc(var(--u)*24);font-weight:700}
 .gauges{position:absolute;right:calc(var(--u)*10);top:calc(var(--u)*560);display:flex;flex-direction:row;gap:calc(var(--u)*8);align-items:flex-start;pointer-events:none}
 .gcol{display:flex;flex-direction:column;gap:calc(var(--u)*8);align-items:flex-end}
+/* on a phone-sized board the gauges start a little higher, so a long toast does not cover the feeder panel */
+.narrow .gauges{top:calc(var(--u)*500)}
 .feedctl{pointer-events:auto}
 .fc{display:flex;align-items:center;gap:calc(var(--u)*10)}
 .fc button{appearance:none;width:max(40px,calc(var(--u)*48));height:max(40px,calc(var(--u)*48));border-radius:calc(var(--u)*24);border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:#25282d;color:var(--ink);font-size:calc(var(--u)*30);font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
@@ -221,7 +223,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
       <div class="gv"><span class="lab">Motor</span><b id="gAmp">0 A</b><span class="lab" id="gRpm">0 rpm</span></div>
     </div>
     <div class="gauge"><div class="gv"><span class="lab">Jaw plates</span><b id="gPlate">—</b><span class="lab" id="gCss">CSS —</span><div class="fc hidden" id="cssCtl" style="pointer-events:auto"><button id="cMinus" aria-label="Tighter setting">−</button><button id="cPlus" aria-label="Wider setting">+</button></div><span class="gchip hidden" id="gHyd">HYDRAULIC</span></div></div>
-    <div class="gauge feedctl"><div class="gv"><span class="lab">Feeder</span><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><b id="fLv">3</b><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab" id="fSpd">170 mm/s</span></div></div></div><div class="gauge feedctl fslbox hidden" id="fSlW"><div class="fslw"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div></div>
+    <div class="gauge feedctl"><div class="gv"><span class="lab" id="fLab">Feeder</span><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><b id="fLv">3</b><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab" id="fSpd">170 mm/s</span></div></div></div><div class="gauge feedctl fslbox hidden" id="fSlW"><div class="fslw"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div></div>
   </div>
   <button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button>
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>
