@@ -68,7 +68,7 @@
   $('toast').onclick = () => { clearTimeout(toastT); $('toast').classList.remove('show'); setTimeout(nextToast, 120); };
   const buzz = (pat) => { try { if (save && save.haptics !== false && navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* ignore */ } };
   const hint = (key, msg, ms = 5200) => { if (!save || save.tut[key] || mode !== 'shift' || paused) return; save.tut[key] = 1; toast(msg, ms); };
-  const kr = (v) => fmt.kr(v), pt = (v) => fmt.pt(v), tt = (v) => fmt.t(v);
+  const kr = (v) => fmt.kr(v), pt = (v) => fmt.pt(v), tt = (v) => fmt.t(v), pl = fmt.pl;
   function pickMat() {
     const d = Career.deposit(save); let t = 0; for (const k in d) t += d[k];
     let r = sim.rng() * t; for (const k in d) { r -= d[k]; if (r <= 0) return MATS[k]; } return MATS.marmor;
@@ -302,10 +302,12 @@
       else toast(r === 'orders' ? 'Finish or cancel your orders first.' : 'Not enough money in the account.', 2600, 'bad');
       renderOffice(); }; });
   }
+  // a grand project's title inside a sentence: 'The Ridge Rail Link: track ballast' → 'the Ridge Rail Link (track ballast)'
+  const grandName = (job) => job.replace(/^The /, 'the ').replace(/: (.+)$/, ' ($1)');
   function quarriesHTML() {
     const mv = Career.quarryMoves(save); if (!mv.length) return '';
     return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.</p>
-      ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(q.grand.job)}</div>
+      ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(grandName(q.grand.job))}</div>
         <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || save.contracts.length ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div></div>`).join('')}`;
   }
   function tabOrders(el) {
@@ -316,12 +318,12 @@
       <h3>Active orders (${save.contracts.filter(c => !c.grand && !c.frame).length}/4)</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
-        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day < 0 ? `late by ${save.day - c.due} working day${save.day - c.due > 1 ? 's' : ''}` : c.due - save.day === 0 ? 'due today' : (c.due - save.day) + (c.due - save.day === 1 ? ' working day left' : ' working days left')}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
+        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day < 0 ? 'late by ' + pl(save.day - c.due, 'working day') : c.due - save.day === 0 ? 'due today' : pl(c.due - save.day, 'working day') + ' left'}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.fi ? ` <span class="chip ${lastFI() && lastFI() > o.fi ? 'warn' : 'run'}">FI ≤ ${o.fi}</span>` : ''}${o.frameOf ? ' <span class="chip run">regular customer</span>' : ''}${o.need ? ' <span class="chip warn">needs new equipment</span>' : save.lastMain && !save.up.sikt ? (Career.fits(save.lastMain, o.key) ? ' <span class="chip run">matches your output</span>' : ' <span class="chip warn">needs finer CSS</span>') : ''}</span><b>${tt(o.t)} t</b></div>
-        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · deliver within ${o.days} working days · late delivery costs 4% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
+        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · deliver within ${pl(o.days, 'working day')} · late delivery costs 4% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
       ${save.lastMain ? `<p>Last shift you made mostly <b>${prodName(save.lastMain)}</b>. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.</p>` : ''}
       <p class="muted">After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.</p>`;
     el.querySelectorAll('[data-od]').forEach(c => c.onclick = (e) => { if (e.target.closest('button')) return; orderDetail(el, +c.dataset.od); });
@@ -337,7 +339,7 @@
     const P = PRODUCTS[T.key];
     return `<h3>Tender</h3><div class="card" style="border-color:var(--amber)"><div class="hd"><div><div class="lab" style="color:var(--amber)">Open tender · bids close after today's shift</div><div class="t">${esc(T.cust)}</div><div class="d">${esc(T.job)}</div></div></div>
       <div class="row" style="justify-content:space-between"><span>${P.name}</span><b>${tt(T.t)} t</b></div>
-      <div class="spec">Deliver within ${T.days} working days of winning. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
+      <div class="spec">Deliver within ${pl(T.days, 'working day')} of winning. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
       <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}">${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}</div>
       ${T.bid ? `<div class="spec">Your bid is in. The result comes after the shift.</div>` : ''}</div>`;
   }
@@ -359,7 +361,7 @@
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
-        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + (c.due - save.day === 0 ? 'due today' : c.due - save.day === 1 ? '1 working day left' : (c.due - save.day) + ' working days left') + ')') : 'within ' + o.days + ' working days of accepting'}</span>
+        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + (c.due - save.day === 0 ? 'due today' : pl(c.due - save.day, 'working day') + ' left') + ')') : 'within ' + pl(o.days, 'working day') + ' of accepting'}</span>
         ${o.fi ? `<span>Shape</span><span>Flakiness index FI ≤ ${o.fi}${lastFI() ? ' (your last chippings: FI ' + lastFI() + ')' : ''}. Flakier chippings are paid 20% less.</span>` : ''}
         <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
       <h3>How to make it</h3>
@@ -421,7 +423,7 @@
       <h3>Drive</h3>
       <div class="card">${meter(save.vbelt, 'V-belts')}<div class="d">Worn belts slip and squeal when the jaw is full, and the crusher loses power.</div><div class="row"><button class="btn sm" id="bBelts">New V-belts · ${kr([3200, 5400, 11800, 19600][save.tier])}</button></div></div>
       <div class="card">${meter(save.bearing, 'Eccentric bearings')}<div class="d">The bearings carry the full crushing force. Bad bearings mean heat, friction and in the end a breakdown.</div><div class="row"><button class="btn sm" id="bBear">Bearing service · ${kr([18000, 34000, 72000, 140000][save.tier])}</button></div></div>
-      <div class="card"><div class="hd"><div><div class="t">Spare toggle plate</div><div class="d">The toggle plate is the crusher's fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div></div><b>${save.spareToggle} pcs</b></div>
+      <div class="card"><div class="hd"><div><div class="t">Spare toggle plate</div><div class="d">The toggle plate is the crusher's fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div></div><b>${save.spareToggle} in stock</b></div>
         <div class="row"><button class="btn sm" id="bTog">Buy one · ${kr(T.toggle)}</button></div></div>`;
     const sld = $('iCss');
     sld.oninput = () => { save.css = +sld.value; const top = save.css * 1.45; $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = `expected top size approx. ${Math.round(top)} mm · ${save.up.sikt ? 'screened product' : PRODUCTS[top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : 'k0250'].name}`; Career.store(save); };
@@ -509,7 +511,7 @@
         <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}<button class="btn sm" id="bR1" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay all</button></div>
       </div>
       <h3>Statistics</h3>
-      <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${save.stats.crushes.toLocaleString('en-GB')}</span><span>Sledgehammer blows</span><span>${save.stats.blows.toLocaleString('en-GB')}</span><span>Blocks split by hand</span><span>${(save.stats.splits || 0).toLocaleString('en-GB')}</span></div>
+      <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${fmt.n(save.stats.crushes)}</span><span>Sledgehammer blows</span><span>${fmt.n(save.stats.blows)}</span><span>Blocks split by hand</span><span>${fmt.n(save.stats.splits || 0)}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
       <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
@@ -648,7 +650,7 @@
       if (save.up.early) for (let i = 0; i < Sim.truckBuckets(save.up.loader) * (save.up.truck2 ? 2 : 1); i++) items.push(...sim.makeLoad(pickMat, x50));
       if (items.length) sim.preload(items);
       if (save.up.early) setTimeout(() => toast('The driver started early: the feeder is loaded and ready.', 3000, 'good'), 1200);
-      else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${Math.round(carry)} t). Start crushing.`, 3000), 1200);
+      else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${fmt.n(carry)} t). Start crushing.`, 3000), 1200);
       carry0 = save.carryT || 0; save.carryT = 0;
     }
     Career.clearShift(); checkpoint(); cpT = 0;
@@ -866,13 +868,13 @@
   function gameOver() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     const R = Career.rescueTerms(save);
-    ov.innerHTML = `<div class="pad"><h2>Bankrupt</h2><p class="lead">The bank has closed the overdraft. ${esc(save.company)} ran for ${save.stats.days} days and delivered ${tt(save.stats.totalT)} tonnes.</p>
+    ov.innerHTML = `<div class="pad"><h2>Bankrupt</h2><p class="lead">The bank has closed the overdraft. ${esc(save.company)} ran for ${pl(save.stats.days, 'working day')} and delivered ${tt(save.stats.totalT)} tonnes.</p>
       <div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Rescue offer</div><div class="t">An investor will keep the quarry going</div>
         <div class="d">On hard terms: equipment is sold at half price to clear the overdraft, the rest becomes a loan, and the investor takes a share of your income for a while.</div>
         <div class="ledger"><span>Overdraft to clear</span><span>${kr(R.debt)}</span>
-          <span>Equipment sold</span><span>${R.sold.length ? R.sold.map(x => esc(x.u.name) + ' (' + kr(x.v) + ')').join(', ') : 'nothing'}</span>
+          <span>Equipment sold</span><span>${R.sold.length ? R.sold.map(x => esc(x.u.name) + ' for ' + kr(x.v)).join(', ') : 'nothing'}</span>
           <span>Added to the loan</span><span>${kr(R.loan)} (incl. ${kr(40000)} working capital)</span>
-          <span>Investor's share</span><span>${Math.round(R.share * 100)}% of income for ${R.days} working days</span>
+          <span>Investor's share</span><span>${Math.round(R.share * 100)}% of income for ${pl(R.days, 'working day')}</span>
           <span>Reputation</span><span>−${R.rep}</span><span>Orders</span><span>all active orders are lost</span></div>
         <div class="row"><button class="btn pri" id="bResc2">Accept the rescue</button></div></div>
       <div class="row"><button class="btn" id="bNew2">Start a new company instead</button></div></div>`;

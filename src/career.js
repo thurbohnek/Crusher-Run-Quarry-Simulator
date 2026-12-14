@@ -197,7 +197,7 @@ const Career = (() => {
     for (let i = 0; i < hist.length; i++) { acc += hist[i]; if (acc / tot >= 0.95) return SIEVE[i]; }
     return 9999;
   }
-  const n0 = (v) => Math.round(v).toLocaleString('en-GB');   // whole numbers with a thousands separator, like the UI (fmt.t)
+  const n0 = fmt.n, pl = fmt.pl;   // the same number and plural formatting as the UI (util.js)
   const ALLIN = ['k063', 'k090', 'k0120', 'k0250'];
   function fits(have, want) { return have === want || (ALLIN.includes(want) && ALLIN.indexOf(have) >= 0 && ALLIN.indexOf(have) < ALLIN.indexOf(want)); }
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
@@ -530,10 +530,10 @@ const Career = (() => {
     if (interest) rep.costs.push(['Interest', -interest]);
     if (D.toggleKr) rep.costs.push(['Toggle plate', -D.toggleKr]);
     if (D.claimKr) rep.costs.push(['Claim: steel in the delivery', -D.claimKr]);
-    if (D.beltDmgKr) { rep.costs.push(['Repair: rock over the edge (' + D.overspill + ' pcs)', -D.beltDmgKr]); rep.events.push({ good: false, text: `${D.overspill} ${D.overspill === 1 ? 'rock' : 'rocks'} went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.` }); }
+    if (D.beltDmgKr) { rep.costs.push(['Repair: rock over the edge (' + pl(D.overspill, 'piece') + ')', -D.beltDmgKr]); rep.events.push({ good: false, text: `${pl(D.overspill, 'rock')} went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.` }); }
     if ((s.guard ?? 1) <= 0) rep.events.push({ good: false, text: 'The guard plate over the flywheel is smashed. Replace it in the Workshop before the next shift.' });
     else if (D.guardHits > 6) rep.events.push({ good: false, text: `The guard plate took ${D.guardHits} heavy hits today. The hopper has been overfilled.` });
-    if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + D.scrap + ' pcs)', D.scrap * 450]);
+    if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + pl(D.scrap, 'piece') + ')', D.scrap * 450]);
     // "Double Pay" (in-app purchase crusher_pay2x, set by game.js): every shift's income counts twice
     { const pm = (typeof globalThis !== 'undefined' && typeof globalThis.rcPayMul === 'function') ? globalThis.rcPayMul() : 1;
       rep.baseIncome = income;
