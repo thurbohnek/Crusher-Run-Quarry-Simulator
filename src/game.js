@@ -28,6 +28,10 @@
     const vw = document.documentElement.clientWidth, vh = document.body.clientHeight || innerHeight;
     const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
+    // the board's distance from the top/bottom of the screen: the HUD and tool bar only move in by the part of a
+    // notch / status bar / gesture bar (safe-area inset) that reaches into the board (none on a tall phone)
+    wrap.style.setProperty('--bt', Math.max(0, (vh - h) / 2) + 'px');
+    wrap.classList.toggle('narrow', w < 600);   // phone-sized board: tool sub-labels in small letters, may wrap
     Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
   }
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
@@ -287,7 +291,7 @@
       chart = `<svg class="chart" viewBox="0 0 ${W2} ${H2 + 20}" role="img" aria-label="Output and result for recent days">
         ${h.map((d, i) => `<rect x="${i * bw + 4}" y="${H2 - d.t / mx * (H2 - 20)}" width="${bw - 8}" height="${d.t / mx * (H2 - 20)}" fill="#6b6457"/><text x="${i * bw + bw / 2}" y="${H2 + 16}" fill="#a59f92" font-size="13" text-anchor="middle">${d.day}</text>`).join('')}
         <polyline fill="none" stroke="#ffd000" stroke-width="3" points="${h.map((d, i) => `${i * bw + bw / 2},${H2 - (d.net - mn) / (mxn - mn) * (H2 - 30) - 10}`).join(' ')}"/>
-      </svg><div class="row muted" style="font-size:calc(var(--u)*18)"><span>Bars: tonnes delivered</span><span style="color:#ffd000">Line: result per day</span></div>`;
+      </svg><div class="row muted" style="font-size:max(10.5px,calc(var(--u)*18))"><span>Bars: tonnes delivered</span><span style="color:#ffd000">Line: result per day</span></div>`;
     }
     const stock = Object.entries(save.stock).filter(([, t]) => t > 0.5);
     const g = Career.nextGoal(save), nd = Career.goalsDone(save);
@@ -857,7 +861,7 @@
     ov.innerHTML = `<div class="pad">
       <span class="lab">${cap(rep.date)}${early ? ' · ended early' : ''}${rep.otHours > 0.05 ? ' · overtime ' + rep.otHours.toFixed(1) + ' h' : ''}</span>
       <h2>Shift over${rep.newBest ? ' · best day so far' : ''}</h2>
-      <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:.5em;color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
+      <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:max(10px,.5em);color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
       <h3>Produced</h3>
       <div class="ledger">${prod.length ? prod.map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('') : row('Nothing came out of the crusher', '')}${rep.linesT ? row('From extra lines', tt(rep.linesT) + ' t') : ''}</div>
       ${rep.deliveries.length ? `<h3>Delivered on orders</h3><div class="ledger">${rep.deliveries.map(d => row(`${esc(d.c.cust)}: ${tt(d.take)} t`, kr(d.kr), 'pos')).join('')}</div>` : ''}
@@ -938,7 +942,10 @@
     if (mode !== 'shift') return;
     paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
+    // the HUD shortens the date and may cut the weather with … next to a long state chip: here it is in full
+    const wName = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[weather.kind] || '';
     ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Pause</h2>
+      <span class="lab" id="pDate">${cap(Career.dateStr(save.day))} · ${wName}${wName ? ', ' : ''}${weather.temp} °C</span>
       <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${save.sound ? 'Sound on' : 'Sound off'}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
       <span class="lab">Speed</span>
       <div class="row">${SPEEDS.map(([v, n]) => `<button class="btn sm ${(save.speed === 2 ? 2 : 1) === v ? 'pri' : ''}" data-spd="${v}">${n}</button>`).join('')}</div>
@@ -1137,8 +1144,11 @@
     if (vfd() && save.feedMm == null) save.feedMm = FEEDV[lv];
     const v = Sim.feedMm(save);
     $('fSlW').classList.toggle('hidden', !vfd());
+    // with the speed slider beside the gauges the panel would reach over the jaw's discharge: the percentage moves into
+    // the label and the − / + buttons close up
     if (vfd()) { $('fSl').value = v; $('fLv').textContent = Math.round(v / 4.2) + '%'; }
     else $('fLv').textContent = lv;
+    $('fLv').classList.toggle('hidden', !!vfd()); $('fLab').textContent = vfd() ? 'Feeder · ' + Math.round(v / 4.2) + '%' : 'Feeder';
     $('fSpd').textContent = v ? v + ' mm/s' : 'off';
   }
   $('fSl').oninput = () => { if (!save) return; feedFlag(); save.feedMm = +$('fSl').value; feedUi(); };

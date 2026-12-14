@@ -55,6 +55,27 @@ function detect() {
   return out;
 }
 
+// in the page: text under the minimum size and buttons under 40 px on the current screen
+function sizes() {
+  const wrap = document.getElementById('wrap'), out = [];
+  const vis = (el) => { if (!el.getClientRects().length) return false; for (let p = el; p && p !== wrap; p = p.parentElement) { const c = getComputedStyle(p); if (c.visibility === 'hidden' || +c.opacity === 0) return false; } return true; };
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '') + ' "' + (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30) + '"';
+  const layer = document.getElementById('adCard') || (!document.getElementById('coach').classList.contains('hidden') && document.getElementById('coach')) || (!document.getElementById('ovMain').classList.contains('hidden') && document.getElementById('ovMain')) || wrap;
+  for (const el of wrap.querySelectorAll('*')) {
+    if (el instanceof SVGElement || el.closest('svg') || el.tagName === 'CANVAS' || !layer.contains(el)) continue;
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || !vis(el)) continue;
+    const fs = parseFloat(getComputedStyle(el).fontSize);
+    const body = el.matches('p, li, .card .d, .goalc .how, .toast, .msi, .msi b');
+    const min = el.matches('.tb .auto') ? 9 : body ? 11 : 10;
+    if (fs < min - 0.05) out.push(`text ${fs.toFixed(1)} px < ${min} ` + name(el));
+  }
+  for (const el of wrap.querySelectorAll('button')) {
+    if (!vis(el) || !layer.contains(el) || el.id === 'bView' || el.id === 'bOT') continue;   // the two pills: their 40-px hit area is checked separately
+    const h = el.getBoundingClientRect().height; if (h < 39.5) out.push(`button ${h.toFixed(1)} px tall ` + name(el));
+  }
+  return out;
+}
+
 (async () => {
   const b = await chromium.launch(); let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
   let shotN = 0;
@@ -64,7 +85,7 @@ function detect() {
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
     await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: HTML }));
     await p.goto('http://test.local/'); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600);
-    p.tag = vw + 'x' + vh; return p;
+    p.tag = vw + 'x' + vh; p.sizes = (vw === 360 && vh === 800) || (vw === 800 && vh === 1280); return p;
   }
   async function scan(p, what) {
     await p.waitForTimeout(200); const all = [];
@@ -74,6 +95,8 @@ function detect() {
       if (!scrolls) break;
     }
     if (!ok(!all.length, `${p.tag} ${what}: layout ok` + (all.length ? '\n       ' + all.join('\n       ') : ''))) await p.screenshot({ path: `shots/qa_layout_${++shotN}.png` });
+    if (p.sizes) { const sz = []; for (const end of [0, 1]) { await p.evaluate((end) => { const o = document.getElementById('ovMain'); if (!o.classList.contains('hidden')) o.scrollTop = end ? 1e6 : 0; }, end); await p.waitForTimeout(60); for (const x of await p.evaluate(sizes)) if (!sz.includes(x)) sz.push(x); }
+      ok(!sz.length, `${p.tag} ${what}: text ≥ 10 px (body ≥ 11), buttons ≥ 40 px` + (sz.length ? '\n       ' + sz.join('\n       ') : '')); }
   }
 
   for (const [vw, vh] of [[360, 800], [800, 1280]]) {
@@ -96,6 +119,8 @@ function detect() {
       ok(hit.bView.h >= 39 && hit.bOT.h >= 39 && hit.bView.bot <= hit.bOT.top + 1, `${p.tag} Show all / Overtime touch targets ≥ 40 px and apart: ${JSON.stringify(hit)}`);
       await p.evaluate(() => document.getElementById('bOT').classList.add('hidden'));
       await p.click('#bPause'); await scan(p, 'pause menu');
+      { const d = await p.evaluate(() => ({ p: (document.getElementById('pDate') || {}).textContent || '', h: document.getElementById('hDate').textContent }));
+        ok(/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d+ \w+ \d{4} · .*-?\d+ °C$/.test(d.p) && d.p.toLowerCase().includes(d.h.split(' · ')[1].split(' ')[0]), `${p.tag} pause menu shows the full date and weather: "${d.p}" (HUD "${d.h}")`); }
       await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(700); await scan(p, 'shift report');
       ok(!p.errs.length, `${p.tag} no page errors ${p.errs.join(' | ')}`); await p.context().close(); }
     // bankruptcy and the rescue offer
@@ -118,6 +143,69 @@ function detect() {
       || await p.screenshot({ path: `shots/qa_layout_hud_${vw}.png` });
     await p.context().close();
   }
+  // tool bar with the longest sub-labels, a long goal, a three-line toast, the hydraulic CSS buttons and the feeder
+  // slider (the biggest gauge stack): sub-labels fit, text sizes hold, the gauges stay clear of the HUD, the pills,
+  // the goal card, the tool bar and the toast, and the feeder panel does not reach over the jaw
+  for (const [vw, vh] of [[320, 568], [360, 800], [800, 1280], [1280, 800]]) for (const big of [false, true]) {
+    const s = busy(); s.tut = { coachOffice: 1, coachShift: 1 }; if (big) { s.up.hydro = true; s.up.vfd = true; s.up.breaker = 1; }
+    const p = await page(vw, vh, s); await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk');
+    await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(1200);
+    const r = await p.evaluate(() => {
+      const res = { bad: [] }, $ = (id) => document.getElementById(id), R = (el) => el.getBoundingClientRect();
+      document.getElementById('goal').classList.remove('hidden');
+      const t = $('toast'); t.textContent = 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).'; t.classList.add('show');
+      const W = R($('wrap')), u = W.width / 720, hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      const toolsH0 = R($('tools')).height;
+      for (const [id, txt] of [['tHamSub', 'hold & release'], ['tFeedSub', 'remove shims'], ['tMotorSub', 'toggle · 40 min'], ['tMotorSub', 'overload relay'], ['tFeedSub', 'open setting'], ['tMotorSub', 'hydraulics'], ['tFeedName', 'Clear'], ['tMotorName', 'Replacing']]) {
+        $(id).textContent = txt; const el = $(id), tb = el.closest('.tb'), a = R(el), bx = R(tb), fs = parseFloat(getComputedStyle(el).fontSize);
+        if (tb.scrollWidth > tb.clientWidth + 1 || a.left < bx.left - 0.5 || a.right > bx.right + 0.5 || a.bottom > bx.bottom + 0.5) res.bad.push(`"${txt}" does not fit its tool button`);
+        if (fs < 10) res.bad.push(`"${txt}" ${fs} px`);
+      }
+      res.toolsGrow = R($('tools')).height - toolsH0;
+      const auto = parseFloat(getComputedStyle($('tAuto')).fontSize); if (auto < 9) res.bad.push('AUTO ' + auto + ' px');
+      const G = R($('gauges')), parts = [['HUD', $('hud')], ['Show all', $('bView')], ['goal card', $('goal')], ['tool bar', $('tools')], ['toast', t]];
+      for (const [n, el] of parts) if (hit(G, R(el)) && !(n === 'toast' && W.width < 330)) res.bad.push('gauges overlap the ' + n);   // 320 px: a three-line toast may touch the panel, the buttons stay free (below)
+      for (const id of ['fMinus', 'fPlus', 'cMinus', 'cPlus']) { const el = $(id); if (!el.getClientRects().length) continue; const a = R(el), top = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); if (!el.contains(top)) res.bad.push(id + ' covered by ' + (top && (top.id || top.className))); }
+      res.left = Math.round((R(document.querySelector('.gcol')).left - W.left) / u);   // left edge of the gauge column, board units
+      res.fLv = getComputedStyle($('fLv')).display; res.fLab = $('fLab').textContent;
+      t.classList.remove('show'); return res;
+    });
+    // the fixed jaw plate starts at x ≈ 425–470 board units (by size of crusher); with the slider the feeder panel used to reach ~360
+    const minLeft = vw === 320 ? 415 : 430;
+    ok(!r.bad.length && r.toolsGrow <= 1 && r.left >= minLeft && (!big || (r.fLv === 'none' && /Feeder · \d+%/.test(r.fLab))), `${vw}x${vh}${big ? ' hydraulic + feeder slider' : ''}: tool labels fit, gauges clear of HUD/pills/goal/tools/toast, gauge column from x ${r.left} ${JSON.stringify(r)}`)
+      || await p.screenshot({ path: `shots/qa_layout_gauges_${vw}${big ? 'b' : ''}.png` });
+    ok(!p.errs.length, `${p.tag} no page errors ${p.errs.join(' | ')}`); await p.context().close();
+  }
+  // safe area: a 30 px status bar / cutout and a 24 px gesture bar over the web view. On a 16:9 phone the board fills
+  // the screen, so the HUD, pills, goal card, tool bar and office move in by the inset; on a tall phone the board
+  // already sits clear of them and nothing moves
+  for (const [vw, vh] of [[360, 640], [360, 800]]) {
+    const geo = [];
+    for (const inset of [0, 1]) {
+      const s = busy(); s.tut = { coachOffice: 1, coachShift: 1 };
+      const p = await page(vw, vh, s);
+      if (inset) { const c = await p.context().newCDPSession(p); await c.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 30, bottom: 24 } }); await p.waitForTimeout(200); }
+      await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk');
+      const tabs = await p.evaluate(() => document.querySelector('.tabs').getBoundingClientRect().top);
+      await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(1000); await p.evaluate(() => document.getElementById('goal').classList.remove('hidden'));
+      const g = await p.evaluate(() => { const R = (id) => document.getElementById(id).getBoundingClientRect(); const b = [...document.querySelectorAll('.tb')].map(e => e.getBoundingClientRect().bottom);
+        return { board: R('wrap').top, clock: R('hClock').top, hudB: R('hud').bottom, view: R('bView').top, goal: R('goal').top, toolB: Math.max(...b), vh: innerHeight }; });
+      g.tabs = tabs; geo.push(g); await p.context().close();
+    }
+    const [a, c] = geo;
+    if (vh === 640) ok(c.clock >= 30 && c.tabs >= 30 && c.view >= c.hudB && c.goal > c.view && c.toolB <= c.vh - 24 && a.clock < 30 && a.toolB > c.toolB, `${vw}x${vh} safe area respected where it reaches into the board ${JSON.stringify(geo)}`);
+    else ok(JSON.stringify(a) === JSON.stringify(c), `${vw}x${vh} safe area outside the board: nothing moves ${JSON.stringify(geo)}`);
+  }
+  // the company-name decal on the crusher: the whole name (up to the name field's 28 characters), smaller or on
+  // two lines, within its 150-unit band
+  { const p = await page(360, 800, busy());
+    const r = await p.evaluate(() => { const g = document.createElement('canvas').getContext('2d'), out = [];
+      for (const n of ['WWWWWWWWWWWWWWWWWWWWWWWWWWWW', 'Northern Granite & Gravel Co', 'MMMMMMMMMMMMMM MMMMMMMMMMMMM', 'Rockside Ltd', 'A  B']) {
+        const f = Render.decalFit(g, n); g.font = `700 ${f.fs}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+        out.push({ n, lines: f.lines, fs: f.fs, w: Math.max(...f.lines.map(t => g.measureText(t).width)), whole: f.lines.join(' ').replace(/\s+/g, ' ') === n.toUpperCase().replace(/\s+/g, ' ') }); }
+      return out; });
+    ok(r.every(x => x.w <= 150.5 && x.whole && x.fs >= 7 && x.fs <= 34) && r[1].lines.length === 2 && r[1].fs >= 20 && r[3].lines.length === 1 && r[3].fs >= 30, 'decal: the whole name fits the band ' + JSON.stringify(r));
+    await p.context().close(); }
   // title screen with the widest possible name (28 × W) and a name with markup: the Continue / rescue button stays on the screen
   // and shows the name as typed
   for (const [vw, vh] of [[320, 568], [360, 800]]) for (const nm of ['WWWWWWWWWWWWWWWWWWWWWWWWWWWW', '<b>Rock</b> & Co']) for (const over of [false, true]) {
