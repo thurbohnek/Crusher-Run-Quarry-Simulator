@@ -932,7 +932,12 @@
   function spdUi() { const two = save && save.speed === 2; $('bSpd').textContent = two ? '2×' : '1×'; $('bSpd').classList.toggle('on', two); }
   $('bSpd').onclick = () => { if (!save) return; save.speed = save.speed === 2 ? 1 : 2; Career.store(save); spdUi(); };
   $('bPause').onclick = pauseMenu;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } if (document.hidden && mode === 'office' && save) Career.store(save); if (!document.hidden && mode === 'office') awayCheck(); });
+  // put away: keep everything (the shift as a checkpoint); back: the time away (awayCheck pays once: it moves lastSeen on).
+  // Some Android web views fire only Capacitor's App 'pause'/'resume', not visibilitychange: both lead here (as in audio.js)
+  function bgSave() { if (!save) return; if (mode === 'shift') checkpoint(); else if (mode === 'office' || mode === 'report') Career.store(save); }
+  function fgBack() { if (mode === 'office') awayCheck(); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { bgSave(); if (mode === 'shift' && !paused) pauseMenu(); } else fgBack(); });
+  try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', bgSave); AP.addListener('resume', fgBack); } } catch (e) {}
 
   // ---------- leaving mid-shift ----------
   // The company save holds the morning; the shift itself lives in memory until endShift. When the app is swapped out,
