@@ -757,7 +757,7 @@
       [1.0, 'Day 1', `A used PE-400×600, a tractor with a tipping trailer and ${kr(140000)}.`],
       [6.0, `Day ${days}`, `${T.name.replace('PE-', 'A PE-')}${lines ? `, ${lines + 1} crushing lines` : ''}${save.up.kjegle ? ', a cone crusher' : save.up.hsi ? ', an impact crusher' : ''}${save.up.sikt ? ' and a screening plant' : ''}.`],
       [11.0, `${tt(st.totalT)} tonnes`, 'of crushed rock out of one mountain.'],
-      [16.0, 'The Coastal Motorway', 'opens on your rock.']
+      [16.0, Career.grandInfo(save).name, Career.grandInfo(save).opens]   // the grand project of the quarry where it was delivered
     ] };
     const ov = $('ovMain'); ov.className = 'ov clear finale'; ov.classList.remove('hidden');
     const row = (a, b) => `<span>${a}</span><span>${b}</span>`;

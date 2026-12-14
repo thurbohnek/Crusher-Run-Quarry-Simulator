@@ -77,7 +77,8 @@ const GOALS = [
   { id: 'tier3', name: 'Buy the PE-1200×1500', how: 'The biggest jaw in the catalogue.', check: (s) => s.tier >= 3, rep: 6 },
   { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
   { id: 'quarry', name: 'A real quarry: 250,000 tonnes', how: 'From a used PE-400 and a tractor to a quarry that supplies the whole region.', check: (s) => s.stats.totalT >= 250000, rep: 6 },
-  { id: 'grand', name: 'The Coastal Motorway', how: 'With the biggest jaw and 200,000 t behind you, the motorway consortium asks for three lots of aggregate for the last stretch. Deliver all three.', check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true }
+  // the milestone is the first quarry's grand project: its name and story come from the quarry data (Career.QUARRIES)
+  { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With the biggest jaw and 200,000 t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true }
 ];
 
 const Career = (() => {
@@ -156,16 +157,16 @@ const Career = (() => {
   // ---------- quarries: after the first grand project the company can open new ones ----------
   const QUARRIES = [
     { name: 'Rockside Quarry', move: 0, price: 1, demand: 1, haul: 1, desc: 'Where it all started.',
-      grand: { cust: 'Coastline Motorway Consortium', job: 'The Coastal Motorway: the last 12 km', short: 'motorway contract', done: 'All three lots are in. The Coastal Motorway will open on your rock.' } },
+      grand: { cust: 'Coastline Motorway Consortium', job: 'The Coastal Motorway: the last 12 km', name: 'The Coastal Motorway', what: 'the last stretch of the motorway', opens: 'opens on your rock.', short: 'motorway contract', done: 'All three lots are in. The Coastal Motorway will open on your rock.' } },
     { name: 'Northern Ridge', move: 450000, price: 1.12, demand: 0.9, haul: 1.15, desc: 'Hard granite and gabbro high on the ridge. Tough on plates, but the rock fetches top prices.',
       dep: (d) => d < 20000 ? { granitt: 55, gneis: 30, gabbro: 15 } : { granitt: 45, gabbro: 45, gneis: 10 },
-      grand: { cust: 'Northern Rail Partnership', job: 'The Ridge Rail Link: track ballast and formation', short: 'rail contract', done: 'All three lots are in. The first trains will run on your ballast.' } },
+      grand: { cust: 'Northern Rail Partnership', job: 'The Ridge Rail Link: track ballast and formation', name: 'The Ridge Rail Link', what: 'the track ballast and formation', opens: 'runs on your ballast.', short: 'rail contract', done: 'All three lots are in. The first trains will run on your ballast.' } },
     { name: 'Harbour Cliffs', move: 650000, price: 0.97, demand: 1.3, haul: 0.8, desc: 'Gneiss and schist right by the sea. Short haul and a big market by the harbour, but softer, flakier rock.',
       dep: (d) => d < 20000 ? { gneis: 50, skifer: 35, marmor: 15 } : { gneis: 60, skifer: 20, granitt: 20 },
-      grand: { cust: 'Port Authority', job: 'The new outer breakwater', short: 'breakwater contract', done: 'All three lots are in. The new breakwater holds back the sea with your rock.' } },
+      grand: { cust: 'Port Authority', job: 'The new outer breakwater', name: 'The Outer Breakwater', what: 'the new outer breakwater', opens: 'holds back the sea with your rock.', short: 'breakwater contract', done: 'All three lots are in. The new breakwater holds back the sea with your rock.' } },
     { name: 'Black Fell', move: 900000, price: 1.2, demand: 1.05, haul: 1.1, desc: 'Deep dark gabbro. The hardest rock in the region and the best chippings money can buy.',
       dep: (d) => d < 20000 ? { gabbro: 60, granitt: 30, gneis: 10 } : { gabbro: 75, granitt: 25 },
-      grand: { cust: 'Regional Airport Ltd', job: 'The new runway: 3 km of pavement', short: 'runway contract', done: 'All three lots are in. The first jets will land on your aggregate.' } }
+      grand: { cust: 'Regional Airport Ltd', job: 'The new runway: 3 km of pavement', name: 'The New Runway', what: '3 km of runway pavement', opens: 'lands its first jets on your aggregate.', short: 'runway contract', done: 'All three lots are in. The first jets will land on your aggregate.' } }
   ];
   const Q = (s) => QUARRIES[s.quarry || 0] || QUARRIES[0];
   // a new quarry opens once the grand project of this one is delivered
@@ -775,7 +776,7 @@ const Career = (() => {
     VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
-    endDay, takeLoan, repay, repayable, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, takeLoan, repay, repayable, GOALS, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
