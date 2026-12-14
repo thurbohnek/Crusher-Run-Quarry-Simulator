@@ -42,8 +42,11 @@
         try{await P.purchaseStoreProduct({product:p});}catch(e){return false;}   /* cancelled or failed */
         try{return IAP.apply(await grant({product:id}))>0;}
         catch(e){S.toast('Your purchase is safe. It is added when you are back online.',3200);S.store.set('kit.iap-pending','1');return false;}},
-      async restore(quiet){try{await P.restorePurchases();IAP.apply(await grant({}),quiet);S.store.set('kit.iap-pending',null);}
-        catch(e){if(!quiet)S.toast('Could not reach the store. Try again in a moment.',2400);}}
+      /* (1.4.11) resolves {ok, found}: found = purchases that came back; ok false = the store could not be reached */
+      async restore(quiet){try{await P.restorePurchases();const res=await grant({});const n=IAP.apply(res,quiet);S.store.set('kit.iap-pending',null);
+          const found=n+((res&&Array.isArray(res.owned))?res.owned.length:0);
+          if(!found&&!quiet)S.toast('No purchases to restore on this account.',2400);return{ok:true,found};}
+        catch(e){if(!quiet)S.toast('Could not reach the store. Try again in a moment.',2400);return{ok:false,found:0};}}
     };}
   let starting=null;
   IAP.start=()=>{if(IAP.impl)return Promise.resolve(IAP.impl);if(starting)return starting;
@@ -54,8 +57,12 @@
   IAP.price=id=>IAP.prices[id]||null;
   IAP.buy=function(id){
     if(!IAP.impl||IAP.busy||Date.now()<lockUntil)return Promise.resolve(false);
-    IAP.busy=true;lockUntil=Date.now()+10000;
-    return IAP.impl.buy(id).finally(()=>{IAP.busy=false;});};
-  IAP.restore=()=>IAP.impl?IAP.impl.restore(false):Promise.resolve();
+    IAP.busy=true;
+    /* (1.4.11) the 10 s lock (purchase + receipt never pay twice) only after a real purchase, not after a cancel */
+    return IAP.impl.buy(id).then(ok=>{if(ok)lockUntil=Date.now()+10000;return ok;}).finally(()=>{IAP.busy=false;});};
+  IAP.restore=()=>IAP.impl?IAP.impl.restore(false):Promise.resolve({ok:false,found:0,why:IAP.why});
   S.on('flags',()=>{if(!IAP.impl)IAP.start();});
+  /* (1.4.11) start from the switch kept on the phone too (app started without net) */
+  setTimeout(()=>{if(!IAP.impl&&S.flag(S.ios?'store_ios':'store_android'))IAP.start();},3000);
+  S.on('online',()=>{if(!IAP.impl&&S.flag(S.ios?'store_ios':'store_android'))IAP.start();});
 })();

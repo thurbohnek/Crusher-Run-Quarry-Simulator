@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.4.10';
+  S.kitVersion='1.4.11';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -77,7 +77,7 @@
     keys(){const a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(P)===0)a.push(k);}}catch(e){}return a;}
   };
   /* keys the kit keeps for itself under the prefix and never sends to the cloud save */
-  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId','kit.statsOk','kit.seen'];
+  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId','kit.statsOk','kit.seen','kit.noads'];
 
   /* ---- events: Studio.on('adClosed', fn) ... ---- */
   const L={};
@@ -131,12 +131,20 @@
     try{if(!shown)await S.rateMoment(kind);}catch(e){}
     return shown;};
 
+  /* (1.4.11) Android back closes the kit's own dialogs first – in core, so it is there in every game; a game's own
+     back handler calls Studio.kitBack() first and stops when it returns true (feedback, your stats, backup code, update bars).
+     The stats question stays until the player answers it (back does nothing there). */
+  S.kitBack=()=>{
+    if(document.getElementById('studioStatsAsk'))return true;
+    for(const id of ['studioFeedback','studioCompare','studioCloud','studioUpd','studioStoreUpd']){const el=document.getElementById(id);
+      if(el){try{el._kitClose?el._kitClose():el.remove();}catch(e){el.remove();}return true;}}
+    return false;};
   /* ---- a plain toast, used when the game has none ---- */
   S.toast=(text,ms)=>{
     if(typeof S.hooks.toast==='function'){try{return S.hooks.toast(text,ms);}catch(e){}}
     try{let t=document.getElementById('studioToast');
       if(!t){t=document.createElement('div');t.id='studioToast';
-        t.style.cssText='position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483000;max-width:86vw;padding:10px 16px;border-radius:12px;background:rgba(16,19,26,.94);color:#fff;font:600 15px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none;transition:opacity .25s;opacity:0';
+        t.style.cssText='position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483000;max-width:86vw;padding:10px 16px;border-radius:12px;background:rgba(16,19,26,.94);color:#fff;font:600 15px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none;transition:opacity .25s;opacity:0';
         document.body.appendChild(t);}
       t.textContent=text;t.style.opacity='1';clearTimeout(S._toastT);S._toastT=setTimeout(()=>{t.style.opacity='0';},ms||2200);}catch(e){}
   };

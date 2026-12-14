@@ -1,5 +1,17 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-14 – studio-kit 1.4.11 (felles chat)
+Rettinger fra Crusher-chattens QA-liste:
+- **Tilbakeknappen:** `Studio.kitBack()` lukker kitets egne vinduer (feedback, «your stats», gjenopprettingskode og oppdateringsstriper). Statistikkspørsmålet blir stående til spilleren har svart.
+- **Skylagring:** `kit.noads` står i `KIT_KEYS`, så en gjenopprettingskode kopierer aldri «ingen reklame» videre.
+- **Uten nett ved oppstart:** reklame og butikk starter også fra bryteren som er lagret på telefonen.
+- **Belønningsvideo:** lastingen gir opp etter 15 s, med melding, og visningen etter 120 s.
+- **Gjenopprett kjøp:** `iap.restore()` gir `{ok, found}` og sier «No purchases to restore» når det ikke er noe å hente.
+- **Kjøpssperren** på 10 s gjelder bare etter et ekte kjøp, ikke etter et avbrutt kjøp.
+- **Kitets egen toast** ligger øverst, ikke over spillknappene.
+- `src/game.js` `androidBack()`: kallet `Studio.kitBack()` kommer først, så kitets egne vinduer lukkes før spillets egen tilbake-logikk.
+- Bygget på nytt og røyktestet: kit 1.4.11, ingen feil i konsollen, og feedback-vinduet lukkes med `kitBack`.
+
 ## 2026-12-14 – `qa-android` flettet og lagt ut (felles chat) – `gv` 2026-12-14c
 - `qa-android` (83 commits: QA runde 1–2, Drop it, målstripe, pickup, ytelse) er flettet inn i `main`. Ombygd `index.html` ble byte-lik den på grenen.
 - `test/qa_text.js`: blokken fra Drop it kunne fortsatt falle når neste blokk ble hentet på en treg maskin (liftStart → «covered»), så testen rydder nå også over munningen. Spillkoden er ikke endret.

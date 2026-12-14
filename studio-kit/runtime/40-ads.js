@@ -50,7 +50,9 @@
       askTracking,
       async privacy(){try{await A.showPrivacyOptionsForm();}catch(e){S.toast('Your ad choices cannot be changed right now. Try again later.',2400);}},
       async rewarded(){if(!RW)return false;await askTracking();const was=pause();
-        try{await A.prepareRewardVideoAd({adId:RW,isTesting:TEST,npa:MINOR});const r=await A.showRewardVideoAd();return !!r;}
+        try{const ok=await S.timeout(A.prepareRewardVideoAd({adId:RW,isTesting:TEST,npa:MINOR}).then(()=>true),15000,false);
+          if(!ok){S.toast('No video is ready right now. Try again in a moment.',2200);return false;}
+          const r=await S.timeout(A.showRewardVideoAd(),120000,null);return !!r;}
         catch(e){S.toast('No video is ready right now. Try again in a moment.',2200);return false;}
         finally{after(was);}},
       async interstitial(){if(!IN||S.hook('isPlaying'))return;
@@ -85,4 +87,7 @@
     return Promise.resolve().then(()=>A.requestConsentInfo()).then(c=>c&&c.isConsentFormAvailable?A.showConsentForm():null).catch(()=>{}).then(()=>ADS.start());};
   ADS.askTracking=()=>ADS.impl?ADS.impl.askTracking():Promise.resolve();
   S.on('flags',()=>{if(!ADS.impl)ADS.start();});
+  /* (1.4.11) the switch is kept on the phone: start from it too, so ads also work when the app starts without net */
+  setTimeout(()=>{if(!ADS.impl&&S.flag(S.ios?'ads_ios':'ads_android'))ADS.start();},2500);
+  S.on('online',()=>{if(!ADS.impl&&S.flag(S.ios?'ads_ios':'ads_android'))ADS.start();});
 })();

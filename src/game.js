@@ -1019,6 +1019,7 @@
   const LEAVE_MS = 2000;
   function androidBack() {
     const now = performance.now(); if (now - backT < 250) return true; backT = now;   // a double press is one press
+    if (window.Studio && Studio.kitBack && Studio.kitBack()) return true;   // the kit's own dialogs (feedback, stats, backup code, update bars) close first
     if (backStep()) { leaveT = 0; return true; }
     const h = document.querySelector('#ovMain h2'), k = mode + ':' + (h ? h.textContent : '') + ':' + ($('finEnd') && !$('finEnd').classList.contains('hidden') ? 'fin' : '');   // the same root screen
     if (leaveT && now - leaveT < LEAVE_MS && k === leaveK) { leaveT = 0; return false; }

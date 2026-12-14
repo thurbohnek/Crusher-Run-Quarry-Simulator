@@ -21,7 +21,7 @@
   if(AP){
     try{if(AP.getLaunchUrl)AP.getLaunchUrl().then(x=>{if(x&&x.url)A.open(x.url);}).catch(()=>{});
       if(AP.addListener)AP.addListener('appUrlOpen',x=>{if(x&&x.url)A.open(x.url);});}catch(e){}
-    if(S.android&&AP.addListener){try{AP.addListener('backButton',()=>{let done=false;try{done=!!(S.introBack&&S.introBack())||!!S.hook('back');}catch(e){}if(!done){try{AP.minimizeApp();}catch(e){}}});}catch(e){}}
+    if(S.android&&AP.addListener){try{AP.addListener('backButton',()=>{let done=false;try{done=!!(S.introBack&&S.introBack())||S.kitBack()||!!S.hook('back');}catch(e){}if(!done){try{AP.minimizeApp();}catch(e){}}});}catch(e){}}
     try{AP.addListener&&AP.addListener('pause',()=>{if(S.hook('isPlaying'))S.hook('pause');});}catch(e){}
   }
   A.legal=name=>{const base=(S.cfg.site&&(S.cfg.site.legal||S.cfg.site.live))||'';if(!base)return;

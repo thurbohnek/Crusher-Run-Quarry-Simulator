@@ -42,6 +42,6 @@
       if(code.replace(/[^0-9A-F]/gi,'').length!==12){msg(t('bad-code'));return;}
       if(!armed){armed=true;msg(t('again'));setTimeout(()=>{armed=false;},6000);return;}
       armed=false;msg(t('working'));msg(t(await C.restore(code)));};
-    q('.sk-back').onclick=()=>{ov.remove();S.emit('cloudClosed');};
+    q('.sk-back').onclick=()=>{ov.remove();S.emit('cloudClosed');};ov._kitClose=()=>q('.sk-back').onclick();
     return ov;};
 })();

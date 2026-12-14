@@ -79,7 +79,7 @@
       const n=document.createElement('button');n.textContent='Later';n.style.cssText='border:0;border-radius:10px;padding:8px 10px;background:transparent;color:#cfd3ff;font:600 14px system-ui,sans-serif';
       const stop=e=>{e.stopPropagation();};['pointerdown','touchstart','mousedown','keydown'].forEach(k=>d.addEventListener(k,stop));
       b.onclick=e=>{e.stopPropagation();d.remove();onYes&&onYes();};n.onclick=e=>{e.stopPropagation();d.remove();onNo&&onNo();};
-      d.append(t,b,n);document.body.appendChild(d);}catch(e){}};
+      d._kitClose=()=>n.click();d.append(t,b,n);document.body.appendChild(d);}catch(e){}};
   L.restartNow=()=>{try{S.hook('save');}catch(e){}try{window.dispatchEvent(new Event('pagehide'));}catch(e){}setTimeout(()=>L.apply(),400);};
   let readyShown=null;
   setInterval(()=>{const r=L.ready;if(!r||readyShown===r||document.hidden||S.hook('canReload')===false)return;

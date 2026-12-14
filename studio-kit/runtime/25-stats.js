@@ -135,7 +135,7 @@
     w.innerHTML='<div style="background:#151a24;color:#eef1f6;border-radius:16px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.5)"><div style="font-weight:800;font-size:18px;margin-bottom:10px">Your stats</div><div class="b" style="font-size:15px">…</div><div style="display:flex;gap:10px;margin-top:14px"><button class="c" style="flex:1;border:0;border-radius:10px;padding:11px;background:#2a3140;color:#fff;font:700 15px system-ui,sans-serif">Close</button></div></div>';
     ['pointerdown','touchstart','mousedown','keydown','keyup','click'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));
     const wasPlaying=!!S.hook('isPlaying');if(wasPlaying)S.hook('pause');
-    const close=()=>{w.remove();if(wasPlaying)S.hook('resume');};w.querySelector('.c').onclick=close;w.addEventListener('click',e=>{if(e.target===w)close();});
+    const close=()=>{w.remove();if(wasPlaying)S.hook('resume');};w._kitClose=close;w.querySelector('.c').onclick=close;w.addEventListener('click',e=>{if(e.target===w)close();});
     document.body.appendChild(w);const b=w.querySelector('.b');
     /* own numbers for everyone (local); the comparison only for players who share */
     const r=on()?(await T.compare(ms)||{}):{};
@@ -165,7 +165,7 @@
       +'<button class="s" style="border:0;border-radius:10px;padding:10px 18px;background:#c6ff3d;color:#0E1330;font:800 15px system-ui,sans-serif"></button></div></div>';
     w.querySelector('.t').textContent=TX.title;w.querySelector('.h').textContent=TX.hint;
     w.querySelector('.c').textContent=TX.cancel;w.querySelector('.s').textContent=TX.send;
-    const wasPlaying=!!S.hook('isPlaying'),ta=w.querySelector('textarea'),close=()=>{w.remove();if(wasPlaying)S.hook('resume');};
+    const wasPlaying=!!S.hook('isPlaying'),ta=w.querySelector('textarea'),close=()=>{w.remove();if(wasPlaying)S.hook('resume');};w._kitClose=close;
     ['pointerdown','touchstart','mousedown','keydown','keyup'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));
     w.addEventListener('click',e=>{e.stopPropagation();if(e.target===w)close();});
     w.querySelector('.c').onclick=close;
