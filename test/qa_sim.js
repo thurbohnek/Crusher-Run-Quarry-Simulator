@@ -29,5 +29,29 @@ for (const tier of [0, 2]) {
   Machine.setCSS(sim, s.css); ok(Math.abs(M.S.x - M.Sset) < 0.01, `tier ${tier}: CSS change while running applies at once`);
 }
 
+// 2. A stone or soil lump that gets under the feeder pan (squeezed out at the back plate by a heaped load,
+//    seed 460 tier 1) fell under the plant and was counted as product without passing the jaw.
+//    It is shovelled back onto the feeder; a stone under the jaw still passes and is counted.
+{
+  const { Rocks, Poly } = L;
+  const s = Career.newGame('qa'); s.tier = 1; s.css = TIERS[1].css[0];
+  const sim = new Sim(s, { seed: 460 }); const F = Machine.G.FEED, G = Machine.G;
+  const deckY = (x) => F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0);
+  const mk = (mat, d, x, y) => { const poly = mat.soil ? Rocks.genLumpPoly(d / 2 / sim.mmpx, sim.rng) : Rocks.genBlockPoly(d / 2 / sim.mmpx, mat, sim.rng, 0); return sim.addRock(poly, x, y, 0, mat, {}); };
+  const lump = mk(MATS.jord, 60, F.x1 + 11, F.y1 + 160);       // just past the end of the pan, under the back plate (x 3007 in the fuzz run)
+  const stone = mk(MATS.granitt, 120, 700, 640);               // in the frame right of the fixed jaw
+  const t0 = sim.D.tonnes;
+  for (let i = 0; i < 240; i++) sim.step(1 / 120);
+  ok(sim.D.tonnes === t0 && !(sim.D.byMat.jord > 0), `nothing under the feeder counted as product (${(sim.D.tonnes - t0).toFixed(4)} t)`);
+  ok(!lump.dead && !lump.rock.passed && lump.y < deckY(lump.x) + 10, `the soil lump is back on the feeder, not passed (@${lump.x.toFixed(0)},${lump.y.toFixed(0)})`);
+  ok(!stone.dead && !stone.rock.passed && stone.y < deckY(stone.x) + 10, `the stone in the frame is back on the feeder (@${stone.x.toFixed(0)},${stone.y.toFixed(0)})`);
+  // control: a stone dropping out under the jaw passes and reaches the product
+  const s2 = Career.newGame('qa'); s2.tier = 1; s2.css = TIERS[1].css[0];
+  const sim2 = new Sim(s2, { seed: 1 }); sim2.start();
+  const u2 = sim2.addRock(Rocks.genBlockPoly(60 / 2 / sim2.mmpx, MATS.granitt, sim2.rng, 0), (G.BELT_X0 + G.BELT_X1) / 2, G.BOT + 20, 0, MATS.granitt, {});
+  for (let i = 0; i < 120 * 20 && !(sim2.D.tonnes > 0); i++) sim2.step(1 / 120);
+  ok(u2.rock.passed && sim2.D.tonnes > 0, `a stone under the jaw still passes and is counted (${sim2.D.tonnes.toFixed(4)} t)`);
+}
+
 console.log(fail ? `${fail} FAILED` : 'all ok');
 process.exit(fail ? 1 : 0);

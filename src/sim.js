@@ -936,8 +936,12 @@ class Sim {
       const b = this.rocks[i], r = b.rock;
       if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.5);
       if (r.archT > 0) r.archT = Math.max(0, r.archT - dt * 0.25);
+      // a stone that got under the feeder pan (squeezed out past the back plate by a heaped load) or into the
+      // frame never went through the jaw: it is shovelled back onto the feeder; only stones under the jaw pass
+      const F = G.FEED;
+      if (!r.passed && b.x > G.BELT_X1 + 40 && b.y > F.y0 + (F.y1 - F.y0) * clamp((b.x - F.x0) / (F.x1 - F.x0), 0, 1) + 150) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
       // passed: below the jaw, or resting on the belt under the jaw lip (it must be free to ride out)
-      if (!r.passed && (b.y > G.BOT + 14 || (b.y > G.BOT - 40 && b.y + r.rad * 0.75 > G.BELT_Y - 6))) {
+      if (!r.passed && b.x < G.BELT_X1 + 40 && (b.y > G.BOT + 14 || (b.y > G.BOT - 40 && b.y + r.rad * 0.75 > G.BELT_Y - 6))) {
         r.passed = true; b.cat = 2;
         if (!r.steel && r.A < 1400) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
