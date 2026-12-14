@@ -1,5 +1,27 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-14 – QA før Google Play-lanseringen (gren `qa-android`, ikke flettet, ikke på live) – `gv` 2026-12-14a
+Bare feilrettinger, ingen nye funksjoner. Åtte parallelle gjennomganger (karriere, lagring, Android-livssyklus, reklame/kjøp, layout, tekst, ytelse, fysikk), flettet inn i `qa-android`. Rørte ikke studio-kit/, .github/ eller «version».
+**Blindveier og krasjrisiko**
+- Konkursredning midt i det store prosjektet gjorde slutten umulig (prosjektet ble stående aktivt uten lotter) – `67086d5`. Redningen fjerner også forespørsler anlegget ikke lenger kan lage, og investorandelen slutter i tide.
+- Like ordre-id-er ved to rammeavtaler/anbud (trykk åpnet feil ordre, Cancel kunne fjerne feil) – `d89fb60`.
+- Rammeavtale med en kansellert uke ble aldri ferdig og holdt en plass for alltid – `e4a0d5e`. Anbudet avgjøres etter mandagens skift som spillet sier – `c422234`.
+- Mistet pointerup (WebView-avbrudd) gjorde alle verktøy døde resten av økta – `892f505`.
+- Hydraulisk CSS endret mens kjeven holdes åpen: feil innstilling (256 mm på PE-900) og kjeven smalt igjen og skjøt steinene ut – `aeb5468`.
+**Lagring**
+- Finalen gikk tapt hvis appen ble lukket på rapporten etter siste skift – `37e35aa`.
+- Produksjon mens borte gikk tapt ved Continue og ved rapport → kontor; flytting av klokka bakover/fram ga betaling flere ganger (`lastSeen` flyttes aldri bakover) – `bcca977`, `74db878`, `be843d9`, `845a790`.
+**Android**
+- Tilbakeknappen la appen bort nesten overalt (også fra håndboka midt i et skift). Nå ett nivå tilbake på hver skjerm; legger bare bort appen fra tittel, kontor-oversikt og noen sluttskjermer. `hooks.pause` lagrer også skift-sjekkpunkt – `55b41c4`.
+**Reklame og kjøp**
+- Mellomreklame kunne komme etter et tapsskift og på konkursdagen; mellomreklame og belønningsvideo kunne komme samtidig; rapporten ble tegnet over kontoret etter en treg video; Double Pay-tekst uten noe å kjøpe; `kit.noads` gikk tapt/ble kopiert ved sky-gjenoppretting – `72610dc`.
+**Ytelse (gamle telefoner)**
+- Fjellveggen ble tegnet på nytt hver dag (frys 1,4–2,5 s ved skiftstart på treg CPU, nå 0,1–0,2 s) – `d9236fa`. Adaptiv oppløsning slo aldri inn når alle bilder var trege – `5a0107a`. Hakk de første sekundene av skiftet (haug-fliser) – `18fd945`.
+**Layout og tekst**
+- HUD-en falt sammen ved lang statusbrikke på 320–360 px, små trykkflater (Show all, Overtime, faner), tur-rammen kuttet – `0785b4a`. Langt firmanavn utenfor tittelskjermen, navnet escapes – `bfa7e96`. Forfalte ordrer vises som «late by N days», nedbetaling deaktivert i overtrekk – `e3cdf53`. «End shift now» i overtid står ikke som «ended early» – `d62f2fe`.
+- Tekst: åpningsmål på typeskiltet (900×1350 → 900×1200), «1 working days», motorvei-tekst ved andre steinbrudd, tusenskille i meldinger, «1 rocks», feil råd om magneten, «loader» → «truck» – `ca493c4`, `c2a87d6`, `9e1bfcb`.
+**Nye tester** (alle grønne): `qa_career`, `qa_career_ui`, `qa_save`, `qa_save_ui`, `qa_lifecycle`, `qa_ads`, `qa_layout`, `qa_text`, `qa_perf`, `qa_sim`, `qa_sim_ui`, `qa_input`. Se svaret i chatten for hele testlista og hva som ikke er testet.
+
 ## 2026-12-13 (2) – nye funksjoner + ytelse – `gv` 2026-12-13b
 **Nye funksjoner (idé 1, 3, 4, 5, 6, 8, 9)**
 - Konkursredning: en investor tilbyr redning (i Bankrupt-skjermen og på tittelen). Utstyr selges til halv pris, resten blir lån, og investoren tar 20 % av inntekten i 40 dager. Neste redning blir dyrere.
