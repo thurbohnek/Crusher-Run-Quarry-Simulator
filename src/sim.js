@@ -356,9 +356,34 @@ class Sim {
       const j = this.parts.findIndex(q => q.st >= 2 && q.st <= 4);
       if (j >= 0) { const q = this.parts[j]; if (q.st < 4) { if (q.counted) this.pileT = (this.pileT || 0) + q.kg * this.TLm / 1000; else this.deliver(q.kg, q.size, q.mat, q.src); } this.parts.splice(j, 1); }
       else if (passed) { this.deliver(kg, sizeMm, mat, this._src || 'other'); return; }
+      else if (this.parts.length > 1800) this.mergeGrains(1600);
     }
     const r = clamp(sizeMm / this.mmpx * 0.5, 0.8, 5.5);
     this.parts.push({ src: this._src || 'other', x, y, vx, vy, r, kg, size: sizeMm, mat, c: mat.grav ? mat.grav[(this.rng() * mat.grav.length) | 0] : '#999', st: 0, passed: !!passed, rot: this.rng() * 3 });
+  }
+  // Soil crumbs and grit lying on a heaped feeder are not yet product and cannot be counted out. Over the
+  // cap (2500 crumbs were seen on a dirty heaped load) the oldest of them are merged into a like grain close by
+  // (same material, source, size class and kind): the mass stays in the plant and is counted when it passes.
+  mergeGrains(target) {
+    const P = this.parts, cs = 12, H = new Map(), key = (x, y) => Math.floor(x / cs) * 8192 + Math.floor(y / cs);
+    const like = (p) => p.st === 0 && !p.passed && !p.grizzly && !p.chunk;
+    for (const p of P) if (like(p)) { const k = key(p.x, p.y); let a = H.get(k); if (!a) H.set(k, a = []); a.push(p); }
+    let n = P.length;
+    for (const p of P) {   // oldest first
+      if (n <= target) break;
+      if (!like(p) || p.gone) continue;
+      const cx = Math.floor(p.x / cs), cy = Math.floor(p.y / cs), bin = Sim.sieveBin(p.size); let best = null, bd = cs * cs * 4;
+      for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iy = cy - 1; iy <= cy + 1; iy++) {
+        const a = H.get(ix * 8192 + iy); if (!a) continue;
+        for (const q of a) {
+          if (q === p || q.gone || q.mat !== p.mat || q.src !== p.src || !q.soil !== !p.soil || !q.fine !== !p.fine || Sim.sieveBin(q.size) !== bin) continue;
+          const d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y); if (d < bd) { bd = d; best = q; }
+        }
+      }
+      if (!best) continue;
+      best.kg += p.kg; p.gone = true; n--;
+    }
+    if (n < P.length) { let w = 0; for (let i = 0; i < P.length; i++) if (!P[i].gone) P[w++] = P[i]; P.length = w; }
   }
   toParticles(x, y, vx, vy, kg, sizeMm, mat, passed, spread) {
     const n = clamp(Math.round(sizeMm / 6) + 1, 1, 6);
