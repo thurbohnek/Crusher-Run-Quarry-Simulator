@@ -828,7 +828,7 @@
       <h2>${esc(title)}</h2>${big ? `<b style="font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*64);line-height:1;color:var(--green)">${esc(big)}</b>` : ''}
       <p class="lead">${esc(text)}</p><div class="row"><button class="btn pri" id="adCardOk">OK</button></div></div>`;
     $('ovMain').parentNode.appendChild(d);
-    $('adCardOk').onclick = () => d.remove();
+    $('adCardOk').onclick = () => { d.remove(); if (awayPend && mode === 'office' && !$('adCard')) awayCheck(awayPend); };   // time away that came while the card was open
   }
   function showReport(rep, early) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -864,9 +864,14 @@
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { const seen = save.lastSeen; tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(seen); } };   // awayCheck: the app may have waited in the background on the report
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
+  // Back in the office while a card is open (the away card, Pay doubled): that time away is not lost, it is kept in
+  // awayPend and counted when the card closes. Kept in memory only (stores move lastSeen on meanwhile), and claimed once.
+  let awayPend = 0;
   function awayCheck(since) {
     since = since || save && save.lastSeen;
-    if (!save || save.over || mode !== 'office' || !since || $('adCard') || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
+    if (!save || save.over || mode !== 'office' || !since || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
+    if ($('adCard')) { awayPend = awayPend ? Math.min(awayPend, since) : since; return; }
+    if (awayPend) { since = Math.min(since, awayPend); awayPend = 0; }
     const hours = (Date.now() - since) / 3.6e6, a = Career.awayProduction(save, hours);
     // claimed once, whatever happens next: store() moves lastSeen on to now (never back, if the clock was turned back)
     if (!a) { Career.store(save); return; }
