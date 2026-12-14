@@ -878,7 +878,7 @@
       <div class="row">${SPEEDS.map(([v, n]) => `<button class="btn sm ${(save.speed === 2 ? 2 : 1) === v ? 'pri' : ''}" data-spd="${v}">${n}</button>`).join('')}</div>
       <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;
     $('bRes').onclick = () => { paused = false; ov.classList.add('hidden'); };
-    { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(true); }; }
+    { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(shiftT < DAY_LEN); }; }   // after 15:00 (overtime) it did not end early
     $('bHB').onclick = () => handbook(() => pauseMenu());
     $('bSetP').onclick = () => settings(() => pauseMenu());
     ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
