@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-14 (3) – Ørjans valg: Drop it, målstripe, bil (gren `qa-android`, ikke på live) – `gv` 2026-12-14c
+- Kjettingen: **Drop it** erstatter Lower back – kroken åpner seg og blokken faller fra der den henger, også mens kjeven går – `b0d1a55`.
+- Målkortet er byttet med en **målstripe** rett under HUD-en (gul GOAL-merkelapp + målet på én linje, tipset i 6 s ved nytt mål og ved trykk); «Show all» ligger i høyre ende av stripa, så ingenting dekker kjevemunningen – `38872a3`, siste commit på grenen.
+- **Pickupen** ved haugene er en ekte mørk grå dobbeltkabin (hjulbuer, styrtbøyle, takskinner, varsellys) med firmanavnet på dørene – `bac0b79`.
+- Alle 34 tester grønne etter endringene.
+
 ## 2026-12-14 (2) – QA runde 2: alt som sto åpent + kjettingen + kontrollene på maskinen (gren `qa-android`, ikke på live) – `gv` 2026-12-14b
 Ørjan: «Fiks alt», behold lastestørrelsen, kjettingen skal løfte og holde steinen, kontrollene skal passe på maskinen. Åtte agenter, flettet inn i `qa-android`. Rørte ikke studio-kit/, .github/ eller «version».
 **Kjettingen** – `3ec53c4`: steinen forsvinner ikke lenger av seg selv. Heisen løfter den fri av munningen og holder den; spilleren velger **Lower back** (senkes rolig ned der den kom fra) eller **Set aside**/**Scrap it** (samme regnskap som før). Kan ikke senkes i en kjeve som går; start nektes mens en blokk er på vei over munningen; for tung blokk avvises; fastkilt blokk slippes etter 5 s; hengende blokk ved skiftslutt settes til side én gang. Håndbok og tips oppdatert.

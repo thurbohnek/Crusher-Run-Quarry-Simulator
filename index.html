@@ -98,11 +98,17 @@ button{font-family:inherit;color:inherit}
 /* on a phone these two pills are only ~26 px tall: an invisible margin makes the touch target 40 px (they sit 8u apart, so each grows away from the other) */
 .viewbtn::before{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-4px}
 .otbtn::before{top:-4px;bottom:-13px}
-.goalc{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*196 + var(--sat));z-index:4;width:calc(var(--u)*400);background:rgba(14,15,17,.86);border-left:calc(var(--u)*6) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;padding:calc(var(--u)*10) calc(var(--u)*14);display:flex;flex-direction:column;gap:calc(var(--u)*3);pointer-events:auto;cursor:pointer;transition:border-color .3s}
-.goalc b{font-size:calc(var(--u)*24);line-height:1.1}
-.goalc .how{font-size:max(11px,calc(var(--u)*17));color:var(--muted);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#wrap.tooling .goalc{opacity:.3;pointer-events:none;transition:opacity .2s}
-.goalc.done{border-left-color:var(--green)}.goalc.done .lab{color:var(--green)}
+.goalc{position:absolute;left:0;right:0;top:calc(var(--u)*102 + var(--sat));z-index:4;background:linear-gradient(90deg,rgba(255,208,0,.22),rgba(14,15,17,.86) 60%);
+  border-top:calc(var(--u)*2) solid rgba(255,208,0,.6);border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.6);padding:calc(var(--u)*14) calc(var(--u)*18);
+  display:flex;flex-wrap:wrap;align-items:center;column-gap:calc(var(--u)*14);row-gap:calc(var(--u)*8);pointer-events:auto;cursor:pointer}
+/* the goal strip under the HUD: a yellow GOAL badge and the goal on one line; tap (or a new goal) opens the tip below for a few seconds */
+.goalc .lab{flex:none;background:var(--amber);color:#111;font-weight:700;padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*20);letter-spacing:.08em}
+.goalc b{flex:1;min-width:0;font-size:calc(var(--u)*25);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goalc b::after{content:'\00a0\00a0›';color:var(--amber)}
+.goalc .how{display:none;flex-basis:100%;font-size:max(11px,calc(var(--u)*18));color:var(--ink);line-height:1.3}
+.goalc.open .how{display:block}
+.viewbtn.instrip{z-index:5}
+.goalc.done{background:linear-gradient(90deg,rgba(80,200,120,.25),rgba(14,15,17,.86) 60%);border-color:rgba(80,200,120,.6)}.goalc.done .lab{background:var(--green);color:#111}
 .goalbox{border-left:calc(var(--u)*6) solid var(--amber)}
 .ms{display:flex;flex-direction:column;gap:calc(var(--u)*6)}
 .msi{display:flex;gap:calc(var(--u)*12);align-items:flex-start;padding:calc(var(--u)*8) calc(var(--u)*10);background:var(--card);border-radius:calc(var(--u)*8);font-size:max(11px,calc(var(--u)*21))}
@@ -117,7 +123,7 @@ button{font-family:inherit;color:inherit}
 .toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:calc(var(--u)*25);font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
 .toast.show{opacity:1}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
-/* a block hanging on the hoist: set it aside or lower it back (floats above the tool bar; the toasts move up over it) */
+/* a block hanging on the hoist: set it aside or drop it (floats above the tool bar; the toasts move up over it) */
 .hoistc{position:absolute;z-index:4;left:50%;bottom:calc(var(--u)*150 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;
   padding:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*12);display:flex;flex-direction:column;gap:calc(var(--u)*8);pointer-events:auto}
 .hoistc .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -141,7 +147,7 @@ button{font-family:inherit;color:inherit}
 /* phone-sized board: the sub-labels stay ≥ 10 px, in small letters (narrower than capitals) and on two lines when long
    (hold & release, overload relay); the AUTO badge sits above the icon's corner */
 .narrow .tb small{text-transform:none;letter-spacing:.02em;line-height:1.05;text-align:center}
-.narrow .goalc .how{-webkit-line-clamp:3}
+
 
 /* ---------- overlays ---------- */
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5;
@@ -251,7 +257,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>
   <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/23</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span></div>
   <div class="toast" id="toast"></div>
-  <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Lower back</button><button class="btn pri" id="bAside">Set aside</button></div></div>
+  <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Drop it</button><button class="btn pri" id="bAside">Set aside</button></div></div>
 
   <div class="tools hidden" id="tools">
     <button class="tb on" id="tHammer"><svg viewBox="0 0 40 40"><rect x="5" y="4" width="22" height="11" rx="1.5" transform="rotate(-32 16 9)" fill="currentColor"/><path d="M18 13 L33 36" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg><span id="tHamName">Sledge</span><small id="tHamSub">hold &amp; release</small></button>
@@ -2682,7 +2688,7 @@ class Sim {
     return { ax, ay };
   }
   // The chain and hoist: the block is slung and lifted well clear of the mouth, where it hangs on the hoist
-  // until the operator decides: set it aside (steel goes in the scrap skip) or lower it back where it came from.
+  // until the operator decides: set it aside (steel goes in the scrap skip) or let it drop from where it hangs.
   // The hoist never lets go of a block by itself in mid-air.
   onHook(b) { return !!this.lift && this.lift.b === b; }
   hoistKg() { return [3000, 5000, 9000][this.up.loader || 0]; }
@@ -2738,16 +2744,15 @@ class Sim {
     else { this.D.rejectT += b.rock.mass * this.TLm / 1000; this.emit('setAside', { x: L.ax, y: L.ay }); }
     return true;
   }
-  // lower it slowly back where it came from; never into a running jaw
+  // let the block drop from where it hangs: the hook opens and it falls back into the plant (the jaw may run)
   liftLower() {
     const L = this.lift; if (!L || L.ph !== 'hang') return { ok: false, why: 'none' };
-    if (this.liftOverMouth() && !this.jawStill()) return { ok: false, why: this.m.state === 'clearing' ? 'clearing' : 'running' };
-    L.ph = 'down'; L.ty = L.b.y; L.slackT = 0; L.downT = 0;
-    this.emit('lower');
+    const b = L.b; this.lift = null; b.wake();
+    this.emit('drop', { x: b.x, y: b.y });
     return { ok: true };
   }
   jawStill() { const st = this.m.state; return st === 'stop' || st === 'trip' || st === 'broken'; }
-  // a crusher start is refused while a block is on its way up or down over the mouth
+  // a crusher start is refused while a block is on its way up over the mouth
   liftBusy() { const L = this.lift; return !!L && L.ph !== 'hang' && this.liftOverMouth(); }
   // the shift ends with a block on the hoist: a block hanging clear is set aside, one still in the mouth is let go
   liftResolve() {
@@ -2770,23 +2775,9 @@ class Sim {
       else if (L.stuckT > 5) { this.lift = null; this.emit('liftStuck', { x: b.x, y: b.y }); return; }   // wedged fast: the chain is taken off again
     } else if (L.ph === 'hang') {
       L.hangT += dt; L.ty = hangY; b.w *= 0.9;
-    } else if (L.ph === 'down') {
-      L.downT += dt;
-      const st = this.m.state, over = this.liftOverMouth();
-      if (over && (st === 'run' || st === 'relief')) { L.ph = 'up'; L.best = b.y; L.stuckT = 0; this.emit('liftHold'); }   // someone started the jaw: back up
-      else if (over && !this.jawStill()) { L.ty = Math.min(L.ty, b.y); L.downT = 0; }   // the jaw is being opened (clearing): hold it there
-      else {
-        vmax = 150 / mm;
-        L.ty = Math.min(L.ty + vmax * dt, b.y + 60 / mm);   // the chain is paid out no faster than the block follows
-      }
     }
     if (L.ph !== 'up') L.boost = 0;
     this.springTo(b, 0, 0, L.hx, L.ty, cap, 3, vmax, L.boost || 0);
-    if (L.ph === 'down') {
-      // set down: once the block stops following the chain down (it rests on something) it is unhooked
-      L.slackT = L.downT > 0.4 && b.vy < vmax * 0.3 ? L.slackT + dt : 0;
-      if (L.slackT > 0.8 || L.downT > 40) { this.lift = null; this.emit('lowered', { x: b.x, y: b.y }); return; }
-    }
     this.liftHook();
   }
   inChamber(x, y) {
@@ -5187,6 +5178,77 @@ const Render = (() => {
     }
     ctx.setTransform(1, 0, 0, 1, sx * 0.5, sy * 0.5); ctx.drawImage(sceneC, 0, 0);
   }
+  // the site pickup parked by the stockpiles, side view at true size, nose to the left: a dark grey double cab with
+  // black arch flares, a roll bar on the bed, roof rails, the amber beacon of a quarry vehicle and the company's name
+  // on the doors. x0: front bumper, gy: the ground, P: mm to world units.
+  function drawPickup(g, x0, gy, P, name) {
+    const X = (mm) => x0 + P(mm), Y = (mm) => gy - P(mm), TAU2 = Math.PI * 2;
+    const wr = 410, wf = 1000, wb = 4300, arch = wr + 95, roofX1 = 3350, cabBack = 3440, bedTop = 1100;
+    const body = () => {
+      g.beginPath(); g.moveTo(X(70), Y(380)); g.lineTo(X(40), Y(620)); g.lineTo(X(60), Y(860));
+      g.quadraticCurveTo(X(140), Y(960), X(420), Y(990)); g.lineTo(X(1500), Y(1040)); g.lineTo(X(1660), Y(1070));
+      g.lineTo(X(2230), Y(1790)); g.quadraticCurveTo(X(2280), Y(1820), X(2400), Y(1820)); g.lineTo(X(roofX1 - 60), Y(1815));
+      g.quadraticCurveTo(X(roofX1 + 20), Y(1810), X(roofX1 + 40), Y(1740)); g.lineTo(X(cabBack), Y(bedTop + 20));
+      g.lineTo(X(cabBack + 40), Y(bedTop)); g.lineTo(X(5250), Y(bedTop)); g.lineTo(X(5290), Y(1060)); g.lineTo(X(5300), Y(470)); g.lineTo(X(5260), Y(380));
+      g.lineTo(X(wb + arch), Y(380)); g.arc(X(wb), Y(wr), P(arch), 0, Math.PI, true);
+      g.lineTo(X(wf + arch), Y(380)); g.arc(X(wf), Y(wr), P(arch), 0, Math.PI, true);
+      g.closePath();
+    };
+    // wheel wells, dark behind the tyres
+    g.fillStyle = '#16181a'; for (const wx of [wf, wb]) { g.beginPath(); g.arc(X(wx), Y(wr), P(arch - 20), Math.PI, 0); g.closePath(); g.fill(); }
+    // the body, shaded top to bottom, with an outline
+    const bg = g.createLinearGradient(0, Y(1820), 0, Y(380)); bg.addColorStop(0, '#5b6168'); bg.addColorStop(0.55, '#3a3f45'); bg.addColorStop(1, '#24282c');
+    g.fillStyle = bg; body(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, P(18)); body(); g.stroke();
+    // tinted glass, a reflection, the B-pillar
+    g.fillStyle = 'rgba(20,28,36,.9)';
+    g.beginPath(); g.moveTo(X(1720), Y(1100)); g.lineTo(X(2250), Y(1745)); g.lineTo(X(roofX1 - 60), Y(1745)); g.lineTo(X(cabBack - 50), Y(1120)); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(X(1800), Y(1120)); g.lineTo(X(2150), Y(1560)); g.lineTo(X(2300), Y(1560)); g.lineTo(X(1960), Y(1120)); g.closePath(); g.fill();
+    g.fillStyle = '#3a3f45'; g.fillRect(X(2800), Y(1760), P(80), P(660));
+    // door seams, handles, the mirror
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = Math.max(1, P(14));
+    for (const sx of [1720, 2790, 3420]) { g.beginPath(); g.moveTo(X(sx), Y(1080)); g.lineTo(X(sx + (sx < 2000 ? -40 : 0)), Y(430)); g.stroke(); }
+    g.beginPath(); g.moveTo(X(1690), Y(430)); g.lineTo(X(3420), Y(430)); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.45)'; for (const hx of [2560, 3200]) g.fillRect(X(hx), Y(960), P(170), P(40));
+    g.fillStyle = '#111'; g.beginPath(); g.moveTo(X(1680), Y(1110)); g.lineTo(X(1820), Y(1130)); g.lineTo(X(1830), Y(1270)); g.lineTo(X(1700), Y(1260)); g.closePath(); g.fill();
+    // shoulder line and the shadow along the sill
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = Math.max(1, P(16)); g.beginPath(); g.moveTo(X(450), Y(985)); g.lineTo(X(5240), Y(1040)); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X(wf + arch), Y(470), P(wb - wf - 2 * arch), P(90));
+    // the company's name across the doors, white letters on an amber rule
+    if (name) {
+      const txt = String(name).toUpperCase().trim(), maxW = P(1500), font = (fs) => `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      let fs = P(230); g.font = font(fs); const w = g.measureText(txt).width; if (w > maxW) { fs *= maxW / w; g.font = font(fs); }
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#f2f1ec';
+      g.fillText(txt, X(2570), Y(570));
+      g.fillStyle = '#ffb000'; g.fillRect(X(1800), Y(540), P(1540), P(40));
+    }
+    // bed: the rail, the tailgate seam, a roll bar; roof rails
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X(cabBack + 40), Y(bedTop), P(5250 - cabBack - 40), P(40));
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = Math.max(1, P(14)); g.beginPath(); g.moveTo(X(5180), Y(bedTop - 20)); g.lineTo(X(5180), Y(480)); g.stroke();
+    g.strokeStyle = '#1b1d20'; g.lineWidth = Math.max(1.5, P(70)); g.beginPath(); g.moveTo(X(cabBack + 150), Y(bedTop)); g.lineTo(X(cabBack + 260), Y(1560)); g.lineTo(X(cabBack + 900), Y(1560)); g.lineTo(X(cabBack + 1100), Y(bedTop)); g.stroke();
+    g.lineWidth = Math.max(1, P(40)); g.beginPath(); g.moveTo(X(2350), Y(1870)); g.lineTo(X(3250), Y(1870)); g.stroke();
+    // headlight, grille, chrome bar, tail light, bumpers
+    g.fillStyle = '#fff6d8'; g.beginPath(); g.moveTo(X(70), Y(830)); g.lineTo(X(380), Y(900)); g.lineTo(X(380), Y(800)); g.lineTo(X(90), Y(760)); g.closePath(); g.fill();
+    g.fillStyle = '#0d0e10'; g.fillRect(X(40), Y(750), P(120), P(250));
+    g.fillStyle = '#c9ccd0'; g.fillRect(X(40), Y(690), P(140), P(40));
+    g.fillStyle = '#c0281e'; g.fillRect(X(5240), Y(1000), P(60), P(260));
+    g.fillStyle = '#2a2c2f'; g.fillRect(X(20), Y(480), P(330), P(130)); g.fillRect(X(5100), Y(500), P(220), P(110));
+    // the amber beacon on the roof (a quarry rule)
+    g.fillStyle = '#ffb000'; g.beginPath(); g.moveTo(X(2450), Y(1830)); g.lineTo(X(2500), Y(1930)); g.lineTo(X(2740), Y(1930)); g.lineTo(X(2790), Y(1830)); g.closePath(); g.fill();
+    // tyres, dark rims with six holes, black arch flares
+    for (const wx of [wf, wb]) {
+      const cx = X(wx), cy = Y(wr);
+      g.fillStyle = '#1a1b1d'; g.beginPath(); g.arc(cx, cy, P(wr), 0, TAU2); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = Math.max(1, P(30)); g.beginPath(); g.arc(cx, cy, P(wr - 50), 0, TAU2); g.stroke();
+      const rg = g.createRadialGradient(cx - P(60), cy - P(60), 0, cx, cy, P(240)); rg.addColorStop(0, '#4a4d51'); rg.addColorStop(1, '#1f2124');
+      g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, P(235), 0, TAU2); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.45)'; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + 0.3; g.beginPath(); g.arc(cx + Math.cos(a) * P(150), cy + Math.sin(a) * P(150), P(45), 0, TAU2); g.fill(); }
+      g.fillStyle = '#2a2c2f'; g.beginPath(); g.arc(cx, cy, P(60), 0, TAU2); g.fill();
+      g.strokeStyle = '#0d0e10'; g.lineWidth = Math.max(1.5, P(90)); g.beginPath(); g.arc(cx, cy, P(arch + 30), Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    }
+    // its shadow on the ground
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(X(2650), Y(10), P(2800), P(60), 0, 0, TAU2); g.fill();
+  }
   // everyday things at true size on the yard, so the size of the machine reads:
   // a 200 litre oil drum, an IBC tank and a pickup truck
   function drawRefs(g, sim) {
@@ -5213,19 +5275,9 @@ const Render = (() => {
       g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x - P(10), gy - h - P(15), w + P(20), P(30));
       x += w + P(120);
     }
-    // pickup truck parked left of the plant: 5.3 m long, 1.85 m high
-    { const L = P(5300), Hh = P(1850), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L, wr = P(380), cab = P(2300), bedH = P(1050);
-      const body = '#d9d6cf', dark = '#2a2c2f';
-      g.fillStyle = body;
-      g.beginPath();
-      g.moveTo(x0 + P(100), gy - P(420)); g.lineTo(x0 + P(100), gy - P(950)); g.lineTo(x0 + P(700), gy - P(1000));   // nose and bonnet
-      g.lineTo(x0 + P(1500), gy - P(1080)); g.lineTo(x0 + P(2000), gy - Hh); g.lineTo(x0 + P(2000) + cab - P(400), gy - Hh); // windscreen and roof
-      g.lineTo(x0 + P(2000) + cab - P(300), gy - bedH); g.lineTo(x0 + L, gy - bedH); g.lineTo(x0 + L, gy - P(420)); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(60,80,100,.75)';
-      g.beginPath(); g.moveTo(x0 + P(1620), gy - P(1100)); g.lineTo(x0 + P(2060), gy - Hh + P(80)); g.lineTo(x0 + P(2000) + cab - P(480), gy - Hh + P(80)); g.lineTo(x0 + P(2000) + cab - P(440), gy - P(1100)); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0 + P(100), gy - P(620), L - P(100), P(60));
-      g.fillStyle = '#ffd000'; g.fillRect(x0 + P(2000), gy - Hh - P(90), P(500), P(90));   // beacon bar
-      for (const wx of [x0 + P(1100), x0 + L - P(1100)]) { g.fillStyle = dark; g.beginPath(); g.arc(wx, gy - wr, wr, 0, TAU); g.fill(); g.fillStyle = '#8e9296'; g.beginPath(); g.arc(wx, gy - wr, wr * 0.5, 0, TAU); g.fill(); }
+    // the site pickup parked left of the plant: 5.3 m long, 1.93 m high to the beacon
+    { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
+      drawPickup(g, x0, gy, P, sim.save && sim.save.company);
     }
   }
   // k: device pixels per unit (RS on the screen; a cache plane may use less)
@@ -6843,14 +6895,30 @@ const Render = (() => {
 
   // ---------- goals (milestones) ----------
   function goalCard() {
-    const el = $('goal'); if (!save || mode !== 'shift') { el.classList.add('hidden'); return; }
+    const el = $('goal'); if (!save || mode !== 'shift') { el.classList.add('hidden'); placeGoal(); return; }
     const g = Career.nextGoal(save);
-    if (!g || otOn || !g.live) { el.classList.add('hidden'); return; }
+    if (!g || otOn || !g.live) { el.classList.add('hidden'); placeGoal(); return; }
     el.classList.remove('hidden'); el.classList.remove('done');
     $('goalLab').textContent = `Goal ${Career.goalsDone(save) + 1}/${Career.GOALS.length}`;
-    $('goalName').textContent = g.name; $('goalHow').textContent = g.how;
+    const nm = g.name; $('goalName').textContent = nm; $('goalHow').textContent = g.how;
+    placeGoal();
+    if (goalShown !== nm) { goalShown = nm; goalOpen(6000); }   // a new goal (or a new shift): the tip shows for a few seconds
   }
-  $('goal').onclick = () => { const g = save && Career.nextGoal(save); if (g) toast(g.name + ': ' + g.how, 6000); };
+  // the strip sits right under the HUD; the Show all pill goes under the strip
+  let goalShown = null, goalOpenT = 0;
+  function placeGoal() {
+    const el = $('goal'), bv = $('bView'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
+    if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; return; }
+    el.style.top = (h.bottom - w.top) + 'px';
+    // Show all rides at the right end of the strip, so nothing lies over the jaw mouth
+    bv.classList.add('instrip'); bv.style.left = 'auto'; bv.style.right = (w.width * 18 / 720) + 'px';
+    const b = bv.getBoundingClientRect(), n = $('goalName').getBoundingClientRect();
+    el.style.paddingRight = (b.width + w.width * 32 / 720) + 'px';
+    bv.style.top = (n.top + n.height / 2 - b.height / 2 - w.top) + 'px';
+  }
+  function goalOpen(ms) { const el = $('goal'); el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
+  addEventListener('resize', () => setTimeout(placeGoal, 50));
+  $('goal').onclick = () => { if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
   let goalT = 0;
   function goalsTick(D) {
     const got = Career.checkGoals(save, D);
@@ -7321,7 +7389,7 @@ const Render = (() => {
         <dt>Jaw plates</dt><dd>Manganese steel that work-hardens in use. Wears most at the bottom. Turned once, then replaced.</dd>
         <dt>Oversize blocks</dt><dd>Bigger than about 85% of the feed opening. They bridge over the opening. Break them with a sledgehammer on top of the block, or with a boom-mounted hydraulic breaker.</dd>
         <dt>Time-lapse</dt><dd>An 8-hour shift runs in about 2½ minutes, so you see a sample of the rock: every stone on screen stands for about 190 real stones. The tonnes are real: a PE-400×600 makes 130–500 t a day, a PE-600×900 400–1,400 t. The figure under Tip load shows what one tip counts as.</dd>
-        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or lower it back. It is never lowered into a running jaw.</dd>
+        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or drop it: it falls back from where it hangs.</dd>
         <dt>Point load</dt><dd>The force needed to break a rock, F ≈ Is50 · D². Granite and gabbro are tough; marble and mica schist give way more easily.</dd>
         <dt>Energy</dt><dd>Bond's law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.</dd>
         <dt>Products</dt><dd>Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120. With a cone crusher: 0/4, 4/8, 8/16, 16/32.</dd>
@@ -7337,7 +7405,7 @@ const Render = (() => {
         <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
         <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
         <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
-        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · L lower · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
+        <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
       </dl></div>`;
   }
   function tabBook(el) { el.innerHTML = bookHTML(); }
@@ -7429,7 +7497,7 @@ const Render = (() => {
     mode = 'shift';
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    setTool(null); updateTools(); feedUi(); spdUi(); goalCard();
+    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; goalCard();
     Sound.ui('shiftStart');
     if (!save.tut.coachShift) setTimeout(shiftCoach, 1200);
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
@@ -7800,7 +7868,6 @@ const Render = (() => {
     const tt = tool;
     if (tt === 'pry') hint('pry', 'Put the tip of the bar between two stones (or between a stone and the steel) and drag the way you want to push. A bar is a lever: it moves a stone a hand\'s width at a time. Let go and take a new bite.', 6500);
     $('tHammer').classList.toggle('on', tt === 'hammer'); $('tPry').classList.toggle('on', tt === 'pry'); $('tLift').classList.toggle('on', tt === 'lift');
-    $('wrap').classList.toggle('tooling', !!tt);   // with a tool in hand the goal card fades and lets taps through to the stones under it (small phones: it covers the jaw mouth)
   }
   $('tHammer').onclick = () => { Sound.ui('click'); setTool('hammer'); };
   $('tPry').onclick = () => { Sound.ui('click'); setTool('pry'); };
@@ -7839,7 +7906,7 @@ const Render = (() => {
     if (e.key === 'p' || e.key === 'Escape') { if (paused) { if ($('bRes')) $('bRes').click(); } else if (!modal) pauseMenu(); return; }
     if (modal) return;   // (Space then presses the focused menu button, as usual)
     if (e.key === '1') setTool('hammer'); else if (e.key === '2') setTool('pry'); else if (e.key === '3') setTool('lift');
-    else if ((e.key === 'l' || e.key === 'L') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
+    else if ((e.key === 'd' || e.key === 'D') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
     else if (e.key === ' ') { e.preventDefault(); $('tFeed').click(); } else if (e.key === 'a' || e.key === 'A') { autoFeed = !autoFeed; updateTools(); }
     else if (e.key === 's' || e.key === 'S') $('tMotor').click();
   });
@@ -7861,7 +7928,7 @@ const Render = (() => {
   }
   // ---------- the hoist: a block hanging on the chain ----------
   // The chain lifts the block clear of the mouth and holds it. The card over the tool bar offers the choice:
-  // set it aside (steel goes in the scrap skip) or lower it back where it came from (never into a running jaw).
+  // set it aside (steel goes in the scrap skip) or drop it: the hook opens and it falls back from where it hangs.
   function hoistUi() {
     const L = sim && mode === 'shift' ? sim.lift : null, on = !!(L && L.ph === 'hang');
     $('hoist').classList.toggle('hidden', !on); $('wrap').classList.toggle('hoisting', on);
@@ -7874,10 +7941,7 @@ const Render = (() => {
   $('bLower').onclick = () => {
     if (mode !== 'shift' || paused || !sim.lift) return;
     Sound.ui('click');
-    const r = sim.liftLower();
-    if (!r.ok && r.why === 'running') { toast('Never lower a block into a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
-    else if (!r.ok && r.why === 'clearing') toast('Wait until the chamber is cleared, then lower the block.', 2800);
-    hoistUi();
+    sim.liftLower(); hoistUi();
   };
   $('bAside').onclick = () => {
     if (mode !== 'shift' || paused || !sim.lift) return;
@@ -7885,9 +7949,8 @@ const Render = (() => {
     sim.liftRemove(); hoistUi();
   };
   function liftFx(e) {
-    if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or lower it back once the crusher is stopped.', 5200); hoistUi(); }
+    if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or drop it: it falls back from where it hangs.', 5200); hoistUi(); }
     else if (e.t === 'liftStuck') toast('The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.', 4200);
-    else if (e.t === 'liftHold') toast('The crusher is running: the hoist lifts the block clear again.', 3200, 'bad');
     else if (e.t === 'setAside') toast('Block set aside.', 1600);
     else if (e.t === 'scrap' && e.hoist) toast('Steel in the scrap skip.', 1600, 'good');
   }
@@ -8013,10 +8076,10 @@ const Render = (() => {
         if (r.why === 'running') { toast('Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
         else if (r.why === 'deep') { toast('Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (sim.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (sim.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); sim.emit('deny'); }
         else if (r.why === 'covered') { toast('Another stone lies on top of it. Lift the top one first.', 2600); sim.emit('deny'); }
-        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or lower it back first.', 2800); sim.emit('deny'); }
+        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or drop it first.', 2800); sim.emit('deny'); }
         else if (r.why === 'heavy') { toast(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); sim.emit('deny'); }
       }
-      else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or lower it back. Take the top ones first so the rest don\'t lock up.', 6000);
+      else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or drop it. Take the top ones first so the rest don\'t lock up.', 6000);
       return;
     }
     pid = e.pointerId; capture(e);
@@ -8187,7 +8250,7 @@ const Render = (() => {
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-14b';
+    const GV = '2026-12-14c';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();
