@@ -72,6 +72,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(st.rejectT === 0 && (!st.inPlant || st.y > yHang + 20), tag + ` the block fell back into the plant, nothing counted (from ${yHang.toFixed(0)} to ${st.y.toFixed(0)})`);
     await p.tap('#tMotor'); await p.waitForTimeout(200); await sim(() => { window.__rcSim().m.w = 0; });
     ok((await state()).run === 'stop', tag + ' stopped again');
+    // the dropped block (it may still be falling on a slow machine) must not lie on or over the next one
+    await sim(() => { const S = window.__rcSim(), G = Machine.G; for (const o of S.rocks.slice()) if (o.x < G.FX + 60 && o.y > G.TOP - 1200) S.removeRock(o); });
     await place(500);
     // a new block in the mouth, Set aside
     await p.waitForTimeout(500); await tapBlock();
