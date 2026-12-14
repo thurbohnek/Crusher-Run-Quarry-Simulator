@@ -125,8 +125,10 @@
       const st = steps[i], el = st.el ? $(st.el) : null, wr = wrap.getBoundingClientRect();
       if (el && !el.classList.contains('hidden')) {
         const r = el.getBoundingClientRect(), pad = 8;
-        hole.style.display = 'block'; hole.style.left = (r.left - wr.left - pad) + 'px'; hole.style.top = (r.top - wr.top - pad) + 'px'; hole.style.width = (r.width + pad * 2) + 'px'; hole.style.height = (r.height + pad * 2) + 'px';
-        cur = { el, r: { x0: r.left - wr.left - pad, y0: r.top - wr.top - pad, x1: r.right - wr.left + pad, y1: r.bottom - wr.top + pad } };
+        // the frame stays inside the board, so its border is not cut off at the screen edge (gauges, tools, tab bar)
+        const x0 = Math.max(2, r.left - wr.left - pad), y0 = Math.max(2, r.top - wr.top - pad), x1 = Math.min(wr.width - 2, r.right - wr.left + pad), y1 = Math.min(wr.height - 2, r.bottom - wr.top + pad);
+        hole.style.display = 'block'; hole.style.left = x0 + 'px'; hole.style.top = y0 + 'px'; hole.style.width = (x1 - x0) + 'px'; hole.style.height = (y1 - y0) + 'px';
+        cur = { el, r: { x0, y0, x1, y1 } };
         const below = (r.top - wr.top) < wr.height * 0.5;
         bub.style.top = below ? (r.bottom - wr.top + 18) + 'px' : ''; bub.style.bottom = below ? '' : (wr.height - (r.top - wr.top) + 18) + 'px';
       } else { hole.style.display = 'none'; cur = null; bub.style.top = ''; bub.style.bottom = '12%'; }

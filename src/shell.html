@@ -35,6 +35,12 @@ button{font-family:inherit;color:inherit}
 .hud{position:absolute;left:0;right:0;top:0;padding-top:env(safe-area-inset-top);display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:calc(var(--u)*16);
   padding:calc(var(--u)*12) calc(var(--u)*18);background:linear-gradient(rgba(12,13,15,.92),rgba(12,13,15,.55));border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.45);pointer-events:none}
 .hud .blk{display:flex;flex-direction:column;line-height:1.02;min-width:0}
+/* a long state chip (Overload relay ⏩, Toggle broken ⏩) or a long weather line must not squeeze "Delivered today" to nothing:
+   the middle column keeps a minimum, the value column its full width, and the small labels end in … instead of wrapping */
+.hud{grid-template-columns:minmax(calc(var(--u)*96),auto) minmax(calc(var(--u)*150),1fr) auto auto auto}
+.hud .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.08em}
+.hud .chip{white-space:nowrap}
+.hud .blk:nth-child(3){min-width:max-content}
 .lab{font-size:max(10px,calc(var(--u)*16));color:var(--muted);text-transform:uppercase;letter-spacing:.13em}
 .val{font-size:calc(var(--u)*34);font-weight:700;font-variant-numeric:tabular-nums}
 .val small{font-size:.55em;color:var(--muted);font-weight:600;margin-left:.2em}
@@ -70,6 +76,9 @@ button{font-family:inherit;color:inherit}
 .viewbtn{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*128);z-index:4;appearance:none;border:calc(var(--u)*2) solid rgba(241,236,226,.3);background:rgba(14,15,17,.82);color:var(--ink);font-weight:700;font-size:calc(var(--u)*22);letter-spacing:.04em;padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:calc(var(--u)*30);cursor:pointer}
 .viewbtn.hidden{display:none}
 .otbtn{top:calc(var(--u)*196);border-color:rgba(255,190,80,.7);color:#ffd27a}
+/* on a phone these two pills are only ~26 px tall: an invisible margin makes the touch target 40 px (they sit 8u apart, so each grows away from the other) */
+.viewbtn::before{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-4px}
+.otbtn::before{top:-4px;bottom:-13px}
 .goalc{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*196);z-index:4;width:calc(var(--u)*400);background:rgba(14,15,17,.86);border-left:calc(var(--u)*6) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;padding:calc(var(--u)*10) calc(var(--u)*14);display:flex;flex-direction:column;gap:calc(var(--u)*3);pointer-events:auto;cursor:pointer;transition:border-color .3s}
 .goalc b{font-size:calc(var(--u)*24);line-height:1.1}
 .goalc .how{font-size:calc(var(--u)*17);color:var(--muted);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -160,6 +169,7 @@ input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .tabs.more{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
 .tabs button{appearance:none;background:none;border:0;border-bottom:calc(var(--u)*5) solid transparent;font-size:calc(var(--u)*21);font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:calc(var(--u)*16) calc(var(--u)*9);color:var(--muted);cursor:pointer;white-space:nowrap}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--amber)}
+.tabs button{min-height:40px}
 .ofhead{padding:calc(var(--u)*22) calc(var(--u)*24) calc(var(--u)*14);background:#121316;display:flex;flex-direction:column;gap:calc(var(--u)*8)}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*10)}
 .kpi{background:var(--panel2);border-radius:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*12)}
