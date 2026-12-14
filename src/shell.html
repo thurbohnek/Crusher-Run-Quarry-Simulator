@@ -24,7 +24,10 @@
 html{box-sizing:border-box;height:100%} *,*::before,*::after{box-sizing:inherit}
 html,body{margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
 body{height:100%;position:relative;font-family:var(--ui);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-#wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1a1a1a;--u:.5px}
+#wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1a1a1a;--u:.5px;
+  /* safe area (status bar, notch / cutout, gesture bar) when the app shows the system bars: only the part that reaches into
+     the board counts (--bt = the board's distance from the top and bottom of the screen, set by resize) */
+  --sat:max(0px,calc(env(safe-area-inset-top,0px) - var(--bt,0px)));--sab:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--bt,0px)))}
 #cv{display:block;width:100%;height:100%;touch-action:none}
 html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .ov{touch-action:pan-y}
@@ -32,8 +35,8 @@ button{font-family:inherit;color:inherit}
 .hidden{display:none!important}
 
 /* ---------- HUD ---------- */
-.hud{position:absolute;left:0;right:0;top:0;padding-top:env(safe-area-inset-top);display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:calc(var(--u)*16);
-  padding:calc(var(--u)*12) calc(var(--u)*18);background:linear-gradient(rgba(12,13,15,.92),rgba(12,13,15,.55));border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.45);pointer-events:none}
+.hud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:calc(var(--u)*16);
+  padding:calc(var(--u)*12 + var(--sat)) calc(var(--u)*18) calc(var(--u)*12);background:linear-gradient(rgba(12,13,15,.92),rgba(12,13,15,.55));border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.45);pointer-events:none}
 .hud .blk{display:flex;flex-direction:column;line-height:1.02;min-width:0}
 /* a long state chip (Overload relay ⏩, Toggle broken ⏩) or a long weather line must not squeeze "Delivered today" to nothing:
    the middle column keeps a minimum, the value column its full width, and the small labels end in … instead of wrapping */
@@ -73,13 +76,13 @@ button{font-family:inherit;color:inherit}
 .gauge svg{width:calc(var(--u)*92);height:calc(var(--u)*70)}
 .gauge .gv{display:flex;flex-direction:column;line-height:1.05}
 .gauge .gv b{font-size:calc(var(--u)*28);font-variant-numeric:tabular-nums}
-.viewbtn{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*128);z-index:4;appearance:none;border:calc(var(--u)*2) solid rgba(241,236,226,.3);background:rgba(14,15,17,.82);color:var(--ink);font-weight:700;font-size:calc(var(--u)*22);letter-spacing:.04em;padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:calc(var(--u)*30);cursor:pointer}
+.viewbtn{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*128 + var(--sat));z-index:4;appearance:none;border:calc(var(--u)*2) solid rgba(241,236,226,.3);background:rgba(14,15,17,.82);color:var(--ink);font-weight:700;font-size:calc(var(--u)*22);letter-spacing:.04em;padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:calc(var(--u)*30);cursor:pointer}
 .viewbtn.hidden{display:none}
-.otbtn{top:calc(var(--u)*196);border-color:rgba(255,190,80,.7);color:#ffd27a}
+.otbtn{top:calc(var(--u)*196 + var(--sat));border-color:rgba(255,190,80,.7);color:#ffd27a}
 /* on a phone these two pills are only ~26 px tall: an invisible margin makes the touch target 40 px (they sit 8u apart, so each grows away from the other) */
 .viewbtn::before{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-4px}
 .otbtn::before{top:-4px;bottom:-13px}
-.goalc{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*196);z-index:4;width:calc(var(--u)*400);background:rgba(14,15,17,.86);border-left:calc(var(--u)*6) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;padding:calc(var(--u)*10) calc(var(--u)*14);display:flex;flex-direction:column;gap:calc(var(--u)*3);pointer-events:auto;cursor:pointer;transition:border-color .3s}
+.goalc{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*196 + var(--sat));z-index:4;width:calc(var(--u)*400);background:rgba(14,15,17,.86);border-left:calc(var(--u)*6) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;padding:calc(var(--u)*10) calc(var(--u)*14);display:flex;flex-direction:column;gap:calc(var(--u)*3);pointer-events:auto;cursor:pointer;transition:border-color .3s}
 .goalc b{font-size:calc(var(--u)*24);line-height:1.1}
 .goalc .how{font-size:calc(var(--u)*17);color:var(--muted);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .goalc.done{border-left-color:var(--green)}.goalc.done .lab{color:var(--green)}
@@ -94,12 +97,12 @@ button{font-family:inherit;color:inherit}
 .coach .bub{position:absolute;left:5%;width:90%;background:#1b1d21;border:calc(var(--u)*2) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*18) calc(var(--u)*20);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
 .coach .bub p{font-size:calc(var(--u)*25);line-height:1.3}
 .gauge.hot{border-color:var(--red);animation:blink .6s steps(2) infinite}
-.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186);transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
+.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:calc(var(--u)*25);font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
 .toast.show{opacity:1;pointer-events:auto}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
 
 /* ---------- tools ---------- */
-.tools{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*10) calc(var(--u)*14);
+.tools{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*10) calc(var(--u)*14 + var(--sab));
   background:linear-gradient(rgba(12,13,15,.4),rgba(12,13,15,.95))}
 .tb{appearance:none;border:calc(var(--u)*3) solid rgba(241,236,226,.2);background:rgba(30,32,36,.94);font-weight:700;font-size:calc(var(--u)*23);text-transform:uppercase;letter-spacing:.05em;
   padding:calc(var(--u)*9) calc(var(--u)*4);border-radius:calc(var(--u)*8);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*3);cursor:pointer;position:relative;overflow:hidden;touch-action:manipulation;min-height:calc(var(--u)*112)}
@@ -113,7 +116,8 @@ button{font-family:inherit;color:inherit}
 .tb .bar{position:absolute;left:0;bottom:0;height:calc(var(--u)*5);background:var(--amber);width:0}
 
 /* ---------- overlays ---------- */
-.ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5;
+  border:solid transparent;border-width:var(--sat) 0 var(--sab)}   /* the safe area: a border, so the sticky tab bar and Start shift bar stay clear of it */
 .ov.clear{background:linear-gradient(rgba(10,10,12,.2),rgba(10,10,12,.85) 45%,rgba(10,10,12,.97))}
 .ov>*{flex-shrink:0}
 .pad{padding:calc(var(--u)*34) calc(var(--u)*34) calc(var(--u)*30);display:flex;flex-direction:column;gap:calc(var(--u)*18)}

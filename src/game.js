@@ -28,6 +28,10 @@
     const vw = document.documentElement.clientWidth, vh = document.body.clientHeight || innerHeight;
     const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
+    // the board's distance from the top/bottom of the screen: the HUD and tool bar only move in by the part of a
+    // notch / status bar / gesture bar (safe-area inset) that reaches into the board (none on a tall phone)
+    wrap.style.setProperty('--bt', Math.max(0, (vh - h) / 2) + 'px');
+    wrap.classList.toggle('narrow', w < 600);   // phone-sized board: tool sub-labels in small letters, may wrap
     Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
   }
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
