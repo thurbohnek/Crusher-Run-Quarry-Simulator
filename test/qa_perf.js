@@ -3,6 +3,7 @@
 // 2. adaptive resolution also steps down on a phone whose every frame is slower than 100 ms
 // 3. a long session (many shift cycles with panning and zooming) does not grow canvases, DOM nodes or the heap without bound
 // 4. a truck load (300–500 stones) does not paint all its sprites in one frame, and the stones keep them when they slide out
+// 5. the sky, the quarry face and the yard tile of the next shift are painted while the office shows, not in the shift's first frame
 const { chromium } = require('playwright'); const fs = require('fs');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
@@ -112,6 +113,28 @@ function baseSave() {
     const a = r.after[0] || [0, 1];
     ok(r.after.length && a[0] >= a[1] * 0.8, `stones keep their sprites when they slide out of the truck (${a[0]} of ${a[1]} on the feeder have one when the truck leaves)`);
     ok(!p.errs.length, 'no page errors (truck load) ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+
+  // 5: the next shift's sky (new every day), quarry face (wet / dry alternate) and yard tile are painted in idle time
+  //    while the office shows; the first frame of the shift paints none of them (it took 0.5–2 s on a slow phone)
+  {
+    const p = await page(baseSave(), () => {
+      const t = setInterval(() => { if (typeof Career !== 'undefined' && Career.weather && !Career.__w) { clearInterval(t); const w = Career.weather; Career.__w = w; Career.weather = (s, d) => { const r = w(s, d); r.kind = ['rain', 'sun'][d % 2]; r.wet = r.kind === 'rain' ? 1 : 0; return r; }; } }, 5);
+      window.__mk = []; const ce = Document.prototype.createElement;
+      Document.prototype.createElement = function (t, ...a) { const e = ce.call(this, t, ...a); if (String(t).toLowerCase() === 'canvas' && window.__rec) window.__mk.push(e); return e; };
+    });
+    await p.evaluate(() => { const f = Render.frame; window.__first = []; Render.frame = function (...a) { const t = performance.now(); const r = f.apply(this, a);
+      if (window.__rec) { window.__rec = false; const big = window.__mk.filter(c => c.width * c.height > 1e5 && c.width !== c.height); window.__first.push({ ms: performance.now() - t, big: big.map(c => c.width + '×' + c.height).join(' '), faceN: window.__faceN }); } return r; }; });
+    await click(p, 'bCont'); await p.waitForTimeout(400); await click(p, 'bShift'); await p.waitForTimeout(1500);
+    for (let i = 0; i < 3; i++) {
+      await endShift(p); await p.waitForTimeout(700); await click(p, 'bOff'); await p.waitForTimeout(3000);
+      await p.evaluate(() => { window.__mk = []; window.__rec = true; window.__faceN0 = window.__faceN; document.getElementById('bShift').click(); }); await p.waitForTimeout(800);
+    }
+    const r = await p.evaluate(() => window.__first);
+    console.log('     first shift frames: ' + r.map(x => x.ms.toFixed(0) + ' ms').join(', '));
+    ok(r.length === 3 && r.every(x => !x.big), `no sky, mountain or quarry-face canvas painted in the first frame of a shift (${r.map(x => x.big || '-').join(' | ')})`);
+    ok(!p.errs.length, 'no page errors (painting in idle time) ' + p.errs.join(' | '));
     await p.context().close();
   }
   await b.close();

@@ -234,6 +234,7 @@
     if (save.offersDay !== save.day && save.offers.length < 2) Career.genOffers(save);
     goalsTick(null);
     renderOffice();
+    Render.prewarm(save, Career.weather(save, save.day));   // the next shift's sky, quarry face and tiles, in idle time
     setTimeout(officeCoach, 350);
   }
   function renderOffice() {
