@@ -574,9 +574,10 @@
     const ads = kitAds(), iap = kitIap(), ch = adChoices(); if (!ads && !iap && !ch) return '';
     const pr = iap && iap.iap.price(PAY_PID), own = ownPay();
     if (!own && !pr && !ads && !ch) return '';
-    return `<h3>Double Pay</h3>
+    const dp = own || pr;   // Double Pay is only described when it can be bought or is owned
+    return `<h3>${dp ? 'Double Pay' : 'Ads'}</h3>
       <div class="row">${own ? '<button class="btn sm pri" disabled>Double Pay: yours</button>' : pr ? `<button class="btn sm pri" id="sBuy">Double Pay forever · ${esc(pr)}</button>` : ''}${iap ? '<button class="btn sm" id="sRest">Restore purchases</button>' : ''}${ch ? '<button class="btn sm" id="sPriv">Privacy choices (ads)</button>' : ''}</div>
-      <p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>`;
+      ${dp ? '<p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>' : ''}`;
   }
   function settingsHTML() {
     const snd = save ? save.sound : true, two = save && save.speed === 2;
@@ -701,7 +702,8 @@
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
     studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
-    if ((got.length || rep.newBest) && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && !adUp()) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);   /* only on good shifts (Ørjan 5.12) */
+    /* only on good shifts (Ørjan 5.12): never after a loss-making day or the day the bank pulled the plug, never over a card */
+    if ((got.length || rep.newBest) && rep.netDay >= 0 && !save.over && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && lastReport === rep && !adUp() && !$('adCard')) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);
     if (got.some(g => g.final) && !save.finalShown) { save.finalShown = 1; Career.store(save); pendingFinale = true; }
   }
   // ---------- the finale ----------
@@ -782,6 +784,11 @@
   // (before, only a toast).
   let adOn = false;
   const adUp = () => adOn || !!(window.Studio && Studio.ads && Studio.ads.busy);
+  // a rewarded video, but first wait for a full-screen ad that goodMoment may still be loading or showing (max ~50 s)
+  async function watchVideo(k) {
+    for (let i = 0; i < 200 && Studio.ads && Studio.ads.busy; i++) await new Promise(r => setTimeout(r, 250));
+    return !!(await k.ads.rewarded());
+  }
   function adCard(title, big, text, good) {
     const old = $('adCard'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'adCard';
@@ -816,11 +823,11 @@
       const k = kitAds(); if (!k || rep.vid || adOn) return;
       const add = rep.baseIncome ?? rep.income;   // the amount the button offered
       $('bVid').disabled = true; adOn = true;
-      let ok = false; try { ok = !!(await k.ads.rewarded()); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
+      let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
       if (!ok || rep.vid) { if ($('bVid')) $('bVid').disabled = false; if (!rep.vid) adCard('No bonus this time', '', 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false); return; }
       rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push(['Video bonus: pay doubled', add]);
       Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'shift-pay' });
-      const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top;
+      if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
       adCard('Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { tab = 'overview'; office(); $('ovMain').scrollTop = 0; } };
@@ -840,7 +847,7 @@
       b.onclick = async () => {
         const k = kitAds(); if (!k || adOn || a.vid) return;
         b.disabled = true; adOn = true; let ok = false;
-        try { ok = !!(await k.ads.rewarded()); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
+        try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
         if (!ok || a.vid) { b.disabled = false; b.textContent = 'The video did not finish. Try again?'; return; }
         a.vid = 1; Career.addStock(save, a.prod); Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'away' });
         adCard('Doubled', '+' + tt(a.t * 2) + ' t', 'The crew\'s output is doubled. It is all in the stockpile.', true);
@@ -1240,7 +1247,8 @@
   // doubles every shift's income for good and removes the full-screen ads. Kept outside the company save (rc_pay2x)
   // so a new or deleted company keeps it, and out of the cloud backup (purchases come back with Restore purchases).
   if (window.Studio && Studio.hooks) {
-    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x'); } catch (e) {}
+    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'kit.noads'); } catch (e) {}
+    try { if (ownPay() && Studio.store && Studio.store.get('kit.noads', '') !== '1') Studio.store.set('kit.noads', '1'); } catch (e) {}   // e.g. lost in a cloud restore
     const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
       if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };
     Studio.hooks.grant = (id) => { if (id === PAY_PID) own(true); };
