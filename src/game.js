@@ -123,14 +123,26 @@
 
   // ---------- goals (milestones) ----------
   function goalCard() {
-    const el = $('goal'); if (!save || mode !== 'shift') { el.classList.add('hidden'); return; }
+    const el = $('goal'); if (!save || mode !== 'shift') { el.classList.add('hidden'); placeGoal(); return; }
     const g = Career.nextGoal(save);
-    if (!g || otOn || !g.live) { el.classList.add('hidden'); return; }
+    if (!g || otOn || !g.live) { el.classList.add('hidden'); placeGoal(); return; }
     el.classList.remove('hidden'); el.classList.remove('done');
     $('goalLab').textContent = `Goal ${Career.goalsDone(save) + 1}/${Career.GOALS.length}`;
-    $('goalName').textContent = g.name; $('goalHow').textContent = g.how;
+    const nm = g.name; $('goalName').textContent = nm; $('goalHow').textContent = g.how;
+    placeGoal();
+    if (goalShown !== nm) { goalShown = nm; goalOpen(6000); }   // a new goal (or a new shift): the tip shows for a few seconds
   }
-  $('goal').onclick = () => { const g = save && Career.nextGoal(save); if (g) toast(g.name + ': ' + g.how, 6000); };
+  // the strip sits right under the HUD; the Show all pill goes under the strip
+  let goalShown = null, goalOpenT = 0;
+  function placeGoal() {
+    const el = $('goal'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
+    if (el.classList.contains('hidden') || !h.height) { $('bView').style.top = ''; return; }
+    el.style.top = (h.bottom - w.top) + 'px';
+    $('bView').style.top = (h.bottom - w.top + el.getBoundingClientRect().height + 10) + 'px';
+  }
+  function goalOpen(ms) { const el = $('goal'); el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
+  addEventListener('resize', () => setTimeout(placeGoal, 50));
+  $('goal').onclick = () => { if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
   let goalT = 0;
   function goalsTick(D) {
     const got = Career.checkGoals(save, D);
@@ -709,7 +721,7 @@
     mode = 'shift';
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    setTool(null); updateTools(); feedUi(); spdUi(); goalCard();
+    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; goalCard();
     Sound.ui('shiftStart');
     if (!save.tut.coachShift) setTimeout(shiftCoach, 1200);
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
@@ -1080,7 +1092,6 @@
     const tt = tool;
     if (tt === 'pry') hint('pry', 'Put the tip of the bar between two stones (or between a stone and the steel) and drag the way you want to push. A bar is a lever: it moves a stone a hand\'s width at a time. Let go and take a new bite.', 6500);
     $('tHammer').classList.toggle('on', tt === 'hammer'); $('tPry').classList.toggle('on', tt === 'pry'); $('tLift').classList.toggle('on', tt === 'lift');
-    $('wrap').classList.toggle('tooling', !!tt);   // with a tool in hand the goal card fades and lets taps through to the stones under it (small phones: it covers the jaw mouth)
   }
   $('tHammer').onclick = () => { Sound.ui('click'); setTool('hammer'); };
   $('tPry').onclick = () => { Sound.ui('click'); setTool('pry'); };

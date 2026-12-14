@@ -83,11 +83,16 @@ button{font-family:inherit;color:inherit}
 /* on a phone these two pills are only ~26 px tall: an invisible margin makes the touch target 40 px (they sit 8u apart, so each grows away from the other) */
 .viewbtn::before{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-4px}
 .otbtn::before{top:-4px;bottom:-13px}
-.goalc{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*196 + var(--sat));z-index:4;width:calc(var(--u)*400);background:rgba(14,15,17,.86);border-left:calc(var(--u)*6) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;padding:calc(var(--u)*10) calc(var(--u)*14);display:flex;flex-direction:column;gap:calc(var(--u)*3);pointer-events:auto;cursor:pointer;transition:border-color .3s}
-.goalc b{font-size:calc(var(--u)*24);line-height:1.1}
-.goalc .how{font-size:max(11px,calc(var(--u)*17));color:var(--muted);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#wrap.tooling .goalc{opacity:.3;pointer-events:none;transition:opacity .2s}
-.goalc.done{border-left-color:var(--green)}.goalc.done .lab{color:var(--green)}
+.goalc{position:absolute;left:0;right:0;top:calc(var(--u)*102 + var(--sat));z-index:4;background:linear-gradient(90deg,rgba(255,208,0,.22),rgba(14,15,17,.86) 60%);
+  border-top:calc(var(--u)*2) solid rgba(255,208,0,.6);border-bottom:calc(var(--u)*2) solid rgba(255,208,0,.6);padding:calc(var(--u)*14) calc(var(--u)*18);
+  display:flex;flex-wrap:wrap;align-items:center;column-gap:calc(var(--u)*14);row-gap:calc(var(--u)*8);pointer-events:auto;cursor:pointer}
+/* the goal strip under the HUD: a yellow GOAL badge and the goal on one line; tap (or a new goal) opens the tip below for a few seconds */
+.goalc .lab{flex:none;background:var(--amber);color:#111;font-weight:700;padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*20);letter-spacing:.08em}
+.goalc b{flex:1;min-width:0;font-size:calc(var(--u)*25);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goalc b::after{content:'\00a0\00a0›';color:var(--amber)}
+.goalc .how{display:none;flex-basis:100%;font-size:max(11px,calc(var(--u)*18));color:var(--ink);line-height:1.3}
+.goalc.open .how{display:block}
+.goalc.done{background:linear-gradient(90deg,rgba(80,200,120,.25),rgba(14,15,17,.86) 60%);border-color:rgba(80,200,120,.6)}.goalc.done .lab{background:var(--green);color:#111}
 .goalbox{border-left:calc(var(--u)*6) solid var(--amber)}
 .ms{display:flex;flex-direction:column;gap:calc(var(--u)*6)}
 .msi{display:flex;gap:calc(var(--u)*12);align-items:flex-start;padding:calc(var(--u)*8) calc(var(--u)*10);background:var(--card);border-radius:calc(var(--u)*8);font-size:max(11px,calc(var(--u)*21))}
@@ -126,7 +131,7 @@ button{font-family:inherit;color:inherit}
 /* phone-sized board: the sub-labels stay ≥ 10 px, in small letters (narrower than capitals) and on two lines when long
    (hold & release, overload relay); the AUTO badge sits above the icon's corner */
 .narrow .tb small{text-transform:none;letter-spacing:.02em;line-height:1.05;text-align:center}
-.narrow .goalc .how{-webkit-line-clamp:3}
+
 
 /* ---------- overlays ---------- */
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5;
