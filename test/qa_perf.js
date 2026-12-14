@@ -2,6 +2,9 @@
 // 1. the quarry face (a ~0.5–2 s pixel loop) is not repainted at every shift start when nothing it is painted from changed
 // 2. adaptive resolution also steps down on a phone whose every frame is slower than 100 ms
 // 3. a long session (many shift cycles with panning and zooming) does not grow canvases, DOM nodes or the heap without bound
+// 4. a truck load (300–500 stones) does not paint all its sprites in one frame, and the stones keep them when they slide out
+// 7. adaptive resolution: a phone starts crisp, a very slow one goes below one pixel per CSS pixel, a big tablet starts at ~2 Mpx
+// 5. the sky, the quarry face and the yard tile of the next shift are painted while the office shows, not in the shift's first frame
 const { chromium } = require('playwright'); const fs = require('fs');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
@@ -92,6 +95,75 @@ function baseSave() {
     ok(z.heap <= a.heap * 1.6 + 10, 'JS heap bounded over a long session');
     ok(!p.errs.length, 'no page errors (long session) ' + p.errs.join(' | '));
     await p.context().close();
+  }
+
+  // 4: truck loads. Each stone of a load needs a sprite; all were painted in the first frame the truck was drawn
+  //    (~0.5 s freeze at 4× CPU throttling), and again when the stones slid out onto the feeder
+  {
+    const p = await page(baseSave());
+    await p.evaluate(() => { const C = window.__sc = { ms: 0, max: 0, n: 0, maxN: 0, after: [] }; const rs = Rocks.renderSprite;
+      Rocks.renderSprite = function (...a) { const t = performance.now(); const r = rs.apply(this, a); C.ms += performance.now() - t; C.n++; return r; };
+      const f = Render.frame; let was = false;
+      Render.frame = function (...a) { C.ms = 0; C.n = 0; const x = f.apply(this, a); C.max = Math.max(C.max, C.ms); C.maxN = Math.max(C.maxN, C.n);
+        const S = __rcSim(); if (S && !S.demo) { const busy = S.loader.busy; if (was && !busy) { const rk = S.rocks.filter(b => !b.rock.passed && !b.rock.steel); C.after.push([rk.filter(b => b.rock.cv).length, rk.length]); } was = busy; } return x; }; });
+    await click(p, 'bCont'); await p.waitForTimeout(400);
+    await p.evaluate(() => { __sc.max = __sc.maxN = 0; document.getElementById('bShift').click(); });
+    for (let i = 0; i < 40 && !(await p.evaluate(() => __sc.after.length)); i++) await p.waitForTimeout(500);
+    const r = await p.evaluate(() => window.__sc);
+    ok(r.max < 25, `truck load: at most ${r.max.toFixed(1)} ms of stone sprites painted in one frame (${r.maxN} sprites)`);
+    const a = r.after[0] || [0, 1];
+    ok(r.after.length && a[0] >= a[1] * 0.8, `stones keep their sprites when they slide out of the truck (${a[0]} of ${a[1]} on the feeder have one when the truck leaves)`);
+    ok(!p.errs.length, 'no page errors (truck load) ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+
+  // 5: the next shift's sky (new every day), quarry face (wet / dry alternate) and yard tile are painted in idle time
+  //    while the office shows; the first frame of the shift paints none of them (it took 0.5–2 s on a slow phone)
+  {
+    const p = await page(baseSave(), () => {
+      const t = setInterval(() => { if (typeof Career !== 'undefined' && Career.weather && !Career.__w) { clearInterval(t); const w = Career.weather; Career.__w = w; Career.weather = (s, d) => { const r = w(s, d); r.kind = ['rain', 'sun'][d % 2]; r.wet = r.kind === 'rain' ? 1 : 0; return r; }; } }, 5);
+      window.__mk = []; const ce = Document.prototype.createElement;
+      Document.prototype.createElement = function (t, ...a) { const e = ce.call(this, t, ...a); if (String(t).toLowerCase() === 'canvas' && window.__rec) window.__mk.push(e); return e; };
+    });
+    await p.evaluate(() => { const f = Render.frame; window.__first = []; Render.frame = function (...a) { const t = performance.now(); const r = f.apply(this, a);
+      if (window.__rec) { window.__rec = false; const big = window.__mk.filter(c => c.width * c.height > 1e5 && c.width !== c.height); window.__first.push({ ms: performance.now() - t, big: big.map(c => c.width + '×' + c.height).join(' '), faceN: window.__faceN }); } return r; }; });
+    await click(p, 'bCont'); await p.waitForTimeout(400); await click(p, 'bShift'); await p.waitForTimeout(1500);
+    for (let i = 0; i < 3; i++) {
+      await endShift(p); await p.waitForTimeout(700); await click(p, 'bOff'); await p.waitForTimeout(3000);
+      await p.evaluate(() => { window.__mk = []; window.__rec = true; window.__faceN0 = window.__faceN; document.getElementById('bShift').click(); }); await p.waitForTimeout(800);
+    }
+    const r = await p.evaluate(() => window.__first);
+    console.log('     first shift frames: ' + r.map(x => x.ms.toFixed(0) + ' ms').join(', '));
+    ok(r.length === 3 && r.every(x => !x.big), `no sky, mountain or quarry-face canvas painted in the first frame of a shift (${r.map(x => x.big || '-').join(' | ')})`);
+    ok(!p.errs.length, 'no page errors (painting in idle time) ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+
+  // 7: adaptive resolution
+  {
+    const p = await page(baseSave());
+    await click(p, 'bCont'); await p.waitForTimeout(400); await click(p, 'bShift'); await p.waitForTimeout(600);
+    const w0 = await p.evaluate(() => document.querySelector('canvas').width);
+    ok(w0 === 720, `a phone (360 CSS px, DPR 2) starts at full resolution (${w0} px wide)`);
+    await p.evaluate(() => { const f = Render.frame; Render.frame = function (...a) { const t = performance.now(); while (performance.now() - t < 130); return f.apply(this, a); }; });
+    await p.waitForTimeout(19000);
+    const r = await p.evaluate(() => { const c = document.querySelector('canvas'); return { w: c.width, cw: c.clientWidth }; });
+    ok(r.w < r.cw && r.w >= r.cw * 0.74, `a very slow phone goes below one canvas pixel per CSS pixel, to 0.75 at the least (${r.w} px for ${r.cw} CSS px)`);
+    ok(!p.errs.length, 'no page errors (very slow phone) ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+  {
+    const ctx = await b.newContext({ viewport: { width: 800, height: 1280 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await ctx.addInitScript((sv) => { try { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', sv); } catch (e) {} window.RC_NOTOUR = 1; }, JSON.stringify(baseSave()));
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+    await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+    await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width"></head><body>' + fs.readFileSync('rock-crusher.html', 'utf8') + '</body></html>' }));
+    await p.goto('http://test.local/'); await p.waitForTimeout(900);
+    await click(p, 'bCont'); await p.waitForTimeout(400); await click(p, 'bShift'); await p.waitForTimeout(600);
+    const c = await p.evaluate(() => { const c = document.querySelector('canvas'); return { w: c.width, h: c.height, cw: c.clientWidth }; });
+    ok(c.w * c.h <= 2.2e6 && c.w >= c.cw, `a tablet (800×1280, DPR 2) starts at ${c.w}×${c.h} (${(c.w * c.h / 1e6).toFixed(2)} Mpx, was 3.7)`);
+    ok(!errs.length, 'no page errors (tablet) ' + errs.join(' | '));
+    await ctx.close();
   }
   await b.close();
   console.log(fail ? `${fail} FAILED` : 'all ok'); process.exit(fail ? 1 : 0);

@@ -14,7 +14,7 @@ const Render = (() => {
   const W = 720, H = 1280;
   let cv, ctx, RS = 1, QK = 1, dpr = 1, spriteBudget = 4;
   let layers = {}, tex = {}, view = { hour: 7, sunA: -0.6, month: null }, fxp = { dust: [], sparks: [], chips: [], flashes: [], drops: [] };
-  let lastKey = '', dayInfo = null;
+  let lastKey = '', dayInfo = null, lowQ = false;
   const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -176,16 +176,18 @@ const Render = (() => {
   // drill-hole traces, joints and facets, rust and water stains, scree at each toe, the berms, and
   // soil and trees on the rim. 300 m wide and 42 m high, 8 px per metre.
   const FACE = { Wm: 300, Hm: 42, ppm: 8, rim: 1.5, benches: [[1.5, 13], [14.5, 27], [28.5, 42]] };
-  function buildFace(save, weather) {
+  function buildFace(save, weather) { return drain(faceGen(save, weather)); }
+  // (a generator: the pixel loop yields every 8 rows, so it can be painted in idle time while the office shows)
+  // (what it is painted from is read when the generator is made, not when it runs)
+  function* faceGen(save, weather, dep = save ? Career.deposit(save) : { gneis: 1 }, seed = save ? save.seed % 1000 : 0) {
     const ppm = FACE.ppm, FW = FACE.Wm * ppm, FH = FACE.Hm * ppm, c = off(FW, FH + 40 * 1), g = c.getContext('2d');
-    const N = makeNoise(4242 + (save ? save.seed % 1000 : 0)), id = g.createImageData(FW, FH), d = id.data;
-    const dep = save ? Career.deposit(save) : { gneis: 1 };
+    const N = makeNoise(4242 + seed), id = g.createImageData(FW, FH), d = id.data;
     let rc = [0, 0, 0], tw = 0; for (const k in dep) { const m = MATS[k]; if (!m) continue; const w = dep[k], col = mixc(m.base, m.rind, 0.35); rc = rc.map((v, i) => v + col[i] * w); tw += w; }
     rc = rc.map(v => v / Math.max(1, tw));
     const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const B = FACE.benches;
     const edge = (x, i) => (N.fbm(x * 0.02, i * 7.1, 3) - 0.5) * 1.6;   // ragged bench crests (m)
-    for (let py = 0; py < FH; py++) {
+    const rows = (y0, y1) => { for (let py = y0; py < y1; py++) {
       const v = py / ppm;
       for (let px = 0; px < FW; px++) {
         const u = px / ppm; let r, gg, b;
@@ -224,7 +226,8 @@ const Render = (() => {
         const hz = 0.08 + (1 - v / FACE.Hm) * 0.14; const o = (py * FW + px) * 4;
         d[o] = r * (1 - hz) + 200 * hz; d[o + 1] = gg * (1 - hz) + 204 * hz; d[o + 2] = b * (1 - hz) + 206 * hz; d[o + 3] = 255;
       }
-    }
+    } };
+    for (let y = 0; y < FH; y += 8) { rows(y, Math.min(FH, y + 8)); yield; }
     g.putImageData(id, 0, 40 * 0);
     // shading under each crest (the face leans back a little; the overhang casts a soft shadow)
     for (const [t0] of B) { const gr = g.createLinearGradient(0, t0 * ppm, 0, (t0 + 3) * ppm); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, t0 * ppm, FW, 3 * ppm); }
@@ -247,13 +250,19 @@ const Render = (() => {
     void mach;
     return c;
   }
+  // run a generator painter to the end; its return value is the canvas
+  function drain(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }
   // tile of the yard surface: compacted crusher dust and gravel, pebbles seen at a low angle (3 m square)
-  function buildGravel(weather) {
+  function buildGravel(weather) { return drain(gravelGen(weather)); }
+  function* gravelGen(weather) {
     const n = 512, c = off(n, n), g = c.getContext('2d'), N = makeNoise(99);
     const winter = weather && (weather.kind === 'snow'), wet = weather && weather.wet > 0.5;
     const base = winter ? [206, 210, 214] : wet ? [104, 98, 88] : [140, 132, 118];
     const id = g.createImageData(n, n), d = id.data;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 64, y / 64, 4), h = N.h(x * 3, y * 7), l = 0.86 + f * 0.26 + (h - 0.5) * 0.1, o = (y * n + x) * 4; d[o] = base[0] * l; d[o + 1] = base[1] * l; d[o + 2] = base[2] * l; d[o + 3] = 255; }
+    for (let y0 = 0; y0 < n; y0 += 64) {
+      for (let y = y0; y < y0 + 64; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 64, y / 64, 4), h = N.h(x * 3, y * 7), l = 0.86 + f * 0.26 + (h - 0.5) * 0.1, o = (y * n + x) * 4; d[o] = base[0] * l; d[o + 1] = base[1] * l; d[o + 2] = base[2] * l; d[o + 3] = 255; }
+      yield;
+    }
     g.putImageData(id, 0, 0);
     for (let i = 0; i < 2600; i++) { const x = N.r() * n, y = N.r() * n, r = 0.8 + Math.pow(N.r(), 3) * 7, t = N.r(); g.fillStyle = rgb(mixc(base, t < 0.5 ? [60, 56, 50] : [230, 226, 216], 0.2 + N.r() * 0.3)); g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0, 0, TAU); g.fill(); if (r > 2.5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + r * 0.2, y + r * 0.45, r * 0.9, r * 0.25, 0, 0, TAU); g.fill(); } }
     if (winter) { g.fillStyle = 'rgba(250,252,253,.5)'; for (let i = 0; i < 160; i++) { g.beginPath(); g.ellipse(N.r() * n, N.r() * n, 6 + N.r() * 30, 2 + N.r() * 6, 0, 0, TAU); g.fill(); } }
@@ -851,11 +860,16 @@ const Render = (() => {
   // most in the first minute of a shift and passes the same colours day after day, so 12 (3–4 colours of
   // the 3–4 pile sizes) are mostly found again where 6 were rebuilt (~8 → ~4 tiles a shift, each a hitch)
   const aggTiles = new Map(), aggLum = new Map();
+  const aggKey = (sz, col, soil) => sz.join(',') + '|' + col.map(v => Math.round(v / 20) * 20).join(',') + (soil ? 's' : '');
   function aggTile(sz, col, soil) {
+    const ck = aggKey(sz, col, soil);
+    const hit = aggTiles.get(ck); if (hit) { aggTiles.delete(ck); aggTiles.set(ck, hit); return hit; }
+    const j = jobs.get('agg|' + ck); if (j) { finishJob('agg|' + ck); const t = aggTiles.get(ck); if (t) return t; }
+    return drain(aggGen(sz, col, soil));
+  }
+  function* aggGen(sz, col, soil) {
     col = col.map(v => Math.round(v / 20) * 20);
     const ck = sz.join(',') + '|' + col.join(',') + (soil ? 's' : '');
-    const hit = aggTiles.get(ck); if (hit) { aggTiles.delete(ck); aggTiles.set(ck, hit); return hit; }
-    while (aggTiles.size >= 12) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
     const n = 512, T = Math.max(sz[1] * 12, soil ? 500 : 700), c = off(n, n), g = c.getContext('2d'), N = makeNoise(sz[1] * 31 + 7);
     const base = soil ? col : mixc(col, [0, 0, 0], 0.18);
     g.fillStyle = rgb(mixc(base, [0, 0, 0], 0.35)); g.fillRect(0, 0, n, n);
@@ -863,13 +877,14 @@ const Render = (() => {
     const nk = sz[1] + (soil ? 's' : ''); let lum = aggLum.get(nk);
     if (!lum) {
       lum = new Float32Array(n * n);   // 1 MB per stone size (a handful of sizes)
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) lum[y * n + x] = soil ? 0.75 + N.fbm(x / 40, y / 40, 4) * 0.4 + (N.h(x * 5, y * 3) - 0.5) * 0.18 : 0.7 + N.fbm(x / 23, y / 23, 3) * 0.45 + (N.h(x * 7, y * 3) - 0.5) * 0.35;
+      for (let y = 0; y < n; y++) { if (y % 128 === 127) yield; for (let x = 0; x < n; x++) lum[y * n + x] = soil ? 0.75 + N.fbm(x / 40, y / 40, 4) * 0.4 + (N.h(x * 5, y * 3) - 0.5) * 0.18 : 0.7 + N.fbm(x / 23, y / 23, 3) * 0.45 + (N.h(x * 7, y * 3) - 0.5) * 0.35; }
       aggLum.set(nk, lum); if (aggLum.size > 6) aggLum.delete(aggLum.keys().next().value);
     }
     { const id = g.createImageData(n, n), d = id.data, bc = soil ? col : mixc(base, [0, 0, 0], 0.25); for (let i = 0, o = 0; i < n * n; i++, o += 4) { const l = lum[i]; d[o] = bc[0] * l; d[o + 1] = bc[1] * l; d[o + 2] = bc[2] * l; d[o + 3] = 255; } g.putImageData(id, 0, 0); }
     // stones: packed until the tile is covered about twice over; drawn with wrap-around so it tiles
     const count = Math.min(5000, Math.round((soil ? 0.6 : 1.3) * Math.pow(n / (sz[1] / T * n), 2)));
     for (let i = 0; i < count; i++) {
+      if (i % 400 === 399) yield;
       let d = sz[0] + (sz[1] - sz[0]) * Math.pow(N.r(), 0.9); if (N.r() < 0.06) d = sz[1] + (sz[2] - sz[1]) * Math.pow(N.r(), 2);
       if (soil && N.r() < 0.7) d *= 0.4;
       const r = Math.min(n * 0.3, d / T * n / 2); if (r < 0.7) continue;
@@ -886,7 +901,9 @@ const Render = (() => {
     }
     // prefiltered copies for distance (a pattern does not mipmap)
     const mips = [c]; let prev = c; for (const m of [128, 32]) { const q = off(m, m), qg = q.getContext('2d'); qg.imageSmoothingQuality = 'high'; qg.drawImage(prev, 0, 0, m, m); mips.push(q); prev = q; }
-    const tile = { mips, T }; aggTiles.set(ck, tile); return tile;
+    const tile = { mips, T };
+    while (aggTiles.size >= 12) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
+    aggTiles.set(ck, tile); return tile;
   }
   function pileColor(sim) {
     let t = 0, c = [0, 0, 0]; const bm = sim.D.byMat || {};
@@ -1294,8 +1311,18 @@ const Render = (() => {
     ctx.lineCap = 'round'; ctx.strokeStyle = '#3d4044'; lw(220); ctx.beginPath(); ctx.moveTo(ramA.x, ramA.y); ctx.lineTo(ramM.x, ramM.y); ctx.stroke();
     ctx.strokeStyle = lin(ramM.x, ramM.y, ramM.x + 80, ramM.y + 80, [[0, '#e6e8ea'], [1, '#8c9094']]); lw(110); ctx.beginPath(); ctx.moveTo(ramM.x, ramM.y); ctx.lineTo(ramB.x, ramB.y); ctx.stroke(); ctx.lineCap = 'butt';
     ctx.restore();
-    // load (world units)
-    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl); for (const it of Lo.items) if (!it.out) { const lx = it.lx - (it.sl || 0); drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet); } }
+    // load (world units). A heaped load is 300–500 stones; most of them lie wholly behind the side plate of the
+    // body: those are not drawn, and their sprites are painted a few at a time while the truck comes (the stone
+    // keeps its sprite when it slides out onto the feeder). Painting them all in one frame was a ~0.5 s freeze
+    // on a slow phone each time a truck arrived.
+    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb), hid = [];
+      loadMs = 0;
+      for (const it of Lo.items) if (!it.out) {
+        const lx = it.lx - (it.sl || 0);
+        if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet) hid.push(it); continue; }
+        drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet);
+      }
+      for (const it of hid) { if (loadMs >= LOAD_MS) break; loadSprite(it, wet); } }
     // the body (side plate in front of the load), in its own tilted frame, millimetres
     ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(-tl); ctx.scale(1 / mm, 1 / mm);
     if (lv === 0) {
@@ -1347,11 +1374,35 @@ const Render = (() => {
     return T;
   }
   // ---------- excavator feeding the hopper (true size; tracks and cab stand behind the crusher) ----------
+  // the opaque side of the dump body (the plate drawn in front of the load), in the tilted frame of the bed, mm
+  function sideOf(lv, Lb, Hb) {
+    if (lv === 0) return [[-80, 60], [Lb, 60], [Lb + 40, -Hb], [-80, -Hb * 0.9]];
+    const can = lv === 2 ? 2200 : 700;
+    return [[-200, 60], [Lb * 0.3, 140], [Lb, 140], [Lb + 120, -Hb], [Lb + can, -Hb - 160], [Lb + can, -Hb - 340], [Lb * 0.25, -Hb - 60], [-260, -Hb * 0.55]];
+  }
+  // is the disc (x, y, r) wholly inside the polygon?
+  function insideBy(P, x, y, r) {
+    let inn = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn;
+      const dx = xi - xj, dy = yi - yj, t = clamp(((x - xj) * dx + (y - yj) * dy) / (dx * dx + dy * dy || 1), 0, 1), ex = xj + dx * t - x, ey = yj + dy * t - y;
+      if (ex * ex + ey * ey < r * r) return false;
+    }
+    return inn;
+  }
+  // sprites of the load: at most LOAD_MS of painting a frame (the rest wait, drawn flat meanwhile)
+  const LOAD_MS = 8; let loadMs = 0;
+  function loadSprite(it, wet) {
+    const t = performance.now();
+    it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet;
+    loadMs += performance.now() - t;
+  }
   function drawLoadRock(it, x, y, a, wet) {
-    if (!it.cv || it.cvk !== QK) { if (spriteBudget <= 0 && it.cv) { /* keep old */ } else { it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; spriteBudget--; Rocks.renderSprite(it, QK, wet); } }
-    if (!it.cv) return;
-    const sz = it.cv.width / (it.cvk || QK);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz);
+    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet) && loadMs < LOAD_MS) loadSprite(it, wet);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
+    else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill('evenodd');
     ctx.restore();
   }
@@ -1428,14 +1479,62 @@ const Render = (() => {
   const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * H));
   let upStr = '', upObj = null, upT = 0, layerGen = 0;
   const drop = (c) => { if (c) c.width = 0; };
-  // a two-entry cache of built canvases (least recently used is emptied when a third is made)
+  // a two-entry cache of built canvases (least recently used is emptied when a third is made; the one in use,
+  // if given, is never emptied)
   const faceC = new Map(), gravC = new Map();
-  function keep(m, k, build) {
+  function keep(m, k, build, inUse) {
     let c = m.get(k);
     if (c) { m.delete(k); m.set(k, c); return c; }
     c = build(); m.set(k, c);
-    while (m.size > 2) { const k0 = m.keys().next().value; drop(m.get(k0)); m.delete(k0); }
+    for (const k0 of [...m.keys()]) { if (m.size <= 2) break; if (k0 !== k && m.get(k0) !== inUse) { drop(m.get(k0)); m.delete(k0); } }
     return c;
+  }
+  // ---------- painting in idle time ----------
+  // The sky, the quarry face, the yard tile and the stockpile tiles of the next shift cost ~0.5 s on a fast
+  // phone (seconds on a slow one) in the first frame of the shift. While the office shows they are painted in
+  // small slices when the phone is idle; whatever is not finished when the shift starts is finished then.
+  const jobs = new Map(); let jobT = 0, preSky = null;
+  const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 250 }) : setTimeout(() => f(null), 30));
+  // make the browser raster what was drawn on a canvas now, not when it is first drawn on the screen
+  function settle(c) { try { if (window.createImageBitmap) createImageBitmap(c, 0, 0, 1, 1).then(b => b.close && b.close(), () => {}); else c.getContext('2d').getImageData(0, 0, 1, 1); } catch (e) { /* ignore */ } }
+  function addJob(key, gen, done) { if (jobs.has(key)) return; jobs.set(key, { gen, done }); if (!jobT) jobT = idle(pump); }
+  function finishJob(key) { const j = jobs.get(key); if (!j) return; jobs.delete(key); j.done(drain(j.gen)); }
+  function pump(dl) {
+    jobT = 0;
+    const t0 = performance.now(), left = () => dl && dl.timeRemaining ? dl.timeRemaining() > 1 : performance.now() - t0 < 8;
+    while (jobs.size && left()) {
+      const [key, j] = jobs.entries().next().value;
+      const r = j.gen.next(); if (r.done) { jobs.delete(key); j.done(r.value); }
+    }
+    if (jobs.size) jobT = idle(pump);
+  }
+  function* skyGen(save, weather, k) {
+    const a = buildBg(save, weather, 7.5, k / 2); settle(a); yield;
+    const b = buildBg(save, weather, 14.5, k / 2); settle(b); yield;
+    const r = buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
+    return { bgA: a, bgB: b, range: r };
+  }
+  const skyKeyOf = (save, weather) => [RS, save ? save.day : 0, weather.kind].join('|');
+  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost'].join('|');
+  const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow'].join('|');
+  // the stockpiles of a shift start grey (nothing crushed yet) and turn the colour of the rock being crushed
+  function prewarm(save, weather) {
+    if (!save || !weather || typeof document === 'undefined') return;
+    const skyK = skyKeyOf(save, weather), faceK = faceKeyOf(save, weather), gravK = gravKeyOf(weather), wet = weather.wet > 0.5;
+    if (layers.skyKey !== skyK && !(preSky && preSky.key === skyK)) {
+      const k = RS; addJob('sky|' + skyK, skyGen(save, weather, k), (o) => { if (preSky && preSky.key !== skyK) { drop(preSky.bgA); drop(preSky.bgB); drop(preSky.range); } preSky = Object.assign({ key: skyK }, o); });
+    }
+    if (!faceC.has(faceK)) addJob('face|' + faceK, faceGen(save, weather), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); });
+    if (!gravC.has(gravK)) addJob('grav|' + gravK, gravelGen(weather), (c) => { settle(c); keep(gravC, gravK, () => c, layers.gravel); });
+    const up = save.up || {}, sz = up.sikt ? [63, 90, 120] : [4, 22, Math.round((save.css || 80) * 1.45)];
+    const dep = Career.deposit(save); let t = 0, c = [0, 0, 0];
+    for (const key in dep) { const m = MATS[key]; if (!m || m.steel || m.soil) continue; const w = dep[key], col = mixc(m.base, m.fresh, 0.55); c = c.map((v, i) => v + col[i] * w); t += w; }
+    const cols = [[160, 156, 148]]; if (t > 0) cols.push(c.map(v => v / t));
+    const tiles = cols.map(col => [sz, col, false]); if (up.scalper) tiles.push([[1, 6, 50], [118, 98, 74], true]);
+    for (const [z, col0, soil] of tiles) {
+      let col = wet ? mixc(col0, [38, 36, 34], 0.3) : col0; col = col.map(v => Math.round(v / 4) * 4);
+      const ck = aggKey(z, col, soil); if (!aggTiles.has(ck)) addJob('agg|' + ck, aggGen(z, col, soil), (tile) => { for (const m of tile.mips) settle(m); });
+    }
   }
   function ensureLayers(sim, save, weather, dt) {
     // detail follows the zoom once the pinch has settled
@@ -1445,24 +1544,27 @@ const Render = (() => {
     const up = save && save.up; upT -= dt;
     if (up !== upObj || upT <= 0) { upStr = up ? JSON.stringify(up) : ''; upObj = up; upT = 0.25; }
     const day = save ? save.day : 0;
-    const skyK = [RS, day, weather.kind].join('|');
+    const skyK = skyKeyOf(save, weather); void day;
     // the quarry face and the yard tile are costly to paint (~0.5 s on a fast phone, seconds on an old one):
     // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
-    const wetK = !!(weather && weather.wet > 0.5);
-    const faceK = [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', wetK, weather.kind === 'snow' || weather.kind === 'frost'].join('|');
-    const gravK = [wetK, weather.kind === 'snow'].join('|');
+    const faceK = faceKeyOf(save, weather);
+    const gravK = gravKeyOf(weather);
     const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : ''].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
     if (layers.skyKey !== skyK) {
       drop(layers.bgA); drop(layers.bgB); drop(layers.range);
-      layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2);
-      layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6);   // drawn at most at 0.6 × RS (half-size far scene, ≤ 1.2 scale)
+      finishJob('sky|' + skyK);   // painted (or begun) while the office showed?
+      if (preSky && preSky.key === skyK) { layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; }
+      else {
+        layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2);
+        layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6);   // drawn at most at 0.6 × RS (half-size far scene, ≤ 1.2 scale)
+      }
       layers.skyKey = skyK;
     }
-    if (layers.faceKey !== faceK) { layers.face = keep(faceC, faceK, () => buildFace(save, weather)); layers.faceKey = faceK; }
-    if (layers.gravKey !== gravK) { layers.gravel = keep(gravC, gravK, () => buildGravel(weather)); layers.gravKey = gravK; }
+    if (layers.faceKey !== faceK) { finishJob('face|' + faceK); layers.face = keep(faceC, faceK, () => buildFace(save, weather), layers.face); layers.faceKey = faceK; }
+    if (layers.gravKey !== gravK) { finishJob('grav|' + gravK); layers.gravel = keep(gravC, gravK, () => buildGravel(weather), layers.gravel); layers.gravKey = gravK; }
     if (layers.machKey !== machK) {
       const k = Math.min(QK, kCap);
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
@@ -1477,7 +1579,7 @@ const Render = (() => {
     const dt = opt.dt || 0.016;
     view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
-    spriteBudget = 4;
+    spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
@@ -1807,6 +1909,7 @@ const Render = (() => {
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
     if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
+    else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -1820,6 +1923,10 @@ const Render = (() => {
     const sz = r.cv.width / (r.cvk || QK);
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
     ctx.drawImage(r.cv, -sz / 2, -sz / 2, sz, sz);
+    // a phone that has had to lower the resolution draws a pebble under ~3 px across with its sprite alone, and
+    // leaves out bevels under ~half a pixel wide (they cannot be seen; they are up to a dozen paths a stone)
+    const spx = view.camZ * RS;
+    if (lowQ && r.rad * spx < 1.5) { ctx.restore(); return; }
     // facet lighting in world space (rotates correctly with the stone)
     const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
     const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
@@ -1832,7 +1939,7 @@ const Render = (() => {
     ctx.fillStyle = gb; ctx.fill();
     // narrow bevels along the edges: lit edges catch light, edges facing away fall into shade
     const bw = clamp(R * 0.07, 1.2, 6);
-    for (let i = 0; i < p.length; i++) {
+    if (!(lowQ && bw * spx < 0.6)) for (let i = 0; i < p.length; i++) {
       const a = p[i], q = p[(i + 1) % p.length];
       let nx = q.y - a.y, ny = -(q.x - a.x); const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }          // outward
@@ -2066,5 +2173,5 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, decalFit, plateRects, frame, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

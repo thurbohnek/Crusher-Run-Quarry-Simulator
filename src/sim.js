@@ -356,9 +356,34 @@ class Sim {
       const j = this.parts.findIndex(q => q.st >= 2 && q.st <= 4);
       if (j >= 0) { const q = this.parts[j]; if (q.st < 4) { if (q.counted) this.pileT = (this.pileT || 0) + q.kg * this.TLm / 1000; else this.deliver(q.kg, q.size, q.mat, q.src); } this.parts.splice(j, 1); }
       else if (passed) { this.deliver(kg, sizeMm, mat, this._src || 'other'); return; }
+      else if (this.parts.length > 1800) this.mergeGrains(1600);
     }
     const r = clamp(sizeMm / this.mmpx * 0.5, 0.8, 5.5);
     this.parts.push({ src: this._src || 'other', x, y, vx, vy, r, kg, size: sizeMm, mat, c: mat.grav ? mat.grav[(this.rng() * mat.grav.length) | 0] : '#999', st: 0, passed: !!passed, rot: this.rng() * 3 });
+  }
+  // Soil crumbs and grit lying on a heaped feeder are not yet product and cannot be counted out. Over the
+  // cap (2500 crumbs were seen on a dirty heaped load) the oldest of them are merged into a like grain close by
+  // (same material, source, size class and kind): the mass stays in the plant and is counted when it passes.
+  mergeGrains(target) {
+    const P = this.parts, cs = 12, H = new Map(), key = (x, y) => Math.floor(x / cs) * 8192 + Math.floor(y / cs);
+    const like = (p) => p.st === 0 && !p.passed && !p.grizzly && !p.chunk;
+    for (const p of P) if (like(p)) { const k = key(p.x, p.y); let a = H.get(k); if (!a) H.set(k, a = []); a.push(p); }
+    let n = P.length;
+    for (const p of P) {   // oldest first
+      if (n <= target) break;
+      if (!like(p) || p.gone) continue;
+      const cx = Math.floor(p.x / cs), cy = Math.floor(p.y / cs), bin = Sim.sieveBin(p.size); let best = null, bd = cs * cs * 4;
+      for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iy = cy - 1; iy <= cy + 1; iy++) {
+        const a = H.get(ix * 8192 + iy); if (!a) continue;
+        for (const q of a) {
+          if (q === p || q.gone || q.mat !== p.mat || q.src !== p.src || !q.soil !== !p.soil || !q.fine !== !p.fine || Sim.sieveBin(q.size) !== bin) continue;
+          const d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y); if (d < bd) { bd = d; best = q; }
+        }
+      }
+      if (!best) continue;
+      best.kg += p.kg; p.gone = true; n--;
+    }
+    if (n < P.length) { let w = 0; for (let i = 0; i < P.length; i++) if (!P[i].gone) P[w++] = P[i]; P.length = w; }
   }
   toParticles(x, y, vx, vy, kg, sizeMm, mat, passed, spread) {
     const n = clamp(Math.round(sizeMm / 6) + 1, 1, 6);
@@ -1021,8 +1046,12 @@ class Sim {
       const b = this.rocks[i], r = b.rock;
       if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.5);
       if (r.archT > 0) r.archT = Math.max(0, r.archT - dt * 0.25);
+      // a stone that got under the feeder pan (squeezed out past the back plate by a heaped load) or into the
+      // frame never went through the jaw: it is shovelled back onto the feeder; only stones under the jaw pass
+      const F = G.FEED;
+      if (!r.passed && b.x > G.BELT_X1 + 40 && b.y > F.y0 + (F.y1 - F.y0) * clamp((b.x - F.x0) / (F.x1 - F.x0), 0, 1) + 150) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
       // passed: below the jaw, or resting on the belt under the jaw lip (it must be free to ride out)
-      if (!r.passed && (b.y > G.BOT + 14 || (b.y > G.BOT - 40 && b.y + r.rad * 0.75 > G.BELT_Y - 6))) {
+      if (!r.passed && b.x < G.BELT_X1 + 40 && (b.y > G.BOT + 14 || (b.y > G.BOT - 40 && b.y + r.rad * 0.75 > G.BELT_Y - 6))) {
         r.passed = true; b.cat = 2;
         if (!r.steel && r.A < 1400) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
@@ -1136,6 +1165,8 @@ class Sim {
         const b = this.addRock(it.poly, p1.H.x + rx, p1.H.y + ry, it.a - p1.tilt, it.mat, { fol: it.fol, tex: it.tex });
         this._src = null;
         if (!b) continue;
+        // the stone keeps the look it had in the bed: the renderer's sprite of it (same outline, texture and wetness)
+        if (it.cv) { const r = b.rock; r.cv = it.cv; r.cvk = it.cvk; r.cvWet = it.cvWet; r.vpoly = it.vpoly; r.dirty = false; r.fromLoad = true; it.cv = null; }
         const sp = 350 / this.mmpx;   // sliding off the bed
         b.vx = -Math.cos(p1.tilt) * sp + this.rng.range(-40, 40); b.vy = Math.sin(p1.tilt) * sp * 0.5; b.w = this.rng.range(-1.5, 1.5);
         if (it.mat.steel) this.emit('steelIn');
