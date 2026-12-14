@@ -1561,12 +1561,15 @@ const Render = (() => {
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
     const len = m * perM, x = 22, y = 1112;
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
-    ctx.fillStyle = 'rgba(14,15,17,.55)'; ctx.fillRect(x - 8, y - 26, len + 16, 36);
+    // the label stays at least ~10.5 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
+    const fs = Math.max(17, 10.5 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
+    ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
+    ctx.fillStyle = 'rgba(14,15,17,.55)'; ctx.fillRect(x - 8, y - 12 - fs, Math.max(len, ctx.measureText(lab).width) + 16, fs + 22);
     ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y, len, 4);
     const half = len / 2; ctx.fillStyle = '#14161a'; ctx.fillRect(x + half, y, half, 4);
     ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y - 6, 2, 14); ctx.fillRect(x + len - 2, y - 6, 2, 14);
-    ctx.font = '700 17px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(m < 1 ? (m * 100) + ' cm' : m + ' m', x, y - 9);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(lab, x, y - 9);
   }
 
   // ---------- moving machine parts ----------
