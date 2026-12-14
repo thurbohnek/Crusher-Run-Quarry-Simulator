@@ -215,10 +215,17 @@ const Machine = (() => {
   }
   function setCSS(sim, cssMm) {
     const M = sim.m, want = cssMm / sim.mmpx;
+    const S0 = M.S.x, held = M.state && M.Sset != null && Math.abs(S0 - M.Sset) > 0.5;
+    // solve from the build pose (phi 0), not from the live jaw: from a jaw held open the toggle solver
+    // lands on the wrong branch and the new setting comes out far off (or the plates overlap)
+    const keepPhi = M.phi; M.phi = 0;
     let lo = M.S0.x - 200, hi = M.S0.x + 200;
     for (let it = 0; it < 40; it++) { M.S.x = (lo + hi) / 2; const r = measure(sim); if (r.css > want) lo = M.S.x; else hi = M.S.x; }
     M.Sset = M.S.x;
     const r = measure(sim); M.cssPx = r.css; M.ossPx = r.oss;
+    M.phi = keepPhi;
+    // a jaw held open (relief, clearing) is not snapped shut: drive() moves the seat to the new setting at its own rate
+    if (held) M.S.x = S0;
     return r;
   }
 
