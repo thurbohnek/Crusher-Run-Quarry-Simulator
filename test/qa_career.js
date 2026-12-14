@@ -65,4 +65,17 @@ const uniq = (a) => new Set(a).size === a.length;
   ok(!s.tender || s.tender.bid === null, 'no stale tender left');
 }
 
+// --- a frame agreement whose weekly delivery was cancelled must not hold a frame slot for ever ---
+{
+  const s = Career.newGame('T'); s.seed = 3; s.tier = 1; s.up.sikt = true; s.prodAvg = 300; s.stats.days = 10;
+  s.offers = [{ id: 99, cust: 'Reg', job: 'x', key: 'f032', t: 400, price: 140, days: 20, made: 0, frameOf: { tw: 100, weeks: 4 } }];
+  Career.acceptOffer(s, 99);
+  for (let d = 0; d < 30; d++) {
+    const wk = s.contracts.find(c => c.frame === 99);
+    if (wk && /week 2 of/.test(wk.job)) Career.cancelContract(s, wk.id);   // the player cancels week 2
+    Career.endDay(s, fakeD(500), null);
+  }
+  ok(!(s.frames || []).some(f => f.id === 99), 'frame agreement with a cancelled week is gone once all weeks are issued (frames: ' + JSON.stringify((s.frames || []).map(f => f.done + '/' + f.weeks + ' left ' + f.left)) + ')');
+}
+
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

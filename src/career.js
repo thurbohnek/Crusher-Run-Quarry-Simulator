@@ -574,6 +574,9 @@ const Career = (() => {
 
   // ---------- frame agreements: a regular customer takes a set amount every week ----------
   function framesTick(s, rep) {
+    // an agreement with every week issued and none still open can never complete (a week was cancelled): let it go,
+    // or it holds one of the two frame slots for ever
+    if (s.frames) s.frames = s.frames.filter(f => f.left > 0 || s.contracts.some(c => c.frame === f.id));
     for (const f of (s.frames || [])) {
       if (f.left <= 0 || s.day < f.next) continue;
       f.left--; f.next = s.day + 5; f.week++;
