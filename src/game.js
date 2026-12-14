@@ -1275,6 +1275,9 @@
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
   window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)
+  // for automated tests (developer mode only): run the shift clock on by some hours, e.g. __rcSkip(8) → 15:00 and the overtime
+  // question on the next frame. Returns the new clock hour, or undefined outside developer mode or a shift.
+  window.__rcSkip = (h) => { if (!DEV() || mode !== 'shift' || !(h > 0)) return undefined; shiftT = Math.min(shiftT + h / 8 * DAY_LEN, DAY_LEN * OT_MAX); return 7 + 8 * shiftT / DAY_LEN; };
   requestAnimationFrame(frame);
   sim = demoSim();
   // ---------- studio kit: anonymous play stats, Send feedback (studio-kit/runtime/25-stats.js) ----------
