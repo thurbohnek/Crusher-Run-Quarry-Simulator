@@ -52,4 +52,17 @@ const uniq = (a) => new Set(a).size === a.length;
   ok(!s.investor, 'investor gone after the last day although nothing was sold');
 }
 
+// --- tender: created for Monday, 'bids close after today's shift': decided by the very next endDay ---
+{
+  const s = Career.newGame('T'); s.seed = 4; s.tier = 1; s.up.sikt = true; s.prodAvg = 300; s.rep = 80;
+  let created = null, decidedAfter = null;
+  for (let d = 0; d < 12 && decidedAfter === null; d++) {
+    const rep = Career.endDay(s, fakeD(300), null);
+    if (created !== null && rep.events.some(e => /tender from|gave the tender/.test(e.text))) decidedAfter = d - created;
+    if (created === null && s.tender) { created = d; ok(Career.dateOf(s.day).getUTCDay() === 1, 'tender opens on a Monday'); Career.placeBid(s, 'mid'); }
+  }
+  ok(decidedAfter === 1, 'tender decided after the first shift with the bid in (after ' + decidedAfter + ' shifts)');
+  ok(!s.tender || s.tender.bid === null, 'no stale tender left');
+}
+
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

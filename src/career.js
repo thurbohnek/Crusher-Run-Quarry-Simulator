@@ -613,7 +613,7 @@ const Career = (() => {
       if (!key) return;
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
       const avg = Math.max(150, s.prodAvg || 300), days = 8 + Math.floor(r() * 5);
-      s.tender = { id: s.day * 1000 + 313, cust, job, key, t: Math.round(avg * Math.min(0.6, advise(s, key).share + 0.2) * days * 0.8 / 50) * 50, base: Math.round(PRODUCTS[key].price * Q(s).price * (1.22 + r() * 0.1)), days, closes: s.day + 1, bid: null };
+      s.tender = { id: s.day * 1000 + 313, cust, job, key, t: Math.round(avg * Math.min(0.6, advise(s, key).share + 0.2) * days * 0.8 / 50) * 50, base: Math.round(PRODUCTS[key].price * Q(s).price * (1.22 + r() * 0.1)), days, closes: s.day, bid: null };   // bids close after this (Monday's) shift, as the Orders tab and the report say
       rep && rep.events.push({ good: true, text: `${cust} has put out a tender for ${s.tender.t} t ${PRODUCTS[key].name}. Bids close tomorrow: see Orders.` });
     }
   }
