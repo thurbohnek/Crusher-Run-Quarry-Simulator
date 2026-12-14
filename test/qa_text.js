@@ -41,10 +41,25 @@ function finaleSave() {
   s.contracts = [{ id: 1200779, cust: Career.QUARRIES[0].grand.cust, job: Career.QUARRIES[0].grand.job + ' · Lot 3', key: 'f63120', t: 3000, price: 200, days: 24, due: 144, made: 2999.8, grand: true }];
   delete s.goals.done.grand; delete s.finalShown; return s;
 }
+function movesSave() {   // the first grand project is done: the overview offers the other three quarries
+  const s = finaleSave(); s.contracts = []; s.grand = { state: 'done', day: 120, lots: 3, done: 3, start: 100, end: 140 }; s.goals.done.grand = 140; s.finalShown = 1; return s;
+}
 function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.neg = 5; s.up.breaker = 1; s.up.magnet = true; return s; }
 
 (async () => {
   const b = await chromium.launch(); let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
+  // report lines with a count: one piece / two pieces (was "Scrap iron (1 pcs)")
+  {
+    const fakeD = (t) => ({ tonnes: t, kg: t * 1000, hist: Float64Array.from([0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0].map(v => v * t)), byMat: { granitt: t * 0.6, gneis: t * 0.4 }, kWh: t * 1.2,
+      crushes: 0, blows: 0, spalls: 0, splits: 0, trips: 0, toggles: 0, reliefs: 0, clears: 0, rejectT: 0, bySrc: {}, steelOut: 0, scrap: 0, maxAmps: 0, fedT: t * 1.05, dumps: 0, jamT: 0, oversizeIn: 0, runT: 1000, idleT: 0, leftT: 0 });
+    for (const [n, piece, rock] of [[1, '1 piece', '1 rock went'], [2, '2 pieces', '2 rocks went'], [1200, '1,200 pieces', '1,200 rocks went']]) {
+      const s = midSave(); const D = Object.assign(fakeD(200), { scrap: n, overspill: n, beltDmgKr: 5000 });
+      const rep = Career.endDay(s, D, null), txt = [...rep.lines, ...rep.costs].map(x => x[0]).concat(rep.events.map(e => e.text));
+      ok(txt.includes('Scrap iron (' + piece + ')') && txt.includes('Repair: rock over the edge (' + piece + ')') && txt.some(t => t.startsWith(rock + ' over the edge')), `report counts ${n}: "${piece}", "${rock}"`);
+    }
+  }
+  // the goal card's placeholder in shell.html matches the number of goals (it said 1/22 with 23 goals)
+  { const m = fs.readFileSync(path.join(__dirname, '..', 'src', 'shell.html'), 'utf8').match(/id="goalLab">Goal 1\/(\d+)</); ok(m && +m[1] === Career.GOALS.length, 'shell.html goal placeholder Goal 1/' + (m && m[1]) + ' of ' + Career.GOALS.length + ' goals'); }
   const all = new Map();   // text -> where it was seen
   const add = (t, where) => { for (const line of String(t).split('\n')) { const l = line.trim(); if (l && !all.has(l)) all.set(l, where); } };
   async function page(save, extra) {
@@ -81,6 +96,10 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
   // 1: fresh install: title, handbook, settings, new company, day 1, the first shift and its report
   {
     const p = await page(null);
+    // one shared formatter for numbers, tonnes and plurals (util.js fmt), used by career.js and game.js
+    const F = await p.evaluate(() => [fmt.pl(1, 'piece'), fmt.pl(2, 'piece'), fmt.pl(0, 'working day'), fmt.pl(1, 'working day'), fmt.pl(1234, 'tonne'), fmt.pl(1, 'quarry', 'quarries'), fmt.pl(3, 'quarry', 'quarries'), fmt.n(1234567.4), fmt.t(12.34), fmt.t(1234.4), fmt.kr(-1e5)]);
+    ok(F.join('|') === '1 piece|2 pieces|0 working days|1 working day|1,234 tonnes|1 quarry|3 quarries|1,234,567|12.3|1,234|−$9,300', 'fmt.pl / fmt.n / fmt.t: ' + F.join('|'));
+    ok(await p.evaluate(() => window.__rcSkip(8)) === undefined, '__rcSkip does nothing outside a shift');
     await p.harvest('title');
     await p.click('#bBook'); await p.waitForTimeout(150); await p.harvest('handbook'); await p.click('#bBk');
     await p.click('#bSet'); await p.waitForTimeout(150); await p.harvest('settings (title)'); await p.click('#bSetBk');
@@ -110,14 +129,18 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
     await p.click('#bCont'); await p.waitForTimeout(500); await p.closeCards();
     await p.tabs('late'); await p.harvest('late office');
     await p.click('#bShift'); await p.waitForTimeout(2500); await p.click('#tFeed'); await p.waitForTimeout(5000); await p.click('#cPlus'); await p.waitForTimeout(500); await p.harvest('late shift');
-    // spool the clock: a "toggle broken" wait runs the clock 14× (the same as a real repair)
-    await p.evaluate(() => { const sm = window.__rcSim(); sm.m.state = 'broken'; sm.m.timer = 1e6; });
-    await p.waitForFunction(() => document.getElementById('bOtNo') || document.getElementById('bOff'), null, { timeout: 60000 }).catch(() => {});
+    // run the clock on to 15:00 with the developer hook (the plant keeps running: no broken toggle plate on the screen)
+    const h = await p.evaluate(() => window.__rcSkip(8)); ok(h >= 15 && h < 16, '__rcSkip(8) runs the clock to 15:00 (' + h + ')');
+    await p.waitForFunction(() => document.getElementById('bOtNo') || document.getElementById('bOff'), null, { timeout: 20000 }).catch(() => {});
     await p.harvest('overtime ask');
-    if (await p.$('#bOtYes')) { await p.click('#bOtYes'); await p.waitForTimeout(300); await p.harvest('overtime'); await p.waitForFunction(() => document.getElementById('bOff'), null, { timeout: 60000 }).catch(() => {}); }
+    ok(!!(await p.$('#bOtYes')), 'the overtime question came at 15:00');
+    if (await p.$('#bOtYes')) { await p.click('#bOtYes'); await p.waitForTimeout(1500); await p.harvest('overtime');
+      const h2 = await p.evaluate(() => window.__rcSkip(9)); ok(h2 === 19, '__rcSkip stops at 19:00 (' + h2 + ')');
+      await p.waitForFunction(() => document.getElementById('bOff'), null, { timeout: 20000 }).catch(() => {}); }
     else if (await p.$('#bOtNo')) await p.click('#bOtNo');
     await p.waitForTimeout(500); await p.harvest('late report');
     ok(!!(await p.$('#bOff')), 'late shift reached the report');
+    ok(all.has('Friday 15 October 2027 · overtime 4.0 h') && all.has('It was 19:00, so the crew went home.'), 'the report shows four hours of overtime up to 19:00');
     errs.push(...p.errs); await p.context().close();
   }
   // 4: the finale (last milestone falls on this shift's books)
@@ -145,6 +168,26 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
     await p.click('#bLeftEnd'); await p.waitForTimeout(600); await p.harvest('report after leaving');
     errs.push(...p.errs); await p.context().close();
   }
+  // 7: the first grand project is done: the overview offers new quarries, each with its own grand project
+  {
+    const p = await page(movesSave());
+    await p.click('#bCont'); await p.waitForTimeout(500); await p.closeCards();
+    await p.click('[data-t="overview"]'); await p.waitForTimeout(150); await p.harvest('new quarries');
+    const cards = await p.$$eval('[data-mv]', els => els.map(e => e.closest('.card').innerText));
+    ok(cards.length === 3 && cards.every(t => /· its own grand project: the [^:]+$/m.test(t.split('\n').find(l => /grand project/.test(l)) || '')), 'quarry cards: one colon, lower-case "the" in "its own grand project: the …"');
+    ok(cards.some(t => t.includes('its own grand project: the Ridge Rail Link (track ballast and formation)')) || cards.some(t => /its own grand project: the Ridge Rail Link/.test(t)), 'Northern Ridge card names the Ridge Rail Link');
+    errs.push(...p.errs); await p.context().close();
+  }
+  // 8: without developer mode the clock hook is dead, even in a shift
+  {
+    const p = await page(midSave());
+    await p.click('#bCont'); await p.waitForTimeout(500); await p.closeCards();
+    await p.click('#bShift'); await p.waitForTimeout(2500);
+    await p.evaluate(() => Studio.dev(false)); await p.waitForTimeout(1200);   // DEV() re-reads the kit flag after a second
+    ok(await p.evaluate(() => window.__rcSkip(8) === undefined && window.__rcSim() === undefined), '__rcSkip and __rcSim are off without developer mode');
+    await p.waitForTimeout(800); ok(!(await p.$('#bOtYes')), 'and the clock did not move (no overtime question)');
+    errs.push(...p.errs); await p.context().close();
+  }
   await b.close();
 
   const texts = [...all.keys()];
@@ -156,7 +199,12 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
   bad(/\S {2,}\S/, 'no double spaces');
   bad(/\b(granitt|gneis|skifer|marmor|kjegle|sikt|spreng|jord|stein|knuser|steinbrudd|pukk|grus|kunde|ordre|dag|uke|skift|kr)\b/i, 'no Norwegian words or internal ids');
   bad(/norw|norge|norsk|steel ?works|stålverk|mo i rana|[æøåÆØÅ]/i, 'no references to Norway or the steel works');
-  bad(/(^|[^\d.,])1 (days|working days|trucks|tonnes|rocks|loads|times|hours|weeks|lots|orders|blocks|stones|lines|stars)\b/, 'no "1 <plural>"');
+  bad(/(^|[^\d.,])1 (days|working days|trucks|tonnes|rocks|loads|times|hours|weeks|lots|orders|blocks|stones|lines|stars|pieces)\b/, 'no "1 <plural>"');
+  bad(/\bpcs\b/, 'no "pcs" (pieces are counted in words: "1 piece", "2 pieces", "1 in stock")');
+  bad(/\(\$[\d,]+\)/, 'no amount in brackets after a name (the rescue list reads "X for $1,234")', t => /\) \(\$/.test(t));
+  bad(/grand project: The |grand project: [^·]*: /, 'a grand project inside a sentence has no capital "The" and no second colon');
+  ok(all.has('1 in stock') && all.has('0 in stock'), 'spare toggle plates: "0 in stock" / "1 in stock"');
+  ok([...all.keys()].some(t => /ran for 29 working days/.test(t)), 'rescue screen: "ran for 29 working days"');
   bad(/\b(colors?|catalog|millimeters?|meters?|tons)\b/i, 'UK spelling throughout (colour, catalogue, millimetre, metre, tonne)');
   bad(/\d{4,}\s?t\b/, 'tonnages of 1,000 and more have a thousands separator', t => !/\b(19|20)\d\d\b/.test(t));
   bad(/motorway/i, 'no motorway wording at another quarry\'s grand project', t => /^Cancel|cancelled as a whole/.test(t));

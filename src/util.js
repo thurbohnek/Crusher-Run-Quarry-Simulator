@@ -144,7 +144,12 @@ const DEV = (() => { let v = null, t = 0; return () => { const n = Date.now(); i
 const fmt = {
   cur: 'USD',
   setCur() {},
-  t(v) { return v >= 100 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1); },
+  // whole numbers in text, UK style with a thousands separator: 1,234
+  n(v) { return Math.round(v).toLocaleString('en-GB'); },
+  // a count with its noun in the right number: pl(1, 'working day') → '1 working day', pl(2, 'piece') → '2 pieces'
+  pl(c, one, many) { return fmt.n(c) + ' ' + (Math.round(c) === 1 ? one : many || one + 's'); },
+  // tonnes: one decimal below 100 t, whole tonnes with a thousands separator above
+  t(v) { return v >= 100 ? fmt.n(v) : v.toFixed(1); },
   // whole amounts: rounded to a sensible step in the chosen currency
   kr(v) {
     const C = CURRENCIES[this.cur] || CURRENCIES.USD, x = Math.abs(v) * C.rate;
