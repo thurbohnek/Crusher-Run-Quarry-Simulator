@@ -714,18 +714,17 @@
     save.carryT = D.leftT || 0;
     lastReport = rep;
     if (note) rep.events.unshift(note);
-    const got = Career.checkGoals(save, null);
+    const got = Career.goalsAfterShift(save, rep);   // a milestone grant becomes a report line, and rep.money the new balance
     try { rep.tip = Career.advice(save, rep, D); } catch (e) { rep.tip = null; }
     for (const g of got) rep.events.push({ good: true, text: `Milestone reached: ${g.name}.${g.rep ? ' Reputation +' + g.rep + '.' : ''}${g.grant ? ' The regional business fund pays out a ' + kr(g.grant) + ' start-up grant.' : ''}` });
-    rep.money = save.money; // PTL M-01: milestone grants are paid in checkGoals, after endDay set rep.money
     if (got.length) Sound.ui('goal');
     if (rep.income > 0) setTimeout(() => Sound.ui('cash'), 500);
     Career.store(save); Career.clearShift();   // in this order: the day has moved on before the checkpoint goes
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
-    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
+    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay - (rep.grants || 0)), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
     /* only on good shifts (Ørjan 5.12): never after a loss-making day or the day the bank pulled the plug, never over a card */
-    if ((got.length || rep.newBest) && rep.netDay >= 0 && !save.over && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && lastReport === rep && !adUp() && !$('adCard')) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);
+    if ((got.length || rep.newBest) && rep.netDay - (rep.grants || 0) >= 0 && !save.over && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && lastReport === rep && !adUp() && !$('adCard')) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);
     if (got.some(g => g.final) && !save.finalShown) pendingFinale = true;   // finalShown is stored when it plays (closed on the report, it plays on Continue)
   }
   // ---------- the finale ----------

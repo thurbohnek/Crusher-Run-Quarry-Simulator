@@ -750,6 +750,17 @@ const Career = (() => {
     }
     return out;
   }
+  // milestones reached at the end of a shift: a grant is money in the account, so it goes on the report as a line
+  // (Result + the old balance = In the account), and into the day's history
+  function goalsAfterShift(s, rep) {
+    const got = checkGoals(s, null);
+    for (const g of got) if (g.grant) {
+      rep.lines.push(['Start-up grant: ' + g.name, g.grant]); rep.netDay += g.grant; rep.grants = (rep.grants || 0) + g.grant;
+      const h = s.hist[s.hist.length - 1]; if (h && h.day === rep.day) h.net = Math.round(h.net + g.grant);
+    }
+    rep.money = s.money; { const h = s.hist[s.hist.length - 1]; if (h && h.day === rep.day) h.money = Math.round(s.money); }
+    return got;
+  }
   // the next goal to show: the first not done (tutorial goals in order, later ones as they come)
   function nextGoal(s) { if (!s.goals) return null; return GOALS.find(g => !s.goals.done[g.id]) || null; }
   function goalsDone(s) { return s.goals ? Object.keys(s.goals.done).length : 0; }
@@ -761,7 +772,7 @@ const Career = (() => {
     VERSION, newGame, load, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
-    endDay, takeLoan, repay, bookUsed, bookHeld, bookFull, BOOK, moveLosses, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, takeLoan, repay, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, GOALS, checkGoals, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
