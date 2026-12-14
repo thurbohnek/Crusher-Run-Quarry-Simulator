@@ -1382,6 +1382,15 @@ const Render = (() => {
   const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * H));
   let upStr = '', upObj = null, upT = 0, layerGen = 0;
   const drop = (c) => { if (c) c.width = 0; };
+  // a two-entry cache of built canvases (least recently used is emptied when a third is made)
+  const faceC = new Map(), gravC = new Map();
+  function keep(m, k, build) {
+    let c = m.get(k);
+    if (c) { m.delete(k); m.set(k, c); return c; }
+    c = build(); m.set(k, c);
+    while (m.size > 2) { const k0 = m.keys().next().value; drop(m.get(k0)); m.delete(k0); }
+    return c;
+  }
   function ensureLayers(sim, save, weather, dt) {
     // detail follows the zoom once the pinch has settled
     if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = camFor(sim).Z;
@@ -1391,9 +1400,13 @@ const Render = (() => {
     if (up !== upObj || upT <= 0) { upStr = up ? JSON.stringify(up) : ''; upObj = up; upT = 0.25; }
     const day = save ? save.day : 0;
     const skyK = [RS, day, weather.kind].join('|');
-    const faceK = [day, weather.kind, save ? Career.depositName(save) : ''].join('|');
+    // the quarry face and the yard tile are costly to paint (~0.5 s on a fast phone, seconds on an old one):
+    // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
+    const wetK = !!(weather && weather.wet > 0.5);
+    const faceK = [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', wetK, weather.kind === 'snow' || weather.kind === 'frost'].join('|');
+    const gravK = [wetK, weather.kind === 'snow'].join('|');
     const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : ''].join('|');   // paint and decal: Equipment · Looks
-    const key = [skyK, faceK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
+    const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
     if (layers.skyKey !== skyK) {
@@ -1402,7 +1415,8 @@ const Render = (() => {
       layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6);   // drawn at most at 0.6 × RS (half-size far scene, ≤ 1.2 scale)
       layers.skyKey = skyK;
     }
-    if (layers.faceKey !== faceK) { drop(layers.face); drop(layers.gravel); layers.face = buildFace(save, weather); layers.gravel = buildGravel(weather); layers.faceKey = faceK; }
+    if (layers.faceKey !== faceK) { layers.face = keep(faceC, faceK, () => buildFace(save, weather)); layers.faceKey = faceK; }
+    if (layers.gravKey !== gravK) { layers.gravel = keep(gravC, gravK, () => buildGravel(weather)); layers.gravKey = gravK; }
     if (layers.machKey !== machK) {
       const k = Math.min(QK, kCap);
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
