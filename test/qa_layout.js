@@ -163,8 +163,10 @@ function sizes() {
       }
       res.toolsGrow = R($('tools')).height - toolsH0;
       const auto = parseFloat(getComputedStyle($('tAuto')).fontSize); if (auto < 9) res.bad.push('AUTO ' + auto + ' px');
-      const G = R($('gauges')), parts = [['HUD', $('hud')], ['Show all', $('bView')], ['goal card', $('goal')], ['tool bar', $('tools')], ['toast', t]];
+      $('hoist').classList.remove('hidden');   // the hoist card (a block on the chain) floats above the tool bar
+      const G = R($('gauges')), parts = [['HUD', $('hud')], ['Show all', $('bView')], ['goal card', $('goal')], ['tool bar', $('tools')], ['toast', t], ['hoist card', $('hoist')]];
       for (const [n, el] of parts) if (hit(G, R(el)) && !(n === 'toast' && W.width < 330)) res.bad.push('gauges overlap the ' + n);   // 320 px: a three-line toast may touch the panel, the buttons stay free (below)
+      $('hoist').classList.add('hidden');
       for (const id of ['fMinus', 'fPlus', 'cMinus', 'cPlus']) { const el = $(id); if (!el.getClientRects().length) continue; const a = R(el), top = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); if (!el.contains(top)) res.bad.push(id + ' covered by ' + (top && (top.id || top.className))); }
       res.left = Math.round((R(document.querySelector('.gcol')).left - W.left) / u);   // left edge of the gauge column, board units
       res.fLv = getComputedStyle($('fLv')).display; res.fLab = $('fLab').textContent;
@@ -174,6 +176,35 @@ function sizes() {
     const minLeft = vw === 320 ? 415 : 430;
     ok(!r.bad.length && r.toolsGrow <= 1 && r.left >= minLeft && (!big || (r.fLv === 'none' && /Feeder · \d+%/.test(r.fLab))), `${vw}x${vh}${big ? ' hydraulic + feeder slider' : ''}: tool labels fit, gauges clear of HUD/pills/goal/tools/toast, gauge column from x ${r.left} ${JSON.stringify(r)}`)
       || await p.screenshot({ path: `shots/qa_layout_gauges_${vw}${big ? 'b' : ''}.png` });
+    ok(!p.errs.length, `${p.tag} no page errors ${p.errs.join(' | ')}`); await p.context().close();
+  }
+  // the gauges sit on the crusher's frame at the start view of every crusher (PE-400 … PE-1200), with and without the
+  // frequency converter (slider) and the hydraulic setting (PE-600 and up): inside the frame, clear of the name decal, the
+  // type plate and the control box (Render.plateRects), and the same size on the screen when the player zooms in or out
+  for (const [vw, vh] of [[360, 800], [320, 568], [412, 915], [800, 1280], [1280, 800]]) for (const tier of [0, 1, 2, 3]) for (const big of [false, true]) {
+    const s = Career.newGame(LONG); s.tut = { coachOffice: 1, coachShift: 1 }; s.tier = tier; s.lastSeen = Date.now(); s.cos = Object.assign(s.cos || {}, { decal: true, decalOn: true });
+    if (big) { s.up.vfd = true; if (tier >= 1) s.up.hydro = true; }
+    const p = await page(vw, vh, s); await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk');
+    await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(900);
+    const r = await p.evaluate(async () => {
+      const sim = window.__rcSim(), c = Render.camFor(sim), W = document.getElementById('wrap').getBoundingClientRect(), u = W.width / 720, bad = [];
+      const panels = () => [...document.querySelectorAll('#gauges .gauge')].filter(e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return { x0: (b.left - W.left) / u, y0: (b.top - W.top) / u, x1: (b.right - W.left) / u, y1: (b.bottom - W.top) / u, w: b.width, h: b.height }; });
+      const scr = (q) => ({ x0: c.ox + q.x0 * c.Z, y0: c.oy + q.y0 * c.Z, x1: Math.min(720, c.ox + q.x1 * c.Z), y1: c.oy + q.y1 * c.Z });
+      const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0;
+      const P = Render.plateRects(sim), F = scr(P.frame), G = panels();
+      for (const [n, q] of [['name decal', P.decal], ['type plate', P.plate], ['control box', P.box]]) { const a = scr(q);
+        if (a.x0 < F.x0 || a.x1 > F.x1 || a.y0 < F.y0 || a.y1 > F.y1) bad.push(n + ' off the frame');
+        G.forEach((g, i) => { if (hit(g, a)) bad.push(`panel ${i} covers the ${n}`); }); }
+      G.forEach((g, i) => { if (g.x0 < F.x0 + 1 || g.x1 > F.x1 - 1 || g.y0 < F.y0 + 1 || g.y1 > F.y1 - 1) bad.push(`panel ${i} not on the frame ${JSON.stringify([g.x0, g.y0, g.x1, g.y1].map(Math.round))} frame ${JSON.stringify([F.x0, F.y0, F.x1, F.y1].map(Math.round))}`); });
+      // zoom in and out: the panels keep their size and place on the screen
+      const sizes = [];
+      for (const f of [1.7, 0.55]) { Render.resetView(); Render.zoomAt(sim, 360, 640, f); for (let i = 0; i < 20; i++) await new Promise(q => requestAnimationFrame(q)); sizes.push(panels()); }
+      Render.resetView();
+      for (const z of sizes) if (JSON.stringify(z) !== JSON.stringify(G)) bad.push('panels change with the zoom');
+      return { bad, n: G.length, bottom: Math.round(Math.max(...G.map(g => g.y1))), frameB: Math.round(F.y1), Z: c.Z };
+    });
+    ok(!r.bad.length && r.n === 3, `${vw}x${vh} PE tier ${tier}${big ? (tier ? ' hydraulic + slider' : ' slider') : ''}: gauges on the frame, clear of decal/plate/control box, same size zoomed ${JSON.stringify(r)}`)
+      || await p.screenshot({ path: `shots/qa_layout_frame_${vw}_${tier}${big ? 'b' : ''}.png` });
     ok(!p.errs.length, `${p.tag} no page errors ${p.errs.join(' | ')}`); await p.context().close();
   }
   // safe area: a 30 px status bar / cutout and a 24 px gesture bar over the web view. On a 16:9 phone the board fills
