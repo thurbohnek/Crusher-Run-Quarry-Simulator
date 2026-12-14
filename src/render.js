@@ -14,7 +14,7 @@ const Render = (() => {
   const W = 720, H = 1280;
   let cv, ctx, RS = 1, QK = 1, dpr = 1, spriteBudget = 4;
   let layers = {}, tex = {}, view = { hour: 7, sunA: -0.6, month: null }, fxp = { dust: [], sparks: [], chips: [], flashes: [], drops: [] };
-  let lastKey = '', dayInfo = null;
+  let lastKey = '', dayInfo = null, lowQ = false;
   const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -1541,7 +1541,7 @@ const Render = (() => {
     const dt = opt.dt || 0.016;
     view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
-    spriteBudget = 4;
+    spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
@@ -1882,6 +1882,10 @@ const Render = (() => {
     const sz = r.cv.width / (r.cvk || QK);
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
     ctx.drawImage(r.cv, -sz / 2, -sz / 2, sz, sz);
+    // a phone that has had to lower the resolution draws a pebble under ~3 px across with its sprite alone, and
+    // leaves out bevels under ~half a pixel wide (they cannot be seen; they are up to a dozen paths a stone)
+    const spx = view.camZ * RS;
+    if (lowQ && r.rad * spx < 1.5) { ctx.restore(); return; }
     // facet lighting in world space (rotates correctly with the stone)
     const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
     const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
@@ -1894,7 +1898,7 @@ const Render = (() => {
     ctx.fillStyle = gb; ctx.fill();
     // narrow bevels along the edges: lit edges catch light, edges facing away fall into shade
     const bw = clamp(R * 0.07, 1.2, 6);
-    for (let i = 0; i < p.length; i++) {
+    if (!(lowQ && bw * spx < 0.6)) for (let i = 0; i < p.length; i++) {
       const a = p[i], q = p[(i + 1) % p.length];
       let nx = q.y - a.y, ny = -(q.x - a.x); const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }          // outward
