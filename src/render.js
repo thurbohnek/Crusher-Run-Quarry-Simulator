@@ -1256,8 +1256,18 @@ const Render = (() => {
     ctx.lineCap = 'round'; ctx.strokeStyle = '#3d4044'; lw(220); ctx.beginPath(); ctx.moveTo(ramA.x, ramA.y); ctx.lineTo(ramM.x, ramM.y); ctx.stroke();
     ctx.strokeStyle = lin(ramM.x, ramM.y, ramM.x + 80, ramM.y + 80, [[0, '#e6e8ea'], [1, '#8c9094']]); lw(110); ctx.beginPath(); ctx.moveTo(ramM.x, ramM.y); ctx.lineTo(ramB.x, ramB.y); ctx.stroke(); ctx.lineCap = 'butt';
     ctx.restore();
-    // load (world units)
-    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl); for (const it of Lo.items) if (!it.out) { const lx = it.lx - (it.sl || 0); drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet); } }
+    // load (world units). A heaped load is 300–500 stones; most of them lie wholly behind the side plate of the
+    // body: those are not drawn, and their sprites are painted a few at a time while the truck comes (the stone
+    // keeps its sprite when it slides out onto the feeder). Painting them all in one frame was a ~0.5 s freeze
+    // on a slow phone each time a truck arrived.
+    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb), hid = [];
+      loadMs = 0;
+      for (const it of Lo.items) if (!it.out) {
+        const lx = it.lx - (it.sl || 0);
+        if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet) hid.push(it); continue; }
+        drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet);
+      }
+      for (const it of hid) { if (loadMs >= LOAD_MS) break; loadSprite(it, wet); } }
     // the body (side plate in front of the load), in its own tilted frame, millimetres
     ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(-tl); ctx.scale(1 / mm, 1 / mm);
     if (lv === 0) {
@@ -1309,11 +1319,35 @@ const Render = (() => {
     return T;
   }
   // ---------- excavator feeding the hopper (true size; tracks and cab stand behind the crusher) ----------
+  // the opaque side of the dump body (the plate drawn in front of the load), in the tilted frame of the bed, mm
+  function sideOf(lv, Lb, Hb) {
+    if (lv === 0) return [[-80, 60], [Lb, 60], [Lb + 40, -Hb], [-80, -Hb * 0.9]];
+    const can = lv === 2 ? 2200 : 700;
+    return [[-200, 60], [Lb * 0.3, 140], [Lb, 140], [Lb + 120, -Hb], [Lb + can, -Hb - 160], [Lb + can, -Hb - 340], [Lb * 0.25, -Hb - 60], [-260, -Hb * 0.55]];
+  }
+  // is the disc (x, y, r) wholly inside the polygon?
+  function insideBy(P, x, y, r) {
+    let inn = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn;
+      const dx = xi - xj, dy = yi - yj, t = clamp(((x - xj) * dx + (y - yj) * dy) / (dx * dx + dy * dy || 1), 0, 1), ex = xj + dx * t - x, ey = yj + dy * t - y;
+      if (ex * ex + ey * ey < r * r) return false;
+    }
+    return inn;
+  }
+  // sprites of the load: at most LOAD_MS of painting a frame (the rest wait, drawn flat meanwhile)
+  const LOAD_MS = 8; let loadMs = 0;
+  function loadSprite(it, wet) {
+    const t = performance.now();
+    it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet;
+    loadMs += performance.now() - t;
+  }
   function drawLoadRock(it, x, y, a, wet) {
-    if (!it.cv || it.cvk !== QK) { if (spriteBudget <= 0 && it.cv) { /* keep old */ } else { it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; spriteBudget--; Rocks.renderSprite(it, QK, wet); } }
-    if (!it.cv) return;
-    const sz = it.cv.width / (it.cvk || QK);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz);
+    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet) && loadMs < LOAD_MS) loadSprite(it, wet);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
+    else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill('evenodd');
     ctx.restore();
   }
@@ -1766,6 +1800,7 @@ const Render = (() => {
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
     if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
+    else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();

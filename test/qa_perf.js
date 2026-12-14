@@ -2,6 +2,7 @@
 // 1. the quarry face (a ~0.5–2 s pixel loop) is not repainted at every shift start when nothing it is painted from changed
 // 2. adaptive resolution also steps down on a phone whose every frame is slower than 100 ms
 // 3. a long session (many shift cycles with panning and zooming) does not grow canvases, DOM nodes or the heap without bound
+// 4. a truck load (300–500 stones) does not paint all its sprites in one frame, and the stones keep them when they slide out
 const { chromium } = require('playwright'); const fs = require('fs');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
@@ -91,6 +92,26 @@ function baseSave() {
     ok(z.nodes <= a.nodes * 1.3 + 300, 'DOM node count bounded over a long session');
     ok(z.heap <= a.heap * 1.6 + 10, 'JS heap bounded over a long session');
     ok(!p.errs.length, 'no page errors (long session) ' + p.errs.join(' | '));
+    await p.context().close();
+  }
+
+  // 4: truck loads. Each stone of a load needs a sprite; all were painted in the first frame the truck was drawn
+  //    (~0.5 s freeze at 4× CPU throttling), and again when the stones slid out onto the feeder
+  {
+    const p = await page(baseSave());
+    await p.evaluate(() => { const C = window.__sc = { ms: 0, max: 0, n: 0, maxN: 0, after: [] }; const rs = Rocks.renderSprite;
+      Rocks.renderSprite = function (...a) { const t = performance.now(); const r = rs.apply(this, a); C.ms += performance.now() - t; C.n++; return r; };
+      const f = Render.frame; let was = false;
+      Render.frame = function (...a) { C.ms = 0; C.n = 0; const x = f.apply(this, a); C.max = Math.max(C.max, C.ms); C.maxN = Math.max(C.maxN, C.n);
+        const S = __rcSim(); if (S && !S.demo) { const busy = S.loader.busy; if (was && !busy) { const rk = S.rocks.filter(b => !b.rock.passed && !b.rock.steel); C.after.push([rk.filter(b => b.rock.cv).length, rk.length]); } was = busy; } return x; }; });
+    await click(p, 'bCont'); await p.waitForTimeout(400);
+    await p.evaluate(() => { __sc.max = __sc.maxN = 0; document.getElementById('bShift').click(); });
+    for (let i = 0; i < 40 && !(await p.evaluate(() => __sc.after.length)); i++) await p.waitForTimeout(500);
+    const r = await p.evaluate(() => window.__sc);
+    ok(r.max < 25, `truck load: at most ${r.max.toFixed(1)} ms of stone sprites painted in one frame (${r.maxN} sprites)`);
+    const a = r.after[0] || [0, 1];
+    ok(r.after.length && a[0] >= a[1] * 0.8, `stones keep their sprites when they slide out of the truck (${a[0]} of ${a[1]} on the feeder have one when the truck leaves)`);
+    ok(!p.errs.length, 'no page errors (truck load) ' + p.errs.join(' | '));
     await p.context().close();
   }
   await b.close();
