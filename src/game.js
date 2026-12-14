@@ -65,7 +65,15 @@
     el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind;
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? 2600 : tCur.ms));
   }
-  $('toast').onclick = () => { clearTimeout(toastT); $('toast').classList.remove('show'); setTimeout(nextToast, 120); };
+  // a toast never takes a tap from what is under it (tools, the hopper, the report's buttons): it lets every tap through
+  // (pointer-events:none) and a tap on it only dismisses it on the way
+  addEventListener('pointerdown', (e) => { const el = $('toast'); if (!el.classList.contains('show')) return; const r = el.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { clearTimeout(toastT); el.classList.remove('show'); setTimeout(nextToast, 120); } }, true);
+  // a toast that must show now (e.g. "Press back again to leave"): in front of the queue, the current one waits behind it
+  function toastNow(msg, ms, kind = '') {
+    if (tCur && tCur.msg === msg) return;
+    const q = tq.filter(t => t.msg !== msg); tq.length = 0; tq.push({ msg, ms, kind }, ...(tCur ? [tCur] : []), ...q.slice(0, 2));
+    clearTimeout(toastT); nextToast();
+  }
   const buzz = (pat) => { try { if (save && save.haptics !== false && navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* ignore */ } };
   const hint = (key, msg, ms = 5200) => { if (!save || save.tut[key] || mode !== 'shift' || paused) return; save.tut[key] = 1; toast(msg, ms); };
   const kr = (v) => fmt.kr(v), pt = (v) => fmt.pt(v), tt = (v) => fmt.t(v);
@@ -175,7 +183,7 @@
   function tapOk() { const n = performance.now(); if (n - lastTap < 350) return false; lastTap = n; return true; }
   function title() {
     mode = 'title'; paused = false; Render.resetView();
-    $('goal').classList.add('hidden'); $('bOT').classList.add('hidden'); tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show');
+    $('goal').classList.add('hidden'); $('bOT').classList.add('hidden'); tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;   // (a toast still current here blocked every later toast)
     if (!sim || !sim.demo) sim = demoSim();
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false);
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
@@ -720,7 +728,7 @@
     mode = 'finale'; paused = false; pendingFinale = false;
     if (!save.finalShown) { save.finalShown = 1; Career.store(save); }
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
-    tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show');
+    tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const s2 = JSON.parse(JSON.stringify(save));
     let d = save.day; for (let i = 0; i < 90; i++) { const w = Career.weather(save, save.day + i); if (w.kind === 'sun' || w.kind === 'clear') { d = save.day + i; break; } }
     weather = Career.weather(save, d);
@@ -881,7 +889,9 @@
   }
   // PTL M-04: the phone's Back button (Android WebView history) opens the pause menu during a shift instead of closing the app
   const armBack = () => { try { if (!(history.state && history.state.rcShift)) history.pushState({ rcShift: 1 }, ''); } catch (e) { /* no history API */ } };
-  window.addEventListener('popstate', () => { if (mode === 'shift') { if (!paused) pauseMenu(); armBack(); } });
+  // the browser's own Back (web / PWA) during a shift does what the phone's Back does (one level: pause, close the
+  // sub-screen, continue). Outside a shift the game keeps no history entries, so Back there is the browser's own.
+  window.addEventListener('popstate', () => { if (mode === 'shift') { androidBack(); armBack(); } });
   function pauseMenu() {
     if (mode !== 'shift') return;
     paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
@@ -900,12 +910,22 @@
     $('bSnd2').onclick = () => { save.sound = !save.sound; Sound.setOn(save.sound); $('bSnd2').textContent = save.sound ? 'Sound on' : 'Sound off'; };
   }
   // Android back button (studio kit 70-app.js calls hooks.back; false = the app is minimised). One level back on every
-  // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the title screen, the
-  // office overview, the bankrupt screen and "Shift interrupted" let the app go to the background.
-  let backT = 0;
+  // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the root screens (the
+  // title screen, the office overview, the bankrupt screen, "Shift interrupted" and the finale's rank screen) let the app
+  // go to the background, and only on a second press within 2 s: the first one says "Press back again to leave".
+  const kitDlg = () => ['studioCloud', 'studioFeedback', 'studioStatsAsk', 'studioCompare', 'studioTiny'].some(id => { const e = $(id); return e && e.style.display !== 'none'; });
+  let backT = 0, leaveT = 0, leaveK = '';
+  const LEAVE_MS = 2000;
   function androidBack() {
     const now = performance.now(); if (now - backT < 250) return true; backT = now;   // a double press is one press
-    if (['studioCloud', 'studioFeedback', 'studioStatsAsk', 'studioCompare', 'studioTiny'].some(id => { const e = $(id); return e && e.style.display !== 'none'; })) return true;   // a studio kit dialog is open: leave the game as it is
+    if (backStep()) { leaveT = 0; return true; }
+    const h = document.querySelector('#ovMain h2'), k = mode + ':' + (h ? h.textContent : '') + ':' + ($('finEnd') && !$('finEnd').classList.contains('hidden') ? 'fin' : '');   // the same root screen
+    if (leaveT && now - leaveT < LEAVE_MS && k === leaveK) { leaveT = 0; return false; }
+    leaveT = now; leaveK = k; toastNow('Press back again to leave', LEAVE_MS);
+    return true;
+  }
+  function backStep() {   // true = back was used on this screen; false = a root screen (the app may go to the background)
+    if (kitDlg()) return true;   // a studio kit dialog is open: leave the game as it is
     if ($('adCardOk')) { $('adCardOk').click(); return true; }
     if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
     const ovOn = !$('ovMain').classList.contains('hidden');
@@ -1001,10 +1021,14 @@
     updateTools();
   };
   addEventListener('keydown', (e) => {
-    if (mode !== 'shift') return;
+    if (mode !== 'shift' || e.ctrlKey || e.metaKey || e.altKey) return;
+    // nothing reaches the plant while a menu, the overtime question, a card, the guided tour or a kit dialog is up
+    const modal = paused || !$('ovMain').classList.contains('hidden') || !!$('adCard') || !$('coach').classList.contains('hidden') || kitDlg();
+    if (e.key === 'p' || e.key === 'Escape') { if (paused) { if ($('bRes')) $('bRes').click(); } else if (!modal) pauseMenu(); return; }
+    if (modal) return;   // (Space then presses the focused menu button, as usual)
     if (e.key === '1') setTool('hammer'); else if (e.key === '2') setTool('pry'); else if (e.key === '3') setTool('lift');
     else if (e.key === ' ') { e.preventDefault(); $('tFeed').click(); } else if (e.key === 'a' || e.key === 'A') { autoFeed = !autoFeed; updateTools(); }
-    else if (e.key === 's' || e.key === 'S') $('tMotor').click(); else if (e.key === 'p' || e.key === 'Escape') { if (paused) $('bRes') && $('bRes').click(); else pauseMenu(); }
+    else if (e.key === 's' || e.key === 'S') $('tMotor').click();
   });
   // remaining time shown on the shift clock's scale (plant time), not in game seconds
   function plantMin(t) { const m = Math.ceil(t * TL / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min' : m + ' min'; }
