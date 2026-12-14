@@ -78,6 +78,97 @@ const uniq = (a) => new Set(a).size === a.length;
   ok(!(s.frames || []).some(f => f.id === 99), 'frame agreement with a cancelled week is gone once all weeks are issued (frames: ' + JSON.stringify((s.frames || []).map(f => f.done + '/' + f.weeks + ' left ' + f.left)) + ')');
 }
 
+
+// --- round 2: the order book holds four ordinary orders, a tender bid holds a place (a won tender showed 5/4) ---
+{
+  const mk = (s, n) => { s.contracts = []; for (let i = 0; i < n; i++) s.contracts.push({ id: 900 + i, cust: 'C' + i, job: 'j', key: 'f032', t: 100, price: 140, days: 5, due: s.day + 5, made: 0 }); };
+  const tender = (s) => { s.tender = { id: s.day * 1000 + 313, cust: 'County Highways', job: 'road widening', key: 'f032', t: 1000, base: 170, days: 10, closes: s.day, bid: null }; };
+  const s = Career.newGame('T'); s.seed = 4; s.tier = 1; s.up.sikt = true; s.prodAvg = 300; s.rep = 100;
+  mk(s, 4); tender(s);
+  ok(Career.bookFull(s) && Career.placeBid(s, 'mid') === 'full' && s.tender.bid === null, 'no bid with four orders open');
+  mk(s, 3); ok(Career.placeBid(s, 'low') === 'ok' && Career.bookHeld(s) === 1 && Career.bookFull(s), 'a bid with three orders holds the fourth place');
+  ok(Career.placeBid(s, 'mid') === 'ok' && s.tender.bid === 'mid', 'changing the bid keeps its place');
+  s.offers = [{ id: 77, cust: 'X', job: 'j', key: 'f032', t: 100, price: 140, days: 4, made: 0 }];
+  ok(Career.acceptOffer(s, 77) === 'full' && s.contracts.length === 3, 'no fourth order while the bid holds the place');
+  ok(Career.placeBid(s, null) === 'ok' && !s.tender.bid && Career.acceptOffer(s, 77) === 'ok', 'withdrawing the bid frees the place');
+  // a won tender never makes 5/4: bid with three orders, then the tender is decided
+  let wins = 0, over = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const t = Career.newGame('T'); t.seed = seed; t.tier = 1; t.up.sikt = true; t.prodAvg = 300; t.rep = 100; t.day = 6;
+    mk(t, 3); t.contracts.forEach(c => { c.due = t.day + 20; }); tender(t); Career.placeBid(t, 'low');
+    const rep = Career.endDay(t, fakeD(0), null);
+    if (t.contracts.some(c => c.tender)) wins++;
+    if (Career.bookUsed(t) > 4) over++;
+    void rep;
+  }
+  ok(wins > 10 && over === 0, `won tenders fit the order book (${wins} wins, ${over} over 4)`);
+  // a save from before the rule: bid in with four orders open: the tender is not added, and the report says why
+  {
+    let seen = false;
+    for (let seed = 1; seed <= 20 && !seen; seed++) {
+      const t = Career.newGame('T'); t.seed = seed; t.tier = 1; t.up.sikt = true; t.prodAvg = 300; t.rep = 100; t.day = 6;
+      mk(t, 4); t.contracts.forEach(c => { c.due = t.day + 20; }); tender(t); t.tender.bid = 'low';
+      const rep = Career.endDay(t, fakeD(0), null);
+      if (Career.bookUsed(t) > 4) { ok(false, 'old save: tender pushed the book over 4'); break; }
+      seen = rep.events.some(e => /order book was full/.test(e.text));
+    }
+    ok(seen, 'old save with a bid and a full book: the tender is not added, the report says the book was full');
+  }
+}
+// --- round 2: moving quarry lists what it ends (frame agreements, tender); an open frame week still blocks ---
+{
+  const s = Career.newGame('T'); s.money = 5e6; s.grand = { state: 'done' };
+  s.frames = [{ id: 5, cust: 'Reg A', key: 'f032', tw: 100, price: 140, weeks: 4, left: 2, done: 2, week: 2, next: s.day + 3 }];
+  s.tender = { id: 1, cust: 'County Highways', job: 'x', key: 'f032', t: 1000, base: 170, days: 10, closes: s.day, bid: 'low' };
+  const L1 = Career.moveLosses(s);
+  ok(L1.frames.length === 1 && L1.frames[0].left === 2 && L1.frames[0].cust === 'Reg A' && L1.tender && L1.tender.bid, 'moveLosses lists the frame agreement (2 weeks left) and the tender bid');
+  s.contracts = [{ id: 8, cust: 'Reg A', job: 'Frame agreement, week 3 of 4', key: 'f032', t: 100, price: 140, days: 5, due: s.day + 4, made: 0, frame: 5 }];
+  ok(Career.moveQuarry(s, 1) === 'orders' && s.frames.length === 1, 'an open frame week blocks the move');
+  s.contracts = []; ok(Career.moveQuarry(s, 1) === 'ok' && !s.frames.length && !s.tender, 'without open orders the move goes ahead');
+}
+// --- round 2: milestone grants are report lines: Result + old balance = In the account ---
+{
+  const s = Career.newGame('T'); s.seed = 2; Career.genOffers(s);
+  const m0 = s.money, rep = Career.endDay(s, fakeD(80), null), got = Career.goalsAfterShift(s, rep);
+  const line = rep.lines.find(l => /grant/i.test(l[0]));
+  ok(got.some(g => g.id === 'shift1') && line && line[1] === 15000, 'first shift: the start-up grant is a report line');
+  ok(Math.abs(m0 + rep.netDay - s.money) < 1 && rep.money === s.money, 'Result + old balance = In the account with the grant');
+  const sum = rep.deliveries.reduce((a, x) => a + x.kr, 0) + rep.sales.reduce((a, x) => a + x.t * x.price, 0) + rep.lines.reduce((a, l) => a + l[1], 0) + rep.costs.reduce((a, c) => a + c[1], 0);
+  ok(Math.abs(sum - rep.netDay) < 1, 'report lines add up to the result');
+  ok(s.hist[s.hist.length - 1].money === Math.round(s.money), 'the day in the history has the balance after the grant');
+}
+// --- round 2: deadlines: an order taken today with N days has N+1 shifts, today included; it is late after that ---
+{
+  for (const N of [2, 4, 6]) {
+    const s = Career.newGame('T'); s.seed = 3; s.day = 10; s.offers = [{ id: 5, cust: 'C', job: 'j', key: 'k090', t: 100, price: 140, days: N, made: 0 }];
+    Career.acceptOffer(s, 5); const c = s.contracts[0];
+    let pen = 0; for (let i = 0; i < N; i++) { const rep = Career.endDay(s, fakeD(0), null); pen += rep.costs.filter(x => /penalty/.test(x[0])).length; }
+    s.stock = { k090: 100 }; const rep = Career.endDay(s, fakeD(0), null);
+    ok(pen === 0 && c.due === 10 + N && rep.events.some(e => /is delivered/.test(e.text)) && !rep.costs.some(x => /penalty/.test(x[0])), `days ${N}: delivered on shift ${N + 1} (day ${c.due}) is on time`);
+    const s2 = Career.newGame('T'); s2.seed = 3; s2.day = 10; s2.offers = [{ id: 5, cust: 'C', job: 'j', key: 'k090', t: 100, price: 140, days: N, made: 0 }];
+    Career.acceptOffer(s2, 5); let last = null; for (let i = 0; i <= N; i++) last = Career.endDay(s2, fakeD(0), null);
+    ok(last.costs.some(x => /penalty/.test(x[0])), `days ${N}: not delivered after shift ${N + 1}: the penalty starts`);
+  }
+}
+// --- round 2: repayments and the rescue in whole dollars ---
+{
+  const s = Career.newGame('T'); s.loan = 200000; s.money = 50000.73;
+  ok(Career.repayable(s) === 50000 && Career.repayable(s, 100000) === 50000, 'repayable: only the whole dollars in the account');
+  Career.repay(s, 100000); ok(s.loan === 150000 && Math.abs(s.money - 0.73) < 1e-9, 'repay takes what the account holds');
+  s.money = -10; ok(Career.repayable(s) === 0 && Career.repay(s, 1e9) === 'no', 'nothing to repay from an overdraft');
+  s.money = 1e6; ok(Career.repayable(s) === 150000, 'repay all = the loan');
+  const r = Career.newGame('T'); r.money = -123456.78; r.loan = 10000; r.over = true; r.up.vfd = true; Career.rescue(r);
+  ok(Number.isInteger(r.loan) && Number.isInteger(r.money), `rescue leaves whole dollars (loan ${r.loan}, money ${r.money})`);
+  const t = Career.newGame('T'); t.loan = 1000.5; Career.takeLoan(t, 33333.7); ok(Number.isInteger(t.loan - 0.5), 'takeLoan lends whole dollars');
+}
+// --- round 2: the grand project names come from the quarry data ---
+{
+  const G = Career.GOALS.find(g => g.id === 'grand');
+  ok(G.name === Career.QUARRIES[0].grand.name && G.how.includes(Career.QUARRIES[0].grand.cust), 'grand milestone named from the first quarry: ' + G.name);
+  ok(Career.QUARRIES.every(q => q.grand.name && q.grand.opens && q.grand.what), 'every quarry has a grand project name and finale line');
+  ok(Career.QUARRIES.slice(1).every(q => !/motorway/i.test(q.grand.name + q.grand.opens + q.grand.what + q.grand.job + q.grand.done)), 'no motorway words in the other quarries');
+}
+
 // --- long careers with random / greedy / reckless / rich strategies: invariants every day ---
 {
   const { UPGRADES, TIERS, makeRng } = L; const bad = {};
@@ -103,7 +194,7 @@ const uniq = (a) => new Set(a).size === a.length;
       if (r() < 0.3) { const T = TIERS[s.tier]; s.css = T.css[0] + Math.round(r() * (T.css[1] - T.css[0]) / 5) * 5; }
       const cap = [120, 380, 1100, 2200][s.tier] * (1 + s.up.loader * 0.3);
       const D = fakeD(strat === 'nodeliver' ? 0 : strat === 'rich' ? cap * (1.5 + r()) : cap * r() * 1.3);
-      const m0 = s.money, rep = Career.endDay(s, D, null);
+      const m0 = s.money, rep = Career.endDay(s, D, null); Career.goalsAfterShift(s, rep);   // as game.js closeDay: grants are on the report
       const sum = rep.deliveries.reduce((a, x) => a + x.kr, 0) + rep.sales.reduce((a, x) => a + x.t * x.price, 0) + rep.lines.reduce((a, l) => a + l[1], 0) + rep.costs.reduce((a, c) => a + c[1], 0);
       if (Math.abs(sum - rep.netDay) > 1 || Math.abs(s.money - m0 - rep.netDay) > 1) note('report lines / money change != result', strat + ' day ' + rep.day);
       const nf = []; walk(s, 's', nf); walk(rep, 'rep', nf); if (nf.length) note('non-finite numbers', nf.slice(0, 3).join(','));
@@ -112,6 +203,9 @@ const uniq = (a) => new Set(a).size === a.length;
       if ((s.frames || []).length > 2) note('more than two frames', '');
       if ((s.frames || []).some(f => f.left <= 0 && !s.contracts.some(c => c.frame === f.id))) note('frame that can never finish', '');
       if (s.rep < 0 || s.rep > 100 || s.loan < 0) note('rep/loan range', s.rep + ' ' + s.loan);
+      if (Math.abs(rep.money - s.money) > 1e-6) note('report balance != account', strat + ' day ' + rep.day);
+      if (!Number.isInteger(s.loan)) note('loan not in whole dollars', s.loan);
+      if (Career.bookUsed(s) > 4) note('order book over 4', strat + ' day ' + rep.day);
       if (s.contracts.some(c => !(c.t > 0) || !(c.price > 0) || c.made > c.t + 1)) note('bad contract', '');
       if (s.grand && s.grand.state === 'active' && !s.contracts.some(c => c.grand)) note('grand active without lots', '');
       if (s.grand && s.grand.state === 'offered' && !s.offers.some(o => o.grand)) note('grand offered without offers', '');

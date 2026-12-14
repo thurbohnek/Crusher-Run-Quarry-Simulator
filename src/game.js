@@ -66,7 +66,7 @@
   function nextToast() {
     const el = $('toast'); tCur = tq.shift() || null;
     if (!tCur) { el.classList.remove('show'); return; }
-    el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind;
+    el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? 2600 : tCur.ms));
   }
   // a toast never takes a tap from what is under it (tools, the hopper, the report's buttons): it lets every tap through
@@ -219,11 +219,17 @@
     $('bSet').onclick = () => { Sound.init(); settings(() => title()); };
     $('bSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); $('bSnd').textContent = v ? 'Sound on' : 'Sound off'; };
   }
+  // the head start after the finale ("New company with a head start") waits in storage until a company is started,
+  // so closing the app before Start company does not lose it; it is used once
+  const LEGACY_KEY = 'rc_legacy';
+  const legacyGet = () => { let n = legacyNext; try { n = n || +localStorage.getItem(LEGACY_KEY) || 0; } catch (e) {} return n > 0 ? Math.floor(n) : 0; };
+  const legacySet = (n) => { legacyNext = n; try { if (n) localStorage.setItem(LEGACY_KEY, String(n)); else localStorage.removeItem(LEGACY_KEY); } catch (e) {} };
   function newCompany() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
+    const lg = legacyGet();
     ov.innerHTML = `<div class="pad">
       <h2>New company</h2>
-      <p class="lead">You have bought a used 1998 PE-400×600, hired a tractor with a tipping trailer and a driver, and got permission to take rock from a bench in the quarry. The plates are half worn. There is ${kr(140000)} in the account.</p>
+      <p class="lead">You have bought a used 1998 PE-400×600, hired a tractor with a tipping trailer and a driver, and got permission to take rock from a bench in the quarry. The plates are half worn. There is ${kr(140000 + (lg ? 100000 : 0))} in the account${lg ? ', with your head start: customers know your name' : ''}.</p>
       <label for="iName" class="lab">Company name</label>
       <input type="text" id="iName" maxlength="28" value="Rockside Ltd" autocomplete="off">
       <h3>How a day works</h3>
@@ -239,7 +245,8 @@
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
-      Career.clearShift(); lostNote = ''; save = Career.newGame(n); if (legacyNext) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = legacyNext; legacyNext = 0; } Career.genOffers(save); Career.store(save); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
+      const lg = legacyGet();
+      Career.clearShift(); lostNote = ''; save = Career.newGame(n); if (lg) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = lg; } Career.genOffers(save); Career.store(save); if (lg) legacySet(0); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -314,7 +321,8 @@
         <div class="spec">Spare toggle plates in stock: ${save.spareToggle} · CSS ${save.css} mm</div>
       </div>`;
     el.querySelectorAll('[data-mv]').forEach(b => { let armed = false; b.onclick = () => {
-      if (!armed) { armed = true; b.textContent = 'Yes, move the company'; return; }
+      // first tap: say what the move ends (frame agreements, the open tender) and ask again
+      if (!armed) { armed = true; const lost = moveLossText(); b.textContent = lost ? 'Yes, move and end them' : 'Yes, move the company'; if (lost) { const w = document.createElement('div'); w.className = 'spec'; w.id = 'mvLoss'; w.style.color = 'var(--amber)'; w.textContent = 'Moving ends ' + lost + '.'; b.parentNode.after(w); } return; }
       const r = Career.moveQuarry(save, +b.dataset.mv); Career.store(save);
       if (r === 'ok') { studioEv('quarry', { q: save.quarry }); Sound.ui('goal'); toast('Welcome to ' + Career.QUARRIES[save.quarry].name + '. New rock, new customers, and one day a new grand project.', 4200, 'good'); }
       else toast(r === 'orders' ? 'Finish or cancel your orders first.' : 'Not enough money in the account.', 2600, 'bad');
@@ -322,51 +330,67 @@
   }
   // a grand project's title inside a sentence: 'The Ridge Rail Link: track ballast' → 'the Ridge Rail Link (track ballast)'
   const grandName = (job) => job.replace(/^The /, 'the ').replace(/: (.+)$/, ' ($1)');
+  // what a move ends, in words ('' when nothing): the frame agreements with the weeks still to come, and the open tender
+  function moveLossText() {
+    const L = Career.moveLosses(save), out = L.frames.map(f => `the frame agreement with ${f.cust} (${f.left} week${f.left === 1 ? '' : 's'} left, no bonus)`);
+    if (L.tender) out.push(L.tender.bid ? `your bid on the ${L.tender.cust} tender` : `the open tender from ${L.tender.cust}`);
+    return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0] || '';
+  }
   function quarriesHTML() {
     const mv = Career.quarryMoves(save); if (!mv.length) return '';
+    const lost = moveLossText(), n = save.contracts.length;
     return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.</p>
       ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(grandName(q.grand.job))}</div>
-        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || save.contracts.length ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div></div>`).join('')}`;
+        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < q.move || n ? 'disabled' : ''}>Move here · ${kr(q.move)}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
+      ${lost && !n ? `<p class="muted">Moving ends ${esc(lost)}.</p>` : ''}`;
   }
   function tabOrders(el) {
     const prodName = (k) => PRODUCTS[k].name;
     el.innerHTML = `
       ${tenderHTML()}
       ${(save.frames || []).length ? `<h3>Frame agreements</h3>${save.frames.map(f => `<div class="card"><div class="hd"><div><div class="t">${esc(f.cust)}</div><div class="d">${tt(f.tw)} t ${prodName(f.key)} every week · ${pt(f.price)}</div></div><div class="spec">week ${f.week}/${f.weeks}</div></div><div class="meter"><i style="width:${f.done / f.weeks * 100}%"></i></div><div class="spec">${f.done} of ${f.weeks} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement</div></div>`).join('')}` : ''}
-      <h3>Active orders (${save.contracts.filter(c => !c.grand && !c.frame).length}/4)</h3>
+      <h3>Active orders (${Career.bookUsed(save)}/${Career.BOOK}${Career.bookHeld(save) ? ' · 1 place held for your tender bid' : ''})</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
-        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${c.due - save.day < 0 ? 'late by ' + pl(save.day - c.due, 'working day') : c.due - save.day === 0 ? 'due today' : pl(c.due - save.day, 'working day') + ' left'}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
+        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${dueLeft(c)}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
+      ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${Career.BOOK}/${Career.BOOK}): finish or cancel an order${Career.bookHeld(save) ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.fi ? ` <span class="chip ${lastFI() && lastFI() > o.fi ? 'warn' : 'run'}">FI ≤ ${o.fi}</span>` : ''}${o.frameOf ? ' <span class="chip run">regular customer</span>' : ''}${o.need ? ' <span class="chip warn">needs new equipment</span>' : save.lastMain && !save.up.sikt ? (Career.fits(save.lastMain, o.key) ? ' <span class="chip run">matches your output</span>' : ' <span class="chip warn">needs finer CSS</span>') : ''}</span><b>${tt(o.t)} t</b></div>
-        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · deliver within ${pl(o.days, 'working day')} · late delivery costs 4% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
+        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · ${o.frameOf ? `${o.frameOf.weeks} weekly deliveries` : `deliver by day ${save.day + o.days}: ${o.days + 1} working days, today included`} · late delivery costs ${o.grand ? 1 : 4}% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
       ${save.lastMain ? `<p>Last shift you made mostly <b>${prodName(save.lastMain)}</b>. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.</p>` : ''}
       <p class="muted">After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.</p>`;
     el.querySelectorAll('[data-od]').forEach(c => c.onclick = (e) => { if (e.target.closest('button')) return; orderDetail(el, +c.dataset.od); });
     el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, +b.dataset.acc) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); });
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { Career.declineOffer(save, +b.dataset.dec); Career.store(save); renderOffice(); });
-    el.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { if (!tapOk()) return; Career.placeBid(save, b.dataset.bid); Career.store(save); Sound.ui('click'); studioEv('tender-bid', { b: b.dataset.bid }); renderOffice(); });
+    el.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { if (!tapOk()) return; const k = b.dataset.bid === 'none' ? null : b.dataset.bid, r = Career.placeBid(save, k);
+      if (r === 'full') { toast('Order book full: finish or cancel an order to bid.', 2600, 'bad'); return; }
+      Career.store(save); Sound.ui('click'); studioEv('tender-bid', { b: b.dataset.bid }); renderOffice(); });
   }
   const lastFI = () => save.lastFI || null;
+  // Deadlines: an order is due on day c.due and counts as delivered on time if it is filled by the end of that day's
+  // shift (Career.endDay), so an order taken today with o.days has o.days + 1 shifts, today included. Every place that
+  // shows a deadline says it that way.
+  const shiftsLeft = (c) => c.due - save.day + 1;
+  function dueLeft(c) { const n = shiftsLeft(c); return n < 1 ? `late by ${1 - n} working day${1 - n > 1 ? 's' : ''}` : n === 1 ? 'due today: the last shift' : `${n} working days left, today included`; }
   // order book: four ordinary orders; the grand project and frame agreements (at most two) come on top
-  function canAccept(o) { return o.grand ? true : o.frameOf ? (save.frames || []).length < 2 : save.contracts.filter(c => !c.grand && !c.frame).length < 4; }
+  function canAccept(o) { return o.grand ? true : o.frameOf ? (save.frames || []).length < 2 : !Career.bookFull(save); }
   function tenderHTML() {
     const T = save.tender; if (!T) return '';
-    const P = PRODUCTS[T.key];
+    const P = PRODUCTS[T.key], full = !T.bid && Career.bookFull(save);   // a bid needs a free place in the order book
     return `<h3>Tender</h3><div class="card" style="border-color:var(--amber)"><div class="hd"><div><div class="lab" style="color:var(--amber)">Open tender · bids close after today's shift</div><div class="t">${esc(T.cust)}</div><div class="d">${esc(T.job)}</div></div></div>
       <div class="row" style="justify-content:space-between"><span>${P.name}</span><b>${tt(T.t)} t</b></div>
-      <div class="spec">Deliver within ${pl(T.days, 'working day')} of winning. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
-      <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}">${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}</div>
-      ${T.bid ? `<div class="spec">Your bid is in. The result comes after the shift.</div>` : ''}</div>`;
+      <div class="spec">If you win, it is due on day ${T.closes + 1 + T.days}: ${T.days + 1} working days, starting tomorrow. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
+      <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}" ${full ? 'disabled' : ''}>${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}${T.bid ? '<button class="btn sm" data-bid="none">Withdraw bid</button>' : ''}</div>
+      ${full ? `<div class="spec" id="bidFull" style="color:var(--amber)">Order book full: finish or cancel an order to bid.</div>` : T.bid ? `<div class="spec">Your bid is in. It holds a place in your order book until the result comes after the shift.</div>` : ''}</div>`;
   }
   // one order in full: what it is, what to set the crusher to, and whether you can make it in time
   function orderDetail(el, id) {
     const c = save.contracts.find(x => x.id === id), o = c || save.offers.find(x => x.id === id);
     if (!o) { tabOrders(el); return; }
     const P = PRODUCTS[o.key], T = TIERS[save.tier], a = Career.advise(save, o.key);
-    const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, c.due - save.day + 1) : o.days;
+    const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, shiftsLeft(c)) : o.frameOf ? o.frameOf.weeks * 5 : o.days + 1;
     const perDay = left / days, avg = save.prodAvg || [120, 380, 1100, 2200][save.tier] * 0.5;
     const mine = avg * a.share + (save.up.lines ? avg * 0.6 * save.up.lines * a.share : 0);
     const spot = Career.spotPrice(save, o.key, save.day), val = o.t * o.price;
@@ -379,7 +403,7 @@
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
-        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + (c.due - save.day === 0 ? 'due today' : pl(c.due - save.day, 'working day') + ' left') + ')') : 'within ' + pl(o.days, 'working day') + ' of accepting'}</span>
+        <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + dueLeft(c) + ')') : o.frameOf ? `${tt(o.frameOf.tw)} t every week for ${o.frameOf.weeks} weeks` : `day ${save.day + o.days} if you accept today (${o.days + 1} working days, today included)`}</span>
         ${o.fi ? `<span>Shape</span><span>Flakiness index FI ≤ ${o.fi}${lastFI() ? ' (your last chippings: FI ' + lastFI() + ')' : ''}. Flakier chippings are paid 20% less.</span>` : ''}
         <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
       <h3>How to make it</h3>
@@ -522,18 +546,20 @@
     const lim = Career.loanLimit(save);
     // PTL M-02: never offer more than the bank will lend (takeLoan caps at the limit)
     const room = Math.max(0, lim - save.loan), room1 = Math.min(100000, room), room5 = Math.min(500000, room);
+    const pay = Career.repayable(save);   // the repay buttons show what is really repaid: never more than the account holds
     el.innerHTML = `
       <div class="card"><div class="t">Investment loan</div>
         <div class="d">The bank lends against the machines as security. Interest ${Math.round(Career.LOAN_RATE * 100)}% a year, charged daily, and a ${Math.round(Career.LOAN_FEE * 100)}% arrangement fee on each new loan. The account can go down to ${kr(-100000)} on overdraft (18%), but five days below that means bankruptcy.</div>
         <div class="ledger"><span>Current loan</span><span>${kr(save.loan)}</span><span>Loan limit</span><span>${kr(lim)}</span><span>Interest per day</span><span>${kr(save.loan * Career.LOAN_RATE / 250)}</span>${save.investor ? `<span>Investor</span><span>${Math.round(save.investor.share * 100)}% of income until day ${save.investor.until}</span>` : ''}</div>
-        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}<button class="btn sm" id="bR1" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay ${kr(100000)}</button><button class="btn sm" id="bRA" ${save.loan > 0 && save.money > 0 ? '' : 'disabled'}>Repay all</button></div>
+        <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}${pay > 100000 ? `<button class="btn sm" id="bR1">Repay ${kr(100000)}</button>` : ''}<button class="btn sm" id="bRA" ${pay ? '' : 'disabled'}>${pay && pay >= save.loan ? 'Repay all · ' + kr(pay) : pay ? 'Repay ' + kr(pay) + ' (all in the account)' : 'Repay'}</button></div>
+        ${save.loan > 0 && !pay ? '<div class="spec">Nothing to repay with: the account is empty.</div>' : ''}
       </div>
       <h3>Statistics</h3>
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${fmt.n(save.stats.crushes)}</span><span>Sledgehammer blows</span><span>${fmt.n(save.stats.blows)}</span><span>Blocks split by hand</span><span>${fmt.n(save.stats.splits || 0)}</span></div>
       <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
       <div class="ms">${Career.GOALS.map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
-    a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
+    a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); if ($('bR1')) a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
   function bookHTML() {
     return `<div class="hb" style="display:flex;flex-direction:column;gap:calc(var(--u)*16)">
@@ -737,18 +763,17 @@
     save.carryT = D.leftT || 0;
     lastReport = rep;
     if (note) rep.events.unshift(note);
-    const got = Career.checkGoals(save, null);
+    const got = Career.goalsAfterShift(save, rep);   // a milestone grant becomes a report line, and rep.money the new balance
     try { rep.tip = Career.advice(save, rep, D); } catch (e) { rep.tip = null; }
     for (const g of got) rep.events.push({ good: true, text: `Milestone reached: ${g.name}.${g.rep ? ' Reputation +' + g.rep + '.' : ''}${g.grant ? ' The regional business fund pays out a ' + kr(g.grant) + ' start-up grant.' : ''}` });
-    rep.money = save.money; // PTL M-01: milestone grants are paid in checkGoals, after endDay set rep.money
     if (got.length) Sound.ui('goal');
     if (rep.income > 0) setTimeout(() => Sound.ui('cash'), 500);
     Career.store(save); Career.clearShift();   // in this order: the day has moved on before the checkpoint goes
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
-    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
+    studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay - (rep.grants || 0)), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
     /* only on good shifts (Ørjan 5.12): never after a loss-making day or the day the bank pulled the plug, never over a card */
-    if ((got.length || rep.newBest) && rep.netDay >= 0 && !save.over && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && lastReport === rep && !adUp() && !$('adCard')) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);
+    if ((got.length || rep.newBest) && rep.netDay - (rep.grants || 0) >= 0 && !save.over && window.Studio && Studio.goodMoment) setTimeout(() => { if (mode === 'report' && lastReport === rep && !adUp() && !$('adCard')) Studio.goodMoment(got.length ? 'goal' : 'best'); }, 1500);
     if (got.some(g => g.final) && !save.finalShown) pendingFinale = true;   // finalShown is stored when it plays (closed on the report, it plays on Continue)
   }
   // ---------- the finale ----------
@@ -772,7 +797,7 @@
       [1.0, 'Day 1', `A used PE-400×600, a tractor with a tipping trailer and ${kr(140000)}.`],
       [6.0, `Day ${days}`, `${T.name.replace('PE-', 'A PE-')}${lines ? `, ${lines + 1} crushing lines` : ''}${save.up.kjegle ? ', a cone crusher' : save.up.hsi ? ', an impact crusher' : ''}${save.up.sikt ? ' and a screening plant' : ''}.`],
       [11.0, `${tt(st.totalT)} tonnes`, 'of crushed rock out of one mountain.'],
-      [16.0, 'The Coastal Motorway', 'opens on your rock.']
+      [16.0, Career.grandInfo(save).name, Career.grandInfo(save).opens]   // the grand project of the quarry where it was delivered
     ] };
     const ov = $('ovMain'); ov.className = 'ov clear finale'; ov.classList.remove('hidden');
     const row = (a, b) => `<span>${a}</span><span>${b}</span>`;
@@ -799,7 +824,7 @@
       <div class="finskip" id="finSkip">Tap to skip</div>`;
     ov.onclick = (e) => { if (e.target.closest('button')) return; finSkip(); };
     $('bFinGo').onclick = () => { fin = null; $('ovMain').onclick = null; tab = 'overview'; office(); };
-    $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacyNext = (save.legacy || 0) + 1; newCompany(); };
+    $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacySet((save.legacy || 0) + 1); newCompany(); };
     Sound.ui('shiftEnd'); setTimeout(() => Sound.ui('shiftEnd'), 1800);
     studioEv('finale', { days, stars });
   }
@@ -852,7 +877,7 @@
       <h2>${esc(title)}</h2>${big ? `<b style="font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*64);line-height:1;color:var(--green)">${esc(big)}</b>` : ''}
       <p class="lead">${esc(text)}</p><div class="row"><button class="btn pri" id="adCardOk">OK</button></div></div>`;
     $('ovMain').parentNode.appendChild(d);
-    $('adCardOk').onclick = () => d.remove();
+    $('adCardOk').onclick = () => { d.remove(); if (awayPend && mode === 'office' && !$('adCard')) awayCheck(awayPend); };   // time away that came while the card was open
   }
   function showReport(rep, early) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -893,9 +918,14 @@
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { const seen = save.lastSeen; tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(seen); } };   // awayCheck: the app may have waited in the background on the report
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
+  // Back in the office while a card is open (the away card, Pay doubled): that time away is not lost, it is kept in
+  // awayPend and counted when the card closes. Kept in memory only (stores move lastSeen on meanwhile), and claimed once.
+  let awayPend = 0;
   function awayCheck(since) {
     since = since || save && save.lastSeen;
-    if (!save || save.over || mode !== 'office' || !since || $('adCard') || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
+    if (!save || save.over || mode !== 'office' || !since || $('bLeftEnd')) return;   // not over the 'Shift interrupted' choice (it would re-render the office and lose it)
+    if ($('adCard')) { awayPend = awayPend ? Math.min(awayPend, since) : since; return; }
+    if (awayPend) { since = Math.min(since, awayPend); awayPend = 0; }
     const hours = (Date.now() - since) / 3.6e6, a = Career.awayProduction(save, hours);
     // claimed once, whatever happens next: store() moves lastSeen on to now (never back, if the clock was turned back)
     if (!a) { Career.store(save); return; }
