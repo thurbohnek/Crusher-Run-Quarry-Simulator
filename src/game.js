@@ -283,8 +283,12 @@
     setTimeout(officeCoach, 350);
     setTimeout(whatsNewCheck, 700);
   }
+  // A redraw after a purchase or a setting keeps the place you were at; only a new tab starts at the top.
+  // (Setting innerHTML empties the scroller for a moment, and the browser snaps it back to the top.)
+  let roTab = null;
   function renderOffice() {
-    const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
+    const ov = $('ovMain'), keep = roTab === tab && !ov.classList.contains('hidden') && !!$('tabsBar') ? ov.scrollTop : 0;
+    ov.className = 'ov'; ov.classList.remove('hidden');
     const w = Career.weather(save, save.day);
     const wIcon = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[w.kind];
     const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop'], ['equipment', 'Equipment'], ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
@@ -307,6 +311,7 @@
     $('bShift').onclick = startShift;
     const body = $('tabBody');
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
+    ov.scrollTop = keep; roTab = tab;
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -717,7 +722,8 @@
   }
   function settings(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
-    const draw = () => { ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}<div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; };
+    let first = true;   // a toggle redraws the page where you are; only opening it starts at the top
+    const draw = () => { const top = first ? 0 : ov.scrollTop; first = false; ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}<div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; ov.scrollTop = top; };
     draw();
   }
   function handbook(back) {
