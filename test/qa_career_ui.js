@@ -16,7 +16,7 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
     await p.click('#bCont'); await p.waitForTimeout(400); if (!keepCard && !noCheck && await p.$('#adCardOk')) await p.click('#adCardOk');
     return p;
   }
-  const s = Career.newGame('Broke'); s.econ = 1; s.seed = 5; s.day = 20; s.stats.days = 19; s.money = -60000; s.loan = 380000; s.prodAvg = 110;
+  const s = Career.newGame('Broke'); s.econ = 1; s.whatsNew6 = 'kept'; s.seed = 5; s.day = 20; s.stats.days = 19; s.money = -60000; s.loan = 380000; s.prodAvg = 110;
   s.hist = [{ day: 19, t: 100, net: -5000, money: -60000 }]; s.tut = { coachOffice: 1, coachShift: 1 };
   for (const g of Career.GOALS.slice(0, 8)) s.goals.done[g.id] = 1;
   s.contracts = [{ id: 501, cust: 'Late Customer', job: 'j', key: 'k090', t: 300, price: 140, days: 3, due: 18, made: 40 }, { id: 502, cust: 'Today Customer', job: 'j', key: 'k090', t: 300, price: 140, days: 3, due: 20, made: 0 }];
@@ -36,7 +36,7 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
   ok(!p.errs.length, 'no page errors ' + p.errs.join(' | '));
   // 'Shift interrupted' choice must survive coming back to the app after hours (away production used to re-render the office over it)
   {
-    const s2 = Career.newGame('Left'); s2.econ = 1; s2.seed = 8; s2.day = 5; s2.stats.days = 4; s2.prodAvg = 100; s2.tut = { coachOffice: 1, coachShift: 1 };
+    const s2 = Career.newGame('Left'); s2.econ = 1; s2.whatsNew6 = 'kept'; s2.seed = 8; s2.day = 5; s2.stats.days = 4; s2.prodAvg = 100; s2.tut = { coachOffice: 1, coachShift: 1 };
     s2.hist = [{ day: 4, t: 100, net: 1000, money: 140000 }]; s2.lastHist = [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0]; s2.lastCss = 70;
     const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript((a) => { try { localStorage.setItem('rc_kit.dev', '1'); if (!sessionStorage.getItem('x')) { const sv = JSON.parse(a.sv); sv.lastSeen = Date.now() - 5 * 3.6e6; localStorage.setItem('rc_save_v5', JSON.stringify(sv)); localStorage.setItem('rc_shift', JSON.stringify({ v: 1, day: sv.day, seed: sv.seed, t: 0.5, D: { tonnes: 40, hist: [4, 4, 6, 8, 8, 6, 4, 0, 0, 0, 0, 0], byMat: { marmor: 40 }, fedT: 42, kWh: 50, crushes: 0, blows: 0 } })); sessionStorage.setItem('x', '1'); } } catch (e) {} window.RC_NOTOUR = 1; }, { sv: JSON.stringify(s2) });
@@ -53,7 +53,7 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
   }
 
   // ---------- round 2 ----------
-  const base = (name) => { const t = Career.newGame(name); t.econ = 1; t.seed = 7; t.day = 30; t.tier = 1; t.up.sikt = true; t.prodAvg = 400; t.stats.days = 29; t.money = 300000;
+  const base = (name) => { const t = Career.newGame(name); t.econ = 1; t.whatsNew6 = 'kept'; t.seed = 7; t.day = 30; t.tier = 1; t.up.sikt = true; t.prodAvg = 400; t.stats.days = 29; t.money = 300000;
     t.hist = [{ day: 29, t: 400, net: 1000, money: 300000 }]; t.tut = { coachOffice: 1, coachShift: 1 }; for (const g of Career.GOALS.slice(0, 8)) t.goals.done[g.id] = 1; t.goals.done.spare = 1; return t; };
   // 1: a full order book: the tender's bid buttons are disabled with the reason, and nothing is bid
   {

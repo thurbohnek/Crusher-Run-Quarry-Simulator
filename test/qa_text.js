@@ -59,7 +59,7 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
     }
   }
   // the goal card's placeholder in shell.html matches the number of goals (it said 1/22 with 23 goals)
-  { const m = fs.readFileSync(path.join(__dirname, '..', 'src', 'shell.html'), 'utf8').match(/id="goalLab">Goal 1\/(\d+)</); ok(m && +m[1] === Career.GOALS.length, 'shell.html goal placeholder Goal 1/' + (m && m[1]) + ' of ' + Career.GOALS.length + ' goals'); }
+  { const m = fs.readFileSync(path.join(__dirname, '..', 'src', 'shell.html'), 'utf8').match(/id="goalLab">Goal 1\/(\d+)</); ok(m && +m[1] === Career.goalsOf(Career.newGame()).length, 'shell.html goal placeholder Goal 1/' + (m && m[1]) + ' of ' + Career.goalsOf(Career.newGame()).length + ' (a new company)' + ' goals'); }
   const all = new Map();   // text -> where it was seen
   const add = (t, where) => { for (const line of String(t).split('\n')) { const l = line.trim(); if (l && !all.has(l)) all.set(l, where); } };
   async function page(save, extra) {

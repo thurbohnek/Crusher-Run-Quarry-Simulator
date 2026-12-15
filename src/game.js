@@ -127,7 +127,7 @@
     const g = Career.nextGoal(save);
     if (!g || otOn || !g.live) { el.classList.add('hidden'); placeGoal(); return; }
     el.classList.remove('hidden'); el.classList.remove('done');
-    $('goalLab').textContent = `Goal ${Career.goalsDone(save) + 1}/${Career.GOALS.length}`;
+    $('goalLab').textContent = `Goal ${Career.goalsDone(save) + 1}/${Career.goalsOf(save).length}`;
     const nm = g.name; $('goalName').textContent = nm; $('goalHow').textContent = g.how;
     placeGoal();
     if (goalShown !== nm) { goalShown = nm; goalOpen(6000); }   // a new goal (or a new shift): the tip shows for a few seconds
@@ -281,6 +281,7 @@
     renderOffice();
     Render.prewarm(save, Career.weather(save, save.day));   // the next shift's sky, quarry face and tiles, in idle time
     setTimeout(officeCoach, 350);
+    setTimeout(whatsNewCheck, 700);
   }
   function renderOffice() {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
@@ -289,7 +290,7 @@
     const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop'], ['equipment', 'Equipment'], ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
     ov.innerHTML = `
       <div class="ofhead">
-        <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)} · day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
+        <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
         <h2 style="font-size:calc(var(--u)*44)">${cap(Career.dateStr(save.day))}</h2>
         <div class="kpis">
           <div class="kpi"><span class="lab">Balance</span><b class="${save.money < 0 ? 'neg' : ''}">${kr(save.money)}</b></div>
@@ -324,7 +325,7 @@
     const stock = Object.entries(save.stock).filter(([, t]) => t > 0.5);
     const g = Career.nextGoal(save), nd = Career.goalsDone(save);
     el.innerHTML = `
-      ${g ? `<div class="card goalbox"><div class="hd"><div><span class="lab">Next goal · ${nd}/${Career.GOALS.length} done</span><div class="t">${g.name}</div><div class="d">${g.how}</div></div></div></div>` : `<div class="card goalbox"><span class="lab">All ${Career.GOALS.length} milestones done</span><div class="t">A real quarry</div></div>`}
+      ${g ? `<div class="card goalbox"><div class="hd"><div><span class="lab">Next goal · ${nd}/${Career.goalsOf(save).length} done</span><div class="t">${g.name}</div><div class="d">${g.how}</div></div></div></div>` : `<div class="card goalbox"><span class="lab">All ${Career.GOALS.length} milestones done</span><div class="t">A real quarry</div></div>`}
       <h3>Recent days</h3>${chart}
       <h3>Stockpile</h3>
       ${stock.length ? `<table class="st"><tbody>${stock.map(([k, t]) => `<tr><td>${PRODUCTS[k].name}</td><td>${tt(t)} t</td><td>${pt(Career.spotPrice(save, k, save.day))}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nothing in stock. What you produce is sold or goes to orders after the shift.</p>'}
@@ -412,7 +413,7 @@
     if (!o) { tabOrders(el); return; }
     const P = PRODUCTS[o.key], T = TIERS[save.tier], a = Career.advise(save, o.key);
     const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, shiftsLeft(c)) : o.frameOf ? o.frameOf.weeks * 5 : o.days + 1;
-    const perDay = left / days, avg = save.prodAvg || [120, 380, 1100, 2200][save.tier] * 0.5;
+    const perDay = left / days, avg = save.prodAvg || [120, 380, 1100, 2200, 3300][save.tier] * 0.5;
     const mine = avg * a.share + (save.up.lines ? avg * 0.6 * save.up.lines * a.share : 0);
     const spot = Career.spotPrice(save, o.key, save.day), val = o.t * o.price;
     const ok = a.needs.length ? 'no' : mine >= perDay * 1.15 ? 'ok' : mine >= perDay * 0.8 ? 'tight' : 'no';
@@ -493,6 +494,7 @@
     const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
     act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
     for (const k in Sim.BLAST) act('bBl_' + k, () => { save.blastPlan = k; return 'ok'; });
+    for (const o of Career.SORTS) act('bSort_' + o.k, () => { save.armourSort = o.k; return 'ok'; });
     act('bStrip', () => { save.strip = !save.strip; return 'ok'; });
     for (const k of ['soft', 'mixed', 'hard']) act('bBench_' + k, () => { save.bench = k; return 'ok'; });
     act('bPlates', () => { const r = Career.newPlates(save, false); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bPlatesMn', () => { const r = Career.newPlates(save, true); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bBelts', () => Career.newBelts(save)); act('bBear', () => Career.bearingService(save)); act('bTog', () => Career.buySpareToggle(save)); act('bGuard', () => Career.newGuard(save));
@@ -506,6 +508,9 @@
     let h = `<div class="card"><div class="t">Blast plan</div><div class="d">The drill pattern and the explosive set how big the shot rock is, whatever crusher stands below. A small jaw wants fine rock; a big jaw eats coarse rock, which is cheaper to blast but brings blocks for the breaker. The truck sets the biggest block: it never carries more than its load.</div>
       <div class="row">${Object.keys(Sim.BLAST).map(btn).join('')}</div>
       <div class="spec">${P.desc} Typical block ${Math.round(x50 / 10) * 10} mm · about ${Math.round(over * 100)}% too big for your feed opening (${T.feed} mm) · ${bl.kr >= 0 ? '+' : '−'}${pt(Math.abs(bl.kr))} drilling and blasting${save.up.blast ? ' · electronic detonators: even sizes' : ''}</div></div>`;
+    if (save.up.grapple) h += `<div class="card"><div class="t">Sorting grapple</div><div class="d">Which blocks the grapple takes out of each load at the face and stacks as armourstone 1–6 t. Sorted blocks never reach the jaw: fewer blocks for the breaker, but less crushed product.</div>
+      <div class="row" style="flex-wrap:wrap">${Career.SORTS.map(o => `<button class="btn sm ${(save.armourSort || 'over') === o.k ? 'pri' : ''}" id="bSort_${o.k}">${o.name}</button>`).join('')}</div>
+      <div class="spec">About ${Math.round(Career.armourShare(save) * 100)}% of the blasted rock is sorted out with this setting and this blast plan · in stock ${tt(save.stock.armour || 0)} t</div></div>`;
     h += `<div class="card"><div class="hd"><div><div class="t">Strip the overburden</div><div class="d">An excavator scrapes the soil and loose gravel off the top of the bench before it is drilled. Far fewer dirty loads. Costs ${pt(4)}.</div></div>
       <button class="btn sm ${save.strip ? 'pri' : ''}" id="bStrip">${save.strip ? 'On' : 'Off'}</button></div></div>`;
     if (save.up.mobile) h += `<div class="card"><div class="t">Bench</div><div class="d">The tracked crusher walks to the face you choose. The upper bench is soft marble and schist: easy on the plates, ideal for an impact crusher. The deep bench is hard gneiss, granite and gabbro: better paid, hard wearing.</div>
@@ -513,15 +518,16 @@
     return h;
   }
   // all four crushers side by side at true scale, with a 1.8 m person, so the sizes can be compared
-  const DIMS = [{ L: 1.7, H: 1.55, fw: 0.95, t: 6.5 }, { L: 2.3, H: 2.25, fw: 1.25, t: 16 }, { L: 3.4, H: 3.05, fw: 1.75, t: 50 }, { L: 4.2, H: 3.55, fw: 2.25, t: 100 }];
+  const DIMS = [{ L: 1.7, H: 1.55, fw: 0.95, t: 6.5 }, { L: 2.3, H: 2.25, fw: 1.25, t: 16 }, { L: 3.4, H: 3.05, fw: 1.75, t: 50 }, { L: 4.2, H: 3.55, fw: 2.25, t: 100 }, { L: 5.1, H: 4.3, fw: 2.75, t: 165 }];
   function sizeSVG(cur) {
-    const S = 41, gap = 0.55, base = 205, x0 = 14;
+    const dims = DIMS.filter((d, i) => !TIERS[i].econ || Career.ek(save) >= TIERS[i].econ);   // the PE-1500 only in the longer economy
+    const S = Math.min(41, 600 / (dims.reduce((a, d) => a + d.L, 0) + 0.55 * (dims.length - 1) + 0.9)), gap = 0.55, base = 205, x0 = 14;
     let x = x0 + 0.9 * S, g = '';
     // person (scale figure, 1.8 m)
     const px = x0 + 0.35 * S, ph = 1.8 * S;
     g += `<g fill="#cfc8b9"><circle cx="${px}" cy="${base - ph + 0.12 * S}" r="${0.12 * S}"/><rect x="${px - 0.2 * S}" y="${base - ph + 0.27 * S}" width="${0.4 * S}" height="${0.75 * S}" rx="${0.08 * S}"/><rect x="${px - 0.18 * S}" y="${base - ph + 1.0 * S}" width="${0.15 * S}" height="${0.8 * S}"/><rect x="${px + 0.03 * S}" y="${base - ph + 1.0 * S}" width="${0.15 * S}" height="${0.8 * S}"/></g>`;
     g += `<text x="${px}" y="${base + 18}" text-anchor="middle" fill="#a59f92" font-size="13">1.8 m</text>`;
-    DIMS.forEach((d, i) => {
+    dims.forEach((d, i) => {
       const w = d.L * S, h = d.H * S, on = i === cur, nxt = i === cur + 1;
       const col = on ? '#3d6d9a' : nxt ? '#5b5f66' : '#3a3d42', st = on ? '#ffd000' : nxt ? '#a59f92' : '#55585e';
       const fr = d.fw * S / 2, fx = x + fr * 0.9, fy = base - h * 0.62;
@@ -534,16 +540,16 @@
       x += w + gap * S;
     });
     g += `<line x1="4" y1="${base}" x2="636" y2="${base}" stroke="#6b6457" stroke-width="2"/>`;
-    return `<svg viewBox="0 0 640 250" role="img" aria-label="The four crushers drawn to the same scale next to a 1.8 m person" style="width:100%;height:auto;font-family:Barlow Condensed, Arial Narrow, sans-serif">${g}</svg>`;
+    return `<svg viewBox="0 0 640 250" role="img" aria-label="The crushers drawn to the same scale next to a 1.8 m person" style="width:100%;height:auto;font-family:Barlow Condensed, Arial Narrow, sans-serif">${g}</svg>`;
   }
   function tabUpgrades(el) {
     const to = Career.tierOffer(save);
-    let html = `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}<div class="spec">All four drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
+    let html = `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}<div class="spec">All ${Career.ek(save) > 1 ? 'five' : 'four'} drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
     if (to) html += `<h3>New crusher</h3><div class="card"><div class="hd"><div><div class="t">${to.next.name}</div><div class="d">${to.next.note}</div></div><button class="btn sm ${save.money >= to.price ? 'pri' : ''}" id="bTier" ${save.money >= to.price ? '' : 'disabled'}>${kr(to.price)}</button></div>
-      <div class="spec">Feed opening ${to.next.gape} mm · max block ${to.next.feed} mm · CSS ${to.next.css[0]}–${to.next.css[1]} mm · ${to.next.cap[0]}–${to.next.cap[1]} t/h · ${to.next.kw} kW · ${to.next.rpm} rpm · ${to.next.weight} t · trade-in −${kr(to.trade)}</div></div>`;
+      <div class="spec">Feed opening ${fmt.n(to.next.gape)} mm · max block ${fmt.n(to.next.feed)} mm · CSS ${to.next.css[0]}–${to.next.css[1]} mm · ${fmt.n(to.next.cap[0])}–${fmt.n(to.next.cap[1])} t/h · ${to.next.kw} kW · ${to.next.rpm} rpm · ${to.next.weight} t · trade-in −${kr(to.trade)}</div></div>`;
     const C = Career.cos(save);
     html += `<h3>Looks</h3><div class="card"><div class="d">Paint the crusher and the plant in your own colours. Paid with what you earn; it changes nothing but the look.</div>
-      <div class="row" style="flex-wrap:wrap">${Career.PAINTS.map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
+      <div class="row" style="flex-wrap:wrap">${Career.PAINTS.filter(p => !p.veteran || save.veteran).map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
         return `<button class="btn sm ${on ? 'pri' : ''}" data-paint="${p.id}" ${!own && save.money < p.price ? 'disabled' : ''}><span style="display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.15em;margin-right:.4em;background:rgb(${col.join(',')});border:1px solid rgba(255,255,255,.4)"></span>${p.name}${own ? '' : ' · ' + kr(p.price)}</button>`; }).join('')}</div>
       <div class="row"><button class="btn sm ${C.decalOn ? 'pri' : ''}" id="bDecal" ${!C.decal && save.money < Career.DECAL_PRICE ? 'disabled' : ''}>${C.decal ? (C.decalOn ? 'Company name on the crusher: on' : 'Company name on the crusher: off') : 'Company name on the crusher · ' + kr(Career.DECAL_PRICE)}</button></div></div>`;
     const groups = {};
@@ -577,8 +583,8 @@
       </div>
       <h3>Statistics</h3>
       <div class="ledger"><span>Days worked</span><span>${save.stats.days}</span><span>Total tonnes delivered</span><span>${tt(save.stats.totalT)} t</span><span>Total revenue</span><span>${kr(save.stats.totalKr)}</span><span>Best day</span><span>${tt(save.stats.bestDay)} t</span><span>Orders delivered</span><span>${save.stats.ordersDone || 0}${save.stats.ordersLate ? ` (${save.stats.ordersLate} lost)` : ''}</span><span>Rocks crushed in the jaw</span><span>${fmt.n(save.stats.crushes)}</span><span>Sledgehammer blows</span><span>${fmt.n(save.stats.blows)}</span><span>Blocks split by hand</span><span>${fmt.n(save.stats.splits || 0)}</span></div>
-      <h3>Milestones · ${Career.goalsDone(save)}/${Career.GOALS.length}</h3>
-      <div class="ms">${(Career.nextGoal(save), Career.GOALS).map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
+      <h3>Milestones · ${Career.goalsDone(save)}/${Career.goalsOf(save).length}</h3>
+      <div class="ms">${(Career.nextGoal(save), Career.goalsOf(save)).map(g => { const d = save.goals && save.goals.done[g.id]; return `<div class="msi ${d ? 'ok' : ''}"><span class="tick">${d ? '✓' : '○'}</span><div><b>${g.name}</b>${d ? `<span class="spec">day ${d}</span>` : `<span class="spec">${g.how}</span>`}</div></div>`; }).join('')}</div>`;
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
     a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); if ($('bR1')) a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
@@ -633,6 +639,9 @@
         <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
         <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
         <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
+        ${save && Career.ek(save) > 1 ? `<dt>Armourstone</dt><dd>Big blocks for breakwaters, sea walls and river banks (EN 13383, heavy gradings 1–3 t and 3–6 t). With the sorting grapple, an excavator at the face takes the blocks out of each load before the truck leaves: only the ones too big for your jaw, or every block of a tonne or more. Sorted blocks are never crushed, so they cost no plates and no breaker time, but they are not crushed product either. Blocks you set aside with the chain go to the stack too.</dd>
+        <dt>The 60 t hauler and the PE-1500</dt><dd>The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.</dd>
+        <dt>Grand Project II</dt><dd>After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.</dd>` : ''}
         <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
       </dl></div>`;
   }
@@ -659,6 +668,7 @@
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
       <h3>Phone</h3>
       <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button></div>
+      ${save ? econSettingsHTML() : ''}
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
       ${shopHTML()}
@@ -701,6 +711,7 @@
     };
     if ($('sPriv')) $('sPriv').onclick = () => { const k = window.Studio; if (adChoices()) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
+    if ($('sEcon')) $('sEcon').onclick = () => upgradeDialog('settings');
     if ($('sTut')) $('sTut').onclick = () => { save.tut = { again: 1 }; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
     if ($('sDel')) { let armed = false; $('sDel').onclick = () => { if (!armed) { armed = true; $('sDel').textContent = 'Really delete?'; $('sDelTxt').textContent = 'Tap again to delete the company for good.'; return; } Career.wipe(); save = null; title(); }; }
   }
@@ -732,7 +743,7 @@
     { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
-      if (save.up.early) for (let i = 0; i < Sim.truckBuckets(save.up.loader) * (save.up.truck2 ? 2 : 1); i++) items.push(...sim.makeLoad(pickMat, x50));
+      if (save.up.early) { const e = []; for (let i = 0; i < Sim.truckBuckets(save.up.loader) * (save.up.truck2 ? 2 : 1); i++) e.push(...sim.makeLoad(pickMat, x50)); sortAtFace(e); items.push(...e); }
       if (items.length) sim.preload(items);
       if (save.up.early) setTimeout(() => toast('The driver started early: the feeder is loaded and ready.', 3000, 'good'), 1200);
       else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${fmt.n(carry)} t). Start crushing.`, 3000), 1200);
@@ -748,7 +759,7 @@
   // 15:00 — the shift is over, but you may stay on overtime (e.g. to get a stuck block out)
   const OT_MAX = 1.5;   // until 19:00
   let otEnd = OT_MAX;   // today's limit (sunset without floodlights), as a fraction of the shift
-  function otRate() { return Math.round((3400 / 8 + [4400, 6900, 11200][save.up.loader] / 8) * 1.5); }
+  function otRate() { return Math.round((3400 / 8 + [4400, 6900, 11200, 15800][save.up.loader] / 8) * 1.5); }
   function askOvertime() {
     otAsked = true; paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const stuck = sim.m.state !== 'run' || sim.m.block > 0.5;
@@ -814,7 +825,8 @@
     sim = newSim(s2, 2027); sim.demo = true; sim.finale = true;
     Render.resetView();
     const st = save.stats, T = TIERS[save.tier], lines = save.up.lines || 0;
-    const days = st.days, SD = Career.starDays(save), stars = days <= SD[0] ? 3 : days <= SD[1] ? 2 : 1, rank = ['Quarry Foreman', 'Quarry Manager', 'Quarry Master'][stars - 1];
+    // the stars are set once, when the grand project is delivered, and kept (also through the upgrade to the longer economy)
+    const SD = Career.starDays(save), days = save.finalDays || st.days, stars = save.finalStars || (days <= SD[0] ? 3 : days <= SD[1] ? 2 : 1), rank = ['Quarry Foreman', 'Quarry Manager', 'Quarry Master'][stars - 1];
     fin = { t: 0, stage: 0, cap: -1, stars, rank, caps: [
       [1.0, 'Day 1', `A used PE-400×600, a tractor with a tipping trailer and ${kr(140000)}.`],
       [6.0, `Day ${days}`, `${T.name.replace('PE-', 'A PE-')}${lines ? `, ${lines + 1} crushing lines` : ''}${save.up.kjegle ? ', a cone crusher' : save.up.hsi ? ', an impact crusher' : ''}${save.up.sikt ? ' and a screening plant' : ''}.`],
@@ -842,13 +854,26 @@
         <h2>${rank}</h2>
         <p class="lead">${esc(save.company)} built the quarry in ${days} working days. ${stars < 3 ? `${stars === 1 ? SD[1] : SD[0]} working days or fewer gives ${stars === 1 ? 'two' : 'three'} stars.` : 'Nobody does it faster.'}</p>
         <div class="row" style="justify-content:center"><button class="btn pri" id="bFinGo">Keep running the quarry</button><button class="btn" id="bFinNew">New company with a head start</button></div>
-        <p class="muted">The head start: ${kr(100000)} more in the bank and a better reputation with the customers.</p></div></div>
+        <p class="muted">The head start: ${kr(100000)} more in the bank and a better reputation with the customers.</p>${finNextHTML()}</div></div>
       <div class="finskip" id="finSkip">Tap to skip</div>`;
     ov.onclick = (e) => { if (e.target.closest('button')) return; finSkip(); };
+    if (!save.finalStars) { save.finalStars = stars; save.finalDays = days; Career.store(save); }
     $('bFinGo').onclick = () => { fin = null; $('ovMain').onclick = null; tab = 'overview'; office(); };
+    if ($('bFinUp')) $('bFinUp').onclick = () => { fin = null; $('ovMain').onclick = null; tab = 'overview'; office(); upgradeDialog('finale'); };
     $('bFinNew').onclick = () => { fin = null; $('ovMain').onclick = null; legacySet((save.legacy || 0) + 1); newCompany(); };
     Sound.ui('shiftEnd'); setTimeout(() => Sound.ui('shiftEnd'), 1800);
     studioEv('finale', { days, stars });
+  }
+  // what comes next, after the credits: only what the game has
+  function finNextHTML() {
+    if (Career.ek(save) === 1 && !save.over) return `<div class="card" style="text-align:left;margin-top:calc(var(--u)*16);border-color:var(--amber)"><span class="lab" style="color:var(--amber)">Not done yet?</span><div class="t">Take ${esc(save.company)} to the big league</div>
+      <div class="d">Upgrade to the longer economy and keep everything you have: the PE-1500×2000, a 60 t hauler, armourstone from the sorting grapple, and Grand Project II at 2,000,000 t in total. You keep this grand project and its stars, and get a Veteran badge.</div>
+      <div class="row"><button class="btn pri" id="bFinUp">See the upgrade</button></div></div>`;
+    const g2 = save.grand2; if (!g2 || g2.done) return '';
+    const left = Math.max(0, g2.target - save.stats.totalT), news = [save.tier < 4 && 'the PE-1500×2000', save.up.loader < 3 && 'a 60 t hauler', !save.up.grapple && 'the sorting grapple for armourstone'].filter(Boolean);
+    return `<div class="card" style="text-align:left;margin-top:calc(var(--u)*16);border-color:var(--amber)"><span class="lab" style="color:var(--amber)">Next</span><div class="t">Grand Project II: ${esc(Career.PHASE2[save.quarry || 0].job.split(': ')[1])}</div>
+      <div class="d">${Career.grandInfo(save).cust} comes back at ${tt(g2.target)} t delivered in total${left > 0 ? `, ${tt(left)} t from now` : ''}. Three big lots at a premium, and a completion bonus.${news.length ? ' Waiting under Equipment: ' + news.join(', ') + '.' : ''}</div>
+</div>`;   // "Keep running the quarry" above takes you there
   }
   function finSkip() {
     if (!fin) return;
@@ -891,6 +916,55 @@
   // the game does not say it a second time. The kit's toast is still the one shown.
   let kitMsgN = 0;
   const kitSaid = (n0) => kitMsgN !== n0;
+  // ---------- the longer economy for companies started before it (econ 6): told once, chosen freely, one way ----------
+  function econSettingsHTML() {
+    if (Career.ek(save) > 1) return save.veteran ? `<h3>Economy</h3><p class="muted">${esc(save.company)} runs on the longer economy since day ${save.veteran.day}. <span class="vet">★ Veteran</span></p>` : '';
+    return `<h3>Economy</h3><p class="muted">${esc(save.company)} runs on the original economy. The upgrade brings the PE-1500×2000, a 60 t hauler, armourstone and Grand Project II, and a longer game. It is optional and one way.</p>
+      ${mode === 'shift' ? '<p class="muted">You can upgrade from the office, between shifts.</p>' : `<div class="row"><button class="btn sm" id="sEcon">See the upgrade</button></div>`}`;
+  }
+  let wnTries = 0;
+  function whatsNewCheck() {
+    if (!save || !Career.whatsNewDue(save)) return;
+    if (mode !== 'office' || fin) return;   // never in a shift, on the report or in the finale
+    if ($('adCard') || $('wnCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
+    save.whatsNew6 = 'seen'; Career.store(save); studioEv('whatsnew', { day: save.day });
+    upgradeDialog('new');
+  }
+  function upgradeDialog(from) {
+    if (!save || Career.ek(save) > 1) return;
+    const old = $('wnCard'); if (old) old.remove();
+    const done = !!(save.goals && save.goals.done.grand), G = save.grand, held = G && (G.state === 'offered' || G.state === 'declined') && save.stats.totalT - (save.quarryT0 || 0) < (save.quarry ? 1200000 : 2000000);
+    const SD = Career.starDays({ econ: 6 });
+    const d = document.createElement('div'); d.id = 'wnCard';
+    d.style.cssText = 'position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:calc(var(--u)*24);background:rgba(8,8,10,.78);overflow:auto';
+    d.innerHTML = `<div class="pad" style="background:#17191c;border-left:calc(var(--u)*8) solid var(--amber);border-radius:calc(var(--u)*10);max-width:calc(var(--u)*640);width:100%;box-sizing:border-box;max-height:100%;overflow:auto">
+      <span class="lab" style="color:var(--amber)">What's new</span><h2>The big league</h2>
+      <p class="lead">New machines and a longer game, for ${esc(save.company)} too. You choose: upgrade, or keep the company as it is.</p>
+      <ul class="wn">
+        <li><b>PE-1500×2000.</b> The biggest jaw yet: 250 kW, blocks up to 1.3 m, hydraulic setting as standard.</li>
+        <li><b>Rigid hauler 60 t.</b> Loaded by a big face shovel: bigger loads and bigger blocks.</li>
+        <li><b>Sorting grapple and armourstone.</b> Sort the biggest blocks out at the face and sell them as armourstone 1–6 t. New orders from harbours and river works.</li>
+        <li><b>${done ? 'Grand Project II.' : 'A longer road to the grand project.'}</b> ${done ? `You keep the grand project you delivered and its stars. At 2,000,000 t in total the client comes back for phase II. You have ${tt(save.stats.totalT)} t.` : `It needs 2,000,000 t instead of 200,000, and everything you have delivered counts: you have ${tt(save.stats.totalT)} t.`}</li>
+        <li><b>★ Veteran.</b> A Veteran badge and the Founder's bronze paint, as thanks for playing from the start.</li>
+      </ul>
+      <div class="card"><div class="lab">What changes</div><div class="d">Everything you own and have earned stays: machines, equipment, money, loan, orders, reputation, quarries and tonnes. New purchases cost six times as much, as for every new company. The grand project needs 2,000,000 t${save.quarry ? ' (1,200,000 t at a new quarry)' : ''}, and the stars follow the longer game: ${SD[0]} and ${SD[1]} working days.${held ? ' The grand project offer you have now is withdrawn until you reach the new tonnes.' : ''}</div></div>
+      <p class="muted"><b>Close to buying something?</b> Buy it first: after the upgrade it costs six times as much, and you may not have the money for a while.</p>
+      <p class="muted"><b>One way:</b> once upgraded, the company cannot go back to the original economy.</p>
+      <p class="muted">Not now? The offer stays under Settings. A new company always starts on the new economy.</p>
+      <div class="row"><button class="btn pri" id="wnUp">Upgrade my company</button><button class="btn" id="wnKeep">Keep it as it is</button></div>
+      <button class="hidden" id="wnLater"></button></div>`;
+    $('ovMain').parentNode.appendChild(d);
+    let armed = false;
+    $('wnUp').onclick = () => {
+      if (!armed) { armed = true; $('wnUp').textContent = 'Yes, upgrade for good'; return; }
+      if (Career.upgradeEcon(save) !== 'ok') return;
+      Career.store(save); d.remove(); studioEv('econ-up', { from, day: save.day, t: Math.round(save.stats.totalT) }); Sound.ui('goal');
+      if (mode === 'office') renderOffice();
+      toast('Welcome to the big league, Veteran. The new machines are under Equipment.', 4200, 'good');
+    };
+    const keep = () => { Career.keepEcon(save); Career.store(save); d.remove(); studioEv('econ-keep', { from }); toast('Nothing changes. The upgrade stays under Settings if you change your mind.', 3600); if (mode === 'office') renderOffice(); };
+    $('wnKeep').onclick = keep; $('wnLater').onclick = keep;
+  }
   function adCard(title, big, text, good) {
     const old = $('adCard'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'adCard';
@@ -1028,6 +1102,7 @@
   }
   function backStep() {   // true = back was used on this screen; false = a root screen (the app may go to the background)
     if (kitDlg()) return true;   // a studio kit dialog is open: leave the game as it is
+    if ($('wnLater')) { $('wnLater').click(); return true; }
     if ($('adCardOk')) { $('adCardOk').click(); return true; }
     if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
     const ovOn = !$('ovMain').classList.contains('hidden');
@@ -1108,6 +1183,13 @@
     if (st === 'stop' || st === 'trip') { if (sim.clearChamber()) toast(sim.up.hydro ? 'The hydraulics pull the jaw back.' : 'Slackening the tension rod and knocking out the shims. The jaw drops back and the chamber empties.', 4200); return; }
     feed();
   };
+  // econ 6: the sorting grapple takes the big blocks out of the load at the face; they are stacked as armourstone
+  function sortAtFace(items) {
+    const x = Career.sortMm(save); if (!isFinite(x)) return;
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].mm >= x && !(items[i].mat && (items[i].mat.soil || items[i].mat.steel))) {
+      const t = Career.blockT(items[i].mm); sim.D.armourT = (sim.D.armourT || 0) + t; sim.D.armourFaceT = (sim.D.armourFaceT || 0) + t; items.splice(i, 1);
+    }
+  }
   function feed() {
     if (sim.loader.busy) return false;
     if (sim.loader.cd > 0) { if (!autoFeed) toast(`The truck is on its way back from the bench (${plantMin(sim.loader.cd)}).` + (save.up.truck2 ? '' : ' A second truck keeps the loads coming.'), 1800); return false; }
@@ -1115,6 +1197,7 @@
     // a full tipper: the tractor trailer carries ~6 bucket loads, the dump trucks 10 and 16; the blast plan sets the rock size
     const bl = Sim.blastSpec(save), items = [];
     for (let i = 0; i < Sim.truckBuckets(save.up.loader); i++) items.push(...sim.makeLoad(pickMat, bl));
+    sortAtFace(items);
     const steel = sim.rng() < 0.016;   // tramp metal: a broken bucket tooth now and then
     sim.callLoader(items, steel);
     return true;
@@ -1180,7 +1263,7 @@
   function liftFx(e) {
     if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or drop it: it falls back from where it hangs.', 5200); hoistUi(); }
     else if (e.t === 'liftStuck') toast('The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.', 4200);
-    else if (e.t === 'setAside') toast('Block set aside.', 1600);
+    else if (e.t === 'setAside') toast(e.armour ? 'Block set aside: on the armourstone stack.' : 'Block set aside.', 1600);
     else if (e.t === 'scrap' && e.hoist) toast('Steel in the scrap skip.', 1600, 'good');
   }
   // while a block goes up (and just after) the view is eased so that the block on the hook is not hidden under
@@ -1481,7 +1564,7 @@
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-14d';
+    const GV = '2026-12-15a';
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
   }
   title();

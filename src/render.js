@@ -401,7 +401,8 @@ const Render = (() => {
     { s: 1, decal: [528, 410, 150], plate: [528, 640], box: [561, 820] },
     { s: 0.676, decal: [532, 315, 116], plate: [615, 271], box: [556, 742] },
     { s: 0.575, decal: [563, 315, 150], plate: [563, 324], box: [656, 324] },
-    { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] }
+    { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] },
+    { s: 0.44, decal: [560, 296, 150], plate: [560, 304], box: [632, 304] }   // PE-1500×2000 (econ 6)
   ];
   const platesOf = (T) => PLATES[T.id] || PLATES[0];
   // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
@@ -464,7 +465,7 @@ const Render = (() => {
   // the base zoom shows the small first crusher from further away so its true size reads;
   // the player can pinch / scroll to zoom and drag with two fingers to look around
   const cam = { uz: 1, cx: null, cy: null, zT: 0, zSettled: 1, tier: -1 };
-  function baseZ(sim) { return [0.62, 0.74, 0.87, 1][sim.save.tier ?? 0] ?? 1; }
+  function baseZ(sim) { return [0.62, 0.74, 0.87, 1, 1][sim.save.tier ?? 0] ?? 1; }
   // while the sledge is swung the view eases out around the aim point (the stone stays under the
   // finger) so the whole swing is in sight; it eases back afterwards
   const act = { k: 0, box: null };
