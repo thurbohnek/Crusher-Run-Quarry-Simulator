@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-15 (3) – FEIL PÅ LIVE: materen «låser seg» (gren `feeder-wake`, fra main, ikke flettet) – `fb42ff0`
+- Ørjan filmet at pannen på materen sto full av stein med materen på 5, mens kjeven gikk tom (78 A). Steinene beveget seg først etter at han brukte brekkjernet.
+- Årsak (min endring 13.12, på live siden `adea00e`): «a stopped feeder does not keep rocks awake» i `phys.js`. Når materen står på 0 eller knuseren er stoppet, sovner steinene på pannen. Starter materen igjen, er det ingen kontakt som vekker dem, fordi et sovende par ikke er i den aktive listen.
+- Fiks i `sim.js`, materblokka: når matehastigheten går fra 0 til mer enn 0, vekkes alle sovende steiner på mater-siden av munningen.
+- Ny test `test/feeder_wake_test.js` fyller pannen, slår materen av i 30 s og på i 15 s. På PE-1200 før fiksen beveget 0 av 8 steiner seg; etter fiksen beveget alle 8 seg, og 9,1 t ble knust.
+- Grønne: feeder_wake_test, qa_sim, qa_sim_ui, qa_chain, err, e2e2, balance_test og crack_test.
+- **Bør ut på live snart.** Flettet også inn i `econ6-upgrade` (testfila).
+
 ## 2026-12-14 (5) – lengre økonomi (`qa-android`) flettet og lagt ut (felles chat) – `gv` 2026-12-14d
 - `qa-android` er flettet inn i `main`. `index.html` er bygget på nytt med minifisert kit 1.4.12.
 - Tester grønne: qa_econ, qa_ads, qa_save, qa_career, features_test, qa_text og qa_chain_ui.
