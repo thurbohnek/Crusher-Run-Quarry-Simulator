@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-15 (4) – kontoret hopper ikke til toppen (gren `office-scroll`, fra main `0b77ecd`, ikke flettet) – `9a4b7cd`
+- Ørjan meldte at vinduet spratt opp igjen når han kjøpte nye kilereimer. Årsaken var at `renderOffice()` bygger hele kontoret på nytt, og da hopper rullingen til toppen.
+- Det gjaldt alle knapper i kontoret: Workshop (reimer, smøring, plater, sprengningsplan), Equipment (kjøp, lakk), Bank (lån), Orders (akseptere, avslå, bud) og Settings-brytere.
+- Fiks: `renderOffice()` husker rulleposisjonen når fanen er den samme. En ny fane starter fortsatt øverst. Settings-siden fra tittel og pause husker også posisjonen når man slår noe av og på.
+- Ny test `test/office_scroll_test.js` (7 tilfeller). Med den gamle koden hoppet 6 av 7 tilbake til 0; med fiksen står alle stille.
+- Grønne: office_scroll_test, err, e2e2, e2e_tut, qa_career_ui, features_ui, econ6_ui og qa_input.
+
 ## 2026-12-15 (4) – `econ6-upgrade` flettet og lagt ut (felles chat) – `gv` 2026-12-15a
 - Flettet `econ6-upgrade` (nye maskiner + valgfri oppgradering for gamle firma, inkl. `breaker-sound` og `feeder-wake`) inn i `main`, `index.html` bygget på nytt med kit 1.4.12.
 - Grønne: econ6_test, econ6_ui, feeder_wake_test, features_test, features_ui, qa_econ, qa_career, qa_career_ui, qa_save, qa_save_ui, qa_sim, qa_sim_ui, qa_chain, qa_chain_ui, qa_ads, qa_text, qa_layout, qa_lifecycle, qa_input, grand_test, cancel_test, crack_test, balance_test, err, e2e2, e2e_tut, e2e_snd, e2e_snd2.
