@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-15 (4) – `econ6-upgrade` flettet og lagt ut (felles chat) – `gv` 2026-12-15a
+- Flettet `econ6-upgrade` (nye maskiner + valgfri oppgradering for gamle firma, inkl. `breaker-sound` og `feeder-wake`) inn i `main`, `index.html` bygget på nytt med kit 1.4.12.
+- Grønne: econ6_test, econ6_ui, feeder_wake_test, features_test, features_ui, qa_econ, qa_career, qa_career_ui, qa_save, qa_save_ui, qa_sim, qa_sim_ui, qa_chain, qa_chain_ui, qa_ads, qa_text, qa_layout, qa_lifecycle, qa_input, grand_test, cancel_test, crack_test, balance_test, err, e2e2, e2e_tut, e2e_snd, e2e_snd2.
+  - qa_save_ui og qa_layout trenger over 5 min; e2e_snd skriver til en fast scratch-sti fra en annen chat (mappa må finnes).
+
 ## 2026-12-15 – nye maskiner + valgfri oppgradering til den lengre økonomien (gren `econ6-upgrade`, ikke flettet, ikke på live) – `gv` 2026-12-15a – `84c59b6`
 Ørjans valg: pakke A (største kjeve + blokkstein + 60 t), arv = Veteran-merke + eksklusiv lakk, Grand Project II ved 2 000 000 t totalt. Kjegle, HSI, VSI, 3-dekks sikt og mobilknuser fantes fra før.
 **Nye maskiner (bare econ 6)**
