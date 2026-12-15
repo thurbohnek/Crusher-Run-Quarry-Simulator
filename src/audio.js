@@ -53,12 +53,14 @@ const Sound = (() => {
   function chisel(inRock) {
     return buf(0.2, (d, n) => {
       const f0 = 120 + rnd() * 30, tool = stoneModes(inRock ? 360 + rnd() * 60 : 520 + rnd() * 80, inRock ? 0.012 : 0.03, 4), ph = tool.map(() => rnd() * 6.283);
-      let lp = 0, lp2 = 0, grit = 0;
+      let lp = 0, lp2 = 0, grit = 0, hp = 0;
       for (let i = 0; i < n; i++) {
-        const t = i / SR, att = t < 0.003 ? 0.5 - 0.5 * Math.cos(Math.PI * t / 0.003) : 1;   // a soft 3 ms attack: no sharp click
+        const t = i / SR, att = t < 0.0012 ? 0.5 - 0.5 * Math.cos(Math.PI * t / 0.0012) : 1;   // a firm 1.2 ms attack, but no ringing
         // the piston's blow through tool and boom: a low thump that drops in pitch
         let v = Math.exp(-t / 0.04) * Math.sin(6.283 * (f0 * t - 140 * t * t)) * 1.0;
-        for (let k = 0; k < tool.length; k++) { const m = tool[k]; v += m[2] * (inRock ? 0.35 : 0.6) * Math.exp(-t / m[1]) * Math.sin(6.283 * m[0] * t + ph[k]); }
+        for (let k = 0; k < tool.length; k++) { const m = tool[k]; v += m[2] * (inRock ? 0.5 : 0.6) * Math.exp(-t / m[1]) * Math.sin(6.283 * m[0] * t + ph[k]); }
+        // the 'tak' of steel on stone: a very short, mid-bright tick (band-limited noise, ~2–3 kHz, 3 ms)
+        hp += ((rnd() * 2 - 1) - hp) * 0.45; v += (hp - lp) * (inRock ? 1.1 : 0.8) * Math.exp(-t / 0.003);
         // the point biting the rock: dark crushing noise (low-passed, ~0.8 kHz) and a few grains cracking off
         lp += ((rnd() * 2 - 1) - lp) * 0.11; lp2 += (lp - lp2) * 0.3;
         v += lp2 * (inRock ? 2.2 : 0.7) * Math.exp(-t / (inRock ? 0.018 : 0.008));
@@ -552,7 +554,7 @@ const Sound = (() => {
           for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.12, pan, delay: 0.04 + rnd() * 0.2 });
           break;
         }
-        case 'breaker': play(pick(e.hit ? banks.breaker : (banks.breakerBlank || banks.breaker)), { gain: e.hit ? 0.75 : 0.4, pan, rate: 0.93 + rnd() * 0.12, lp: 2600 }); break;
+        case 'breaker': play(pick(e.hit ? banks.breaker : (banks.breakerBlank || banks.breaker)), { gain: e.hit ? 0.75 : 0.4, pan, rate: 0.93 + rnd() * 0.12, lp: 3800 }); break;
         case 'sparks': play(pick(banks.clank), { gain: 0.35, pan, rate: 1.4 }); break;
         case 'guardHit': play(pick(banks.clank), { gain: clamp(0.25 + e.E / 3000, 0.25, 0.9), pan, rate: 0.75 + rnd() * 0.2 }); break;
         case 'guardBroken': case 'overspill': play(pick(banks.clank), { gain: 0.9, pan, rate: 0.55 }); play(pick(banks.avalanche), { gain: 0.5, pan, delay: 0.1 }); break;
