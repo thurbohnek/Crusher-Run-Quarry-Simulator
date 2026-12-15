@@ -6,6 +6,7 @@
 - Et slag i lufta («blank firing») gir et hult klonk (`breakerBlank`) i stedet for steinlyden.
 - Tyngdepunktet i lydspekteret er målt offline til 966 Hz (før: 1822 Hz).
 - Tester: err, e2e2, qa_lifecycle, qa_input, e2e_snd og e2e_snd2 er grønne. Lyden er ikke lyttet på av Claude, bare målt.
+- Justert etter Ørjan («litt mere tak i»), `2477172`: fastere anslag (1,2 ms), kort lyst «tak» fra stål mot stein (ca. 2–3 kHz, 3 ms), litt mer steinklang og lavpass på 3,8 kHz. Tyngdepunktet ble 1370 Hz (gammel lyd 1822, forrige 966). err, e2e_snd, e2e_snd2 og qa_input er grønne.
 
 ## 2026-12-14 (5) – lengre økonomi (`qa-android`) flettet og lagt ut (felles chat) – `gv` 2026-12-14d
 - `qa-android` er flettet inn i `main`. `index.html` er bygget på nytt med minifisert kit 1.4.12.
