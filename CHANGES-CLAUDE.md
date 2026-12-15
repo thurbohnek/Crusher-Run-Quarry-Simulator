@@ -1,6 +1,6 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
-## 2026-12-15 (2) – lyden på hydraulikkhammeren (gren `breaker-sound`, fra main, ikke flettet, ikke på live) – `1db09d4`
+## 2026-12-15 (2) – lyden på hydraulikkhammeren (gren `breaker-sound`, fra main, ikke flettet, ikke på live) – **godkjent av Ørjan 15.12 («Ok bruk den»): klar til fletting** – `1db09d4`
 - Ørjan syntes hammeren låt alt for skarp. Den gamle lyden var en ringende stålplate (modal syntese rundt 820 Hz med skarpt klikk).
 - Ny lyd i `src/audio.js` → `chisel()`: et tungt, dumpt slag fra stempelet (ca. 120 Hz og fallende), kort steinklang og mørk knusestøy (ca. 0,8 kHz) når meiselen går inn, pluss litt grus som sprekker av. Angrepet er mykt (3 ms), og lyden spilles gjennom et lavpassfilter på 2,6 kHz.
 - Et slag i lufta («blank firing») gir et hult klonk (`breakerBlank`) i stedet for steinlyden.
