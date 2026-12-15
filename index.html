@@ -4118,6 +4118,27 @@ const Sound = (() => {
   const RATIOS_PLATE = [1, 1.62, 2.43, 3.31, 4.68, 6.07, 7.9];
   function stoneModes(f0, tau, n = 6) { return RATIOS_STONE.slice(0, n).map((r, i) => [f0 * r * (1 + (rnd() - .5) * 0.06), tau / (1 + i * 0.5), 1 / (1 + i * 0.7) * (0.6 + rnd() * 0.6)]); }
   function plateModes(f0, tau, n = 7) { return RATIOS_PLATE.slice(0, n).map((r, i) => [f0 * r * (1 + (rnd() - .5) * 0.03), tau / (1 + i * 0.25), 1 / (1 + i * 0.45) * (0.5 + rnd() * 0.7)]); }
+  function chisel(inRock) {
+    return buf(0.2, (d, n) => {
+      const f0 = 120 + rnd() * 30, tool = stoneModes(inRock ? 360 + rnd() * 60 : 520 + rnd() * 80, inRock ? 0.012 : 0.03, 4), ph = tool.map(() => rnd() * 6.283);
+      let lp = 0, lp2 = 0, grit = 0, hp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / SR, att = t < 0.0012 ? 0.5 - 0.5 * Math.cos(Math.PI * t / 0.0012) : 1;   // a firm 1.2 ms attack, but no ringing
+        // the piston's blow through tool and boom: a low thump that drops in pitch
+        let v = Math.exp(-t / 0.04) * Math.sin(6.283 * (f0 * t - 140 * t * t)) * 1.0;
+        for (let k = 0; k < tool.length; k++) { const m = tool[k]; v += m[2] * (inRock ? 0.5 : 0.6) * Math.exp(-t / m[1]) * Math.sin(6.283 * m[0] * t + ph[k]); }
+        // the 'tak' of steel on stone: a very short, mid-bright tick (band-limited noise, ~2–3 kHz, 3 ms)
+        hp += ((rnd() * 2 - 1) - hp) * 0.45; v += (hp - lp) * (inRock ? 1.1 : 0.8) * Math.exp(-t / 0.003);
+        // the point biting the rock: dark crushing noise (low-passed, ~0.8 kHz) and a few grains cracking off
+        lp += ((rnd() * 2 - 1) - lp) * 0.11; lp2 += (lp - lp2) * 0.3;
+        v += lp2 * (inRock ? 2.2 : 0.7) * Math.exp(-t / (inRock ? 0.018 : 0.008));
+        if (inRock && rnd() < 0.0009 * Math.exp(-t / 0.05)) grit = 0.25 + rnd() * 0.3;
+        if (grit > 0.002) { v += grit * (rnd() * 2 - 1) * 0.5; grit *= 0.93; }
+        d[i] = v * att;
+      }
+      norm(d, 0.9);
+    });
+  }
   // granular crunch: many tiny fractures plus a low rumble
   function crunch(sec, density, low) {
     return buf(sec, (d, n) => {
@@ -4339,7 +4360,9 @@ const Sound = (() => {
     B(() => { banks.crack = Array.from({ length: 4 }, () => modal(0.16, stoneModes(650 + rnd() * 350, 0.01, 4), 0.006, 0.45)); });
     B(() => { banks.sledge = Array.from({ length: 4 }, () => modal(0.4, plateModes(1250 + rnd() * 200, 0.035, 4).concat(stoneModes(330, 0.025, 3)), 0.004, 0.45, [95, 1.1, 0.06])); });
     B(() => { banks.sledgeSteel = Array.from({ length: 2 }, () => modal(1.3, plateModes(1180 + rnd() * 200, 0.55, 7), 0.001, 0.9)); });
-    B(() => { banks.breaker = Array.from({ length: 3 }, () => modal(0.28, plateModes(820 + rnd() * 100, 0.05, 5), 0.002, 0.5, [62, 1.2, 0.07])); });
+    // hydraulic breaker: the piston drives a moil point (chisel) into the rock 8 times a second. Each blow is a heavy,
+    // dull thud with a short gritty bite as the point goes in, not a ringing plate. In air ("blank firing") it is a hollow clank.
+    B(() => { banks.breaker = Array.from({ length: 4 }, () => chisel(true)); banks.breakerBlank = Array.from({ length: 2 }, () => chisel(false)); });
     B(() => { banks.chip = Array.from({ length: 5 }, () => modal(0.05, stoneModes(1500 + rnd() * 700, 0.003, 3), 0.003, 0.5)); });
     B(() => { banks.thump = Array.from({ length: 3 }, () => modal(0.4, [[48 + rnd() * 8, 0.18, 1], [96, 0.08, 0.35], [190, 0.04, 0.2]], 0.004, 0.15)); });
     B(() => { banks.clank = Array.from({ length: 3 }, () => modal(0.9, plateModes(640 + rnd() * 300, 0.35, 6), 0.001, 0.9)); });
@@ -4599,7 +4622,7 @@ const Sound = (() => {
           for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.12, pan, delay: 0.04 + rnd() * 0.2 });
           break;
         }
-        case 'breaker': play(pick(banks.breaker), { gain: e.hit ? 0.7 : 0.45, pan, rate: 0.95 + rnd() * 0.1 }); break;
+        case 'breaker': play(pick(e.hit ? banks.breaker : (banks.breakerBlank || banks.breaker)), { gain: e.hit ? 0.75 : 0.4, pan, rate: 0.93 + rnd() * 0.12, lp: 3800 }); break;
         case 'sparks': play(pick(banks.clank), { gain: 0.35, pan, rate: 1.4 }); break;
         case 'guardHit': play(pick(banks.clank), { gain: clamp(0.25 + e.E / 3000, 0.25, 0.9), pan, rate: 0.75 + rnd() * 0.2 }); break;
         case 'guardBroken': case 'overspill': play(pick(banks.clank), { gain: 0.9, pan, rate: 0.55 }); play(pick(banks.avalanche), { gain: 0.5, pan, delay: 0.1 }); break;

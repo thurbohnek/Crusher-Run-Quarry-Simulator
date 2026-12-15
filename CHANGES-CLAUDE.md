@@ -27,6 +27,13 @@
 - Grønne: econ6_test, econ6_ui, features_test, features_ui, qa_econ, qa_career, qa_career_ui, qa_save, qa_save_ui, qa_ads, qa_text, qa_layout, qa_lifecycle, qa_input, qa_sim, qa_sim_ui, qa_chain, qa_chain_ui, qa_perf, err, e2e2, e2e_tut, e2e_leave, e2e_pile, e2e_dark, e2e_tier (3 og 4), grand_test, cancel_test, crack_test, slider_test og balance_test.
   - qa_perf feilet én gang i fullkjøringen («first frame»), men var grønn ved ny kjøring.
 - **Ikke testet:** en ekte gjennomspilling fra oppgradering til Grand Project II. Balansen i PE-1500, 60 t og blokkstein er bare regnet på, ikke spilt. Blokksteinstabelen tegnes ikke som egen haug på plassen.
+## 2026-12-15 (2) – lyden på hydraulikkhammeren (gren `breaker-sound`, fra main, ikke flettet, ikke på live) – **godkjent av Ørjan 15.12 («Ok bruk den»): klar til fletting** – `1db09d4`
+- Ørjan syntes hammeren låt alt for skarp. Den gamle lyden var en ringende stålplate (modal syntese rundt 820 Hz med skarpt klikk).
+- Ny lyd i `src/audio.js` → `chisel()`: et tungt, dumpt slag fra stempelet (ca. 120 Hz og fallende), kort steinklang og mørk knusestøy (ca. 0,8 kHz) når meiselen går inn, pluss litt grus som sprekker av. Angrepet er mykt (3 ms), og lyden spilles gjennom et lavpassfilter på 2,6 kHz.
+- Et slag i lufta («blank firing») gir et hult klonk (`breakerBlank`) i stedet for steinlyden.
+- Tyngdepunktet i lydspekteret er målt offline til 966 Hz (før: 1822 Hz).
+- Tester: err, e2e2, qa_lifecycle, qa_input, e2e_snd og e2e_snd2 er grønne. Lyden er ikke lyttet på av Claude, bare målt.
+- Justert etter Ørjan («litt mere tak i»), `2477172`: fastere anslag (1,2 ms), kort lyst «tak» fra stål mot stein (ca. 2–3 kHz, 3 ms), litt mer steinklang og lavpass på 3,8 kHz. Tyngdepunktet ble 1370 Hz (gammel lyd 1822, forrige 966). err, e2e_snd, e2e_snd2 og qa_input er grønne.
 
 ## 2026-12-14 (5) – lengre økonomi (`qa-android`) flettet og lagt ut (felles chat) – `gv` 2026-12-14d
 - `qa-android` er flettet inn i `main`. `index.html` er bygget på nytt med minifisert kit 1.4.12.
