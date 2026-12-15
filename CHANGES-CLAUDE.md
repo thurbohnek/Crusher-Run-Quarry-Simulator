@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-15 (5) – `office-scroll` flettet og lagt ut (felles chat)
+- Flettet `office-scroll` inn i `main` og bygget `index.html` på nytt. Grenens `index.html` manglet kit-koden, så den ble bygget på nytt med kit 1.4.12.
+- Grønne: office_scroll_test, err, e2e2, e2e_tut, qa_career_ui, features_ui, econ6_ui, qa_input, qa_ads, qa_save, econ6_test og qa_text.
+  - qa_text fikk tidsavbrudd ved et klikk første gang, men var grønn ved ny kjøring.
+
 ## 2026-12-15 (4) – kontoret hopper ikke til toppen (gren `office-scroll`, fra main `0b77ecd`, ikke flettet) – `9a4b7cd`
 - Ørjan meldte at vinduet spratt opp igjen når han kjøpte nye kilereimer. Årsaken var at `renderOffice()` bygger hele kontoret på nytt, og da hopper rullingen til toppen.
 - Det gjaldt alle knapper i kontoret: Workshop (reimer, smøring, plater, sprengningsplan), Equipment (kjøp, lakk), Bank (lån), Orders (akseptere, avslå, bud) og Settings-brytere.
