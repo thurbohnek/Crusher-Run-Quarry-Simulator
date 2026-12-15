@@ -978,6 +978,9 @@ class Sim {
     // feeder: vibration walks the stones down the pan; speed set by the operator (0 = off)
     { const F = G.FEED, on = M.state === 'run' || M.state === 'relief';   // interlocked with the crusher
       const v = (on ? Sim.feedMm(this.save) : 0) / this.mmpx, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
+      // stones that fell asleep on a stopped pan are not woken by the pan starting again (a sleeping pair has no
+      // contact to see it), so starting the feeder wakes every stone that sleeps on the feeder side of the mouth
+      if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 60 && b.y < G.TOP + 40) { b.awake = true; b.sleepT = 0; }
       M.feedDeck.surfaceVel.x = v * dx / l; M.feedDeck.surfaceVel.y = v * dy / l; M.feedV = v; }
     // stones in the crushing chamber never doze off: the jaw keeps them moving
     { const top = G.TOP - 80, bot = G.BOT + 30, mu0 = this.weather.wet ? 0.62 : 0.72, muC = Sim.CHAMBER_MU ?? mu0;
