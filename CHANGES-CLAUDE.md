@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-15 (2) – lyden på hydraulikkhammeren (gren `breaker-sound`, fra main, ikke flettet, ikke på live) – `1db09d4`
+- Ørjan syntes hammeren låt alt for skarp. Den gamle lyden var en ringende stålplate (modal syntese rundt 820 Hz med skarpt klikk).
+- Ny lyd i `src/audio.js` → `chisel()`: et tungt, dumpt slag fra stempelet (ca. 120 Hz og fallende), kort steinklang og mørk knusestøy (ca. 0,8 kHz) når meiselen går inn, pluss litt grus som sprekker av. Angrepet er mykt (3 ms), og lyden spilles gjennom et lavpassfilter på 2,6 kHz.
+- Et slag i lufta («blank firing») gir et hult klonk (`breakerBlank`) i stedet for steinlyden.
+- Tyngdepunktet i lydspekteret er målt offline til 966 Hz (før: 1822 Hz).
+- Tester: err, e2e2, qa_lifecycle, qa_input, e2e_snd og e2e_snd2 er grønne. Lyden er ikke lyttet på av Claude, bare målt.
+
 ## 2026-12-14 (5) – lengre økonomi (`qa-android`) flettet og lagt ut (felles chat) – `gv` 2026-12-14d
 - `qa-android` er flettet inn i `main`. `index.html` er bygget på nytt med minifisert kit 1.4.12.
 - Tester grønne: qa_econ, qa_ads, qa_save, qa_career, features_test, qa_text og qa_chain_ui.
