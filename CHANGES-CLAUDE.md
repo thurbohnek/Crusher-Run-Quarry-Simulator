@@ -1,5 +1,33 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-15 – nye maskiner + valgfri oppgradering til den lengre økonomien (gren `econ6-upgrade`, ikke flettet, ikke på live) – `gv` 2026-12-15a – `84c59b6`
+Ørjans valg: pakke A (største kjeve + blokkstein + 60 t), arv = Veteran-merke + eksklusiv lakk, Grand Project II ved 2 000 000 t totalt. Kjegle, HSI, VSI, 3-dekks sikt og mobilknuser fantes fra før.
+**Nye maskiner (bare econ 6)**
+- **PE-1500×2000** (tier 4): 250 kW, blokker opp til 1,3 m, hydraulisk innstilling som standard. Tilbys etter PE-1200 bare med econ 6 (`Career.nextTier`); størrelsesfiguren viser fem knusere.
+- **Rigid hauler 60 t** (`loader4`, `up.loader = 3`): større lass, og med Big holes blokker opp til ca. 1,8 m.
+- **Sorting grapple** (`grapple`): sorterer blokker ut av lasset ved pallen som **Armourstone 1–6 t** (EN 13383, nytt produkt `armour`). Under Workshop velger man: bare blokker som ikke passer kjeven, hver blokk på 1 t eller mer, eller av. Blokker satt til side med kjettingen går også til blokksteinstabelen. Blokkstein telles som levert og er med i sprengningskostnaden.
+- **Ordrer på blokkstein** fra havn, molo og elveforbygning. Uten gripen kommer de som «needs …» med lengre frist. De bruker en egen tilfeldighetsstrøm, så vanlige ordrer er uendret.
+- **Nye mål** (bare econ 6): Buy the PE-1500×2000, Deliver 500 t of armourstone, Grand Project II. Gamle firma har fortsatt de samme 23 målene (`Career.goalsOf`).
+- Håndboka forklarer blokkstein, 60 t/PE-1500 og Grand Project II (bare for econ 6).
+**Oppgradering for gamle firma** (`Career.upgradeEcon`, valgfri, bare én vei)
+- **What's new**-kortet vises én gang i kontoret for gamle firma som har spilt minst ett skift. Det vises ikke i skift, på rapporten, i finalen eller for nye firma. Knappene er «Upgrade my company» (to trykk: «Yes, upgrade for good») og «Keep it as it is». Kortet sier at tilbudet ligger under Settings, at et nytt firma alltid får ny økonomi, og at man bør kjøpe det man nesten har råd til før man oppgraderer. Settings → Economy har «See the upgrade».
+- **Alt beholdes:** maskiner, utstyr, penger, lån, kontrakter, rykte, steinbrudd og levert tonnasje. Bare nye kjøp får 6× pris. Det man eide før overgangen beholder sin gamle verdi i lånegrense, innbytte og redningssalg (`paidK`), så oppgraderingen gir ingen gratis gevinst.
+- **Det store prosjektet** krever 2 000 000 t (1 200 000 ved andre steinbrudd), og alt som er levert teller. Et tilbud som ikke er tatt imot og ligger under ny grense trekkes tilbake. Et prosjekt som er i gang beholdes.
+- **Allerede fullført:** fullføringen og stjernene lagres (`finalStars`/`finalDays`, regnet med de gamle grensene). Grand Project II kommer ved 2 000 000 t totalt, med fase II-tekster per steinbrudd og 900 000 i fullføringsbonus. Econ 6-firma får fase II 1 000 000 t etter sitt første prosjekt.
+- **Veteran:** merke i kontoret og Settings, og lakken «Founder's bronze» gratis (bare for veteraner). Kun kosmetikk.
+- **Sluttskjermen etter det store prosjektet:** gamle firma får et oppgraderingskort med det som faktisk er nytt. Econ 6-firma ser Grand Project II med mål i tonn og det som venter under Equipment.
+- **Gamle firma som velger «Keep it as it is»**: ingen endring. `test/econ6_test.js` kjører 45 skift med ordrer, kjøp, ny knuser og stort prosjekt på denne koden og på `a34f647`, og får identisk lagring, rapport og måltekster.
+**Tester**
+- Nye: `test/econ6_test.js` (node) og `test/econ6_ui.js` (nettleser).
+- Oppdatert:
+  - `qa_layout`: PE-1500 i rammetesten. Ny filtrering med `QA_VP`/`QA_TIER`.
+  - `qa_text`: plassholder for målnummer = antall mål for et nytt firma.
+  - `qa_save_ui`: gamle lagringer svarer på What's new.
+  - Fiksturer med `econ: 1` i `features_ui`, `qa_career_ui` og `qa_save_ui`: `whatsNew6: 'kept'`.
+- Grønne: econ6_test, econ6_ui, features_test, features_ui, qa_econ, qa_career, qa_career_ui, qa_save, qa_save_ui, qa_ads, qa_text, qa_layout, qa_lifecycle, qa_input, qa_sim, qa_sim_ui, qa_chain, qa_chain_ui, qa_perf, err, e2e2, e2e_tut, e2e_leave, e2e_pile, e2e_dark, e2e_tier (3 og 4), grand_test, cancel_test, crack_test, slider_test og balance_test.
+  - qa_perf feilet én gang i fullkjøringen («first frame»), men var grønn ved ny kjøring.
+- **Ikke testet:** en ekte gjennomspilling fra oppgradering til Grand Project II. Balansen i PE-1500, 60 t og blokkstein er bare regnet på, ikke spilt. Blokksteinstabelen tegnes ikke som egen haug på plassen.
+
 ## 2026-12-14 (5) – lengre økonomi (`qa-android`) flettet og lagt ut (felles chat) – `gv` 2026-12-14d
 - `qa-android` er flettet inn i `main`. `index.html` er bygget på nytt med minifisert kit 1.4.12.
 - Tester grønne: qa_econ, qa_ads, qa_save, qa_career, features_test, qa_text og qa_chain_ui.
