@@ -24,7 +24,11 @@ const TIERS = [
     note: 'Primary crusher for a proper quarry. 50 tonnes of steel, 132 kW.' },
   { id: 3, name: 'PE-1200×1500', gape: 1200, feed: 1020, css: [150, 300], cap: [400, 800], kw: 160, rpm: 180, stroke: 38, pitch: 140, tooth: 42,
     flyI: 5200, Fmax: 6400e3, plateLife: 150000, plates: 140000, toggle: 48000, price: 3400000, weight: 100, paint: [[92, 124, 96], [62, 88, 66]], rust: 0.03, year: 2024,
-    note: 'Stationary primary plant. Metre-sized blocks, 400–800 t/h.' }
+    note: 'Stationary primary plant. Metre-sized blocks, 400–800 t/h.' },
+  // only in the longer economy (econ 6): a company on the old economy never sees it
+  { id: 4, name: 'PE-1500×2000', gape: 1500, feed: 1280, css: [180, 330], cap: [700, 1300], kw: 250, rpm: 165, stroke: 42, pitch: 170, tooth: 50,
+    flyI: 11000, Fmax: 10500e3, plateLife: 260000, plates: 230000, toggle: 80000, price: 5600000, weight: 165, paint: [[120, 124, 128], [84, 88, 92]], rust: 0.01, year: 2026, econ: 6, hydroStd: true,
+    note: 'The biggest jaw in the catalogue. 250 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
 ];
 
 const Machine = (() => {
@@ -76,7 +80,7 @@ const Machine = (() => {
     // excavator puts the load on it; the vibration walks the stones forward at a set speed.
     const fd = new Phys.Body(Phys.STATIC); fd.tag = 'feeder';
     // feeder length suits the machine: ~3.3 m on the small crusher, ~5.5 m on the big one
-    const F = G.FEED; { const Lf = [3300, 4200, 5000, 5600][sim.save.tier || 0] / mmpx; F.x1 = Math.round(F.x0 + Lf); F.y1 = Math.round(F.y0 - Math.tan(4 * Math.PI / 180) * Lf); }
+    const F = G.FEED; { const Lf = [3300, 4200, 5000, 5600, 6200][sim.save.tier || 0] / mmpx; F.x1 = Math.round(F.x0 + Lf); F.y1 = Math.round(F.y0 - Math.tan(4 * Math.PI / 180) * Lf); }
     M.feedDeck = fd.addShape([{ x: F.x0, y: F.y0 }, { x: F.x1, y: F.y1 }, { x: F.x1, y: F.y1 + 90 }, { x: F.x0, y: F.y0 + 90 }],   // thick, so heavy blocks cannot punch through
       { friction: 0.62, restitution: 0.08, surfaceVel: { x: 0, y: 0 }, tag: 'feeder' });
     fd.addShape(quad(F.x1 - 4, F.y1 - 520, F.x1 + 36, F.y1 - 520, F.x1 + 36, F.y1 + 26, F.x1 - 4, F.y1 + 26), { friction: 0.5 });   // back plate

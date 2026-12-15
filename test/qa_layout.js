@@ -181,7 +181,7 @@ function sizes() {
   // the gauges sit on the crusher's frame at the start view of every crusher (PE-400 … PE-1200), with and without the
   // frequency converter (slider) and the hydraulic setting (PE-600 and up): inside the frame, clear of the name decal, the
   // type plate and the control box (Render.plateRects), and the same size on the screen when the player zooms in or out
-  for (const [vw, vh] of [[360, 800], [320, 568], [412, 915], [800, 1280], [1280, 800]]) for (const tier of [0, 1, 2, 3]) for (const big of [false, true]) {
+  for (const [vw, vh] of (process.env.QA_VP ? [process.env.QA_VP.split('x').map(Number)] : [[360, 800], [320, 568], [412, 915], [800, 1280], [1280, 800]])) for (const tier of (process.env.QA_TIER ? [+process.env.QA_TIER] : [0, 1, 2, 3, 4])) for (const big of [false, true]) {
     const s = Career.newGame(LONG); s.tut = { coachOffice: 1, coachShift: 1 }; s.tier = tier; s.lastSeen = Date.now(); s.cos = Object.assign(s.cos || {}, { decal: true, decalOn: true });
     if (big) { s.up.vfd = true; if (tier >= 1) s.up.hydro = true; }
     const p = await page(vw, vh, s); await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk');

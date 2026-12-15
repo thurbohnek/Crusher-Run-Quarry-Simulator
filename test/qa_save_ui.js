@@ -14,7 +14,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 const ONLY = process.argv[2] || '';
 
 function base(day) {
-  const s = Career.newGame('Save QA Ltd'); s.econ = 1; s.seed = 4711; s.day = day || 20; s.money = 600000; s.prodAvg = 140;
+  const s = Career.newGame('Save QA Ltd'); s.econ = 1; s.whatsNew6 = 'kept'; s.seed = 4711; s.day = day || 20; s.money = 600000; s.prodAvg = 140;
   s.stats.days = s.day - 1; s.stats.totalT = 2000; s.hist = [{ day: s.day - 1, t: 140, net: 9000, money: 600000 }];
   s.lastHist = [0.05, 0.05, 0.1, 0.1, 0.2, 0.2, 0.2, 0.1, 0, 0, 0, 0]; s.lastCss = 70; s.up.autogrease = true;
   s.tut = { coachOffice: 1, coachShift: 1 }; s.goals.done = { tip1: 1, crush5: 1, feed: 1, sledge: 1, shift1: 1, grease: 1, order1: 1 };
@@ -323,6 +323,9 @@ function base(day) {
         ok(bt.some(x => new RegExp('bCont:Continue · ' + sv.company + ', day ' + sv.day).test(x)), `10 ${name}: Continue offered`);
         await cont(p); if (await p.$('#adCardOk')) await p.click('#adCardOk');
       }
+      // a company from before the longer economy is told about the upgrade once (econ6_ui.js tests the card): keep it as it is
+      await p.waitForTimeout(1300); const wn = !!(await p.$('#wnKeep')); if (wn) { await p.click('#wnKeep'); await p.waitForTimeout(200); }
+      ok(wn && (await saved(p)).econ === 1, `10 ${name}: What's new shown once, kept on the old economy`);
       const loaded = await saved(p);
       ok(sv.over || Math.round(loaded.money) === Math.round(sv.money) || (loaded.money > sv.money && sv.v === 1), `10 ${name}: money kept (${Math.round(loaded.money)})`);
       for (const tab of ['overview', 'orders', 'workshop', 'equipment', 'bank']) { await p.click(`[data-t="${tab}"]`); await p.waitForTimeout(80); }

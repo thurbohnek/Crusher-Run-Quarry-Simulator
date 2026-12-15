@@ -21,7 +21,7 @@ class Sim {
     this.tier = (typeof Career !== 'undefined' && Career.tierLook) ? Career.tierLook(save) : TIERS[save.tier];   // the chosen paint, if any
     this.mmpx = Machine.mmpxOf(this.tier);
     // the side view shows one slice of the chamber: a wider jaw (600, 900, 1200, 1500 mm) has more slices side by side
-    this.W = [1, 1.15, 1.3, 1.45][save.tier] || 1; this.TLm = TL * this.W;
+    this.W = [1, 1.15, 1.3, 1.45, 1.6][save.tier] || 1; this.TLm = TL * this.W;
     this.g = 9810 / this.mmpx;            // real gravity in px/s²
     this.beltV = 1250 / this.mmpx;        // 1.25 m/s belt
     this.world = new Phys.World({ gy: this.g, velIters: 8, posIters: 3 });
@@ -625,9 +625,9 @@ class Sim {
     const P = Sim.BLAST[save.blastPlan || 'normal'] || Sim.BLAST.normal, el = save.up && save.up.blast;
     const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(save.up && save.up.loader) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.6, 0.4) };
   }
-  static truckBuckets(lv) { return [24, 60, 96][lv || 0]; }
+  static truckBuckets(lv) { return [24, 60, 96, 144][lv || 0]; }
   // minutes of haul from the bench and back, as game seconds; a second truck waits ready while the first is away
-  static haulTime(save) { const u = save.up || {}; let h = [2.6, 3.0, 3.4][u.loader || 0]; if (u.truck2) h *= 0.3; if (save.plant === 'mobile') h *= 0.55; return h; }
+  static haulTime(save) { const u = save.up || {}; let h = [2.6, 3.0, 3.4, 3.8][u.loader || 0]; if (u.truck2) h *= 0.3; if (save.plant === 'mobile') h *= 0.55; return h; }
   dump(items, steel) {
     this._src = 'blast';
     const MG = Machine.G;
@@ -826,7 +826,7 @@ class Sim {
   // until the operator decides: set it aside (steel goes in the scrap skip) or let it drop from where it hangs.
   // The hoist never lets go of a block by itself in mid-air.
   onHook(b) { return !!this.lift && this.lift.b === b; }
-  hoistKg() { return [3000, 5000, 9000][this.up.loader || 0]; }
+  hoistKg() { return [3000, 5000, 9000, 14000][this.up.loader || 0]; }
   liftStart(x, y) {
     if (this.lift) return { ok: false, why: 'busy' };
     if (this.inChamber(x, y) && this.m.state === 'run') return { ok: false, why: 'running' };
@@ -876,7 +876,7 @@ class Sim {
     const L = this.lift; if (!L || (L.ph !== 'hang' && !this.liftClear())) return false;
     const b = L.b; this.removeRock(b); this.lift = null;
     if (b.rock.steel) { this.D.scrap++; this.emit('scrap', { x: L.ax, y: L.ay, hoist: true }); }
-    else { this.D.rejectT += b.rock.mass * this.TLm / 1000; this.emit('setAside', { x: L.ax, y: L.ay }); }
+    else { const t = b.rock.mass * this.TLm / 1000; if (this.up.grapple && t >= 1) { this.D.armourT = (this.D.armourT || 0) + t; this.emit('setAside', { x: L.ax, y: L.ay, armour: true }); } else { this.D.rejectT += t; this.emit('setAside', { x: L.ax, y: L.ay }); } }   // with the sorting grapple a block of a tonne or more is armourstone
     return true;
   }
   // let the block drop from where it hangs: the hook opens and it falls back into the plant (the jaw may run)
@@ -1114,7 +1114,8 @@ class Sim {
     const spec = [
       { L: 4200, H: 900, axle: 900, wheel: 560, tilt: 0.85, kind: 'tractor' },
       { L: 5200, H: 1250, axle: 1150, wheel: 760, tilt: 0.88, kind: 'dumper' },
-      { L: 6400, H: 1600, axle: 1400, wheel: 900, tilt: 0.9, kind: 'dumper' }][lv];
+      { L: 6400, H: 1600, axle: 1400, wheel: 900, tilt: 0.9, kind: 'dumper' },
+      { L: 7600, H: 1950, axle: 1700, wheel: 1120, tilt: 0.9, kind: 'dumper' }][lv];   // rigid hauler 60 t (econ 6)
     const hinge = { x: F.x1 - P(250), y: F.y1 - P(230) };          // tail of the bed just above the back of the feeder
     const rampY = hinge.y + P(spec.axle + spec.wheel * 0.2);       // top of the earth ramp the tipper stands on
     return { spec, rampY, hinge, Lb: P(spec.L), Hb: P(spec.H), T1: 1.6, T2: 3.6, T3: 4.6, T4: 6.0 };
