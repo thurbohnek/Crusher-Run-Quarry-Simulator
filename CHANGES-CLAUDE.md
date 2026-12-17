@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-17 – `amp-box` flettet og lagt ut (felles chat)
+- Flettet `amp-box` inn i `main` og bygget `index.html` på nytt med kit 1.4.12. Endringene: motorboksen holder størrelsen, kontoret har fast topp, og knappene på rapporten står fast nederst.
+- Grønne: gauge_height_test, office_scroll_test, err, e2e2, e2e_tut, qa_career_ui, econ6_ui, features_ui, qa_input, qa_ads, qa_save, econ6_test, qa_text og qa_layout.
+- qa_save_ui ble stoppet av tidsgrensen i denne økta og er ikke kjørt ferdig. Den var grønn 15.12, og lagring er ikke endret.
+
 ## 2026-12-17 – motorboksen, kontoret og rapporten (gren `amp-box`, fra main `5d1a9f4`, ikke flettet) – `35f46c5`
 - **Motorboksen endret størrelse** (video fra Ørjan). Teksten «HIGH · 271 RPM» brøt over to linjer, så boksen og panelene under hoppet. Nå står `#gRpm` alltid på én linje (nowrap), og teksten er kortere: «▲ High · 271» og «▲ Overload». Ny test `test/gauge_height_test.js` (4 skjermstørrelser × 3 knusere). Med den gamle teksten ble boksen 10 px høyere; nå er høyden lik i alle tilfeller.
 - **Kontoret:** saldo, lån, rykte og fanene står fast øverst når man ruller (`.sticktop`). Dato og firmanavn ruller bort.
