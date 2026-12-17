@@ -76,6 +76,7 @@ button{font-family:inherit;color:inherit}
 .gauge{background:rgba(14,15,17,.82);border:calc(var(--u)*2) solid var(--line);border-radius:calc(var(--u)*10);padding:calc(var(--u)*7) calc(var(--u)*9);display:flex;gap:calc(var(--u)*8);align-items:center}
 .gauge svg{width:calc(var(--u)*68);height:calc(var(--u)*52);flex-shrink:0}
 .gauge .gv{display:flex;flex-direction:column;line-height:1.05;flex:1;min-width:0}
+#gRpm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* one line always: the motor box must not change height */
 .gauge .gv b{font-size:calc(var(--u)*28);font-variant-numeric:tabular-nums}
 .viewbtn{position:absolute;left:calc(var(--u)*16);top:calc(var(--u)*128 + var(--sat));z-index:4;appearance:none;border:calc(var(--u)*2) solid rgba(241,236,226,.3);background:rgba(14,15,17,.82);color:var(--ink);font-weight:700;font-size:calc(var(--u)*22);letter-spacing:.04em;padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:calc(var(--u)*30);cursor:pointer}
 .viewbtn.hidden{display:none}
@@ -191,7 +192,7 @@ input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .meter{height:calc(var(--u)*12);background:#0d0e10;border-radius:calc(var(--u)*6);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--green)}
 .meter i.w{background:var(--amber)}.meter i.b{background:var(--red)}
-.tabs{display:flex;gap:calc(var(--u)*4);overflow-x:auto;border-bottom:calc(var(--u)*2) solid var(--line);position:sticky;top:0;background:#121316;z-index:2;padding:0 calc(var(--u)*14);scrollbar-width:none}
+.tabs{display:flex;gap:calc(var(--u)*4);overflow-x:auto;border-bottom:calc(var(--u)*2) solid var(--line);background:#121316;padding:0 calc(var(--u)*14);scrollbar-width:none}
 .vet{color:#e0a85a;font-weight:700;letter-spacing:.04em;white-space:nowrap}
 ul.wn{margin:0 0 calc(var(--u)*14);padding-left:1.1em}ul.wn li{margin:calc(var(--u)*8) 0;line-height:1.35}
 .tabs.more{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
@@ -199,6 +200,9 @@ ul.wn{margin:0 0 calc(var(--u)*14);padding-left:1.1em}ul.wn li{margin:calc(var(-
 .tabs button.on{color:var(--ink);border-bottom-color:var(--amber)}
 .tabs button{min-height:40px}
 .ofhead{padding:calc(var(--u)*22) calc(var(--u)*24) calc(var(--u)*14);background:#121316;display:flex;flex-direction:column;gap:calc(var(--u)*8)}
+/* the money and the tabs stay at the top of the office while you scroll */
+.sticktop{position:sticky;top:0;z-index:2;background:#121316;padding-top:calc(var(--u)*6)}
+.sticktop .kpis{padding:0 calc(var(--u)*24) calc(var(--u)*8)}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*10)}
 .kpi{background:var(--panel2);border-radius:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*12)}
 .kpi b{display:block;font-size:calc(var(--u)*30);font-variant-numeric:tabular-nums;line-height:1.1}
