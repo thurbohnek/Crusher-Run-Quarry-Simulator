@@ -296,13 +296,15 @@
       <div class="ofhead">
         <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
         <h2 style="font-size:calc(var(--u)*44)">${cap(Career.dateStr(save.day))}</h2>
+      </div>
+      <div class="sticktop">
         <div class="kpis">
           <div class="kpi"><span class="lab">Balance</span><b class="${save.money < 0 ? 'neg' : ''}">${kr(save.money)}</b></div>
           <div class="kpi"><span class="lab">Loan</span><b>${kr(save.loan)}</b></div>
           <div class="kpi"><span class="lab">Reputation</span><b>${Math.round(save.rep)}</b></div>
         </div>
+        <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       </div>
-      <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       <div class="pad" id="tabBody"></div>
       <div class="foot"><button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
@@ -1001,7 +1003,7 @@
       ${rep.tip ? `<div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
-      <div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;
+      </div><div class="foot"><div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;   // the buttons stay at the bottom: no scrolling to find them
     if ($('bVid')) $('bVid').onclick = async () => {
       const k = kitAds(); if (!k || rep.vid || adOn) return;
       const add = rep.baseIncome ?? rep.income;   // the amount the button offered
@@ -1451,7 +1453,7 @@
     const n = $('gNeedle'); n.setAttribute('x2', 46 + Math.cos(th) * 34); n.setAttribute('y2', 62 + Math.sin(th) * 34);
     $('gMotor').classList.toggle('hot', st === 'run' && f > 0.72);
     $('gAmp').textContent = Math.round(M.amps) + ' A';
-    $('gRpm').textContent = st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? 'High · ' + Math.round(M.w * 60 / TAU) + ' rpm' : Math.round(M.w * 60 / TAU) + ' rpm';   // words as well as colour
+    $('gRpm').textContent = st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High · ' + Math.round(M.w * 60 / TAU) : Math.round(M.w * 60 / TAU) + ' rpm';   // words as well as colour
     $('gPlate').textContent = Math.round(Career.plateLife(save) * 100) + ' %';
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     $('gCss').textContent = 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm';
