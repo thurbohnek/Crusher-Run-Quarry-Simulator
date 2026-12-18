@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-18 – den store sprekken forsvant ved sleggeslag (gren `crack-keep`, fra main `1b17837`, ikke flettet) – `67d220c`
+- Ørjan meldte: en stor stein satt fast i munningen med en sprekk over hele steinen. Ved første sleggeslag forsvant sprekken, og en ny, kort sprekk begynte.
+- **Årsak 1:** En stein har maks 6 sprekker. Når en ny ble lagt til, fjernet `addCrack` den eldste knusesprekken, og det var nettopp den store. **Fiks:** den svakeste sprekken går ut (`crackSize`: hvor langt den har løpt). Den som nettopp ble laget går aldri ut.
+- **Årsak 2:** Slegga regnet bare med sprekker den selv hadde laget. Et slag på knusersprekken laget derfor en ny. **Fiks:** `_strike` ser også de tosidige sprekkene fra knuseren, så langt de er tegnet. Et slag på en slik sprekk kiler den videre gjennom steinen begge veier (`driveBoth`). Det som alt var sprukket teller, og slaget får 4× effekt fordi det treffer en åpen sprekk. Når sprekken er gjennom, deler steinen seg langs den.
+- **Årsak 3:** Når steinen ble delt et annet sted, mistet bitene den store sprekken. **Fiks:** biter som en stor knusersprekk går gjennom, beholder den.
+- Ny test `test/crack_keep_test.js` (granitt, gabbro, gneis, marmor). Den store sprekken står gjennom hårriss og 6 slag ved siden av. Slag på sprekken deler steinen etter 2–5 slag, gabbro 1,2 m etter 11. Med den gamle koden forsvant sprekken i alle fire bergartene.
+- Grønne: crack_keep_test, crack_test, qa_sim, qa_sim_ui, qa_chain, qa_chain_ui, err, e2e2, balance_test 1 og 3, feeder_wake_test og qa_perf.
+- Ikke testet i et ekte skift med en fastkjørt stein, bare med steiner laget direkte i testen.
+
 ## 2026-12-17 – `amp-box` flettet og lagt ut (felles chat)
 - Flettet `amp-box` inn i `main` og bygget `index.html` på nytt med kit 1.4.12. Endringene: motorboksen holder størrelsen, kontoret har fast topp, og knappene på rapporten står fast nederst.
 - Grønne: gauge_height_test, office_scroll_test, err, e2e2, e2e_tut, qa_career_ui, econ6_ui, features_ui, qa_input, qa_ads, qa_save, econ6_test, qa_text og qa_layout.
