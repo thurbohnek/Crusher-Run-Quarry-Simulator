@@ -129,7 +129,8 @@ class Sim {
       const keep = o.keep && idx === 0;
       const nb = this.addRock(loc, wx, wy, b.a, r.mat, {
         tex: r.tex, tox: r.tox + cen.x, toy: r.toy + cen.y, thick, passed: r.passed,
-        cracks: keep ? r.cracks.map(cr => Object.assign({}, cr, { x: cr.x - cen.x, y: cr.y - cen.y })) : [], dmg: keep ? r.dmg * 0.85 : 0
+        // the piece that keeps the body keeps its cracks; another piece keeps a big crusher crack that runs through it
+        cracks: (keep ? r.cracks : r.cracks.filter(cr => cr.len == null && !cr.done && (cr.grow || 0) >= 0.5 && Poly.contains(cell, cr.x, cr.y))).map(cr => Object.assign({}, cr, { x: cr.x - cen.x, y: cr.y - cen.y, prog: keep ? cr.prog : undefined })), dmg: keep ? r.dmg * 0.85 : 0
       });
       if (!nb) return;
       nb.rock.mass *= kf;
@@ -170,8 +171,15 @@ class Sim {
     for (let t = oneSided ? 0 : -n; t <= n; t += 5) { o += (this.rng() - 0.5) * 3.4; o *= 0.82; pts.push(t, oneSided ? o * Math.min(1, t / 12) : o); }
     const c = { x, y, a, pts, grow }; if (oneSided) c.len = 0;
     r.cracks.push(c); r.dirty = true;
-    if (r.cracks.length > 6) { const i = r.cracks.findIndex(q => q.len == null); r.cracks.splice(i >= 0 ? i : 0, 1); }
+    // at most 6: the faintest one goes, never the crack just made and never a big one in favour of a hairline
+    // (before, the oldest crusher crack went: the crack right across the block vanished at the next sledge blow)
+    if (r.cracks.length > 6) { let i = -1, lo = Infinity; r.cracks.forEach((q, k) => { if (q === c) return; const w = this.crackSize(r, q); if (w < lo) { lo = w; i = k; } }); r.cracks.splice(i >= 0 ? i : 0, 1); }
     return c;
+  }
+  // how far a crack has run, as a share of the block (0..1): what is drawn, so the biggest are the ones kept
+  crackSize(r, q) {
+    if (q.len != null) return q.len / Math.max(1, q.chord || r.rad * 2);
+    return Math.max(q.prog || 0, Math.min(2.4, 0.25 + 1.9 * Math.max(clamp(r.dmg / r.hp, 0, 1), q.grow || 0)) / 2.4);
   }
   // distance from a point inside the block, along direction a, to where it leaves the block
   chordFrom(r, x, y, a) {
@@ -708,10 +716,12 @@ class Sim {
     // When it has run across the block, the block splits along it. Cracks never close again.
     const eff = kind === 'breaker' ? 0.85 : 0.7;
     let near = null, nd = Infinity;
+    const df = clamp(r.dmg / r.hp, 0, 1);
     for (const c of r.cracks) {
-      if (c.len == null) continue;
       const ca = Math.cos(c.a), sa = Math.sin(c.a), rx = lp.x - c.x, ry = lp.y - c.y;
-      const t = clamp(rx * ca + ry * sa, 0, c.len), d = Math.hypot(rx - ca * t, ry - sa * t);
+      // a crack from the crusher runs both ways from its middle, as far as it is drawn (rocks.js)
+      const t0 = c.len != null ? 0 : -r.rad * Math.min(2.4, 0.25 + 1.9 * Math.max(df, c.grow || 0)), t1 = c.len != null ? c.len : -t0;
+      const t = clamp(rx * ca + ry * sa, t0, t1), d = Math.hypot(rx - ca * t, ry - sa * t);
       if (d < nd) { nd = d; near = c; }
     }
     const onCrack = near && nd < Math.max(10, r.rad * 0.22);
@@ -729,8 +739,18 @@ class Sim {
       if (!c.br && c.len > sh * 0.4 && this.rng() < 0.4) c.br = 0.3 + this.rng() * 0.5;
       return c.len >= sh * 0.97;
     };
+    // a crack from the crusher across the block: a blow on it drives it on through the block, both ways at once
+    const driveBoth = (c) => {
+      const sh = this.chordFrom(r, c.x, c.y, c.a) + this.chordFrom(r, c.x, c.y, c.a + Math.PI); c.chord = sh;
+      if (c.prog == null) c.prog = Math.min(0.9, this.crackSize(r, c) * 0.9);   // what was already cracked counts
+      const need = Rocks.hpJ(mat, Math.max(30, sh * this.mmpx));
+      // the blow lands on an open crack and wedges it apart: far more of it goes into the crack front than for a fresh crack
+      c.prog = Math.min(1, c.prog + clamp(4 * E * eff * bonus / need, 0, 1) * 1.15 * brit * along(c.a) * (0.75 + 0.5 * this.rng()));
+      c.grow = Math.max(c.grow || 0, c.prog);   // drawn at least as far as it has run
+      return c.prog >= 0.97;
+    };
     let through = false, cut = null;
-    if (onCrack) { through = drive(near); cut = near; }
+    if (onCrack) { through = near.len != null ? drive(near) : driveBoth(near); cut = near; }
     else if (r.cracks.filter(c => c.len != null).length < 4 && this.rng() < (kind === 'breaker' ? 0.75 : 0.45 + 0.4 * Math.min(1, E / 360))) {
       // a new crack from the struck face, roughly towards the middle (or along the foliation)
       let a = Math.atan2(-lp.y, -lp.x) + (this.rng() - .5) * 0.6;
@@ -739,6 +759,7 @@ class Sim {
       through = drive(c); cut = c;
     }
     if (through && cut) {
+      cut.done = true;   // it is the new face now, not a crack in either piece
       const cells = Rocks.lineCells(r.poly, [{ x: cut.x, y: cut.y, a: cut.a }]).filter(c => Poly.minWidth(c) > 0.12 * Math.sqrt(Math.abs(Poly.area(c))));
       const kids = cells.length >= 2 ? this.fragment(b, cells, { from: { x, y }, kick: 50 + E / 6, spin: 1.5, fz: { x, y } }) : null;
       if (kids) { this.D.splits++; this.emit('split', { x, y, size: r.De, mat: mat.key }); this.emit('dust', { x, y, amount: 1.2, mat: mat.key }); this.emit('dust', { x, y, amount: 0.8, mat: mat.key }); return 'split'; }
