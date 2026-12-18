@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-18 – `crack-keep` flettet og lagt ut (felles chat), uten What's new
+- Flettet `crack-keep` inn i `main` og bygget `index.html` på nytt med kit 1.4.12.
+- Grønne: crack_keep_test, crack_test, qa_sim, err, e2e2, e2e_tut, qa_chain, balance_test, feeder_wake_test, qa_ads, qa_save og econ6_test.
+
 ## 2026-12-18 – den store sprekken forsvant ved sleggeslag (gren `crack-keep`, fra main `1b17837`, ikke flettet) – `67d220c`
 - Ørjan meldte: en stor stein satt fast i munningen med en sprekk over hele steinen. Ved første sleggeslag forsvant sprekken, og en ny, kort sprekk begynte.
 - **Årsak 1:** En stein har maks 6 sprekker. Når en ny ble lagt til, fjernet `addCrack` den eldste knusesprekken, og det var nettopp den store. **Fiks:** den svakeste sprekken går ut (`crackSize`: hvor langt den har løpt). Den som nettopp ble laget går aldri ut.
