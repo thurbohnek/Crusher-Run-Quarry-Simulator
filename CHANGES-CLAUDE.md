@@ -5,6 +5,7 @@
 - **Back alltid synlig:** Settings og Handbook (fra tittelen og pausen) har Back fast nederst (`.foot`). «‹ Orders» i en ordre står fast under saldo og faner. Konkursskjermen åpnet fra tittelen har fått en Back-knapp. What's new-kortet har knappene fast nederst.
 - **Android tilbake** (`Studio.hooks.back` → `androidBack`, fra før) er testet i nettleseren på alle disse skjermene: ett nivå tilbake hver gang. Ørjan opplevde at sveip fra siden lukket appen. Det er **ikke testet på telefon**. Lukker appen seg fortsatt, ligger feilen i den native delen (Capacitor `backButton` i butikkversjon 1.0.6), og det er den felles chattens område.
 - **Menyen hoppet når man skrev** (video): tastaturet gjorde webvisningen lavere, så hele brettet ble skalert ned. Nå beholder brettet størrelsen mens et tekstfelt har fokus og bare høyden krymper, og skaleres på nytt når feltet forlates.
+- Oppfølging (`1909612`, ny video): størrelsen holdt seg, men brettet hoppet fortsatt oppover. Det er sentrert på siden, så midten flyttet seg da siden ble lavere. Nå holdes det på den gamle midten mens tastaturet er oppe. Testen sjekker at navnefeltet står på samme sted (234 px før og etter).
 - Ny test `test/menus_back_test.js` (28 sjekker).
 - Grønne: menus_back_test, err, e2e2, e2e_tut, qa_input, qa_lifecycle, qa_career_ui, econ6_ui, office_scroll_test, qa_text, qa_save_ui, features_ui og qa_layout.
 
