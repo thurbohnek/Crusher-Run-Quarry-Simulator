@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-20 – lydknapp, tilbakeknapper og tastatur (gren `title-sound`, fra main `b44ff45`, ikke flettet) – `1353da1`
+- **Lydknappen på tittelen** kunne bare slå lyden på. Uten firma leste den «på» fra en standardverdi som aldri ble endret. Nå husker spillet valget i `rc_sound` til et firma finnes, og et nytt firma tar valget med seg. Felles `soundOn`/`setSound` brukes på tittelen, i Settings og i pausemenyen. Knappen har fast bredde (`.btn.snd`) og ikon (🔊/🔇), så den ikke flytter seg.
+- **Back alltid synlig:** Settings og Handbook (fra tittelen og pausen) har Back fast nederst (`.foot`). «‹ Orders» i en ordre står fast under saldo og faner. Konkursskjermen åpnet fra tittelen har fått en Back-knapp. What's new-kortet har knappene fast nederst.
+- **Android tilbake** (`Studio.hooks.back` → `androidBack`, fra før) er testet i nettleseren på alle disse skjermene: ett nivå tilbake hver gang. Ørjan opplevde at sveip fra siden lukket appen. Det er **ikke testet på telefon**. Lukker appen seg fortsatt, ligger feilen i den native delen (Capacitor `backButton` i butikkversjon 1.0.6), og det er den felles chattens område.
+- **Menyen hoppet når man skrev** (video): tastaturet gjorde webvisningen lavere, så hele brettet ble skalert ned. Nå beholder brettet størrelsen mens et tekstfelt har fokus og bare høyden krymper, og skaleres på nytt når feltet forlates.
+- Ny test `test/menus_back_test.js` (28 sjekker).
+- Grønne: menus_back_test, err, e2e2, e2e_tut, qa_input, qa_lifecycle, qa_career_ui, econ6_ui, office_scroll_test, qa_text, qa_save_ui, features_ui og qa_layout.
+
 ## 2026-12-18 – `crack-keep` flettet og lagt ut (felles chat), uten What's new
 - Flettet `crack-keep` inn i `main` og bygget `index.html` på nytt med kit 1.4.12.
 - Grønne: crack_keep_test, crack_test, qa_sim, err, e2e2, e2e_tut, qa_chain, balance_test, feeder_wake_test, qa_ads, qa_save og econ6_test.

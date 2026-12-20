@@ -24,8 +24,14 @@
   let tab = 'overview';
 
   Render.init(cv);
+  // The keyboard for a name field makes the web view shorter; the board must not shrink and jump under the finger
+  // while you type (Ørjan 20.12.2026). It keeps its size until the field is left.
+  let lastVW = 0, lastVH = 0;
+  const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
   function resize() {
     const vw = document.documentElement.clientWidth, vh = document.body.clientHeight || innerHeight;
+    if (typing() && vw === lastVW && vh < lastVH) return;
+    lastVW = vw; lastVH = vh;
     const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
     // the board's distance from the top/bottom of the screen: the HUD and tool bar only move in by the part of a
@@ -54,6 +60,7 @@
     else qFast = 0;
   }
   addEventListener('resize', resize); resize();
+  document.addEventListener('focusout', () => setTimeout(resize, 250));   // keyboard closed: the real size again
   // the game is a fixed board: no page zoom in the menus (pinch, double tap, ctrl + wheel)
   for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
@@ -229,15 +236,15 @@
         <button class="btn ${cont ? '' : 'pri'}" id="bNew">New company</button>
         <button class="btn" id="bBook">Handbook</button>
         <button class="btn" id="bSet">Settings</button>
-        <button class="btn sm" id="bSnd">${(save ? save.sound : true) ? 'Sound on' : 'Sound off'}</button>
+        <button class="btn sm snd" id="bSnd">${sndLabel(soundOn())}</button>
       </div>${lostNote && !save ? `<p class="muted" id="lostNote">${lostNote}</p>` : ''}
       <div class="copy">© 2026 Studio.grane. All rights reserved.</div></div>`;
-    if ($('bResc')) $('bResc').onclick = () => { Sound.init(); Sound.setOn(save.sound); gameOver(); };
+    if ($('bResc')) $('bResc').onclick = () => { Sound.init(); Sound.setOn(save.sound); gameOver(true); };
     if (cont) $('bCont').onclick = () => { Sound.init(); Sound.setOn(save.sound); const cp = Career.loadShift(save); if (cp) shiftLeft(cp); else if (save.goals && save.goals.done.grand && !save.finalShown) finale(); else { const seen = save.lastSeen; office(); awayCheck(seen); } };   // office() may store (a milestone) and move lastSeen: the time away counts from before
     $('bNew').onclick = () => { Sound.init(); newCompany(); };
     $('bBook').onclick = () => { Sound.init(); handbook(() => title()); };
     $('bSet').onclick = () => { Sound.init(); settings(() => title()); };
-    $('bSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); $('bSnd').textContent = v ? 'Sound on' : 'Sound off'; };
+    $('bSnd').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd').textContent = sndLabel(v); };
   }
   // the head start after the finale ("New company with a head start") waits in storage until a company is started,
   // so closing the app before Start company does not lose it; it is used once
@@ -266,7 +273,7 @@
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
       const lg = legacyGet();
-      Career.clearShift(); lostNote = ''; save = Career.newGame(n); if (lg) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = lg; } Career.genOffers(save); Career.store(save); if (lg) legacySet(0); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
+      Career.clearShift(); lostNote = ''; save = Career.newGame(n); save.sound = (() => { try { return localStorage.getItem(SND_KEY) !== '0'; } catch (e) { return true; } })(); if (lg) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = lg; } Career.genOffers(save); Career.store(save); if (lg) legacySet(0); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -428,7 +435,7 @@
     const pct = (v) => Math.round(v * 100) + '%';
     const range = P.top ? `0–${P.top} mm, unscreened (top size D95 ≤ ${P.top} mm)` : P.spec;
     el.innerHTML = `
-      <button class="btn sm" id="bOdBack">‹ Orders</button>
+      <button class="btn sm odback" id="bOdBack">‹ Orders</button>
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
@@ -452,6 +459,7 @@
       ${c ? (() => { const T = Career.cancelTerms(save, id); return `<h3>Cancel</h3><div class="card"><div class="d">${T.fee ? `The customer charges ${kr(T.fee)} (10% of what is still undelivered)${T.set.length > 1 ? ' for all three lots' : ''}, and your reputation drops by ${T.rep}.` : 'You took it today and nothing is delivered yet: cancelling is free.'}${c.grand ? ` The ${Career.grandInfo(save).short} is cancelled as a whole; ${esc(Career.grandInfo(save).cust)} asks again in ten days.` : ''} What you have already delivered stays paid.</div><div class="row"><button class="btn sm" id="bOdCan" style="border-color:var(--red)">${c.grand ? 'Cancel the ' + Career.grandInfo(save).short : 'Cancel order'}</button></div></div>`; })() : ''}
       <p class="muted">Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.</p>`;
     $('bOdBack').onclick = () => tabOrders(el);
+    { const st = document.querySelector('#ovMain .sticktop'), bb = $('bOdBack'); if (st && bb) bb.style.top = st.offsetHeight + 'px'; }   // stays on screen under the money and the tabs
     if ($('bOdCss')) $('bOdCss').onclick = () => { save.css = a.css; Career.store(save); toast(save.up.hydro ? `CSS set to ${a.css} mm.` : `Shims changed: CSS ${a.css} mm.`, 2400, 'good'); orderDetail(el, id); };
     if ($('bOdAcc')) $('bOdAcc').onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, id) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); };
     if ($('bOdDec')) $('bOdDec').onclick = () => { Career.declineOffer(save, id); Career.store(save); renderOffice(); };
@@ -667,10 +675,16 @@
       <div class="row">${own ? '<button class="btn sm pri" disabled>Double Pay: yours</button>' : pr ? `<button class="btn sm pri" id="sBuy">Double Pay forever · ${esc(pr)}</button>` : ''}${iap ? '<button class="btn sm" id="sRest">Restore purchases</button>' : ''}${ch ? '<button class="btn sm" id="sPriv">Privacy choices (ads)</button>' : ''}</div>
       ${dp ? '<p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>' : ''}`;
   }
+  // the sound choice: the company's, or before there is one, remembered on its own (before, with no company the
+  // button could only ever turn the sound off: it read "on" from a default that never changed)
+  const SND_KEY = 'rc_sound';
+  function soundOn() { if (save) return save.sound !== false; try { return localStorage.getItem(SND_KEY) !== '0'; } catch (e) { return true; } }
+  function setSound(v) { if (save) { save.sound = v; Career.store(save); } try { localStorage.setItem(SND_KEY, v ? '1' : '0'); } catch (e) {} Sound.init(); Sound.setOn(v); }
+  const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off';
   function settingsHTML() {
-    const snd = save ? save.sound : true, two = save && save.speed === 2;
+    const snd = soundOn(), two = save && save.speed === 2;
     return `<h3>Sound</h3>
-      <div class="row"><button class="btn sm ${snd ? 'pri' : ''}" id="sSnd">${snd ? 'Sound on' : 'Sound off'}</button><button class="btn sm" id="sTest">Test sound</button></div>
+      <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
       <h3>Phone</h3>
@@ -692,7 +706,7 @@
   const shopRefresh = () => { if (!setRedraw || !$('sSnd') || shopHTML() === setShop) return; const ov = $('ovMain'), top = ov.scrollTop; setRedraw(); ov.scrollTop = top; };
   if (window.Studio && Studio.on) { Studio.on('adsReady', shopRefresh); Studio.on('iapReady', shopRefresh); }
   function wireSettings(redraw) {
-    $('sSnd').onclick = () => { const v = !(save ? save.sound : true); if (save) { save.sound = v; Career.store(save); } Sound.init(); Sound.setOn(v); redraw(); };
+    $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
@@ -725,12 +739,12 @@
   function settings(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     let first = true;   // a toggle redraws the page where you are; only opening it starts at the top
-    const draw = () => { const top = first ? 0 : ov.scrollTop; first = false; ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}<div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; ov.scrollTop = top; };
+    const draw = () => { const top = first ? 0 : ov.scrollTop; first = false; ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; ov.scrollTop = top; };
     draw();
   }
   function handbook(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
-    ov.innerHTML = `<div class="pad"><h2>Handbook</h2>${bookHTML()}<div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;
+    ov.innerHTML = `<div class="pad"><h2>Handbook</h2>${bookHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;   // Back stays on screen
     $('bBk').onclick = back;
   }
 
@@ -959,7 +973,7 @@
       <p class="muted"><b>Close to buying something?</b> Buy it first: after the upgrade it costs six times as much, and you may not have the money for a while.</p>
       <p class="muted"><b>One way:</b> once upgraded, the company cannot go back to the original economy.</p>
       <p class="muted">Not now? The offer stays under Settings. A new company always starts on the new economy.</p>
-      <div class="row"><button class="btn pri" id="wnUp">Upgrade my company</button><button class="btn" id="wnKeep">Keep it as it is</button></div>
+      <div class="row" style="position:sticky;bottom:0;background:#17191c;padding:calc(var(--u)*10) 0;margin:0"><button class="btn pri" id="wnUp">Upgrade my company</button><button class="btn" id="wnKeep">Keep it as it is</button></div>
       <button class="hidden" id="wnLater"></button></div>`;
     $('ovMain').parentNode.appendChild(d);
     let armed = false;
@@ -1051,7 +1065,7 @@
     }
     if (tab === 'overview') renderOffice();
   }
-  function gameOver() {
+  function gameOver(fromTitle) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     const R = Career.rescueTerms(save);
     ov.innerHTML = `<div class="pad"><h2>Bankrupt</h2><p class="lead">The bank has closed the overdraft. ${esc(save.company)} ran for ${pl(save.stats.days, 'working day')} and delivered ${tt(save.stats.totalT)} tonnes.</p>
@@ -1063,8 +1077,9 @@
           <span>Investor's share</span><span>${Math.round(R.share * 100)}% of income for ${pl(R.days, 'working day')}</span>
           <span>Reputation</span><span>−${R.rep}</span><span>Orders</span><span>all active orders are lost</span></div>
         <div class="row"><button class="btn pri" id="bResc2">Accept the rescue</button></div></div>
-      <div class="row"><button class="btn" id="bNew2">Start a new company instead</button></div></div>`;
+      <div class="row"><button class="btn" id="bNew2">Start a new company instead</button></div></div>${fromTitle ? '<div class="foot"><div class="row"><button class="btn" id="bBack">Back</button></div></div>' : ''}`;
     $('bNew2').onclick = newCompany;
+    if ($('bBack')) $('bBack').onclick = () => title();
     $('bResc2').onclick = () => { if (!tapOk()) return; const r = Career.rescue(save); Career.store(save); studioEv('rescue', { n: save.rescues, sold: r.sold.length }); Sound.ui('cash'); tab = 'overview'; office(); toast('The investor is in. The quarry runs again: keep the account above the overdraft limit.', 4200, 'good'); };
   }
   // PTL M-04: the phone's Back button (Android WebView history) opens the pause menu during a shift instead of closing the app
@@ -1080,7 +1095,7 @@
     const wName = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[weather.kind] || '';
     ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Pause</h2>
       <span class="lab" id="pDate">${cap(Career.dateStr(save.day))} · ${wName}${wName ? ', ' : ''}${weather.temp} °C</span>
-      <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${save.sound ? 'Sound on' : 'Sound off'}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
+      <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${sndLabel(soundOn())}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
       <span class="lab">Speed</span>
       <div class="row">${SPEEDS.map(([v, n]) => `<button class="btn sm ${(save.speed === 2 ? 2 : 1) === v ? 'pri' : ''}" data-spd="${v}">${n}</button>`).join('')}</div>
       <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;
@@ -1090,7 +1105,7 @@
     $('bSetP').onclick = () => settings(() => pauseMenu());
     ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
     $('bSndT').onclick = () => { Sound.test(); setTimeout(() => { const st = Sound.state; const el = $('sndSt'); if (el) el.textContent = st === 'running' ? 'You should hear two short notes. If not, turn up the media volume on your phone.' : 'Sound is blocked by the browser (' + st + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
-    $('bSnd2').onclick = () => { save.sound = !save.sound; Sound.setOn(save.sound); $('bSnd2').textContent = save.sound ? 'Sound on' : 'Sound off'; };
+    $('bSnd2').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd2').textContent = sndLabel(v); };
   }
   // Android back button (studio kit 70-app.js calls hooks.back; false = the app is minimised). One level back on every
   // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the root screens (the
