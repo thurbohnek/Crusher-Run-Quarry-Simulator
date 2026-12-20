@@ -30,7 +30,9 @@
   const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
   function resize() {
     const vw = document.documentElement.clientWidth, vh = document.body.clientHeight || innerHeight;
-    if (typing() && vw === lastVW && vh < lastVH) return;
+    // ... and does not move either: it is centred in the page, so it stays at the old centre (not the new, higher one)
+    if (typing() && vw === lastVW && vh < lastVH) { wrap.style.top = (lastVH / 2) + 'px'; document.documentElement.scrollTop = document.body.scrollTop = 0; return; }
+    wrap.style.top = '';
     lastVW = vw; lastVH = vh;
     const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
