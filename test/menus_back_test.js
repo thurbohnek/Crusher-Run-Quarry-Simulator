@@ -89,9 +89,11 @@ const HTML = fs.readFileSync('rock-crusher.html', 'utf8');
     const p = await page(null, 360, 760);
     await p.click('#bNew'); await p.waitForTimeout(200);
     const u = () => p.evaluate(() => getComputedStyle(document.getElementById('wrap')).getPropertyValue('--u'));
-    const u0 = await u(); await p.click('#iName'); await p.setViewportSize({ width: 360, height: 430 }); await p.waitForTimeout(300);
-    const u1 = await u(); await p.keyboard.type('Granite'); 
+    const top = () => p.evaluate(() => Math.round(document.getElementById('iName').getBoundingClientRect().top));
+    const u0 = await u(), y0 = await top(); await p.click('#iName'); await p.setViewportSize({ width: 360, height: 430 }); await p.waitForTimeout(300);
+    const u1 = await u(), y1 = await top(); await p.keyboard.type('Granite');
     ok(u0 === u1, `keyboard open (view 760 → 430 px high): the menu keeps its size (--u ${u0} → ${u1})`);
+    ok(Math.abs(y1 - y0) <= 1, `... and stays where it was: the name field at ${y0} px → ${y1} px from the top`);
     await p.setViewportSize({ width: 360, height: 760 }); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(400);
     { const u2 = await u(), v = await p.$eval('#iName', e => e.value); ok(u2 === u0 && /Granite/.test(v), `keyboard closed: the same size (${u2}), the name kept (${v})`); }
     await p.setViewportSize({ width: 360, height: 500 }); await p.waitForTimeout(300);
