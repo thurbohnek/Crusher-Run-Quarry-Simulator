@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-20 – `title-sound` flettet og lagt ut (felles chat), uten What's new
+- Flettet `title-sound` inn i `main` og bygget `index.html` på nytt (kit komprimert; grenens index.html var bygget uten).
+- Grønne: menus_back_test, err, e2e2, e2e_tut, qa_input, qa_lifecycle, qa_career_ui, econ6_ui, office_scroll_test, qa_text, qa_ads, qa_save og crack_keep_test.
+
 ## 2026-12-20 – lydknapp, tilbakeknapper og tastatur (gren `title-sound`, fra main `b44ff45`, ikke flettet) – `1353da1`
 - **Lydknappen på tittelen** kunne bare slå lyden på. Uten firma leste den «på» fra en standardverdi som aldri ble endret. Nå husker spillet valget i `rc_sound` til et firma finnes, og et nytt firma tar valget med seg. Felles `soundOn`/`setSound` brukes på tittelen, i Settings og i pausemenyen. Knappen har fast bredde (`.btn.snd`) og ikon (🔊/🔇), så den ikke flytter seg.
 - **Back alltid synlig:** Settings og Handbook (fra tittelen og pausen) har Back fast nederst (`.foot`). «‹ Orders» i en ordre står fast under saldo og faner. Konkursskjermen åpnet fra tittelen har fått en Back-knapp. What's new-kortet har knappene fast nederst.
