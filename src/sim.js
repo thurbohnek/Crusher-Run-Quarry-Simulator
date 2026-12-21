@@ -974,6 +974,29 @@ class Sim {
   }
 
   // ---------- main step ----------
+  // The weight of a full hopper could squeeze a stone right through the guard plate, or a piece into the swing jaw: once its
+  // centre was past the middle of the plate the contact pushed it out at the back. A stone that came from the front stays there.
+  // Over the top of the guard, and over the stump of a broken one, stones still go.
+  keepInFront() {
+    const M = this.m, pit = M.pit, G = Machine.G, c = Math.cos(pit.a), s = Math.sin(pit.a);
+    const nx = M.fn.x * c - M.fn.y * s, ny = M.fn.x * s + M.fn.y * c;                  // the plate's normal, into the chamber
+    const px = pit.x + M.Ft.x * c - M.Ft.y * s, py = pit.y + M.Ft.x * s + M.Ft.y * c;  // the top of the plate
+    for (const b of this.rocks) {
+      if (b.dead || b.rock.passed) continue;
+      const r = b.rock.rad;
+      if (b.x < 40 && b.y < 312) {
+        if (b.x > -18) b._over = false;
+        else if (!M.guard || b.y < -150) b._over = true;     // on or over the rim (or no guard): free to go
+        else if (!b._over) { b.x = -18 + 0.3 * r; if (b.vx < 0) b.vx = 0; }
+      }
+      if (b._over || b.y < py || b.y > G.BOT) continue;
+      const d = (b.x - px) * nx + (b.y - py) * ny, min = 0.3 * r;
+      if (d >= min || d < -90) continue;
+      const k = min - d; b.x += nx * k; b.y += ny * k;
+      const v = pit.velAt(b.x, b.y), vn = (b.vx - v.x) * nx + (b.vy - v.y) * ny;
+      if (vn < 0) { b.vx -= vn * nx; b.vy -= vn * ny; }
+    }
+  }
   step(dt) {
     this.time += dt; this.stepN++;
     const M = this.m, G = Machine.G;
@@ -1009,6 +1032,7 @@ class Sim {
         // every stroke of the jaw shakes the packed chamber: the stones slip past each other instead of arching
         if (!b.rock.steel) { const mu = inCh && b.y > G.TOP ? muC : mu0; for (const sh of b.shapes) sh.friction = mu; } } }
     this.world.step(dt);
+    this.keepInFront();
     Machine.crushStep(this, dt);
     // soil lumps shaken on the feeder pan, or pressed against stones, fall apart bit by bit
     if (this.stepN % 30 === 0) {

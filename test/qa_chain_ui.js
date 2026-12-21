@@ -76,8 +76,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await sim(() => { const S = window.__rcSim(), G = Machine.G; for (const o of S.rocks.slice()) if (o.x < G.FX + 60 && o.y > G.TOP - 1200) S.removeRock(o); });
     await place(500);
     // a new block in the mouth, Set aside
-    await p.waitForTimeout(500); await tapBlock();
-    ok(await waitHang(), tag + ' the next block hangs');
+    // (a random block may wedge itself fast; the game then lets go of the chain with a message, as it should: try another one)
+    let up = false;
+    for (let n = 0; n < 5 && !up; n++) {
+      if (n) { await sim(() => { const S = window.__rcSim(); if (S.rocks.includes(window.__b)) S.removeRock(window.__b); }); await place(500); if (!await p.$eval('#tLift', e => e.classList.contains('on'))) await p.tap('#tLift'); }
+      await p.waitForTimeout(500); await tapBlock(); up = await waitHang();
+    }
+    ok(up, tag + ' the next block hangs');
     const kg = await sim(() => window.__b.rock.mass * window.__rcSim().TLm / 1000);
     await p.tap('#bAside'); await p.waitForTimeout(300);
     st = await state();
