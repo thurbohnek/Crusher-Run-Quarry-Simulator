@@ -42,7 +42,7 @@ body{height:100%;position:relative;font-family:var(--ui);-webkit-user-select:non
 #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1a1a1a;--u:.5px;
   /* safe area (status bar, notch / cutout, gesture bar) when the app shows the system bars: only the part that reaches into
      the board counts (--bt = the board's distance from the top and bottom of the screen, set by resize) */
-  --sat:max(0px,calc(env(safe-area-inset-top,0px) - var(--bt,0px)));--sab:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--bt,0px)))}
+  --sat:max(var(--sat0,0px),calc(env(safe-area-inset-top,0px) - var(--bt,0px)));--sab:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--bt,0px)))}
 #cv{display:block;width:100%;height:100%;touch-action:none}
 html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .ov{touch-action:pan-y}
@@ -83,8 +83,13 @@ button{font-family:inherit;color:inherit}
    machine under it, the panels keep their size) and sized so that it sits on the frame at the start view of every crusher,
    PE-400 to PE-1200, under the type plate and clear of the control box and the name decal (Render.plateRects). The column
    is as narrow as two 40-px buttons side by side allow */
-.gauges{position:absolute;right:calc(var(--u)*6);top:calc(var(--u)*405);display:flex;flex-direction:column;pointer-events:none}
+#safeP{position:absolute;left:0;top:0;width:var(--sab);height:var(--sat);visibility:hidden;pointer-events:none}
+.gauges{position:absolute;right:calc(var(--u)*6);top:calc(var(--u)*(405 + var(--xh,0)));display:flex;flex-direction:column;pointer-events:none}
 .gcol{display:flex;flex-direction:column;gap:calc(var(--u)*7);align-items:stretch;width:max(calc(var(--u)*188),calc(80px + var(--u)*28))}
+/* the whole plant in view: the gauges stand in a row on the empty yard over the tool bar, not on top of the crusher */
+.far .gauges{left:calc(var(--u)*10);right:calc(var(--u)*10);top:auto;bottom:calc(var(--u)*150 + var(--sab))}
+.far .gcol{flex-direction:row;width:auto;align-items:stretch}.far .gcol .gauge{flex:1 1 0;min-width:0}.far .fc{justify-content:flex-start;gap:calc(var(--u)*14)}.far .fc button{flex:0 1 max(48px,calc(var(--u)*84))}
+.far .toast{bottom:calc(var(--u)*418 + var(--sab))}
 .feedctl{pointer-events:auto}
 .fc{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*6);margin:calc(var(--u)*3) 0}
 .fc button{appearance:none;flex:1 1 0;min-width:40px;height:max(40px,calc(var(--u)*48));border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:#25282d;color:var(--ink);font-size:calc(var(--u)*30);font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
@@ -121,7 +126,7 @@ button{font-family:inherit;color:inherit}
 .coach .bub{position:absolute;left:5%;width:90%;background:#1b1d21;border:calc(var(--u)*2) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*18) calc(var(--u)*20);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
 .coach .bub p{font-size:calc(var(--u)*25);line-height:1.3}
 .gauge.hot{border-color:var(--red);animation:blink .6s steps(2) infinite}
-.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
+.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*212 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:calc(var(--u)*25);font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
 .toast.show{opacity:1}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
 /* a block hanging on the hoist: set it aside or drop it (floats above the tool bar; the toasts move up over it) */
@@ -153,7 +158,7 @@ button{font-family:inherit;color:inherit}
 /* ---------- overlays ---------- */
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5;
   border:solid transparent;border-width:var(--sat) 0 var(--sab)}   /* the safe area: a border, so the sticky tab bar and Start shift bar stay clear of it */
-.ov.clear{background:linear-gradient(rgba(10,10,12,.2),rgba(10,10,12,.85) 45%,rgba(10,10,12,.97))}
+.ov.clear{background:border-box linear-gradient(rgba(10,10,12,.2),rgba(10,10,12,.85) 45%,rgba(10,10,12,.97))}
 .ov>*{flex-shrink:0}
 .pad{padding:calc(var(--u)*34) calc(var(--u)*34) calc(var(--u)*30);display:flex;flex-direction:column;gap:calc(var(--u)*18)}
 h1.title{font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*112);line-height:.86;margin:0;color:var(--amber);text-shadow:0 calc(var(--u)*6) 0 #111;letter-spacing:.01em}
@@ -176,7 +181,7 @@ input[type=text]{font-family:var(--ui);font-size:calc(var(--u)*30);padding:calc(
 input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 
 /* finale: captions over the plant at dusk, rolling credits, the final rank */
-.ov.finale{background:linear-gradient(rgba(8,8,10,0) 40%,rgba(8,8,10,.55) 75%,rgba(8,8,10,.8));overflow:hidden;cursor:pointer}
+.ov.finale{background:border-box linear-gradient(rgba(8,8,10,0) 40%,rgba(8,8,10,.55) 75%,rgba(8,8,10,.8));overflow:hidden;cursor:pointer}
 .fincap{position:absolute;left:0;right:0;bottom:22%;text-align:center;padding:0 calc(var(--u)*40);opacity:0;transform:translateY(calc(var(--u)*18))}
 .fincap.show{animation:capIn 4.6s ease forwards}
 @keyframes capIn{0%{opacity:0;transform:translateY(calc(var(--u)*18))}14%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(calc(var(--u)*-10))}}
@@ -244,6 +249,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 
 <div id="wrap">
   <canvas id="cv"></canvas>
+  <i id="safeP" aria-hidden="true"></i>
 
   <div class="hud hidden" id="hud">
     <div class="blk"><span class="lab" id="hDate">Monday</span><span class="val" id="hClock">07:00</span></div>
@@ -4695,7 +4701,9 @@ const Sound = (() => {
    Light follows the sun through the shift (07–15) and the weather.
    ============================================================ */
 const Render = (() => {
-  const W = 720, H = 1280;
+  // the board is 720 units wide; its height H follows the screen (1280 at 9:16, up to 1656 on a tall phone), CY is its middle.
+  // The machine layers are pictures of the world, always WH high.
+  const W = 720, WH = 1280; let H = 1280, CY = 640;
   let cv, ctx, RS = 1, QK = 1, dpr = 1, spriteBudget = 4;
   let layers = {}, tex = {}, view = { hour: 7, sunA: -0.6, month: null }, fxp = { dust: [], sparks: [], chips: [], flashes: [], drops: [] };
   let lastKey = '', dayInfo = null, lowQ = false;
@@ -4706,7 +4714,12 @@ const Render = (() => {
   function resize(cssW, cssH, ratio) {
     dpr = ratio; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
     RS = cv.width / W; lastKey = '';
+    H = Math.max(WH, Math.round(W * cssH / Math.max(1, cssW))); CY = H / 2;
   }
+  // the part of the board a notch / gesture bar covers, in units: SB lifts the scale bar with the tool bar; FT and FB
+  // move the view, taken from the extra height of a tall board only (the plant never gets smaller than at 9:16)
+  let SB = 0, FT = 0, FB = 0;
+  function setInsets(t, b) { const k = Math.min(1, (H - WH) / Math.max(1, t + b)); SB = b; FT = t * k; FB = b * k; return (FT - FB) / 2; }
   function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 
   // ---------- procedural textures ----------
@@ -4954,7 +4967,7 @@ const Render = (() => {
   }
   // draws sky, range and face for a camera; returns the screen y of the face's top (for the caller)
   // B: the screen box to fill (a cache plane can be bigger than the screen) and which parts to draw
-  const SCREEN = { x0: 0, x1: 720, y0: 0, y1: 1280, range: true, face: true };
+  const SCREEN = { x0: 0, x1: 720, y0: 0, get y1() { return H; }, range: true, face: true };
   function faceTopOf(sim, C) { return C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
   const rangeScale = (Z) => clamp(0.7 + Z * 0.6, 0.72, 1.2);
   function drawFar(g, sim, weather, C, L, B = SCREEN) {
@@ -4990,7 +5003,7 @@ const Render = (() => {
     pt.setTransform(new DOMMatrix([k, 0, 0, k * 0.8, C.ox, gy]));
     g.fillStyle = pt; g.fillRect(X0, gy, Wd, Y1 - gy);
     // (the gradient stops where it did on the screen: its far end is the bottom of the screen at most)
-    const dg = g.createLinearGradient(0, gy, 0, Math.min(1280, gy + 9000 / mm * Z)); dg.addColorStop(0, 'rgba(196,196,190,.35)'); dg.addColorStop(0.15, 'rgba(0,0,0,0)'); dg.addColorStop(1, 'rgba(30,24,18,.28)');
+    const dg = g.createLinearGradient(0, gy, 0, Math.min(H, gy + 9000 / mm * Z)); dg.addColorStop(0, 'rgba(196,196,190,.35)'); dg.addColorStop(0.15, 'rgba(0,0,0,0)'); dg.addColorStop(1, 'rgba(30,24,18,.28)');
     g.fillStyle = dg; g.fillRect(X0, gy, Wd, Y1 - gy);
     // tyre tracks: two darker ruts across the yard
     const tw = 600 / mm * Z;
@@ -5032,7 +5045,7 @@ const Render = (() => {
     tracePath(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1.5; g.stroke();
   }
   function buildMachineBack(sim, k = RS) {
-    const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+    const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, M = sim.m;
     // ground and foundation
     // (the yard and the concrete pad are drawn with the surroundings)
@@ -5098,7 +5111,7 @@ const Render = (() => {
       box: { x0: A.box[0], y0: A.box[1], x1: A.box[0] + 84 * s, y1: A.box[1] + 122 * s }, frame: { x0: G.FX + 34, y0: 262, x1: 1100, y1: G.BOT + 50 } };
   }
   function buildMachineFront(sim, k = RS) {
-    const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+    const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
     // fixed jaw frame (cut-away casting) to the right of the plate
     painted(g, [[G.FX + 34, 262], [W + 10, 262], [W + 10, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
@@ -5156,25 +5169,25 @@ const Render = (() => {
   function setAction(a) { act.k = a.k; if (a.box) act.box = a.box; }
   // camera that shows a world box (the sledge arc) in the free part of the screen
   function fitBox(c, b) {
-    const w = b.x1 - b.x0, h = b.y1 - b.y0, Z = Math.min(c.Z, 700 / w, 975 / h);
-    const inView = c.ox + b.x0 * c.Z >= 0 && c.ox + b.x1 * c.Z <= 720 && c.oy + b.y0 * c.Z >= 135 && c.oy + b.y1 * c.Z <= 1115;
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, Z = Math.min(c.Z, 700 / w, (H - 305 - FT - FB) / h);
+    const inView = c.ox + b.x0 * c.Z >= 0 && c.ox + b.x1 * c.Z <= 720 && c.oy + b.y0 * c.Z >= 135 + FT && c.oy + b.y1 * c.Z <= H - 165 - FB;
     if (inView) return c;
-    return { Z, Z0: c.Z0, ox: (720 - w * Z) / 2 - b.x0 * Z, oy: 135 + (975 - h * Z) / 2 - b.y0 * Z };
+    return { Z, Z0: c.Z0, ox: (720 - w * Z) / 2 - b.x0 * Z, oy: 135 + FT + (H - 305 - FT - FB - h * Z) / 2 - b.y0 * Z };
   }
   function camFor(sim) {
     const c = camBase(sim);
     if (act.k <= 0.001 || !act.box) return c;
     const f = fitBox(c, act.box), k = act.k * act.k * (3 - 2 * act.k);
     const Z = c.Z + (f.Z - c.Z) * k, ox = c.ox + (f.ox - c.ox) * k, oy = c.oy + (f.oy - c.oy) * k;
-    return { Z, Z0: c.Z0, ox, oy, cx: (360 - ox) / Z, cy: (640 - oy) / Z };
+    return { Z, Z0: c.Z0, ox, oy, cx: (360 - ox) / Z, cy: (CY - oy) / Z };
   }
   function camBase(sim) {
     const Z0 = baseZ(sim), Z = Z0 * cam.uz;
     const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
-    let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy;
+    let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
-    return { Z, Z0, ox: 360 - cx * Z, oy: 640 - cy * Z, cx, cy };
+    return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
   function leftMm(sim) { const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
@@ -5186,7 +5199,7 @@ const Render = (() => {
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
     cam.uz = clamp(cam.uz * f, 0.035 / c.Z0, 3.2 / c.Z0);
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
-    cam.cx = (360 - ox) / Z; cam.cy = (640 - oy) / Z; cam.zT = 0.35;
+    cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
   function panBy(sim, dx, dy) { const c = camBase(sim); cam.cx = c.cx - dx / c.Z; cam.cy = c.cy - dy / c.Z; }
   function resetView() { cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
@@ -5196,11 +5209,12 @@ const Render = (() => {
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
     const x0 = st.head.x - (sim.up.vsi ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
     const y0 = Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150, y1 = 1260;
-    const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), 900 / (y1 - y0));
+    const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
     cam.uz = clamp(Z / Z0, 0.035 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
-    // the plant in the middle of the free area between the gauges and the tool bar
-    const oy = (300 + 1250) / 2 - (y0 + y1) / 2 * Zr;
-    cam.cx = (x0 + x1) / 2; cam.cy = (640 - oy) / Zr; cam.zT = 0.35;
+    // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
+    // over the tool bar in this view (shell.html .far) instead of covering the crusher
+    const oy = 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
+    cam.cx = (x0 + x1) / 2; cam.cy = (CY - oy) / Zr; cam.zT = 0.35;
   }
   // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
   function pullOut(sim, u) {
@@ -5209,6 +5223,8 @@ const Render = (() => {
     cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0;
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
+  // seen from so far away that the gauges would hide the plant: the game puts them in a row at the bottom
+  function isFar(sim) { return !!sim && camBase(sim).Z < baseZ(sim) * 0.5; }
   function isZoomed() { return cam.uz !== 1 || cam.cx !== null; }
   // the surroundings only change when the camera moves: cache them as one screen-sized image.
   // While the camera moves (pan, pinch, the finale pull-out) that image would have to be repainted every
@@ -5301,7 +5317,7 @@ const Render = (() => {
   }
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
     const u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * 40) / 40;
-    const base = [RS, weather.kind, sim.tier.id, sim.up.loader, u, layerGen].join('|');
+    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, u, layerGen].join('|');
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
     const key = camK + '|' + base;
@@ -6222,7 +6238,7 @@ const Render = (() => {
   // upgrade does not repaint the quarry face. save.up is compared as a string at most 4 times a second.
   // A machine layer is a full 720×1280 picture: its pixel count is capped (~4 Mpx, ~16 MB) so a big iPad
   // zoomed in does not hold two 28 MB canvases; old canvases are emptied (width 0) before new ones are made.
-  const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * H));
+  const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * WH));
   let upStr = '', upObj = null, upT = 0, layerGen = 0;
   const drop = (c) => { if (c) c.width = 0; };
   // a two-entry cache of built canvases (least recently used is emptied when a third is made; the one in use,
@@ -6260,7 +6276,7 @@ const Render = (() => {
     const r = buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
     return { bgA: a, bgB: b, range: r };
   }
-  const skyKeyOf = (save, weather) => [RS, save ? save.day : 0, weather.kind].join('|');
+  const skyKeyOf = (save, weather) => [RS, H, save ? save.day : 0, weather.kind].join('|');
   const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost'].join('|');
   const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow'].join('|');
   // the stockpiles of a shift start grey (nothing crushed yet) and turn the colour of the rock being crushed
@@ -6406,7 +6422,7 @@ const Render = (() => {
   function paintDark(sim, cam, dk, lit) {
     const g = darkC.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.7) * dk})`; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.6) * dk})`; g.fillRect(0, 0, cv.width, cv.height);
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
     if (lit) {
       g.globalCompositeOperation = 'destination-out';
@@ -6416,10 +6432,10 @@ const Render = (() => {
         g.fillStyle = rg; g.fillRect(a.x - R, a.y - R, R * 2, R * 2);
       }
     } else {
-      // the crusher's own work lights: a weak pool over the mouth, so you can still see what you do
+      // the crusher's own work lights: a pool over the mouth and the chamber, so you can still see what you do
       g.globalCompositeOperation = 'destination-out';
-      const a = toS(380, 330), R = 520 * cam.Z * RS;
-      const rg = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, R); rg.addColorStop(0, 'rgba(0,0,0,0.55)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      const a = toS(380, 520), R = 820 * cam.Z * RS;
+      const rg = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, R); rg.addColorStop(0, 'rgba(0,0,0,0.72)'); rg.addColorStop(0.5, 'rgba(0,0,0,0.5)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = rg; g.fillRect(a.x - R, a.y - R, R * 2, R * 2);
     }
     g.globalCompositeOperation = 'source-over';
@@ -6445,7 +6461,7 @@ const Render = (() => {
   function drawScaleBar(sim, cam) {
     const perM = 1000 / sim.mmpx * cam.Z;              // screen units per metre
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
-    const len = m * perM, x = 22, y = 1112;
+    const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 206 : 0);   // over the gauges when they stand in a row
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
     // the label stays at least ~10.5 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
     const fs = Math.max(17, 10.5 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
@@ -6919,7 +6935,7 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
 
 /* ---- game.js ---- */
@@ -6934,7 +6950,7 @@ const Render = (() => {
 (() => {
   const $ = (id) => document.getElementById(id);
   const wrap = $('wrap'), cv = $('cv');
-  const W = 720, H = 1280, STEP = 1 / 120;
+  const W = 720, STEP = 1 / 120; let H = 1280;   // H: the board's height in units, set by resize (tall phones: up to 1656)
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
   const PAY_PID = 'crusher_pay2x';
@@ -6958,7 +6974,12 @@ const Render = (() => {
     if (typing() && vw === lastVW && vh < lastVH) { wrap.style.top = (lastVH / 2) + 'px'; document.documentElement.scrollTop = document.body.scrollTop = 0; return; }
     wrap.style.top = '';
     lastVW = vw; lastVH = vh;
-    const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
+    // the board fills a tall phone (up to 2.3 : 1); a tablet or a computer keeps 9:16
+    const w = Math.min(vw, vh * 9 / 16), h = clamp(vh, w * 16 / 9, w * 2.3);
+    H = Math.round(W * h / Math.max(1, w));
+    // Android web views may report no inset although the camera hole reaches into the picture: keep the HUD under it
+    const native = !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'android');
+    wrap.style.setProperty('--sat0', native && vh / vw > 1.9 ? Math.max(0, 34 - (vh - h) / 2) + 'px' : '0px');
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
     // the board's distance from the top/bottom of the screen: the HUD and tool bar only move in by the part of a
     // notch / status bar / gesture bar (safe-area inset) that reaches into the board (none on a tall phone)
@@ -6967,7 +6988,15 @@ const Render = (() => {
     // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
     if (!qInit && w > 0) { qInit = true; qRatio = clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2); }
     Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
+    insets();
   }
+  // the safe area as it reaches into the board (--sat/--sab, measured on a hidden box): the picture and the gauges move with it
+  function insets() {
+    const e = $('safeP'), u = wrap.clientWidth / W; if (!e || !(u > 0)) return;
+    const d = Render.setInsets(e.offsetHeight / u, e.offsetWidth / u);
+    wrap.style.setProperty('--xh', (H - 1280) / 2 + d);
+  }
+  if (window.ResizeObserver) new ResizeObserver(insets).observe($('safeP'));   // some phones report it a moment after the start
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
   let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0;
   function qualityTick(ms) {
@@ -7248,7 +7277,7 @@ const Render = (() => {
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
     ov.scrollTop = keep; roTab = tab;
   }
-  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // also ' : safe in any attribute
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function meter(v, label) { const c = v > 0.5 ? '' : v > 0.25 ? 'w' : 'b'; return `<div class="row" style="justify-content:space-between"><span>${label}</span><b>${Math.round(v * 100)} %</b></div><div class="meter"><i class="${c}" style="width:${clamp(v, 0, 1) * 100}%"></i></div>`; }
   function tabOverview(el) {
@@ -8380,7 +8409,10 @@ const Render = (() => {
     $('hTon').innerHTML = `${tt(sim.D.tonnes)} <small>t</small>`;
     const prod = Career.classify(save, sim.D.hist, sim.D.tonnes), d95 = Career.d95(Array.from(sim.D.hist));
     const main = Object.entries(prod).sort((a, b) => b[1] - a[1])[0];
-    $('hProd').textContent = main ? `${PRODUCTS[main[0]].name}${d95 && d95 < 9999 ? ' · D95 ' + d95 + ' mm' : ''}` : 'waiting for rock …';
+    // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
+    // of the day (the D95 is the jaw's, it says nothing about a screened product)
+    const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
+    $('hProd').textContent = !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : '');
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     $('hKr').textContent = kr(val);
     const st = M.state, chip = $('hState');
@@ -8398,6 +8430,7 @@ const Render = (() => {
     $('gPlate').textContent = Math.round(Career.plateLife(save) * 100) + ' %';
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     $('gCss').textContent = 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm';
+    { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
     $('bView').textContent = Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all';
     updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';

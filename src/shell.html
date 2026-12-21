@@ -27,7 +27,7 @@ body{height:100%;position:relative;font-family:var(--ui);-webkit-user-select:non
 #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1a1a1a;--u:.5px;
   /* safe area (status bar, notch / cutout, gesture bar) when the app shows the system bars: only the part that reaches into
      the board counts (--bt = the board's distance from the top and bottom of the screen, set by resize) */
-  --sat:max(0px,calc(env(safe-area-inset-top,0px) - var(--bt,0px)));--sab:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--bt,0px)))}
+  --sat:max(var(--sat0,0px),calc(env(safe-area-inset-top,0px) - var(--bt,0px)));--sab:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--bt,0px)))}
 #cv{display:block;width:100%;height:100%;touch-action:none}
 html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .ov{touch-action:pan-y}
@@ -68,8 +68,13 @@ button{font-family:inherit;color:inherit}
    machine under it, the panels keep their size) and sized so that it sits on the frame at the start view of every crusher,
    PE-400 to PE-1200, under the type plate and clear of the control box and the name decal (Render.plateRects). The column
    is as narrow as two 40-px buttons side by side allow */
-.gauges{position:absolute;right:calc(var(--u)*6);top:calc(var(--u)*405);display:flex;flex-direction:column;pointer-events:none}
+#safeP{position:absolute;left:0;top:0;width:var(--sab);height:var(--sat);visibility:hidden;pointer-events:none}
+.gauges{position:absolute;right:calc(var(--u)*6);top:calc(var(--u)*(405 + var(--xh,0)));display:flex;flex-direction:column;pointer-events:none}
 .gcol{display:flex;flex-direction:column;gap:calc(var(--u)*7);align-items:stretch;width:max(calc(var(--u)*188),calc(80px + var(--u)*28))}
+/* the whole plant in view: the gauges stand in a row on the empty yard over the tool bar, not on top of the crusher */
+.far .gauges{left:calc(var(--u)*10);right:calc(var(--u)*10);top:auto;bottom:calc(var(--u)*150 + var(--sab))}
+.far .gcol{flex-direction:row;width:auto;align-items:stretch}.far .gcol .gauge{flex:1 1 0;min-width:0}.far .fc{justify-content:flex-start;gap:calc(var(--u)*14)}.far .fc button{flex:0 1 max(48px,calc(var(--u)*84))}
+.far .toast{bottom:calc(var(--u)*418 + var(--sab))}
 .feedctl{pointer-events:auto}
 .fc{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*6);margin:calc(var(--u)*3) 0}
 .fc button{appearance:none;flex:1 1 0;min-width:40px;height:max(40px,calc(var(--u)*48));border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:#25282d;color:var(--ink);font-size:calc(var(--u)*30);font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
@@ -106,7 +111,7 @@ button{font-family:inherit;color:inherit}
 .coach .bub{position:absolute;left:5%;width:90%;background:#1b1d21;border:calc(var(--u)*2) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*18) calc(var(--u)*20);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
 .coach .bub p{font-size:calc(var(--u)*25);line-height:1.3}
 .gauge.hot{border-color:var(--red);animation:blink .6s steps(2) infinite}
-.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*186 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
+.toast{position:absolute;z-index:6;left:50%;bottom:calc(var(--u)*212 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:calc(var(--u)*25);font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
 .toast.show{opacity:1}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
 /* a block hanging on the hoist: set it aside or drop it (floats above the tool bar; the toasts move up over it) */
@@ -138,7 +143,7 @@ button{font-family:inherit;color:inherit}
 /* ---------- overlays ---------- */
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5;
   border:solid transparent;border-width:var(--sat) 0 var(--sab)}   /* the safe area: a border, so the sticky tab bar and Start shift bar stay clear of it */
-.ov.clear{background:linear-gradient(rgba(10,10,12,.2),rgba(10,10,12,.85) 45%,rgba(10,10,12,.97))}
+.ov.clear{background:border-box linear-gradient(rgba(10,10,12,.2),rgba(10,10,12,.85) 45%,rgba(10,10,12,.97))}
 .ov>*{flex-shrink:0}
 .pad{padding:calc(var(--u)*34) calc(var(--u)*34) calc(var(--u)*30);display:flex;flex-direction:column;gap:calc(var(--u)*18)}
 h1.title{font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*112);line-height:.86;margin:0;color:var(--amber);text-shadow:0 calc(var(--u)*6) 0 #111;letter-spacing:.01em}
@@ -161,7 +166,7 @@ input[type=text]{font-family:var(--ui);font-size:calc(var(--u)*30);padding:calc(
 input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 
 /* finale: captions over the plant at dusk, rolling credits, the final rank */
-.ov.finale{background:linear-gradient(rgba(8,8,10,0) 40%,rgba(8,8,10,.55) 75%,rgba(8,8,10,.8));overflow:hidden;cursor:pointer}
+.ov.finale{background:border-box linear-gradient(rgba(8,8,10,0) 40%,rgba(8,8,10,.55) 75%,rgba(8,8,10,.8));overflow:hidden;cursor:pointer}
 .fincap{position:absolute;left:0;right:0;bottom:22%;text-align:center;padding:0 calc(var(--u)*40);opacity:0;transform:translateY(calc(var(--u)*18))}
 .fincap.show{animation:capIn 4.6s ease forwards}
 @keyframes capIn{0%{opacity:0;transform:translateY(calc(var(--u)*18))}14%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(calc(var(--u)*-10))}}
@@ -229,6 +234,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 
 <div id="wrap">
   <canvas id="cv"></canvas>
+  <i id="safeP" aria-hidden="true"></i>
 
   <div class="hud hidden" id="hud">
     <div class="blk"><span class="lab" id="hDate">Monday</span><span class="val" id="hClock">07:00</span></div>

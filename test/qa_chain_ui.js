@@ -40,7 +40,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await p.tap('#tLift'); await p.waitForTimeout(150);
     // a block in the mouth, tapped where it lies on the screen
     const place = (mm, x, y) => sim(([mm, x, y]) => { const S = window.__rcSim(), G = Machine.G; const b = S.addRock(Rocks.genBlockPoly(mm / 2 / S.mmpx, MATS.gneis, S.rng, 0), x ?? (G.FX + 300) / 2, y ?? G.TOP + 30, 0, MATS.gneis); window.__b = b; return b.id; }, [mm, x, y]);
-    const tapBlock = async () => { const q = await sim(() => { const S = window.__rcSim(), b = window.__b, c = Render.camFor(S), r = document.getElementById('cv').getBoundingClientRect(); const x = r.left + (c.ox + b.x * c.Z) / 720 * r.width, y = r.top + (c.oy + (b.y - b.rock.rad * 0.3) * c.Z) / 1280 * r.height; const el = document.elementFromPoint(x, y); return { x, y, on: el && el.id }; }); if (process.env.DBG) console.log(JSON.stringify(q)); await p.touchscreen.tap(q.x, q.y); };
+    const tapBlock = async () => { const q = await sim(() => { const S = window.__rcSim(), b = window.__b, c = Render.camFor(S), r = document.getElementById('cv').getBoundingClientRect(); const x = r.left + (c.ox + b.x * c.Z) / 720 * r.width, y = r.top + (c.oy + (b.y - b.rock.rad * 0.3) * c.Z) / 720 * r.width; const el = document.elementFromPoint(x, y); return { x, y, on: el && el.id }; }); if (process.env.DBG) console.log(JSON.stringify(q)); await p.touchscreen.tap(q.x, q.y); };
     const waitHang = async () => { for (let i = 0; i < 60; i++) { if (await p.isVisible('#hoist')) return true; await p.waitForTimeout(250); } return false; };
     const state = () => sim(() => { const S = window.__rcSim(), b = window.__b; return { lift: S.lift ? S.lift.ph : null, inPlant: S.rocks.includes(b), rejectT: S.D.rejectT, scrap: S.D.scrap, y: b.y, v: Math.hypot(b.vx, b.vy) * S.mmpx, run: S.m.state }; });
 
@@ -49,7 +49,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(!(await p.isVisible('#hoist')), tag + ' no choice yet while the block is coming up');
     ok(await waitHang(), tag + ' the block hangs: the Drop it / Set aside card appears');
     // in sight: the block and the hook below the panel at the top; the card inside the board and clear of the tool bar
-    const geo = await sim(() => { const S = window.__rcSim(), L = S.lift, b = L.b, c = Render.camFor(S), r = document.getElementById('cv').getBoundingClientRect(), k = r.height / 1280;
+    const geo = await sim(() => { const S = window.__rcSim(), L = S.lift, b = L.b, c = Render.camFor(S), r = document.getElementById('cv').getBoundingClientRect(), k = r.width / 720;
       const sy = (wy) => r.top + (c.oy + wy * c.Z) * k, e = S.liftExt(b), R = (id) => { const q = document.getElementById(id).getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom, h: q.height, w: q.width, sw: document.getElementById(id).scrollWidth, cw: document.getElementById(id).clientWidth }; };
       return { hook: sy(L.ay), blockTop: sy(b.y + e.hi), blockBot: sy(b.y + e.lo), hud: R('hud').b, tools: R('tools').t, board: R('wrap'), card: R('hoist'), lo: R('bLower'), as: R('bAside'), lab: document.getElementById('hoistLab').textContent }; });
     ok(geo.hook > geo.hud && geo.blockBot < geo.card.t, tag + ` the hook and block are in view between the panel and the card (hook ${geo.hook.toFixed(0)}, panel ${geo.hud.toFixed(0)}, block to ${geo.blockBot.toFixed(0)}, card ${geo.card.t.toFixed(0)})`);

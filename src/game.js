@@ -10,7 +10,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const wrap = $('wrap'), cv = $('cv');
-  const W = 720, H = 1280, STEP = 1 / 120;
+  const W = 720, STEP = 1 / 120; let H = 1280;   // H: the board's height in units, set by resize (tall phones: up to 1656)
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
   const PAY_PID = 'crusher_pay2x';
@@ -34,7 +34,12 @@
     if (typing() && vw === lastVW && vh < lastVH) { wrap.style.top = (lastVH / 2) + 'px'; document.documentElement.scrollTop = document.body.scrollTop = 0; return; }
     wrap.style.top = '';
     lastVW = vw; lastVH = vh;
-    const w = Math.min(vw, vh * 9 / 16), h = w * 16 / 9;
+    // the board fills a tall phone (up to 2.3 : 1); a tablet or a computer keeps 9:16
+    const w = Math.min(vw, vh * 9 / 16), h = clamp(vh, w * 16 / 9, w * 2.3);
+    H = Math.round(W * h / Math.max(1, w));
+    // Android web views may report no inset although the camera hole reaches into the picture: keep the HUD under it
+    const native = !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'android');
+    wrap.style.setProperty('--sat0', native && vh / vw > 1.9 ? Math.max(0, 34 - (vh - h) / 2) + 'px' : '0px');
     wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.setProperty('--u', (w / W) + 'px');
     // the board's distance from the top/bottom of the screen: the HUD and tool bar only move in by the part of a
     // notch / status bar / gesture bar (safe-area inset) that reaches into the board (none on a tall phone)
@@ -43,7 +48,15 @@
     // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
     if (!qInit && w > 0) { qInit = true; qRatio = clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2); }
     Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
+    insets();
   }
+  // the safe area as it reaches into the board (--sat/--sab, measured on a hidden box): the picture and the gauges move with it
+  function insets() {
+    const e = $('safeP'), u = wrap.clientWidth / W; if (!e || !(u > 0)) return;
+    const d = Render.setInsets(e.offsetHeight / u, e.offsetWidth / u);
+    wrap.style.setProperty('--xh', (H - 1280) / 2 + d);
+  }
+  if (window.ResizeObserver) new ResizeObserver(insets).observe($('safeP'));   // some phones report it a moment after the start
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
   let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0;
   function qualityTick(ms) {
@@ -324,7 +337,7 @@
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
     ov.scrollTop = keep; roTab = tab;
   }
-  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // also ' : safe in any attribute
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function meter(v, label) { const c = v > 0.5 ? '' : v > 0.25 ? 'w' : 'b'; return `<div class="row" style="justify-content:space-between"><span>${label}</span><b>${Math.round(v * 100)} %</b></div><div class="meter"><i class="${c}" style="width:${clamp(v, 0, 1) * 100}%"></i></div>`; }
   function tabOverview(el) {
@@ -1456,7 +1469,10 @@
     $('hTon').innerHTML = `${tt(sim.D.tonnes)} <small>t</small>`;
     const prod = Career.classify(save, sim.D.hist, sim.D.tonnes), d95 = Career.d95(Array.from(sim.D.hist));
     const main = Object.entries(prod).sort((a, b) => b[1] - a[1])[0];
-    $('hProd').textContent = main ? `${PRODUCTS[main[0]].name}${d95 && d95 < 9999 ? ' · D95 ' + d95 + ' mm' : ''}` : 'waiting for rock …';
+    // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
+    // of the day (the D95 is the jaw's, it says nothing about a screened product)
+    const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
+    $('hProd').textContent = !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : '');
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     $('hKr').textContent = kr(val);
     const st = M.state, chip = $('hState');
@@ -1474,6 +1490,7 @@
     $('gPlate').textContent = Math.round(Career.plateLife(save) * 100) + ' %';
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     $('gCss').textContent = 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm';
+    { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
     $('bView').textContent = Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all';
     updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';

@@ -11,7 +11,9 @@
    Light follows the sun through the shift (07–15) and the weather.
    ============================================================ */
 const Render = (() => {
-  const W = 720, H = 1280;
+  // the board is 720 units wide; its height H follows the screen (1280 at 9:16, up to 1656 on a tall phone), CY is its middle.
+  // The machine layers are pictures of the world, always WH high.
+  const W = 720, WH = 1280; let H = 1280, CY = 640;
   let cv, ctx, RS = 1, QK = 1, dpr = 1, spriteBudget = 4;
   let layers = {}, tex = {}, view = { hour: 7, sunA: -0.6, month: null }, fxp = { dust: [], sparks: [], chips: [], flashes: [], drops: [] };
   let lastKey = '', dayInfo = null, lowQ = false;
@@ -22,7 +24,12 @@ const Render = (() => {
   function resize(cssW, cssH, ratio) {
     dpr = ratio; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
     RS = cv.width / W; lastKey = '';
+    H = Math.max(WH, Math.round(W * cssH / Math.max(1, cssW))); CY = H / 2;
   }
+  // the part of the board a notch / gesture bar covers, in units: SB lifts the scale bar with the tool bar; FT and FB
+  // move the view, taken from the extra height of a tall board only (the plant never gets smaller than at 9:16)
+  let SB = 0, FT = 0, FB = 0;
+  function setInsets(t, b) { const k = Math.min(1, (H - WH) / Math.max(1, t + b)); SB = b; FT = t * k; FB = b * k; return (FT - FB) / 2; }
   function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 
   // ---------- procedural textures ----------
@@ -270,7 +277,7 @@ const Render = (() => {
   }
   // draws sky, range and face for a camera; returns the screen y of the face's top (for the caller)
   // B: the screen box to fill (a cache plane can be bigger than the screen) and which parts to draw
-  const SCREEN = { x0: 0, x1: 720, y0: 0, y1: 1280, range: true, face: true };
+  const SCREEN = { x0: 0, x1: 720, y0: 0, get y1() { return H; }, range: true, face: true };
   function faceTopOf(sim, C) { return C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
   const rangeScale = (Z) => clamp(0.7 + Z * 0.6, 0.72, 1.2);
   function drawFar(g, sim, weather, C, L, B = SCREEN) {
@@ -306,7 +313,7 @@ const Render = (() => {
     pt.setTransform(new DOMMatrix([k, 0, 0, k * 0.8, C.ox, gy]));
     g.fillStyle = pt; g.fillRect(X0, gy, Wd, Y1 - gy);
     // (the gradient stops where it did on the screen: its far end is the bottom of the screen at most)
-    const dg = g.createLinearGradient(0, gy, 0, Math.min(1280, gy + 9000 / mm * Z)); dg.addColorStop(0, 'rgba(196,196,190,.35)'); dg.addColorStop(0.15, 'rgba(0,0,0,0)'); dg.addColorStop(1, 'rgba(30,24,18,.28)');
+    const dg = g.createLinearGradient(0, gy, 0, Math.min(H, gy + 9000 / mm * Z)); dg.addColorStop(0, 'rgba(196,196,190,.35)'); dg.addColorStop(0.15, 'rgba(0,0,0,0)'); dg.addColorStop(1, 'rgba(30,24,18,.28)');
     g.fillStyle = dg; g.fillRect(X0, gy, Wd, Y1 - gy);
     // tyre tracks: two darker ruts across the yard
     const tw = 600 / mm * Z;
@@ -348,7 +355,7 @@ const Render = (() => {
     tracePath(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1.5; g.stroke();
   }
   function buildMachineBack(sim, k = RS) {
-    const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+    const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, M = sim.m;
     // ground and foundation
     // (the yard and the concrete pad are drawn with the surroundings)
@@ -414,7 +421,7 @@ const Render = (() => {
       box: { x0: A.box[0], y0: A.box[1], x1: A.box[0] + 84 * s, y1: A.box[1] + 122 * s }, frame: { x0: G.FX + 34, y0: 262, x1: 1100, y1: G.BOT + 50 } };
   }
   function buildMachineFront(sim, k = RS) {
-    const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+    const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
     // fixed jaw frame (cut-away casting) to the right of the plate
     painted(g, [[G.FX + 34, 262], [W + 10, 262], [W + 10, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
@@ -472,25 +479,25 @@ const Render = (() => {
   function setAction(a) { act.k = a.k; if (a.box) act.box = a.box; }
   // camera that shows a world box (the sledge arc) in the free part of the screen
   function fitBox(c, b) {
-    const w = b.x1 - b.x0, h = b.y1 - b.y0, Z = Math.min(c.Z, 700 / w, 975 / h);
-    const inView = c.ox + b.x0 * c.Z >= 0 && c.ox + b.x1 * c.Z <= 720 && c.oy + b.y0 * c.Z >= 135 && c.oy + b.y1 * c.Z <= 1115;
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, Z = Math.min(c.Z, 700 / w, (H - 305 - FT - FB) / h);
+    const inView = c.ox + b.x0 * c.Z >= 0 && c.ox + b.x1 * c.Z <= 720 && c.oy + b.y0 * c.Z >= 135 + FT && c.oy + b.y1 * c.Z <= H - 165 - FB;
     if (inView) return c;
-    return { Z, Z0: c.Z0, ox: (720 - w * Z) / 2 - b.x0 * Z, oy: 135 + (975 - h * Z) / 2 - b.y0 * Z };
+    return { Z, Z0: c.Z0, ox: (720 - w * Z) / 2 - b.x0 * Z, oy: 135 + FT + (H - 305 - FT - FB - h * Z) / 2 - b.y0 * Z };
   }
   function camFor(sim) {
     const c = camBase(sim);
     if (act.k <= 0.001 || !act.box) return c;
     const f = fitBox(c, act.box), k = act.k * act.k * (3 - 2 * act.k);
     const Z = c.Z + (f.Z - c.Z) * k, ox = c.ox + (f.ox - c.ox) * k, oy = c.oy + (f.oy - c.oy) * k;
-    return { Z, Z0: c.Z0, ox, oy, cx: (360 - ox) / Z, cy: (640 - oy) / Z };
+    return { Z, Z0: c.Z0, ox, oy, cx: (360 - ox) / Z, cy: (CY - oy) / Z };
   }
   function camBase(sim) {
     const Z0 = baseZ(sim), Z = Z0 * cam.uz;
     const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
-    let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy;
+    let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
-    return { Z, Z0, ox: 360 - cx * Z, oy: 640 - cy * Z, cx, cy };
+    return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
   function leftMm(sim) { const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
@@ -502,7 +509,7 @@ const Render = (() => {
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
     cam.uz = clamp(cam.uz * f, 0.035 / c.Z0, 3.2 / c.Z0);
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
-    cam.cx = (360 - ox) / Z; cam.cy = (640 - oy) / Z; cam.zT = 0.35;
+    cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
   function panBy(sim, dx, dy) { const c = camBase(sim); cam.cx = c.cx - dx / c.Z; cam.cy = c.cy - dy / c.Z; }
   function resetView() { cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
@@ -512,11 +519,12 @@ const Render = (() => {
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
     const x0 = st.head.x - (sim.up.vsi ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
     const y0 = Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150, y1 = 1260;
-    const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), 900 / (y1 - y0));
+    const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
     cam.uz = clamp(Z / Z0, 0.035 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
-    // the plant in the middle of the free area between the gauges and the tool bar
-    const oy = (300 + 1250) / 2 - (y0 + y1) / 2 * Zr;
-    cam.cx = (x0 + x1) / 2; cam.cy = (640 - oy) / Zr; cam.zT = 0.35;
+    // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
+    // over the tool bar in this view (shell.html .far) instead of covering the crusher
+    const oy = 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
+    cam.cx = (x0 + x1) / 2; cam.cy = (CY - oy) / Zr; cam.zT = 0.35;
   }
   // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
   function pullOut(sim, u) {
@@ -525,6 +533,8 @@ const Render = (() => {
     cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0;
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
+  // seen from so far away that the gauges would hide the plant: the game puts them in a row at the bottom
+  function isFar(sim) { return !!sim && camBase(sim).Z < baseZ(sim) * 0.5; }
   function isZoomed() { return cam.uz !== 1 || cam.cx !== null; }
   // the surroundings only change when the camera moves: cache them as one screen-sized image.
   // While the camera moves (pan, pinch, the finale pull-out) that image would have to be repainted every
@@ -617,7 +627,7 @@ const Render = (() => {
   }
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
     const u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * 40) / 40;
-    const base = [RS, weather.kind, sim.tier.id, sim.up.loader, u, layerGen].join('|');
+    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, u, layerGen].join('|');
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
     const key = camK + '|' + base;
@@ -1538,7 +1548,7 @@ const Render = (() => {
   // upgrade does not repaint the quarry face. save.up is compared as a string at most 4 times a second.
   // A machine layer is a full 720×1280 picture: its pixel count is capped (~4 Mpx, ~16 MB) so a big iPad
   // zoomed in does not hold two 28 MB canvases; old canvases are emptied (width 0) before new ones are made.
-  const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * H));
+  const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * WH));
   let upStr = '', upObj = null, upT = 0, layerGen = 0;
   const drop = (c) => { if (c) c.width = 0; };
   // a two-entry cache of built canvases (least recently used is emptied when a third is made; the one in use,
@@ -1576,7 +1586,7 @@ const Render = (() => {
     const r = buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
     return { bgA: a, bgB: b, range: r };
   }
-  const skyKeyOf = (save, weather) => [RS, save ? save.day : 0, weather.kind].join('|');
+  const skyKeyOf = (save, weather) => [RS, H, save ? save.day : 0, weather.kind].join('|');
   const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost'].join('|');
   const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow'].join('|');
   // the stockpiles of a shift start grey (nothing crushed yet) and turn the colour of the rock being crushed
@@ -1722,7 +1732,7 @@ const Render = (() => {
   function paintDark(sim, cam, dk, lit) {
     const g = darkC.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.7) * dk})`; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.6) * dk})`; g.fillRect(0, 0, cv.width, cv.height);
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
     if (lit) {
       g.globalCompositeOperation = 'destination-out';
@@ -1732,10 +1742,10 @@ const Render = (() => {
         g.fillStyle = rg; g.fillRect(a.x - R, a.y - R, R * 2, R * 2);
       }
     } else {
-      // the crusher's own work lights: a weak pool over the mouth, so you can still see what you do
+      // the crusher's own work lights: a pool over the mouth and the chamber, so you can still see what you do
       g.globalCompositeOperation = 'destination-out';
-      const a = toS(380, 330), R = 520 * cam.Z * RS;
-      const rg = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, R); rg.addColorStop(0, 'rgba(0,0,0,0.55)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      const a = toS(380, 520), R = 820 * cam.Z * RS;
+      const rg = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, R); rg.addColorStop(0, 'rgba(0,0,0,0.72)'); rg.addColorStop(0.5, 'rgba(0,0,0,0.5)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = rg; g.fillRect(a.x - R, a.y - R, R * 2, R * 2);
     }
     g.globalCompositeOperation = 'source-over';
@@ -1761,7 +1771,7 @@ const Render = (() => {
   function drawScaleBar(sim, cam) {
     const perM = 1000 / sim.mmpx * cam.Z;              // screen units per metre
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
-    const len = m * perM, x = 22, y = 1112;
+    const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 206 : 0);   // over the gauges when they stand in a row
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
     // the label stays at least ~10.5 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
     const fs = Math.max(17, 10.5 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
@@ -2235,5 +2245,5 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

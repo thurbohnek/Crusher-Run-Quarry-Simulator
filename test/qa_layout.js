@@ -208,8 +208,8 @@ function sizes() {
     ok(!p.errs.length, `${p.tag} no page errors ${p.errs.join(' | ')}`); await p.context().close();
   }
   // safe area: a 30 px status bar / cutout and a 24 px gesture bar over the web view. On a 16:9 phone the board fills
-  // the screen, so the HUD, pills, goal card, tool bar and office move in by the inset; on a tall phone the board
-  // already sits clear of them and nothing moves
+  // the screen, so the HUD, pills, goal card, tool bar and office move in by the inset; so it does on a tall
+  // phone since 21.12.2026 (the board grows with the screen, up to 2.3 : 1)
   for (const [vw, vh] of [[360, 640], [360, 800]]) {
     const geo = [];
     for (const inset of [0, 1]) {
@@ -224,8 +224,7 @@ function sizes() {
       g.tabs = tabs; geo.push(g); await p.context().close();
     }
     const [a, c] = geo;
-    if (vh === 640) ok(c.clock >= 30 && c.tabs >= 30 && c.view >= c.hudB && c.goal >= c.hudB - 1 && c.toolB <= c.vh - 24 && a.clock < 30 && a.toolB > c.toolB, `${vw}x${vh} safe area respected where it reaches into the board ${JSON.stringify(geo)}`);
-    else ok(JSON.stringify(a) === JSON.stringify(c), `${vw}x${vh} safe area outside the board: nothing moves ${JSON.stringify(geo)}`);
+    ok(c.clock >= 30 && c.tabs >= 30 && c.view >= c.hudB && c.goal >= c.hudB - 1 && c.toolB <= c.vh - 24 && a.clock < 30 && a.toolB > c.toolB, `${vw}x${vh} safe area respected where it reaches into the board ${JSON.stringify(geo)}`);
   }
   // the company-name decal on the crusher: the whole name (up to the name field's 28 characters), smaller or on
   // two lines, within its 150-unit band

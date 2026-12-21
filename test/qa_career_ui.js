@@ -116,7 +116,7 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
     await q.click('#bTog'); await q.waitForTimeout(300);
     ok(await q.$eval('#toast', e => e.classList.contains('show') && /Milestone/.test(e.textContent)), 'milestone toast shown');
     // put the button under the toast and tap there
-    const hit = await q.evaluate(() => { const tr = document.getElementById('toast').getBoundingClientRect(), b = document.getElementById('bTog'), body = document.getElementById('ovMain');
+    const hit = await q.evaluate(() => { const tr = document.getElementById('toast').getBoundingClientRect(), b = document.getElementById('bTog'), body = document.getElementById('ovMain'); body.style.paddingBottom = '600px';   // room to scroll either way
       const br = b.getBoundingClientRect(); body.scrollTop += br.top + br.height / 2 - (tr.top + tr.height / 2); const r2 = b.getBoundingClientRect();
       const x = r2.left + r2.width / 2, y = r2.top + r2.height / 2, under = y > tr.top && y < tr.bottom && x > tr.left && x < tr.right, el = document.elementFromPoint(x, y);
       return { under, onBtn: !!(el && el.closest('#bTog')), x, y }; });
