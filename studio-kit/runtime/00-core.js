@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.4.12';
+  S.kitVersion='1.4.13';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -59,6 +59,14 @@
 
   /* ---- small helpers ---- */
   S.log=(...a)=>{try{console.log('[studio]',...a);}catch(e){}};
+  /* (1.4.13) Studio.haptic('light'|'medium'|'heavy'|'success'|'warning'|'error'): a short vibration in the app. Does nothing
+     (returns false) on the web and in app versions without the Haptics plugin. The game keeps its own on/off switch. */
+  let hapAt=0;
+  S.canHaptic=()=>!!(S.native&&S.plugin('Haptics'));
+  S.haptic=k=>{try{const H=S.native&&S.plugin('Haptics');if(!H)return false;const n=Date.now();if(n-hapAt<40)return true;hapAt=n;
+    const no={success:'SUCCESS',warning:'WARNING',error:'ERROR'}[k];
+    const p=no?H.notification({type:no}):H.impact({style:{medium:'MEDIUM',heavy:'HEAVY'}[k]||'LIGHT'});
+    if(p&&p.catch)p.catch(()=>{});return true;}catch(e){return false;}};
   S.verNum=v=>{const p=String(v||'0').split('.').map(x=>parseInt(x,10)||0);return p[0]*1e6+(p[1]||0)*1e3+(p[2]||0);};
   S.sleep=ms=>new Promise(r=>setTimeout(r,ms));
   S.timeout=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(v),ms))]);

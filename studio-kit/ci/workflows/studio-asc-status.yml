@@ -24,7 +24,7 @@ jobs:
                          os.environ['KEY_P8'],algorithm='ES256',headers={'kid':os.environ['KEY_ID'],'typ':'JWT'})
           H={'Authorization':'Bearer '+tok};B='https://api.appstoreconnect.apple.com/v1'
           def get(p,**q):
-            r=requests.get(B+p,headers=H,params=q,timeout=30)
+            r=requests.get((B[:-3]+p if p.startswith('/v2/') else B+p),headers=H,params=q,timeout=30)
             if r.status_code!=200: print('::warning::'+p+' -> HTTP '+str(r.status_code)+' '+r.text[:300]); return {'data':[]}
             return r.json()
           apps=get('/apps',**{'filter[bundleId]':os.environ['BUNDLE_ID']})['data']
@@ -46,11 +46,8 @@ jobs:
           # (31.10) in-app purchases: state per product (MISSING_METADATA blocks attaching them to a version)
           for i in get('/apps/'+app+'/inAppPurchasesV2',limit='50')['data']:
             a=i['attributes'];iid=i['id']
-            loc=len(get('/inAppPurchases/'+iid+'/inAppPurchaseLocalizations')['data'])
-            shot=get('/inAppPurchases/'+iid+'/appStoreReviewScreenshot').get('data')
-            pr=get('/inAppPurchases/'+iid+'/iapPriceSchedule').get('data')
-            av=get('/inAppPurchases/'+iid+'/inAppPurchaseAvailability').get('data')
-            print('::notice::IAP %s (%s, %s): state=%s, localizations=%d, review screenshot=%s, price schedule=%s, availability=%s'%(a.get('productId'),a.get('name'),a.get('inAppPurchaseType'),a.get('state'),loc,'yes' if shot else 'NO','yes' if pr else 'NO','yes' if av else 'NO'))
+            vs=get('/v2/inAppPurchases/'+iid+'/versions',limit='20')['data']
+            print('::notice::IAP %s (%s, %s): state=%s, versions=%s%s'%(a.get('productId'),a.get('name'),a.get('inAppPurchaseType'),a.get('state'),','.join(str(x['attributes'].get('state')) for x in vs) or 'none','' if a.get('state')=='APPROVED' else ' - NOT APPROVED: players cannot buy it on iPhone'))
           for g in get('/betaGroups',**{'filter[app]':app})['data']:
             ga=g['attributes'];n=get('/betaGroups/'+g['id']+'/betaTesters',limit='200')
             print('::notice::Group "%s": internal=%s, public link=%s %s, testers=%d'%(ga.get('name'),ga.get('isInternalGroup'),ga.get('publicLinkEnabled'),ga.get('publicLink') or '',len(n['data'])))

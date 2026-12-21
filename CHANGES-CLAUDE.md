@@ -10,6 +10,11 @@
 - **Sikkerhet:** firmanavnet escapes i all HTML (nå også `'`). Ingen `eval` eller lignende i `src/`. Lagringen kan endres av spilleren selv (enspiller, lav risiko).
 - Tester: qa_layout, qa_chain_ui, e2e_swing2 og qa_career_ui er tilpasset ny høyde. Hele settet er kjørt på koden; qa_ads, qa_sim_ui, e2e_pan, e2e_pinch, e2e_zoom og e2e_swing2 før siste justering av hakk og målestokk.
 - qa_chain_ui feiler av og til (2 av 8 nå, 3 av 8 på `0752acf`): den tilfeldige steinen kiler seg fast, og spillet slipper kjettingen med melding. Testen tåler ikke det. qa_text feilet én gang under full last, grønn alene.
+## 2026-12-21 – lydfeil ryddet, kit 1.4.13, app 1.0.7 (felles chat)
+- `src/audio.js`: `ac.resume()`/`suspend()` går via `resumeAc()`/`suspendAc()`, som tar imot iPhones nei («Failed to start the audio device») når spilleren kommer tilbake uten å trykke. Neste trykk starter lyden, som før. Feilen havnet i statistikken 133 ganger på 7 dager (38 spillere).
+- studio-kit 1.4.13: `Studio.haptic('light'|'medium'|'heavy'|'success'|'warning'|'error')` (virker fra app 1.0.7), og innsendingsskriptet legger kjøpet i samme innsending som versjonen.
+- `crusher_pay2x` var aldri godkjent hos Apple (READY_TO_SUBMIT). Sendes med 1.0.7.
+- Grønne: err, e2e2, qa_lifecycle, qa_ads, qa_save, menus_back_test, crack_keep_test. Ikke testet på iPhone.
 
 ## 2026-12-20 – `title-sound` flettet og lagt ut (felles chat), uten What's new
 - Flettet `title-sound` inn i `main` og bygget `index.html` på nytt (kit komprimert; grenens index.html var bygget uten).

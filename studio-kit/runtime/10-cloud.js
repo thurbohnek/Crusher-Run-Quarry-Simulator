@@ -104,7 +104,12 @@
       C.last=null;S.emit('restored');setTimeout(()=>{try{S.intro&&S.intro.skipNext();}catch(e){}location.reload();},900);return 'ok';
     }catch(e){return 'offline';}};
   /* GDPR: delete everything this player has on the server, then start fresh on this phone */
-  C.deleteMyData=async function(){try{await C.rpc('studio_delete_my_data',{});}catch(e){return false;}
+  C.deleteMyData=async function(){
+    /* (1.4.13) the play stats have their own random code: send it along so they are deleted too. A server without that
+       parameter answers with an error: then delete the rest as before. */
+    const id=S.store.get('kit.statsId','');let ok=false;
+    if(id)try{await C.rpc('studio_delete_my_data',{p_stats_id:id});ok=true;S.store.set('kit.statsId',null);}catch(e){}
+    if(!ok)try{await C.rpc('studio_delete_my_data',{});}catch(e){return false;}
     S.store.set(K,null);C.s=null;return true;};
 
   if(C.on){

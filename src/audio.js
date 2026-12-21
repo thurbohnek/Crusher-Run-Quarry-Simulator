@@ -240,10 +240,14 @@ const Sound = (() => {
   // ---------- setup ----------
   // Mobile browsers and in-app web views only let audio start inside a touch. Every touch tries to
   // wake the context and plays one silent sample, which is what unlocks some web views.
+  // (21.12) resume() answers with a promise; iPhone refuses it outside a touch ("Failed to start the audio device") when the
+  // player comes back to the app. That is expected: the next touch tries again (unlock), so do not report it as an error.
+  function resumeAc() { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
+  function suspendAc() { try { const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
   function unlock() {
     if (!ac) return;
     try {
-      if (ac.state !== 'running' && on) ac.resume();   // sound off: the context stays asleep (see update)
+      if (ac.state !== 'running' && on) resumeAc();   // sound off: the context stays asleep (see update)
       const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0);
     } catch (e) { /* ignore */ }
   }
@@ -254,7 +258,7 @@ const Sound = (() => {
     // (12.12) the app put away = silence: suspend the context when the page is hidden or the iPhone/Android app goes to the
     // background (Capacitor 'pause' – the web view does not always fire visibilitychange), wake it again when it comes back
     // (12.12b) also silence the output first: on some Android web views suspend() alone did not stop it
-    const sleep = () => { try { if (out) { out.gain.cancelScheduledValues(0); out.gain.value = 0; } if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
+    const sleep = () => { try { if (out) { out.gain.cancelScheduledValues(0); out.gain.value = 0; } if (ac && ac.state === 'running') suspendAc(); } catch (e) {} };
     const wake = () => { try { if (out) out.gain.value = on ? GAIN : 0; } catch (e) {} unlock(); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
     addEventListener('pagehide', sleep);
@@ -322,7 +326,7 @@ const Sound = (() => {
   function test() {
     init(); unlock();
     if (!ac) return 'none';
-    try { if (ac.state !== 'running') ac.resume(); } catch (e) { /* ignore */ }
+    try { if (ac.state !== 'running') resumeAc(); } catch (e) { /* ignore */ }
     try {
       const t = ac.currentTime + 0.05;
       for (const [f, d] of [[660, 0], [880, 0.18]]) {
@@ -349,7 +353,7 @@ const Sound = (() => {
   // sound off: the output fades, and a second later the whole context is suspended (the oscillators, noise
   // loops, reverb and compressors then cost nothing); turning it on again (a tap) wakes it
   let mutedT = 0;
-  function setOn(v) { on = v; mutedT = 0; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); if (v && ac && ac.state !== 'running') { try { ac.resume(); } catch (e) { /* ignore */ } } }
+  function setOn(v) { on = v; mutedT = 0; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); if (v && ac && ac.state !== 'running') { try { resumeAc(); } catch (e) { /* ignore */ } } }
 
   function play(b, o = {}) {
     if (!ac || !ready || !b) return;
@@ -430,7 +434,7 @@ const Sound = (() => {
   let lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
   function update(sim, view, dt) {
     if (!ac || !ready || !sim) return;
-    if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { ac.suspend(); } catch (e) { /* ignore */ } } } else mutedT = 0;
+    if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { suspendAc(); } catch (e) { /* ignore */ } } } else mutedT = 0;
     const t = ac.currentTime, M = sim.m, T = sim.tier;
     // the office and title screens are quiet: no machine running in the background
     if (view.active === false) {
