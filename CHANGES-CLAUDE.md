@@ -1,5 +1,16 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-21 – gjennomgang: grafikk, sikkerhet, feil (gren `review-1221`, ikke pushet, ikke flettet) – `633157e`
+- **Fyller høye telefoner:** brettet var låst til 9:16, så en 390×844-skjerm hadde ca. 150 px svart. Nå følger høyden skjermen (opptil 2,3 : 1). `H` settes i `resize` i game.js og render.js; maskinlagene er fortsatt 1280 (`WH`). HUD, målere, utsnitt og målestokk flytter seg med hakk og hjemlinje (`insets`, `#safeP`).
+- På Android i appen settes minst 34 px luft øverst, i tilfelle webvisningen ikke melder kamerahullet. **Ikke testet på en ekte telefon.**
+- **Show all:** målerne står i en rad nederst (`.far`) i stedet for oppå knuseren, og anlegget ligger lavere.
+- **Produktlinja:** med sikteverk vises produktets andel av dagen. Før sto kjeftknuserens D95 ved siden av et siktet produkt, og teksten ble kuttet.
+- Mørke morgener uten lysmaster: lysere rundt munningen og kammeret. Meldinger dekker ikke målestokken lenger.
+- Mørkleggingen på tittel og pause går helt ut til skjermkanten.
+- **Sikkerhet:** firmanavnet escapes i all HTML (nå også `'`). Ingen `eval` eller lignende i `src/`. Lagringen kan endres av spilleren selv (enspiller, lav risiko).
+- Tester: qa_layout, qa_chain_ui, e2e_swing2 og qa_career_ui er tilpasset ny høyde. Hele settet er kjørt på koden; qa_ads, qa_sim_ui, e2e_pan, e2e_pinch, e2e_zoom og e2e_swing2 før siste justering av hakk og målestokk.
+- qa_chain_ui feiler av og til (2 av 8 nå, 3 av 8 på `0752acf`): den tilfeldige steinen kiler seg fast, og spillet slipper kjettingen med melding. Testen tåler ikke det. qa_text feilet én gang under full last, grønn alene.
+
 ## 2026-12-20 – `title-sound` flettet og lagt ut (felles chat), uten What's new
 - Flettet `title-sound` inn i `main` og bygget `index.html` på nytt (kit komprimert; grenens index.html var bygget uten).
 - Grønne: menus_back_test, err, e2e2, e2e_tut, qa_input, qa_lifecycle, qa_career_ui, econ6_ui, office_scroll_test, qa_text, qa_ads, qa_save og crack_keep_test.
