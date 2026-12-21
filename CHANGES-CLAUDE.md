@@ -1,6 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
-## 2026-12-21 – gjennomgang: grafikk, sikkerhet, feil (gren `review-1221`, ikke pushet, ikke flettet) – `633157e`
+## 2026-12-22 – steiner bak kjeften – `f6fb2a8`, flettet med `e05a684` (kit 1.4.13)
+- Vekten av en full trakt kunne presse steiner gjennom beskyttelsesplata, og biter kunne havne inne i kjeften. `keepInFront()` i sim.js holder dem foran. Over kanten, og over stumpen av en ødelagt plate, går de fortsatt.
+- Samme simulering før og etter (100 s, PE-400×600): 38 → 1 stein bak kjeften, samme regnetid.
+- Ny test `test/keep_front_test.js`. qa_chain_ui prøver en ny stein når den tilfeldige kiler seg fast.
+- Grønne: keep_front_test, sim_test, qa_sim, qa_sim_ui, qa_chain, qa_chain_ui, crack_test, crack_keep_test, chain_test, feeder_wake_test, restart_test, deck_test, belt_test, truck_test, grand_test, econ6_test, econ6_ui, balance_test, err, e2e2, e2e_tut, qa_lifecycle, qa_perf, qa_ads, qa_save, menus_back_test, qa_input, qa_career_ui, features_ui, qa_text, qa_layout. Ikke testet på telefon.
+
+## 2026-12-21 – gjennomgang: grafikk, sikkerhet, feil (gren `review-1221`) – `633157e`
 - **Fyller høye telefoner:** brettet var låst til 9:16, så en 390×844-skjerm hadde ca. 150 px svart. Nå følger høyden skjermen (opptil 2,3 : 1). `H` settes i `resize` i game.js og render.js; maskinlagene er fortsatt 1280 (`WH`). HUD, målere, utsnitt og målestokk flytter seg med hakk og hjemlinje (`insets`, `#safeP`).
 - På Android i appen settes minst 34 px luft øverst, i tilfelle webvisningen ikke melder kamerahullet. **Ikke testet på en ekte telefon.**
 - **Show all:** målerne står i en rad nederst (`.far`) i stedet for oppå knuseren, og anlegget ligger lavere.
