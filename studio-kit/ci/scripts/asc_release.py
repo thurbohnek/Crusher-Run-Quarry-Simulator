@@ -176,12 +176,18 @@ if STEP == 'submit' and not ERR:
         iv = next((x for x in ivs if x['attributes'].get('state') in ('PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW')), None)
         log(f'IAP {pid}: state {st}, versions ' + (','.join(str(x['attributes'].get('state')) for x in ivs) or 'none'))
         if not iv: ERR.append(f'IAP {pid}: no version that can be submitted'); continue
-        if iv['attributes'].get('state') != 'READY_FOR_REVIEW':
+        its = json.dumps(req('GET', f'/v1/reviewSubmissions/{sid}/items', limit='50', include='inAppPurchaseVersion') or {})
+        if iv['id'] not in its:
             r = req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'inAppPurchaseVersion': {'data': {'type': 'inAppPurchaseVersions', 'id': iv['id']}}}}})
             if r is None: continue
-        now = (req('GET', f'/v1/inAppPurchaseVersions/{iv["id"]}') or {}).get('data', {}).get('attributes', {}).get('state')
-        if now == 'READY_FOR_REVIEW': log(f'IAP {pid} is in the review draft')
-        else: ERR.append(f'IAP {pid}: not in the review draft (version state {now})')
+        now = None
+        for t in range(8):   # Apple updates the state a little later
+            now = (req('GET', f'/v1/inAppPurchaseVersions/{iv["id"]}') or {}).get('data', {}).get('attributes', {}).get('state')
+            if now == 'READY_FOR_REVIEW': break
+            time.sleep(8)
+        its = json.dumps(req('GET', f'/v1/reviewSubmissions/{sid}/items', limit='50', include='appStoreVersion,inAppPurchaseVersion') or {})
+        if iv['id'] in its and vid in its: log(f'IAP {pid} is in the review draft with the version (state {now})')
+        else: ERR.append(f'IAP {pid}: not in the review draft (version state {now}, purchase in draft {iv["id"] in its}, app version in draft {vid in its})')
     for eid in EV:
         if eid not in hv:
             req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'appEvent': {'data': {'type': 'appEvents', 'id': eid}}}}})
