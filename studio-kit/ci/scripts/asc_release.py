@@ -163,20 +163,35 @@ if STEP == 'submit' and not ERR:
     hv = json.dumps(have)
     if vid not in hv:
         req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
-    # first in-app purchases must be submitted together with a version: "iaps": ["product_id", ...] in <VERSION>.json
+    # First in-app purchases must go to review together with an app version: "iaps": ["product_id", ...] in <VERSION>.json.
+    # (21.12) The purchase's own version is added to the SAME review draft (reviewSubmissionItems). Before, the script used
+    # inAppPurchaseSubmissions, took Apple's 409 (refused) for OK and logged "submitted" - no purchase was ever sent.
+    # Now: if a listed purchase is not in the draft, nothing is submitted.
     for pid in CFG.get('iaps', []):
         got = (req('GET', f'/v1/apps/{app}/inAppPurchasesV2', **{'filter[productId]': pid}) or {'data': []})['data']
         if not got: ERR.append(f'IAP {pid} not found'); continue
-        st = got[0]['attributes'].get('state')
-        if st in ('READY_TO_SUBMIT',):
-            r = req('POST', '/v1/inAppPurchaseSubmissions', {'data': {'type': 'inAppPurchaseSubmissions', 'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': got[0]['id']}}}}}, ok=(200, 201, 409))
-            if r is not None: log(f'IAP {pid} submitted with the version')
-        else: log(f'IAP {pid}: state {st} (not submitted)')
+        iid = got[0]['id']; st = got[0]['attributes'].get('state')
+        if st in ('APPROVED', 'WAITING_FOR_REVIEW', 'IN_REVIEW'): log(f'IAP {pid}: already {st}'); continue
+        ivs = (req('GET', f'/v2/inAppPurchases/{iid}/versions', limit='20') or {'data': []})['data']
+        iv = next((x for x in ivs if x['attributes'].get('state') in ('PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW')), None)
+        log(f'IAP {pid}: state {st}, versions ' + (','.join(str(x['attributes'].get('state')) for x in ivs) or 'none'))
+        if not iv: ERR.append(f'IAP {pid}: no version that can be submitted'); continue
+        if iv['attributes'].get('state') != 'READY_FOR_REVIEW':
+            r = req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'inAppPurchaseVersion': {'data': {'type': 'inAppPurchaseVersions', 'id': iv['id']}}}}})
+            if r is None: continue
+        now = (req('GET', f'/v1/inAppPurchaseVersions/{iv["id"]}') or {}).get('data', {}).get('attributes', {}).get('state')
+        if now == 'READY_FOR_REVIEW': log(f'IAP {pid} is in the review draft')
+        else: ERR.append(f'IAP {pid}: not in the review draft (version state {now})')
     for eid in EV:
         if eid not in hv:
             req('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, 'appEvent': {'data': {'type': 'appEvents', 'id': eid}}}}})
     if not ERR:
         r = req('PATCH', f'/v1/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
         if r: log(f'SUBMITTED for review: version {V} + {len(EV)} event(s), state {r["data"]["attributes"].get("state")}')
+        for pid in CFG.get('iaps', []):   # what Apple says afterwards, not what we hoped for
+            g = (req('GET', f'/v1/apps/{app}/inAppPurchasesV2', **{'filter[productId]': pid}) or {'data': []})['data']
+            st = g[0]['attributes'].get('state') if g else 'not found'
+            log(f'IAP {pid} after submit: {st}')
+            if st not in ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'APPROVED'): ERR.append(f'IAP {pid} was NOT sent to review (state {st})')
 elif STEP == 'submit': log('Not submitted because of the errors below')
 finish()

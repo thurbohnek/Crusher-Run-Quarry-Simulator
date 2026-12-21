@@ -1,0 +1,15 @@
+{
+  "build": "",
+  "whatsNew": {
+    "en-US": "• New optional one-time purchase: Double pay forever\n• Small improvements and bug fixes",
+    "no": "• Nytt valgfritt engangskjøp: Dobbel lønn for alltid\n• Små forbedringer og feilrettinger",
+    "de-DE": "• Neuer optionaler Einmalkauf: Doppelter Lohn für immer\n• Kleine Verbesserungen und Fehlerbehebungen",
+    "fr-FR": "• Nouvel achat unique facultatif : Double paie pour toujours\n• Petites améliorations et corrections",
+    "es-ES": "• Nueva compra única opcional: Doble paga para siempre\n• Pequeñas mejoras y correcciones",
+    "es-MX": "• Nueva compra única opcional: Doble paga para siempre\n• Pequeñas mejoras y correcciones",
+    "pt-BR": "• Nova compra única opcional: Pagamento em dobro para sempre\n• Pequenas melhorias e correções"
+  },
+  "iaps": [
+    "crusher_pay2x"
+  ]
+}

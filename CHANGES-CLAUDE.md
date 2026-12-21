@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-21 – lydfeil ryddet, kit 1.4.13, app 1.0.7 (felles chat)
+- `src/audio.js`: `ac.resume()`/`suspend()` går via `resumeAc()`/`suspendAc()`, som tar imot iPhones nei («Failed to start the audio device») når spilleren kommer tilbake uten å trykke. Neste trykk starter lyden, som før. Feilen havnet i statistikken 133 ganger på 7 dager (38 spillere).
+- studio-kit 1.4.13: `Studio.haptic('light'|'medium'|'heavy'|'success'|'warning'|'error')` (virker fra app 1.0.7), og innsendingsskriptet legger kjøpet i samme innsending som versjonen.
+- `crusher_pay2x` var aldri godkjent hos Apple (READY_TO_SUBMIT). Sendes med 1.0.7.
+- Grønne: err, e2e2, qa_lifecycle, qa_ads, qa_save, menus_back_test, crack_keep_test. Ikke testet på iPhone.
+
 ## 2026-12-20 – `title-sound` flettet og lagt ut (felles chat), uten What's new
 - Flettet `title-sound` inn i `main` og bygget `index.html` på nytt (kit komprimert; grenens index.html var bygget uten).
 - Grønne: menus_back_test, err, e2e2, e2e_tut, qa_input, qa_lifecycle, qa_career_ui, econ6_ui, office_scroll_test, qa_text, qa_ads, qa_save og crack_keep_test.
