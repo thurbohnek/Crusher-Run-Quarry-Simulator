@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-22 – synlige kjøp lagt ut på live (felles chat), uten What's new
+- `e59e2ba` er ute etter Ørjans ja. Grønne på nytt: visible_kit_test, err, e2e2, qa_ads og qa_save.
+
 ## 2026-12-22 – kjøp som ikke syntes, tegnes nå – `e59e2ba` (bare `main`/beta, ikke `live`)
 - På knuseren: skap for frekvensomformeren over motoren, smørepumpe med rør til lageret (`drawPlinthKit`).
 - Foran anlegget i «Show all»: salgskontor, mannskapsbrakke med klokke (tidlig start), hjullaster, bil nummer to, gravemaskin med gripeklo og blokkstein som følger lageret (`drawYardKit`).
