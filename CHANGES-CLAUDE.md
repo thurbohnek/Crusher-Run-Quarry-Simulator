@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-22 – største knuser løste ut for ofte – `2cee77e` (gren `strong-motor`, ikke pushet)
+- Gjenskapt fra video: PE-1500×2000 med sprengningsplanen «Big holes» løste ut 3 ganger på 4 s. Etter: 0 på 90 s (samme frø).
+- Motor: PE-1500×2000 250 → 400 kW, PE-1200×1500 160 → 200 kW (tekstene følger med).
+- Overlastvernet varmes ikke opp mens svinghjulet spinnes opp etter start (`M.runup`). En blokkert aksel og varig overlast løser fortsatt ut.
+- Slitte kilereimer (under 35 %) slurer tidligere, sløve tenner (over 70 % slitt) krever opptil 25 % mer kraft. Reimslitasje fra sluring er høyst 20 prosentpoeng per skift.
+- Varsel om slitte deler (`Career.wornParts`): ved skiftstart, i meldingen når vernet løser ut, i formannens tips og «Workshop (!)» på fanen.
+- Ny test `test/motor_test.js`. 31 tester grønne, også qa_perf, qa_layout og qa_save_ui. Ikke testet på telefon.
+
 ## 2026-12-22 – synlige kjøp lagt ut på live (felles chat), uten What's new
 - `e59e2ba` er ute etter Ørjans ja. Grønne på nytt: visible_kit_test, err, e2e2, qa_ads og qa_save.
 
