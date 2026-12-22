@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-22 – kjøp som ikke syntes, tegnes nå – `e59e2ba` (bare `main`/beta, ikke `live`)
+- På knuseren: skap for frekvensomformeren over motoren, smørepumpe med rør til lageret (`drawPlinthKit`).
+- Foran anlegget i «Show all»: salgskontor, mannskapsbrakke med klokke (tidlig start), hjullaster, bil nummer to, gravemaskin med gripeklo og blokkstein som følger lageret (`drawYardKit`).
+- På pallene i bruddveggen: borerigg (sprengningsplan) og ekstra knuselinjer (`drawBenches`).
+- Alt ligger i de bufrede bildene, ikke i tegningen per bilde. Den ubrukte `drawExcavator` er gjort om til `drawGrapple`.
+- Rettet: «Show all» stoppet zoomen for tidlig på PE-400×600, så anlegget ble kuttet til venstre.
+- Ny test `test/visible_kit_test.js`: hvert kjøp må endre bildet. Hele nettlesersettet, qa_perf, sim_test, grand_test, truck_test og belt_test er grønne. Ikke testet på telefon.
+
 ## 2026-12-22 – steiner bak kjeften – `f6fb2a8`, flettet med `e05a684` (kit 1.4.13)
 - Vekten av en full trakt kunne presse steiner gjennom beskyttelsesplata, og biter kunne havne inne i kjeften. `keepInFront()` i sim.js holder dem foran. Over kanten, og over stumpen av en ødelagt plate, går de fortsatt.
 - Samme simulering før og etter (100 s, PE-400×600): 38 → 1 stein bak kjeften, samme regnetid.
