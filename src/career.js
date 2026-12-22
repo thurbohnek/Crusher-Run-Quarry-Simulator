@@ -84,7 +84,7 @@ const GOALS = [
   // the milestone is the first quarry's grand project: its name and story come from the quarry data (Career.QUARRIES)
   { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With ${(Career.ek(Career.goalSave()) > 1) ? 'a PE-1200×1500 or bigger' : 'the biggest jaw'} and ${fmt.n(Career.grandT(Career.goalSave()))} t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true },
   // the longer economy (econ 6) only: never counted or shown for a company on the old economy (Career.goalsOf)
-  { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 250 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => s.tier >= 4, rep: 5 },
+  { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 400 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => s.tier >= 4, rep: 5 },
   { id: 'armour1', only: (s) => (s.econ || 1) > 1, name: 'Deliver 500 t of armourstone', how: 'Quarry → Sorting grapple. Sort the big blocks out at the face and sell them to the harbour and river works.', check: (s) => (s.stats.armourT || 0) >= 500, rep: 4 },
   { id: 'grand2', only: (s) => !!s.grand2, get name() { const s = Career.goalSave(); return 'Grand Project II' + (s ? ': ' + Career.grandInfo(s).name : ''); }, get how() { const s = Career.goalSave(); return `At ${fmt.n(s && s.grand2 ? s.grand2.target : 2000000)} t delivered in total, the next grand project comes to your quarry: three big lots at a premium.`; }, check: (s) => !!(s.grand2 && s.grand2.done), rep: 8 }
 ];
@@ -697,7 +697,7 @@ const Career = (() => {
     if (!s.greased) { s.bearing = Math.max(0, s.bearing - 0.07); if (day - s.lastGrease > 2) rep.events.push({ good: false, text: 'The bearings were not greased. The temperature is rising and the bearings are wearing.' }); }
     else { s.lastGrease = day; s.bearing = Math.min(1, s.bearing + 0.01); }
     s.greased = false;
-    s.vbelt = Math.max(0, s.vbelt - 0.01 - (D.slipT || 0) * 0.02);
+    s.vbelt = Math.max(0, s.vbelt - 0.01 - Math.min(0.2, (D.slipT || 0) * 0.02));
     // stats
     rep.prevT = s.hist.length ? s.hist[s.hist.length - 1].t : null; rep.newBest = s.stats.days >= 1 && D.tonnes > s.stats.bestDay;
     s.stats.totalT += D.tonnes + linesT + (D.armourT || 0); s.stats.totalKr += income; s.stats.days++; s.stats.bestDay = Math.max(s.stats.bestDay, D.tonnes);
@@ -872,13 +872,24 @@ const Career = (() => {
   function addStock(s, prod, k = 1) { for (const key in prod) s.stock[key] = (s.stock[key] || 0) + prod[key] * k; }
 
   // ---------- the foreman's tip after a shift: the one thing most worth changing ----------
+  // parts so worn that the crusher suffers: told before the shift, when the relay trips and in the report
+  function wornParts(s) {
+    const o = [], pc = (v) => Math.round(v * 100) + ' %', pl = plateLife(s);
+    if (s.vbelt < 0.3) o.push({ id: 'vbelt', text: `The V-belts are worn (${pc(s.vbelt)}). They slip and the jaw loses power.` });
+    if (pl < 0.22) o.push({ id: 'plates', text: `The jaw teeth are blunt (${pc(pl)}). They need more motor power.` });
+    if (s.bearing < 0.3) o.push({ id: 'bearing', text: `The bearings are worn (${pc(s.bearing)}). The jaw loses force.` });
+    return o;
+  }
   function advice(s, rep, D) {
     const run = Math.max(1, D.runT || 0), tips = [];
     if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? 'Steel broke the toggle plate today. Keep a spare in stock; hydraulic overload protection (Equipment) passes tramp steel by itself.' : 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.');
+    const worn = wornParts(s);
+    if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
     if (D.trips >= 2) tips.push(`The overload relay tripped ${D.trips} times. Slow the feeder with − when the ammeter turns red, or open the CSS a little.`);
     if (D.jamT / run > 0.15) tips.push(`Rock was stuck in the feed opening ${Math.round(D.jamT / run * 100)}% of the time. ${s.up.breaker ? 'Use the breaker on the big blocks sooner,' : 'Hit the blocks with the sledge sooner, or buy a breaker,'} and a finer blast plan (Workshop) gives smaller blocks.`);
     if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO on Tip load${s.up.loader < 2 ? ', or a bigger truck (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
     if (plateLife(s) < 0.22) tips.push('The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.');
+    if (worn.length) tips.push(worn[0].text + ' Fix it in the Workshop before the next shift.');
     if (!s.up.autogrease && day0(s) - s.lastGrease > 1) tips.push('The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.');
     const late = s.contracts.find(c => c.due - s.day <= 1 && c.t - c.made > Math.max(20, (s.prodAvg || 0) * 0.8));
     if (late) tips.push(`${late.cust} needs ${n0(late.t - late.made)} t more by day ${late.due}. Set the CSS for ${PRODUCTS[late.key].name} and run a full shift, with overtime if needed.`);
@@ -930,7 +941,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
+    machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,

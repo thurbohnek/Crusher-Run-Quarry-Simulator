@@ -1439,13 +1439,13 @@ const TIERS = [
   { id: 2, name: 'PE-900×1200', gape: 900, feed: 750, css: [100, 200], cap: [144, 304], kw: 132, rpm: 200, stroke: 32, pitch: 110, tooth: 34,
     flyI: 2300, Fmax: 3600e3, plateLife: 80000, plates: 78000, toggle: 26000, price: 920000, weight: 50, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.06, year: 2019,
     note: 'Primary crusher for a proper quarry. 50 tonnes of steel, 132 kW.' },
-  { id: 3, name: 'PE-1200×1500', gape: 1200, feed: 1020, css: [150, 300], cap: [400, 800], kw: 160, rpm: 180, stroke: 38, pitch: 140, tooth: 42,
+  { id: 3, name: 'PE-1200×1500', gape: 1200, feed: 1020, css: [150, 300], cap: [400, 800], kw: 200, rpm: 180, stroke: 38, pitch: 140, tooth: 42,
     flyI: 5200, Fmax: 6400e3, plateLife: 150000, plates: 140000, toggle: 48000, price: 3400000, weight: 100, paint: [[92, 124, 96], [62, 88, 66]], rust: 0.03, year: 2024,
     note: 'Stationary primary plant. Metre-sized blocks, 400–800 t/h.' },
   // only in the longer economy (econ 6): a company on the old economy never sees it
-  { id: 4, name: 'PE-1500×2000', gape: 1500, feed: 1280, css: [180, 330], cap: [700, 1300], kw: 250, rpm: 165, stroke: 42, pitch: 170, tooth: 50,
+  { id: 4, name: 'PE-1500×2000', gape: 1500, feed: 1280, css: [180, 330], cap: [700, 1300], kw: 400, rpm: 165, stroke: 42, pitch: 170, tooth: 50,
     flyI: 11000, Fmax: 10500e3, plateLife: 260000, plates: 230000, toggle: 80000, price: 5600000, weight: 165, paint: [[120, 124, 128], [84, 88, 92]], rust: 0.01, year: 2026, econ: 6, hydroStd: true,
-    note: 'The biggest jaw in the catalogue. 250 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
+    note: 'The biggest jaw in the catalogue. 400 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
 ];
 
 const Machine = (() => {
@@ -1661,8 +1661,12 @@ const Machine = (() => {
     M.w = sim.save.running === false ? 0 : M.w0;
     M.heat = 0; M.amps = 0; M.beltSlip = 0; M.power = 0; M.energyJ = 0;
     M.state = 'run'; M.timer = 0; M.toggleBroken = false; M.relief = 0; M.Sclear = 0;
-    M.block = 0; M.stallT = 0; M.load = 0;
+    M.block = 0; M.stallT = 0; M.load = 0; M.runup = 0;
+    M.grip = lerp(0.7, 1, clamp((sim.save.vbelt ?? 1) / 0.35, 0, 1));   // worn V-belts slip earlier (below 35 %)
+    M.dull = dullness(sim);
   }
+  // blunt teeth take more power: up to 25 % more when the worst tooth is worn through (from 70 % worn)
+  function dullness(sim) { const w = Math.max(0, ...(sim.save.wearM || []), ...(sim.save.wearF || [])); return 1 + 0.25 * clamp((w - 0.7) / 0.3, 0, 1); }
   function motorTorque(M, w) {
     // induction motor: torque ∝ slip up to ~2.6× rated (pull-out), starting torque ~1.8×
     const s = (M.wSync - w) / M.wSync;
@@ -1680,7 +1684,7 @@ const Machine = (() => {
     if (on) {
       Tm = motorTorque(M, M.w);
       // V-belts slip above ~2.2× rated torque
-      const cap = 2.2 * M.T0;
+      const cap = 2.2 * M.T0 * M.grip;
       M.beltSlip = Tm > cap ? clamp((Tm - cap) / M.T0, 0, 1) : 0;
       if (Tm > cap) Tm = cap;
     } else M.beltSlip = 0;
@@ -1692,7 +1696,7 @@ const Machine = (() => {
     const dw = (Tm - Tfric - Tblock) / M.I * dt;
     M.w = Math.max(0, M.w + dw);
     // crushing energy comes out of the flywheel at once
-    if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ / M.I)); M.pendingJ = 0; }
+    if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ * M.dull / M.I)); M.pendingJ = 0; }
     if (!on && M.w < 0.05) M.w = 0;
     M.power = on ? Tm * M.w : 0;
     M.energyJ += M.power * dt;
@@ -1700,7 +1704,9 @@ const Machine = (() => {
     M.amps = on ? (0.3 + 0.7 * Math.abs(Tm) / M.T0) * sim.tier.kw * 1.72 : 0;
     // thermal overload relay (class 10-ish): I²t above rated
     const ir = on ? Math.abs(Tm) / M.T0 : 0;
-    M.heat = Math.max(0, M.heat + (ir * ir - 1.05) * dt / 9);
+    // running the flywheel up after a start is not an overload: the relay does not heat up meanwhile (a big wheel takes ~6 s)
+    if (M.runup > 0) M.runup = on && M.w < 0.95 * M.w0 ? M.runup - dt : 0;
+    const dH = (ir * ir - 1.05) * dt / 9; M.heat = Math.max(0, M.heat + (M.runup > 0 ? Math.min(0, dH) : dH));
     if (on && M.w < 0.25 * M.w0) M.stallT += dt; else M.stallT = Math.max(0, M.stallT - dt);
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.6)) { M.tripWhy = M.heat > 1 ? 'heat' : 'stall'; sim.event('trip'); }
     M.theta += M.w * dt;
@@ -1878,7 +1884,7 @@ const Machine = (() => {
     return { maxM: mxM, maxF: mxF, worst: Math.max(mxM, mxF), avg };
   }
 
-  return { G, TIERS, mmpxOf, gapAtY, build, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
+  return { G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
 })();
 
 /* ---- sim.js ---- */
@@ -2846,7 +2852,7 @@ class Sim {
   start() {
     const M = this.m;
     if (this.liftBusy()) return false;   // a block on its way up or down over the mouth: the jaw stays locked out
-    if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { M.state = 'run'; M.heat = Math.min(M.heat, 0.5); M.stallT = 0; this.emit('start'); return true; }
+    if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { M.state = 'run'; M.heat = Math.min(M.heat, 0.5); M.stallT = 0; M.runup = 1 + 0.75 * M.I * Math.max(0, M.w0 - M.w) / M.T0; this.emit('start'); return true; }
     return false;
   }
   clearChamber() {
@@ -3005,7 +3011,7 @@ class Sim {
     // fines move at 60 Hz
     if (dt > 1 / 90) this.partStep(dt); else if (this.stepN % 2 === 0) this.partStep(dt * 2);
     // keep tooth geometry in step with wear
-    if (this.stepN % 20 === 0) Machine.updateTeeth(this);
+    if (this.stepN % 20 === 0) { Machine.updateTeeth(this); M.dull = Machine.dullness(this); }
     // loader
     this.updateLoader(dt);
     const D = this.D;
@@ -3272,7 +3278,7 @@ const GOALS = [
   // the milestone is the first quarry's grand project: its name and story come from the quarry data (Career.QUARRIES)
   { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With ${(Career.ek(Career.goalSave()) > 1) ? 'a PE-1200×1500 or bigger' : 'the biggest jaw'} and ${fmt.n(Career.grandT(Career.goalSave()))} t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true },
   // the longer economy (econ 6) only: never counted or shown for a company on the old economy (Career.goalsOf)
-  { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 250 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => s.tier >= 4, rep: 5 },
+  { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 400 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => s.tier >= 4, rep: 5 },
   { id: 'armour1', only: (s) => (s.econ || 1) > 1, name: 'Deliver 500 t of armourstone', how: 'Quarry → Sorting grapple. Sort the big blocks out at the face and sell them to the harbour and river works.', check: (s) => (s.stats.armourT || 0) >= 500, rep: 4 },
   { id: 'grand2', only: (s) => !!s.grand2, get name() { const s = Career.goalSave(); return 'Grand Project II' + (s ? ': ' + Career.grandInfo(s).name : ''); }, get how() { const s = Career.goalSave(); return `At ${fmt.n(s && s.grand2 ? s.grand2.target : 2000000)} t delivered in total, the next grand project comes to your quarry: three big lots at a premium.`; }, check: (s) => !!(s.grand2 && s.grand2.done), rep: 8 }
 ];
@@ -3885,7 +3891,7 @@ const Career = (() => {
     if (!s.greased) { s.bearing = Math.max(0, s.bearing - 0.07); if (day - s.lastGrease > 2) rep.events.push({ good: false, text: 'The bearings were not greased. The temperature is rising and the bearings are wearing.' }); }
     else { s.lastGrease = day; s.bearing = Math.min(1, s.bearing + 0.01); }
     s.greased = false;
-    s.vbelt = Math.max(0, s.vbelt - 0.01 - (D.slipT || 0) * 0.02);
+    s.vbelt = Math.max(0, s.vbelt - 0.01 - Math.min(0.2, (D.slipT || 0) * 0.02));
     // stats
     rep.prevT = s.hist.length ? s.hist[s.hist.length - 1].t : null; rep.newBest = s.stats.days >= 1 && D.tonnes > s.stats.bestDay;
     s.stats.totalT += D.tonnes + linesT + (D.armourT || 0); s.stats.totalKr += income; s.stats.days++; s.stats.bestDay = Math.max(s.stats.bestDay, D.tonnes);
@@ -4060,13 +4066,24 @@ const Career = (() => {
   function addStock(s, prod, k = 1) { for (const key in prod) s.stock[key] = (s.stock[key] || 0) + prod[key] * k; }
 
   // ---------- the foreman's tip after a shift: the one thing most worth changing ----------
+  // parts so worn that the crusher suffers: told before the shift, when the relay trips and in the report
+  function wornParts(s) {
+    const o = [], pc = (v) => Math.round(v * 100) + ' %', pl = plateLife(s);
+    if (s.vbelt < 0.3) o.push({ id: 'vbelt', text: `The V-belts are worn (${pc(s.vbelt)}). They slip and the jaw loses power.` });
+    if (pl < 0.22) o.push({ id: 'plates', text: `The jaw teeth are blunt (${pc(pl)}). They need more motor power.` });
+    if (s.bearing < 0.3) o.push({ id: 'bearing', text: `The bearings are worn (${pc(s.bearing)}). The jaw loses force.` });
+    return o;
+  }
   function advice(s, rep, D) {
     const run = Math.max(1, D.runT || 0), tips = [];
     if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? 'Steel broke the toggle plate today. Keep a spare in stock; hydraulic overload protection (Equipment) passes tramp steel by itself.' : 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.');
+    const worn = wornParts(s);
+    if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
     if (D.trips >= 2) tips.push(`The overload relay tripped ${D.trips} times. Slow the feeder with − when the ammeter turns red, or open the CSS a little.`);
     if (D.jamT / run > 0.15) tips.push(`Rock was stuck in the feed opening ${Math.round(D.jamT / run * 100)}% of the time. ${s.up.breaker ? 'Use the breaker on the big blocks sooner,' : 'Hit the blocks with the sledge sooner, or buy a breaker,'} and a finer blast plan (Workshop) gives smaller blocks.`);
     if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO on Tip load${s.up.loader < 2 ? ', or a bigger truck (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
     if (plateLife(s) < 0.22) tips.push('The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.');
+    if (worn.length) tips.push(worn[0].text + ' Fix it in the Workshop before the next shift.');
     if (!s.up.autogrease && day0(s) - s.lastGrease > 1) tips.push('The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.');
     const late = s.contracts.find(c => c.due - s.day <= 1 && c.t - c.made > Math.max(20, (s.prodAvg || 0) * 0.8));
     if (late) tips.push(`${late.cust} needs ${n0(late.t - late.made)} t more by day ${late.due}. Set the CSS for ${PRODUCTS[late.key].name} and run a full shift, with overtime if needed.`);
@@ -4118,7 +4135,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor,
+    machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
@@ -7214,7 +7231,10 @@ const Render = (() => {
   }
   function onEvent(type, o) {
     if (!sim || sim.demo) return;
-    if (type === 'trip') { buzz(160); toast('The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
+    if (type === 'trip') { buzz(160); const worn = Career.wornParts(save)[0], heat = sim.m.tripWhy === 'heat';
+      toast(heat && worn ? `The motor overload relay tripped. ${worn.text} Fix it in the Workshop after the shift, and feed slower until then.`
+        : heat ? 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.'
+          : 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
     else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); shake = 14; }
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
@@ -7392,7 +7412,7 @@ const Render = (() => {
     ov.className = 'ov'; ov.classList.remove('hidden');
     const w = Career.weather(save, save.day);
     const wIcon = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[w.kind];
-    const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop'], ['equipment', 'Equipment'], ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
+    const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop' + (Career.wornParts(save).length ? ' (!)' : '')], ['equipment', 'Equipment'], ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
     ov.innerHTML = `
       <div class="ofhead">
         <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
@@ -7870,6 +7890,7 @@ const Render = (() => {
     $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
     setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
     { const m = Career.month(save.day), dk = Render.darkness(7, m); if (dk > 0.3 && !save.up.lights) setTimeout(() => hint('dark', 'Dark mornings this time of year. The crusher\'s own work light is weak: floodlight masts (Equipment) light up the hopper and the belt.', 6000), 3000); }
+    { const worn = Career.wornParts(save); if (worn.length) setTimeout(() => toast(worn.map(w => w.text).slice(0, 2).join(' ') + ' See the Workshop.', 6000, 'bad'), 1800); }
     if (weather.kind === 'rain') setTimeout(() => toast('Rain today: wet rock slides more easily, and the fines clump.', 3600), 2600);
   }
   // 15:00 — the shift is over, but you may stay on overtime (e.g. to get a stuck block out)
@@ -8057,7 +8078,7 @@ const Render = (() => {
       <span class="lab" style="color:var(--amber)">What's new</span><h2>The big league</h2>
       <p class="lead">New machines and a longer game, for ${esc(save.company)} too. You choose: upgrade, or keep the company as it is.</p>
       <ul class="wn">
-        <li><b>PE-1500×2000.</b> The biggest jaw yet: 250 kW, blocks up to 1.3 m, hydraulic setting as standard.</li>
+        <li><b>PE-1500×2000.</b> The biggest jaw yet: 400 kW, blocks up to 1.3 m, hydraulic setting as standard.</li>
         <li><b>Rigid hauler 60 t.</b> Loaded by a big face shovel: bigger loads and bigger blocks.</li>
         <li><b>Sorting grapple and armourstone.</b> Sort the biggest blocks out at the face and sell them as armourstone 1–6 t. New orders from harbours and river works.</li>
         <li><b>${done ? 'Grand Project II.' : 'A longer road to the grand project.'}</b> ${done ? `You keep the grand project you delivered and its stars. At 2,000,000 t in total the client comes back for phase II. You have ${tt(save.stats.totalT)} t.` : `It needs 2,000,000 t instead of 200,000, and everything you have delivered counts: you have ${tt(save.stats.totalT)} t.`}</li>

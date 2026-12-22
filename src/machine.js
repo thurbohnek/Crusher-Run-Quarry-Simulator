@@ -22,13 +22,13 @@ const TIERS = [
   { id: 2, name: 'PE-900×1200', gape: 900, feed: 750, css: [100, 200], cap: [144, 304], kw: 132, rpm: 200, stroke: 32, pitch: 110, tooth: 34,
     flyI: 2300, Fmax: 3600e3, plateLife: 80000, plates: 78000, toggle: 26000, price: 920000, weight: 50, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.06, year: 2019,
     note: 'Primary crusher for a proper quarry. 50 tonnes of steel, 132 kW.' },
-  { id: 3, name: 'PE-1200×1500', gape: 1200, feed: 1020, css: [150, 300], cap: [400, 800], kw: 160, rpm: 180, stroke: 38, pitch: 140, tooth: 42,
+  { id: 3, name: 'PE-1200×1500', gape: 1200, feed: 1020, css: [150, 300], cap: [400, 800], kw: 200, rpm: 180, stroke: 38, pitch: 140, tooth: 42,
     flyI: 5200, Fmax: 6400e3, plateLife: 150000, plates: 140000, toggle: 48000, price: 3400000, weight: 100, paint: [[92, 124, 96], [62, 88, 66]], rust: 0.03, year: 2024,
     note: 'Stationary primary plant. Metre-sized blocks, 400–800 t/h.' },
   // only in the longer economy (econ 6): a company on the old economy never sees it
-  { id: 4, name: 'PE-1500×2000', gape: 1500, feed: 1280, css: [180, 330], cap: [700, 1300], kw: 250, rpm: 165, stroke: 42, pitch: 170, tooth: 50,
+  { id: 4, name: 'PE-1500×2000', gape: 1500, feed: 1280, css: [180, 330], cap: [700, 1300], kw: 400, rpm: 165, stroke: 42, pitch: 170, tooth: 50,
     flyI: 11000, Fmax: 10500e3, plateLife: 260000, plates: 230000, toggle: 80000, price: 5600000, weight: 165, paint: [[120, 124, 128], [84, 88, 92]], rust: 0.01, year: 2026, econ: 6, hydroStd: true,
-    note: 'The biggest jaw in the catalogue. 250 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
+    note: 'The biggest jaw in the catalogue. 400 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
 ];
 
 const Machine = (() => {
@@ -244,8 +244,12 @@ const Machine = (() => {
     M.w = sim.save.running === false ? 0 : M.w0;
     M.heat = 0; M.amps = 0; M.beltSlip = 0; M.power = 0; M.energyJ = 0;
     M.state = 'run'; M.timer = 0; M.toggleBroken = false; M.relief = 0; M.Sclear = 0;
-    M.block = 0; M.stallT = 0; M.load = 0;
+    M.block = 0; M.stallT = 0; M.load = 0; M.runup = 0;
+    M.grip = lerp(0.7, 1, clamp((sim.save.vbelt ?? 1) / 0.35, 0, 1));   // worn V-belts slip earlier (below 35 %)
+    M.dull = dullness(sim);
   }
+  // blunt teeth take more power: up to 25 % more when the worst tooth is worn through (from 70 % worn)
+  function dullness(sim) { const w = Math.max(0, ...(sim.save.wearM || []), ...(sim.save.wearF || [])); return 1 + 0.25 * clamp((w - 0.7) / 0.3, 0, 1); }
   function motorTorque(M, w) {
     // induction motor: torque ∝ slip up to ~2.6× rated (pull-out), starting torque ~1.8×
     const s = (M.wSync - w) / M.wSync;
@@ -263,7 +267,7 @@ const Machine = (() => {
     if (on) {
       Tm = motorTorque(M, M.w);
       // V-belts slip above ~2.2× rated torque
-      const cap = 2.2 * M.T0;
+      const cap = 2.2 * M.T0 * M.grip;
       M.beltSlip = Tm > cap ? clamp((Tm - cap) / M.T0, 0, 1) : 0;
       if (Tm > cap) Tm = cap;
     } else M.beltSlip = 0;
@@ -275,7 +279,7 @@ const Machine = (() => {
     const dw = (Tm - Tfric - Tblock) / M.I * dt;
     M.w = Math.max(0, M.w + dw);
     // crushing energy comes out of the flywheel at once
-    if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ / M.I)); M.pendingJ = 0; }
+    if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ * M.dull / M.I)); M.pendingJ = 0; }
     if (!on && M.w < 0.05) M.w = 0;
     M.power = on ? Tm * M.w : 0;
     M.energyJ += M.power * dt;
@@ -283,7 +287,9 @@ const Machine = (() => {
     M.amps = on ? (0.3 + 0.7 * Math.abs(Tm) / M.T0) * sim.tier.kw * 1.72 : 0;
     // thermal overload relay (class 10-ish): I²t above rated
     const ir = on ? Math.abs(Tm) / M.T0 : 0;
-    M.heat = Math.max(0, M.heat + (ir * ir - 1.05) * dt / 9);
+    // running the flywheel up after a start is not an overload: the relay does not heat up meanwhile (a big wheel takes ~6 s)
+    if (M.runup > 0) M.runup = on && M.w < 0.95 * M.w0 ? M.runup - dt : 0;
+    const dH = (ir * ir - 1.05) * dt / 9; M.heat = Math.max(0, M.heat + (M.runup > 0 ? Math.min(0, dH) : dH));
     if (on && M.w < 0.25 * M.w0) M.stallT += dt; else M.stallT = Math.max(0, M.stallT - dt);
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.6)) { M.tripWhy = M.heat > 1 ? 'heat' : 'stall'; sim.event('trip'); }
     M.theta += M.w * dt;
@@ -461,5 +467,5 @@ const Machine = (() => {
     return { maxM: mxM, maxF: mxF, worst: Math.max(mxM, mxF), avg };
   }
 
-  return { G, TIERS, mmpxOf, gapAtY, build, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
+  return { G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
 })();

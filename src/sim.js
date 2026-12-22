@@ -963,7 +963,7 @@ class Sim {
   start() {
     const M = this.m;
     if (this.liftBusy()) return false;   // a block on its way up or down over the mouth: the jaw stays locked out
-    if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { M.state = 'run'; M.heat = Math.min(M.heat, 0.5); M.stallT = 0; this.emit('start'); return true; }
+    if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { M.state = 'run'; M.heat = Math.min(M.heat, 0.5); M.stallT = 0; M.runup = 1 + 0.75 * M.I * Math.max(0, M.w0 - M.w) / M.T0; this.emit('start'); return true; }
     return false;
   }
   clearChamber() {
@@ -1122,7 +1122,7 @@ class Sim {
     // fines move at 60 Hz
     if (dt > 1 / 90) this.partStep(dt); else if (this.stepN % 2 === 0) this.partStep(dt * 2);
     // keep tooth geometry in step with wear
-    if (this.stepN % 20 === 0) Machine.updateTeeth(this);
+    if (this.stepN % 20 === 0) { Machine.updateTeeth(this); M.dull = Machine.dullness(this); }
     // loader
     this.updateLoader(dt);
     const D = this.D;
