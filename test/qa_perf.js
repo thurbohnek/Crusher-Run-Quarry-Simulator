@@ -146,7 +146,7 @@ function baseSave() {
     const w0 = await p.evaluate(() => document.querySelector('canvas').width);
     ok(w0 === 720, `a phone (360 CSS px, DPR 2) starts at full resolution (${w0} px wide)`);
     await p.evaluate(() => { const f = Render.frame; Render.frame = function (...a) { const t = performance.now(); while (performance.now() - t < 130); return f.apply(this, a); }; });
-    await p.waitForTimeout(19000);
+    await p.waitForTimeout(24000);
     const r = await p.evaluate(() => { const c = document.querySelector('canvas'); return { w: c.width, cw: c.clientWidth }; });
     ok(r.w < r.cw && r.w >= r.cw * 0.74, `a very slow phone goes below one canvas pixel per CSS pixel, to 0.75 at the least (${r.w} px for ${r.cw} CSS px)`);
     ok(!p.errs.length, 'no page errors (very slow phone) ' + p.errs.join(' | '));

@@ -26,6 +26,7 @@
   Render.init(cv);
   // The keyboard for a name field makes the web view shorter; the board must not shrink and jump under the finger
   // while you type (Ørjan 20.12.2026). It keeps its size until the field is left.
+  let stillT = 0, stillK = '';   // the paused picture: when it was first drawn, and of what view
   let lastVW = 0, lastVH = 0;
   const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
   function resize() {
@@ -47,8 +48,8 @@
     wrap.classList.toggle('narrow', w < 600);   // phone-sized board: tool sub-labels in small letters, may wrap
     // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
     if (!qInit && w > 0) { qInit = true; qRatio = clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2); }
-    Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
-    insets();
+    Render.resize(w, h, Math.min(qRatio, qMax(), window.devicePixelRatio || 1));
+    insets(); stillT = 0;
   }
   // the safe area as it reaches into the board (--sat/--sab, measured on a hidden box): the picture and the gauges move with it
   function insets() {
@@ -58,6 +59,9 @@
   }
   if (window.ResizeObserver) new ResizeObserver(insets).observe($('safeP'));   // some phones report it a moment after the start
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
+  // Battery saver (Settings, kept on this device): 30 pictures a second and fewer pixels
+  let saver = false; try { saver = localStorage.getItem('rc_saver') === '1'; } catch (e) {}
+  const qMax = () => saver ? 1.25 : 2;
   let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0;
   function qualityTick(ms) {
     // a pause (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the
@@ -71,7 +75,7 @@
     if (avg > 21 && cur > 1) { qRatio = Math.max(1, cur - 0.25); qFast = 0; resize(); }
     // a very slow phone (under ~30 fps at one canvas pixel per CSS pixel) goes on down to 0.75
     else if (avg > 30 && cur > 0.75) { qRatio = Math.max(0.75, cur - 0.25); qFast = 0; resize(); }
-    else if (avg < 12.5 && qRatio < Math.min(2, dpr)) { if (++qFast >= 4) { qRatio = Math.min(2, qRatio + 0.25); qFast = 0; resize(); } }
+    else if (avg < 12.5 && qRatio < Math.min(qMax(), dpr)) { if (++qFast >= 4) { qRatio = Math.min(qMax(), qRatio + 0.25); qFast = 0; resize(); } }
     else qFast = 0;
   }
   addEventListener('resize', resize); resize();
@@ -706,7 +710,7 @@
       <p class="muted" id="sndSt2"></p>
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
       <h3>Phone</h3>
-      <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button></div>
+      <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button><button class="btn sm ${saver ? 'pri' : ''}" id="sSave">${saver ? 'Battery saver on' : 'Battery saver off'}</button></div><p class="muted">Battery saver draws 30 pictures a second and a slightly softer picture. The phone stays cooler and the battery lasts longer.</p>
       ${save ? econSettingsHTML() : ''}
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
@@ -728,6 +732,7 @@
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
+    $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qRatio = Math.max(qRatio, 1.5); resize(); redraw(); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
@@ -1514,15 +1519,30 @@
   }
   // the next frame is asked for first, so one error cannot freeze the game for good
   let frameErr = 0;
+  let lastRaf = 0;
+  // the picture stands still while the shift is paused: it is drawn for half a second, then only when the view changes
+  function still() {
+    if (mode !== 'shift' || !paused || !sim) { stillK = ''; return false; }
+    const c = Render.camFor(sim), k = [c.Z, c.ox, c.oy, H].join(), t = performance.now();
+    if (k !== stillK) { stillK = k; stillT = 0; }
+    if (!stillT) stillT = t;
+    return t - stillT > 500;
+  }
+  document.addEventListener('visibilitychange', () => { stillT = 0; });   // the phone may have thrown the picture away meanwhile
   function frame(now) {
     requestAnimationFrame(frame);
     // behind an opaque office or report the scene cannot be seen: no physics, no drawing (battery)
     const ov = $('ovMain');
     if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { last = now; return; }
+    // battery: at most 60 pictures a second in a shift (a 120 Hz screen would double the work), 30 behind the title and
+    // with Battery saver on. The physics keeps its own fixed step either way.
+    const raf = now - lastRaf; lastRaf = now;
+    if (!(mode === 'shift' && paused)) qualityTick(raf);
+    const gap = saver || (mode !== 'shift' && mode !== 'finale') ? 30 : 10;
+    if (now - last < gap && now >= last) return;
     try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'frame' }); } }
   }
   function frameBody(now) {
-    qualityTick(now - last);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (sim && !(mode === 'shift' && paused)) {
       // real time (1×) or 2×; while the plant stands waiting for a repair, time is spooled forward
@@ -1569,7 +1589,7 @@
     if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
-      Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
+      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
       Sound.update(sim, { hour, beltLoad, active: (mode === 'shift' && !paused) || mode === 'finale' }, dt);
       sim.fx.length = 0;

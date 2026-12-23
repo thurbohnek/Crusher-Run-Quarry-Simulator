@@ -1119,7 +1119,7 @@ const Render = (() => {
   const pileSpr = {}, PILE_PX = 3e6; let frameNo = 0;
   function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { drop(pileSpr[id].c); delete pileSpr[id]; } }
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
-    if (R < 2 || Hh < 1) return;
+    if (R < 2 || Hh < 1 || cx + R * 1.4 < seen.x0 || cx - R * 1.4 > seen.x1) return;
     const mm = sim.mmpx, Z = view.camZ || 0.3, ground = 1130;
     let col = colIn || pileColor(sim); if (wet) col = mixc(col, [38, 36, 34], 0.3);
     col = col.map(v => Math.round(v / 4) * 4);
@@ -1758,6 +1758,9 @@ const Render = (() => {
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
   }
 
+  // what the camera sees, in world units: stones and piles outside it are not drawn (the truck is: its load gets its sprites on the way in) (battery)
+  const seen = { x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9 };
+  const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   function frame(sim, save, weather, opt) {
     const dt = opt.dt || 0.016;
     view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
@@ -1773,6 +1776,7 @@ const Render = (() => {
     // (sky, quarry and yard are one cached image, refreshed as the light changes and the camera moves)
     const sx = (Math.random() - .5) * shake * RS, sy = (Math.random() - .5) * shake * RS;
     const cam = camFor(sim); view.camZ = cam.Z;
+    { const m = 24 / cam.Z; seen.x0 = -cam.ox / cam.Z - m; seen.x1 = (W - cam.ox) / cam.Z + m; seen.y0 = -cam.oy / cam.Z - m; seen.y1 = (H - cam.oy) / cam.Z + m; }
     const WT = () => ctx.setTransform(RS * cam.Z, 0, 0, RS * cam.Z, cam.ox * RS + sx, cam.oy * RS + sy);   // world units
     const lk = RS * cam.Z / layers.k;
     const LT = () => ctx.setTransform(lk, 0, 0, lk, cam.ox * RS + sx, cam.oy * RS + sy);             // cached world layers
@@ -2083,6 +2087,7 @@ const Render = (() => {
   function drawRockShadows(sim, L) {
     ctx.fillStyle = `rgba(10,8,6,${L.shadow})`;
     for (const b of sim.rocks) {
+      if (hid(b.x, b.y, b.rock.rad + 30)) continue;
       const r = b.rock, p = r.poly, c = Math.cos(b.a), s = Math.sin(b.a), ox = L.sx * 0.6 + 3, oy = 5;
       ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + ox + p[i].x * c - p[i].y * s, y = b.y + oy + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill();
     }
@@ -2093,6 +2098,7 @@ const Render = (() => {
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
     if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
     else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
+    if (hid(b.x, b.y, r.rad * 1.2)) return;
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -2109,7 +2115,7 @@ const Render = (() => {
     // a phone that has had to lower the resolution draws a pebble under ~3 px across with its sprite alone, and
     // leaves out bevels under ~half a pixel wide (they cannot be seen; they are up to a dozen paths a stone)
     const spx = view.camZ * RS;
-    if (lowQ && r.rad * spx < 1.5) { ctx.restore(); return; }
+    if (r.rad * spx < (lowQ ? 1.5 : 1)) { ctx.restore(); return; }
     // facet lighting in world space (rotates correctly with the stone)
     const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
     const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
@@ -2147,8 +2153,8 @@ const Render = (() => {
   }
   function drawParts(sim, L) {
     for (const p of sim.parts) {
+      const r = p.r; if (hid(p.x, p.y, r * 2)) continue;
       ctx.fillStyle = p.c;
-      const r = p.r;
       if (p.chunk && p.poly) {   // a whole stone riding the stacker
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();

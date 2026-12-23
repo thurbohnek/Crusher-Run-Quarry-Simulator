@@ -5854,7 +5854,7 @@ const Render = (() => {
   const pileSpr = {}, PILE_PX = 3e6; let frameNo = 0;
   function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { drop(pileSpr[id].c); delete pileSpr[id]; } }
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
-    if (R < 2 || Hh < 1) return;
+    if (R < 2 || Hh < 1 || cx + R * 1.4 < seen.x0 || cx - R * 1.4 > seen.x1) return;
     const mm = sim.mmpx, Z = view.camZ || 0.3, ground = 1130;
     let col = colIn || pileColor(sim); if (wet) col = mixc(col, [38, 36, 34], 0.3);
     col = col.map(v => Math.round(v / 4) * 4);
@@ -6493,6 +6493,9 @@ const Render = (() => {
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
   }
 
+  // what the camera sees, in world units: stones and piles outside it are not drawn (the truck is: its load gets its sprites on the way in) (battery)
+  const seen = { x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9 };
+  const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   function frame(sim, save, weather, opt) {
     const dt = opt.dt || 0.016;
     view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
@@ -6508,6 +6511,7 @@ const Render = (() => {
     // (sky, quarry and yard are one cached image, refreshed as the light changes and the camera moves)
     const sx = (Math.random() - .5) * shake * RS, sy = (Math.random() - .5) * shake * RS;
     const cam = camFor(sim); view.camZ = cam.Z;
+    { const m = 24 / cam.Z; seen.x0 = -cam.ox / cam.Z - m; seen.x1 = (W - cam.ox) / cam.Z + m; seen.y0 = -cam.oy / cam.Z - m; seen.y1 = (H - cam.oy) / cam.Z + m; }
     const WT = () => ctx.setTransform(RS * cam.Z, 0, 0, RS * cam.Z, cam.ox * RS + sx, cam.oy * RS + sy);   // world units
     const lk = RS * cam.Z / layers.k;
     const LT = () => ctx.setTransform(lk, 0, 0, lk, cam.ox * RS + sx, cam.oy * RS + sy);             // cached world layers
@@ -6818,6 +6822,7 @@ const Render = (() => {
   function drawRockShadows(sim, L) {
     ctx.fillStyle = `rgba(10,8,6,${L.shadow})`;
     for (const b of sim.rocks) {
+      if (hid(b.x, b.y, b.rock.rad + 30)) continue;
       const r = b.rock, p = r.poly, c = Math.cos(b.a), s = Math.sin(b.a), ox = L.sx * 0.6 + 3, oy = 5;
       ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + ox + p[i].x * c - p[i].y * s, y = b.y + oy + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill();
     }
@@ -6828,6 +6833,7 @@ const Render = (() => {
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
     if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
     else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
+    if (hid(b.x, b.y, r.rad * 1.2)) return;
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -6844,7 +6850,7 @@ const Render = (() => {
     // a phone that has had to lower the resolution draws a pebble under ~3 px across with its sprite alone, and
     // leaves out bevels under ~half a pixel wide (they cannot be seen; they are up to a dozen paths a stone)
     const spx = view.camZ * RS;
-    if (lowQ && r.rad * spx < 1.5) { ctx.restore(); return; }
+    if (r.rad * spx < (lowQ ? 1.5 : 1)) { ctx.restore(); return; }
     // facet lighting in world space (rotates correctly with the stone)
     const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
     const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
@@ -6882,8 +6888,8 @@ const Render = (() => {
   }
   function drawParts(sim, L) {
     for (const p of sim.parts) {
+      const r = p.r; if (hid(p.x, p.y, r * 2)) continue;
       ctx.fillStyle = p.c;
-      const r = p.r;
       if (p.chunk && p.poly) {   // a whole stone riding the stacker
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
@@ -7122,6 +7128,7 @@ const Render = (() => {
   Render.init(cv);
   // The keyboard for a name field makes the web view shorter; the board must not shrink and jump under the finger
   // while you type (Ørjan 20.12.2026). It keeps its size until the field is left.
+  let stillT = 0, stillK = '';   // the paused picture: when it was first drawn, and of what view
   let lastVW = 0, lastVH = 0;
   const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
   function resize() {
@@ -7143,8 +7150,8 @@ const Render = (() => {
     wrap.classList.toggle('narrow', w < 600);   // phone-sized board: tool sub-labels in small letters, may wrap
     // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
     if (!qInit && w > 0) { qInit = true; qRatio = clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2); }
-    Render.resize(w, h, Math.min(qRatio, window.devicePixelRatio || 1));
-    insets();
+    Render.resize(w, h, Math.min(qRatio, qMax(), window.devicePixelRatio || 1));
+    insets(); stillT = 0;
   }
   // the safe area as it reaches into the board (--sat/--sab, measured on a hidden box): the picture and the gauges move with it
   function insets() {
@@ -7154,6 +7161,9 @@ const Render = (() => {
   }
   if (window.ResizeObserver) new ResizeObserver(insets).observe($('safeP'));   // some phones report it a moment after the start
   // adaptive resolution: if the phone cannot keep up, draw fewer pixels (the canvas is scaled up)
+  // Battery saver (Settings, kept on this device): 30 pictures a second and fewer pixels
+  let saver = false; try { saver = localStorage.getItem('rc_saver') === '1'; } catch (e) {}
+  const qMax = () => saver ? 1.25 : 2;
   let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0;
   function qualityTick(ms) {
     // a pause (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the
@@ -7167,7 +7177,7 @@ const Render = (() => {
     if (avg > 21 && cur > 1) { qRatio = Math.max(1, cur - 0.25); qFast = 0; resize(); }
     // a very slow phone (under ~30 fps at one canvas pixel per CSS pixel) goes on down to 0.75
     else if (avg > 30 && cur > 0.75) { qRatio = Math.max(0.75, cur - 0.25); qFast = 0; resize(); }
-    else if (avg < 12.5 && qRatio < Math.min(2, dpr)) { if (++qFast >= 4) { qRatio = Math.min(2, qRatio + 0.25); qFast = 0; resize(); } }
+    else if (avg < 12.5 && qRatio < Math.min(qMax(), dpr)) { if (++qFast >= 4) { qRatio = Math.min(qMax(), qRatio + 0.25); qFast = 0; resize(); } }
     else qFast = 0;
   }
   addEventListener('resize', resize); resize();
@@ -7802,7 +7812,7 @@ const Render = (() => {
       <p class="muted" id="sndSt2"></p>
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
       <h3>Phone</h3>
-      <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button></div>
+      <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button><button class="btn sm ${saver ? 'pri' : ''}" id="sSave">${saver ? 'Battery saver on' : 'Battery saver off'}</button></div><p class="muted">Battery saver draws 30 pictures a second and a slightly softer picture. The phone stays cooler and the battery lasts longer.</p>
       ${save ? econSettingsHTML() : ''}
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
@@ -7824,6 +7834,7 @@ const Render = (() => {
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
+    $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qRatio = Math.max(qRatio, 1.5); resize(); redraw(); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
@@ -8610,15 +8621,30 @@ const Render = (() => {
   }
   // the next frame is asked for first, so one error cannot freeze the game for good
   let frameErr = 0;
+  let lastRaf = 0;
+  // the picture stands still while the shift is paused: it is drawn for half a second, then only when the view changes
+  function still() {
+    if (mode !== 'shift' || !paused || !sim) { stillK = ''; return false; }
+    const c = Render.camFor(sim), k = [c.Z, c.ox, c.oy, H].join(), t = performance.now();
+    if (k !== stillK) { stillK = k; stillT = 0; }
+    if (!stillT) stillT = t;
+    return t - stillT > 500;
+  }
+  document.addEventListener('visibilitychange', () => { stillT = 0; });   // the phone may have thrown the picture away meanwhile
   function frame(now) {
     requestAnimationFrame(frame);
     // behind an opaque office or report the scene cannot be seen: no physics, no drawing (battery)
     const ov = $('ovMain');
     if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { last = now; return; }
+    // battery: at most 60 pictures a second in a shift (a 120 Hz screen would double the work), 30 behind the title and
+    // with Battery saver on. The physics keeps its own fixed step either way.
+    const raf = now - lastRaf; lastRaf = now;
+    if (!(mode === 'shift' && paused)) qualityTick(raf);
+    const gap = saver || (mode !== 'shift' && mode !== 'finale') ? 30 : 10;
+    if (now - last < gap && now >= last) return;
     try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'frame' }); } }
   }
   function frameBody(now) {
-    qualityTick(now - last);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (sim && !(mode === 'shift' && paused)) {
       // real time (1×) or 2×; while the plant stands waiting for a repair, time is spooled forward
@@ -8665,7 +8691,7 @@ const Render = (() => {
     if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
-      Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
+      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
       Sound.update(sim, { hour, beltLoad, active: (mode === 'shift' && !paused) || mode === 'finale' }, dt);
       sim.fx.length = 0;
