@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
+- Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
+- Tittelskjermen: 30 bilder i sekundet (ca. 95 % → 50 %). Skift: høyst ca. 60 på 120 Hz-skjermer.
+- Steiner, korn og hauger utenfor bildet tegnes ikke. PE-900: ca. 13 → 6 ms per bilde. Bildet er sammenlignet med og uten: likt i nærbildet.
+- Ny «Battery saver» i Settings (lagres på enheten, `rc_saver`, av som standard): 30 bilder i sekundet og litt lavere oppløsning.
+- Ny test `test/battery_test.js`. 19 tester grønne på denne versjonen. Strømforbruk på ekte iPhone er ikke målt.
+
 ## 2026-12-22 – største knuser løste ut for ofte – `2cee77e` (gren `strong-motor`, ikke pushet)
 - Gjenskapt fra video: PE-1500×2000 med sprengningsplanen «Big holes» løste ut 3 ganger på 4 s. Etter: 0 på 90 s (samme frø).
 - Motor: PE-1500×2000 250 → 400 kW, PE-1200×1500 160 → 200 kW (tekstene følger med).
