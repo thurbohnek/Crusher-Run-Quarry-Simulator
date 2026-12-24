@@ -25,10 +25,10 @@ const I18N = (() => {
   const KEY = 'rc_lang', dicts = {}, had = new WeakMap(), hadAttr = new WeakMap(), cache = new Map(), miss = new Map();
   const INLINE = { B: 1, I: 1, EM: 1, STRONG: 1, SMALL: 1, SPAN: 1, A: 1, U: 1 }, SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CANVAS: 1, NOSCRIPT: 1 };
   const ATTRS = ['aria-label', 'placeholder', 'title'];
-  const NUM = '[-−+~≈×]?\\$?\\d[\\d,.:]*(?: ?%)?(?:/t)?';
+  const NUM = '[-−+~≈×]?\\$?\\d(?:[\\d,.:]*\\d)?(?: ?%)?(?:/t)?';
   // what is the same in every language: numbers, units, type names, symbols
   const UNITS = /(?:PE-?|\b(?:HMB|EN|CSS|OSS|FI|D95|VSI|HSI|GPS|Hz|LED|OK|kWh|kWh\/t|kW|MPa|mm\/s|mm|cm|km|kg|t\/h|t|m|h|min|s|A|J|II?)\b|°C)/g;
-  const letters = (s) => /[A-Za-zÀ-ɏ]/.test(s);
+  const letters = (s) => /[A-Za-zÀ-ÖØ-öø-ɏ]/.test(s);
   const neutral = (s) => !letters(s) || !letters(s.replace(UNITS, ''));
   let lang = 'en', D = null, ob = null, track = false;
 
@@ -185,7 +185,7 @@ const I18N = (() => {
     use(pick());
     try { if (window.Studio && Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('lang'); } catch (e) { /* ignore */ }   // the language stays on this device, out of the backup
   }
-  return { add, start, set, t, tr, flush, srcOf: (el) => el.firstChild && el.firstChild.nodeType === 3 ? srcOf(el.firstChild) : el.textContent,
+  return { add, start, set, t, tr, flush, walk, srcOf: (el) => el.firstChild && el.firstChild.nodeType === 3 ? srcOf(el.firstChild) : el.textContent,
     get lang() { return lang; }, get list() { return [['en', 'English']].concat(Object.keys(dicts).map(k => [k, dicts[k].name])); },
     miss, set track(v) { track = v; }, dicts, neutral };
 })();
