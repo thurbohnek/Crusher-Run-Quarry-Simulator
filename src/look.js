@@ -14,7 +14,13 @@
    ============================================================ */
 const Look = (() => {
   let on = false, E = null;                                       // E: what render.js lends out (bind)
-  try { on = localStorage.getItem('rc_look') === 'new'; } catch (e) {}
+  // a phone with no company on it at all starts with New (and keeps it); a company from before stays on Classic until its owner chooses
+  let asked = false;
+  try {
+    let v = localStorage.getItem('rc_look'); if (!v) { let had = false; for (let i = 0; i < localStorage.length; i++) if (/^rc_save_v/.test(localStorage.key(i))) had = true; if (had) asked = localStorage.getItem('rc_look_tip') !== '1'; else localStorage.setItem('rc_look', v = 'new'); }
+    on = v === 'new';
+  } catch (e) {}
+  function told() { asked = false; try { localStorage.setItem('rc_look_tip', '1'); } catch (e) {} }   // the line in the office is shown once
   function set(v) { const n = v === 'new'; if (n !== on) { on = n; if (E) E.changed(); } }
   function bind(env) { E = env; }
 
@@ -30,7 +36,7 @@ const Look = (() => {
   function light(hour, weather, dk) {
     const u = clamp((hour - 7) / 8, 0, 1), ang = lerp(-2.45, -2.1, u), warm = 1 - Math.sin(u * Math.PI), over = isOver(weather);
     const col = over ? [232, 232, 228] : mix([255, 246, 226], [255, 214, 160], warm * 0.8);
-    return { lx: Math.cos(ang), ly: Math.sin(ang), col: dk > 0 ? mix(col, [150, 170, 215], dk * 0.6) : col, contrast: (over ? 0.68 : 1.15) * (1 - dk * 0.5), shadow: (over ? 0.24 : 0.36) * (1 - dk * 0.7), sx: -Math.cos(ang) * 9, sy: 8, dark: dk, u };
+    return { lx: Math.cos(ang), ly: Math.sin(ang), col: dk > 0 ? mix(col, [150, 170, 215], dk * 0.6) : col, contrast: (weather && weather.kind === 'fog' ? 0.95 : over ? 0.72 : 1.15) * (1 - dk * 0.5), shadow: (weather && weather.kind === 'fog' ? 0.3 : over ? 0.26 : 0.36) * (1 - dk * 0.7), sx: -Math.cos(ang) * 9, sy: 8, dark: dk, u };
   }
   // the colour of the air: what far things fade into
   function air(weather) {
@@ -68,26 +74,45 @@ const Look = (() => {
   // ---------- the hills behind the quarry: each ridge paler and bluer than the one in front ----------
   function range(save, weather, k) {
     const RW = 1600, RH = 460, c = E.off(RW * k, RH * k), kp = Math.min(k, 0.55), w = Math.round(RW * kp), h = Math.round(RH * kp), s = E.off(w, h), sg = s.getContext('2d'), im = sg.createImageData(w, h), d = im.data;
-    const N = E.makeNoise(77), A = air(weather), month = Career.month(save ? save.day : 1), winter = month <= 3 || month >= 10, th = thick(weather), over = isOver(weather);
-    const R = [   // base, height, frequency, colour, air, snow line, seed
-      [330, 250, 2.1, [96, 112, 136], 0.62, winter ? 200 : 150, 1.3], [385, 190, 3.3, [84, 102, 116], 0.42, winter ? 290 : null, 4.1], [440, 120, 5.2, [66, 88, 84], 0.24, winter ? 400 : null, 7.7]];
-    const crest = R.map(r => { const a = new Float32Array(w); for (let i = 0; i < w; i++) { const u = i / w * r[2] + r[6], f = N.fbm(u, r[6], 6), rd = 1 - Math.abs(N.fbm(u * 1.7, r[6] + 3, 4) * 2 - 1); a[i] = (r[0] - r[1] * (0.1 + 0.55 * f + 0.4 * rd * rd)) * kp; } return a; });
+    const N = E.makeNoise(77), A = air(weather), month = Career.month(save ? save.day : 1), winter = month <= 3 || month >= 10, th = thick(weather), over = isOver(weather), Q = save && save.quarry || 0;
+    // ridges from the back to the front: base, height, frequency, colour, air, snow line, seed, crest (its own shape), rockiness
+    const mesa = (u) => { const P = [[0, 300], [0.2, 285], [0.31, 205], [0.34, 176], [0.62, 164], [0.655, 196], [0.74, 268], [1, 296]]; for (let i = 1; i < P.length; i++) if (u <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); } return 300; };
+    const R = Q === 1 ? [[330, 270, 2.6, [92, 106, 130], 0.6, 330, 1.3], [390, 330, 3.7, [84, 96, 114], 0.36, winter ? 330 : 270, 21.4], [440, 130, 6.4, [58, 74, 78], 0.2, winter ? 400 : null, 12.2]]
+      : Q === 2 ? [[272, 190, 2.1, [96, 112, 136], 0.68, winter ? 200 : 130, 1.3], [282, 105, 3.6, [84, 104, 118], 0.5, winter ? 250 : null, 4.1]]
+      : Q === 3 ? [[330, 170, 2.3, [84, 90, 108], 0.66, winter ? 250 : null, 1.3], [420, 0, 1, [58, 60, 70], 0.22, winter ? 196 : null, 9.1, mesa], [440, 95, 5.2, [54, 62, 64], 0.2, winter ? 400 : null, 7.7]]
+      : [[330, 250, 2.1, [96, 112, 136], 0.6, winter ? 260 : 190, 1.3], [385, 190, 3.3, [84, 100, 112], 0.4, winter ? 330 : 262, 4.1], [440, 120, 5.2, [66, 88, 84], 0.24, winter ? 400 : null, 7.7]];
+    const last = R.length - 1;
+    const crest = R.map(r => { const a = new Float32Array(w); for (let i = 0; i < w; i++) { const u = i / w * r[2] + r[6], f = N.fbm(u, r[6], 6), rd = 1 - Math.abs(N.fbm(u * 1.7, r[6] + 3, 5) * 2 - 1); a[i] = (r[7] ? r[7](i / w) + (N.fbm(i / w * 60, 3, 3) - 0.5) * 9 : r[0] - r[1] * (0.05 + 0.5 * f + 0.5 * rd * rd)) * kp; } return a; });
     // spruces on the nearest ridge
-    { const a = crest[2]; let x = 0; while (x < w) { const tw = 2 + N.r() * 2.5, th2 = (6 + N.r() * 9) * kp; for (let i = Math.max(0, Math.round(x)); i < Math.min(w, x + tw + 1); i++) a[i] -= Math.max(0, th2 * (1 - Math.abs(i - x - tw / 2) / (tw / 2 + 0.4))); x += tw * 0.8; } }
-    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
-      let o = (y * w + x) * 4, i = -1; for (let j = 2; j >= 0; j--) if (y + 1 > crest[j][x]) { i = j; break; }
-      if (i < 0) continue;
-      const r = R[i], yy = y / kp, dep = (y - crest[i][x]) / kp, X = x / kp;
-      const f = 0.017 * (1 + i * 0.6), wx = X * f + dep * 0.007 + (N.n2(X * 0.011, dep * 0.02 + i) - 0.5) * 1.1, wy = dep * f * 0.95 + r[6], q0 = N.fbm(wx, wy, 5), q1 = N.fbm(wx + 0.16, wy + 0.05, 5);
-      const lit = clamp(0.5 + (q1 - q0) * (over ? 1.9 : 3.2), 0, 1);
-      let col = mix(mix(mul(r[3], 0.72), [70, 92, 130], 0.2), mix(r[3], [255, 236, 200], over ? 0.14 : 0.32), lit);
-      if (r[5] != null) { const sn = smooth(r[5] + 34, r[5] - 26, yy + (q0 - 0.5) * 130); col = mix(col, mix([150, 172, 206], [250, 250, 248], lit), sn * 0.92); }
-      const a = clamp(r[4] + th * 0.9 + dep / 260 * 0.4, 0, 0.97);           // mist gathers low between the ridges
-      col = mix(col, mix(A, [255, 250, 240], 0.12), a);
-      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255 * clamp(y + 1 - crest[i][x], 0, 1);
-      if (d[o + 3] < 255 && i > 0) d[o + 3] = 255 * Math.max(clamp(y + 1 - crest[i][x], 0, 1), y > crest[i - 1][x] ? 1 : 0);
+    if (Q !== 2) { const a = crest[last]; let x = 0; while (x < w) { const tw = 2 + N.r() * 2.5, th2 = (6 + N.r() * 9) * kp; for (let i = Math.max(0, Math.round(x)); i < Math.min(w, x + tw + 1); i++) a[i] -= Math.max(0, th2 * (1 - Math.abs(i - x - tw / 2) / (tw / 2 + 0.4))); x += tw * 0.8; } }
+    // the height of the rock in each point of a slope: sharp ribs that split into smaller ones downhill. The light is worked
+    // out from it, so ribs have a sunny and a shaded side; snow lies where it is flat and high, bare rock where it is steep
+    const T = new Float32Array(w * h);
+    for (let i = 0; i <= last; i++) {
+      const r = R[i], c0 = crest[i], sc = 0.0105 * (1 + i * 0.35), up = i < last ? crest[i + 1] : null;
+      for (let x = 0; x < w; x++) for (let y = Math.max(0, c0[x] - 1 | 0); y < h && (!up || y < up[x] + 3); y++) {
+        const X = x / kp, D = y / kp, wx = X * sc + (N.fbm(X * 0.05 + 7, D * 0.05 + i * 3, 3) - 0.5) * 0.5 + D * 0.002, wy = D * sc * 0.6 + r[6];
+        let a = 0.55, f = 1, v = 0, k = 1; for (let o = 0; o < 5; o++) { const e = o * 0.62, ca = Math.cos(e), sa = Math.sin(e), n = 1 - Math.abs(N.n2((wx * ca - wy * sa) * f + o * 17, (wx * sa + wy * ca) * f + o * 5) * 2 - 1); v += n * n * a * k; k = 0.35 + n * 0.65; a *= 0.52; f *= 2.07; } T[y * w + x] = v;
+      }
+      for (let x = 1; x < w; x++) for (let y = Math.max(1, c0[x] | 0); y < h && (!up || y < up[x] + 2); y++) {
+        const o = (y * w + x) * 4, D = y / kp, dep = (y - c0[x]) / kp, t = T[y * w + x], dx = t - T[y * w + x - 1], dy = t - (T[(y - 1) * w + x] || t);
+        const g0 = (dx * 1.0 + dy * 0.55) * 9.5 * kp / 0.55, lit = clamp((over ? 0.56 : 0.52) + g0 * (over ? 0.6 : 1) + (t - 0.55) * 0.35, 0, 1), steep = Math.abs(dx) + Math.abs(dy);
+        let rock = mix(mix(mul(r[3], 0.62), [58, 76, 112], 0.25), mix(mul(r[3], 1.18), [255, 232, 198], over ? 0.12 : 0.26), lit); rock = mul(rock, 0.94 + N.h(x, y) * 0.12);
+        if (r[7]) { const cl = smooth(4, 14, dep) * smooth(64, 46, dep + (N.n2(x / kp * 0.1, 4) - 0.5) * 26); rock = mix(rock, mul(rock, 0.62 + 0.5 * N.h(Math.floor(x / kp / 6), 3)), cl); }   // the cliff of the table mountain
+        if (r[5] != null) { const sn = smooth(-14, 14, r[5] + (t - 0.6) * 95 - D - steep * 520 * kp + (N.n2(x / kp * 0.05, D * 0.05) - 0.5) * 50); if (sn > 0) rock = mix(rock, mix([140, 162, 200], [252, 251, 248], smooth(0.2, 0.75, lit)), sn * 0.95); }
+        if (i === last && Q !== 2 && !winter) rock = mix(rock, mix([48, 70, 58], [96, 116, 82], lit), 0.6);
+        const a = clamp(r[4] + th * 0.9 + dep / 260 * 0.34, 0, 0.97), q = mix(rock, mix(A, [255, 250, 240], 0.12), a), al = clamp(y + 1 - c0[x], 0, 1);
+        if (al < 1 && d[o + 3]) { d[o] += (q[0] - d[o]) * al; d[o + 1] += (q[1] - d[o + 1]) * al; d[o + 2] += (q[2] - d[o + 2]) * al; } else { d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255 * al; }
+      }
     }
+    for (let y = 0; y < h; y++) { d[y * w * 4 + 3] = 0; }
     sg.putImageData(im, 0, 0); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.height);
+    if (Q === 2) {   // the sea and the port
+      g.setTransform(k, 0, 0, k, 0, 0); const sea = g.createLinearGradient(0, 270, 0, 420); sea.addColorStop(0, rgb(mix([120, 156, 176], A, 0.55))); sea.addColorStop(0.5, rgb(mix([70, 122, 148], A, 0.2 + th))); sea.addColorStop(1, rgb(mix([44, 92, 116], A, 0.12 + th))); g.fillStyle = sea; g.fillRect(0, 270, RW, 190);
+      for (let i = 0; i < 260; i++) { const v = N.r(), y = 272 + v * v * 170, l = 6 + v * 46; g.fillStyle = N.r() < 0.6 ? `rgba(255,250,236,${0.1 + 0.22 * N.r()})` : 'rgba(30,66,88,.14)'; g.fillRect(N.r() * RW, y, l, 0.7 + v * 1.4); }
+      if (!over) { const gl = g.createRadialGradient(420, 280, 0, 420, 280, 260); gl.addColorStop(0, 'rgba(255,240,206,.5)'); gl.addColorStop(1, 'rgba(255,240,206,0)'); g.save(); g.beginPath(); g.rect(0, 270, RW, 120); g.clip(); g.fillStyle = gl; g.fillRect(0, 270, RW, 120); g.restore(); }
+      g.translate(0, -44); E.port(g, (cc) => rgb(mix(cc, A, 0.2 + th)));
+    }
     return c;
   }
 
@@ -99,7 +124,7 @@ const Look = (() => {
   function* faceGen(save, weather, dep, seed) {
     const p = F.ppm, FW = (F.Wm + F.OV) * p, FH = (F.TOP + F.Hm) * p, c = E.off(FW, FH), g = c.getContext('2d'), id = g.createImageData(FW, FH), d = id.data, N = E.makeNoise(4242 + seed);
     let rc = [0, 0, 0], tw = 0; for (const k in dep) { const m = MATS[k]; if (!m) continue; rc = rc.map((v, i) => v + (m.base[i] * 0.6 + m.rind[i] * 0.4) * dep[k]); tw += dep[k]; }
-    rc = mix(rc.map(v => v / Math.max(0.01, tw)), [168, 152, 132], 0.35);
+    rc = mix(rc.map(v => v / Math.max(0.01, tw)), [168, 152, 132], 0.3);
     const wet = wetOf(weather), winter = weather && (weather.kind === 'snow' || weather.kind === 'frost'), over = isOver(weather), A = air(weather), th = thick(weather);
     const lit0 = mix(mul(rc, wet ? 0.95 : 1.12), [255, 232, 194], over ? 0.12 : 0.3), shd0 = mix(mul(rc, over ? 0.72 : 0.58), [84, 106, 142], over ? 0.2 : 0.34), rub0 = mix(rc, [214, 200, 176], 0.35);
     const rim = new Float32Array(FW), led = [new Float32Array(FW), new Float32Array(FW)], con = [0, 1, 2].map(() => new Float32Array(FW)), conD = [0, 1, 2].map(() => new Float32Array(FW));
@@ -242,7 +267,7 @@ const Look = (() => {
     const af = smooth(24, 80, q); if (af > 0.02) lay(T, 1.9, af * 0.8);
     // tone: pale and cool far away, warm in the middle, darker near you
     const tone = g.createLinearGradient(0, gy - S * 1.2, 0, gy + 620), f = (y) => clamp((y - (gy - S * 1.2)) / (S * 1.2 + 620), 0, 1);
-    tone.addColorStop(0, rgb(mix(A, [255, 240, 212], 0.25), 0.5 + thick(weather) * 0.8)); tone.addColorStop(f(gy - S * 0.2), rgb(mix(A, [255, 236, 200], 0.55), 0.24 + thick(weather) * 0.5)); tone.addColorStop(f(gy + 60), weather && weather.kind === 'fog' ? rgb(A, 0.16) : 'rgba(120,96,70,0)'); tone.addColorStop(1, winter ? 'rgba(70,88,120,.42)' : 'rgba(44,34,30,.56)');
+    tone.addColorStop(0, rgb(mix(A, [255, 240, 212], 0.25), 0.5 + thick(weather) * 0.8)); tone.addColorStop(f(gy - S * 0.2), rgb(mix(A, [255, 236, 200], 0.55), 0.24 + thick(weather) * 0.25)); tone.addColorStop(f(gy + 60), weather && weather.kind === 'fog' ? rgb([120, 112, 104], 0.14) : 'rgba(120,96,70,0)'); tone.addColorStop(1, winter ? 'rgba(70,88,120,.42)' : 'rgba(44,34,30,.56)');
     g.fillStyle = tone; g.fillRect(B.x0, y0, wd, y1 - y0);
     // --- things on the ground, in metres: x to the right of the crusher's mouth, z towards you (screen height) ---
     const X = (x) => C.ox + x * q, Y = (z) => gy + z * q, N = E.makeNoise(17);
@@ -255,22 +280,47 @@ const Look = (() => {
       const blob = (k, dy) => { g.beginPath(); for (let i = 0; i <= 22; i++) { const t = i / 22 * TAU, r = k * (0.82 + 0.18 * Math.sin(t * 3 + x) + 0.1 * Math.sin(t * 5 + z)); g.lineTo(cx + Math.cos(t) * a * r, cy + dy + Math.sin(t) * b * r); } g.closePath(); };
       g.fillStyle = 'rgba(48,40,36,.34)'; blob(1.22, 0); g.fill(); const w = g.createLinearGradient(0, cy - b, 0, cy + b); w.addColorStop(0, rgb(mix(A, [110, 120, 130], 0.45))); w.addColorStop(1, rgb(mix(A, over ? [225, 230, 234] : [150, 196, 238], 0.45))); g.fillStyle = w; blob(1, 0); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = Math.max(0.7, b * 0.05); g.beginPath(); g.ellipse(cx + a * 0.1, cy + b * 0.75, a * 0.6, b * 0.12, 0, 0.1, Math.PI - 0.1); g.stroke(); };
-    if (q < 72) {
-      const k = 1 - smooth(48, 72, q); g.globalAlpha = k;
-      // the haul road: in from the ramp on the right, round in front of the plant and out towards you
-      const road = curve([[70, 5], [34, 8.5], [6, 14], [-20, 22], [-34, 33], [-40, 52]], 12);
-      for (let w = 16.5; w > 8.5; w -= 1.5) ribbon(road, 0, w, dust + (wet ? '.05)' : '.07)'));
-      for (const [o, w, a] of [[-2.5, 1.5, 0.07], [-2.6, 0.9, 0.1], [-1.1, 0.7, 0.05], [1.2, 1.4, 0.07], [1.25, 0.8, 0.1], [2.9, 0.8, 0.05]]) ribbon(road, o, w, rut + a * (wet ? 1.8 : 1.3) + ')');
-      // a low bank of earth along its outer edge
-      for (const [o, w, c] of [[5.7, 2.2, rut + '.16)'], [5.2, 1.3, dust + '.3)'], [6.1, 1, rut + '.2)']]) ribbon(road, o, w, c);
-      // an older track along the plant to the stockpiles
-      const old = curve([[8, 14], [-14, 9.5], [-36, 7], [-70, 6]], 12); for (const o of [-0.9, 0.9]) ribbon(old, o, 0.5, rut + '.16)');
-      // stones pushed up along the outer edge of the road
-      for (let i = 2; i < road.length - 1; i++) for (let j = 0; j < 4; j++) { const p0 = road[i], p1 = road[i - 1], f = N.r(), dx = p0[0] - p1[0], dz = (p0[1] - p1[1]) / 0.45, l = Math.hypot(dx, dz) || 1, across = (5.6 + N.r() * N.r() * 2.6) * (1 + p0[1] * 0.049), x = p1[0] + dx * f - dz / l * across, z = p1[1] + (p0[1] - p1[1]) * f + dx / l * 0.45 * across, s = size(Y(z)), r = (0.1 + Math.pow(N.r(), 5) * 0.5) * q * s, cx = X(x), cy = Y(z); if (r < 1 || cx < B.x0 - r || cx > B.x1 + r || cy > y1 + r) continue;
-        const w2 = mix(winter ? [206, 214, 224] : [158, 146, 128], [110, 106, 104], N.r() * 0.5); g.fillStyle = 'rgba(36,32,42,.36)'; g.beginPath(); g.ellipse(cx + r * 0.7, cy + r * 0.1, r * 1.3, r * 0.34, 0, 0, TAU); g.fill();
-        g.fillStyle = rgb(mul(w2, 0.68)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * 0.7, cy - r * 0.75); g.lineTo(cx + r * 0.1, cy - r); g.lineTo(cx + r * 0.9, cy - r * 0.45); g.lineTo(cx + r, cy + r * 0.1); g.closePath(); g.fill();
-        g.fillStyle = rgb(mix(w2, [255, 240, 212], over ? 0.2 : 0.42)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * 0.7, cy - r * 0.75); g.lineTo(cx + r * 0.1, cy - r); g.lineTo(cx - r * 0.1, cy - r * 0.35); g.closePath(); g.fill(); }
-      if (!winter) for (const [x, z, r] of [[-6, 17.8, 1.9], [-24, 24.6, 1.5], [17, 11.6, 1.3], [-42, 12, 1.6]].concat(wet ? [[4, 25, 2.8], [-12, 30, 2.2], [26, 19, 2.4], [-30, 16, 1.8], [12, 6.5, 1.2]] : [])) pool(x, z, r);
+    if (q < 110) {
+      const k = 1 - smooth(76, 110, q); g.globalAlpha = k;
+      const T1 = site(sim), rk = mix(winter ? [206, 214, 224] : [158, 146, 128], wet ? [96, 90, 84] : [150, 138, 120], 0.4);
+      const rock = (cx, cy, r, t) => { if (r < 0.7 || cx < B.x0 - r * 2 || cx > B.x1 + r || cy > y1 + r) return; const w2 = mix(rk, [104, 100, 98], t);
+        g.fillStyle = 'rgba(36,32,42,.36)'; g.beginPath(); g.ellipse(cx + r * 0.7, cy + r * 0.1, r * 1.3, r * 0.34, 0, 0, TAU); g.fill();
+        g.fillStyle = rgb(mul(w2, 0.66)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * (0.55 + t * 0.4), cy - r * (0.6 + t * 0.3)); g.lineTo(cx + r * (t - 0.3), cy - r); g.lineTo(cx + r * 0.9, cy - r * (0.7 - t * 0.5)); g.lineTo(cx + r, cy + r * 0.1); g.closePath(); g.fill();
+        g.fillStyle = rgb(mix(w2, [255, 240, 212], over ? 0.2 : 0.42)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * (0.55 + t * 0.4), cy - r * (0.6 + t * 0.3)); g.lineTo(cx + r * (t - 0.3), cy - r); g.lineTo(cx - r * 0.1 + r * t * 0.2, cy - r * 0.35); g.closePath(); g.fill(); };
+      const lerpTracks = (cv, w, a, off2 = 0) => { for (const o of [-w, w]) { ribbon(cv, o + off2, 0.62, rut + a + ')'); ribbon(cv, o + off2 - 0.36, 0.16, dust + a * 0.9 + ')'); } };
+      // the level the plant stands on is worn pale where the machines drive
+      { const w = g.createLinearGradient(0, Y(1), 0, Y(9)); w.addColorStop(0, dust + '0)'); w.addColorStop(0.35, dust + (wet ? '.1)' : '.24)')); w.addColorStop(1, dust + '0)'); g.fillStyle = w; g.fillRect(B.x0, Y(1), wd, Y(9) - Y(1)); }
+      const spur = curve([[T1.x0 + T1.w * 0.9, 3.2], [T1.xr + 4.5, 4.6], [T1.xr + 0.5, 7.4], [T1.xr - 2.5, 11.2], [T1.xr - 7, 12.4]], 14), office = curve([[T1.x0 - 8, 7], [T1.x0 + 3, 6.7], [T1.xr - 3, 6.6], [T1.xr + 0.5, 7.6]], 12);
+      lerpTracks(office, 0.85, wet ? 0.3 : 0.2); lerpTracks(curve([[T1.x0 - 6, 3], [T1.x0 + T1.w * 0.3, 3.5], [T1.xr + 3.5, 4.9]], 12), 0.9, wet ? 0.24 : 0.15);
+      // a bank between two levels: zf: where its edge is, hf: how high (screen metres), both along x. Sunlit lip, shaded face, rubble
+      const bank = (zf, hf, seed, berm) => {
+        const M = E.makeNoise(seed), a = (B.x0 - C.ox) / q - 1, b = (B.x1 - C.ox) / q + 1, st = Math.max(0.25, 5 / q), P = []; for (let x = Math.floor(a / st) * st; x <= b; x += st) P.push([x, zf(x), hf(x)]);
+        const path = (f0, f1) => { g.beginPath(); P.forEach(([x, z, h2], i) => { const y = Y(z + h2 * f0); i ? g.lineTo(X(x), y) : g.moveTo(X(x), y); }); for (let i = P.length - 1; i >= 0; i--) g.lineTo(X(P[i][0]), Y(P[i][1] + P[i][2] * f1)); g.closePath(); };
+        const zm = zf((a + b) / 2), sh = g.createLinearGradient(0, Y(zm), 0, Y(zm + 3.4)); 
+        g.fillStyle = 'rgba(40,34,44,.2)'; path(0.9, 1.45); g.fill(); g.fillStyle = 'rgba(40,34,44,.16)'; path(0.9, 1.22); g.fill(); void sh;
+        const c0 = winter ? [176, 188, 208] : wet ? [92, 80, 68] : [138, 114, 88]; g.fillStyle = rgb(c0); path(0, 1); g.fill(); g.fillStyle = 'rgba(38,32,46,.26)'; path(0.42, 1); g.fill();
+        // gullies and lumps down the face
+        const n0 = Math.floor(a / 0.42), n1 = Math.ceil(b / 0.42); for (let i = n0; i < n1; i++) { const u = M.h(i, 3), v = M.h(i, 8), x = i * 0.42 + u * 0.3, z = zf(x), h2 = hf(x); if (h2 < 0.25) continue; const w = 0.18 + v * 0.5; g.fillStyle = u < 0.5 ? 'rgba(255,232,192,.2)' : 'rgba(34,28,42,.2)'; g.beginPath(); g.moveTo(X(x), Y(z + h2 * 0.05)); g.lineTo(X(x + w * 0.5), Y(z + h2 * 0.05)); g.lineTo(X(x + w), Y(z + h2 * (0.6 + v * 0.4))); g.lineTo(X(x - w * 0.5), Y(z + h2 * (0.6 + v * 0.4))); g.fill();
+          if (v > 0.45) rock(X(x + u), Y(z + h2 * (0.75 + u * 0.5)), (0.08 + Math.pow(v, 5) * 0.32) * q * Math.sqrt(size(Y(z))), u); }
+        g.strokeStyle = winter ? 'rgba(255,255,255,.9)' : wet ? 'rgba(190,176,154,.75)' : 'rgba(246,226,190,.6)'; g.lineWidth = Math.max(0.8, 0.09 * q); g.beginPath(); P.forEach(([x, z, h2], i) => { const y = Y(z); i && h2 > 0.12 ? g.lineTo(X(x), y) : g.moveTo(X(x), y); }); g.stroke();
+        // the safety berm: big stones along the edge, open where the road goes through
+        if (berm) for (let i = Math.floor(a / 1.9); i * 1.9 < b; i++) { const x = i * 1.9 + M.h(i, 21) * 0.7, z = zf(x); if (hf(x) < T1.hb * 0.8) continue; rock(X(x), Y(z - 0.12), (0.34 + M.h(i, 33) * 0.3) * q, M.h(i, 5) * 0.8); if (M.h(i, 14) > 0.4) rock(X(x + 0.85), Y(z - 0.02), (0.15 + M.h(i, 9) * 0.16) * q, M.h(i, 15)); }
+      };
+      bank(T1.z1, T1.h1, 41, true);
+      // the haul road runs along the level below, and a ramp takes it up to the plant
+      const road = curve([[T1.x1 + 40, 11.2], [T1.x1 + 4, 12], [T1.x0 + T1.w * 0.55, 12.7], [T1.x0 + 5, 13], [T1.x0 - 6, 13.6], [T1.x0 - 40, 17]], 16);
+      ribbon(road, 3.9, 0.9, rut + '.16)'); ribbon(road, -3.9, 0.6, rut + '.1)');
+      for (let w = 7.6; w > 4; w -= 0.9) { ribbon(road, 0, w, dust + (wet ? '.07)' : '.12)')); ribbon(spur, 0, w * 0.72, dust + (wet ? '.06)' : '.1)')); }
+      lerpTracks(road, 1.05, wet ? 0.34 : 0.22, -1.3); lerpTracks(road, 1.05, wet ? 0.3 : 0.17, 1.5); lerpTracks(spur, 1, wet ? 0.32 : 0.22);
+      bank(T1.z2, T1.h2, 43, false);
+      for (const [x, z, r] of winter ? [] : [[T1.x0 + T1.w * 0.62, 7.3, 0.85], [T1.x0 + T1.w * 0.34, 13.9, 0.8]].concat(wet ? [[T1.x0 + T1.w * 0.2, 7.9, 1.1], [T1.x1 - 5, 13.3, 1.2], [T1.x0 + T1.w * 0.5, 3.2, 1], [T1.x1 - 3, 7.6, 1], [T1.x0 + 3, 12.4, 0.9]] : [])) pool(x, z, r);
+      // nearest to you: heaps of stone and a few blocks that were rolled aside
+      const heap = (x, z, h2, t) => { const cx = X(x), by = Y(z), hh = h2 * q, r = hh * 1.5; if (cx + r < B.x0 || cx - r > B.x1 || by - hh > y1) return; const cc = mix(t ? [172, 154, 128] : [140, 137, 134], [120, 104, 90], wet ? 0.4 : 0);
+        g.fillStyle = 'rgba(38,32,46,.3)'; g.beginPath(); g.ellipse(cx + r * 0.4, by, r * 1.2, r * 0.13, 0, 0, TAU); g.fill();
+        const hp = () => { g.beginPath(); g.moveTo(cx - r, by); for (let i = 1; i < 24; i++) { const u = i / 12 - 1; g.lineTo(cx + u * r, by - hh * 1.04 * (Math.sqrt((1 - Math.abs(u)) * (1 - Math.abs(u)) + 0.02) - 0.141) * (0.94 + 0.12 * N.h(i, 7)) - (N.h(i, z | 0) - 0.5) * hh * 0.05); } g.lineTo(cx + r, by); g.closePath(); }; hp(); g.fillStyle = rgb(mix(cc, [255, 240, 210], over ? 0.08 : 0.2)); g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(34,30,48,.36)'; g.beginPath(); g.moveTo(cx - r * 0.02, by - hh * 1.1); g.lineTo(cx + r * 1.1, by - hh); g.lineTo(cx + r * 1.1, by); g.lineTo(cx + r * 0.3, by); g.quadraticCurveTo(cx + r * 0.05, by - hh * 0.4, cx - r * 0.02, by - hh * 1.1); g.fill();
+        for (let i = 0; i < 150; i++) { const u = N.r(), v = N.r(), sx = cx + (u * 2 - 1) * r, sy = by - v * hh; rock(sx, sy, (0.05 + N.r() * N.r() * 0.16) * q, N.r()); } g.restore(); };
+      if (!sim.up.rail) { heap(T1.x0 + T1.w * 0.12, 22.5, 3.2, 1); heap(T1.x0 + T1.w * 0.34, 23.4, 2.6, 0); heap(T1.x1 - 2, 23, 3.6, 0); }
+      for (let i = 0; i < 26; i++) { const x = T1.x0 - 6 + N.r() * (T1.w + 12), z = sim.up.rail ? 20.6 + N.r() * 6 : 18 + N.r() * 9; rock(X(x), Y(z), (0.12 + Math.pow(N.r(), 4) * 0.6) * q, N.r()); }
       // stockpiles in the distance, between the plant and the face
       const u = pmOf(q) * 1.5; for (const [x, h, t] of [[-58, 5, 0], [-49, 3.6, 1], [40, 5.4, 1], [50, 4.2, 0], [-88, 4.4, 1], [84, 5, 0]]) { const cx = 360 + (x - camM(sim, C) * 0.75 - 6) * u * 0.62, by = gy - S * 0.55, hh = h * u * 0.62, r = hh * 1.5; if (cx + r < B.x0 || cx - r > B.x1) continue;
         const cc = mix(t ? [176, 160, 136] : [142, 140, 138], A, 0.34 + thick(weather) * 0.8), dk = mix(mix(mul(cc, 0.72), [90, 108, 140], 0.25), A, 0.12);
@@ -293,19 +343,74 @@ const Look = (() => {
     }
   }
 
+  // ---------- the site: levels, what stands on them, and the picture of the whole plant ----------
+  // Three levels, in metres in front of the plant (z): the plant's own (crew's row, z 4.8), the haul road's (z 11.3) and the
+  // nearest one (the railway, z 18.2). z1 and z2: where the edges run, h1 and h2: the banks below them; xr: the ramp
+  function site(sim) {
+    const b = E.plantBox(sim), m = sim.mmpx / 1000, x0 = b.x0 * m, x1 = b.x1 * m, w = x1 - x0, N = E.makeNoise(61), xr = x0 + w * (sim.up.sales || sim.up.early ? 0.42 : 0.36), hb = 1.05;
+    const wob = (x, s) => (N.fbm(x * 0.09 + s, s, 3) - 0.5) * 1.1 + (N.n2(x * 0.7, s) - 0.5) * 0.16;
+    return { x0, x1, w, xr, hb, z1: (x) => 8.75 - (x - x0 - w / 2) * 0.012 + wob(x, 3), h1: (x) => hb * smooth(2.1, 4.2, Math.abs(x - xr + 1.1)) * (0.9 + 0.25 * N.n2(x * 0.5, 9)), z2: (x) => 15.3 - (x - x0 - w / 2) * 0.01 + wob(x, 8), h2: (x) => 1.25 * (0.85 + 0.35 * N.n2(x * 0.4, 5)) };
+  }
+  // things nearer to you are drawn a little bigger. y: the world line they stand on
+  const size = (sim, y) => { const z = (y - GY) * sim.mmpx / 1000; return z > 1 && z < 14 ? 1 + z * 0.014 : 1; };
+  // the shadow of a thing w wide and hh high (mm), standing at 0,0 of the context: under the thing, whatever is drawn first
+  let base = null;
+  function shade(g, w, hh = 2600) {
+    const t = base || g; t.save(); if (base) t.setTransform(g.getTransform()); const L = E.light, a = clamp(L.shadow * 1.3, 0.08, 0.5), kx = -L.lx * 0.95;
+    for (const [f, o] of [[1.06, 0.45], [1, 0.55]]) { t.fillStyle = `rgba(26,22,34,${a * o})`; t.beginPath(); t.moveTo(w * 0.02, -40); t.lineTo(w * 0.98, -40); t.lineTo(w * 0.98 + hh * kx * f, hh * 0.17 * f); t.lineTo(w * 0.05 + hh * kx * f, hh * 0.19 * f); t.closePath(); t.fill(); }
+    t.fillStyle = `rgba(18,14,22,${a * 0.9})`; t.beginPath(); t.ellipse(w / 2, 20, w * 0.52, 110, 0, 0, TAU); t.fill(); t.restore();
+  }
+  // everything out on the site is painted on a layer of its own, so it gets the same rim of sunlight as the crusher
+  let kitC = null;
+  function kitLayer(g, sim, C) {
+    if (qOf(sim, C) > 150) return null; kitC = E.off(g.canvas.width, g.canvas.height); const t = kitC.getContext('2d'); t.setTransform(g.getTransform()); base = g; return t;
+  }
+  function kitDone(g, k) { base = null; finish(kitC, k, { light: 0, rim: 1.1, rimA: isNaN(E.light.contrast) ? 0.4 : 0.42 * E.light.contrast }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kitC, 0, 0); g.restore(); E.drop(kitC); kitC = null; }
+  // small things of a working quarry, and stand-ins where nothing has been bought yet
+  function props(g, sim, C) {
+    const up = sim.up, mm = sim.mmpx, S = site(sim), W2 = (x) => x * 1000 / mm;
+    const at = (x, z, w, h, draw) => { const y = GY + W2(z), s = size(sim, y); if (C.oy + (y - W2(h / 1000 + 1)) * C.Z > E.H + 120) return; g.save(); g.translate(W2(x), y); g.scale(s / mm, s / mm); if (w) shade(g, w, h); draw(); g.restore(); };
+    const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); }, poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); }, disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, -y, r, 0, TAU); g.fill(); };
+    const cone = (x, z) => at(x, z, 420, 700, () => { rect(0, 0, 420, 50, '#26282b'); poly('#ef6b16', [60, 50], [360, 50], [235, 720], [185, 720]); poly('#f2f2ee', [115, 300], [305, 300], [275, 460], [145, 460]); });
+    // round signs by the ramp: a speed limit and "wear a helmet", on posts
+    const sign = (x, z, kind) => at(x, z, 90, 2300, () => { rect(-30, 0, 150, 2400, '#6f757b'); disc(45, 2500, 430, kind ? '#1f5fa8' : '#c8281e'); if (!kind) { disc(45, 2500, 320, '#f6f4ee'); g.fillStyle = '#17181a'; g.font = '700 460px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('20', 45, -2490); g.textBaseline = 'alphabetic'; } else { g.fillStyle = '#f6f4ee'; g.beginPath(); g.arc(45, -2520, 200, Math.PI, 0); g.fill(); g.fillRect(-195, -2520, 480, 60); disc(45, 2390, 120, '#f6f4ee'); } });
+    sign(S.xr + 2.9, 8.2, 0); sign(S.xr + 3.9, 8.2, 1); cone(S.xr + 1.9, 8.75); cone(S.xr - 3.6, 8.9);
+    // spare tyres and pallets with new jaw plates
+    if (!up.early) at(S.x0 + (up.sales ? 8 : 7.6), 4.9, 3300, 900, () => { for (let i = 0; i < 3; i++) { rect(0, i * 300, 1250, 280, '#1c1d20'); rect(60, i * 300 + 210, 1130, 40, '#3a3d42'); } rect(1700, 0, 1500, 150, '#7a6040'); for (let i = 0; i < 3; i++) { rect(1760, 160 + i * 190, 1380, 165, '#5d6268'); for (let j = 0; j < 9; j++) rect(1790 + j * 150, 160 + i * 190, 60, 165, 'rgba(0,0,0,.3)'); } });
+    // a container for tools, until there is an office
+    if (!up.sales) at(S.x0 + 0.9, 4.8, 6058, 2590, () => { const c = g.createLinearGradient(0, -2590, 0, 0); c.addColorStop(0, '#5f7f74'); c.addColorStop(1, '#3e574f'); g.fillStyle = c; g.fillRect(0, -2590, 6058, 2590); for (let x = 180; x < 4700; x += 260) { rect(x, 160, 110, 2270, 'rgba(0,0,0,.16)'); rect(x + 110, 160, 26, 2270, 'rgba(255,255,255,.1)'); } rect(0, 2440, 6058, 150, '#6e8f83'); rect(0, 0, 6058, 150, '#2c3d38'); rect(4760, 120, 40, 2340, '#22302c'); rect(5380, 120, 30, 2340, '#22302c'); for (const x of [5000, 5230, 5560, 5800]) rect(x, 200, 36, 2180, '#aeb6b2'); for (const x of [0, 5900]) { rect(x, 0, 158, 2590, '#4c685f'); } poly('rgba(120,66,34,.35)', [900, 150], [1500, 150], [1400, 700], [1100, 500]); });
+    // bays of concrete blocks with sand and stone in them, until the loader and the washing plant need the room
+    if (!up.stockloader && !up.wash) at(S.x1 - 9.6, 5.6, 0, 1800, () => { shade(g, 8600, 1500); const heap = (x, w, h, c, l) => { poly(c, [x, 0], [x + w * 0.12, h * 0.5], [x + w * 0.45, h], [x + w * 0.62, h * 0.96], [x + w * 0.9, h * 0.45], [x + w, 0]); poly(l, [x, 0], [x + w * 0.12, h * 0.5], [x + w * 0.45, h], [x + w * 0.5, h * 0.5], [x + w * 0.34, 0]); };
+      rect(0, 0, 8600, 1500, '#77736c'); for (let y = 0; y < 1500; y += 500) for (let x = (y / 500 % 2) * -700; x < 8600; x += 1400) { const a = Math.max(0, x); rect(a + 20, y + 20, Math.min(8600, x + 1400) - a - 40, 460, '#96918a'); rect(a + 20, y + 440, Math.min(8600, x + 1400) - a - 40, 40, '#b9b2a6'); }
+      heap(350, 2450, 1250, '#a98f62', '#d8bd86'); heap(3150, 2450, 1400, '#7d7a76', '#aaa69e'); heap(5950, 2350, 1050, '#8c7458', '#bb9f78'); for (const x of [-120, 2780, 5680, 8420]) { rect(x, 0, 330, 1100, '#8a857d'); rect(x, 1060, 330, 60, '#c9c1b2'); rect(x, 0, 60, 1100, '#aaa498'); } });
+    // the site pickup is parked in front of the office
+    const px = up.grapple && up.sales && up.early ? [S.x0 + 11.6, 5.1] : [S.x0 + 1.4, 7.5]; at(px[0], px[1], 5300, 1700, () => { g.scale(mm, mm); E.drawPickup(g, 0, 0, (v) => v / mm, sim.save && sim.save.company); });
+  }
+  // how far left of the stacker's head the picture goes (mm): in New the pickup stands in front, so the plant can be bigger
+  function leftMm(sim, P, headX) {
+    const up = sim.up; if (up.sikt) return Math.max(up.screen2 ? 18200 : 0, up.vsi && up.cone ? 18200 : up.vsi ? 14500 : up.cone ? 14200 : up.kjegle || up.hsi ? 11400 : 9900);
+    return P.stock && P.stock.R > 0 ? Math.max(7600, (headX - P.stock.cx + P.stock.R) * sim.mmpx + 900) : 7600;
+  }
+  // "Show all": where the plant's ground line goes on the screen: low, with the rows that are in use standing above the gauges
+  function frameAll(sim, Z, top, y0) {
+    const up = sim.up, q = 1000 * Z / sim.mmpx, z = up.rail ? 19.8 : up.grapple || up.truck2 ? 12.9 : 9.9;
+    return Math.max(top + (GY - y0) * Z, Math.min(E.H * 0.655, E.H - 345 - E.FB - z * q));
+  }
+
   // ---------- the plant's own ground: cast shadows, the concrete slab, the ramp ----------
   // before the plant is drawn. World units; k: pixels per unit of g (camera included)
   let shC = null;
   function under(g, sim, weather, C, L, k) {
     const G = Machine.G, mm = sim.mmpx, P = (v) => v / mm, st = sim.stacker(), F0 = G.FEED, tr = sim.trGeom(), wet = wetOf(weather), winter = weather && weather.kind === 'snow';
     // soft shadows: the outline of everything that stands here, laid down on the ground to the right and towards you
-    const x0 = st.head.x - 700, x1 = F0.x1 + 26000 / mm, y0 = 1070, y1 = 1130 + P(3400) + 330, s = clamp(260 / (y1 - y0), 0.01, 0.16) * 1, w = Math.min(1400, (x1 - x0) * s), sx = w / (x1 - x0), h = (y1 - y0) * s;
+    const x0 = st.head.x - (sim.up.cone ? P(14000) : 700), x1 = F0.x1 + 26000 / mm, y0 = 1070, y1 = 1130 + P(3400) + 330, s = clamp(260 / (y1 - y0), 0.01, 0.16) * 1, w = Math.min(1400, (x1 - x0) * s), sx = w / (x1 - x0), h = (y1 - y0) * s;
     if (!shC) shC = E.off(1, 1); shC.width = Math.ceil(w); shC.height = Math.ceil(h);
     const q = shC.getContext('2d'), kx = -L.lx * 0.95, ky = 0.2; q.setTransform(sx, 0, 0, s, -x0 * sx, -y0 * s); q.fillStyle = '#000';
     const cast = (...p) => { q.beginPath(); p.forEach(([x, hh], i) => { const X = x + hh * kx, Y = 1130 + hh * ky; i ? q.lineTo(X, Y) : q.moveTo(X, Y); }); q.closePath(); q.fill(); };
     const box = (a, b, hh) => cast([a, 0], [a, hh], [b, hh], [b, 0]);
     box(-700, 270, 440); box(480, 1100, 870); cast([476, 870], [476, 1000], [1080, 1040], [1080, 870]);
     { const h0 = Math.max(20, 1130 - st.p0.y), h1 = 1130 - st.head.y; cast([st.p0.x, h0], [st.head.x, h1 + 20], [st.head.x, h1 - 60], [st.p0.x, h0 - 20]); }
+    { const u = sim.up, hx = st.head.x; if (u.kjegle && u.cone) { const f = u.cone === 2 ? 1.32 : 1, c = hx - P(7700 + (f - 1) * 2600); box(c - P(2100 * f), c + P(2100 * f), P(5900 * f)); } if (u.power) box(hx + P(5700), hx + P(10500), P(2700)); }
     // drawn small, then blown up: that makes the edge soft without a filter (older iPhones have none)
     g.save(); g.globalAlpha = clamp(L.shadow * 1.75, 0, 0.62); g.imageSmoothingEnabled = true; g.drawImage(shC, x0, y0, shC.width / sx, shC.height / s); g.restore();
     // the concrete slab: its top seen from a little above, a chipped front edge in shade, dust washed up against it
@@ -419,5 +524,5 @@ const Look = (() => {
   function pileShadow(ctx, cx, R, Hh, L) {
     if (R < 6) return; const kx = -L.lx * 1.0, ky = 0.2; ctx.fillStyle = `rgba(22,18,28,${clamp(L.shadow * 1.05, 0, 0.42)})`; ctx.beginPath(); ctx.moveTo(cx - R, GY); ctx.lineTo(cx + Hh * kx - R * 0.12, GY + Hh * ky); ctx.quadraticCurveTo(cx + Hh * kx, GY + Hh * ky * 1.12, cx + Hh * kx + R * 0.15, GY + Hh * ky * 0.96); ctx.lineTo(cx + R * 1.06, GY); ctx.closePath(); ctx.fill();
   }
-  return { set, bind, get on() { return on; }, get tag() { return on ? 'N' : ''; }, light, sky, range, faceGen, gravelGen, faceTop, planeMap, band, far, yard, under, ramp, concrete, pit, ribs, finish, chamber, flywheel, pileShadow };
+  return { set, bind, get on() { return on; }, get asked() { return asked; }, told, size, shade, kitLayer, kitDone, props, leftMm, frameAll, get tag() { return on ? 'N' : ''; }, light, sky, range, faceGen, gravelGen, faceTop, planeMap, band, far, yard, under, ramp, concrete, pit, ribs, finish, chamber, flywheel, pileShadow };
 })();

@@ -147,10 +147,13 @@ const Render = (() => {
     if (q === 2) {
       const w = g.createLinearGradient(0, 316, 0, 440); w.addColorStop(0, rgb(mixc([96, 136, 152], S.hor, 0.45))); w.addColorStop(1, rgb(mixc([52, 96, 116], S.hor, 0.12))); g.fillStyle = w; g.fillRect(0, 316, RW, 130);
       g.fillStyle = 'rgba(255,255,255,.16)'; for (let i = 0; i < 90; i++) { const y = 322 + ((i * 53) % 100), l = 12 + (y - 316) * 0.4; g.fillRect((i * 211) % RW, y, l, 1.4); }
-      const far = (c) => rgb(mixc(c, S.hor, 0.22)), crane = (x, k) => { g.strokeStyle = far([176, 118, 30]); g.lineWidth = 5 * k; g.beginPath(); g.moveTo(x, 410); g.lineTo(x + 10 * k, 410 - 92 * k); g.lineTo(x + 34 * k, 410 - 92 * k); g.lineTo(x + 44 * k, 410); g.moveTo(x - 62 * k, 410 - 84 * k); g.lineTo(x + 70 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x - 56 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 64 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 22 * k, 410 - 84 * k); g.stroke(); };
+      quarryPort(g, (c) => rgb(mixc(c, S.hor, 0.22)));
+    }
+  }
+  function quarryPort(g, far) {
+      const crane = (x, k) => { g.strokeStyle = far([176, 118, 30]); g.lineWidth = 5 * k; g.beginPath(); g.moveTo(x, 410); g.lineTo(x + 10 * k, 410 - 92 * k); g.lineTo(x + 34 * k, 410 - 92 * k); g.lineTo(x + 44 * k, 410); g.moveTo(x - 62 * k, 410 - 84 * k); g.lineTo(x + 70 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x - 56 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 64 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 22 * k, 410 - 84 * k); g.stroke(); };
       g.fillStyle = far([92, 90, 86]); g.fillRect(860, 402, 420, 20); crane(930, 1); crane(1090, 1.1);                                          // the quay and two harbour cranes
       g.fillStyle = far([132, 44, 34]); g.beginPath(); g.moveTo(520, 372); g.lineTo(748, 372); g.lineTo(728, 396); g.lineTo(540, 396); g.fill(); g.fillStyle = far([226, 224, 214]); g.fillRect(696, 344, 36, 28); g.fillStyle = far([46, 50, 58]); g.fillRect(706, 330, 12, 16); g.fillStyle = far([140, 134, 122]); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(538 + i * 38, 372); g.lineTo(554 + i * 38, 360); g.lineTo(572 + i * 38, 372); g.fill(); }   // a ship loaded with rock
-    }
   }
   // mountains and forest beyond the quarry rim: fractal ridges with snow above a ragged snow line
   function buildRange(save, weather, L, k = RS) {
@@ -530,10 +533,10 @@ const Render = (() => {
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
-  function leftMm(sim) { const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
+  function leftMm(sim) { if (Look.on) return Look.leftMm(sim, sim.pileShape(), sim.stacker().head.x); const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
-    return { x0: st.head.x - (sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
+    return { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
       y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 };
   }
   function zoomAt(sim, sx, sy, f) {
@@ -548,13 +551,13 @@ const Render = (() => {
   function showAll(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
-    const x0 = st.head.x - (sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
+    const x0 = st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
     const y0 = Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150, y1 = 1260;
     const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
     cam.uz = clamp(Z / Z0, 0.02 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
     // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
     // over the tool bar in this view (shell.html .far) instead of covering the crusher
-    const oy = 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
+    const oy = Look.on ? Look.frameAll(sim, Zr, 250 + FT, y0) - 1130 * Zr : 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
     cam.cx = (x0 + x1) / 2; cam.cy = (CY - oy) / Zr; cam.zT = 0.35;
   }
   // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
@@ -787,7 +790,7 @@ const Render = (() => {
       x += w + P(120);
     }
     // the site pickup parked left of the plant: 5.3 m long, 1.93 m high to the beacon
-    { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi && sim.up.cone ? 18200 : sim.up.vsi || sim.up.cone ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
+    if (!Look.on) { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi && sim.up.cone ? 18200 : sim.up.vsi || sim.up.cone ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
       drawPickup(g, x0, gy, P, sim.save && sim.save.company);
     }
   }
@@ -864,7 +867,9 @@ const Render = (() => {
     const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130 + P(4800), yB = 1130 + P(11300), top = H + PM;
     const vis = (y, h) => C.oy + (y - P(h)) * C.Z < top;
     if (!vis(yA, 4200)) return;
-    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); draw(); ctx.restore(); };
+    const kA = Look.on ? Look.size(sim, yA) : 1, kB = Look.on ? Look.size(sim, yB) : 1;   // (New: a little bigger the nearer it stands)
+    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); if (Look.on) { const s = Look.size(sim, y); ctx.scale(s / mm, s / mm); Look.shade(ctx, w); } else { ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); } draw(); ctx.restore(); };
+    const near = (x, y, s, draw) => { if (s === 1) { draw(); return; } ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y); draw(); ctx.restore(); };
     const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, -y - h, w, h); };                 // y: up from the ground, mm
     const poly = (c, ...p) => { ctx.fillStyle = c; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)); ctx.closePath(); ctx.fill(); };
     const grad = (x, y, w, h, a, b) => { const g = ctx.createLinearGradient(0, -y - h, 0, -y); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(x, -y - h, w, h); };
@@ -882,13 +887,13 @@ const Render = (() => {
       rect(500, 250, 950, 2050, '#2f5d8a'); rect(650, 1300, 650, 800, '#ffe2a0'); rect(400, 0, 1150, 240, '#8a8680');
       window_(1950, 1150, 1300, 950); window_(3750, 1150, 1300, 950);
       rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label(I18N.t('SALES OFFICE'), 2800, 3020, 560, '#f4f1e8', 3500);
-    }); x += P(6700); }
+    }); x += P(6700) * kA; }
     if (up.early) { at(x, yA, 3000, () => {
       cabin(3000, '#e0a21d', '#a87412'); rect(300, 250, 850, 2000, '#3a3f45'); window_(1550, 1100, 1050, 850);
       // the clock: six o'clock, when the driver starts
       ctx.fillStyle = '#2b2d30'; ctx.beginPath(); ctx.arc(1500, -3250, 520, 0, TAU); ctx.fill(); ctx.fillStyle = '#f7f4ea'; ctx.beginPath(); ctx.arc(1500, -3250, 430, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 80; ctx.beginPath(); ctx.moveTo(1500, -3620); ctx.lineTo(1500, -2990); ctx.stroke();
-    }); x += P(4100); }
+    }); x += P(4100) * kA; }
     if (up.stockloader) at(Math.max(x, Math.min(sim.stacker().head.x - P(1500), E.x1 - P(8200))), yA, 7400, () => {
       const Y = '#e8b024', D = '#a87a10', K = '#26282b';
       wheel(5500, 800, Y); 
@@ -909,16 +914,16 @@ const Render = (() => {
       const x0 = E.x0 + P(900), n = clamp(4 + Math.round(((sim.save && sim.save.stock && sim.save.stock.armour) || 0) / 60), 4, 9);   // the stack follows what is in stock
       const B = [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2]];
       at(x0, yB, 6000, () => { for (let i = 0; i < n; i++) { const [a, b] = B[i]; block(850 + a * 1430, -520 - b * 960, 1480, 1060, col, i + 1); } });
-      at(x0 + P(10400), yB, 3600, () => {}); drawGrapple(sim, x0 + P(12000), yB, col);
+      at(x0 + P(10400), yB, 3600, () => {}); near(x0 + P(12000), yB, kB, () => drawGrapple(sim, x0 + P(12000), yB, col));
     }
-    if (up.truck2) { const lv = up.loader || 0, L = sim.trGeom().spec.L + [4100, 4000, 2500, 2700][lv]; at(E.x1 - P(L + 900), yB, L, () => {}); drawTruck(sim, weather, { x: E.x1 - P(L + 900), y: yB }); }
+    if (up.truck2) { const lv = up.loader || 0, L = sim.trGeom().spec.L + [4100, 4000, 2500, 2700][lv]; const tx = E.x1 - P(L + 900) * kB; at(tx, yB, L, () => {}); near(tx, yB, kB, () => drawTruck(sim, weather, { x: tx, y: yB })); }
   }
   // ---------- the big plant (24.12.2026): cones, washing plant, transformer station, rail ----------
   // Painted into the cached scene like the rest of the yard, so it costs nothing per frame. Units: mm, y up from the ground.
   function kitPen(sim) {
     const mm = sim.mmpx, g = ctx, P = (v) => v / mm;
     const K = {
-      P, at: (x, y, w, draw, sh = 230) => { g.save(); g.translate(x, y); g.scale(1 / mm, 1 / mm); if (w) { g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(w / 2, 30, w * 0.54, sh, 0, 0, TAU); g.fill(); } draw(); g.restore(); },
+      P, at: (x, y, w, draw, sh = 230) => { g.save(); g.translate(x, y); if (Look.on) { const s = Look.size(sim, y); g.scale(s / mm, s / mm); if (w) Look.shade(g, w, 3000); draw(); g.restore(); return; } g.scale(1 / mm, 1 / mm); if (w) { g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(w / 2, 30, w * 0.54, sh, 0, 0, TAU); g.fill(); } draw(); g.restore(); },
       rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); },
       poly: (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); },
       line: (c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.stroke(); },
@@ -1065,7 +1070,7 @@ const Render = (() => {
     g.fillStyle = '#8a8680'; g.fillRect(-900, 1130, 2600, 34); g.fillStyle = pat('noise'); g.fillRect(-900, 1130, 2600, 34);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-900, 1162, 2600, 4);
     }
-    { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } }
+    { const keep = ctx, lay = Look.on && Look.kitLayer(g, sim, C); ctx = lay || g; try { drawBigPlant(sim, C); if (lay) Look.props(lay, sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } if (lay) Look.kitDone(g, k); }
     void can; void shovel; void cone;   // the operator himself is the size reference now
     void rh;
   }
@@ -1900,7 +1905,7 @@ const Render = (() => {
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   function frame(sim, save, weather, opt) {
     const dt = opt.dt || 0.016;
-    view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
+    view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
     spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather);
@@ -2503,6 +2508,6 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, changed() { lastKey = ''; } });
+  Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; } });
   return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
