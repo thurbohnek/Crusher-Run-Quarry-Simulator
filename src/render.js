@@ -389,7 +389,7 @@ const Render = (() => {
     // ground and foundation
     // (the yard and the concrete pad are drawn with the surroundings)
     // concrete foundation and the drive motor on its slide rails, left of the crusher
-    if (Look.on) Look.concrete(g, -10, 290, 690, 1130, () => { g.moveTo(-10, 690); g.lineTo(166, 690); g.lineTo(290, G.BOT + 40); g.lineTo(290, 1130); g.lineTo(-10, 1130); g.closePath(); }); else {
+    if (Look.on) Look.concrete(g, -700, 290, 690, 1130, () => { g.moveTo(-10, 690); g.lineTo(166, 690); g.lineTo(290, G.BOT + 40); g.lineTo(290, 1130); g.lineTo(-10, 1130); g.closePath(); }); else {
     const fg = g.createLinearGradient(0, 690, 0, 1130); fg.addColorStop(0, '#77736b'); fg.addColorStop(1, '#4d4a44');
     g.fillStyle = fg; g.beginPath(); g.moveTo(-10, 690); g.lineTo(120, 690); g.lineTo(270, G.BOT + 40); g.lineTo(270, 1130); g.lineTo(-10, 1130); g.closePath(); g.fill();
     g.fillStyle = g.createPattern(tex.noise, 'repeat'); g.fill();
@@ -1033,7 +1033,7 @@ const Render = (() => {
     // supports of the operator platform on the left
     if (Look.on) LookM.legs(g, [-700, -380, -90], G.PLAT_L + 24, 690); else for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
     // motor plinth and foundation continue to the left
-    if (Look.on) { Look.concrete(g, -700, 2, 690, 1130); LookM.motor(g); } else {
+    if (Look.on) { Look.concrete(g, -700, 290, 690, 1130, () => g.rect(-700, 690, 702, 440)); LookM.motor(g); } else {
     g.fillStyle = '#6c6860'; g.fillRect(-700, 690, 690, 440); g.fillStyle = pat('noise'); g.fillRect(-700, 690, 690, 440);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
     }
@@ -1930,7 +1930,7 @@ const Render = (() => {
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
       layers.k = k; layers.back = buildMachineBack(sim, k); layers.front = buildMachineFront(sim, k);
       { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); if (Look.on) LookM.frame(g, sim); else painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
-      if (Look.on) Look.finish(layers.back, k, { light: 0, rimA: 0.3 });
+      if (Look.on) Look.finish(layers.back, k, { light: 0, rimA: 0.3, cut: true });
       layers.machKey = machK;
     }
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
@@ -2084,7 +2084,7 @@ const Render = (() => {
   function drawFlywheel(sim) {
     const M = sim.m, G = Machine.G, R = clamp(500 / sim.mmpx, 260, 470);
     const cx = G.E0.x, cy = G.E0.y;
-    if (Look.on) Look.flywheel(ctx, sim, R, cx, cy, Math.min(QK, 1.5)); else {
+    if (Look.on) { const low = cy + R > 690; if (low) { ctx.save(); ctx.beginPath(); ctx.rect(cx - R - 5, cy - R - 5, R * 2 + 10, 695 - cy + R); ctx.clip(); } Look.flywheel(ctx, sim, R, cx, cy, Math.min(QK, 1.5)); if (low) ctx.restore(); } else {   // (a big wheel runs down behind the foundation)
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(M.theta);
     const paint = sim.tier.paint[0];
     ctx.fillStyle = rgb(mixc(paint, [0, 0, 0], 0.15)); ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.arc(0, 0, R * 0.84, 0, TAU, true); ctx.fill();
