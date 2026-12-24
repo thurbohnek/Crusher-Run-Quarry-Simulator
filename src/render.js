@@ -465,7 +465,7 @@ const Render = (() => {
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
     g.font = '600 15px "Barlow Condensed", "Arial Narrow", sans-serif';
-    g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 564, 688); g.fillText(`Feed ${T.name.replace('PE-', '')} mm`, 564, 706); g.fillText(`${T.weight} t · built ${T.year}`, 564, 723);
+    g.fillText(I18N.t(`${T.kw} kW · ${T.rpm} rpm`), 564, 688); g.fillText(I18N.t(`Feed ${T.name.replace('PE-', '')} mm`), 564, 706); g.fillText(I18N.t(`${T.weight} t · built ${T.year}`), 564, 723);
     bolt(g, 560, 648, 3); bolt(g, 694, 648, 3); bolt(g, 560, 724, 3); bolt(g, 694, 724, 3);
     g.restore();
     // hopper side plates
@@ -483,7 +483,7 @@ const Render = (() => {
     at(A.box[0], A.box[1], 612, 820);
     g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110);
     g.fillStyle = '#d4211a'; g.beginPath(); g.arc(654, 900, 14, 0, TAU); g.fill(); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(654, 900, 20, 0, TAU); g.arc(654, 900, 14, 0, TAU, true); g.fill();
-    g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('EMERGENCY STOP', 654, 934);
+    g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(I18N.t('EMERGENCY STOP'), 654, 934);
     g.restore();
     return c;
   }
@@ -869,7 +869,7 @@ const Render = (() => {
       cabin(5600, '#f0ede4', '#c9c4b6');
       rect(500, 250, 950, 2050, '#2f5d8a'); rect(650, 1300, 650, 800, '#ffe2a0'); rect(400, 0, 1150, 240, '#8a8680');
       window_(1950, 1150, 1300, 950); window_(3750, 1150, 1300, 950);
-      rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label('SALES OFFICE', 2800, 3020, 560, '#f4f1e8', 3500);
+      rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label(I18N.t('SALES OFFICE'), 2800, 3020, 560, '#f4f1e8', 3500);
     }); x += P(6700); }
     if (up.early) { at(x, yA, 3000, () => {
       cabin(3000, '#e0a21d', '#a87412'); rect(300, 250, 850, 2000, '#3a3f45'); window_(1550, 1100, 1050, 850);
@@ -1152,7 +1152,7 @@ const Render = (() => {
     // the stream off the head now falls into the screen, not onto the pile
     void L;
   }
-  function sign(x, gy, txt) {
+  function sign(x, gy, txt) { txt = I18N.t(txt);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     const m = ctx.getTransform ? null : null; void m;
     ctx.restore();
@@ -1375,7 +1375,7 @@ const Render = (() => {
     const sx0 = -740, sw = 120, sh = Math.min(380 / mm, 160);
     ctx.fillStyle = '#8e2f1f'; ctx.beginPath(); ctx.moveTo(sx0, y - sh); ctx.lineTo(sx0 + sw, y - sh); ctx.lineTo(sx0 + sw - 10, y); ctx.lineTo(sx0 + 10, y); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(sx0, y - sh, sw, 8);
-    ctx.fillStyle = '#e8dccb'; ctx.font = `700 ${Math.max(12, 90 / mm)}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.fillText('SCRAP', sx0 + sw / 2, y - sh * 0.4);
+    ctx.fillStyle = '#e8dccb'; ctx.font = `700 ${Math.max(12, 90 / mm)}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.fillText(I18N.t('SCRAP'), sx0 + sw / 2, y - sh * 0.4);
   }
   // ---------- the operator, at true size, side view facing the mouth (right) ----------
   // On the small crusher you see his boots and legs, as in the films; on the big ones the whole man.
@@ -1848,7 +1848,7 @@ const Render = (() => {
     // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
     const faceK = faceKeyOf(save, weather);
     const gravK = gravKeyOf(weather);
-    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : ''].join('|');   // paint and decal: Equipment · Looks
+    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', I18N.lang].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
@@ -2184,7 +2184,7 @@ const Render = (() => {
     if (!sim.up.magnet) return;
     const G = Machine.G, x0 = G.BELT_X0 - 20, y0 = G.BELT_Y - 92;
     ctx.fillStyle = '#d8a520'; ctx.fillRect(x0, y0, 170, 40); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 6, y0 + 40, 182, 10);
-    ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('OVERBAND MAGNET', x0 + 85, y0 + 26);
+    ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + 85, y0 + 26);
     ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0 + 20, y0); ctx.lineTo(x0 + 30, y0 - 40); ctx.moveTo(x0 + 150, y0); ctx.lineTo(x0 + 140, y0 - 40); ctx.stroke();
     void time;
   }

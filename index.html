@@ -461,6 +461,655 @@ const fmt = {
   pct(v) { return Math.round(v * 100) + '%'; }
 };
 
+/* ---- i18n.js ---- */
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   i18n.js — languages. The game is written in English; a dictionary (src/lang_de.js) maps the English text to another
+   language. The game code does not call anything for its texts: a MutationObserver sees the text that is put into the
+   page and swaps it before the picture is drawn. In English the observer is never connected, so nothing changes.
+   Only text nodes are written, never HTML, so buttons, handlers and markup cannot break. Saves stay in English.
+
+   A dictionary: I18N.add('de', { name: 'Deutsch', dec: ',', tho: '.', texts: { 'English': 'Deutsch', … }, rules: [[/regex/, fn], …] })
+   Keys are the whole text as the player sees it. Placeholders:
+     {0}  a part that is itself looked up in the dictionary (a product, a customer, an optional clause); may be empty
+     {n0} a number as the game writes it: 12 · 1,234 · 0.5 · $1,200 · $7.35/t · 40% · 07:00
+     {r0} kept exactly as it is (the company name, a restore code, a version)
+   {n0} and numbers that stand alone get the language's own format (dec, tho). Numbers inside a translation are written that way by hand.
+   Text with <b>, <span> … inside is one key with ¦ where the tags are: 'Last shift you made mostly ¦{0}¦. Finer …'
+   (the translation has the same number of ¦, in the same order). <br> starts a new text.
+   A text that is not a key as a whole is tried sentence by sentence, then part by part at ' · ', ', ' and ' and '. All parts must be
+   known, or the whole text stays English: never half a sentence. test/i18n_scan.js lists what is missing.
+   translate="no" on an element keeps its text (a company name on its own).
+   ============================================================ */
+const I18N = (() => {
+  const KEY = 'rc_lang', dicts = {}, had = new WeakMap(), hadAttr = new WeakMap(), cache = new Map(), miss = new Map();
+  const INLINE = { B: 1, I: 1, EM: 1, STRONG: 1, SMALL: 1, SPAN: 1, A: 1, U: 1 }, SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CANVAS: 1, NOSCRIPT: 1 };
+  const ATTRS = ['aria-label', 'placeholder', 'title'];
+  const NUM = '[-−+~≈×]?\\$?\\d(?:[\\d,.:]*\\d)?(?: ?%)?(?:/t)?';
+  // what is the same in every language: numbers, units, type names, symbols
+  const UNITS = /(?:PE-?|\b(?:HMB|EN|CSS|OSS|FI|D95|VSI|HSI|GPS|Hz|LED|OK|kWh|kWh\/t|kW|MPa|mm\/s|mm|cm|km|kg|t\/h|t|m|h|min|s|A|J|II?)\b|°C)/g;
+  const letters = (s) => /[A-Za-zÀ-ÖØ-öø-ɏ]/.test(s);
+  const neutral = (s) => !letters(s) || !letters(s.replace(UNITS, ''));
+  // numbers as the language writes them (dec, tho in the dictionary): 4,000 → 4.000 · 50.7 → 50,7 · $14.14/t → $14,14/t. Only what
+  // the game wrote as an English number: not 1.0.7, 07:00, 0/32 or 400×600. Always from the English text (srcOf), so never twice.
+  const NUMS = /\d+(?:[.,]\d+)*/g, EN_NUM = /^(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+)$/;
+  const num = (s) => !D || !D.dec ? s : s.replace(NUMS, (x) => EN_NUM.test(x) ? x.replace(/[.,]/g, (c) => c === '.' ? D.dec : D.tho) : x);
+  let lang = 'en', D = null, ob = null, track = false;
+
+  function add(code, d) { dicts[code] = d; d.code = code; d.list = null; }
+  // the keys with placeholders as patterns, the most specific first
+  function compile(d) {
+    d.map = new Map(); d.list = [];
+    for (const k in d.texts) {
+      if (!/\{[nr]?\d\}/.test(k)) { d.map.set(k, d.texts[k]); continue; }
+      const names = [], bits = k.split(/\{([nr]?\d)\}/); let re = '^', lit = 0, long = '';
+      bits.forEach((b, i) => {
+        if (i % 2) { names.push(b); re += b[0] === 'n' ? '(' + NUM + ')' : b[0] === 'r' ? '(.+?)' : '(.*?)'; }
+        else { re += b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); lit += b.length; if (b.length > long.length) long = b; }
+      });
+      d.list.push({ k, re: new RegExp(re + '$'), names, lit: lit + names.filter(n => n[0] === 'n').length, long, out: d.texts[k] });
+    }
+    d.list.sort((a, b) => b.lit - a.lit);
+  }
+  // a text without outer spaces → the translation, or null when it is not known
+  function whole(s) {
+    const x = D.map.get(s); if (x !== undefined) return x;
+    if (s === '' || neutral(s)) return num(s);
+    for (const [re, fn] of D.rules || []) { const m = re.exec(s); if (m) { const r = fn(m); if (r != null) return r; } }
+    for (const p of D.list) {
+      if (!s.includes(p.long)) continue;
+      const m = p.re.exec(s); if (!m) continue;
+      const v = {}; let ok = true;
+      for (let i = 0; i < p.names.length && ok; i++) { const n = p.names[i], c = m[i + 1]; const r = n[0] === 'n' ? num(c) : n[0] === 'r' ? c : part(c); if (r === null) ok = false; else v[n] = r; }
+      if (ok) return p.out.replace(/\{([nr]?\d)\}/g, (a, n) => n in v ? v[n] : a);
+    }
+    return null;
+  }
+  function sentences(s) {
+    const out = []; let a = 0;
+    for (let i = 0; i < s.length - 2; i++) if ((s[i] === '.' || s[i] === '!' || s[i] === '?') && s[i + 1] === ' ' && /[^a-z\d ]/.test(s[i + 2])) { out.push(s.slice(a, i + 1)); a = i + 2; }
+    out.push(s.slice(a)); return out;
+  }
+  function lookup(s) {
+    let r = whole(s); if (r !== null) return r;
+    const S = sentences(s);
+    if (S.length > 1 && S.length < 14) {   // the longest run of sentences that is known, then the rest
+      const out = []; let i = 0;
+      while (i < S.length) { let n = S.length - i, t = null; for (; n > 0; n--) { if (n === S.length) continue; t = whole(S.slice(i, i + n).join(' ')); if (t !== null) break; } if (t === null) break; out.push(t); i += n; }
+      if (i >= S.length) return out.join(' ');
+    }
+    for (const [sep, to] of [[' · ', ' · '], [', ', ', '], [' and ', D.and || ' and ']]) {
+      if (!s.includes(sep)) continue;
+      const P = s.split(sep).map(p => lookup(p)); if (P.every(p => p !== null)) return P.join(to);
+    }
+    return null;
+  }
+  function part(s) { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), r = lookup(m[2]); return r === null ? null : m[1] + r + m[3]; }
+  // any text → its translation or null (cached: the panel writes the same words ten times a second)
+  function tr(s) {
+    if (!D) return null;
+    let r = cache.get(s);
+    if (r === undefined) {
+      const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2].replace(/[ \t\r\n]+/g, ' ');
+      r = lookup(core); if (r !== null) r = r === core ? s : m[1] + r + m[3];
+      if (cache.size > 2500) cache.clear();
+      cache.set(s, r);
+    }
+    return r;
+  }
+  function missed(s, where) { if (track) { s = s.replace(/\s+/g, ' ').trim(); if (s && !miss.has(s)) miss.set(s, where || ''); } }
+  // for text drawn on a canvas: the translation, or the text itself
+  function t(s) { if (!D) return s; const r = tr(String(s)); if (r === null) { missed(String(s), 'canvas'); return s; } return r; }
+
+  // ---------- the page ----------
+  const srcOf = (n) => { const h = had.get(n); return h && h.out === n.nodeValue ? h.src : n.nodeValue; };
+  function put(n, src, out) { if (out === src) return; had.set(n, { src, out }); if (n.nodeValue !== out) n.nodeValue = out; }
+  function runs(el, out) {   // the text nodes of a line of text, split at <br>; null when it holds something that is not inline
+    for (let c = el.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) { if (c.nodeValue.trim()) out[out.length - 1].push(c); }
+      else if (c.nodeType === 1) { if (c.tagName === 'BR') out.push([]); else if (!INLINE[c.tagName] || c.getAttribute('translate') === 'no' || !runs(c, out)) return null; }
+    }
+    return out;
+  }
+  const ownText = (el) => { for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && letters(srcOf(c))) return true; return false; };
+  function walk(el) {
+    if (SKIP[el.tagName] || (el.getAttribute && el.getAttribute('translate') === 'no')) return;
+    if (el.getAttribute) attrs(el);
+    if (!el.firstChild) return;
+    const R = el.firstElementChild && ownText(el) ? runs(el, [[]]) : null;
+    if (R) {
+      for (const ns of R) line(ns, el);
+      for (const c of el.querySelectorAll('[aria-label],[title]')) attrs(c);
+      return;
+    }
+    for (let c = el.firstChild; c; c = c.nextSibling) { if (c.nodeType === 3) line([c], el); else if (c.nodeType === 1) walk(c); }
+  }
+  // one line of text: the whole of it as one key, or each piece on its own; all or nothing
+  function line(ns, el) {
+    if (!ns.length) return;
+    const S = ns.map(srcOf);
+    if (S.every(s => neutral(s) && !D.map.has(s.trim()) && num(s) === s)) { ns.forEach((n, i) => { if (n.nodeValue !== S[i]) n.nodeValue = S[i]; }); return; }
+    if (ns.length > 1) {
+      const j = tr(S.join('¦')), J = j === null ? null : j.split('¦');
+      if (J && J.length === ns.length) { ns.forEach((n, i) => put(n, S[i], J[i])); return; }
+    }
+    const P = S.map(tr);
+    if (P.some(p => p === null)) { missed(S.join('¦'), el.id || el.className || el.tagName); ns.forEach((n, i) => { if (n.nodeValue !== S[i]) n.nodeValue = S[i]; }); return; }
+    ns.forEach((n, i) => put(n, S[i], P[i]));
+  }
+  function attrs(el) {
+    for (const a of ATTRS) {
+      let v = el.getAttribute(a); if (!v) continue;
+      const h = (hadAttr.get(el) || {})[a]; if (h && h.out === v) v = h.src;
+      const r = tr(v); if (r === null) { missed(v, a); continue; }
+      if (r !== v) { const o = hadAttr.get(el) || {}; o[a] = { src: v, out: r }; hadAttr.set(el, o); el.setAttribute(a, r); }
+    }
+  }
+  function work(recs) {
+    const todo = new Set();
+    for (const r of recs) for (const n of r.addedNodes) {
+      let e = n.nodeType === 3 ? n.parentNode : n.nodeType === 1 ? n : null; if (!e || !n.isConnected) continue;
+      if (e.closest && e.closest('[translate="no"]')) continue;
+      while (INLINE[e.tagName] && e.parentNode && ownText(e.parentNode)) e = e.parentNode;   // a word inside a line: the whole line again
+      todo.add(e);
+    }
+    for (const e of todo) { let p = e.parentNode, in2 = false; for (; p; p = p.parentNode) if (todo.has(p)) { in2 = true; break; } if (!in2) walk(e); }
+    ob.takeRecords();
+  }
+  // translate now what was just put into the page (before its size is measured or it is scrolled)
+  function flush() { if (ob && D) { const r = ob.takeRecords(); if (r.length) work(r); } }
+  function back(el) {   // the English texts again
+    const w = document.createTreeWalker(el, 5); let n = w.currentNode;
+    for (; n; n = w.nextNode()) {
+      if (n.nodeType === 3) { const s = srcOf(n); if (s !== n.nodeValue) n.nodeValue = s; }
+      else { const h = hadAttr.get(n); if (h) for (const a in h) if (n.getAttribute(a) === h[a].out) n.setAttribute(a, h[a].src); }
+    }
+  }
+  function use(code) {
+    if (!dicts[code]) code = 'en';
+    flush();   // nothing that is waiting is left behind
+    if (ob) ob.disconnect();
+    if (D) back(document.body);
+    lang = code; D = code === 'en' ? null : dicts[code]; cache.clear(); document.documentElement.lang = code;
+    if (!D) return;
+    if (!D.list) compile(D);
+    walk(document.body);
+    if (!ob) ob = new MutationObserver(work);
+    ob.observe(document.body, { childList: true, subtree: true });
+  }
+  // the player's choice on this device, or else the phone's language when the game has it
+  function pick() {
+    let v = null; try { v = localStorage.getItem(KEY); } catch (e) { /* ignore */ }
+    if (v === 'en' || dicts[v]) return v;
+    const L = String((navigator.languages && navigator.languages[0]) || navigator.language || 'en').slice(0, 2).toLowerCase();
+    return dicts[L] ? L : 'en';
+  }
+  function set(code) { try { localStorage.setItem(KEY, code); } catch (e) { /* ignore */ } use(code); }
+  function start() {
+    use(pick());
+    try { if (window.Studio && Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('lang'); } catch (e) { /* ignore */ }   // the language stays on this device, out of the backup
+  }
+  return { add, start, set, t, tr, flush, walk, srcOf: (el) => el.firstChild && el.firstChild.nodeType === 3 ? srcOf(el.firstChild) : el.textContent,
+    get lang() { return lang; }, get list() { return [['en', 'English']].concat(Object.keys(dicts).map(k => [k, dicts[k].name])); },
+    miss, set track(v) { track = v; }, dicts, neutral };
+})();
+
+/* ---- lang_de.js ---- */
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* German. How the keys work: src/i18n.js. What is missing: node test/i18n_scan.js.
+   Words: CSS = Spaltweite (CSS) · jaw plates = Brechbacken · swing/fixed jaw = bewegliche/feste Backe · toggle plate = Druckplatte ·
+   shims = Beilagen · tension rod = Zugstange · feeder = Aufgeber · hopper = Trichter · overload relay = Motorschutz ·
+   shot rock = Haufwerk · bench = Sohle · overburden = Abraum · stockpile = Halde · scalper = Vorsieb · blow bars = Schlagleisten */
+I18N.add('de', { name: 'Deutsch', and: ' und ', dec: ',', tho: '.',
+rules: (() => {
+  const D = { Sunday: 'Sonntag', Monday: 'Montag', Tuesday: 'Dienstag', Wednesday: 'Mittwoch', Thursday: 'Donnerstag', Friday: 'Freitag', Saturday: 'Samstag' };
+  const M = { January: 'Januar', February: 'Februar', March: 'März', April: 'April', May: 'Mai', June: 'Juni', July: 'Juli', August: 'August', September: 'September', October: 'Oktober', November: 'November', December: 'Dezember' };
+  const d3 = {}, m3 = {}; for (const k in D) d3[k.slice(0, 3)] = D[k].slice(0, 2); for (const k in M) m3[k.slice(0, 3)] = M[k].slice(0, 3);
+  const days = Object.keys(D).join('|'), mon = Object.keys(M).join('|');
+  return [   // dates: 'Monday 5 April 2027', 'Mon 5 Apr', 'Monday'
+    [new RegExp(`^(${days}) (\\d+) (${mon}) (\\d{4})$`), (m) => `${D[m[1]]}, ${m[2]}. ${M[m[3]]} ${m[4]}`],
+    [new RegExp(`^(${Object.keys(d3).join('|')}) (\\d+) (${Object.keys(m3).join('|')})$`), (m) => `${d3[m[1]]} ${m[2]}. ${m3[m[3]]}`],
+    [new RegExp(`^(${days})$`), (m) => D[m[1]]]
+  ];
+})(),
+texts: {
+// ---------- names that stay ----------
+'Crusher': 'Crusher', 'Run': 'Run', 'studio.grane': 'studio.grane', 'Studio.grane': 'Studio.grane', 'Quarry Simulator': 'Steinbruch-Simulator',
+'studio.grane presents': 'studio.grane präsentiert',
+'© 2026 Studio.grane. All rights reserved.': '© 2026 Studio.grane. Alle Rechte vorbehalten.',
+'TAP TO SKIP': 'TIPPEN ZUM ÜBERSPRINGEN',
+
+// ---------- products ----------
+'Shot rock': 'Haufwerk', 'Crusher run 0/250': 'Mineralgemisch 0/250', 'Crusher run 0/120': 'Mineralgemisch 0/120', 'Crusher run 0/90': 'Mineralgemisch 0/90',
+'Sub-base 0/63': 'Frostschutz 0/63', 'Base course 0/32': 'Tragschicht 0/32', 'Aggregate 32/63': 'Schotter 32/63', 'Rock fill 63/120': 'Grobschotter 63/120',
+'Crusher dust 0/4': 'Brechsand 0/4', 'Chippings 4/8': 'Splitt 4/8', 'Aggregate 8/16': 'Splitt 8/16', 'Aggregate 16/32': 'Splitt 16/32',
+'Manufactured sand 0/2': 'Edelbrechsand 0/2', 'Fill 0/63 (scalpings)': 'Füllmaterial 0/63 (Vorsieb)', 'Armourstone 1–6 t': 'Wasserbausteine 1–6 t',
+'unscreened': 'ungesiebt', 'screened': 'gesiebt', 'crushed and screened': 'gebrochen und gesiebt', 'VSI-shaped, washed': 'im VSI geformt, gewaschen', 'soil, sand and grit': 'Boden, Sand und Kies',
+'HMB 1000/3000 and 3000/6000, sorted at the face': 'HMB 1000/3000 und 3000/6000, an der Wand sortiert',
+'screened product': 'gesiebtes Material',
+
+// ---------- rock ----------
+'mica schist': 'Glimmerschiefer', 'marble': 'Marmor', 'gneiss': 'Gneis', 'granite': 'Granit', 'gabbro': 'Gabbro',
+
+// ---------- equipment ----------
+'Equipment': 'Ausrüstung', 'Quarry': 'Steinbruch', 'Plant': 'Anlage',
+'Pedestal-mounted hydraulic breaker': 'Stationärer Hydraulikhammer',
+'Fixed boom at the feed opening. Breaks oversize blocks and clears bridging while the crusher runs, with nobody swinging a sledgehammer.': 'Fester Ausleger am Brechmaul. Zerkleinert Überkorn und löst Brücken, während der Brecher läuft. Niemand muss den Vorschlaghammer schwingen.',
+'Heavier hydraulic breaker (2,000 J)': 'Schwerer Hydraulikhammer (2.000 J)',
+'Bigger hammer and longer boom. Needed once the blocks are a metre across.': 'Größerer Hammer und längerer Ausleger. Nötig, sobald die Blöcke einen Meter groß sind.',
+'Hydraulic setting and overload protection': 'Hydraulische Spaltverstellung und Überlastschutz',
+'Replaces the toggle plate and shims with cylinders. Passes steel and clears overloads automatically, and empties the chamber in seconds. Belongs to this crusher.': 'Zylinder ersetzen Druckplatte und Beilagen. Lässt Stahl durch, löst Überlast von selbst und leert den Brechraum in Sekunden. Gehört zu diesem Brecher.',
+'Frequency converter for the feeder': 'Frequenzumrichter für den Aufgeber',
+'Variable speed drive on the feeder motors. Replaces the five fixed steps with a slider, so you can set the feed rate to the millimetre per second.': 'Stufenlose Drehzahl für die Aufgebermotoren. Ein Schieberegler ersetzt die fünf festen Stufen: Du stellst die Aufgabe auf den Millimeter pro Sekunde ein.',
+'Early start for the driver': 'Frühstart für den Fahrer',
+'The driver starts at 06:00 and has the feeder and hopper loaded when you arrive. Crushing from the first minute. Costs half an hour extra pay per day.': 'Der Fahrer fängt um 06:00 an und hat Aufgeber und Trichter gefüllt, wenn du kommst. Du brichst ab der ersten Minute. Kostet pro Tag eine halbe Stunde Lohn extra.',
+'Automatic lubrication system': 'Zentralschmieranlage',
+'A pump and lines to every bearing. The eccentric bearings get their grease every day without you remembering it. The grease itself still costs.': 'Eine Pumpe mit Leitungen zu jedem Lager. Die Exzenterlager bekommen jeden Tag ihr Fett, ohne dass du daran denkst. Das Fett selbst kostet weiterhin.',
+'Floodlight masts': 'Flutlichtmasten',
+'Two masts with LED floods over the hopper and the belt. Work in the dark: winter mornings, and overtime after sunset.': 'Zwei Masten mit LED-Flutern über Trichter und Band. Arbeiten im Dunkeln: am Wintermorgen und bei Überstunden nach Sonnenuntergang.',
+'Overband magnet': 'Überbandmagnet',
+'Lifts steel off the conveyor before it ends up in the delivery. The steel is sold as scrap.': 'Hebt Stahl vom Förderband, bevor er in der Lieferung landet. Der Stahl wird als Schrott verkauft.',
+'Dump truck 25 t': 'Muldenkipper 25 t', 'A dump truck instead of the tractor. Bigger loads, and the feeder stays full.': 'Ein Muldenkipper statt des Traktors. Größere Fuhren, und der Aufgeber bleibt voll.',
+'Rigid hauler 60 t': 'Starrrahmenkipper 60 t',
+'A rigid-frame quarry hauler, loaded by a big face shovel: 60 t a load, the only truck that keeps a PE-1500 fed. The bigger shovel also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'Ein Muldenkipper mit starrem Rahmen, beladen von einem großen Hochlöffelbagger: 60 t pro Fuhre. Nur er hält einen PE-1500 satt. Der größere Löffel lädt auch größere Blöcke: mit „Großbohrlöcher“ bis etwa 1,8 m. Zerkleinere sie oder sortiere sie als Wasserbausteine aus.',
+'Second truck and driver': 'Zweites Fahrzeug mit Fahrer',
+'Two trucks on the haul road: one tips while the other is loading at the bench. The feed never waits for the haul. A bigger crusher needs it. Extra driver and diesel per day.': 'Zwei Fahrzeuge auf der Strecke: Eines kippt, während das andere an der Wand lädt. Die Aufgabe wartet nie auf die nächste Fuhre. Ein größerer Brecher braucht das. Kostet pro Tag Fahrer und Diesel extra.',
+'Dump truck 40 t': 'Muldenkipper 40 t', 'A big dump truck for a big quarry and a big crusher.': 'Ein großer Muldenkipper für einen großen Steinbruch und einen großen Brecher.',
+'Sorting grapple for armourstone': 'Sortiergreifer für Wasserbausteine',
+'An excavator with a sorting grapple at the face. It picks the blocks too big for your jaw out of each load and stacks them as armourstone 1–6 t for breakwaters and river banks. Blocks you set aside with the chain go to the stack too. Under Workshop you choose how big a block must be to be sorted out.': 'Ein Bagger mit Sortiergreifer an der Wand. Er holt aus jeder Fuhre die Blöcke, die zu groß für deinen Brecher sind, und stapelt sie als Wasserbausteine 1–6 t für Wellenbrecher und Flussufer. Blöcke, die du mit der Kette weglegst, kommen auch auf den Stapel. In der Werkstatt wählst du, ab welcher Größe aussortiert wird.',
+'Electronic detonators and new blast plan': 'Elektronische Zünder und neuer Sprengplan',
+'More even blasting: fewer oversize blocks, more rock that fits the jaw. Drilling and blasting costs a little more per tonne.': 'Gleichmäßigere Sprengung: weniger Überkorn, mehr Gestein, das ins Brechmaul passt. Bohren und Sprengen kostet pro Tonne etwas mehr.',
+'Scalper (pre-screen under the grizzly)': 'Vorsieb (unter dem Stangenrost)',
+'The soil, sand and grit that fall through the grizzly go down a chute to their own pile instead of into your product. Dirty loads no longer spoil the price; the scalpings are sold as cheap fill.': 'Boden, Sand und Kies, die durch den Stangenrost fallen, rutschen auf eine eigene Halde statt in dein Produkt. Schmutzige Fuhren drücken nicht mehr den Preis; das Abgesiebte wird als billiges Füllmaterial verkauft.',
+'Tracked chassis (mobile crusher)': 'Raupenfahrwerk (mobiler Brecher)',
+'Puts the jaw on crawler tracks so it walks to the face. Much shorter haul, about 40% less haulage cost, and you pick the bench you crush from. Belongs to this crusher.': 'Stellt den Backenbrecher auf Raupen, sodass er zur Wand fährt. Viel kürzere Wege, etwa 40% weniger Transportkosten, und du wählst die Sohle, an der du brichst. Gehört zu diesem Brecher.',
+'Water spray dust suppression': 'Staubbindung mit Wasserdüsen',
+'Nozzles over the feed opening and the conveyor. Much less dust, fewer complaints from the neighbours.': 'Düsen über Brechmaul und Förderband. Viel weniger Staub, weniger Beschwerden der Nachbarn.',
+'Sales office': 'Verkaufsbüro',
+'A part-time salesperson with a phone and a price list. One more request every day, and customers pay about 6% more. Costs a little per day.': 'Eine Verkaufskraft in Teilzeit mit Telefon und Preisliste. Jeden Tag eine Anfrage mehr, und die Kunden zahlen etwa 6% mehr. Kostet jeden Tag etwas.',
+'Wheel loader for the stockpile': 'Radlader für die Halde',
+"Loads customers' trucks straight from the pile and keeps the stock area tidy. You can sell about half as much again at spot price, and the pile never grows over the plant. Driver and diesel cost per day.": 'Belädt die Lkw der Kunden direkt von der Halde und hält den Platz sauber. Du kannst etwa die Hälfte mehr zum Tagespreis verkaufen, und die Halde wächst der Anlage nicht über den Kopf. Fahrer und Diesel kosten jeden Tag.',
+'Screening plant (3 decks)': 'Siebanlage (3 Decks)', 'Screens the product into 0/32, 32/63 and 63/120. Pays better than unscreened.': 'Trennt das Material in 0/32, 32/63 und 63/120. Bringt mehr als ungesiebt.',
+'Cone crusher (secondary)': 'Kegelbrecher (zweite Stufe)',
+'Crushes coarse material down to aggregate and chippings: 0/4, 4/8, 8/16 and 16/32. This is where the good prices are. Handles hard, abrasive rock with little wear.': 'Bricht grobes Material zu Brechsand und Splitt: 0/4, 4/8, 8/16 und 16/32. Hier liegen die guten Preise. Schafft hartes, abrasives Gestein mit wenig Verschleiß.',
+'Impact crusher (HSI, secondary)': 'Prallbrecher (HSI, zweite Stufe)',
+'Horizontal shaft impactor instead of a cone: blow bars throw the rock against aprons. Cubical chippings that pay about 7% more and a finer product. Cheap in marble and schist, but the blow bars wear fast in hard gneiss, granite and gabbro.': 'Prallbrecher mit waagerechter Welle statt Kegelbrecher: Schlagleisten schleudern das Gestein gegen Prallplatten. Kubischer Splitt, der etwa 7% mehr bringt, und feineres Material. Günstig in Marmor und Schiefer, aber in hartem Gneis, Granit und Gabbro verschleißen die Schlagleisten schnell.',
+'VSI sand crusher (tertiary)': 'VSI-Sandbrecher (dritte Stufe)',
+'Vertical shaft impactor: rock-on-rock crushing of the fines into manufactured sand 0/2, the best paid product in the quarry. Takes part of the 0/4 and 4/8.': 'Prallbrecher mit senkrechter Welle: bricht das Feine Stein auf Stein zu Edelbrechsand 0/2, dem bestbezahlten Produkt im Steinbruch. Nimmt einen Teil von 0/4 und 4/8.',
+'New crushing line with crew': 'Neue Brechlinie mit Personal',
+'An extra line deeper in the quarry, with its own operator. Produces about 60% of what you manage yourself.': 'Eine zusätzliche Linie tiefer im Steinbruch, mit eigenem Maschinisten. Schafft etwa 60% von dem, was du selbst schaffst.',
+'Extra line': 'Zusätzliche Linie',
+
+// ---------- milestones ----------
+'Tip the first load': 'Die erste Fuhre kippen', 'Tap Tip load. The tractor backs up the ramp and tips shot rock onto the vibrating feeder.': 'Tippe auf „Kippen“. Der Traktor fährt rückwärts die Rampe hoch und kippt Haufwerk auf den Schwingaufgeber.',
+'Crush 5 tonnes': '5 Tonnen brechen', 'The feeder shakes the rock into the jaw. Keep the ammeter out of the red.': 'Der Aufgeber rüttelt das Gestein ins Brechmaul. Halte das Amperemeter aus dem roten Bereich.',
+'Set the feeder speed': 'Aufgeber einstellen', 'Use − and + under Feeder. Slower when the needle goes red, faster when the jaw runs empty.': 'Nimm − und + unter „Aufgeber“. Langsamer, wenn die Nadel in Rot geht, schneller, wenn der Brecher leer läuft.',
+'Break a block with the sledgehammer': 'Einen Block zerschlagen', 'Pick Sledge, hold your finger on top of a block in the feed opening, let go to strike. Corners first; it splits once the cracks have grown.': 'Wähle „Hammer“, halte den Finger oben auf einen Block im Brechmaul und lass los, um zuzuschlagen. Erst die Ecken; er bricht, sobald die Risse groß genug sind.',
+'Finish your first shift': 'Die erste Schicht beenden', 'Work until 15:00 and read the report: what you made, what it cost.': 'Arbeite bis 15:00 und lies den Bericht: was du produziert hast und was es gekostet hat.',
+'Grease the bearings before a shift': 'Die Lager vor einer Schicht schmieren', 'Workshop → Grease. Every day. Dry bearings run hot and wear out.': 'Werkstatt → Schmieren. Jeden Tag. Trockene Lager laufen heiß und verschleißen.',
+'Accept an order': 'Einen Auftrag annehmen', 'Orders → tap a request for details and the advised setting, then Accept.': 'Aufträge → tippe auf eine Anfrage: Details und empfohlene Einstellung. Dann „Annehmen“.',
+'Deliver a whole order': 'Einen Auftrag ganz ausliefern', 'Set the CSS the order asks for and keep crushing until it is filled. Late delivery costs 4% a day.': 'Stelle die Spaltweite (CSS) ein, die der Auftrag braucht, und brich weiter, bis er voll ist. Verspätung kostet 4% pro Tag.',
+'Deliver 150 t in one day': '150 t an einem Tag liefern', 'Keep the chamber full all day: AUTO feed, the right feeder speed, and clear jams fast.': 'Halte den Brechraum den ganzen Tag voll: AUTO an, Aufgeber richtig eingestellt und Verklemmungen schnell lösen.',
+'Keep a spare toggle plate in stock': 'Eine Druckplatte auf Lager haben', 'Workshop → Spare toggle plate. Steel in the jaw snaps it; without a spare the plant stands for hours.': 'Werkstatt → Ersatz-Druckplatte. Stahl im Brecher lässt sie brechen; ohne Ersatz steht die Anlage stundenlang.',
+'Turn or replace the jaw plates': 'Die Brechbacken wenden oder ersetzen', 'Workshop → turn a plate when the bottom teeth are 30–50% worn, replace when both ends are gone.': 'Werkstatt → eine Backe wenden, wenn die unteren Zähne zu 30–50% verschlissen sind. Ersetzen, wenn beide Enden runter sind.',
+'Buy your first upgrade': 'Die erste Ausrüstung kaufen', 'Equipment. Small things first: the frequency converter, early start or automatic lubrication.': 'Ausrüstung. Erst die kleinen Dinge: Frequenzumrichter, Frühstart oder Zentralschmierung.',
+'Run the quarry for two weeks': 'Den Steinbruch zwei Wochen führen', 'Ten working days without going bust.': 'Zehn Arbeitstage ohne Pleite.',
+'Buy the PE-600×900': 'Den PE-600×900 kaufen', 'Equipment → New crusher. Save up, or borrow against the machines in the Bank.': 'Ausrüstung → Neuer Brecher. Spare darauf oder leih dir bei der Bank Geld auf die Maschinen.',
+'Install the screening plant': 'Die Siebanlage aufbauen', 'Equipment → Plant. Screened products pay better and open new orders.': 'Ausrüstung → Anlage. Gesiebtes Material bringt mehr und öffnet neue Aufträge.',
+'Deliver {n0} tonnes in total': 'Insgesamt {n0} Tonnen liefern', 'Keep going.': 'Weiter so.',
+'Buy the PE-900×1200': 'Den PE-900×1200 kaufen', 'A primary crusher for a proper quarry.': 'Ein Vorbrecher für einen richtigen Steinbruch.',
+'Install a secondary crusher': 'Einen Nachbrecher aufbauen', 'Equipment → Plant: a cone or an impact crusher. Chippings and fine aggregate: the best prices.': 'Ausrüstung → Anlage: Kegel- oder Prallbrecher. Splitt und feine Körnungen: die besten Preise.',
+'Two crushing lines help.': 'Zwei Brechlinien helfen.',
+'Buy the PE-1200×1500': 'Den PE-1200×1500 kaufen', 'Metre-sized blocks and 400–800 t/h.': 'Metergroße Blöcke und 400–800 t/h.', 'The biggest jaw in the catalogue.': 'Der größte Backenbrecher im Katalog.',
+'Run three crushing lines': 'Drei Brechlinien betreiben', 'Equipment → New crushing line with crew, twice.': 'Ausrüstung → Neue Brechlinie mit Personal, zweimal.',
+'A real quarry: {n0} tonnes': 'Ein richtiger Steinbruch: {n0} Tonnen', 'From a used PE-400 and a tractor to a quarry that supplies the whole region.': 'Vom gebrauchten PE-400 mit Traktor zum Steinbruch, der die ganze Region beliefert.',
+'With {0} and {n0} t behind you, {1} asks for three lots of aggregate for {2}. Deliver all three.': 'Mit {0} und {n0} t Erfahrung bekommst du eine Anfrage: {1} braucht drei Lose Gestein für {2}. Liefere alle drei.',
+'a PE-1200×1500 or bigger': 'einem PE-1200×1500 oder größer', 'the biggest jaw': 'dem größten Backenbrecher',
+'the last stretch of the motorway': 'das letzte Stück der Autobahn', 'the track ballast and formation': 'Gleisschotter und Unterbau', 'the new outer breakwater': 'den neuen Außenwellenbrecher', '3 km of runway pavement': '3 km Landebahn',
+'Buy the PE-1500×2000': 'Den PE-1500×2000 kaufen', 'The biggest jaw in the catalogue: 400 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.': 'Der größte Backenbrecher im Katalog: 400 kW und Blöcke bis 1,3 m. Er braucht einen 60-t-Kipper, um satt zu werden.',
+'Deliver 500 t of armourstone': '500 t Wasserbausteine liefern', 'Quarry → Sorting grapple. Sort the big blocks out at the face and sell them to the harbour and river works.': 'Steinbruch → Sortiergreifer. Sortiere die großen Blöcke an der Wand aus und verkaufe sie für Hafen- und Flussbau.',
+'Grand Project II': 'Großprojekt II', 'Grand Project II: {0}': 'Großprojekt II: {0}', 'At {n0} t delivered in total, the next grand project comes to your quarry: three big lots at a premium.': 'Ab insgesamt {n0} t kommt das nächste Großprojekt in deinen Steinbruch: drei große Lose zum Spitzenpreis.',
+
+// ---------- quarries and grand projects ----------
+'Rockside Quarry': 'Steinbruch Rockside', 'Where it all started.': 'Hier hat alles angefangen.',
+'Northern Ridge': 'Nordgrat', 'Hard granite and gabbro high on the ridge. Tough on plates, but the rock fetches top prices.': 'Harter Granit und Gabbro hoch am Grat. Hart für die Brechbacken, aber das Gestein bringt Spitzenpreise.',
+'Harbour Cliffs': 'Hafenklippen', 'Gneiss and schist right by the sea. Short haul and a big market by the harbour, but softer, flakier rock.': 'Gneis und Schiefer direkt am Meer. Kurze Wege und ein großer Markt am Hafen, aber weicheres, plattigeres Gestein.',
+'Black Fell': 'Schwarzer Berg', 'Deep dark gabbro. The hardest rock in the region and the best chippings money can buy.': 'Tiefer, dunkler Gabbro. Das härteste Gestein der Region und der beste Splitt, den es zu kaufen gibt.',
+'Coastline Motorway Consortium': 'Konsortium Küstenautobahn', 'Northern Rail Partnership': 'Bahnkonsortium Nord', 'Port Authority': 'Hafenbehörde', 'Regional Airport Ltd': 'Regionalflughafen GmbH',
+'The Coastal Motorway: the last 12 km': 'Die Küstenautobahn: die letzten 12 km', 'the Coastal Motorway (the last 12 km)': 'die Küstenautobahn (die letzten 12 km)', 'The Coastal Motorway': 'Die Küstenautobahn', 'the Coastal Motorway': 'die Küstenautobahn',
+'The Ridge Rail Link: track ballast and formation': 'Die Gratbahn: Gleisschotter und Unterbau', 'the Ridge Rail Link (track ballast and formation)': 'die Gratbahn (Gleisschotter und Unterbau)', 'The Ridge Rail Link': 'Die Gratbahn', 'the Ridge Rail Link': 'die Gratbahn',
+'The new outer breakwater': 'Der neue Außenwellenbrecher', 'The Outer Breakwater': 'Der Außenwellenbrecher',
+'The new runway: 3 km of pavement': 'Die neue Landebahn: 3 km Belag', 'the new runway (3 km of pavement)': 'die neue Landebahn (3 km Belag)', 'The New Runway': 'Die neue Landebahn', 'the new runway': 'die neue Landebahn',
+'opens on your rock.': 'wird auf deinem Gestein eröffnet.', 'runs on your ballast.': 'fährt auf deinem Schotter.', 'holds back the sea with your rock.': 'hält mit deinem Gestein das Meer zurück.', 'lands its first jets on your aggregate.': 'empfängt die ersten Jets auf deinem Gestein.',
+'All three lots are in. The Coastal Motorway will open on your rock.': 'Alle drei Lose sind geliefert. Die Küstenautobahn wird auf deinem Gestein eröffnet.',
+'All three lots are in. The first trains will run on your ballast.': 'Alle drei Lose sind geliefert. Die ersten Züge fahren auf deinem Schotter.',
+'All three lots are in. The new breakwater holds back the sea with your rock.': 'Alle drei Lose sind geliefert. Der neue Wellenbrecher hält mit deinem Gestein das Meer zurück.',
+'All three lots are in. The first jets will land on your aggregate.': 'Alle drei Lose sind geliefert. Die ersten Jets landen auf deinem Gestein.',
+'The Coastal Motorway, phase II: the bridge approaches': 'Die Küstenautobahn, Phase II: die Brückenrampen', 'The Ridge Rail Link, phase II: the tunnel section': 'Die Gratbahn, Phase II: der Tunnelabschnitt',
+'The Outer Breakwater, phase II: the harbour extension': 'Der Außenwellenbrecher, Phase II: die Hafenerweiterung', 'The New Runway, phase II: taxiways and aprons': 'Die neue Landebahn, Phase II: Rollwege und Vorfeld',
+'the bridge approaches': 'die Brückenrampen', 'the tunnel section': 'der Tunnelabschnitt', 'the harbour extension': 'die Hafenerweiterung', 'taxiways and aprons': 'Rollwege und Vorfeld',
+'All three lots of phase II are in. The bridge approaches stand on your rock.': 'Alle drei Lose der Phase II sind geliefert. Die Brückenrampen stehen auf deinem Gestein.',
+'All three lots of phase II are in. The tunnel section is ballasted with your rock.': 'Alle drei Lose der Phase II sind geliefert. Im Tunnelabschnitt liegt dein Schotter.',
+'All three lots of phase II are in. The harbour extension is built on your rock.': 'Alle drei Lose der Phase II sind geliefert. Die Hafenerweiterung steht auf deinem Gestein.',
+'All three lots of phase II are in. The taxiways are paved with your aggregate.': 'Alle drei Lose der Phase II sind geliefert. Die Rollwege bestehen aus deinem Gestein.',
+'Lot 1: asphalt chippings': 'Los 1: Asphaltsplitt', 'Lot 2: base course': 'Los 2: Tragschicht', 'Lot 3: sub-base and embankment': 'Los 3: Frostschutz und Damm',
+
+// ---------- customers and jobs ----------
+'Riverside Council': 'Gemeinde Riverside', 'water main trench': 'Graben für die Wasserleitung', 'County Highways': 'Kreisstraßenamt', 'road widening': 'Straßenverbreiterung',
+'Baker & Sons Builders': 'Baker & Söhne Bau', 'house plot': 'Baugrundstück', 'National Roads Agency': 'Staatliches Straßenamt', 'motorway junction': 'Autobahnkreuz',
+'Northern Power': 'Energieversorger Nord', 'access road to a substation': 'Zufahrt zum Umspannwerk', 'Harbour Industrial Park': 'Industriepark Hafen', 'foundation for a new hall': 'Fundament für eine neue Halle',
+'Valley Council': 'Talgemeinde', 'footpath and cycle track': 'Geh- und Radweg', 'Stonebridge Construction': 'Stonebridge Bau', 'car park': 'Parkplatz',
+'Private customer': 'Privatkunde', 'driveway and drainage': 'Einfahrt und Drainage', 'Rail Network': 'Schienennetz', 'level crossing': 'Bahnübergang',
+'Coastline Fish Farms': 'Küsten-Fischzucht', 'quay and breakwater': 'Kai und Wellenbrecher', 'City Asphalt Works': 'Städtisches Asphaltwerk', 'aggregate for asphalt': 'Splitt für Asphalt',
+'armourstone for the breakwater toe': 'Wasserbausteine für den Wellenbrecherfuß', 'River Board': 'Wasserverband', 'bank protection after the spring floods': 'Uferschutz nach dem Frühjahrshochwasser',
+'Coastal Defence Works': 'Küstenschutz', 'rock revetment for the sea wall': 'Steindeckwerk für die Ufermauer', 'Lakeside Marina': 'Marina am See', 'armourstone for the new jetty': 'Wasserbausteine für den neuen Steg',
+'Rail Infrastructure': 'Bahninfrastruktur', 'scour protection at a river bridge': 'Kolkschutz an einer Flussbrücke',
+'Frame agreement: {n0} t every week for {n1} weeks': 'Rahmenvertrag: {n0} t pro Woche, {n1} Wochen lang', 'Frame agreement, week {n0} of {n1}': 'Rahmenvertrag, Woche {n0} von {n1}', '{0} (tender)': '{0} (Ausschreibung)',
+
+// ---------- crushers ----------
+'Used jaw crusher. Shims and toggle plate. Fine to start with.': 'Gebrauchter Backenbrecher. Beilagen und Druckplatte. Gut für den Anfang.',
+'Double the capacity and 55 kW. Takes blocks up to half a metre.': 'Doppelte Leistung und 55 kW. Schluckt Blöcke bis zu einem halben Meter.',
+'Primary crusher for a proper quarry. 50 tonnes of steel, 132 kW.': 'Vorbrecher für einen richtigen Steinbruch. 50 Tonnen Stahl, 132 kW.',
+'Stationary primary plant. Metre-sized blocks, 400–800 t/h.': 'Stationäre Vorbrechanlage. Metergroße Blöcke, 400–800 t/h.',
+'The biggest jaw in the catalogue. 400 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.': 'Der größte Backenbrecher im Katalog. 400 kW, Blöcke bis 1,3 m, hydraulische Spaltverstellung und Überlastschutz serienmäßig. Braucht einen 60-t-Kipper, um satt zu werden.',
+
+// ---------- drawn in the picture ----------
+'{n0} kW · {n1} rpm': '{n0} kW · {n1} U/min', 'Feed {0} mm': 'Maul {0} mm', '{n0} t · built {n1}': '{n0} t · Bj. {n1}', 'EMERGENCY STOP': 'NOT-HALT', 'SALES OFFICE': 'VERKAUF', 'SCRAP': 'SCHROTT', 'OVERBAND MAGNET': 'ÜBERBANDMAGNET',
+'CONE': 'KEGELBRECHER', 'IMPACTOR': 'PRALLBRECHER', 'VSI SAND': 'VSI-SAND', 'FILL 0/63': 'FÜLLMATERIAL 0/63',
+
+// ---------- title and new company ----------
+'Your own aggregate quarry. A used jaw crusher with a vibrating feeder, a tractor with a tipping trailer and a quarry in the mountains. Crush shot rock, keep the machine alive, deliver orders and grow the plant.': 'Dein eigener Steinbruch in den Bergen. Ein gebrauchter Backenbrecher mit Schwingaufgeber und ein Traktor mit Kippanhänger. Brich Haufwerk, halte die Maschine am Leben, liefere Aufträge aus und baue die Anlage aus.',
+'Continue · {r0}, day {n0}': 'Weiter · {r0}, Tag {n0}', '{r0}: rescue offer': '{r0}: Rettungsangebot', 'New company': 'Neue Firma', 'Handbook': 'Handbuch', 'Settings': 'Optionen',
+'🔊 Sound on': '🔊 Ton an', '🔇 Sound off': '🔇 Ton aus',
+"Your saved company could not be read. A copy is kept on this device, so a new company won't delete it.": 'Deine gespeicherte Firma ließ sich nicht lesen. Eine Kopie bleibt auf diesem Gerät, eine neue Firma löscht sie nicht.',
+'Your saved company could not be read, and a new company replaces it.': 'Deine gespeicherte Firma ließ sich nicht lesen. Eine neue Firma ersetzt sie.',
+'You have bought a used 1998 PE-400×600, hired a tractor with a tipping trailer and a driver, and got permission to take rock from a bench in the quarry. The plates are half worn. There is {n0} in the account{0}.': 'Du hast einen gebrauchten PE-400×600 von 1998 gekauft, einen Traktor mit Kippanhänger samt Fahrer gemietet und darfst an einer Sohle im Steinbruch abbauen. Die Brechbacken sind halb verschlissen. Auf dem Konto sind {n0}{0}.',
+', with your head start: customers know your name': ', dank deines Vorsprungs: Die Kunden kennen deinen Namen',
+'Company name': 'Firmenname', 'How a day works': 'So läuft ein Tag',
+'A shift is 07–15. The tractor tips shot rock onto the feeder, the feeder shakes it forward to the jaw, and the jaw crushes whatever fits.': 'Eine Schicht geht von 07 bis 15 Uhr. Der Traktor kippt Haufwerk auf den Aufgeber, der rüttelt es zum Brecher, und der Brecher bricht, was hineinpasst.',
+'Blocks that are too big get stuck in the feed opening. Hit the top of them with the sledgehammer, never down in the jaw.': 'Zu große Blöcke bleiben im Brechmaul stecken. Schlag mit dem Hammer oben drauf, nie unten im Brecher.',
+'Watch the ammeter. Overload trips the motor overload relay, steel snaps the toggle plate.': 'Behalte das Amperemeter im Auge. Bei Überlast löst der Motorschutz aus, Stahl lässt die Druckplatte brechen.',
+'After the shift: deliver orders, pay the bills, maintain and invest.': 'Nach der Schicht: Aufträge ausliefern, Rechnungen zahlen, warten und investieren.',
+'A new company deletes the one you have now.': 'Eine neue Firma löscht deine jetzige.', 'Start company': 'Firma gründen', 'Back': 'Zurück', 'Yes, delete the old company and start over': 'Ja, alte Firma löschen',
+
+// ---------- office ----------
+'Overview': 'Übersicht', 'Orders': 'Aufträge', 'Orders ({n0})': 'Aufträge ({n0})', 'Workshop': 'Werkstatt', 'Workshop (!)': 'Werkstatt (!)', 'Bank': 'Bank',
+'{r0} · day {n0}': '{r0} · Tag {n0}', '{r0} ¦★ Veteran¦ · day {n0}': '{r0} ¦★ Veteran¦ · Tag {n0}', '★ Veteran': '★ Veteran', 'Played since the first version': 'Spielt seit der ersten Version',
+'Sunny': 'Sonnig', 'Clear, {n0} °C': 'Klar, {n0} °C', 'Overcast': 'Bedeckt', 'Rain': 'Regen', 'Snow': 'Schnee', 'Frost': 'Frost', 'Fog': 'Nebel', 'sunny': 'sonnig', 'clear': 'klar', 'overcast': 'bedeckt', 'rain': 'Regen', 'snow': 'Schnee', 'frost': 'Frost', 'fog': 'Nebel',
+'{0}, {n0} °C': '{0}, {n0} °C', '{0} {n0} °C': '{0} {n0} °C', '{0}: {1}, {n0} °C': '{0}: {1}, {n0} °C', 'daylight {n0}–{n1}': 'hell {n0}–{n1}',
+'Balance': 'Konto', 'Loan': 'Kredit', 'Reputation': 'Ruf', 'Start shift · 07:00': 'Schicht starten · 07:00', 'Start first shift · 07:00': 'Erste Schicht starten · 07:00',
+'No shifts yet. Day one starts when you press Start shift.': 'Noch keine Schicht. Tag eins beginnt, wenn du auf „Schicht starten“ tippst.',
+'Output and result for recent days': 'Produktion und Ergebnis der letzten Tage', 'Bars: tonnes delivered': 'Balken: gelieferte Tonnen', 'Line: result per day': 'Linie: Ergebnis pro Tag',
+'Next goal · {n0}/{n1} done': 'Nächstes Ziel · {n0}/{n1} geschafft', 'All {n0} milestones done': 'Alle {n0} Meilensteine geschafft', 'A real quarry': 'Ein richtiger Steinbruch',
+'Recent days': 'Letzte Tage', 'Stockpile': 'Halde', 'Nothing in stock. What you produce is sold or goes to orders after the shift.': 'Nichts auf Halde. Was du produzierst, wird nach der Schicht verkauft oder geht in die Aufträge.',
+'The stockpile is growing: the market cannot take everything you crush. Take more orders, or invest in a screen and cone crusher so you can sell more products. Blasting and wear are paid per tonne, sold or not.': 'Die Halde wächst: Der Markt nimmt nicht alles, was du brichst. Nimm mehr Aufträge an oder investiere in Siebanlage und Kegelbrecher, dann kannst du mehr Sorten verkaufen. Sprengen und Verschleiß zahlst du pro Tonne, verkauft oder nicht.',
+'The quarry': 'Der Steinbruch', 'The bench now yields mostly {0}. The deeper you go, the harder and more abrasive the rock gets.': 'Die Sohle liefert jetzt vor allem {0}. Je tiefer du kommst, desto härter und abrasiver wird das Gestein.',
+'The investor takes {n0} of your income until day {n1}.': 'Bis Tag {n1} gehen {n0} deiner Einnahmen an den Investor.',
+'The machine': 'Die Maschine', 'Jaw plates (worst tooth)': 'Brechbacken (schlechtester Zahn)', 'Bearings': 'Lager', 'V-belts': 'Keilriemen', 'Spare toggle plates in stock: {n0} · CSS {n1} mm': 'Druckplatten auf Lager: {n0} · CSS {n1} mm',
+'Yes, move and end them': 'Ja, umziehen und beenden', 'Yes, move the company': 'Ja, mit der Firma umziehen', 'Moving ends {0}.': 'Der Umzug beendet {0}.',
+'Welcome to {0}. New rock, new customers, and one day a new grand project.': 'Willkommen: {0}. Neues Gestein, neue Kunden und eines Tages ein neues Großprojekt.',
+'Finish or cancel your orders first.': 'Erledige oder storniere zuerst deine Aufträge.', 'Not enough money in the account.': 'Nicht genug Geld auf dem Konto.',
+'the frame agreement with {0} ({n0} week left, no bonus)': 'den Rahmenvertrag mit {0} (noch {n0} Woche, kein Bonus)', 'the frame agreement with {0} ({n0} weeks left, no bonus)': 'den Rahmenvertrag mit {0} (noch {n0} Wochen, kein Bonus)',
+'the frame agreement with {0} ({n0} week left, no bonus) and {1}': 'den Rahmenvertrag mit {0} (noch {n0} Woche, kein Bonus) und {1}', 'the frame agreement with {0} ({n0} weeks left, no bonus) and {1}': 'den Rahmenvertrag mit {0} (noch {n0} Wochen, kein Bonus) und {1}',
+'the frame agreement with {0} ({n0} week left, no bonus), {1}': 'den Rahmenvertrag mit {0} (noch {n0} Woche, kein Bonus), {1}', 'the frame agreement with {0} ({n0} weeks left, no bonus), {1}': 'den Rahmenvertrag mit {0} (noch {n0} Wochen, kein Bonus), {1}',
+'your bid on the {0} tender': 'dein Gebot bei der Ausschreibung ({0})', 'the open tender from {0}': 'die offene Ausschreibung ({0})',
+'New quarries': 'Neue Steinbrüche', 'Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.': 'Du hast dir einen Namen gemacht. Grundbesitzer bieten dir die Rechte an neuen Steinbrüchen an. Maschinen, Halde und Ruf nimmst du mit; der Umzug kostet Geld, und du darfst dabei keine offenen Aufträge haben.',
+'Prices ×{n0} · market ×{n1} · haulage ×{n2} · its own grand project: {0}': 'Preise ×{n0} · Markt ×{n1} · Transport ×{n2} · eigenes Großprojekt: {0}', 'Prices ×{n0} · market ×{n1} · haulage ×{n2} · its own grand project: the new outer breakwater': 'Preise ×{n0} · Markt ×{n1} · Transport ×{n2} · eigenes Großprojekt: der neue Außenwellenbrecher', 'Move here · {n0}': 'Hierher ziehen · {n0}',
+'Finish or cancel your active order first{0}.': 'Erledige oder storniere zuerst deinen offenen Auftrag{0}.', 'Finish or cancel your {n0} active orders first{0}.': 'Erledige oder storniere zuerst deine {n0} offenen Aufträge{0}.', '(a frame agreement week counts)': '(eine Rahmenvertragswoche zählt mit)',
+
+// ---------- orders ----------
+'Frame agreements': 'Rahmenverträge', '{n0} t {0} every week · {n1}': '{n0} t {0} pro Woche · {n1}', 'week {n0}/{n1}': 'Woche {n0}/{n1}', '{n0} of {n1} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement': '{n0} von {n1} Wochen geliefert · 5% Bonus, wenn alle da sind · eine Woche mit drei Tagen Verspätung beendet den Vertrag',
+'Active orders ({n0}/{n1})': 'Offene Aufträge ({n0}/{n1})', 'Active orders ({n0}/{n1} · 1 place held for your tender bid)': 'Offene Aufträge ({n0}/{n1} · 1 Platz für dein Gebot frei gehalten)',
+'★ Grand project': '★ Großprojekt', 'due day {n0}': 'fällig Tag {n0}', 'weekly': 'wöchentlich', 'Tap for details and settings ›': 'Details und Einstellung ›',
+'No active orders. Without orders you sell at spot price, and demand is limited.': 'Keine offenen Aufträge. Ohne Aufträge verkaufst du zum Tagespreis, und die Nachfrage ist begrenzt.',
+'Requests': 'Anfragen', 'Order book full ({n0}/{n1}): finish or cancel an order{0} to accept a new one.': 'Auftragsbuch voll ({n0}/{n1}): Erledige oder storniere einen Auftrag{0}, um einen neuen anzunehmen.', ', or withdraw your tender bid,': ' oder zieh dein Gebot zurück',
+'Accept all 3': 'Alle 3 annehmen', 'Sign': 'Abschließen', 'Accept': 'Annehmen', 'Decline': 'Ablehnen', 'regular customer': 'Stammkunde', 'needs new equipment': 'neue Ausrüstung nötig', 'matches your output': 'passt zu deinem Material', 'needs finer CSS': 'feinerer Spalt nötig',
+'{n0} (spot {n1}) · {0} · late delivery costs {n2} per day': '{n0} (Tagespreis {n1}) · {0} · Verspätung kostet {n2} pro Tag', '{n0} weekly deliveries': '{n0} Lieferungen, eine pro Woche', 'deliver by day {n0}: {n1} working days, today included': 'liefern bis Tag {n0}: {n1} Arbeitstage, heute mitgezählt',
+'No new requests today.': 'Heute keine neuen Anfragen.',
+'Last shift you made mostly ¦{0}¦. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.': 'Letzte Schicht kam vor allem ¦{0}¦ heraus. Feineres Material darfst du liefern, wo gröberes verlangt ist (0/63 geht als 0/90), umgekehrt nicht. Die Spaltweite (CSS) stellst du in der Werkstatt ein.',
+"After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.": 'Nach jeder Schicht geht das Material zuerst in Aufträge, die dieses Produkt brauchen. Die Sieblinie bestimmt das Produkt: Nur mit dem Backenbrecher wird alles als ein Gemisch verkauft, und das Größtkorn (D95) entscheidet, wie es heißt.',
+'Order book full: finish or cancel an order to bid.': 'Auftragsbuch voll: Erledige oder storniere einen Auftrag, um zu bieten.',
+'late by {n0} working day': '{n0} Arbeitstag zu spät', 'late by {n0} working days': '{n0} Arbeitstage zu spät', 'due today: the last shift': 'heute fällig: die letzte Schicht', '{n0} working days left, today included': 'noch {n0} Arbeitstage, heute mitgezählt',
+'Tender': 'Ausschreibung', "Open tender · bids close after today's shift": 'Offene Ausschreibung · Gebote bis nach der heutigen Schicht',
+"If you win, it is due on day {n0}: {n1} working days, starting tomorrow. The buyer's guide price is {n2}: bid lower and you are more likely to win.": 'Wenn du gewinnst, ist sie an Tag {n0} fällig: {n1} Arbeitstage ab morgen. Der Richtpreis des Käufers ist {n2}: Wer darunter bietet, gewinnt eher.',
+'Sharp {n0} · {n1}': 'Scharf {n0} · {n1}', 'List {n0} · {n1}': 'Liste {n0} · {n1}', 'Premium {n0} · {n1}': 'Premium {n0} · {n1}', 'Withdraw bid': 'Gebot zurückziehen',
+'Your bid is in. It holds a place in your order book until the result comes after the shift.': 'Dein Gebot ist abgegeben. Es hält einen Platz im Auftragsbuch frei, bis nach der Schicht das Ergebnis kommt.',
+'‹ Orders': '‹ Aufträge', 'Product': 'Produkt', 'Grading': 'Körnung', 'Amount': 'Menge', '{n0} t (delivered {n1} t)': '{n0} t ({n1} t geliefert)', 'Price': 'Preis', '{n0} · spot today {n1}': '{n0} · Tagespreis {n1}', 'Order value': 'Auftragswert', 'Deadline': 'Termin',
+'day {n0} (late: a penalty every day)': 'Tag {n0} (zu spät: jeden Tag Strafe)', 'day {n0} ({0})': 'Tag {n0} ({0})', '{n0} t every week for {n1} weeks': '{n0} t pro Woche, {n1} Wochen lang', 'day {n0} if you accept today ({n1} working days, today included)': 'Tag {n0}, wenn du heute annimmst ({n1} Arbeitstage, heute mitgezählt)',
+'Shape': 'Kornform', 'Flakiness index FI ≤ {n0}{0}. Flakier chippings are paid 20% less.': 'Plattigkeit FI ≤ {n0}{0}. Für plattigeren Splitt gibt es 20% weniger.', '(your last chippings: FI {n0})': '(dein letzter Splitt: FI {n0})',
+'If late': 'Bei Verzug', '{n0} per day per lot; the consortium waits, but your reputation drops': '{n0} pro Tag und Los; der Kunde wartet, aber dein Ruf sinkt', '{n0} per day; cancelled after 3 days late, and your reputation drops': '{n0} pro Tag; nach 3 Tagen Verzug storniert, und dein Ruf sinkt',
+'0–{n0} mm, unscreened (top size D95 ≤ {n1} mm)': '0–{n0} mm, ungesiebt (Größtkorn D95 ≤ {n1} mm)', 'How to make it': 'So stellst du es her', 'Advised CSS': 'Empfohlene CSS', '{n0} mm¦ ({0}: {n1}–{n2} mm, now {n3} mm)': '{n0} mm¦ ({0}: {n1}–{n2} mm, jetzt {n3} mm)',
+'Share of your output': 'Anteil an deiner Menge', 'about {n0}': 'etwa {n0}', 'Needs': 'Nötig', 'nothing new, you have what it takes': 'nichts Neues, du hast alles', 'Set CSS to {n0} mm': 'CSS auf {n0} mm stellen', 'Can you make it in time?': 'Schaffst du es rechtzeitig?',
+'Needed per day': 'Nötig pro Tag', '{n0} t of {0}': '{n0} t {0}', 'You make per day': 'Du schaffst pro Tag', 'about {n0} t of it (from {n1} t in total)': 'etwa {n0} t davon (von {n1} t insgesamt)',
+'You need: {0}. Buy it under Equipment.': 'Dir fehlt: {0}. Kaufe es unter „Ausrüstung“.', 'You can make this in time if you run the crusher at the advised setting.': 'Du schaffst das rechtzeitig, wenn der Brecher mit der empfohlenen Einstellung läuft.', 'Tight. Full shifts at the advised setting, or a little overtime.': 'Knapp. Volle Schichten mit der empfohlenen Einstellung oder ein paar Überstunden.', 'Probably not in time at your current output. Take it only if you can produce much more per day.': 'Mit deiner jetzigen Leistung wohl nicht rechtzeitig. Nimm ihn nur an, wenn du pro Tag viel mehr schaffst.',
+'sorting grapple': 'Sortiergreifer', 'screening plant': 'Siebanlage', 'cone or impact crusher': 'Kegel- oder Prallbrecher',
+'The grapple sorts the blocks out of each load at the face, before the jaw. A bigger truck brings bigger blocks; with "every block of a tonne or more" you get more armourstone and crush less.': 'Der Greifer sortiert die Blöcke an der Wand aus jeder Fuhre, noch vor dem Brecher. Ein größerer Kipper bringt größere Blöcke; mit „Jeder Block ab einer Tonne“ bekommst du mehr Wasserbausteine und brichst weniger.',
+'The secondary crusher makes these from everything over 32 mm. A smaller CSS on the jaw gives it less work and more capacity.': 'Der Nachbrecher macht das aus allem über 32 mm. Eine kleinere CSS am Backenbrecher gibt ihm weniger Arbeit und mehr Leistung.',
+'The screen sorts the whole output into 0/32, 32/63 and 63/120 at the same time, so one setting serves all screened orders. A tighter CSS also lowers the capacity.': 'Die Siebanlage trennt alles gleichzeitig in 0/32, 32/63 und 63/120. Eine Einstellung reicht also für alle gesiebten Aufträge. Eine engere CSS senkt auch die Leistung.',
+'With the screening plant running, the output is sold screened, not as an all-in mix.': 'Mit laufender Siebanlage wird das Material gesiebt verkauft, nicht als Gemisch.',
+'Your crusher cannot go below {n0} mm, which gives a top size of about {n1} mm. You need a screen to make this.': 'Dein Brecher geht nicht unter {n0} mm, das ergibt ein Größtkorn von etwa {n1} mm. Dafür brauchst du eine Siebanlage.',
+'The top size (D95) is about 1.45 × CSS. Keep ~5 mm margin: worn plates open the gap during the day. Any finer all-in also counts.': 'Das Größtkorn (D95) ist etwa 1,45 × CSS. Lass ~5 mm Reserve: Verschlissene Backen öffnen den Spalt im Lauf des Tages. Jedes feinere Gemisch zählt auch.',
+'Shot rock is anything the crusher lets through.': 'Haufwerk ist alles, was der Brecher durchlässt.',
+'Accept the {0} (all 3 lots)': '{0} annehmen (alle 3 Lose)', 'motorway contract': 'Autobahnauftrag', 'rail contract': 'Bahnauftrag', 'breakwater contract': 'Wellenbrecherauftrag', 'runway contract': 'Landebahnauftrag', 'Sign the frame agreement': 'Rahmenvertrag abschließen', 'Accept order': 'Auftrag annehmen',
+'Cancel': 'Abbrechen', 'The customer charges {n0} (10% of what is still undelivered), and your reputation drops by {n1}.': 'Der Kunde verlangt {n0} (10% der noch offenen Menge), und dein Ruf sinkt um {n1}.', 'The customer charges {n0} (10% of what is still undelivered) for all three lots, and your reputation drops by {n1}.': 'Der Kunde verlangt {n0} (10% der noch offenen Menge) für alle drei Lose, und dein Ruf sinkt um {n1}.',
+'You took it today and nothing is delivered yet: cancelling is free.': 'Du hast ihn heute angenommen und noch nichts geliefert: Stornieren ist kostenlos.', 'The {0} is cancelled as a whole; {1} asks again in ten days.': 'Es wird alles auf einmal storniert ({0}); {1} fragt in zehn Tagen wieder an.', 'What you have already delivered stays paid.': 'Was schon geliefert ist, bleibt bezahlt.',
+'Cancel the {0}': '{0} stornieren', 'Cancel order': 'Auftrag stornieren', 'Yes, cancel it': 'Ja, stornieren',
+"Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.": 'Die Schätzung kommt aus der Sieblinie deiner letzten Schicht, umgerechnet auf die neue Einstellung. Gestein, Verschleiß und ein voller Brechraum ändern sie etwas.',
+'CSS set to {n0} mm.': 'CSS auf {n0} mm gestellt.', 'Shims changed: CSS {n0} mm.': 'Beilagen gewechselt: CSS {n0} mm.', 'Order cancelled. {n0} paid to the customer.': 'Auftrag storniert. {n0} an den Kunden gezahlt.', 'Order cancelled.': 'Auftrag storniert.',
+
+// ---------- workshop ----------
+'Unknown until the first shift.': 'Erst nach der ersten Schicht bekannt.', 'Wear per tooth, top on the left': 'Verschleiß pro Zahn, oben ist links',
+'Before the shift': 'Vor der Schicht', 'Grease the bearings': 'Lager schmieren', 'The automatic lubrication system does this for you every day.': 'Die Zentralschmieranlage erledigt das jeden Tag für dich.', 'The eccentric bearings need grease every day. Without it, the temperature rises and the bearings wear.': 'Die Exzenterlager brauchen jeden Tag Fett. Ohne steigt die Temperatur, und die Lager verschleißen.',
+'Automatic': 'Automatisch', 'Greased': 'Geschmiert', 'Grease': 'Schmieren', 'Closed side setting (CSS)': 'Spaltweite (CSS)',
+'The gap between the jaws at the bottom when closed. {0} A smaller setting gives a finer product, lower capacity and more load on the motor. Worn plates open the setting by themselves.': 'Der Spalt zwischen den Backen unten, wenn sie geschlossen sind. {0} Ein kleinerer Spalt gibt feineres Material, weniger Leistung und mehr Last am Motor. Verschlissene Backen öffnen den Spalt von selbst.',
+'Set hydraulically from the panel.': 'Hydraulisch vom Pult aus verstellbar.', 'Set with shims behind the toggle plate while the machine is stopped.': 'Wird bei stehender Maschine mit Beilagen hinter der Druckplatte eingestellt.', 'CSS in millimetres': 'CSS in Millimetern',
+'expected top size approx. {n0} mm · {0}': 'Größtkorn ca. {n0} mm · {0}', 'Jaw plates (manganese steel)': 'Brechbacken (Manganstahl)',
+"Teeth wear most where the crushing happens, usually at the bottom. Turn a plate upside down when the bottom is about 30–50% worn, and you get fresh teeth where they're needed. Each plate can be turned once.": 'Die Zähne verschleißen am meisten, wo gebrochen wird, meist unten. Wende eine Backe, wenn sie unten zu etwa 30–50% verschlissen ist, dann sind frische Zähne da, wo du sie brauchst. Jede Backe lässt sich einmal wenden.',
+'Swing jaw': 'Bewegliche Backe', 'Fixed jaw': 'Feste Backe', 'top → bottom': 'oben → unten', 'Swing jaw turned': 'Bewegliche gewendet', 'Turn swing jaw': 'Bewegliche wenden', 'Fixed jaw turned': 'Feste gewendet', 'Turn fixed jaw': 'Feste wenden', 'New plates · {n0}': 'Neue Backen · {n0}', '22% Mn plates · {n0}': 'Backen mit 22% Mn · {n0}',
+'Fitted now: high-manganese (22% Mn) plates, about 40% longer life.': 'Eingebaut: Backen mit 22% Mangan, etwa 40% längere Standzeit.', 'Fitted now: standard 14% Mn plates. The 22% Mn plates cost 60% more and last about 40% longer: worth it in hard, abrasive rock.': 'Eingebaut: Standardbacken mit 14% Mangan. Die mit 22% kosten 60% mehr und halten etwa 40% länger: Das lohnt sich in hartem, abrasivem Gestein.',
+'Guard plate': 'Schutzblech', 'Plate over flywheel and eccentric shaft': 'Blech über Schwungrad und Exzenterwelle', "Stops rock tipping over behind the swing jaw. It takes the blows when the hopper is overfilled. If it's smashed, rock can fall onto the shaft and the belt.": 'Hält Gestein auf, das hinter die bewegliche Backe kippt. Es bekommt die Schläge ab, wenn der Trichter überfüllt ist. Ist es kaputt, fallen Steine auf Welle und Band.', 'New plate · {n0}': 'Neues Blech · {n0}',
+'Drive': 'Antrieb', 'Worn belts slip and squeal when the jaw is full, and the crusher loses power.': 'Verschlissene Riemen rutschen und quietschen bei vollem Brecher, und er verliert Kraft.', 'New V-belts · {n0}': 'Neue Keilriemen · {n0}', 'Eccentric bearings': 'Exzenterlager', 'The bearings carry the full crushing force. Bad bearings mean heat, friction and in the end a breakdown.': 'Die Lager tragen die ganze Brechkraft. Schlechte Lager bedeuten Hitze, Reibung und am Ende einen Schaden.', 'Bearing service · {n0}': 'Lager überholen · {n0}',
+'Spare toggle plate': 'Ersatz-Druckplatte', "The toggle plate is the crusher's fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.": 'Die Druckplatte ist die Sicherung des Brechers und bricht, wenn Stahl hineingerät. Mit einer auf Lager dauert der Wechsel etwa 40 Minuten. Ohne muss jemand eine holen, und die Anlage steht etwa drei Stunden.', '{n0} in stock': '{n0} auf Lager', 'Buy one · {n0}': 'Eine kaufen · {n0}',
+'Blast plan': 'Sprengplan', 'The drill pattern and the explosive set how big the shot rock is, whatever crusher stands below. A small jaw wants fine rock; a big jaw eats coarse rock, which is cheaper to blast but brings blocks for the breaker. The truck sets the biggest block: it never carries more than its load.': 'Bohrraster und Sprengstoff bestimmen, wie grob das Haufwerk ist, egal welcher Brecher darunter steht. Ein kleiner Brecher braucht feines Gestein; ein großer schluckt grobes, das billiger zu sprengen ist, aber Blöcke für den Hammer bringt. Das Fahrzeug setzt die Grenze: Kein Block ist schwerer als seine Nutzlast.',
+'Fine': 'Fein', 'Normal': 'Normal', 'Coarse': 'Grob', 'Big holes': 'Großbohrlöcher', 'Needs a PE-900 or bigger': 'Braucht einen PE-900 oder größer',
+'{0} Typical block {n0} mm · about {n1} too big for your feed opening ({n2} mm) · {n3} drilling and blasting{1}': '{0} Typischer Block {n0} mm · etwa {n1} zu groß für dein Brechmaul ({n2} mm) · {n3} Bohren und Sprengen{1}', '· electronic detonators: even sizes': '· elektronische Zünder: gleichmäßige Größe',
+'Tight pattern, more explosive. Small rock, few blocks, costs more per tonne.': 'Enges Raster, mehr Sprengstoff. Kleines Gestein, wenig Blöcke, kostet mehr pro Tonne.', 'Standard pattern for the bench.': 'Standardraster für die Sohle.', 'Wider pattern, less explosive. Cheaper, but many blocks need breaking: for a big jaw.': 'Weiteres Raster, weniger Sprengstoff. Billiger, aber viele Blöcke müssen zerkleinert werden: für einen großen Brecher.', 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.': 'Großes Bohrgerät, weites Raster. Das billigste Gestein pro Tonne, metergroße Blöcke. Nur für die größten Brecher.',
+'Sorting grapple': 'Sortiergreifer', 'Which blocks the grapple takes out of each load at the face and stacks as armourstone 1–6 t. Sorted blocks never reach the jaw: fewer blocks for the breaker, but less crushed product.': 'Welche Blöcke der Greifer an der Wand aus jeder Fuhre holt und als Wasserbausteine 1–6 t stapelt. Aussortierte Blöcke kommen nie zum Brecher: weniger Arbeit für den Hammer, aber auch weniger gebrochenes Material.',
+'Blocks that do not fit the jaw': 'Blöcke, die nicht ins Maul passen', 'Every block of a tonne or more': 'Jeder Block ab einer Tonne', 'Off: everything goes to the jaw': 'Aus: alles in den Brecher',
+'About {n0} of the blasted rock is sorted out with this setting and this blast plan · in stock {n1} t': 'Mit dieser Einstellung und diesem Sprengplan werden etwa {n0} des Haufwerks aussortiert · auf Lager {n1} t',
+'Strip the overburden': 'Abraum abtragen', 'An excavator scrapes the soil and loose gravel off the top of the bench before it is drilled. Far fewer dirty loads. Costs {n0}.': 'Ein Bagger trägt Boden und losen Kies oben von der Sohle ab, bevor gebohrt wird. Viel weniger schmutzige Fuhren. Kostet {n0}.', 'On': 'An', 'Off': 'Aus',
+'Bench': 'Sohle', 'The tracked crusher walks to the face you choose. The upper bench is soft marble and schist: easy on the plates, ideal for an impact crusher. The deep bench is hard gneiss, granite and gabbro: better paid, hard wearing.': 'Der Raupenbrecher fährt zur Wand deiner Wahl. Die obere Sohle ist weicher Marmor und Schiefer: schonend für die Backen, ideal für einen Prallbrecher. Die tiefe Sohle ist harter Gneis, Granit und Gabbro: besser bezahlt, aber viel Verschleiß.', 'Upper (soft)': 'Oben (weich)', 'Mixed': 'Gemischt', 'Deep (hard)': 'Tief (hart)',
+
+// ---------- equipment tab ----------
+'YOURS': 'DEINER', 'The crushers drawn to the same scale next to a 1.8 m person': 'Die Brecher im gleichen Maßstab neben einer 1,8 m großen Person', 'Crusher sizes': 'Brechergrößen', 'All five drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.': 'Alle fünf im gleichen Maßstab. Darunter Höhe und Gewicht. Die Figur ist 1,8 m groß.', 'All four drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.': 'Alle vier im gleichen Maßstab. Darunter Höhe und Gewicht. Die Figur ist 1,8 m groß.',
+'New crusher': 'Neuer Brecher', 'Feed opening {n0} mm · max block {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t · trade-in {n9}': 'Brechmaul {n0} mm · Block bis {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} U/min · {n8} t · Inzahlungnahme {n9}',
+'Looks': 'Aussehen', 'Paint the crusher and the plant in your own colours. Paid with what you earn; it changes nothing but the look.': 'Lackiere Brecher und Anlage in deinen Farben. Bezahlt mit dem, was du verdienst; ändert nur das Aussehen.',
+'Factory colours': 'Werksfarben', 'Safety yellow': 'Warngelb', 'Signal orange': 'Signalorange', 'Quarry green': 'Steinbruchgrün', 'Oxide red': 'Oxidrot', 'Graphite': 'Graphit', 'Fleet white': 'Flottenweiß', "Founder's bronze": 'Gründerbronze', '{0} · {n0}': '{0} · {n0}',
+'Company name on the crusher: on': 'Firmenname am Brecher: an', 'Company name on the crusher: off': 'Firmenname am Brecher: aus', 'Company name on the crusher · {n0}': 'Firmenname am Brecher · {n0}',
+'{0} (own {n0})': '{0} (hast {n0})', 'Owned': 'Gekauft', 'Short of money? Borrow from the bank with the machines as security.': 'Knapp bei Kasse? Leih dir bei der Bank Geld, mit den Maschinen als Sicherheit.',
+'{0} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.': '{0} geliefert und aufgebaut. Die Brechbacken sind neu. Er schluckt Blöcke, an denen der alte hängen blieb, und das schneller: Ein größerer Kipper oder ein zweiter hält ihn satt, und ein gröberer Sprengplan (Werkstatt → Steinbruch) macht das Gestein billiger.',
+'With the new plant you no longer make {0}. That order can only be filled from stock; cancel under Orders if needed.': 'Mit der neuen Anlage stellst du das nicht mehr her: {0}. Dieser Auftrag geht nur noch von der Halde; storniere ihn sonst unter „Aufträge“.', 'With the new plant you no longer make {0}. Those orders can only be filled from stock; cancel under Orders if needed.': 'Mit der neuen Anlage stellst du das nicht mehr her: {0}. Diese Aufträge gehen nur noch von der Halde; storniere sie sonst unter „Aufträge“.', 'Delivered and installed.': 'Geliefert und eingebaut.',
+
+// ---------- bank ----------
+'Investment loan': 'Investitionskredit', 'The bank lends against the machines as security. Interest {n0} a year, charged daily, and a {n1} arrangement fee on each new loan. The account can go down to {n2} on overdraft ({n3}), but five days below that means bankruptcy.': 'Die Bank nimmt die Maschinen als Sicherheit. {n0} Zinsen im Jahr, täglich abgebucht, und {n1} Gebühr auf jeden neuen Kredit. Du kannst das Konto bis {n2} überziehen ({n3} Zinsen), aber fünf Tage darunter bedeuten Pleite.',
+'Current loan': 'Aktueller Kredit', 'Loan limit': 'Kreditrahmen', 'Interest per day': 'Zinsen pro Tag', 'Investor': 'Investor', '{n0} of income until day {n1}': '{n0} der Einnahmen bis Tag {n1}', 'Borrow {n0}': '{n0} leihen', 'Repay {n0}': '{n0} tilgen', 'Repay all · {n0}': 'Alles tilgen · {n0}', 'Repay {n0} (all in the account)': '{n0} tilgen (alles vom Konto)', 'Repay': 'Tilgen', 'Nothing to repay with: the account is empty.': 'Nichts zum Tilgen da: Das Konto ist leer.',
+'Statistics': 'Statistik', 'Days worked': 'Arbeitstage', 'Total tonnes delivered': 'Gelieferte Tonnen insgesamt', 'Total revenue': 'Einnahmen insgesamt', 'Best day': 'Bester Tag', 'Orders delivered': 'Aufträge ausgeliefert', '{n0} ({n1} lost)': '{n0} ({n1} verloren)', 'Rocks crushed in the jaw': 'Steine im Brecher gebrochen', 'Sledgehammer blows': 'Schläge mit dem Hammer', 'Blocks split by hand': 'Blöcke von Hand gespalten',
+'Milestones · {n0}/{n1}': 'Meilensteine · {n0}/{n1}', 'day {n0}': 'Tag {n0}', 'The bank says no: loan limit reached.': 'Die Bank sagt nein: Kreditrahmen erreicht.',
+
+// ---------- handbook ----------
+'Cross-section of a single-toggle jaw crusher with the parts named': 'Schnitt durch einen Einschwingen-Backenbrecher mit den Namen der Teile', 'Flywheel + eccentric shaft': 'Schwungrad + Exzenterwelle', 'Swing jaw (pitman)': 'Bewegliche Backe', 'Feed opening (gape)': 'Brechmaul (Maulweite)', 'Toggle plate · shims · tension rod': 'Druckplatte · Beilagen · Zugstange', 'Chamber': 'Brechraum', 'nip angle ≈ {n0}°': 'Winkel ≈ {n0}°',
+'Jaw crusher': 'Backen\u00adbrecher', 'The swing jaw hangs from an eccentric shaft. The bottom is held by the toggle plate. Each revolution, the jaw squeezes the rock against the fixed jaw and lets it drop a little further.': 'Die bewegliche Backe hängt an einer Exzenterwelle. Unten stützt sie die Druckplatte. Bei jeder Umdrehung drückt sie das Gestein gegen die feste Backe und lässt es ein Stück tiefer rutschen.',
+'Nip angle': 'Einzugs\u00adwinkel', 'The angle between the jaws, about 19–23°. Too steep and the rock “boils”: it bounces up instead of being crushed.': 'Der Winkel zwischen den Backen, etwa 19–23°. Ist er zu groß, „kocht“ das Gestein: Es springt hoch, statt zu brechen.',
+'Closed and open side setting at the bottom. CSS sets the top size of the product. Stroke = OSS − CSS.': 'Spaltweite unten, geschlossen und offen. Die CSS bestimmt das Größtkorn. Hub = OSS − CSS.',
+'Choke feeding': 'Volle Aufgabe', 'Keep the crushing chamber full. Rock then crushes against rock, shape improves and capacity peaks. Overfilled means overload.': 'Halte den Brechraum voll. Dann bricht Stein an Stein, die Kornform wird besser und die Leistung am höchsten. Überfüllt bedeutet Überlast.',
+'Toggle plate': 'Druck\u00adplatte', 'The fuse. If steel gets into the jaw, it breaks instead of the frame. Keep a spare in stock.': 'Die Sicherung. Gerät Stahl in den Brecher, bricht sie statt des Rahmens. Halte eine auf Lager.',
+'Hydraulics': 'Hydraulik', 'Cylinders instead of toggle and shims: opens the setting on steel and overload, and empties the chamber in seconds.': 'Zylinder statt Druckplatte und Beilagen: öffnen den Spalt bei Stahl und Überlast und leeren den Brechraum in Sekunden.',
+'Jaw plates': 'Brech\u00adbacken', 'Manganese steel that work-hardens in use. Wears most at the bottom. Turned once, then replaced.': 'Manganstahl, der im Betrieb härter wird. Verschleißt unten am meisten. Einmal wenden, dann ersetzen.',
+'Oversize blocks': 'Überkorn', 'Bigger than about 85% of the feed opening. They bridge over the opening. Break them with a sledgehammer on top of the block, or with a boom-mounted hydraulic breaker.': 'Größer als etwa 85% des Brechmauls. Solche Blöcke bilden Brücken über der Öffnung. Zerschlage sie von oben mit dem Vorschlaghammer oder mit dem Hydraulikhammer am Ausleger.',
+'Time-lapse': 'Zeitraffer', 'An 8-hour shift runs in about 2½ minutes, so you see a sample of the rock: every stone on screen stands for about 190 real stones. The tonnes are real: a PE-400×600 makes 130–500 t a day, a PE-600×900 400–1,400 t. The figure under Tip load shows what one tip counts as.': 'Eine 8-Stunden-Schicht läuft in etwa 2½ Minuten, du siehst also nur einen Teil des Gesteins: Jeder Stein im Bild steht für etwa 190 echte. Die Tonnen sind echt: Ein PE-400×600 schafft 130–500 t am Tag, ein PE-600×900 400–1.400 t. Die Zahl unter „Kippen“ zeigt, wie viel eine Fuhre zählt.',
+'Safety': 'Sicherheit', 'Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or drop it: it falls back from where it hangs.': 'Nie mit Hammer oder Händen in den laufenden Brecher. Abschalten und sichern, bevor du mit der Brechstange arbeitest. Verklemmte Blöcke hebst du mit der Kette heraus: Der Kran hebt den Block aus dem Maul und hält ihn, bis du ihn weglegst oder fallen lässt. Dann fällt er von dort zurück.',
+'Point load': 'Punktlast', 'The force needed to break a rock, F ≈ Is50 · D². Granite and gabbro are tough; marble and mica schist give way more easily.': 'Die Kraft, die ein Stein zum Brechen braucht, F ≈ Is50 · D². Granit und Gabbro sind zäh; Marmor und Glimmerschiefer geben leichter nach.',
+'Energy': 'Energie', "Bond's law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.": 'Gesetz von Bond: Arbeitsindex Wi in kWh/t. Jeder Bruch nimmt dem Schwungrad Energie, und die Drehzahl sinkt.',
+'Products': 'Produkte', 'Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120. With a cone crusher: 0/4, 4/8, 8/16, 16/32.': 'Ungesiebt 0/63, 0/90, 0/120 und 0/250 nach Größtkorn (D95). Mit Siebanlage: 0/32, 32/63, 63/120. Mit Kegelbrecher: 0/4, 4/8, 8/16, 16/32.',
+'The rock size comes from the bench, not from the crusher. Fine blasting costs more explosive but gives rock a small jaw can take; coarse blasting is cheaper but makes blocks a small jaw chokes on. A big jaw pays for itself on cheap, coarse rock.': 'Die Größe des Haufwerks kommt von der Sohle, nicht vom Brecher. Feines Sprengen kostet mehr Sprengstoff, gibt aber Gestein, das ein kleiner Brecher schafft; grobes ist billiger, macht aber Blöcke, an denen er hängen bleibt. Ein großer Brecher verdient sein Geld mit billigem, grobem Gestein.',
+'Haulage': 'Transport', 'The truck sets the load: a tractor with a tipping trailer, a 25 t dump truck or a 40 t dump truck. A bigger crusher eats a load faster, so a bigger truck or a second one keeps it fed.': 'Das Fahrzeug bestimmt die Fuhre: Traktor mit Kippanhänger, Muldenkipper mit 25 t oder mit 40 t. Ein größerer Brecher schafft eine Fuhre schneller, also hält ihn ein größerer oder ein zweiter Kipper satt.',
+'Soil and fill': 'Boden und Füll\u00admaterial', 'The top of the bench brings soil and gravel. Stripping the overburden keeps it out of the loads; a scalper under the grizzly takes what still comes and makes cheap fill of it, so it does not spoil your product.': 'Oben auf der Sohle liegen Boden und Kies. Trägst du den Abraum ab, bleibt das aus den Fuhren; ein Vorsieb unter dem Stangenrost fängt den Rest ab und macht billiges Füllmaterial daraus. So verdirbt es dein Produkt nicht.',
+'Secondary crushers': 'Nach\u00adbrecher', 'Cone crusher: compressive, little wear in hard rock. Impact crusher (HSI): cubical chippings that pay more, but the blow bars wear fast in hard, abrasive rock. VSI: rock-on-rock, makes manufactured sand.': 'Kegelbrecher: bricht mit Druck, wenig Verschleiß in hartem Gestein. Prallbrecher (HSI): kubischer Splitt, der mehr bringt, aber die Schlagleisten verschleißen in hartem, abrasivem Gestein schnell. VSI: Stein auf Stein, macht Edelbrechsand.',
+'Mobile crusher': 'Mobiler Brecher', 'On crawler tracks the jaw walks to the face: a short haul, less diesel, and you choose the bench: soft rock on top, hard rock deep down.': 'Auf Raupen fährt der Brecher zur Wand: kurze Wege, weniger Diesel, und du wählst die Sohle: oben weiches Gestein, tief unten hartes.',
+'Seasons': 'Jahres\u00adzeiten', 'Short days in winter: without floodlight masts the plant is dark in the morning and overtime ends at sunset. Rain makes the rock slippery, frost and snow slow the market down.': 'Kurze Tage im Winter: Ohne Flutlichtmasten ist die Anlage morgens dunkel, und Überstunden enden mit dem Sonnenuntergang. Regen macht das Gestein rutschig, Frost und Schnee bremsen den Markt.',
+'Flakiness (FI)': 'Plattig\u00adkeit (FI)', 'The share of flat, slabby stones in the chippings. Asphalt and concrete want cubical stones, FI 20–25 or less. A jaw alone makes flat stones; a cone is better, an impact crusher or VSI best. Schist and gneiss split flat, and worn plates make it worse.': 'Der Anteil flacher, plattiger Steine im Splitt. Asphalt und Beton brauchen kubisches Korn, FI 20–25 oder weniger. Ein Backenbrecher allein macht flache Steine; ein Kegelbrecher ist besser, Prallbrecher oder VSI am besten. Schiefer und Gneis spalten flach, und verschlissene Backen machen es schlimmer.',
+'A regular customer takes a set amount every week for four weeks at a fixed price. Deliver every week for a 5% bonus; a week three days late ends the agreement.': 'Ein Stammkunde nimmt vier Wochen lang jede Woche eine feste Menge zum festen Preis. Lieferst du jede Woche, gibt es 5% Bonus; eine Woche mit drei Tagen Verspätung beendet den Vertrag.',
+'Tenders': 'Ausschrei\u00adbungen', 'On Mondays a big job may go out to tender. Bid sharp, at list or at a premium: the lower the price, the better your chance. Reputation helps. The result comes after the next shift.': 'Montags wird manchmal ein großer Auftrag ausgeschrieben. Biete scharf, zum Listenpreis oder mit Aufschlag: je niedriger der Preis, desto besser die Chance. Ein guter Ruf hilft. Das Ergebnis kommt nach der nächsten Schicht.',
+'While you are away': 'Wenn du weg bist', 'A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.': 'Ein kleiner Trupp hält eine Linie am Laufen, bis zu 14 Stunden: Das Material kommt auf die Halde. Mit zusätzlichen Linien wird es mehr.',
+'Bankruptcy': 'Pleite', 'Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.': 'Fünf Tage unter dem Überziehungslimit, und die Bank zieht den Stecker. Ein Investor kann die Firma zu harten Bedingungen retten: Ausrüstung zum halben Preis verkauft, mehr Kredit und eine Zeit lang ein Teil deiner Einnahmen.',
+'After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.': 'Nach dem ersten Großprojekt bieten dir Grundbesitzer neue Steinbrüche an, mit anderem Gestein, anderen Preisen und Märkten, jeder mit eigenem Großprojekt.',
+'Armourstone': 'Wasser\u00adbausteine', 'Big blocks for breakwaters, sea walls and river banks (EN 13383, heavy gradings 1–3 t and 3–6 t). With the sorting grapple, an excavator at the face takes the blocks out of each load before the truck leaves: only the ones too big for your jaw, or every block of a tonne or more. Sorted blocks are never crushed, so they cost no plates and no breaker time, but they are not crushed product either. Blocks you set aside with the chain go to the stack too.': 'Große Blöcke für Wellenbrecher, Ufermauern und Flussufer (EN 13383, schwere Klassen 1–3 t und 3–6 t). Mit dem Sortiergreifer holt ein Bagger an der Wand die Blöcke aus jeder Fuhre, bevor der Kipper losfährt: nur die, die zu groß für deinen Brecher sind, oder jeden Block ab einer Tonne. Aussortierte Blöcke werden nie gebrochen: Sie kosten keine Brechbacken und keine Hammerzeit, sind aber auch kein gebrochenes Material. Blöcke, die du mit der Kette weglegst, kommen auch auf den Stapel.',
+'The 60 t hauler and the PE-1500': '60-t-Kipper und PE-1500', 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'Der PE-1500×2000 schluckt Blöcke bis 1,3 m, aber nur ein Starrrahmenkipper mit 60 t bringt schnell genug Nachschub. Der große Hochlöffelbagger, der ihn belädt, lädt auch größere Blöcke: mit „Großbohrlöcher“ bis etwa 1,8 m. Zerkleinere sie oder sortiere sie als Wasserbausteine aus.',
+'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': 'Nach dem ersten Großprojekt kommt derselbe Kunde für die nächste Phase wieder, eine Million Tonnen später (bei insgesamt 2.000.000 t, wenn deine Firma erst nach dem ersten umgestellt hat). Drei große Lose zum Spitzenpreis und ein Abschlussbonus.',
+'Keyboard': 'Tastatur', '1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 Hammer · 2 Stange · 3 Kette · D fallen lassen · R weglegen · Leertaste kippen · A Auto · S Start/Stopp · P Pause.',
+
+// ---------- settings ----------
+'Double Pay': 'Doppelter Lohn', 'Ads': 'Werbung', 'Double Pay: yours': 'Doppelter Lohn: gekauft', 'Double Pay forever · {r0}': 'Für immer doppelter Lohn · {r0}', 'Restore purchases': 'Käufe wiederherstellen', 'Privacy choices (ads)': 'Datenschutz (Werbung)',
+'Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.': 'Doppelter Lohn: Jede Schicht zahlt für immer doppelt, und es gibt keine Vollbildwerbung mehr. Einmal kaufen; auf einem neuen Handy tippst du auf „Käufe wiederherstellen“.',
+'Sound': 'Ton', 'Test sound': 'Ton testen', 'Game speed': 'Spieltempo', '2× speed': '2× Tempo', 'You can also switch with the 1×/2× button at the top during a shift.': 'Während der Schicht geht das auch mit dem Knopf 1×/2× oben.',
+'Phone': 'Handy', 'Leave full screen': 'Vollbild beenden', 'Full screen': 'Vollbild', 'Vibration off': 'Vibration aus', 'Vibration on': 'Vibration an', 'Battery saver on': 'Akku sparen: an', 'Battery saver off': 'Akku sparen: aus', 'Battery saver draws 30 pictures a second and a slightly softer picture. The phone stays cooler and the battery lasts longer.': '„Akku sparen“ zeichnet 30 Bilder pro Sekunde und etwas weicher. Das Handy bleibt kühler, und der Akku hält länger.',
+'Help': 'Hilfe', 'Show the tips again': 'Tipps wieder zeigen', 'Resets the one-time tips and the guided tour. Your milestones stay.': 'Setzt die einmaligen Tipps und die Einführung zurück. Deine Meilensteine bleiben.',
+'Save': 'Spielstand', 'Delete company': 'Firma löschen', 'Removes {r0} and everything it owns. Cannot be undone.': 'Löscht {r0} mit allem, was dazugehört. Das lässt sich nicht rückgängig machen.',
+'Backup': 'Sicherung', 'Backup and restore code': 'Sicherung und Code', 'Your company is backed up with a restore code, so you can move it to a new phone.': 'Deine Firma wird mit einem Code gesichert, damit kannst du sie auf ein neues Handy mitnehmen.',
+'Feedback': 'Rückmeldung', 'Send feedback': 'Rückmeldung senden', 'Share anonymous play stats: on': 'Anonyme Spieldaten teilen: an', 'Share anonymous play stats: off': 'Anonyme Spieldaten teilen: aus',
+'Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the ¦privacy policy¦.': 'Sag uns, was zu schwer, zu langsam oder kaputt ist. Die anonymen Spieldaten (ohne Namen) helfen uns, das Spiel abzustimmen. Siehe ¦Datenschutz¦.',
+'About': 'Über das Spiel', 'Crusher Run: Quarry Simulator · version {r0}': 'Crusher Run: Quarry Simulator · Version {r0}', 'Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com': 'Code, Grafik, Ton und Texte dürfen ohne schriftliche Erlaubnis nicht kopiert, verändert oder verbreitet werden. Kontakt: studio.grane@gmail.com',
+'You should hear two short notes. If not, turn up the media volume.': 'Du solltest zwei kurze Töne hören. Wenn nicht, dreh die Medienlautstärke hoch.', 'You should hear two short notes. If not, turn up the media volume on your phone.': 'Du solltest zwei kurze Töne hören. Wenn nicht, dreh die Medienlautstärke am Handy hoch.',
+'Sound is blocked ({r0}). Tap the screen once more, or open the game in your web browser.': 'Der Ton ist blockiert ({r0}). Tippe noch einmal auf den Bildschirm oder öffne das Spiel im Browser.', 'Sound is blocked by the browser ({r0}). Tap the screen once more, or open the game in your web browser.': 'Der Browser blockiert den Ton ({r0}). Tippe noch einmal auf den Bildschirm oder öffne das Spiel im Browser.',
+'Opening store…': 'Store wird geöffnet…', 'No purchases to restore.': 'Keine Käufe zum Wiederherstellen.', 'The tips and the guided tour will show again.': 'Tipps und Einführung werden wieder gezeigt.', 'Really delete?': 'Wirklich löschen?', 'Tap again to delete the company for good.': 'Tippe noch einmal, um die Firma endgültig zu löschen.',
+'Economy': 'Wirtschaft', '{r0} runs on the longer economy since day {n0}. ¦★ Veteran': '{r0} läuft seit Tag {n0} im längeren Spiel. ¦★ Veteran',
+'{r0} runs on the original economy. The upgrade brings the PE-1500×2000, a 60 t hauler, armourstone and Grand Project II, and a longer game. It is optional and one way.': '{r0} läuft im ursprünglichen Spiel. Die Umstellung bringt den PE-1500×2000, einen 60-t-Kipper, Wasserbausteine und Großprojekt II, also ein längeres Spiel. Sie ist freiwillig, und es gibt kein Zurück.',
+'You can upgrade from the office, between shifts.': 'Umstellen kannst du im Büro, zwischen den Schichten.', 'See the upgrade': 'Umstellung ansehen',
+
+// ---------- what's new ----------
+"What's new": 'Neu', 'The big league': 'Die große Liga', 'New machines and a longer game, for {r0} too. You choose: upgrade, or keep the company as it is.': 'Neue Maschinen und ein längeres Spiel, auch für {r0}. Du entscheidest: umstellen oder alles lassen, wie es ist.',
+'PE-1500×2000.¦ The biggest jaw yet: 400 kW, blocks up to 1.3 m, hydraulic setting as standard.': 'PE-1500×2000.¦ Der bisher größte Backenbrecher: 400 kW, Blöcke bis 1,3 m, hydraulische Spaltverstellung serienmäßig.', 'Rigid hauler 60 t.¦ Loaded by a big face shovel: bigger loads and bigger blocks.': 'Starrrahmenkipper 60 t.¦ Beladen vom großen Hochlöffelbagger: größere Fuhren und größere Blöcke.',
+'Sorting grapple and armourstone.¦ Sort the biggest blocks out at the face and sell them as armourstone 1–6 t. New orders from harbours and river works.': 'Sortiergreifer und Wasserbausteine.¦ Sortiere die größten Blöcke an der Wand aus und verkaufe sie als Wasserbausteine 1–6 t. Neue Aufträge aus Hafen- und Flussbau.',
+'Grand Project II.¦ You keep the grand project you delivered and its stars. At 2,000,000 t in total the client comes back for phase II. You have {n0} t.': 'Großprojekt II.¦ Dein geliefertes Großprojekt und seine Sterne behältst du. Bei insgesamt 2.000.000 t kommt der Kunde für Phase II wieder. Du hast {n0} t.', 'A longer road to the grand project.¦ It needs 2,000,000 t instead of 200,000, and everything you have delivered counts: you have {n0} t.': 'Ein längerer Weg zum Großprojekt.¦ Es braucht 2.000.000 t statt 200.000, und alles bisher Gelieferte zählt: Du hast {n0} t.',
+"★ Veteran.¦ A Veteran badge and the Founder's bronze paint, as thanks for playing from the start.": '★ Veteran.¦ Ein Veteranen-Abzeichen und die Lackierung Gründerbronze, als Dank dafür, dass du von Anfang an dabei bist.', 'What changes': 'Was sich ändert',
+'Everything you own and have earned stays: machines, equipment, money, loan, orders, reputation, quarries and tonnes. New purchases cost six times as much, as for every new company. The grand project needs 2,000,000 t{0}, and the stars follow the longer game: {n0} and {n1} working days.{1}': 'Alles, was du besitzt und verdient hast, bleibt: Maschinen, Ausrüstung, Geld, Kredit, Aufträge, Ruf, Steinbrüche und Tonnen. Neue Käufe kosten sechsmal so viel, wie bei jeder neuen Firma. Das Großprojekt braucht 2.000.000 t{0}, und die Sterne richten sich nach dem längeren Spiel: {n0} und {n1} Arbeitstage.{1}',
+'(1,200,000 t at a new quarry)': '(1.200.000 t in einem neuen Steinbruch)', 'The grand project offer you have now is withdrawn until you reach the new tonnes.': 'Das Großprojekt, das dir gerade angeboten wird, verschwindet, bis du die neue Menge erreichst.',
+'Close to buying something?¦ Buy it first: after the upgrade it costs six times as much, and you may not have the money for a while.': 'Willst du gerade etwas kaufen?¦ Kauf es vorher: Nach der Umstellung kostet es sechsmal so viel, und das Geld fehlt dir vielleicht eine Weile.', 'One way:¦ once upgraded, the company cannot go back to the original economy.': 'Kein Zurück:¦ Nach der Umstellung kann die Firma nicht ins ursprüngliche Spiel zurück.',
+'Not now? The offer stays under Settings. A new company always starts on the new economy.': 'Nicht jetzt? Das Angebot bleibt unter „Optionen“. Eine neue Firma startet immer im längeren Spiel.', 'Upgrade my company': 'Firma umstellen', 'Keep it as it is': 'Alles so lassen', 'Yes, upgrade for good': 'Ja, endgültig umstellen',
+'Welcome to the big league, Veteran. The new machines are under Equipment.': 'Willkommen in der großen Liga, Veteran. Die neuen Maschinen findest du unter „Ausrüstung“.', 'Nothing changes. The upgrade stays under Settings if you change your mind.': 'Es ändert sich nichts. Die Umstellung bleibt unter „Optionen“, falls du es dir anders überlegst.',
+
+// ---------- guided tour ----------
+'Skip': 'Überspringen', 'Next': 'Weiter', 'Got it': 'Alles klar', 'Start first shift': 'Erste Schicht starten',
+'Welcome to {r0}. This is your office: between shifts you plan, maintain and invest here.': 'Willkommen bei {r0}. Das ist dein Büro: Zwischen den Schichten planst, wartest und investierst du hier.',
+'Overview shows how it is going. Orders is where customers ask for material. Workshop is daily maintenance and the jaw setting. Equipment is where you invest.': '„Übersicht“ zeigt, wie es läuft. Unter „Aufträge“ fragen Kunden nach Material. „Werkstatt“ ist die tägliche Wartung und die Spaltweite. Unter „Ausrüstung“ investierst du.',
+'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.': 'Starte die Schicht, wenn du so weit bist. Die erste ist zum Üben: Oben links sagt dir eine Zielkarte, was als Nächstes kommt.',
+'Next step: your first shift. It is a short training shift, and a goal card in the top left corner tells you what to do. The office can wait until after.': 'Nächster Schritt: deine erste Schicht. Sie ist kurz und zum Üben, und oben links sagt dir eine Zielkarte, was zu tun ist. Das Büro kann warten.',
+'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.': '„Kippen“ ruft den Traktor mit einer Fuhre Haufwerk. Tippe darauf, um anzufangen. Mit AUTO kommen die Fuhren von selbst.',
+'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.': 'Das Amperemeter zeigt, wie schwer der Motor arbeitet. Grün ist gut, Rot ist Überlast: Mach den Aufgeber mit − langsamer. Darunter: Brechbacken und Aufgebertempo.',
+'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.': 'Werkzeuge. Der Hammer zerschlägt Blöcke, die zu groß für das Maul sind: auswählen, Finger oben auf den Block halten, loslassen. Stange und Kette sind für die stehende Maschine.',
+'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.': 'Die Zielkarte. Folge ihr durch die ersten Schichten; tippe darauf, um den ganzen Tipp zu lesen. Mit einem Finger ziehst du das Bild, mit zwei Fingern zoomst du.',
+
+// ---------- the shift: panel ----------
+'Delivered today': 'Geliefert', 'Value': 'Wert', 'Running': 'Läuft', 'Pause': 'Pause', 'Motor': 'Motor', '{n0} rpm': '{n0}/min', 'Tighter setting': 'Spalt enger', 'Wider setting': 'Spalt weiter', 'HYDRAULIC': 'HYDRAULIK', 'RELIEF · OPEN': 'ENTLASTET', 'SETTING → {n0} mm': 'SPALT → {n0} mm',
+'Feeder': 'Aufgeber', 'Feeder · {n0}': 'Aufgeber · {n0}', 'Feeder speed in mm/s': 'Aufgebertempo in mm/s', 'Slower feeder': 'Aufgeber langsamer', 'Faster feeder': 'Aufgeber schneller', 'off': 'aus', 'Overview or close-up': 'Übersicht oder nah', '⤢ Show all': '⤢ Alles', '⤡ Close-up': '⤡ Nah',
+'Overtime · End shift': 'Überstunden · Beenden', 'Goal {n0}/{n1}': 'Ziel {n0}/{n1}', 'Done': 'Fertig', 'Nice work.': 'Gute Arbeit.', 'Milestone: {0}': 'Meilenstein: {0}', '+{n0} reputation': '+{n0} Ruf', '{n0} start-up grant paid out': '{n0} Starthilfe ausgezahlt',
+'Block on the hoist': 'Block am Haken', 'Block on the hoist · {n0} t': 'Block am Haken · {n0} t', 'Block on the hoist · {n0} kg': 'Block am Haken · {n0} kg', 'Steel on the hoist': 'Stahl am Haken', 'Drop it': 'Fallen lassen', 'Set aside': 'Weglegen', 'Scrap it': 'Zum Schrott',
+'Sledge': 'Hammer', 'Breaker': 'Hammer', 'hold & release': 'halten, loslassen', 'hydraulic': 'hydraulisch', 'Pry bar': 'Stange', 'drag': 'ziehen', 'Chain': 'Kette', 'lift out': 'heraus\u00adheben', 'AUTO': 'AUTO', 'Tip load': 'Kippen', 'Clear': 'Räumen', 'tipping': 'kippt', 'tipping …': 'kippt …', 'hauling …': 'unterwegs …', '{n0} t / load': '{n0} t / Fuhre', 'tipper': 'Kipper', 'open setting': 'Spalt öffnen', 'remove shims': 'Beilagen raus',
+'Stop': 'Stopp', 'Start': 'Start', 'Replacing': 'Wechsel', 'Clearing': 'Räumt', 'running': 'läuft', 'hydraulics': 'Hydraulik', 'locked out': 'gesperrt', 'overload relay': 'Motor\u00adschutz', 'wait {0}': 'warte {0}', 'toggle · {0}': 'Platte · {0}',
+'waiting for rock …': 'wartet auf Gestein …', 'Locked out': 'Gesperrt', 'Overload relay': 'Motorschutz', 'Toggle broken': 'Platte kaputt', 'Overload': 'Überlast', 'High load': 'Hohe Last', '{0} ⏩': '{0} ⏩', '▲ Overload': '▲ Überlast', '▲ High · {n0}': '▲ Hoch · {n0}',
+
+// ---------- the shift: messages ----------
+"Progress can't be saved on this device right now: the storage is full or blocked.": 'Der Spielstand lässt sich gerade nicht speichern: Der Speicher ist voll oder gesperrt.', 'Your save could not be read, so the backup from day {n0} was loaded.': 'Dein Spielstand ließ sich nicht lesen, deshalb wurde die Sicherung von Tag {n0} geladen.',
+'The motor overload relay tripped. {0} Fix it in the Workshop after the shift, and feed slower until then.': 'Der Motorschutz hat ausgelöst. {0} Bring das nach der Schicht in der Werkstatt in Ordnung und gib bis dahin langsamer auf.', 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.': 'Der Motorschutz hat ausgelöst: zu viel Gestein auf einmal. Dreh den Aufgeber zurück, lass den Motorschutz abkühlen und tippe auf „Start“.', 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).': 'Der Motorschutz hat ausgelöst. Der Brecher steht und ist gesichert. Hebe oder hebele den Block frei, oder öffne den Spalt („Räumen“).',
+'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.': 'Stahl im Brecher hat die Druckplatte zerbrochen! Ersatz einbauen und Stahl herausholen: etwa 40 Minuten.', 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.': 'Stahl im Brecher hat die Druckplatte zerbrochen! Kein Ersatz auf Lager: Jemand muss in die Stadt fahren, etwa drei Stunden. Kauf eine Ersatzplatte in der Werkstatt.',
+'The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.': 'Das Schutzblech über dem Schwungrad ist kaputt! Jetzt können Steine hinter die bewegliche Backe rollen. Mach den Aufgeber langsamer.', 'Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.': 'Gestein ist hinter die bewegliche Backe gefallen! Es traf die Exzenterwelle und fiel aufs Band.',
+'The hydraulics opened the jaws and let the steel through.': 'Die Hydraulik hat die Backen geöffnet und den Stahl durchgelassen.', 'Overload: the hydraulics opened the jaws for a moment.': 'Überlast: Die Hydraulik hat die Backen kurz geöffnet.', 'The setting is back at the set CSS. Start the crusher.': 'Der Spalt steht wieder auf der eingestellten CSS. Starte den Brecher.', 'Shims are back in and the tension rod is tightened. Start the crusher.': 'Die Beilagen sind wieder drin und die Zugstange ist gespannt. Starte den Brecher.',
+'The driver started early: the feeder is loaded and ready.': 'Der Fahrer war früh da: Der Aufgeber ist voll und bereit.', "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": 'Das Gestein von gestern liegt noch auf dem Aufgeber ({n0} t). Los geht’s.',
+'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Hydraulischer Spalt: Mit − und + unter „Brechbacken“ änderst du die CSS im laufenden Betrieb. Bei Stahl oder Überlast öffnen die Zylinder den Spalt (ENTLASTET), statt dass die Druckplatte bricht.',
+'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Mit zwei Fingern (oder dem Mausrad) zoomst du und siehst dich um. Mit dem Knopf 1×/2× oben läuft das Spiel doppelt so schnell.',
+"Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Equipment) light up the hopper and the belt.": 'Um diese Jahreszeit ist es morgens dunkel. Das Arbeitslicht am Brecher ist schwach: Flutlichtmasten (Ausrüstung) beleuchten Trichter und Band.', 'See the Workshop.': 'Schau in die Werkstatt.', 'Rain today: wet rock slides more easily, and the fines clump.': 'Heute regnet es: Nasses Gestein rutscht leichter, und das Feine klumpt.',
+"It's 15:00": 'Es ist 15:00', 'Shift over': 'Feierabend', 'There is still rock in the crusher.': 'Im Brecher ist noch Gestein.', 'Want to work overtime? The clock runs on until you finish, {n0} at the latest{0}.': 'Willst du Überstunden machen? Die Uhr läuft weiter, bis du Schluss machst, spätestens bis {n0}{0}.', '(it gets dark then; floodlight masts would let you work until 19:00)': '(dann wird es dunkel; mit Flutlichtmasten ginge es bis 19:00)', 'It is already getting dark. Without floodlight masts there is no overtime this time of year.': 'Es wird schon dunkel. Ohne Flutlichtmasten gibt es um diese Jahreszeit keine Überstunden.',
+"Overtime costs {n0} per hour (50% extra for you and the driver). What you crush on overtime counts towards today's delivery.": 'Überstunden kosten {n0} pro Stunde (50% Zuschlag für dich und den Fahrer). Was du dabei brichst, zählt noch für heute.', 'Work overtime': 'Überstunden machen', 'End shift': 'Schicht beenden', "Overtime. Tap “End shift” when you're done.": 'Überstunden. Tippe auf „Beenden“, wenn du fertig bist.',
+"Put the tip of the bar between two stones (or between a stone and the steel) and drag the way you want to push. A bar is a lever: it moves a stone a hand's width at a time. Let go and take a new bite.": 'Setz die Spitze der Stange zwischen zwei Steine (oder zwischen Stein und Stahl) und zieh in die Richtung, in die du drücken willst. Die Stange ist ein Hebel: Sie bewegt einen Stein immer nur eine Handbreit. Lass los und setz neu an.',
+'The hydraulics pull the jaw back.': 'Die Hydraulik zieht die Backe zurück.', 'Slackening the tension rod and knocking out the shims. The jaw drops back and the chamber empties.': 'Zugstange lösen, Beilagen herausschlagen. Die Backe geht zurück, und der Brechraum leert sich.',
+'The truck is on its way back from the bench ({0}).': 'Das Fahrzeug ist auf dem Rückweg von der Wand ({0}).', 'A second truck keeps the loads coming.': 'Mit einem zweiten Fahrzeug kommen die Fuhren ohne Pause.', 'The back of the feeder is full. Wait until the rock has moved forward.': 'Der Aufgeber ist hinten voll. Warte, bis das Gestein nach vorn gewandert ist.',
+'Crusher stopped and locked out. You can now go in with the pry bar and chain.': 'Brecher steht und ist gesichert. Jetzt kannst du mit Stange und Kette ran.', 'The overload relay needs to cool down. Wait a moment.': 'Der Motorschutz muss abkühlen. Warte einen Moment.', 'A block is on the chain over the mouth. Wait until it hangs clear, or until it is set down.': 'Ein Block hängt an der Kette über dem Maul. Warte, bis er frei hängt oder abgelegt ist.',
+'The block hangs clear on the hoist. Set it aside, or drop it: it falls back from where it hangs.': 'Der Block hängt frei am Haken. Leg ihn weg oder lass ihn fallen: Dann fällt er von dort zurück.', 'The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.': 'Der Block sitzt fest: Die Kette bekam ihn nicht frei. Zerschlag ihn oder hebele ihn erst mit der Stange los.', 'Block set aside: on the armourstone stack.': 'Block weggelegt: auf den Stapel mit den Wasserbausteinen.', 'Block set aside.': 'Block weggelegt.', 'Steel in the scrap skip.': 'Stahl im Schrottcontainer.',
+'The feeder sets how fast rock goes into the jaw. Keep the chamber full without the ammeter going into the red.': 'Der Aufgeber bestimmt, wie schnell Gestein in den Brecher kommt. Halte den Brechraum voll, ohne dass das Amperemeter in Rot geht.', 'The cylinders move the jaw a few millimetres a second. The CSS reading follows.': 'Die Zylinder bewegen die Backe ein paar Millimeter pro Sekunde. Die CSS-Anzeige zieht nach.',
+"The hydraulic breaker can't reach there.": 'Da kommt der Hydraulikhammer nicht hin.', 'Stop and lock out the crusher before going into the jaw with the pry bar.': 'Halte den Brecher an und sichere ihn, bevor du mit der Stange hineingehst.', 'Never lift out of a running jaw. Stop the crusher first.': 'Nie aus dem laufenden Brecher heben. Halte ihn erst an.',
+'Too deep for a chain: there is no room to get it round a block down between the plates. Break it {0}, lever it with the pry bar, or stop and {1} so the chamber drops.': 'Zu tief für die Kette: Zwischen den Backen passt sie nicht um den Block. Zerschlag ihn {0}, hebele ihn mit der Stange, oder halte an und {1}, damit sich der Brechraum leert.', 'with the breaker': 'mit dem Hydraulikhammer', 'with the sledge': 'mit dem Hammer', 'open the setting': 'öffne den Spalt', 'take out the shims': 'nimm die Beilagen heraus',
+'Another stone lies on top of it. Lift the top one first.': 'Es liegt noch ein Stein darauf. Heb erst den oberen heraus.', 'The hoist already holds a block. Set it aside or drop it first.': 'Am Haken hängt schon ein Block. Leg ihn erst weg oder lass ihn fallen.', 'Too heavy for the hoist: about {n0} t, and it takes {n1} t. Break it first.': 'Zu schwer für den Kran: etwa {n0} t, er schafft {n1} t. Zerschlag den Block erst.',
+"The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or drop it. Take the top ones first so the rest don't lock up.": 'Die Kette hängt den Block an den Kran und hebt ihn aus dem Maul. Leg ihn dann weg oder lass ihn fallen. Nimm zuerst die oberen, damit sich der Rest nicht verkeilt.',
+'Deadly! Never swing a sledgehammer down in the jaw while it runs. Only on top of blocks sticking up in the feed opening.': 'Lebensgefahr! Nie mit dem Hammer in den laufenden Brecher schlagen. Nur oben auf Blöcke, die aus dem Maul ragen.', "You can't reach down there with the sledgehammer. Use the pry bar or chain.": 'So tief kommst du mit dem Hammer nicht. Nimm Stange oder Kette.', "You can't reach that from the walkway.": 'Vom Laufsteg aus kommst du da nicht hin.',
+'Blows on corners and edges knock off flakes. The block only splits once the cracks have grown. Strike along the crack.': 'Schläge auf Ecken und Kanten schlagen Stücke ab. Der Block spaltet sich erst, wenn die Risse gewachsen sind. Schlag am Riss entlang.', 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.': 'Ein Block ist größer als das Brechmaul. Wähle „Hammer“: Der Ausleger schwenkt aus. Halte den Finger auf den Block, dann bearbeitet ihn der Hydraulikhammer.', 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.': 'Ein Block ist größer als das Brechmaul. Wähle „Hammer“, halte den Finger oben auf den Block und lass los, um zuzuschlagen.',
+'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.': 'Das Amperemeter schlägt aus: Der Brecher bekommt mehr, als er schafft. Mach den Aufgeber langsamer (−), sonst löst der Motorschutz aus.', 'Dirty load: the scalper sends the soil and fines to the fill heap.': 'Schmutzige Fuhre: Das Vorsieb schickt Boden und Feines auf die Füllhalde.',
+'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.': 'Schmutzige Fuhre: viel Boden und Kies von oben. Das senkt die Qualität. Ein Vorsieb (Ausrüstung) hilft, oder trag den Abraum ab (Werkstatt).', 'This load has more soil and gravel than usual.': 'In dieser Fuhre ist mehr Boden und Kies als sonst.',
+'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.': 'Stahl in der Fuhre! Ein abgebrochener Baggerzahn. Hebele ihn mit der Stange über die linke Kante in den Schrottcontainer, bevor er in den Brecher kommt.', 'Steel went out with the aggregate. The customer complains.': 'Stahl ist im Material mitgegangen. Der Kunde beschwert sich.', 'New toggle plate fitted and the steel removed. Start the crusher.': 'Neue Druckplatte eingebaut, Stahl entfernt. Starte den Brecher.', "No sound? Tap the screen, and check that your phone's media volume is turned up.": 'Kein Ton? Tippe auf den Bildschirm und prüfe die Medienlautstärke am Handy.',
+'It got dark, so the crew went home.': 'Es wurde dunkel, also ging die Mannschaft nach Hause.', 'It was 19:00, so the crew went home.': 'Es war 19:00, also ging die Mannschaft nach Hause.', 'Press back again to leave': 'Noch einmal „Zurück“ zum Beenden',
+'Double Pay – thank you! Every shift now pays twice.': 'Doppelter Lohn – danke! Jede Schicht zahlt jetzt doppelt.', 'Every shift pays twice, for good – and no more full-screen ads. Bought once.': 'Jede Schicht zahlt für immer doppelt – und keine Vollbildwerbung mehr. Einmal kaufen.',
+
+// ---------- pause, shift interrupted ----------
+'Continue': 'Weiter', 'End shift now': 'Schicht jetzt beenden', 'Yes, end the shift': 'Ja, Schicht beenden', 'Speed': 'Tempo', "If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.": 'Beendest du die Schicht früher, zählt das bisher Gelieferte, aber die Fixkosten laufen für den ganzen Tag.',
+'Shift interrupted': 'Schicht unterbrochen', 'You left the quarry at {n0}, with {n1} t crushed so far.': 'Du hast den Steinbruch um {n0} verlassen, bis dahin waren {n1} t gebrochen.', "End the shift there and what you crushed counts, but the fixed costs run for the whole day, just like End shift now. Or start the day again from 07:00: today's crushing is dropped, and money and equipment stay as they are.": 'Beende die Schicht dort, dann zählt das Gebrochene, aber die Fixkosten laufen für den ganzen Tag, wie bei „Schicht jetzt beenden“. Oder fang den Tag um 07:00 neu an: Die heutige Menge verfällt, Geld und Ausrüstung bleiben, wie sie sind.', 'End the shift at {n0}': 'Schicht um {n0} beenden', 'Start the day again': 'Tag neu anfangen', 'You left the quarry at {n0}, and the shift ended there.': 'Du hast den Steinbruch um {n0} verlassen, und damit war die Schicht zu Ende.',
+
+// ---------- shift report ----------
+'ended early': 'früher beendet', 'overtime {n0} h': 'Überstunden {n0} h', 'Shift over · best day so far': 'Feierabend · bester Tag bisher', 'Delivered': 'Geliefert', 'Top size': 'Größtkorn', 'Result': 'Ergebnis', 'Produced': 'Produziert', 'Nothing came out of the crusher': 'Aus dem Brecher kam nichts heraus', 'From extra lines': 'Von zusätzlichen Linien',
+'Delivered on orders': 'In Aufträge geliefert', '{0}: {n0} t': '{0}: {n0} t', 'Sold at spot price': 'Zum Tagespreis verkauft', '{0}: {n0} t @ {n1}': '{0}: {n0} t zu {n1}', 'Other income': 'Weitere Einnahmen', 'Costs': 'Kosten', 'In the account': 'Auf dem Konto', 'Chippings shape: flakiness index FI {n0} (lower is more cubical).': 'Kornform im Splitt: Plattigkeit FI {n0} (niedriger ist kubischer).', "Foreman's tip": 'Tipp vom Vorarbeiter', 'Events': 'Ereignisse', 'Tomorrow': 'Morgen', 'wet rock slides more easily': 'nasses Gestein rutscht leichter', 'windy: dust complaints likely without water spray': 'windig: ohne Wasserdüsen gibt es wohl Beschwerden über Staub',
+"▶ Watch a video: double today's pay (+{n0})": '▶ Video ansehen: Tageslohn verdoppeln (+{n0})', 'To the office': 'Ins Büro',
+"{n0} of today's product was soil and gravel from dirty loads. Customers pay less for it.": '{n0} des heutigen Materials waren Boden und Kies aus schmutzigen Fuhren. Dafür zahlen die Kunden weniger.', 'A scalper under the grizzly keeps it out of the product.': 'Ein Vorsieb unter dem Stangenrost hält das aus dem Produkt.', 'A scalper under the grizzly keeps it out of the product, and stripping the overburden (Workshop) keeps it out of the loads.': 'Ein Vorsieb unter dem Stangenrost hält das aus dem Produkt, und wenn du den Abraum abträgst (Werkstatt), kommt es gar nicht erst in die Fuhren.',
+"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.": '{0} wollte FI ≤ {n0}, aber der heutige Splitt hatte FI {n1}: 20% Abzug. Ein Prallbrecher oder VSI macht kubischeres Korn, frische Brechbacken auch.', '{0}: the order for {n0} t {1} is delivered.': '{0}: Der Auftrag über {n0} t {1} ist ausgeliefert.',
+'Completion bonus, Grand Project II': 'Abschlussbonus, Großprojekt II', 'Completion bonus, {0}': 'Abschlussbonus, {0}', 'Word is out. Landowners are offering you new quarries: see Overview.': 'Es hat sich herumgesprochen. Grundbesitzer bieten dir neue Steinbrüche an: siehe „Übersicht“.', '{0} cancelled the order: three days late.': '{0} hat den Auftrag storniert: drei Tage zu spät.', 'Daily penalty, late order ({0})': 'Tagesstrafe, Auftrag zu spät ({0})',
+'Blow bars and aprons, impact crusher ({0} rock)': 'Schlagleisten und Prallplatten ({0} Gestein)', 'soft': 'weiches', 'medium': 'mittleres', 'hard, abrasive': 'hartes, abrasives', 'Stripping overburden ({n0} t)': 'Abraum abtragen ({n0} t)', 'Drilling and blasting, {0} plan ({n0} t)': 'Bohren und Sprengen, Plan „{0}“ ({n0} t)', 'fine': 'Fein', 'normal': 'Normal', 'coarse': 'Grob', 'big holes': 'Großbohrlöcher',
+'Haulage from the bench ({0}drivers and diesel)': 'Transport von der Wand ({0}Fahrer und Diesel)', 'two trucks,': 'zwei Fahrzeuge,', 'short haul,': 'kurzer Weg,', 'two trucks, short haul,': 'zwei Fahrzeuge, kurzer Weg,', 'Electricity ({n0} kWh)': 'Strom ({n0} kWh)', 'Wear parts and service (per tonne)': 'Verschleißteile und Wartung (pro Tonne)', 'Your own wages': 'Dein eigener Lohn', 'Landowner royalty (per tonne)': 'Förderzins (pro Tonne)', 'Insurance, permits, office': 'Versicherung, Genehmigungen, Büro',
+'Overtime {n0} h (50% premium)': 'Überstunden {n0} h (50% Zuschlag)', 'Crew, extra lines': 'Personal, zusätzliche Linien', 'Driver early start (½ h)': 'Frühstart des Fahrers (½ h)', 'Wheel loader, stockpile (driver and diesel)': 'Radlader, Halde (Fahrer und Diesel)', 'Floodlights ({n0} h)': 'Flutlicht ({n0} h)', '{n0} t of rock is still in the hopper and on the feeder. It waits there for tomorrow and is only paid for when it is crushed.': '{n0} t Gestein liegen noch im Trichter und auf dem Aufgeber. Sie warten auf morgen und werden erst bezahlt, wenn sie gebrochen sind.',
+'Bearing lubrication': 'Lagerschmierung', 'Interest': 'Zinsen', 'Claim: steel in the delivery': 'Reklamation: Stahl in der Lieferung', 'Repair: rock over the edge ({n0} piece)': 'Reparatur: Gestein über der Kante ({n0} Stück)', 'Repair: rock over the edge ({n0} pieces)': 'Reparatur: Gestein über der Kante ({n0} Stück)', '{n0} rock went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.': '{n0} Stein fiel hinter die bewegliche Backe und traf Exzenterwelle und Förderband.', '{n0} rocks went over the edge behind the swing jaw and hit the eccentric shaft and the conveyor.': '{n0} Steine fielen hinter die bewegliche Backe und trafen Exzenterwelle und Förderband.',
+'The guard plate over the flywheel is smashed. Replace it in the Workshop before the next shift.': 'Das Schutzblech über dem Schwungrad ist kaputt. Ersetze es vor der nächsten Schicht in der Werkstatt.', 'The guard plate took {n0} heavy hits today. The hopper has been overfilled.': 'Das Schutzblech hat heute {n0} schwere Schläge abbekommen. Der Trichter war überfüllt.', 'Scrap iron ({n0} piece)': 'Schrott ({n0} Stück)', 'Scrap iron ({n0} pieces)': 'Schrott ({n0} Stück)', "Investor's share of income ({n0}, until day {n1})": 'Anteil des Investors ({n0}, bis Tag {n1})',
+'Neighbour complaint about dust (fine)': 'Beschwerde über Staub (Bußgeld)', 'The neighbours complained about dust. Water spray helps.': 'Die Nachbarn haben sich über Staub beschwert. Wasserdüsen helfen.', 'The bearings were not greased. The temperature is rising and the bearings are wearing.': 'Die Lager wurden nicht geschmiert. Die Temperatur steigt, und die Lager verschleißen.',
+'{0} is back: Grand Project II, {1}. Three big lots at a premium price. See Orders.': '{0} ist wieder da: Großprojekt II, {1}. Drei große Lose zum Spitzenpreis. Siehe „Aufträge“.', '{0} wants your quarry for {1}: three big lots at a premium price. See Orders.': '{0} will deinen Steinbruch für {1}: drei große Lose zum Spitzenpreis. Siehe „Aufträge“.',
+"{0}: this week's {n0} t {1} under the frame agreement is on the order list.": '{0}: Die {n0} t {1} für diese Woche aus dem Rahmenvertrag stehen in der Auftragsliste.', 'Bonus, frame agreement completed ({0})': 'Bonus, Rahmenvertrag erfüllt ({0})', '{0} is pleased: every week delivered. 5% bonus and a better reputation.': '{0} ist zufrieden: jede Woche geliefert. 5% Bonus und ein besserer Ruf.', '{0} ended the frame agreement: a weekly delivery was three days late.': '{0} hat den Rahmenvertrag beendet: Eine Wochenlieferung kam drei Tage zu spät.',
+'{0} could not give you the tender: your order book was full.': '{0} konnte dir den Zuschlag nicht geben: Dein Auftragsbuch war voll.', 'You won the tender from {0}: {n0} t {1}. It is on your order list.': 'Du hast die Ausschreibung gewonnen ({0}): {n0} t {1}. Der Auftrag steht in deiner Liste.', '{0} gave the tender to another quarry.': '{0} hat den Zuschlag einem anderen Steinbruch gegeben.', '{0} has put out a tender for {n0} t {1}. Bids close tomorrow: see Orders.': '{0} schreibt {n0} t {1} aus. Gebote nur bis morgen: siehe „Aufträge“.',
+'Milestone reached: {0}.': 'Meilenstein erreicht: {0}.', 'Reputation +{n0}.': 'Ruf +{n0}.', 'The regional business fund pays out a {n0} start-up grant.': 'Der regionale Wirtschaftsfonds zahlt {n0} Starthilfe aus.', 'Start-up grant: {0}': 'Starthilfe: {0}', 'Video bonus: pay doubled': 'Video-Bonus: Lohn verdoppelt',
+
+// ---------- worn parts and the foreman's tip ----------
+'The V-belts are worn ({n0}). They slip and the jaw loses power.': 'Die Keilriemen sind verschlissen ({n0}). Sie rutschen, und der Brecher verliert Kraft.', 'The jaw teeth are blunt ({n0}). They need more motor power.': 'Die Backenzähne sind stumpf ({n0}). Sie brauchen mehr Motorkraft.', 'The bearings are worn ({n0}). The jaw loses force.': 'Die Lager sind verschlissen ({n0}). Der Brecher verliert Kraft.',
+'Steel broke the toggle plate today. Keep a spare in stock; hydraulic overload protection (Equipment) passes tramp steel by itself.': 'Stahl hat heute die Druckplatte zerbrochen. Halte eine auf Lager; der hydraulische Überlastschutz (Ausrüstung) lässt Stahl von selbst durch.', 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.': 'Stahl hat heute die Druckplatte zerbrochen. Achte auf den Aufgeber: Hebele Stahl über die Kante in den Schrottcontainer, bevor er in den Brecher kommt, und halte eine Druckplatte auf Lager.',
+'The overload relay tripped {n0} times.': 'Der Motorschutz hat {n0}-mal ausgelöst.', 'Fix it in the Workshop before the next shift.': 'Bring das vor der nächsten Schicht in der Werkstatt in Ordnung.', 'Slow the feeder with − when the ammeter turns red, or open the CSS a little.': 'Mach den Aufgeber mit − langsamer, wenn das Amperemeter rot wird, oder öffne den Spalt (CSS) etwas.',
+'Rock was stuck in the feed opening {n0} of the time.': 'Zu {n0} der Zeit steckte Gestein im Brechmaul fest.', 'Use the breaker on the big blocks sooner, and a finer blast plan (Workshop) gives smaller blocks.': 'Setz den Hydraulikhammer früher auf große Blöcke an. Ein feinerer Sprengplan (Werkstatt) gibt kleinere Blöcke.', 'Hit the blocks with the sledge sooner, or buy a breaker, and a finer blast plan (Workshop) gives smaller blocks.': 'Schlag früher mit dem Hammer auf die Blöcke oder kauf einen Hydraulikhammer. Ein feinerer Sprengplan (Werkstatt) gibt kleinere Blöcke.',
+'The jaw ran empty {n0} of the shift.': 'Der Brecher lief {n0} der Schicht leer.', 'Turn on AUTO on Tip load to keep it fed.': 'Schalte bei „Kippen“ AUTO ein, dann hat er Nachschub.', 'Turn on AUTO on Tip load, or a bigger truck (Equipment) to keep it fed.': 'Schalte bei „Kippen“ AUTO ein oder kauf ein größeres Fahrzeug (Ausrüstung), dann hat er Nachschub.', 'Turn on AUTO on Tip load, or a bigger truck (Equipment) or a second truck to keep it fed.': 'Schalte bei „Kippen“ AUTO ein oder kauf ein größeres oder ein zweites Fahrzeug (Ausrüstung), dann hat er Nachschub.', 'Turn on AUTO on Tip load or a second truck to keep it fed.': 'Schalte bei „Kippen“ AUTO ein oder kauf ein zweites Fahrzeug, dann hat er Nachschub.',
+'The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.': 'Die Brechbacken sind fast durch. Wende oder ersetze sie vor der nächsten Schicht in der Werkstatt.', 'The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.': 'Die Lager wurden länger nicht geschmiert. Schmiere sie in der Werkstatt, das geht sofort.', '{0} needs {n0} t more by day {n1}. Set the CSS for {1} and run a full shift, with overtime if needed.': '{0} braucht bis Tag {n1} noch {n0} t. Stelle die CSS für {1} ein und fahr eine volle Schicht, notfalls mit Überstunden.',
+'Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.': 'Deine Halde wächst schneller, als der Markt kauft. Nimm mehr Aufträge an oder investiere, damit du mehr Sorten herstellen kannst.', 'Your chippings measure FI {n0}. An impact crusher or VSI makes them more cubical.': 'Dein Splitt hat FI {n0}. Ein Prallbrecher oder VSI macht ihn kubischer.',
+'A clean shift. Next: {0}': 'Eine saubere Schicht. Als Nächstes: {0}', 'A clean shift. Keep the plates fresh and the orders flowing.': 'Eine saubere Schicht. Halte die Brechbacken frisch und die Aufträge am Laufen.', 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.': 'Keine großen Fehler, aber der Tag hat sich nicht gelohnt. Sieh dir oben die Kosten an: Verschleiß und Sprengen zahlst du pro Tonne, verkauft oder nicht.',
+
+// ---------- video, away, rescue ----------
+'No bonus this time': 'Diesmal kein Bonus', "The video did not load, so nothing was added. Today's pay is already in the account, and you can try the video again.": 'Das Video wurde nicht geladen, also kam nichts dazu. Der Tageslohn ist schon auf dem Konto, und du kannst das Video noch einmal versuchen.', "The video did not finish, so nothing was added. Today's pay is already in the account, and you can try the video again.": 'Das Video lief nicht bis zum Ende, also kam nichts dazu. Der Tageslohn ist schon auf dem Konto, und du kannst das Video noch einmal versuchen.', 'Pay doubled': 'Lohn verdoppelt', 'Added to the account. You now have {n0}.': 'Auf dem Konto. Du hast jetzt {n0}.',
+'While you were away': 'Während du weg warst', '{0} kept crushing for {n0} h: {1}. It is in the stockpile and goes to orders and the market after your next shift.': '{0} {n0} h weitergebrochen: {1}. Das liegt auf der Halde und geht nach deiner nächsten Schicht in Aufträge und Verkauf.', 'Your extra lines': 'Deine zusätzlichen Linien haben', 'A small crew': 'Ein kleiner Trupp hat', '{n0} t {0}': '{n0} t {0}', '▶ Watch a video: double it (+{n0} t)': '▶ Video ansehen: verdoppeln (+{n0} t)', 'The video did not load. Try again?': 'Video nicht geladen. Noch mal?', 'The video did not finish. Try again?': 'Video nicht zu Ende. Noch mal?', 'Doubled': 'Verdoppelt', "The crew's output is doubled. It is all in the stockpile.": 'Die Menge des Trupps ist verdoppelt. Alles liegt auf der Halde.',
+'Bankrupt': 'Pleite', 'The bank has closed the overdraft. {r0} ran for {n0} working day and delivered {n1} tonnes.': 'Die Bank hat den Überziehungskredit gekündigt. {r0} lief {n0} Arbeitstag und lieferte {n1} Tonnen.', 'The bank has closed the overdraft. {r0} ran for {n0} working days and delivered {n1} tonnes.': 'Die Bank hat den Überziehungskredit gekündigt. {r0} lief {n0} Arbeitstage und lieferte {n1} Tonnen.', 'Rescue offer': 'Rettungsangebot', 'An investor will keep the quarry going': 'Ein Investor hält den Steinbruch am Laufen',
+'On hard terms: equipment is sold at half price to clear the overdraft, the rest becomes a loan, and the investor takes a share of your income for a while.': 'Zu harten Bedingungen: Ausrüstung wird zum halben Preis verkauft, um das Minus zu decken, der Rest wird Kredit, und der Investor bekommt eine Zeit lang einen Teil deiner Einnahmen.', 'Overdraft to clear': 'Minus auf dem Konto', 'Equipment sold': 'Verkaufte Ausrüstung', '{0} for {n0}': '{0} für {n0}', 'nothing': 'nichts', 'Added to the loan': 'Zum Kredit dazu', '{n0} (incl. {n1} working capital)': '{n0} (inkl. {n1} Startgeld)', "Investor's share": 'Anteil des Investors', '{n0} of income for {n1} working days': '{n0} der Einnahmen, {n1} Arbeitstage lang', 'all active orders are lost': 'alle offenen gehen verloren', 'Accept the rescue': 'Rettung annehmen', 'Start a new company instead': 'Lieber neue Firma gründen', 'The investor is in. The quarry runs again: keep the account above the overdraft limit.': 'Der Investor ist dabei. Der Steinbruch läuft wieder: Halte das Konto über dem Limit.',
+
+// ---------- finale ----------
+'Quarry Foreman': 'Vorarbeiter', 'Quarry Manager': 'Betriebsleiter', 'Quarry Master': 'Steinbruchmeister', 'Day {n0}': 'Tag {n0}', 'A used PE-400×600, a tractor with a tipping trailer and {n0}.': 'Ein gebrauchter PE-400×600, ein Traktor mit Kippanhänger und {n0}.',
+'{n0} tonnes': '{n0} Tonnen', 'of crushed rock out of one mountain.': 'gebrochenes Gestein aus einem Berg.', 'A PE-{n0}×{n1}{0}.': 'Ein PE-{n0}×{n1}{0}.', ', {n0} crushing lines{0}': ', {n0} Brechlinien{0}', ', a cone crusher{0}': ', ein Kegelbrecher{0}', ', an impact crusher{0}': ', ein Prallbrecher{0}', 'and a screening plant': 'und eine Siebanlage',
+'Working days': 'Arbeitstage', 'Orders filled': 'Aufträge erfüllt', 'Blocks split': 'Blöcke gespalten', 'Revenue': 'Einnahmen', 'In the bank': 'Auf der Bank', 'Made by': 'Gemacht von', 'Game design, code and physics': 'Spieldesign, Code und Physik', 'Sound, synthesised in your phone': 'Ton, live in deinem Handy erzeugt', 'Rock strengths, crusher dimensions and wear': 'Gesteinsfestigkeit, Brechermaße und Verschleiß', 'from real quarries': 'aus echten Steinbrüchen', 'Thank you for playing': 'Danke fürs Spielen',
+'Final rank': 'Dein Rang', '{r0} built the quarry in {n0} working days. {0}': '{r0} hat den Steinbruch in {n0} Arbeitstagen aufgebaut. {0}', '{n0} working days or fewer gives two stars.': 'Mit höchstens {n0} Arbeitstagen gibt es zwei Sterne.', '{n0} working days or fewer gives three stars.': 'Mit höchstens {n0} Arbeitstagen gibt es drei Sterne.', 'Nobody does it faster.': 'Schneller schafft es keiner.', 'Keep running the quarry': 'Steinbruch weiterführen', 'New company with a head start': 'Neue Firma mit Vorsprung', 'The head start: {n0} more in the bank and a better reputation with the customers.': 'Der Vorsprung: {n0} mehr auf dem Konto und ein besserer Ruf bei den Kunden.', 'Tap to skip': 'Tippen zum Überspringen',
+'Not done yet?': 'Noch nicht fertig?', 'Take {r0} to the big league': 'Bring {r0} in die große Liga', 'Upgrade to the longer economy and keep everything you have: the PE-1500×2000, a 60 t hauler, armourstone from the sorting grapple, and Grand Project II at 2,000,000 t in total. You keep this grand project and its stars, and get a Veteran badge.': 'Stell auf das längere Spiel um und behalte alles, was du hast. Neu sind der PE-1500×2000, ein 60-t-Kipper, Wasserbausteine vom Sortiergreifer und Großprojekt II bei insgesamt 2.000.000 t. Dieses Großprojekt und seine Sterne bleiben dir, dazu gibt es ein Veteranen-Abzeichen.',
+'{0} comes back at {n0} t delivered in total{1}. Three big lots at a premium, and a completion bonus.{2}': '{0} kommt bei insgesamt {n0} t wieder{1}. Drei große Lose zum Spitzenpreis und ein Abschlussbonus.{2}', ', {n0} t from now': ', also in {n0} t', 'Waiting under Equipment: {0}.': 'Wartet unter „Ausrüstung“: {0}.', 'the PE-1500×2000': 'der PE-1500×2000', 'a 60 t hauler': 'ein 60-t-Kipper', 'the sorting grapple for armourstone': 'der Sortiergreifer für Wasserbausteine',
+
+// ---------- the studio kit's own dialogs and messages (their English comes from studio-kit/runtime) ----------
+'Help us make the game better?': 'Hilfst du uns, das Spiel zu verbessern?', 'Share anonymous play stats – how long you play, how far you get and crash reports. No name, no ad ID. You can change this any time in Settings.': 'Teile anonyme Spieldaten – wie lange du spielst, wie weit du kommst und Absturzberichte. Kein Name, keine Werbe-ID. Du kannst das jederzeit in den Optionen ändern.', 'Yes, share': 'Ja, teilen', 'No thanks': 'Nein danke', 'Privacy policy': 'Datenschutz',
+'What did you like? What was hard, slow or broken? (Please no personal information.)': 'Was hat dir gefallen? Was war schwer, langsam oder kaputt? (Bitte keine persönlichen Daten.)', 'Send': 'Senden', 'Thanks! Your feedback was sent.': 'Danke! Deine Rückmeldung ist raus.', 'Write a few words first.': 'Schreib erst ein paar Worte.', 'Share anonymous play stats': 'Anonyme Spieldaten teilen',
+'Cloud save': 'Cloud-Sicherung', 'Your restore code': 'Dein Wiederherstellungscode', 'Copy code': 'Code kopieren', 'Code copied.': 'Code kopiert.', 'Write it down: {r0}': 'Schreib ihn auf: {r0}', 'Keep this code somewhere safe. On a new phone, open the game, go to Settings, Backup and restore code, and type it in.': 'Bewahre diesen Code gut auf. Öffne auf dem neuen Handy das Spiel, geh zu „Optionen“, „Sicherung und Code“ und gib ihn ein.', 'Moving from another phone?': 'Kommst du von einem anderen Handy?', 'Type the code from your other phone. This replaces the progress on this phone.': 'Gib den Code vom anderen Handy ein. Er ersetzt den Spielstand auf diesem Handy.', 'Restore': 'Wiederherstellen', 'Tap Restore again to replace the progress on this phone.': 'Tippe noch einmal auf „Wiederherstellen“, um den Spielstand auf diesem Handy zu ersetzen.', 'Restoring…': 'Wird wiederhergestellt…', 'Restored! Starting again…': 'Fertig! Das Spiel startet neu…', 'The code has 12 letters and numbers.': 'Der Code hat 12 Buchstaben und Ziffern.', 'That is the code for this phone.': 'Das ist der Code dieses Handys.', 'No save found with that code.': 'Zu diesem Code gibt es keinen Spielstand.', 'Could not reach the server. Check your connection and try again.': 'Server nicht erreichbar. Prüfe die Verbindung und versuch es noch einmal.', 'Not online': 'Nicht online',
+'Game update ready': 'Spiel-Update bereit', 'Restart': 'Neu starten', 'Later': 'Später', 'Update': 'Update', 'New version {r0} in the App Store': 'Neue Version {r0} im App Store', 'New version {r0} in the Google Play': 'Neue Version {r0} bei Google Play', 'Could not load it. Check the connection and try again.': 'Laden fehlgeschlagen. Prüfe die Verbindung und versuch es noch einmal.',
+'Purchases restored': 'Käufe wiederhergestellt', 'This item is not available right now.': 'Das ist gerade nicht verfügbar.', 'Your purchase is safe. It is added when you are back online.': 'Dein Kauf ist sicher. Er kommt dazu, sobald du wieder online bist.', 'No purchases to restore on this account.': 'Auf diesem Konto gibt es keine Käufe zum Wiederherstellen.', 'Could not reach the store. Try again in a moment.': 'Store nicht erreichbar. Versuch es gleich noch einmal.', 'Your ad choices cannot be changed right now. Try again later.': 'Die Werbeeinstellungen lassen sich gerade nicht ändern. Versuch es später noch einmal.', 'No video is ready right now. Try again in a moment.': 'Gerade ist kein Video bereit. Versuch es gleich noch einmal.', 'Support the game': 'Unterstütze das Spiel', 'Open your phone to play': 'Klapp dein Handy zum Spielen auf', 'This screen is too small for {r0}': 'Dieser Bildschirm ist zu klein für {r0}'
+} });
+
 /* ---- phys.js ---- */
 /*
  * Crusher Run: Quarry Simulator
@@ -5339,7 +5988,7 @@ const Render = (() => {
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
     g.font = '600 15px "Barlow Condensed", "Arial Narrow", sans-serif';
-    g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 564, 688); g.fillText(`Feed ${T.name.replace('PE-', '')} mm`, 564, 706); g.fillText(`${T.weight} t · built ${T.year}`, 564, 723);
+    g.fillText(I18N.t(`${T.kw} kW · ${T.rpm} rpm`), 564, 688); g.fillText(I18N.t(`Feed ${T.name.replace('PE-', '')} mm`), 564, 706); g.fillText(I18N.t(`${T.weight} t · built ${T.year}`), 564, 723);
     bolt(g, 560, 648, 3); bolt(g, 694, 648, 3); bolt(g, 560, 724, 3); bolt(g, 694, 724, 3);
     g.restore();
     // hopper side plates
@@ -5357,7 +6006,7 @@ const Render = (() => {
     at(A.box[0], A.box[1], 612, 820);
     g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110);
     g.fillStyle = '#d4211a'; g.beginPath(); g.arc(654, 900, 14, 0, TAU); g.fill(); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(654, 900, 20, 0, TAU); g.arc(654, 900, 14, 0, TAU, true); g.fill();
-    g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('EMERGENCY STOP', 654, 934);
+    g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(I18N.t('EMERGENCY STOP'), 654, 934);
     g.restore();
     return c;
   }
@@ -5743,7 +6392,7 @@ const Render = (() => {
       cabin(5600, '#f0ede4', '#c9c4b6');
       rect(500, 250, 950, 2050, '#2f5d8a'); rect(650, 1300, 650, 800, '#ffe2a0'); rect(400, 0, 1150, 240, '#8a8680');
       window_(1950, 1150, 1300, 950); window_(3750, 1150, 1300, 950);
-      rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label('SALES OFFICE', 2800, 3020, 560, '#f4f1e8', 3500);
+      rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label(I18N.t('SALES OFFICE'), 2800, 3020, 560, '#f4f1e8', 3500);
     }); x += P(6700); }
     if (up.early) { at(x, yA, 3000, () => {
       cabin(3000, '#e0a21d', '#a87412'); rect(300, 250, 850, 2000, '#3a3f45'); window_(1550, 1100, 1050, 850);
@@ -6026,7 +6675,7 @@ const Render = (() => {
     // the stream off the head now falls into the screen, not onto the pile
     void L;
   }
-  function sign(x, gy, txt) {
+  function sign(x, gy, txt) { txt = I18N.t(txt);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     const m = ctx.getTransform ? null : null; void m;
     ctx.restore();
@@ -6249,7 +6898,7 @@ const Render = (() => {
     const sx0 = -740, sw = 120, sh = Math.min(380 / mm, 160);
     ctx.fillStyle = '#8e2f1f'; ctx.beginPath(); ctx.moveTo(sx0, y - sh); ctx.lineTo(sx0 + sw, y - sh); ctx.lineTo(sx0 + sw - 10, y); ctx.lineTo(sx0 + 10, y); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(sx0, y - sh, sw, 8);
-    ctx.fillStyle = '#e8dccb'; ctx.font = `700 ${Math.max(12, 90 / mm)}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.fillText('SCRAP', sx0 + sw / 2, y - sh * 0.4);
+    ctx.fillStyle = '#e8dccb'; ctx.font = `700 ${Math.max(12, 90 / mm)}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.fillText(I18N.t('SCRAP'), sx0 + sw / 2, y - sh * 0.4);
   }
   // ---------- the operator, at true size, side view facing the mouth (right) ----------
   // On the small crusher you see his boots and legs, as in the films; on the big ones the whole man.
@@ -6722,7 +7371,7 @@ const Render = (() => {
     // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
     const faceK = faceKeyOf(save, weather);
     const gravK = gravKeyOf(weather);
-    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : ''].join('|');   // paint and decal: Equipment · Looks
+    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', I18N.lang].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
@@ -7058,7 +7707,7 @@ const Render = (() => {
     if (!sim.up.magnet) return;
     const G = Machine.G, x0 = G.BELT_X0 - 20, y0 = G.BELT_Y - 92;
     ctx.fillStyle = '#d8a520'; ctx.fillRect(x0, y0, 170, 40); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 6, y0 + 40, 182, 10);
-    ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('OVERBAND MAGNET', x0 + 85, y0 + 26);
+    ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + 85, y0 + 26);
     ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0 + 20, y0); ctx.lineTo(x0 + 30, y0 - 40); ctx.moveTo(x0 + 150, y0); ctx.lineTo(x0 + 140, y0 - 40); ctx.stroke();
     void time;
   }
@@ -7380,6 +8029,7 @@ const Render = (() => {
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
   let tab = 'overview';
 
+  I18N.start();   // the language (src/i18n.js): every text below is English and is translated as it reaches the page
   Render.init(cv);
   // The keyboard for a name field makes the web view shorter; the board must not shrink and jump under the finger
   // while you type (Ørjan 20.12.2026). It keeps its size until the field is left.
@@ -7521,6 +8171,7 @@ const Render = (() => {
   // the strip sits right under the HUD; the Show all pill goes under the strip
   let goalShown = null, goalOpenT = 0;
   function placeGoal() {
+    I18N.flush();   // the sizes below are those of the translated text
     const el = $('goal'), bv = $('bView'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
     if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; return; }
     el.style.top = (h.bottom - w.top) + 'px';
@@ -7694,13 +8345,14 @@ const Render = (() => {
       </div>
       <div class="pad" id="tabBody"></div>
       <div class="foot"><button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
+    I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     { const tb = $('tabsBar'), on = tb.querySelector('.on'), fade = () => tb.classList.toggle('more', tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4);   // a fading edge shows the row scrolls
       if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20; fade(); tb.onscroll = fade; }
     $('bShift').onclick = startShift;
     const body = $('tabBody');
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, quarries: tabQuarries, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
-    ov.scrollTop = keep; roTab = tab;
+    I18N.flush(); ov.scrollTop = keep; roTab = tab;
   }
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // also ' : safe in any attribute
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -7886,7 +8538,7 @@ const Render = (() => {
       ${!c ? `<div class="row"><button class="btn pri" id="bOdAcc" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept the ' + Career.grandInfo(save).short + ' (all 3 lots)' : o.frameOf ? 'Sign the frame agreement' : 'Accept order'}</button><button class="btn" id="bOdDec">Decline</button></div>` : ''}
       ${c ? (() => { const T = Career.cancelTerms(save, id); return `<h3>Cancel</h3><div class="card"><div class="d">${T.fee ? `The customer charges ${kr(T.fee)} (10% of what is still undelivered)${T.set.length > 1 ? ' for all three lots' : ''}, and your reputation drops by ${T.rep}.` : 'You took it today and nothing is delivered yet: cancelling is free.'}${c.grand ? ` The ${Career.grandInfo(save).short} is cancelled as a whole; ${esc(Career.grandInfo(save).cust)} asks again in ten days.` : ''} What you have already delivered stays paid.</div><div class="row"><button class="btn sm" id="bOdCan" style="border-color:var(--red)">${c.grand ? 'Cancel the ' + Career.grandInfo(save).short : 'Cancel order'}</button></div></div>`; })() : ''}
       <p class="muted">Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.</p>`;
-    $('bOdBack').onclick = () => tabOrders(el);
+    $('bOdBack').onclick = () => tabOrders(el); I18N.flush();
     { const st = document.querySelector('#ovMain .sticktop'), bb = $('bOdBack'); if (st && bb) bb.style.top = st.offsetHeight + 'px'; }   // stays on screen under the money and the tabs
     if ($('bOdCss')) $('bOdCss').onclick = () => { save.css = a.css; Career.store(save); toast(save.up.hydro ? `CSS set to ${a.css} mm.` : `Shims changed: CSS ${a.css} mm.`, 2400, 'good'); orderDetail(el, id); };
     if ($('bOdAcc')) $('bOdAcc').onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, id) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); };
@@ -8115,7 +8767,8 @@ const Render = (() => {
   const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off';
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
-    return `<h3>Sound</h3>
+    return `<h3 translate="no">Language / Sprache</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
+      <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
@@ -8140,6 +8793,7 @@ const Render = (() => {
   function wireSettings(redraw) {
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
+    document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qRatio = Math.max(qRatio, 1.5); resize(); redraw(); };
@@ -8172,7 +8826,7 @@ const Render = (() => {
   function settings(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     let first = true;   // a toggle redraws the page where you are; only opening it starts at the top
-    const draw = () => { const top = first ? 0 : ov.scrollTop; first = false; ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; ov.scrollTop = top; };
+    const draw = () => { const top = first ? 0 : ov.scrollTop; first = false; ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; I18N.flush(); ov.scrollTop = top; };
     draw();
   }
   function handbook(back) {
@@ -8295,7 +8949,7 @@ const Render = (() => {
       <div class="finroll hidden" id="finRoll"><div class="finrollIn" id="finRollIn">
         <div class="credit">studio.grane presents</div>
         <h1 class="title">Crusher<br>Run</h1><div class="subtitle">Quarry Simulator</div>
-        <h3>${esc(save.company)}</h3>
+        <h3 translate="no">${esc(save.company)}</h3>
         <div class="ledger">${row('Working days', days)}${row('Delivered', tt(st.totalT) + ' t')}${row('Best day', tt(st.bestDay) + ' t')}${row('Orders filled', st.ordersDone || 0)}${row('Blocks split', st.splits || 0)}${row('Revenue', kr(st.totalKr || 0))}${row('In the bank', kr(save.money))}</div>
         <h3>Made by</h3>
         <p>Game design, code and physics<br><b>Studio.grane</b></p>
@@ -8705,8 +9359,8 @@ const Render = (() => {
     if (!on) return;
     const st = L.b.rock.steel, kg = L.b.rock.mass;
     const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg / 10) * 10 + ' kg');
-    if ($('hoistLab').textContent !== lab) $('hoistLab').textContent = lab;
-    const a = st ? 'Scrap it' : 'Set aside'; if ($('bAside').textContent !== a) $('bAside').textContent = a;
+    if (I18N.srcOf($('hoistLab')) !== lab) $('hoistLab').textContent = lab;
+    const a = st ? 'Scrap it' : 'Set aside'; if (I18N.srcOf($('bAside')) !== a) $('bAside').textContent = a;
   }
   $('bLower').onclick = () => {
     if (mode !== 'shift' || paused || !sim.lift) return;
