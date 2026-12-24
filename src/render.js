@@ -446,7 +446,8 @@ const Render = (() => {
     { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] },
     { s: 0.44, decal: [560, 296, 150], plate: [560, 304], box: [632, 304] }   // PE-1500×2000 (econ 6)
   ];
-  const platesOf = (T) => PLATES[T.id] || PLATES[0];
+  const PLATE1N = Object.assign({}, PLATES[1], { plate: [615, 288] });   // (New: the feeder's beam is deeper and hid the top of the type plate)
+  const platesOf = (T) => Look.on && T.id === 1 ? PLATE1N : PLATES[T.id] || PLATES[0];
   // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
   function plateRects(sim) {
     const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
