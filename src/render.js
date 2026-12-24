@@ -502,7 +502,7 @@ const Render = (() => {
     if (Look.on) LookM.drop(g, 612, 820, 84, 110);
     g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110); if (Look.on) LookM.glossy(g, 612, 820, 84, 110);
     g.fillStyle = '#d4211a'; g.beginPath(); g.arc(654, 900, 14, 0, TAU); g.fill(); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(654, 900, 20, 0, TAU); g.arc(654, 900, 14, 0, TAU, true); g.fill();
-    g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(I18N.t('EMERGENCY STOP'), 654, 934);
+    g.fillStyle = Look.on ? '#f2ecda' : '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(I18N.t('EMERGENCY STOP'), 654, 934);
     g.restore();
     return c;
   }

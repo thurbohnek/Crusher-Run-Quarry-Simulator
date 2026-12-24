@@ -121,7 +121,7 @@ const LookM = (() => {
     slab(ctx, [[-50, -60], [40, -60], [Ft.x + 6, Ft.y - 10], bt, bb, rb, [-70, 40]], c, { w: 13 });
     // the web between the flanges, with slanting ribs across
     for (let i = 0; i < 6; i++) { const a = 0.115 + i * 0.142, b = a + 0.118; pocket(ctx, [at(a, 0.22), at(a + 0.022, 0.8), at(b, 0.8), at(b - 0.022, 0.22)], c, 24); }
-    chips(ctx, at(0.1, 0.06)[0], at(0.1, 0.06)[1], bb[0] - 8, bb[1], 14, 13); chips(ctx, -66, 60, rb[0] + 4, rb[1] - 20, 9, 15); for (const t of [0.09, 0.95]) bolt(ctx, at(t, 0.5)[0], at(t, 0.5)[1], 7, T.rust);
+    ctx.save(); poly(ctx, [[-50, -60], [40, -60], [Ft.x + 6, Ft.y - 10], bt, bb, rb, [-70, 40]]); ctx.clip(); chips(ctx, at(0.1, 0.06)[0], at(0.1, 0.06)[1], bb[0] - 8, bb[1], 14, 13); chips(ctx, -66, 60, rb[0] + 4, rb[1] - 20, 9, 15); ctx.restore(); for (const t of [0.09, 0.95]) bolt(ctx, at(t, 0.5)[0], at(t, 0.5)[1], 7, T.rust);
     // the bearing housing with its steel cover
     ctx.fillStyle = 'rgba(4,7,18,.5)'; ctx.beginPath(); ctx.arc(7, 9, 60, 0, TAU); ctx.fill(); const r = ctx.createRadialGradient(-20, -26, 4, 0, 0, 60); r.addColorStop(0, rgb(mix(c, WARM, 0.55))); r.addColorStop(0.55, rgb(c)); r.addColorStop(1, rgb(mix(c, COOL, 0.62))); ctx.fillStyle = r; ctx.beginPath(); ctx.arc(0, 0, 58, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(6,10,24,.8)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#14161b'; ctx.beginPath(); ctx.arc(0, 0, 45, 0, TAU); ctx.fill(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, v = Math.pow(Math.abs(Math.cos(a - 0.93)), 5); ctx.fillStyle = rgb(mix([88, 94, 102], [246, 246, 240], v)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 42, a, a + TAU / 24 + 0.02); ctx.fill(); }

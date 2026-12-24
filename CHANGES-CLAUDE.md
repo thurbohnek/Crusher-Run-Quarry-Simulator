@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – New-grafikken gjelder nå selve maskinen (gren `machine-look`, ikke pushet)
+- Ørjan byttet på sin egen telefon og så ingen forskjell: i nærbildet var det bare bakgrunnen som skiftet. Nå er knuseren, steinene og støvet tegnet på nytt i New (`src/look_machine.js`).
+- Rammen er støpegods med dype lommer, ribber, sveis, muttere og rust som renner. Snittflata er rød, som på en modell. Svingkjeften er en kasse med lommer og lagerhus i stål. Kjeveplatene har tydelige, blanke tenner. Kammeret har slitasjeplater og lys ovenfra. Nytt svinghjul, motor, mater, leddplate og fjær.
+- Steinene har bruddflater som lysner og mørkner når de snur seg, skygge på det som ligger bak, og tydeligere farge på hver bergart. Støvet er tynne dotter i stedet for runde lysflekker.
+- **Uskarpt bilde, begge utseender:** oppløsningen kunne aldri gå opp igjen på en 60 Hz-skjerm (kravet var under 12,5 ms per bilde). En treg start ga derfor uskarpt bilde resten av økta. Rettet i `qualityTick`, ny test `quality_test.js`.
+- Settings viser nærbilder av knuseren i begge utseender. Classic er fortsatt lik `457f199` piksel for piksel.
+- Prosessortid per bilde i nærbildet mot Classic: PE-400 +13 %, PE-600 +9 %, PE-1200 +4 %. Ikke testet på telefon.
+
 ## 2026-12-24 kveld – kortere værord i toppen av skiftet (gren `final`, ikke pushet)
 - På smal skjerm (360) forsvant temperaturen bak «…» på flere språk. Spansk, portugisisk, fransk, italiensk, polsk og russisk har fått kortere ord akkurat der. Kontoret og pausemenyen har fortsatt de fulle ordene. Noen lange datoer kan fortsatt slutte på «…», slik «overcast» gjør på engelsk.
 
