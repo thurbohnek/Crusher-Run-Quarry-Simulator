@@ -1038,12 +1038,14 @@ const Render = (() => {
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
     }
     // the crusher's own frame continues right of the view
+    if (Look.on) { if (sim.up.lights) { const l = lampPos(sim, 1); LookM.lamp(g, l.x, l.y, 1130); }   // (this mast stands behind the frame)
+      const F = G.FEED; for (const x of F.x1 > 2000 ? [F.x1 - 110, (F.x1 + 1100) / 2] : [F.x1 - 110]) if (x > 1130) LookM.legs(g, [x], F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) + 20, 1130); }   // legs under the free end of the feeder
     g.drawImage(layers.ext, 690, 252, 420, G.BOT + 50 - 242);
     const rh = 1000 / mm;
     drawRefs(g, sim);
     if (sim.up.lights) for (let i = 0; i < LAMPS.length; i++) {
       const l = lampPos(sim, i), base = i === 0 ? G.PLAT_L : 1130;
-      if (Look.on) { LookM.lamp(g, l.x, l.y, base); continue; }
+      if (Look.on) { if (i === 0) LookM.lamp(g, l.x, l.y, base); continue; }
       g.fillStyle = '#4b4f54'; g.fillRect(l.x - 9, l.y, 18, base - l.y);
       g.fillStyle = '#2f3236'; g.fillRect(l.x - 40, l.y - 26, 80, 30);
       g.fillStyle = '#e9e3d2'; g.fillRect(l.x - 34, l.y - 20, 30, 18); g.fillRect(l.x + 4, l.y - 20, 30, 18);
