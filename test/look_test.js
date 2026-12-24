@@ -17,7 +17,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     const pic = () => p.evaluate(() => { const c = document.createElement('canvas'); c.width = 24; c.height = 40; const g = c.getContext('2d'); g.drawImage(document.getElementById('cv'), 0, 0, 24, 40); return Array.from(g.getImageData(0, 0, 24, 40).data); });
     const diff = (a, z) => a.reduce((t, v, i) => t + Math.abs(v - z[i]), 0) / a.length, P0 = await pic(), t0 = await p.evaluate(() => __rcSim().time);
     const pick = async v => { await p.click('#bPause'); await p.click('#bSetP'); await p.waitForTimeout(150); await p.click(`[data-look="${v}"]`); await p.waitForTimeout(700); };
-    const close = async () => { for (let i = 0; i < 4 && !(await p.isVisible('#bRes').catch(() => false)); i++) { await p.evaluate(() => { const e = [...document.querySelectorAll('#ovMain button')].find(x => /back|close/i.test(x.innerText)); if (e) e.click(); }); await p.waitForTimeout(150); } await p.click('#bRes'); await p.waitForTimeout(1200); };
+    const close = async () => { await p.click('#bSetBk'); await p.waitForTimeout(150); await p.click('#bRes'); await p.waitForTimeout(1200); };
     await pick(1); ok(await p.evaluate(() => Render.look && localStorage.getItem('rc_look') === 'new' && document.querySelector('[data-look="1"]').classList.contains('pri')), '  New chosen in the pause menu and remembered'); await close();
     const P1 = await pic(); ok(diff(P0, P1) > 6, `  the picture is another one at once (${diff(P0, P1).toFixed(1)})`); ok(await p.evaluate(() => __rcSim().time) > t0, '  the same shift goes on');
     ok(await p.evaluate(() => !/rc_look|"look"/.test(localStorage.getItem('rc_save_v5'))), '  the choice is not in the save');

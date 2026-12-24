@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – ny grafikk «Cutaway» ved siden av den gamle (gren `look-cut`, ikke pushet)
+- Settings → «Graphics: Classic / New». Lagres på enheten (`rc_look`), ikke i lagringen. Kan byttes når som helst, også midt i et skift. Classic er standard for alle.
+- New tegner et snitt gjennom bakken: grusvei, jord og fjell med lag og sprekker. Knuseren står på støpt fundament med armering, ankerbolter og grop til beltet. Bergveggen bak er mørk og kjølig, lyset kommer fra solsiden, og lakk, svinghjul og steiner har tydeligere lys og skygge.
+- «Show all»: trappet bruddvegg med åpen himmel på høyre side, ny himmel og nye fjell. Kontor, hjullaster, gravemaskin og bil nummer to står på to avsatser i snittet, på samme sted som før.
+- Alt ligger i `src/look.js`, med små kall fra `render.js` og `rocks.js`. Posisjoner, kollisjon og trykkflater er ikke endret.
+- Classic er sammenlignet med forrige bygg: 0 piksler forskjell i 16 bilder (frossen tid, samme frø).
+- Prosessortid per bilde i nærbildet, New mot Classic: PE-400 −11 %, PE-600 +6 % (første, kortere måling +18 %), PE-1200 −4 %. Maskinen her var opptatt, så tallene er usikre. Bruddveggen tar ca. dobbelt så lang tid å male (gjøres i ledig tid på kontoret).
+- Ny test `test/look_test.js`. `visible_kit_test` kan kjøres med `LOOK=new`. Grønne: look_test, visible_kit_test (begge stiler), err, e2e2, battery_test, menus_back_test, qa_save, qa_chain_ui og qa_layout. Ikke testet på telefon.
+
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
 - Tittelskjermen: 30 bilder i sekundet (ca. 95 % → 50 %). Skift: høyst ca. 60 på 120 Hz-skjermer.
