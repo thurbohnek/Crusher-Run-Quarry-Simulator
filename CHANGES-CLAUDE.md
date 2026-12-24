@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – New-grafikken: resten av utstyret i samme stil (gren `machine-look`, ikke pushet)
+- Traktor, henger, dumpere, hjullaster, gravemaskin, brakker, plattform, lysmaster, transportbånd, magnet, scalper, beltevogn, pigghammer, kjetting og det store anlegget har nå volum, lyse kanter og skygge i New. Steiner på lasteplan og bånd har bruddflater.
+- Lastebilen er malt én gang per zoomtrinn. Bare hjul, varsellys og tipp tegnes hvert bilde. Utenfor bildet tegnes den ikke.
+- Natt i New: himmel, fjell og bruddvegg er mørke i seg selv, så lampene ikke lyser opp en daghimmel. Lyskjeglene har myk kant.
+- Classic er fortsatt lik `457f199` piksel for piksel. Ikke testet på telefon.
+
 ## 2026-12-24 – New-grafikken gjelder nå selve maskinen (gren `machine-look`, ikke pushet)
 - Ørjan byttet på sin egen telefon og så ingen forskjell: i nærbildet var det bare bakgrunnen som skiftet. Nå er knuseren, steinene og støvet tegnet på nytt i New (`src/look_machine.js`).
 - Rammen er støpegods med dype lommer, ribber, sveis, muttere og rust som renner. Snittflata er rød, som på en modell. Svingkjeften er en kasse med lommer og lagerhus i stål. Kjeveplatene har tydelige, blanke tenner. Kammeret har slitasjeplater og lys ovenfra. Nytt svinghjul, motor, mater, leddplate og fjær.

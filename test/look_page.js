@@ -36,10 +36,11 @@ const shoot = (o) => {
   sim.fx.push(...rec.fx.map(e => Object.assign({}, e))); __seed(7); __t = 1000;
   const W = o.w || 390, H0 = o.h || 844, w1 = Math.min(W, H0 * 9 / 16), h1 = Math.max(w1 * 16 / 9, Math.min(H0, w1 * 2.3));
   Render.resize(w1, h1, o.dpr || 2); cv.style.width = w1 + 'px'; cv.style.height = h1 + 'px';
-  Render.resetView(); if (o.view === 'all') Render.showAll(sim); else if (o.view && o.view.zoom) { Render.zoomAt(sim, 360, 640, o.view.zoom); Render.panBy(sim, o.view.dx || 0, o.view.dy || 0); }
+  Render.resetView(); if (o.view === 'all') Render.showAll(sim); else if (o.view && o.view.pull !== undefined) Render.pullOut(sim, o.view.pull); else if (o.view && o.view.zoom) { Render.zoomAt(sim, 360, 640, o.view.zoom); Render.panBy(sim, o.view.dx || 0, o.view.dy || 0); }
+  sim.lift = o.lift && sim.rocks.length ? ((b) => ({ b, ax: b.x, ay: b.y - b.rock.rad * 1.5, hx: b.x + 20 }))(sim.rocks.filter(b => b.x < 460 && b.y < 420).reduce((a, b) => b.rock.rad > a.rock.rad ? b : a)) : null; if (o.look_ && o.look_.x !== undefined) Render.lookAt(sim, o.look_.x, o.look_.y, o.look_.Z);
   for (let i = 0; i < (o.frames || 60); i++) { __t += 16; window.draw(0.016); }
 };
-window.draw = (dt) => { Render.frame(S.sim, S.s, S.w, { dt, hour: S.o.hour || 9, time: __t / 1000, shake: 0 }); S.sim.fx.length = 0; };
+window.draw = (dt) => { Render.frame(S.sim, S.s, S.w, Object.assign({ dt, hour: S.o.hour || 9, time: __t / 1000, shake: 0 }, S.o.opt)); S.sim.fx.length = 0; };
 window.S = () => S;
 window.pixels = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let s = ''; for (let i = 0; i < d.length; i += 32768) s += String.fromCharCode.apply(null, d.subarray(i, i + 32768)); return btoa(s); };
 // ms per frame, the picture forced out each time
