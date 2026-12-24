@@ -24,6 +24,13 @@ const O = (id, key, t, x) => Object.assign({ id, cust: 'Customer ' + id, job: 'j
   await p.click('[data-t=hb]'); await p.click('#bHowTo'); ok(await p.$eval('#tabBody h2', e => e.textContent === 'Contracts: how to'), 'the handbook has the page on contracts');
   await p.click('#bOdBack'); ok(!!await p.$('#bHowTo'), 'and Back leads to the handbook');
   await p.context().close();
+  // armourstone has no CSS: the order used to offer "Set CSS to null mm" and save it
+  p = await open(mk(s => { s.tier = 2; s.up.loader = 2; s.blastPlan = 'coarse'; s.prodAvg = 1800; s.css = null; s.up.grapple = true; s.armourSort = 'off'; s.lastCss = null; s.contracts = [O(1, 'armour', 200)]; }));
+  ok((await p.evaluate(() => Career.load().css)) === 150, 'a save with css null loads with a setting in the crusher\'s range');
+  await p.click('[data-t=orders]'); await p.click('[data-od="1"] .t'); await p.waitForTimeout(450);
+  ok(await p.$eval('#tabBody', e => !/null|NaN|undefined/.test(e.textContent) && !e.querySelector('[data-fix^=css]')), 'an armourstone order offers no CSS');
+  await p.click('[data-fix^="sort:"]'); await p.waitForTimeout(300); { const s = await save(p); ok(s.css === 150 && s.armourSort !== 'off', 'its button turns the grapple on and leaves the CSS alone'); }
+  await p.context().close();
   // in the shift
   p = await open(mk(s => { s.contracts = [O(1, 'k063', 300)]; s.autoFeed = false; })); await p.click('#bShift'); await p.waitForTimeout(300);
   const toastHas = async (re, s) => { for (let i = 0; i < s * 4; i++) { const t = await p.evaluate(() => document.getElementById('toast').classList.contains('show') ? document.getElementById('toast').textContent : ''); if (re.test(t)) return true; await p.waitForTimeout(250); } return false; };

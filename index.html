@@ -3355,6 +3355,8 @@ const Career = (() => {
     if (!obj(out.goals.done) || !obj(out.goals.flags)) return null;
     if (!('econ' in s)) out.econ = 1;   // a company started before the longer economy keeps its prices and goals
     out.loan = Math.max(0, Math.round(out.loan || 0));   // loans are in whole units (older saves could hold a fraction)
+    // a setting that is no setting (the button on an armourstone order could save null): the middle of this crusher's range
+    { const [lo, hi] = TIERS[out.tier].css; if (!Number.isFinite(out.css) || out.css <= 0) out.css = Math.round((lo + hi) / 2 / 5) * 5; else out.css = clamp(out.css, lo, hi); }
     return out;
   }
   const ECON_NEW = 6;
@@ -4134,7 +4136,7 @@ const Career = (() => {
     const late = s.contracts.find(c => c.due - s.day <= 1 && c.t - c.made > Math.max(20, (s.prodAvg || 0) * 0.8));
     if (late) tips.push(`${late.cust} needs ${n0(late.t - late.made)} t more by day ${late.due}. Set the CSS for ${PRODUCTS[late.key].name} and run a full shift, with overtime if needed.`);
     { // made more than the market takes: every tonne was paid for, only some of them were sold
-      const sold = rep.sales.reduce((a, x) => a + x.t, 0) + rep.deliveries.reduce((a, d) => a + d.take, 0), top = rep.sales[0];
+      const sales = rep.sales || [], sold = sales.reduce((a, x) => a + x.t, 0) + (rep.deliveries || []).reduce((a, d) => a + d.take, 0), top = sales[0];
       if (rep.netDay - (rep.grants || 0) < 0 && top && rep.tonnes > sold * 1.25) tips.push(`You made ${n0(rep.tonnes)} t, but only ${n0(sold)} t were sold today: the market takes just so much of one product. The rest is in stock. An order sells more, at a better price: see Orders.`); }
     const stockT = Object.values(s.stock).reduce((a, b) => a + b, 0);
     if (stockT > Math.max(400, (s.prodAvg || 0) * 2.5)) tips.push('Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.');
@@ -4191,7 +4193,7 @@ const Career = (() => {
     return res;
   }
   // o: an accepted order, or a request (then judged as the last one in the book). The UI shows rows and next as they are.
-  // rows: { k, ok, text, act }; act: { buy: id } | { css: mm } | { sort: 1 } | { tab: name }
+  // rows: { k, ok, text, act }; act: { buy: id } | { css: mm } | { sort: key of SORTS }
   // state: 'ok' (keep crushing), 'do' (something to change first), 'late' (won't be ready in time), 'cant' (this plant can't make it)
   function checklist(s, o) {
     const P = PRODUCTS[o.key], mine = s.contracts.includes(o), rows = [], book = mine ? s.contracts : s.contracts.concat([o]);
@@ -4199,8 +4201,9 @@ const Career = (() => {
     const left = Math.max(0, o.t - (o.made || 0)), days = o.frameOf ? o.frameOf.weeks * 5 : mine ? o.due - s.day + 1 : o.days + 1;
     const fromStock = left - 0.5 <= (fillOrders(Object.assign({}, s.stock), book).find(x => x.c === o) || { take: 0 }).take;
     const out = outlook(s), now = usable(out, o.key), pace = paceT(s), best = bestCss(s, o.key);
-    const kit = fromStock || now > 0.5 || canProduce(s, o.key, pace * 40) ? [] : missingKit(s, o.key), no = mine ? 'Cancel it' : 'Decline it';
+    const kit = o.key === 'armour' ? (fromStock || s.up.grapple ? [] : ['grapple']) : fromStock || now > 0.5 || canProduce(s, o.key, pace * 40) ? [] : missingKit(s, o.key), no = mine ? 'Cancel it' : 'Decline it';
     let state = 'ok', next = null; const todo = (st, text, act) => { if (state === 'ok') state = st; if (!next) next = { text, act: act || null }; };
+    let big = false;   // too many tonnes: cancelled for lateness long before it is full
     // 1. equipment
     if (kit === null) {
       const why = ALLIN.includes(o.key) ? 'Your screening plant splits the unscreened mix into sizes.' : 'Your secondary crusher turns this into finer products.';
@@ -4211,11 +4214,14 @@ const Career = (() => {
       todo('cant', `Buy the ${low(nm(kit[0]))} first${kit.length > 1 ? ', then the ' + kit.slice(1).map(x => low(nm(x))).join(' and the ') : ''}.${mine ? '' : ' Until then, decline it.'}`, { buy: kit[0] });
     } else rows.push({ k: 'kit', ok: true, text: fromStock ? 'Everything is in stock already' : 'You have the equipment' });
     // 2. the setting
-    let css = s.css;
+    let css = s.css, sort = null;
     if (!fromStock && kit && !kit.length) {
       if (o.key === 'armour') {
-        rows.push(now > 0.5 ? { k: 'set', ok: true, text: 'The grapple is sorting blocks out' } : { k: 'set', ok: false, text: 'The sorting grapple is off', act: { sort: 1 } });
-        if (!(now > 0.5)) todo('do', 'Turn the sorting grapple on in the Workshop.', { sort: 1 });
+        // the sorting that gives the most: the player's own unless it gives nothing
+        const alt = SORTS.map(x => ({ x, t: pace * armourShare(Object.assign({}, s, { armourSort: x.k })) })).filter(a => a.t > 0.5)[0];
+        if (now > 0.5) rows.push({ k: 'set', ok: true, text: 'The grapple is sorting blocks out' });
+        else if (alt) { sort = alt.x.k; rows.push({ k: 'set', ok: false, text: isFinite(sortMm(s)) ? 'No blocks are too big for this jaw. Sort out every block of a tonne' : 'The sorting grapple is off', act: { sort } }); todo('do', isFinite(sortMm(s)) ? 'Set the sorting grapple to every block of a tonne or more.' : 'Turn the sorting grapple on.', { sort }); }
+        else { rows.push({ k: 'set', ok: false, text: 'The loads hold hardly any blocks that big' }); todo('cant', `${no}, or get bigger blocks: a bigger truck, or a coarser blast plan (Workshop).`); }
       } else if (best.css === null) {
         // only what the secondary cannot take is left over: find the output where there is some
         const wide = TIERS[s.tier].css[1]; let a = pace, b = pace * 40; while (b - a > Math.max(10, a * 0.03)) { const m = (a + b) / 2; if (canProduce(s, o.key, m)) b = m; else a = m; }
@@ -4231,15 +4237,16 @@ const Career = (() => {
       }
     }
     // 3. tonnes and 4. the deadline, at your pace (with the advised setting, if that is the step to take)
-    const plan = css === s.css ? out : outlook(s, css), per = usable(plan, o.key), n = shiftsToFill(s, book, plan).get(o), can = n < 99;
+    const s1 = sort ? Object.assign({}, s, { armourSort: sort }) : s, plan = css === s.css && !sort ? out : outlook(s1, css), per = usable(plan, o.key), n = shiftsToFill(s, book, plan).get(o), can = n < 99;
     const ahead = book.slice(0, book.indexOf(o)).some(c => takes(o.key).some(k => takes(c.key).includes(k)));
     if (state !== 'cant') {
       const late = n - days, lost = late >= LATE_MAX && !o.grand;
       rows.push({ k: 't', ok: can && late <= 0, text: `${fmt.t(left)} t left: ${fromStock ? 'delivered after this shift' : can ? `about ${pl(n, 'shift')} at ${n0(per)} t a shift` : 'more than you make in 60 shifts'}${!fromStock && ahead ? ', after the orders above it' : ''}` });
       rows.push({ k: 'due', ok: days >= 1 && late <= 0, text: `${mine ? 'Due day ' + o.due + ': ' : ''}${days < 1 ? `late by ${pl(1 - days, 'day')}` : `${pl(days, 'shift')} left, today included`}` });
       if (late > 0) {
-        const ot = shiftsToFill(s, book, outlook(s, css, pace * 1.4)).get(o) <= days;
+        const ot = shiftsToFill(s, book, outlook(s1, css, pace * 1.4)).get(o) <= days;
         const tail = lost ? ' It is cancelled when it is three days late.' : '';
+        big = lost && !ot;
         // hopeless even at the best setting: say that, not which setting to use
         if (lost && !ot && state === 'do') next = null;
         todo('late', ot ? 'Keep the jaw full and work overtime to make it in time.' : (mine ? (lost ? `Too much for now: you make about ${n0(per)} t of it a shift. Crush a lot more, or cancel it.` : 'You need more tonnes a shift: AUTO on, clear jams fast, work overtime.') : `Too big for you now. ${no}, unless you can crush a lot more.`) + tail);
@@ -4253,7 +4260,7 @@ const Career = (() => {
       rows.push({ k: 'fi', ok: !bad, text: bad ? `Too flat: FI ${fi}, wanted ${o.fi} or less. Paid 20% less${fix ? '; a VSI fixes it' : '; fresh plates help'}` : `Shape is fine: FI ${fi}, limit ${o.fi}`, act: fix ? { buy: 'vsi' } : null });
     }
     if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the jaw full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
-    return { state, rows, next, css, per, shifts: n, days, left, kit };
+    return { state, big, rows, next, css, sort, per, shifts: n, days, left, kit };
   }
   // during a shift: the one thing that is wrong right now for the orders in the book, or null.
   // D: the shift so far; frac: how much of the shift is gone
@@ -7765,9 +7772,9 @@ const Render = (() => {
       ${full ? `<div class="spec" id="bidFull" style="color:var(--amber)">Order book full: finish or cancel an order to bid.</div>` : T.bid ? `<div class="spec">Your bid is in. It holds a place in your order book until the result comes after the shift.</div>` : ''}</div>`;
   }
   // ---------- what an order needs: the checklist from Career.checklist, green or red, with a button that fixes it ----------
-  const verdict = (k) => ({ ok: '<span class="chip run">You can make it</span>', do: '<span class="chip warn">Change one thing</span>', late: '<span class="chip warn">Tight on time</span>', cant: '<span class="chip off">Not with this plant</span>' }[k.state]);
+  const verdict = (k) => k.big ? '<span class="chip off">Too big for you now</span>' : ({ ok: '<span class="chip run">You can make it</span>', do: '<span class="chip warn">Change one thing</span>', late: '<span class="chip warn">Tight on time</span>', cant: '<span class="chip off">Not with this plant</span>' }[k.state]);
   function needsHTML(k) {
-    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:1'}">${a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Turn on'}</button>`;
+    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:' + a.sort}">${a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Fix it'}</button>`;
     return `<div class="need"><div class="lab">What you need</div>${k.rows.map(r => `<div class="nr ${r.ok ? 'ok' : 'no'}"><i aria-label="${r.ok ? 'in order' : 'missing'}">${r.ok ? '✓' : '✕'}</i><span>${esc(r.text)}</span>${btn(r.act)}</div>`).join('')}
       <div class="nx"><b>Next</b><span>${esc(k.next.text)}</span></div></div>`;
   }
@@ -7775,7 +7782,7 @@ const Render = (() => {
     el.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { if (!tapOk()) return;
       const [a, v] = b.dataset.fix.split(':'); studioEv('order-fix', { k: b.dataset.fix });
       if (a === 'buy') { Sound.ui('click'); goShop(v); return; }
-      if (a === 'css') { save.css = +v; toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = 'over'; toast('The sorting grapple is on.', 2400, 'good'); }
+      if (a === 'css') { save.css = +v; toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
       Sound.ui('click'); Career.store(save); redraw(); });
   }
   // Equipment, scrolled to one item, which blinks

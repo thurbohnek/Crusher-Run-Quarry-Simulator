@@ -1,5 +1,16 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – ordrer som forklarer seg selv, og de to første dagene (gren `contracts-start`, ikke pushet)
+- **«What you need»** på hver ordre: utstyr, gap (CSS), tonn og antall skift, frist, flisighet. Grønt eller rødt, knapp som retter feilen (setter gapet, eller åpner riktig vare i Equipment), og ett neste steg. Forespørsler viser om du klarer dem.
+- Regelen for hva en ordre tar imot, ligger nå ett sted (`takes`, `fillOrders`, `isFull`, `lineOutput` i career.js). `endDay` og sjekklista (`Career.checklist`) bruker den samme. Gammel og ny `endDay` er sammenlignet over 10 000 tilfeldige dager fra dag 3: like.
+- I skiftet: stripa under HUD-en sier fra når det du lager ikke passer ordren, eller når en ordre har frist i dag. Ikke mens de fem første målene vises.
+- Håndboka: «Contracts: how to». Workshop viser nå samme produkt som sjekklista (før en egen tommelfingerregel, 1,45 × CSS, som sa 0/120 der knuseren laget 0/90).
+- **Dag 1 og 2:** markedet kjøper bare ca. 175 t av 0/90 om dagen, mens alt som knuses koster. Dag 1 kunne derfor nesten ikke gå i pluss. Nå ligger det en åpningsordre i boka dag 1 og dag 2 (150 t til 165). Den teller ikke i ordreboka, statistikken, ryktet eller målene. Ikke noe stål i lassene og ingen støvbot de to dagene. Ingenting er endret fra dag 3 og utover, bortsett fra at saldoen er litt høyere fra starten.
+- **Når ingenting kommer ut:** en blokk over åpningen stoppet alt uten melding (motoren går i grønt). Nå kommer én setning, og verktøyet lyser. Også ved tom kjeft og når knuseren står (til og med dag 5). Tips i rapporten når markedet var for lite.
+- **Feil i live-spillet, rettet her:** en ordre på armourstone, med sorteringsklo, viste «null mm» og kunne lagre CSS som null. Knappen er borte, ordren sier hva kloen skal stilles til, og en lagring med ugyldig CSS får midten av knuserens område når den lastes (`css_heal_test.js`).
+- **Ikke rettet, Ørjan må velge:** med kjegle- eller slagknuser er de fleste forespørslene for store til å rekkes. `genOffers` regner med hele dagsproduksjonen, ikke andelen av produktet.
+- Nye tester: `checklist_test.js`, `first_days_test.js`, `order_ui_test.js`. Ikke testet på telefon.
+
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
 - Tittelskjermen: 30 bilder i sekundet (ca. 95 % → 50 %). Skift: høyst ca. 60 på 120 Hz-skjermer.

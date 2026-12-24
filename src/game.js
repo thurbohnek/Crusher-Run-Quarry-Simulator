@@ -480,9 +480,9 @@
       ${full ? `<div class="spec" id="bidFull" style="color:var(--amber)">Order book full: finish or cancel an order to bid.</div>` : T.bid ? `<div class="spec">Your bid is in. It holds a place in your order book until the result comes after the shift.</div>` : ''}</div>`;
   }
   // ---------- what an order needs: the checklist from Career.checklist, green or red, with a button that fixes it ----------
-  const verdict = (k) => ({ ok: '<span class="chip run">You can make it</span>', do: '<span class="chip warn">Change one thing</span>', late: '<span class="chip warn">Tight on time</span>', cant: '<span class="chip off">Not with this plant</span>' }[k.state]);
+  const verdict = (k) => k.big ? '<span class="chip off">Too big for you now</span>' : ({ ok: '<span class="chip run">You can make it</span>', do: '<span class="chip warn">Change one thing</span>', late: '<span class="chip warn">Tight on time</span>', cant: '<span class="chip off">Not with this plant</span>' }[k.state]);
   function needsHTML(k) {
-    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:1'}">${a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Turn on'}</button>`;
+    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:' + a.sort}">${a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Fix it'}</button>`;
     return `<div class="need"><div class="lab">What you need</div>${k.rows.map(r => `<div class="nr ${r.ok ? 'ok' : 'no'}"><i aria-label="${r.ok ? 'in order' : 'missing'}">${r.ok ? '✓' : '✕'}</i><span>${esc(r.text)}</span>${btn(r.act)}</div>`).join('')}
       <div class="nx"><b>Next</b><span>${esc(k.next.text)}</span></div></div>`;
   }
@@ -490,7 +490,7 @@
     el.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { if (!tapOk()) return;
       const [a, v] = b.dataset.fix.split(':'); studioEv('order-fix', { k: b.dataset.fix });
       if (a === 'buy') { Sound.ui('click'); goShop(v); return; }
-      if (a === 'css') { save.css = +v; toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = 'over'; toast('The sorting grapple is on.', 2400, 'good'); }
+      if (a === 'css') { save.css = +v; toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
       Sound.ui('click'); Career.store(save); redraw(); });
   }
   // Equipment, scrolled to one item, which blinks

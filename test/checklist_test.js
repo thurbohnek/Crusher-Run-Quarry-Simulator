@@ -13,6 +13,7 @@ function company(i) {
   const s = C.newGame('T' + i); s.seed = i * 13 + 1; s.econ = r() < 0.8 ? 6 : 1; s.tier = int(0, s.econ > 1 ? 4 : 3); const T = TIERS[s.tier], u = s.up;
   s.css = T.css[0] + 5 * int(0, (T.css[1] - T.css[0]) / 5); s.day = int(1, 200); s.stats.days = s.day - 1; s.money = 1e9; s.rep = int(5, 100);
   if (r() < 0.55) { u.sikt = true; if (r() < 0.65) { u[pick(['kjegle', 'hsi'])] = true; if (r() < 0.4) u.vsi = true; } }
+  u.loader = int(0, 3); if (r() < 0.4) s.blastPlan = pick(['fine', 'coarse', 'xcoarse']);
   if (s.tier >= 2) { u.lines = int(0, 2); if (s.econ > 1 && r() < 0.4) { u.grapple = true; s.armourSort = pick(['over', 'big', 'off']); } }
   if (r() < 0.8) { s.prodAvg = Math.round([200, 700, 1800, 3500, 6000][s.tier] * (0.3 + r() * 1.4)); }
   if (r() < 0.7) { const top = 0.6 + r() * 0.6, css = T.css[0] + 5 * int(0, (T.css[1] - T.css[0]) / 5), cum = [4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600, 9999].map(d => 1 - Math.exp(-Math.pow(d / (css * top), 1.6 + r() * 0.1))); let a = 0; s.lastHist = cum.map((v, j) => { v = j === 11 ? 1 : Math.max(a, v); const x = v - a; a = v; return x; }); s.lastCss = css; }
@@ -31,11 +32,11 @@ for (let i = 0; i < N; i++) {
   const set = k.rows.find(x => x.k === 'set'), kit = k.rows.find(x => x.k === 'kit');
   // 1. the shifts it promises (at the advised setting) are the shifts it takes. The average holds still when every day is alike
   if (k.state !== 'cant') {
-    const a = clone(s); if (k.css !== a.css) { const h = C.gradingAt(a, k.css); a.lastHist = h; a.lastCss = k.css; a.css = k.css; }
+    const a = clone(s); if (k.sort) a.armourSort = k.sort; if (k.css !== a.css) { const h = C.gradingAt(a, k.css); a.lastHist = h; a.lastCss = k.css; a.css = k.css; }
     if (!a.prodAvg) a.prodAvg = C.paceT(a); if (!a.lastHist) { a.lastHist = C.gradingAt(a, a.css); a.lastCss = a.css; }
     const R = run(a, o.id); count.shifts++;
     if ((k.shifts <= 12 ? k.shifts : 99) !== R.n) bad(`says ${k.shifts} shifts, endDay took ${R.n}`, s, o);
-    if (k.state === 'ok' !== (k.shifts <= o.due - s.day + 1 && k.css === s.css && (!set || set.ok))) bad('state ' + k.state, s, o);
+    if (k.state === 'ok' !== (k.shifts <= o.due - s.day + 1 && k.css === s.css && !k.sort && (!set || set.ok))) bad('state ' + k.state, s, o);
   }
   // 2. a red setting: what it makes now gives (nearly) nothing for the order, or a good deal less than the advised one
   if (set && !set.ok && set.act && set.act.css) { count.css++; const a = C.usable(C.outlook(s), o.key), b = C.usable(C.outlook(s, set.act.css), o.key); if (!(b > a * 1.1 && b > 0.5)) bad(`advises ${set.act.css} mm: ${a} → ${b} t`, s, o); }
@@ -46,7 +47,7 @@ for (let i = 0; i < N; i++) {
     for (const id of k.kit) if (C.buyUpgrade(a, id) !== 'ok') bad('the shop does not sell ' + id, a, o);
     const q = C.checklist(a, a.contracts.find(c => c.id === o.id)); if (q.rows.find(x => x.k === 'kit').ok !== true) bad('still missing after buying ' + k.kit, a, o); }
   // 5. late and cancelled: the same day as in endDay
-  if (k.state !== 'cant') { const a = clone(s), c = a.contracts.find(x => x.id === o.id); a.contracts = [c]; c.t = 1e9; let n = 0; const Lt = C.LATE_MAX; while (a.contracts.length && n < 40) { a.offers = []; a.money = 1e9; C.endDay(a, D(a), null); n++; } count.late++; if (n !== Math.max(1, o.due - s.day + Lt)) bad(`cancelled after ${n} shifts`, s, o); }
+  if (k.state !== 'cant') { const a = clone(s), c = a.contracts.find(x => x.id === o.id); a.contracts = [c]; c.t = 1e9; let n = 0; const Lt = C.LATE_MAX; while (a.contracts.includes(c) && n < 40) { a.offers = []; a.money = 1e9; C.endDay(a, D(a), null); n++; } count.late++; if (n !== Math.max(1, o.due - s.day + Lt)) bad(`cancelled after ${n} shifts`, s, o); }
   // 6. the shape: red exactly when endDay pays less
   if (o.fi) { const q = k.rows.find(x => x.k === 'fi'); if (q && !k.state.includes('cant') && k.css === s.css) { const a = clone(s); a.lastFI = undefined; const w = C.checklist(a, a.contracts.find(c => c.id === o.id)).rows.find(x => x.k === 'fi'); a.contracts = a.contracts.filter(c => c.id === o.id); const rep = C.endDay(a, D(a), null), d = rep.deliveries[0]; if (d && rep.fi) { count.fi++; if (!!d.bad === w.ok) bad(`shape says ${w.text}, endDay FI ${rep.fi}`, s, o); } } }
   // 7. a request is judged as the last in the book, as acceptOffer puts it
