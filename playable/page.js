@@ -38,7 +38,7 @@
         if (t.bin > 0.8) return ['The bin is filling up. Feed the jaw less, or open the cone.', 'warn'];
         if (t.bin < 0.06) return ['The bin is empty and the cone starves. Feed the jaw more.', 'warn'];
         if (t.bin < 0.22) return ['The bin is getting low. Feed the jaw more.', 'warn'];
-        if (a[1] === 'warn') return a; return ['Bin in the green and the cone is full. Well run.', ''];
+        if (a[1] === 'warn' || c.level < 0.5) return a; return ['Bin in the green and the cone is full. Well run.', ''];
       },
       gauges: (t) => [bar2('Jaw', 'motor', () => t.jaw.m.power / t.jaw.m.Prated, 1.5, null, 1.02), bar2('Cone', 'motor', () => t.cone.load, 1.5, null, 1.02), bar2('Bin', '', () => t.bin, 1.1, [0.25, 0.8], 1), bar2('Cone', 'level', () => t.cone.level, 1.2, [0.5, 0.98], 1.1)]
     };

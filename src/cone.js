@@ -155,7 +155,7 @@ class ConeSim {
   feedWanted() {
     const T = this.tier; if (!this.set.auto) return this.set.tph;
     // level control: the feeder follows the level in the hopper (a real option on these machines)
-    const e = (this.target ?? 0.82) - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
+    const e = (this.target ?? 0.76) - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
     return clamp(want, 0, T.tph[1] * 1.15) * clamp(1 + (0.94 - this.load) * 5, 0, 1);   // and it holds back when the motor nears its limit
   }
   feedStep(dt) {
@@ -252,7 +252,7 @@ class ConeSim {
       const vx = b.vx - b.w * ry + (this.rng() - 0.5) * 60, vy = b.vy + b.w * rx + (this.rng() - 0.3) * 50, th = Math.min(r.th, 2.2 * Math.sqrt(o.A)), mw = Poly.minWidth(loc);
       if (o.A >= minA && mw >= 9) {
         const nb = this.addRock(loc, x, y, b.a, r.mat, { tex: r.tex, tox: r.tox + cen.x, toy: r.toy + cen.y, thick: th });
-        if (nb) { nb.setMass(kg, kg * Poly.inertia(nb.rock.poly)); nb.rock.mass = kg; nb.vx = vx; nb.vy = vy; nb.w = b.w + (this.rng() - 0.5) * 2; if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; } out.push(nb); return; }
+        if (nb) { nb.setMass(kg, kg * Poly.inertia(nb.rock.poly)); nb.rock.mass = kg; nb.vx = vx; nb.vy = vy; nb.w = b.w + (this.rng() - 0.5) * 2; if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; } else if (r.pcv) { nb.rock.pcv = r.pcv; nb.rock.pcvk = r.pcvk; nb.rock.pox = r.pox + cen.x; nb.rock.poy = r.poy + cen.y; } out.push(nb); return; }
       }
       const sz = Math.max(2, ConeSim.sieve(mw * this.mmpx, Math.sqrt(4 * o.A / Math.PI) * this.mmpx, th * this.mmpx)), n = sz / this.mmpx > 17 ? 2 : 1;
       for (let i = 0; i < n; i++) this.grain(x + (this.rng() - 0.5) * mw * 0.5, y + (this.rng() - 0.5) * mw * 0.5, vx, vy, kg / n, sz * (n > 1 ? 0.6 + this.rng() * 0.4 : 1), r.mat, clamp(lerp(0.46, 0.05, clamp(this.fill[b.x > 0 ? 1 : 0] / 0.85, 0, 1)) + (alone ? 0.12 : 0), 0, 1));   // EST: how much flat stone a half-empty chamber makes

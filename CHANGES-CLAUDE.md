@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – prøveside for nye knusere (gren `playable`, ikke pushet, ikke i spillet)
+- `playable/index.html`: én side som virker uten nett. Bygges med `node playable/build.js` av spillets egne moduler (steiner, fysikk, kjeftknuser, lyd) og de nye filene `src/cone.js`, `src/tower.js`, `src/plant_draw.js` og `src/tower_draw.js`. Spillet er uendret: `build.js`, `index.html` og de gamle filene i `src/` er ikke rørt.
+- **Kjegleknuser**, 800 og 1200 mm: hodet svinger, så den ene siden åpner når den andre lukker. Mating, spalte og turtall kan stilles. Målere for motor, nivå, tonn, største stein, kubisitet og siktekurve. Fullt kammer gir mer og mindre flisig stein. For trang spalte gir hopp i ringen og utløst motor. Stål løfter skåla og slipper gjennom.
+- **To trinn i tårn:** kjeftknuseren PE-600×900 øverst, bufferlomme med mater, sikt som slipper småstein forbi, kjegleknuser under. Returbånd for grov stein kan slås av og på. Begge knuserne kjører full fysikk. Mellom dem bokføres steinen i kilo.
+- Utseendet er stil A («New»), kopiert uendret fra `look-day` 4be9c43 til `playable/vendor/`. Når den er flettet: `LOOK=src node playable/build.js`.
+- **Anslag, ikke kilder:** slag, turtall, klemkraft, hvor bratt kraften stiger ved trang spalte, andel flisig stein, og hvor mange snitt bildet står for (`K`, `KJ`).
+- Tester: `playable_test` (massebalanse, stein i stålet, stål, stopp og tømming), `playable_ui` (alle knapper i tre skjermstørrelser). Ikke testet på telefon.
+
 ## 2026-12-24 – mer å bygge for de som har kommet langt (gren `more-gear`, ikke flettet, ikke pushet)
 - **Stort anlegg** (Equipment → Big plant, fra PE-1200, bare den lange økonomien): kjegleknuser 250 kW og 600 kW, stort sikteverk med lange transportbånd, vaskeanlegg for sand, trafostasjon og jernbanespor med silo. Kapasitet, produktfordeling, flisighet, strøm og slitedeler følger med. Alt er tegnet i de bufrede bildene.
 - **Flere steinbrudd** (ny fane «Quarries», vises fra PE-900): kjøp Northern Ridge, Harbour Cliffs og Black Fell, hvert med egen stein, egne priser og egen utsikt. Du jobber i ett, bestyrere driver resten og betaler 15, 22 eller 30 % av det du selv tjente der de siste 20 skiftene. Bytt når som helst mellom skift. Ordrene venter, og fristene flyttes med dagene du er borte.
