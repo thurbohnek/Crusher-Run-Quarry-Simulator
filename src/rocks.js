@@ -270,6 +270,7 @@ const Rocks = (() => {
     if (c && c.width !== size) c = null;   // (not pooled: a broken piece may still be drawn from it)
     if (!c) c = takeCanvas(size);
     if (!c) return;
+    r.cvL = typeof Look !== 'undefined' && Look.on;   // the look it was painted in
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size);
     g.setTransform(k, 0, 0, k, size / 2, size / 2);
@@ -357,6 +358,7 @@ const Rocks = (() => {
       else { g.strokeStyle = rgb(mat.rind, 0.4); g.lineWidth = ew * 0.9; g.stroke(); g.strokeStyle = rgb(mat.dark, 0.35); g.lineWidth = 2.4; g.stroke(); }
     }
     void fr;
+    if (typeof Look !== 'undefined' && Look.on) Look.stone(g, r, R);   // New graphics: broken planes (look.js)
     // cracks
     const df = clamp(r.dmg / r.hp, 0, 1);
     for (const cr of r.cracks) {

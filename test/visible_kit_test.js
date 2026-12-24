@@ -1,13 +1,14 @@
-// Every purchase shows somewhere in the picture (22.12.2026): node test/visible_kit_test.js
+// Every purchase shows somewhere in the picture (22.12.2026): node test/visible_kit_test.js (LOOK=new for the New graphics)
 const { chromium } = require('playwright'); const fs = require('fs');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']); const { Career } = L;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const LOOK = process.env.LOOK || 'classic';   // LOOK=new: the same in the New graphics
 (async () => {
   const b = await chromium.launch();
   for (const tier of [0, 2, 4]) {
     const s = Career.newGame('Test & Co'); s.seed = 9; s.day = 5; s.tier = tier; s.up.loader = Math.min(tier, 2); s.stats.days = 4; s.lastSeen = Date.now(); s.whatsNew6 = 'kept'; s.tut = { coachOffice: 1, coachShift: 1 };
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
-    await c.addInitScript(sv => { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', sv); window.RC_NOTOUR = 1; }, JSON.stringify(s));
+    await c.addInitScript(sv => { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', sv[0]); window.RC_NOTOUR = 1; localStorage.setItem('rc_look', sv[1]); }, [JSON.stringify(s), LOOK]);
     await c.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync('rock-crusher.html', 'utf8') })); await c.route(/fonts\./, r => r.abort());
     await p.goto('http://test.local/'); await p.waitForTimeout(800); await p.click('#bCont'); await p.waitForTimeout(400); if (await p.$('#adCardOk')) await p.click('#adCardOk');
     await p.click('#bShift'); await p.waitForTimeout(2500);

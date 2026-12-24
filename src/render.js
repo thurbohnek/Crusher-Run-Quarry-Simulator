@@ -20,7 +20,13 @@ const Render = (() => {
   const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-  function init(canvas) { cv = canvas; ctx = cv.getContext('2d'); makeTextures(); }
+  function init(canvas) { cv = canvas; ctx = cv.getContext('2d'); makeTextures();
+    // what the New graphics (look.js) use from here
+    Look.attach({ get W() { return W; }, get H() { return H; }, get RS() { return RS; }, get layers() { return layers; }, PM, view, QK: () => QK, ctx: () => ctx, off, pat, makeNoise, lightAt, darkness, rangeScale, bolt, drawPlinthKit, drawRefs, drawBenches, lampPos,
+      yardKit(g, sim, weather, C) { const keep = ctx; ctx = g; try { drawYardKit(sim, weather, C); } finally { ctx = keep; } } });
+  }
+  // Settings · Graphics: every cached picture holds the look in its key, so the next frame paints the other one
+  function setLook(isNew) { Look.set(isNew); lastKey = sceneKey = ''; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }
   function resize(cssW, cssH, ratio) {
     dpr = ratio; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
     RS = cv.width / W; lastKey = '';
@@ -100,6 +106,7 @@ const Render = (() => {
   // the sky fills the whole screen; the sun sits where the light comes from
   // k: pixels per unit (the sky is only ever drawn at half resolution, so it is built at that size)
   function buildBg(save, weather, hour, k = RS) {
+    if (Look.on) return Look.bg(save, weather, hour, k);
     const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const L = lightAt(hour, weather), S = skyCols(weather, L);
     const sky = g.createLinearGradient(0, 0, 0, H * 0.75);
@@ -135,6 +142,7 @@ const Render = (() => {
   }
   // mountains and forest beyond the quarry rim: fractal ridges with snow above a ragged snow line
   function buildRange(save, weather, L, k = RS) {
+    if (Look.on) return Look.range(save, weather, L, k);
     const RW = 1600, RH = 460, c = off(RW * k, RH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const N = makeNoise(77), S = skyCols(weather, L), month = Career.month(save ? save.day : 1), winter = month <= 3 || month >= 10;
     const ridge = (base, amp, freq, col, haze, snowLine, sd) => {
@@ -187,6 +195,7 @@ const Render = (() => {
   // (a generator: the pixel loop yields every 8 rows, so it can be painted in idle time while the office shows)
   // (what it is painted from is read when the generator is made, not when it runs)
   function* faceGen(save, weather, dep = save ? Career.deposit(save) : { gneis: 1 }, seed = save ? save.seed % 1000 : 0) {
+    if (Look.on) return yield* Look.face(save, weather, dep, seed);
     const ppm = FACE.ppm, FW = FACE.Wm * ppm, FH = FACE.Hm * ppm, c = off(FW, FH + 40 * 1), g = c.getContext('2d');
     const N = makeNoise(4242 + seed), id = g.createImageData(FW, FH), d = id.data;
     let rc = [0, 0, 0], tw = 0; for (const k in dep) { const m = MATS[k]; if (!m) continue; const w = dep[k], col = mixc(m.base, m.rind, 0.35); rc = rc.map((v, i) => v + col[i] * w); tw += w; }
@@ -281,6 +290,7 @@ const Render = (() => {
   function faceTopOf(sim, C) { return C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
   const rangeScale = (Z) => clamp(0.7 + Z * 0.6, 0.72, 1.2);
   function drawFar(g, sim, weather, C, L, B = SCREEN) {
+    if (Look.on) return Look.far(g, sim, weather, C, L, B);
     const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, kp = 0.3;
     const sf = Z * kp / mm;                                   // screen px per mm on the face
     const camMm = C.cx * mm;                                  // camera centre in mm
@@ -309,7 +319,7 @@ const Render = (() => {
   // the yard: the gravel tile at true size, hazier towards the face, tyre tracks to the ramp
   function drawYard(g, sim, weather, C, B = SCREEN) {
     const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, X0 = B.x0, Wd = B.x1 - B.x0, Y1 = B.y1;
-    if (gy >= Y1) return;
+    if (gy >= Y1 || Look.on) return;   // (New: the cut through the earth is part of the scene)
     const pt = g.createPattern(layers.gravel, 'repeat'), k = 2000 / mm * Z / 512;
     pt.setTransform(new DOMMatrix([k, 0, 0, k * 0.8, C.ox, gy]));
     g.fillStyle = pt; g.fillRect(X0, gy, Wd, Y1 - gy);
@@ -334,6 +344,7 @@ const Render = (() => {
     g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, TAU); g.fill();
   }
   function painted(g, poly, paint, light, rust) {
+    if (Look.on) return Look.painted(g, poly, paint, light, rust);
     const tracePath = () => { g.beginPath(); poly.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
     tracePath();
     const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
@@ -358,6 +369,7 @@ const Render = (() => {
   function buildMachineBack(sim, k = RS) {
     const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, M = sim.m;
+    if (Look.on) { Look.back(g, sim); return c; }
     // ground and foundation
     // (the yard and the concrete pad are drawn with the surroundings)
     // concrete foundation and the drive motor on its slide rails, left of the crusher
@@ -426,11 +438,13 @@ const Render = (() => {
     const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
     // fixed jaw frame (cut-away casting) to the right of the plate
+    if (Look.on) { Look.front(g); Look.frameArt(g, sim); } else {
     painted(g, [[G.FX + 34, 262], [W + 10, 262], [W + 10, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
     g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 420; y < G.BOT; y += 150) { g.fillRect(G.FX + 40, y, W - G.FX, 14); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(G.FX + 40, y - 2, W - G.FX, 2); g.fillStyle = 'rgba(0,0,0,.25)'; }
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
+    }
     // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn, where the shift
     // gauges leave it free (PLATES); the whole name is shown: smaller, or on two lines
     const A = platesOf(T), at = (x, y, x0, y0) => { g.save(); g.translate(x, y); g.scale(A.s, A.s); g.translate(-x0, -y0); };
@@ -616,7 +630,7 @@ const Render = (() => {
     for (const name of ['sky', 'range', 'face', 'yard']) {
       if ((name === 'range' || name === 'face') && DB.far) continue; if (name === 'yard' && DB.yard) continue;
       // a band that is off the screen now is not placed (nor repainted)
-      if (name === 'range' && (ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
+      if (name === 'range' && (Look.on ? gy < 0 : ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
       if (name === 'face' && (gy < 0 || ft > H + 10)) continue;
       if (name === 'yard' && gy >= H) continue;
       const { p, M } = planeFor(name, sim, weather, C, L, baseK), k = h * M.k / p.s;
@@ -641,12 +655,12 @@ const Render = (() => {
     if (key !== sceneKey || !sceneC) {
       if (!sceneC || sceneC.width !== cv.width || sceneC.height !== cv.height) { drop(sceneC); sceneC = off(cv.width, cv.height); }
       // the far scene (sky, mountains, quarry face, yard) is soft anyway: paint it at half resolution
-      const hw = Math.ceil(cv.width / 2), hh = Math.ceil(cv.height / 2);
+      const fq = Look.on ? Look.farQ(C) : 0.5, hw = Math.ceil(cv.width * fq), hh = Math.ceil(cv.height * fq);   // (New: sharp in "Show all")
       if (!farC || farC.width !== hw || farC.height !== hh) { drop(farC); farC = off(hw, hh); }
       const f = farC.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.imageSmoothingQuality = 'low';
       f.drawImage(layers.bgA, 0, 0, hw, hh);
       if (u > 0.01) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, hh); f.globalAlpha = 1; }
-      f.setTransform(RS / 2, 0, 0, RS / 2, 0, 0);
+      f.setTransform(RS * fq, 0, 0, RS * fq, 0, 0);
       const DB = DEV() ? window.RC_DBG || {} : {};
       if (!DB.far) drawFar(f, sim, weather, C, L);
       if (!DB.yard) drawYard(f, sim, weather, C);
@@ -885,6 +899,7 @@ const Render = (() => {
   }
   // k: device pixels per unit (RS on the screen; a cache plane may use less)
   function drawScene(g, sim, weather, C, sx, sy, k = RS) {
+    if (Look.on) return Look.scene(g, sim, weather, C, sx, sy, k);
     const cam = C, mm = sim.mmpx, G = Machine.G, Z = cam.Z;   // pat(): the cached patterns (a pattern can be used on any canvas)
     const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const gy = cam.oy + Z * 1130; void gy; void pat; void wet; void winter;
@@ -1598,7 +1613,7 @@ const Render = (() => {
     loadMs += performance.now() - t;
   }
   function drawLoadRock(it, x, y, a, wet) {
-    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet) && loadMs < LOAD_MS) loadSprite(it, wet);
+    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet || it.cvL !== Look.on) && loadMs < LOAD_MS) loadSprite(it, wet);
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
     else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
@@ -1697,8 +1712,8 @@ const Render = (() => {
     const r = buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
     return { bgA: a, bgB: b, range: r };
   }
-  const skyKeyOf = (save, weather) => [RS, H, save ? save.day : 0, weather.kind].join('|');
-  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost'].join('|');
+  const skyKeyOf = (save, weather) => [RS, H, save ? save.day : 0, weather.kind, Look.key].join('|');
+  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost', Look.key].join('|');
   const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow'].join('|');
   // the stockpiles of a shift start grey (nothing crushed yet) and turn the colour of the rock being crushed
   function prewarm(save, weather) {
@@ -1732,7 +1747,7 @@ const Render = (() => {
     // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
     const faceK = faceKeyOf(save, weather);
     const gravK = gravKeyOf(weather);
-    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : ''].join('|');   // paint and decal: Equipment · Looks
+    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', sim.up.mobile ? 'm' : '', Look.key].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
@@ -1752,7 +1767,7 @@ const Render = (() => {
       const k = Math.min(QK, kCap);
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
       layers.k = k; layers.back = buildMachineBack(sim, k); layers.front = buildMachineFront(sim, k);
-      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
+      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); if (Look.on) Look.frameArt(g, sim); else painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
       layers.machKey = machK;
     }
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
@@ -1766,7 +1781,7 @@ const Render = (() => {
     view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
     spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
-    const L = lightAt(view.hour, weather);
+    const L = Look.on ? Look.light(lightAt(view.hour, weather)) : lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
     if (++frameNo % 60 === 0) sweepPiles();
@@ -1786,7 +1801,7 @@ const Render = (() => {
     WT();
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
-    drawFlywheel(sim);
+    drawFlywheel(sim, L);
     drawPlatform(sim);
     LT();
     ctx.drawImage(layers.back, 0, 0);
@@ -1820,12 +1835,13 @@ const Render = (() => {
     // At night the tint has to go under the dark veil, so it stays a pass of its own.
     const night = L.dark > 0.01, tc = L.col.map(v => Math.round(v / 3) * 3);
     if (night) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, cam, L.dark); }
-    const vk = cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(','));
+    const vk = cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(',')) + (Look.on ? ['|n', L.lx < 0, L.contrast.toFixed(1), L.dark.toFixed(1)].join('|') : '');
     if (!layers.vig || layers.vigK !== vk) {
       const v = layers.vig && layers.vig.width === cv.width && layers.vig.height === cv.height ? layers.vig : (drop(layers.vig), off(cv.width, cv.height)), g = v.getContext('2d');
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, v.width, v.height);
       if (!night) { g.fillStyle = rgb(tc, 0.05); g.fillRect(0, 0, v.width, v.height); }
-      const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height);
+      if (Look.on) Look.vig(g, v.width, v.height, L); else {
+      const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height); }
       layers.vig = v; layers.vigK = vk;
     }
     ctx.drawImage(layers.vig, 0, 0);
@@ -1900,7 +1916,8 @@ const Render = (() => {
   }
 
   // ---------- moving machine parts ----------
-  function drawFlywheel(sim) {
+  function drawFlywheel(sim, L) {
+    if (Look.on) return Look.flywheel(ctx, sim, sprite, L);
     const M = sim.m, G = Machine.G, R = clamp(500 / sim.mmpx, 260, 470);
     const cx = G.E0.x, cy = G.E0.y;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(M.theta);
@@ -1926,6 +1943,7 @@ const Render = (() => {
   // every tooth are far too costly to redo 60 times a second on a phone.
   const jawSpr = {};
   function sprite(id, key, x0, y0, x1, y1, draw) {
+    key += Look.key;
     let S = jawSpr[id];
     if (!S || S.key !== key) {
       const k = QK, c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d');
@@ -1950,6 +1968,7 @@ const Render = (() => {
     // casting body
     for (const s of p.shapes) {
       if (!s.user || !s.user.body) continue;
+      if (Look.on) { Look.pitBody(ctx, s.lv, sim); continue; }
       ctx.beginPath(); s.lv.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
       ctx.fillStyle = steelFill(ctx, T.paint[0], -60, -60, 300, 800, 1); ctx.fill();
       ctx.save(); ctx.clip(); ctx.fillStyle = pat('noise'); ctx.fill(); if (T.rust > 0.05) { ctx.globalAlpha = T.rust * 1.5; ctx.fillStyle = pat('rust'); ctx.fill(); ctx.globalAlpha = 1; }
@@ -2096,7 +2115,7 @@ const Render = (() => {
     const r = b.rock;
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
-    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
+    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet || r.cvL !== Look.on) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
     else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
     if (hid(b.x, b.y, r.rad * 1.2)) return;
     if (!r.cv && r.pcv) {
@@ -2119,7 +2138,7 @@ const Render = (() => {
     // facet lighting in world space (rotates correctly with the stone)
     const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
     const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
-    const k = L.contrast * (r.steel ? 1.2 : r.mat.soil ? 0.45 : 1), R = r.rad;
+    const k = L.contrast * (L.rk || 1) * (r.steel ? 1.2 : r.mat.soil ? 0.45 : 1), R = r.rad;
     const vp = r.vpoly || p;
     // body: soft rounded light across the whole stone (no hard facet triangles)
     ctx.beginPath(); vp.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
@@ -2319,7 +2338,7 @@ const Render = (() => {
       const d = fxp.dust[i]; d.life += dt; if (d.life > d.max) { fxp.dust.splice(i, 1); continue; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy = d.vy * 0.97 - 8 * dt;
       const k = d.life / d.max, r = d.r * (1 + k * 2.4);
-      ctx.globalAlpha = 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1);
+      ctx.globalAlpha = (Look.on ? 0.25 : 0.34) * (1 - k) * (k < 0.1 ? k * 10 : 1);
       ctx.drawImage(tintedPuff(d.col, L), d.x - r, d.y - r, r * 2, r * 2);
     }
     ctx.globalAlpha = 1;
@@ -2341,7 +2360,7 @@ const Render = (() => {
   // is used as the key, and the cache is small (least recently used goes; its canvas is emptied)
   const puffCache = new Map();
   function tintedPuff(col, L) {
-    const lc = mixc(col, L.col, 0.35).map(v => Math.round(v / 6) * 6), key = lc[0] + ',' + lc[1] + ',' + lc[2];
+    const lc = (Look.on ? Look.dustCol(col, L) : mixc(col, L.col, 0.35)).map(v => Math.round(v / 6) * 6), key = lc[0] + ',' + lc[1] + ',' + lc[2];
     let c = puffCache.get(key);
     if (c) { puffCache.delete(key); puffCache.set(key, c); return c; }
     c = off(64, 64); const g = c.getContext('2d'); g.drawImage(tex.puff, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(lc); g.fillRect(0, 0, 64, 64); puffCache.set(key, c);
@@ -2362,5 +2381,5 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, setLook, get look() { return Look.on; }, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
