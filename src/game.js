@@ -711,6 +711,8 @@
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
       <h3>Phone</h3>
       <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button><button class="btn sm ${saver ? 'pri' : ''}" id="sSave">${saver ? 'Battery saver on' : 'Battery saver off'}</button></div><p class="muted">Battery saver draws 30 pictures a second and a slightly softer picture. The phone stays cooler and the battery lasts longer.</p>
+      <h3>Graphics</h3>
+      <div class="row"><button class="btn sm ${Look.on ? '' : 'pri'}" data-look="classic">Classic</button><button class="btn sm ${Look.on ? 'pri' : ''}" data-look="new">New</button></div><p class="muted">Only the picture changes: New has daylight, shadows and more depth. The machine, the stones and the money are the same. You can switch back any time.</p>
       ${save ? econSettingsHTML() : ''}
       ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
       <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
@@ -733,6 +735,7 @@
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qRatio = Math.max(qRatio, 1.5); resize(); redraw(); };
+    document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { Look.set(b.dataset.look); try { localStorage.setItem('rc_look', b.dataset.look); } catch (e) {} stillT = 0; if (mode === 'office' && save) Render.prewarm(save, Career.weather(save, save.day)); redraw(); });
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
