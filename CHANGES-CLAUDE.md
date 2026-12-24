@@ -29,6 +29,13 @@
 - **Forespørsler i riktig størrelse** (`genOffers`): tonnene følger det anlegget lager av akkurat det produktet, ikke hele dagen. 87–94 % kan leveres i tide (før 12–64 % med sikteverk eller sekundærknuser), ca. 1 av 7 er for stor med vilje. Produkter anlegget nesten ikke lager, blir ikke bedt om. Prisen over spot er litt lavere, så inntekten per dag holder seg for en som følger sjekklista (`order_size_test.js`). Forespørsler og ordrer som alt ligger i en lagring, er uendret. Uten sikteverk er PE-400 helt lik.
 - **Ørjan må velge:** firmaer på den opprinnelige økonomien (econ 1) får fortsatt de gamle, store forespørslene, fordi de ble lovet at ingenting endres. Én linje (`bySize`) slår det på for dem også.
 - Nye tester: `checklist_test.js`, `first_days_test.js`, `order_size_test.js`, `order_ui_test.js`. Ikke testet på telefon.
+## 2026-12-24 – valg av grafikk: Classic / New «dagslys og dybde» (gren `look-day`, ikke pushet)
+- Settings → «Graphics: Classic / New». Lagres på enheten (`rc_look`), ikke i lagringen av firmaet. Kan byttes når som helst, også midt i et skift. Classic er standard for alle.
+- Alt nytt ligger i `src/look.js`. `render.js` har bare korte kroker (`Look.on`). Posisjoner, kollisjon, kamera og trykkpunkter er ikke endret.
+- New: bakken er et plan som går bort fra deg (grusen blir mindre og lysere bakover, hjulspor og vei foran), knuseren står på betongsåle med grop, kant og skygger, og sola kommer alltid fra øvre venstre. Fjellveggen er lengst unna, lysere og kjøligere, så trær og himmel er med også i nærbildet. Steinene står mot mørkt kammer og lys himmel.
+- Classic er sammenlignet piksel for piksel med `457f199` i 9 bilder, også etter at New har vært på: 0 forskjeller.
+- Prosessortid per bilde i nærbildet: PE-600×900 −13 %, PE-1200×1500 +6 % mot Classic. Bakgrunnsbildene til New tar ca. 1,5–2 ganger så lang tid å male første gang (males mens kontoret vises).
+- Nye tester: `look_test.js`, `look_ui_test.js`, og `look_cost.js`/`look_shot.js` for måling og bilder. `visible_kit_test.js` går nå gjennom begge utseendene. Ikke testet på telefon.
 
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
