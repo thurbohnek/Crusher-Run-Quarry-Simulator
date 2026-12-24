@@ -8,8 +8,9 @@
 - **Dag 1 og 2:** markedet kjøper bare ca. 175 t av 0/90 om dagen, mens alt som knuses koster. Dag 1 kunne derfor nesten ikke gå i pluss. Nå ligger det en åpningsordre i boka dag 1 og dag 2 (150 t til 165). Den teller ikke i ordreboka, statistikken, ryktet eller målene. Ikke noe stål i lassene og ingen støvbot de to dagene. Ingenting er endret fra dag 3 og utover, bortsett fra at saldoen er litt høyere fra starten.
 - **Når ingenting kommer ut:** en blokk over åpningen stoppet alt uten melding (motoren går i grønt). Nå kommer én setning, og verktøyet lyser. Også ved tom kjeft og når knuseren står (til og med dag 5). Tips i rapporten når markedet var for lite.
 - **Feil i live-spillet, rettet her:** en ordre på armourstone, med sorteringsklo, viste «null mm» og kunne lagre CSS som null. Knappen er borte, ordren sier hva kloen skal stilles til, og en lagring med ugyldig CSS får midten av knuserens område når den lastes (`css_heal_test.js`).
-- **Ikke rettet, Ørjan må velge:** med kjegle- eller slagknuser er de fleste forespørslene for store til å rekkes. `genOffers` regner med hele dagsproduksjonen, ikke andelen av produktet.
-- Nye tester: `checklist_test.js`, `first_days_test.js`, `order_ui_test.js`. Ikke testet på telefon.
+- **Forespørsler i riktig størrelse** (`genOffers`): tonnene følger det anlegget lager av akkurat det produktet, ikke hele dagen. 87–94 % kan leveres i tide (før 12–64 % med sikteverk eller sekundærknuser), ca. 1 av 7 er for stor med vilje. Produkter anlegget nesten ikke lager, blir ikke bedt om. Prisen over spot er litt lavere, så inntekten per dag holder seg for en som følger sjekklista (`order_size_test.js`). Forespørsler og ordrer som alt ligger i en lagring, er uendret. Uten sikteverk er PE-400 helt lik.
+- **Ørjan må velge:** firmaer på den opprinnelige økonomien (econ 1) får fortsatt de gamle, store forespørslene, fordi de ble lovet at ingenting endres. Én linje (`bySize`) slår det på for dem også.
+- Nye tester: `checklist_test.js`, `first_days_test.js`, `order_size_test.js`, `order_ui_test.js`. Ikke testet på telefon.
 
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).

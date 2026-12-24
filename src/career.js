@@ -440,11 +440,21 @@ const Career = (() => {
     s.opened = s.day;
     s.contracts.push({ id: freeId(s, s.day * 10 + 5), cust: o.cust, job: o.job, key: 'k0120', t: o.t, price: o.price, days: o.days, due: s.day + o.days, made: 0, opening: true });
   }
+  // (24.12.2026) least: a product under this share of a shift is not asked for; stretch: how often an order is too big on purpose;
+  // lo–hi: the share of a product's output an order wants; small: no order under this part of a shift; prem: orders now get
+  // filled on time, so they pay a little less over spot, and the income a day stays what it was (test/order_size_test.js)
+  const ORDER = { least: 0.05, stretch: 0.14, lo: 0.4, hi: 0.95, small: 0.3, prem: 0.88 };
   function genOffers(s) {
     openingOrder(s);
-    const r = makeRng(s.seed + s.day * 131);
-    const prods = canMake(s);
+    const r = makeRng(s.seed + s.day * 131), rs = makeRng(s.seed + s.day * 389);   // rs: the stretch orders, so the other draws stay as they were
     const avg = Math.max(60, s.prodAvg || [120, 380, 1100, 2200, 3300][s.tier]);
+    // tonnes of each product the plant (extra lines too) really makes in a shift at its best setting: the size of an order
+    // follows that, not the whole output. With one unscreened mix the two are the same
+    // A company that keeps the original economy (econ 1) keeps its requests as they were too: it was promised that nothing
+    // changes, and econ6_test compares it with the old code. Drop `bySize` to give it the new sizes
+    const bySize = ek(s) > 1, per = {}, makes = canMake(s), prods = bySize ? [] : makes.slice();
+    if (bySize) for (const k of makes) { per[k] = k === 'armour' ? avg * armourShare(s) : bestCss(s, k, avg).t; if (per[k] >= avg * ORDER.least) prods.push(k); }
+    if (!prods.length) prods.push(...makes);
     const n = Math.max(0, Math.min(s.up.sales ? 4 : 3, (s.up.sales ? 5 : 4) - s.offers.length));
     for (let i = 0; i < n; i++) {
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
@@ -454,15 +464,18 @@ const Career = (() => {
       if (!future && !s.up.sikt && s.lastMain && r() < 0.65) { const fit = ALLIN.filter(k => fits(s.lastMain, k)); if (fit.length) pool = fit; }
       const key = pool[Math.floor(r() * pool.length)];
       if (!key || !PRODUCTS[key]) continue;
-      const days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5);
-      const t = Math.max(30, Math.round(avg * (0.3 + r() * 0.5) * days / 10) * 10);
+      const base = future ? avg : per[key] || avg, part = !future && base < avg * 0.95;   // part: one product among several
+      let days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5), size = 0.3 + r() * 0.5;
+      const stretch = rs() < ORDER.stretch; if (part) { if (stretch) size = 1.3 + rs() * 0.7; else size = ORDER.lo + (size - 0.3) * 2 * (ORDER.hi - ORDER.lo); }
+      while (part && !stretch && days < 9 && base * size * days < avg * ORDER.small) days++;   // a small share: more days rather than a tiny order
+      const t = Math.max(30, Math.round(base * size * days / 10) * 10);
       const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0);
-      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * Q(s).price * prem), days, need: future, made: 0 };
+      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * Q(s).price * (part ? Math.max(1.05, prem * ORDER.prem) : prem)), days, need: future, made: 0 };
       // asphalt and concrete customers ask for cubical chippings
       if (CHIPS.includes(key) && r() < 0.5) { o.fi = r() < 0.5 ? 20 : 25; o.price = Math.round(o.price * 1.06); }
       // now and then a regular customer offers a frame agreement: a set amount every week for four weeks
       if (!future && s.stats.days >= 6 && (s.frames || []).length < 2 && !s.offers.some(x => x.frameOf) && r() < 0.22) {
-        const tw = Math.max(40, Math.round(avg * 0.45 * 5 / 10) * 10);
+        const tw = Math.max(40, Math.round(base * 0.45 * 5 / 10) * 10);
         Object.assign(o, { job: 'Frame agreement: ' + n0(tw) + ' t every week for 4 weeks', t: tw * 4, price: Math.round(PRODUCTS[key].price * Q(s).price * (1.04 + s.rep / 1000)), days: 20, frameOf: { tw, weeks: 4 } });
         delete o.fi;
       }
