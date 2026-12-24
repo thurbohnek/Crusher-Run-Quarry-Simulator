@@ -1283,7 +1283,7 @@
     const bl = Sim.blastSpec(save), items = [];
     for (let i = 0; i < Sim.truckBuckets(save.up.loader); i++) items.push(...sim.makeLoad(pickMat, bl));
     sortAtFace(items);
-    const steel = sim.rng() < 0.016;   // tramp metal: a broken bucket tooth now and then
+    const steel = sim.rng() < 0.016 && save.day > 2;   // tramp metal: a broken bucket tooth now and then (not in the first two shifts, which teach the rest)
     sim.callLoader(items, steel);
     return true;
   }

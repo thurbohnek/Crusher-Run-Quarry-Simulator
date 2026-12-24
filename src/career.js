@@ -65,7 +65,7 @@ const GOALS = [
   { id: 'sledge', name: 'Break a block with the sledgehammer', how: 'Pick Sledge, hold your finger on top of a block in the feed opening, let go to strike. Corners first; it splits once the cracks have grown.', live: true, check: (s, D) => D && (D.splits + D.spalls) >= 1, rep: 2 },
   { id: 'shift1', name: 'Finish your first shift', how: 'Work until 15:00 and read the report: what you made, what it cost.', live: true, check: (s) => s.stats.days >= 1, rep: 2, grant: 15000 },
   { id: 'grease', name: 'Grease the bearings before a shift', how: 'Workshop → Grease. Every day. Dry bearings run hot and wear out.', check: (s, D, f) => !!f.grease || s.up.autogrease, rep: 1 },
-  { id: 'order1', name: 'Accept an order', how: 'Orders → tap a request for details and the advised setting, then Accept.', check: (s, D, f) => !!f.order || s.contracts.length > 0 || s.stats.ordersDone > 0, rep: 1 },
+  { id: 'order1', name: 'Accept an order', how: 'Orders → tap a request for details and the advised setting, then Accept.', check: (s, D, f) => !!f.order || s.contracts.some(c => !c.opening) || s.stats.ordersDone > 0, rep: 1 },
   { id: 'deliver1', name: 'Deliver a whole order', how: 'Set the CSS the order asks for and keep crushing until it is filled. Late delivery costs 4% a day.', check: (s) => s.stats.ordersDone >= 1, rep: 3, grant: 20000 },
   { id: 'day150', name: 'Deliver 150 t in one day', how: 'Keep the chamber full all day: AUTO feed, the right feeder speed, and clear jams fast.', live: true, check: (s, D) => s.stats.bestDay >= 150 || (D && D.tonnes >= 150), rep: 2 },
   { id: 'spare', name: 'Keep a spare toggle plate in stock', how: 'Workshop → Spare toggle plate. Steel in the jaw snaps it; without a spare the plant stands for hours.', check: (s) => s.spareToggle >= 1 || s.up.hydro, rep: 1 },
@@ -428,7 +428,18 @@ const Career = (() => {
     ['Valley Council', 'footpath and cycle track'], ['Stonebridge Construction', 'car park'], ['Private customer', 'driveway and drainage'],
     ['Rail Network', 'level crossing'], ['Coastline Fish Farms', 'quay and breakwater'], ['City Asphalt Works', 'aggregate for asphalt']
   ];
+  // The first two shifts each start with a small order already in the book, at an opening price. Without one a new company
+  // could not earn anything on day 1: the market takes only so much of one product a day, and blasting, wear and royalty
+  // are paid for every tonne. Never from day 3 on. They come on top of the order book, and neither the goals about orders,
+  // the statistics nor the reputation count them.
+  const OPENING = [{ day: 1, cust: 'Riverside Council', job: 'opening order: water main trench', t: 150, price: 165, days: 2 }, { day: 2, cust: 'Baker & Sons Builders', job: 'opening order: house plot', t: 150, price: 165, days: 2 }];
+  function openingOrder(s) {
+    const o = OPENING.find(x => x.day === s.day); if (!o || (s.opened || 0) >= s.day) return;
+    s.opened = s.day;
+    s.contracts.push({ id: freeId(s, s.day * 10 + 5), cust: o.cust, job: o.job, key: 'k0120', t: o.t, price: o.price, days: o.days, due: s.day + o.days, made: 0, opening: true });
+  }
   function genOffers(s) {
+    openingOrder(s);
     const r = makeRng(s.seed + s.day * 131);
     const prods = canMake(s);
     const avg = Math.max(60, s.prodAvg || [120, 380, 1100, 2200, 3300][s.tier]);
@@ -503,7 +514,7 @@ const Career = (() => {
   // The order book: four ordinary orders (the grand project and frame weeks come on top). A tender bid holds a
   // place until the result comes, so a won tender always fits and the book never shows 5/4.
   const BOOK = 4;
-  function bookUsed(s) { return s.contracts.filter(c => !c.grand && !c.frame).length; }
+  function bookUsed(s) { return s.contracts.filter(c => !c.grand && !c.frame && !c.opening).length; }
   function bookHeld(s) { return s.tender && s.tender.bid ? 1 : 0; }
   function bookFull(s) { return bookUsed(s) + bookHeld(s) >= BOOK; }
   // Cancel an accepted order. Free on the day it was taken (nothing delivered yet); after that the
@@ -633,7 +644,7 @@ const Career = (() => {
     function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : 1); }
     const done = [], late = [];
     for (const c of s.contracts) {
-      if (isFull(c)) { done.push(c); s.rep = Math.min(100, s.rep + 3); if (c.frame) income += frameWeekDone(s, c, rep); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
+      if (isFull(c)) { done.push(c); if (!c.opening) { s.rep = Math.min(100, s.rep + 3); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; } if (c.frame) income += frameWeekDone(s, c, rep); rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
         if (c.grand && s.grand) { s.grand.done = (s.grand.done || 0) + 1; if (s.grand.done >= s.grand.lots) { s.grand.state = 'done'; s.grand.end = day; s.grand.late = Math.max(0, day - c.due); const wasII = two(s); rep.events.push({ good: true, text: wasII ? PHASE2[s.quarry || 0].done : Q(s).grand.done });
           if (wasII) { s.grand2.done = day; s.grand2.active = false; const g = 900000; income += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, Grand Project II', g]); }
           else if (ek(s) > 1 && !s.grand2) s.grand2 = { target: Math.max(2000000, Math.round((s.stats.totalT + 1000000) / 100000) * 100000) };   // the next grand project, a million tonnes on
@@ -906,6 +917,9 @@ const Career = (() => {
     if (!s.up.autogrease && day0(s) - s.lastGrease > 1) tips.push('The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.');
     const late = s.contracts.find(c => c.due - s.day <= 1 && c.t - c.made > Math.max(20, (s.prodAvg || 0) * 0.8));
     if (late) tips.push(`${late.cust} needs ${n0(late.t - late.made)} t more by day ${late.due}. Set the CSS for ${PRODUCTS[late.key].name} and run a full shift, with overtime if needed.`);
+    { // made more than the market takes: every tonne was paid for, only some of them were sold
+      const sold = rep.sales.reduce((a, x) => a + x.t, 0) + rep.deliveries.reduce((a, d) => a + d.take, 0), top = rep.sales[0];
+      if (rep.netDay - (rep.grants || 0) < 0 && top && rep.tonnes > sold * 1.25) tips.push(`You made ${n0(rep.tonnes)} t, but only ${n0(sold)} t were sold today: the market takes just so much of one product. The rest is in stock. An order sells more, at a better price: see Orders.`); }
     const stockT = Object.values(s.stock).reduce((a, b) => a + b, 0);
     if (stockT > Math.max(400, (s.prodAvg || 0) * 2.5)) tips.push('Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.');
     if (rep.fi && rep.fi > 22 && s.contracts.some(c => c.fi)) tips.push(`Your chippings measure FI ${rep.fi}. An impact crusher or VSI makes them more cubical.`);
