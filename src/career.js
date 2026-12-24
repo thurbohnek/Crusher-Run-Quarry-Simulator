@@ -288,7 +288,30 @@ const Career = (() => {
   }
   const n0 = fmt.n, pl = fmt.pl;   // the same number and plural formatting as the UI (util.js)
   const ALLIN = ['k063', 'k090', 'k0120', 'k0250'];
-  function fits(have, want) { return have === want || (ALLIN.includes(want) && ALLIN.indexOf(have) >= 0 && ALLIN.indexOf(have) < ALLIN.indexOf(want)); }
+  // the products an order takes, the one it asks for first: a finer all-in meets a coarser spec (0/63 is fine where 0/90 is asked for)
+  const takes = (key) => ALLIN.includes(key) ? [key, ...ALLIN.slice(0, ALLIN.indexOf(key)).reverse()] : [key];
+  const fits = (have, want) => takes(want).includes(have);
+  // stock goes to the orders from the top of the list. The one place this rule lives: endDay delivers with it, and the
+  // order checklist (below) looks ahead with it. Takes from the stock it is given; says what each order gets.
+  function fillOrders(stock, orders) {
+    const out = [];
+    for (const c of orders) {
+      let take = 0;
+      for (const k of takes(c.key)) { const need = c.t - c.made - take, have = stock[k] || 0, tk = Math.min(need, have); if (tk > 0) { take += tk; stock[k] = have - tk; } }
+      if (take > 0) out.push({ c, take });
+    }
+    return out;
+  }
+  const isFull = (c, made = c.made) => made >= c.t - 0.5;
+  const fiFails = (c, fi) => c.fi && fi > c.fi;        // chippings flatter than the order allows: 20% off the price
+  const LATE_MAX = 3;                                      // an order this many days late is cancelled (the grand project waits)
+  // what the extra lines add: the same rock at the same setting, this shift's grading scaled to their tonnes
+  function lineOutput(s, hist, tonnes) {
+    const t = s.up.lines ? s.up.lines * 0.6 * Math.max(tonnes, s.prodAvg * 0.8) : 0;
+    if (!t) return { t: 0, prod: {} };
+    const H = Array.from(hist), tot = H.reduce((a, b) => a + b, 0) || 1;
+    return { t, prod: classify(s, H.map(v => v / tot * t), t) };
+  }
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
   function canMake(s) { const m = canMake0(s); return s.up.grapple ? m.concat(['armour']) : m; }   // armourstone: econ 6, sorted at the face
   function canMake0(s) {
@@ -599,35 +622,25 @@ const Career = (() => {
     if ((D.armourT || 0) > 0.05) { prod.armour = (prod.armour || 0) + D.armourT; rep.armourT = D.armourT; }
     for (const k in prod) s.stock[k] = (s.stock[k] || 0) + prod[k];
     // extra lines (crew) produce 60 % of your average into the same products
-    let linesT = 0;
-    if (s.up.lines) {
-      linesT = s.up.lines * 0.6 * Math.max(D.tonnes, s.prodAvg * 0.8);
-      // the lines crush the same rock at the same setting: today's grading scaled to their tonnes
-      const H = Array.from(D.hist), tot = H.reduce((a, b) => a + b, 0) || 1;
-      const add = classify(s, H.map(v => v / tot * linesT), linesT);
-      for (const k in add) s.stock[k] = (s.stock[k] || 0) + add[k];
-    }
+    const ln = lineOutput(s, D.hist, D.tonnes), linesT = ln.t;
+    for (const k in ln.prod) s.stock[k] = (s.stock[k] || 0) + ln.prod[k];
     // contracts get stock first
     let income = 0;
-    for (const c of s.contracts) {
-      // a finer all-in material meets a coarser spec (0/63 is fine where 0/90 is asked for)
-      const srcs = ALLIN.includes(c.key) ? [c.key, ...ALLIN.slice(0, ALLIN.indexOf(c.key)).reverse()] : [c.key];
-      let take = 0;
-      for (const k of srcs) { const need = c.t - c.made - take, have = s.stock[k] || 0, tk = Math.min(need, have); if (tk > 0) { take += tk; s.stock[k] = have - tk; } }
-      if (take > 0) { c.made += take; if (c.key === 'armour') s.stats.armourT = (s.stats.armourT || 0) + take; const bad = c.fi && rep.fi > c.fi, kr = take * c.price * qOf(c.key) * (bad ? 0.8 : 1); income += kr; rep.deliveries.push({ c, take, kr, bad });
+    for (const { c, take } of fillOrders(s.stock, s.contracts)) {
+      { c.made += take; if (c.key === 'armour') s.stats.armourT = (s.stats.armourT || 0) + take; const bad = fiFails(c, rep.fi), kr = take * c.price * qOf(c.key) * (bad ? 0.8 : 1); income += kr; rep.deliveries.push({ c, take, kr, bad });
         if (bad) { s.rep = Math.max(0, s.rep - 1); rep.events.push({ good: false, text: `${c.cust} wanted FI ≤ ${c.fi}, but today's chippings measured FI ${rep.fi}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.` }); } }
     }
     function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : 1); }
     const done = [], late = [];
     for (const c of s.contracts) {
-      if (c.made >= c.t - 0.5) { done.push(c); s.rep = Math.min(100, s.rep + 3); if (c.frame) income += frameWeekDone(s, c, rep); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
+      if (isFull(c)) { done.push(c); s.rep = Math.min(100, s.rep + 3); if (c.frame) income += frameWeekDone(s, c, rep); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
         if (c.grand && s.grand) { s.grand.done = (s.grand.done || 0) + 1; if (s.grand.done >= s.grand.lots) { s.grand.state = 'done'; s.grand.end = day; s.grand.late = Math.max(0, day - c.due); const wasII = two(s); rep.events.push({ good: true, text: wasII ? PHASE2[s.quarry || 0].done : Q(s).grand.done });
           if (wasII) { s.grand2.done = day; s.grand2.active = false; const g = 900000; income += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, Grand Project II', g]); }
           else if (ek(s) > 1 && !s.grand2) s.grand2 = { target: Math.max(2000000, Math.round((s.stats.totalT + 1000000) / 100000) * 100000) };   // the next grand project, a million tonnes on
           if (s.quarry && !wasII) { const g = 400000 + 200000 * (s.quarriesDone || []).length; income += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, ' + Q(s).grand.short, g]); } if (quarryMoves(s).length) rep.events.push({ good: true, text: 'Word is out. Landowners are offering you new quarries: see Overview.' }); } } }
       else if (day >= c.due) {
         const over = day - c.due + 1;
-        if (over >= 3 && !c.grand) { late.push(c); s.rep = Math.max(0, s.rep - 9); if (c.frame) frameBroken(s, c, rep); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
+        if (over >= LATE_MAX && !c.grand) { late.push(c); s.rep = Math.max(0, s.rep - 9); if (c.frame) frameBroken(s, c, rep); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
         else { const fee = Math.round(c.t * c.price * (c.grand ? 0.01 : 0.04)); rep.costs.push(['Daily penalty, late order (' + c.cust + ')', -fee]); s.rep = Math.max(0, s.rep - 2); }
       }
     }
@@ -900,6 +913,136 @@ const Career = (() => {
     const g = nextGoal(s);
     return rep.netDay > 0 ? 'A clean shift. ' + (g ? 'Next: ' + g.how : 'Keep the plates fresh and the orders flowing.') : 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.';
   }
+  // ---------- the order checklist: what an order needs, checked against the plant as it stands ----------
+  // Nothing here has its own idea of the rules: the products come from classify() and lineOutput(), the deliveries from
+  // fillOrders()/isFull(), the shape from flakiness()/fiFails(), all of them what endDay uses. (test/checklist_test.js)
+  const DEF_T = [120, 380, 1100, 2200, 3300];
+  const paceT = (s) => s.prodAvg || DEF_T[s.tier] * 0.5;   // tonnes a shift: your average, or a careful guess before the first shift
+  // the grading to expect at a setting: last shift's, scaled to it
+  function gradingAt(s, css) { let a = 0; return SIEVE.map(d => { const p = Math.max(a, passing(s, css, d)), v = p - a; a = p; return v; }); }
+  // one shift's output by product, at a setting and a tonnage
+  function outlook(s, css = s.css, t = paceT(s)) {
+    const H = gradingAt(s, css).map(v => v * t), out = Object.assign({}, classify(s, H, t)), ln = lineOutput(s, H, t).prod;
+    for (const k in ln) out[k] = (out[k] || 0) + ln[k];
+    const ar = t * armourShare(s); if (ar > 0.05) out.armour = (out.armour || 0) + ar;
+    return out;
+  }
+  const usable = (out, key) => takes(key).reduce((a, k) => a + (out[k] || 0), 0);
+  const cssList = (s) => { const [lo, hi] = TIERS[s.tier].css, o = []; for (let c = lo; c <= hi; c += 5) o.push(c); return o; };
+  // the widest setting that makes (nearly) the most of a product: wider means more tonnes and less wear
+  function bestCss(s, key, t = paceT(s)) {
+    const L = cssList(s), v = L.map(c => usable(outlook(s, c, t), key)), mx = Math.max(...v);
+    if (!(mx > 0.5)) return { css: null, t: 0 };
+    let i = L.length - 1; while (v[i] < mx * 0.9) i--;
+    if (i > 0 && ALLIN.includes(key) && v[i - 1] >= mx * 0.9 && L[i] !== s.css) i--;   // a step of margin: worn plates open the gap during the day
+    return { css: L[i], t: v[i] };
+  }
+  const canProduce = (s, key, t) => cssList(s).some(c => usable(outlook(s, c, t), key) > 0.5);
+  // the equipment missing for a product: the shortest list that makes classify() (or the grapple) turn it out.
+  // [] = nothing missing, null = nothing you can buy makes it
+  const KITS = [[], ['sikt'], ['sikt', 'kjegle'], ['sikt', 'hsi'], ['sikt', 'kjegle', 'vsi'], ['sikt', 'hsi', 'vsi'], ['grapple']];
+  function missingKit(s, key) {
+    for (const kit of KITS) {
+      if ((kit.includes('kjegle') && s.up.hsi) || (kit.includes('hsi') && s.up.kjegle)) continue;   // one secondary only
+      const add = kit.filter(k => !s.up[k]); if (kit.length && !add.length) continue;
+      const up = Object.assign({}, s.up); for (const k of add) up[k] = true;
+      if (canProduce(Object.assign({}, s, { up }), key, paceT(s) * 40)) return add;
+    }
+    return null;
+  }
+  // how many shifts until each of these orders is full, with the plant as it is now (99 = not in sight)
+  function shiftsToFill(s, orders, out, max = 60) {
+    const stock = Object.assign({}, s.stock), L = orders.map(o => ({ o, key: o.key, t: o.t, made: o.made || 0 })), res = new Map(orders.map(o => [o, 99]));
+    for (let n = 1; n <= max && L.length; n++) {
+      for (const k in out) stock[k] = (stock[k] || 0) + out[k];
+      for (const { c, take } of fillOrders(stock, L)) c.made += take;
+      for (let i = L.length - 1; i >= 0; i--) if (isFull(L[i])) { res.set(L[i].o, n); L.splice(i, 1); }
+    }
+    return res;
+  }
+  // o: an accepted order, or a request (then judged as the last one in the book). The UI shows rows and next as they are.
+  // rows: { k, ok, text, act }; act: { buy: id } | { css: mm } | { sort: 1 } | { tab: name }
+  // state: 'ok' (keep crushing), 'do' (something to change first), 'late' (won't be ready in time), 'cant' (this plant can't make it)
+  function checklist(s, o) {
+    const P = PRODUCTS[o.key], mine = s.contracts.includes(o), rows = [], book = mine ? s.contracts : s.contracts.concat([o]);
+    const nm = (id) => UPGRADES.find(u => u.id === id).name.replace(/ \(.*\)$/, ''), low = (x) => /^[A-Z]{2}/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1);
+    const left = Math.max(0, o.t - (o.made || 0)), days = o.frameOf ? o.frameOf.weeks * 5 : mine ? o.due - s.day + 1 : o.days + 1;
+    const fromStock = left - 0.5 <= (fillOrders(Object.assign({}, s.stock), book).find(x => x.c === o) || { take: 0 }).take;
+    const out = outlook(s), now = usable(out, o.key), pace = paceT(s), best = bestCss(s, o.key);
+    const kit = fromStock || now > 0.5 || canProduce(s, o.key, pace * 40) ? [] : missingKit(s, o.key), no = mine ? 'Cancel it' : 'Decline it';
+    let state = 'ok', next = null; const todo = (st, text, act) => { if (state === 'ok') state = st; if (!next) next = { text, act: act || null }; };
+    // 1. equipment
+    if (kit === null) {
+      const why = ALLIN.includes(o.key) ? 'Your screening plant splits the unscreened mix into sizes.' : 'Your secondary crusher turns this into finer products.';
+      rows.push({ k: 'kit', ok: false, text: `${why} You no longer make ${P.name}.` });
+      todo('cant', `${no}: only what is in stock can go to this order.`);
+    } else if (kit.length) {
+      kit.forEach((id, i) => rows.push({ k: 'kit', ok: false, text: `Missing: ${low(nm(id))}${id === 'kjegle' ? ' (or an impact crusher)' : ''}`, act: i ? null : { buy: id } }));
+      todo('cant', `Buy the ${low(nm(kit[0]))} first${kit.length > 1 ? ', then the ' + kit.slice(1).map(x => low(nm(x))).join(' and the ') : ''}.${mine ? '' : ' Until then, decline it.'}`, { buy: kit[0] });
+    } else rows.push({ k: 'kit', ok: true, text: fromStock ? 'Everything is in stock already' : 'You have the equipment' });
+    // 2. the setting
+    let css = s.css;
+    if (!fromStock && kit && !kit.length) {
+      if (o.key === 'armour') {
+        rows.push(now > 0.5 ? { k: 'set', ok: true, text: 'The grapple is sorting blocks out' } : { k: 'set', ok: false, text: 'The sorting grapple is off', act: { sort: 1 } });
+        if (!(now > 0.5)) todo('do', 'Turn the sorting grapple on in the Workshop.', { sort: 1 });
+      } else if (best.css === null) {
+        // only what the secondary cannot take is left over: find the output where there is some
+        const wide = TIERS[s.tier].css[1]; let a = pace, b = pace * 40; while (b - a > Math.max(10, a * 0.03)) { const m = (a + b) / 2; if (canProduce(s, o.key, m)) b = m; else a = m; }
+        const T = Math.ceil(b / 50) * 50;
+        rows.push({ k: 'set', ok: false, text: `Your secondary crusher takes all the coarse rock. ${P.name} is only left over above about ${n0(T)} t a shift (you make ${n0(pace)} t)` });
+        todo('cant', `${no}, or crush more than ${n0(T)} t a shift with the CSS at ${wide} mm.`);
+      } else if (now >= best.t * 0.8) rows.push({ k: 'set', ok: true, text: `CSS ${s.css} mm makes ${out[o.key] ? P.name : PRODUCTS[takes(o.key).find(k => out[k])].name + ': finer than asked, and that is fine'}` });
+      else {
+        css = best.css;
+        const main = Object.entries(out).sort((x, y) => y[1] - x[1])[0];
+        rows.push({ k: 'set', ok: false, text: now > 0.5 ? `CSS ${s.css} mm gives little of it: ${css} mm is better` : `CSS ${s.css} mm makes ${main ? PRODUCTS[main[0]].name : 'something else'}. Set it to ${css} mm`, act: { css } });
+        todo('do', `Set the CSS to ${css} mm.`, { css });
+      }
+    }
+    // 3. tonnes and 4. the deadline, at your pace (with the advised setting, if that is the step to take)
+    const plan = css === s.css ? out : outlook(s, css), per = usable(plan, o.key), n = shiftsToFill(s, book, plan).get(o), can = n < 99;
+    const ahead = book.slice(0, book.indexOf(o)).some(c => takes(o.key).some(k => takes(c.key).includes(k)));
+    if (state !== 'cant') {
+      const late = n - days, lost = late >= LATE_MAX && !o.grand;
+      rows.push({ k: 't', ok: can && late <= 0, text: `${fmt.t(left)} t left: ${fromStock ? 'delivered after this shift' : can ? `about ${pl(n, 'shift')} at ${n0(per)} t a shift` : 'more than you make in 60 shifts'}${!fromStock && ahead ? ', after the orders above it' : ''}` });
+      rows.push({ k: 'due', ok: days >= 1 && late <= 0, text: `${mine ? 'Due day ' + o.due + ': ' : ''}${days < 1 ? `late by ${pl(1 - days, 'day')}` : `${pl(days, 'shift')} left, today included`}` });
+      if (late > 0) {
+        const ot = shiftsToFill(s, book, outlook(s, css, pace * 1.4)).get(o) <= days;
+        const tail = lost ? ' It is cancelled when it is three days late.' : '';
+        todo('late', ot ? 'Keep the jaw full and work overtime to make it in time.' : (mine ? 'You need more tonnes a shift: AUTO on, clear jams fast, work overtime.' : `Too big for you now. ${no}, unless you can crush a lot more.`) + tail);
+        if (state === 'do') state = 'late';
+      }
+    }
+    // 5. the shape of the chippings: never stops a delivery, only the price
+    if (o.fi && kit && !kit.length) {
+      const fi = s.lastFI || flakiness(s, deposit(s)), bad = fiFails(o, fi), has = s.up.kjegle || s.up.hsi;
+      const fix = bad && has && !s.up.vsi && !fiFails(o, flakiness(Object.assign({}, s, { up: Object.assign({}, s.up, { vsi: true }) }), deposit(s)));
+      rows.push({ k: 'fi', ok: !bad, text: bad ? `Too flat: FI ${fi}, wanted ${o.fi} or less. Paid 20% less${fix ? '; a VSI fixes it' : '; fresh plates help'}` : `Shape is fine: FI ${fi}, limit ${o.fi}`, act: fix ? { buy: 'vsi' } : null });
+    }
+    if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the jaw full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
+    return { state, rows, next, css, per, shifts: n, days, left, kit };
+  }
+  // during a shift: the one thing that is wrong right now for the orders in the book, or null.
+  // prod: what this shift has made so far, by product (classify); frac: how much of the shift is gone
+  function orderAlert(s, prod, frac) {
+    if (!s.contracts.length) return null;
+    const stock = Object.assign({}, s.stock); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
+    const got = fillOrders(stock, s.contracts), of = (c) => (got.find(x => x.c === c) || { take: 0 }).take;
+    const open = s.contracts.filter(c => !isFull(c, c.made + of(c))).sort((a, b) => a.due - b.due);
+    if (!open.length) return null;
+    const made = Object.entries(prod).sort((a, b) => b[1] - a[1])[0]; if (!made) return null;
+    // nothing made today suits any open order, though the plant could
+    if (!open.some(c => usable(prod, c.key) > 0.5)) {
+      const c = open.find(x => bestCss(s, x.key).css !== null && x.key !== 'armour'); if (!c) return null;
+      const b = bestCss(s, c.key).css, up = b > s.css;
+      return { k: 'wrong', c, text: `${c.cust} wants ${PRODUCTS[c.key].name}`, how: b === s.css ? `You are making ${PRODUCTS[made[0]].name}. Worn plates or a full jaw make it coarser: lower the CSS a step.` : `You are making ${PRODUCTS[made[0]].name}, which this order can't take. ${s.up.hydro ? `Set the CSS to ${b} mm with ${up ? '+' : '−'}.` : `Set the CSS to ${b} mm in the Workshop after the shift.`}` };
+    }
+    const c = open[0], l = c.t - c.made - of(c);
+    if (c.due <= s.day && frac > 0.6 && usable(prod, c.key) > 0.5) return { k: 'due', c, text: `${c.cust}: ${fmt.t(l)} t to go today`, how: `Due today. Overtime after 15:00 counts too. Late costs ${c.grand ? 1 : 4}% a day.` };
+    return null;
+  }
+
   const day0 = (s) => s.day;
   // milestones: returns the goals completed just now (and applies their rewards)
   function checkGoals(s, D) {
@@ -940,7 +1083,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
