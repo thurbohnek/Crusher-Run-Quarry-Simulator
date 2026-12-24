@@ -125,6 +125,7 @@
       // wear plates bolted on the inside
       g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; for (const y of [470, 640]) { g.beginPath(); g.moveTo(-F.x, y); g.lineTo(F.x, y); g.stroke(); } for (let i = -4; i <= 4; i++) { const x = Math.sin(i * 0.33) * F.x * 1.02; g.beginPath(); g.moveTo(x, 280); g.lineTo(x, 836); g.stroke(); bolt(g, x + (i < 0 ? 24 : -24), 500, 6); bolt(g, x + (i < 0 ? 24 : -24), 668, 6); }
       const a = g.createLinearGradient(0, 330, 0, F.bot); a.addColorStop(0, 'rgba(6,8,16,.66)'); a.addColorStop(0.35, 'rgba(6,8,16,.2)'); a.addColorStop(1, 'rgba(6,8,16,.62)'); g.fillStyle = a; g.fillRect(-F.x, 270, F.x * 2, 600); g.restore();
+      g.fillStyle = '#101116'; for (const s of [-1, 1]) g.fillRect(s > 0 ? 556 : -604, 128, 48, 260);
       // the arms that carry the hub, and the drive shaft's housing through the right one
       for (const s of [-1, 1]) { const P = mir([[200, 690], [F.x, 662], [F.x, 790], [200, 800]], s); painted(g, P, mixc(p, [20, 24, 34], 0.42), 0.6, 0.1); }
       cyl(g, 210, 668, F.x - 200, 92, mixc(p, [30, 34, 44], 0.35), false); for (const x of [330, 520]) { g.fillStyle = 'rgba(6,8,16,.4)'; g.fillRect(x, 664, 12, 100); }
@@ -265,14 +266,19 @@
     function plate(sim) {
       const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 583, 953); g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 }); void g;
     }
+    // steel in the feed must be seen at once: drawn over the dust, with an orange edge
+    function steelMark(sim, b, L, P) {
+      drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+    }
     function dyn(sim, P, o = {}) {
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
       if (o.product !== false) { const q = sim.pile(); if (q.R > 20) drawPile(sim, 'cone', q.cx, q.R, q.H, q.R * 0.06, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false); product(sim, run); }
-      gears(sim); bowlBack(sim); head(sim);
+      gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
-      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim, L);
-      bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim, L); if (o.fx) o.fx();
+      for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
     }
     return { near, dyn, productBack, feedBack, spr, motor };
   })();
@@ -286,10 +292,11 @@
     }
   }
   // the dust and sparks of one machine at a time share the game's pools; e.x, e.y are moved to plant units first
-  function plantFx(sim, L, ox = 0, oy = 0, s = 1) { for (const e of sim.fx) { if (e._r || e._m) continue; e._m = 1; if (e.x !== undefined) { e.rx = e.x; e.ry = e.y; } } const l = sim.fx.filter(e => !e._r), keep2 = l.map(e => [e, e.x, e.y]); for (const e of l) if (e.x !== undefined) { e.x = ox + e.x * s; e.y = oy + e.y * s; } consumeFx({ fx: l, up: sim.up, mmpx: sim.mmpx / s }, L); for (const [e, x, y] of keep2) { e.x = x; e.y = y; } }
+  function plantFx(sim, L, ox = 0, oy = 0, s = 1) { for (const e of sim.fx) { if (e._r || e._m) continue; e._m = 1; if (fxp.dust.length > 70 && (e.t === 'dust' || e.t === 'crush' || e.t === 'chip' || e.t === 'impact')) { e._r = 1; continue; }   // a cone breaks ~100 stones a second: enough dust is enough
+     if (e.x !== undefined) { e.rx = e.x; e.ry = e.y; } } const l = sim.fx.filter(e => !e._r), keep2 = l.map(e => [e, e.x, e.y]); for (const e of l) if (e.x !== undefined) { e.x = ox + e.x * s; e.y = oy + e.y * s; } consumeFx({ fx: l, up: sim.up, mmpx: sim.mmpx / s }, L); for (const [e, x, y] of keep2) { e.x = x; e.y = y; } }
   ConeSim.prototype.near = function (g, C) { void C; ConeArt.near(g, this); ConeArt.feedBack(g, this); ConeArt.productBack(g, this); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
-    P.at(0, 0, 1, () => { ConeArt.dyn(this, P); plantFx(this, P.L); drawFxBack(P.L); drawFxFront(P.L, P.dt); });
+    P.at(0, 0, 1, () => { plantFx(this, P.L); ConeArt.dyn(this, P, { fx() { drawFxBack(P.L); drawFxFront(P.L, P.dt); } }); });
   };
   const PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };

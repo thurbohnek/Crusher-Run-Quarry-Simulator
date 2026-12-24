@@ -37,8 +37,8 @@
     if (s.load > 1.02) return ['The motor is overloaded. Open the setting or feed less.', 'warn'];
     if (s.holdFeed) return ['Hopper full. The feed waits.', 'warn'];
     if (s.time > 8 && s.level < 0.3) return ['Chamber nearly empty: stones break one by one, coarse and flat. Feed more.', 'warn'];
-    if (s.level > 0.92) return ['Hopper nearly full. Feed less.', 'warn'];
-    if (s.level >= 0.45) return ['Chamber full: stone crushes stone. Fine, cubical product.', ''];
+    if (s.level > 1.0) return ['Hopper nearly full. Feed less.', 'warn'];
+    if (s.level >= 0.55) return ['Chamber full: stone crushes stone. Fine, cubical product.', ''];
     return ['Filling the chamber.', ''];
   }
 
@@ -48,7 +48,7 @@
     const st = STAGES[stage]; $('tabs').innerHTML = ''; for (const k in STAGES) { const b = document.createElement('button'); b.textContent = STAGES[k].name; b.className = k === stage ? 'on' : ''; b.id = 'tab-' + k; b.onclick = () => { if (k !== stage) open(k); }; $('tabs').append(b); }
     { const b = document.createElement('button'); b.id = 'snd'; b.textContent = S.snd ? 'Sound' : 'Mute'; b.onclick = () => { S.snd = !S.snd; if (S.snd) { Sound.init(); Sound.unlock(); } Sound.setOn(S.snd); b.textContent = S.snd ? 'Sound' : 'Mute'; }; $('tabs').append(b); }
     $('gauges').innerHTML = (st.gauges || [1, 1, 1]) && `<div class="g" id="gM"><div class="lab">Motor</div><div class="val"><span id="mA">0</span><small>A</small> <small id="mP"></small></div><div class="bar"><i id="mB"></i><u id="mU"></u></div></div><div class="g" id="gL"><div class="lab">${st.levLab || 'Chamber level'}</div><div class="val"><span id="lV">0</span><small>%</small></div><div class="bar"><b id="lG"></b><i id="lB"></i></div></div><div class="g"><div class="lab">Size curve <span id="cT"></span></div><canvas id="curve"></canvas></div>`;
-    gM = null; $('mU').style.left = 100 / 1.5 + '%'; $('lG').style.left = 45 / 1.2 + '%'; $('lG').style.width = 45 / 1.2 + '%';
+    gM = null; $('mU').style.left = 100 / 1.5 + '%'; $('lG').style.left = 55 / 1.2 + '%'; $('lG').style.width = 43 / 1.2 + '%';
     $('rows').innerHTML = ''; rows = st.rows(sim); for (const r of rows) {
       const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<div><div class="lab">${r.lab}</div><div class="v"></div></div><button class="m" aria-label="${r.lab} down">−</button><input type="range" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"><button class="p" aria-label="${r.lab} up">+</button>`; d.id = 'row-' + r.id; $('rows').append(d);
       r.v = d.querySelector('.v'); r.inp = d.querySelector('input'); const put = (v) => { r.set(clamp(v, r.min, r.max)); r.inp.value = r.get(); }; r.inp.oninput = () => { r.drag = 0.6; put(+r.inp.value); };

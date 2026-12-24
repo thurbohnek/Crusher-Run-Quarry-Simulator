@@ -25,7 +25,7 @@ const CG = {
   OPEN: 178, PAR: 0.84,                                   // feed opening; how much of the lower face is parallel to the bowl
   THROAT: -345, RIM: [430, -500],                         // top of the bowl, rim of the hopper
   BELT_Y: 1000, BELT_X0: 470, SCALE: -640, INC: -700, HEAD: [-1560, 752],   // product belt: tail, belt scale, foot of the incline, head
-  FEED_Y: -650, FEED_X: -285, FEED_X0: -900,              // feed belt
+  FEED_Y: -650, FEED_X: -350, FEED_X0: -840,              // feed belt
   GROUND: 1130, OUT: 424
 };
 
@@ -33,7 +33,7 @@ class ConeSim {
   constructor(o = {}) {
     const T = this.tier = CONES[o.size ?? 1];
     this.isPlant = 'cone'; this.mmpx = T.mmpx; this.rng = makeRng(o.seed ?? (Date.now() & 0xffffff));
-    this.g = 9810 / this.mmpx; this.beltV = 1250 / this.mmpx; this.feedV = 900 / this.mmpx;
+    this.g = 9810 / this.mmpx; this.beltV = 1250 / this.mmpx; this.feedV = 1150 / this.mmpx;
     this.world = new Phys.World({ gy: this.g, velIters: 6, posIters: 2 }); this.world.sleepLin = 12 / this.mmpx;
     this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false };
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
@@ -155,21 +155,21 @@ class ConeSim {
   feedWanted() {
     const T = this.tier; if (!this.set.auto) return this.set.tph;
     // level control: the feeder follows the level in the hopper (a real option on these machines)
-    const e = 0.64 - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
-    return clamp(want, 0, T.tph[1] * 1.15);
+    const e = 0.82 - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
+    return clamp(want, 0, T.tph[1] * 1.15) * clamp(1 + (0.94 - this.load) * 5, 0, 1);   // and it holds back when the motor nears its limit
   }
   feedStep(dt) {
     if (this.source !== 'belt') return;
     const T = this.tier, on = this.m.state === 'run' && !this.holdFeed && this.clearing <= 0, v = on ? this.feedV : 0;
     this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
-    if (this.level > 1.12) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
+    if (this.level > 1.1) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
     if (!on) return;
     const w = this.feedWanted(); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
     const fl = this.set.fines ?? 0.08;
     while (this.debt > 0) {
-      const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 130;
+      const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
       const b = this.offer(d, x, y, v, 0); if (!b) break; let kg = b.rock.mass;
-      const f = kg * fl; for (let i = 0; i < 4; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 4, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
+      const f = kg * fl; for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 2, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
       this.debt -= kg;
     }
     if (this.steelDue) { this.steelDue = 0; this.addSteel(CG.FEED_X0, CG.FEED_Y - 40, v); }
@@ -215,7 +215,7 @@ class ConeSim {
     for (const s of [0, 1]) {
       const open = this.gapOpen(s), comp = T.stroke / open, cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, f = this.fill[s], hard = this.mat.is50 / 7.4;
       const bed = Math.pow(clamp(f, 0, 1.2), 1.4) * Math.exp(5.4 * (comp - 0.545)) * Math.pow(hard, 0.8) * cl; this.bed = bed;
-      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.62 * bed * dt / this.K;
+      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * dt / this.K;
       this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.035);
     }
   }
@@ -238,7 +238,7 @@ class ConeSim {
       cells = Rocks.voronoiCells(r.poly, S);
     }
     if (cells.length < 2) return;
-    const E = 0.34 * Rocks.bondJ(mat, r.mass, r.De, r.De * 0.5); this.m.pendingJ += E; this.D.crushes++;
+    const E = 0.27 * Rocks.bondJ(mat, r.mass, r.De, r.De * 0.5); this.m.pendingJ += E; this.D.crushes++;
     const fz = { x: (i.cm.x + i.cf.x) / 2, y: (i.cm.y + i.cf.y) / 2 }, fines = 0.02 + 0.03 * (1 - mat.is50 / 12);
     this.emit(r.De > 45 * this.mmpx ? 'crush' : 'chip', { x: b.x, y: b.y, size: r.De, mass: r.mass, mat: mat.key, E }); this.emit('dust', { x: fz.x, y: fz.y, amount: 0.12 + r.mass * fines, mat: mat.key });
     this.pieces(b, cells, fz, r.mass * fines, alone);
@@ -256,10 +256,10 @@ class ConeSim {
         const nb = this.addRock(loc, x, y, b.a, r.mat, { tex: r.tex, tox: r.tox + cen.x, toy: r.toy + cen.y, thick: th });
         if (nb) { nb.setMass(kg, kg * Poly.inertia(nb.rock.poly)); nb.rock.mass = kg; nb.vx = vx; nb.vy = vy; nb.w = b.w + (this.rng() - 0.5) * 2; if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; } out.push(nb); return; }
       }
-      const sz = Math.max(2, ConeSim.sieve(mw * this.mmpx, Math.sqrt(4 * o.A / Math.PI) * this.mmpx, th * this.mmpx)), n = clamp(Math.round(sz / this.mmpx / 9), 1, 3);
+      const sz = Math.max(2, ConeSim.sieve(mw * this.mmpx, Math.sqrt(4 * o.A / Math.PI) * this.mmpx, th * this.mmpx)), n = sz / this.mmpx > 17 ? 2 : 1;
       for (let i = 0; i < n; i++) this.grain(x + (this.rng() - 0.5) * mw * 0.5, y + (this.rng() - 0.5) * mw * 0.5, vx, vy, kg / n, sz * (n > 1 ? 0.6 + this.rng() * 0.4 : 1), r.mat, alone ? 0.4 : 0.1);
     });
-    for (let i = 0; i < 3; i++) this.grain(fz.x + (this.rng() - 0.5) * 16, fz.y + (this.rng() - 0.5) * 16, (this.rng() - 0.5) * 220, -this.rng() * 120, finesKg / 3, this.rng.range(0.4, 6), r.mat, 0.1);
+    for (let i = 0; i < 2; i++) this.grain(fz.x + (this.rng() - 0.5) * 16, fz.y + (this.rng() - 0.5) * 16, (this.rng() - 0.5) * 220, -this.rng() * 120, finesKg / 2, this.rng.range(0.4, 6), r.mat, 0.1);
     return out;
   }
   static sieve(minW, De, th) { return [minW, De * 1.1, th].sort((p, q) => p - q)[1]; }
@@ -289,7 +289,7 @@ class ConeSim {
             const lim = this.gapNow(s); let z = p.size;
             if (z > lim * 1.05 && p.y > 230) z = lim * (0.6 + this.rng() * 0.42);
             else if (z > 3 && this.rng() < dt * 2.2 * clamp(this.fill[s], 0, 1) * (this.tier.stroke / this.gapOpen(s))) z *= 0.5 + this.rng() * 0.35;   // stone on stone in a full chamber: finer and rounder
-            if (z < p.size) { this.m.pendingJ += 0.34 * Rocks.bondJ(p.mat, p.kg, p.size, z); p.flat = lerp(p.flat, 0.08 + 0.5 * (1 - clamp(this.fill[s], 0, 1)), 0.5); p.size = z; p.r = clamp(z / this.mmpx * 0.5, 1.1, 13); }
+            if (z < p.size) { this.m.pendingJ += 0.27 * Rocks.bondJ(p.mat, p.kg, p.size, z); p.flat = lerp(p.flat, 0.08 + 0.5 * (1 - clamp(this.fill[s], 0, 1)), 0.5); p.size = z; p.r = clamp(z / this.mmpx * 0.5, 1.1, 13); }
           }
         }
         if (p.y > CG.OUT) { p.st = 1; p.vx = clamp(p.vx, -120, 120); }

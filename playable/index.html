@@ -26,8 +26,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #tip{position:relative;margin:6px 8px 0;padding:6px 10px;background:rgba(14,15,17,.86);border-left:4px solid var(--green);font-size:15px;font-weight:600;line-height:1.2;min-height:30px;pointer-events:none}
 #tip.warn{border-color:var(--amber)}#tip.bad{border-color:var(--red)}
 #mid{flex:1;pointer-events:none;position:relative}
-#views{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
-#views button{height:40px;min-width:64px;border-radius:20px;border:1px solid rgba(241,236,226,.35);background:rgba(14,15,17,.8);font-weight:700;font-size:14px;padding:0 12px}
+#views{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#views button{height:40px;min-width:66px;border-radius:20px;border:1px solid rgba(241,236,226,.35);background:rgba(14,15,17,.8);font-weight:700;font-size:14px;padding:0 8px}
 #views button.on{border-color:var(--amber);color:var(--amber)}
 #panel{position:relative;background:linear-gradient(rgba(16,17,20,.9),rgba(12,13,15,.97));border-top:1px solid var(--line);padding:7px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 #gauges{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:6px;margin-bottom:5px}
@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .g .val{font-size:18px}
 .bar{position:relative;height:13px;border-radius:3px;background:#0e0f11;margin-top:5px;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:0 0;background:#c9c2b2}
-.bar b{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.34);border:solid var(--green);border-width:0 2px}
+.bar b{position:absolute;z-index:1;top:0;bottom:0;background:rgba(143,196,106,.22);border:solid var(--green);border-width:0 2px}
 .bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--red)}
 #curve{position:absolute;right:4px;bottom:3px;width:calc(100% - 8px);height:43px}
 .row{display:grid;grid-template-columns:74px 44px 1fr 44px;align-items:center;gap:6px;height:44px}
@@ -4263,7 +4263,7 @@ const CG = {
   OPEN: 178, PAR: 0.84,                                   // feed opening; how much of the lower face is parallel to the bowl
   THROAT: -345, RIM: [430, -500],                         // top of the bowl, rim of the hopper
   BELT_Y: 1000, BELT_X0: 470, SCALE: -640, INC: -700, HEAD: [-1560, 752],   // product belt: tail, belt scale, foot of the incline, head
-  FEED_Y: -650, FEED_X: -285, FEED_X0: -900,              // feed belt
+  FEED_Y: -650, FEED_X: -350, FEED_X0: -840,              // feed belt
   GROUND: 1130, OUT: 424
 };
 
@@ -4271,7 +4271,7 @@ class ConeSim {
   constructor(o = {}) {
     const T = this.tier = CONES[o.size ?? 1];
     this.isPlant = 'cone'; this.mmpx = T.mmpx; this.rng = makeRng(o.seed ?? (Date.now() & 0xffffff));
-    this.g = 9810 / this.mmpx; this.beltV = 1250 / this.mmpx; this.feedV = 900 / this.mmpx;
+    this.g = 9810 / this.mmpx; this.beltV = 1250 / this.mmpx; this.feedV = 1150 / this.mmpx;
     this.world = new Phys.World({ gy: this.g, velIters: 6, posIters: 2 }); this.world.sleepLin = 12 / this.mmpx;
     this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false };
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
@@ -4393,21 +4393,21 @@ class ConeSim {
   feedWanted() {
     const T = this.tier; if (!this.set.auto) return this.set.tph;
     // level control: the feeder follows the level in the hopper (a real option on these machines)
-    const e = 0.64 - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
-    return clamp(want, 0, T.tph[1] * 1.15);
+    const e = 0.82 - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
+    return clamp(want, 0, T.tph[1] * 1.15) * clamp(1 + (0.94 - this.load) * 5, 0, 1);   // and it holds back when the motor nears its limit
   }
   feedStep(dt) {
     if (this.source !== 'belt') return;
     const T = this.tier, on = this.m.state === 'run' && !this.holdFeed && this.clearing <= 0, v = on ? this.feedV : 0;
     this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
-    if (this.level > 1.12) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
+    if (this.level > 1.1) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
     if (!on) return;
     const w = this.feedWanted(); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
     const fl = this.set.fines ?? 0.08;
     while (this.debt > 0) {
-      const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 130;
+      const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
       const b = this.offer(d, x, y, v, 0); if (!b) break; let kg = b.rock.mass;
-      const f = kg * fl; for (let i = 0; i < 4; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 4, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
+      const f = kg * fl; for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 2, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
       this.debt -= kg;
     }
     if (this.steelDue) { this.steelDue = 0; this.addSteel(CG.FEED_X0, CG.FEED_Y - 40, v); }
@@ -4453,7 +4453,7 @@ class ConeSim {
     for (const s of [0, 1]) {
       const open = this.gapOpen(s), comp = T.stroke / open, cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, f = this.fill[s], hard = this.mat.is50 / 7.4;
       const bed = Math.pow(clamp(f, 0, 1.2), 1.4) * Math.exp(5.4 * (comp - 0.545)) * Math.pow(hard, 0.8) * cl; this.bed = bed;
-      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.62 * bed * dt / this.K;
+      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * dt / this.K;
       this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.035);
     }
   }
@@ -4476,7 +4476,7 @@ class ConeSim {
       cells = Rocks.voronoiCells(r.poly, S);
     }
     if (cells.length < 2) return;
-    const E = 0.34 * Rocks.bondJ(mat, r.mass, r.De, r.De * 0.5); this.m.pendingJ += E; this.D.crushes++;
+    const E = 0.27 * Rocks.bondJ(mat, r.mass, r.De, r.De * 0.5); this.m.pendingJ += E; this.D.crushes++;
     const fz = { x: (i.cm.x + i.cf.x) / 2, y: (i.cm.y + i.cf.y) / 2 }, fines = 0.02 + 0.03 * (1 - mat.is50 / 12);
     this.emit(r.De > 45 * this.mmpx ? 'crush' : 'chip', { x: b.x, y: b.y, size: r.De, mass: r.mass, mat: mat.key, E }); this.emit('dust', { x: fz.x, y: fz.y, amount: 0.12 + r.mass * fines, mat: mat.key });
     this.pieces(b, cells, fz, r.mass * fines, alone);
@@ -4494,10 +4494,10 @@ class ConeSim {
         const nb = this.addRock(loc, x, y, b.a, r.mat, { tex: r.tex, tox: r.tox + cen.x, toy: r.toy + cen.y, thick: th });
         if (nb) { nb.setMass(kg, kg * Poly.inertia(nb.rock.poly)); nb.rock.mass = kg; nb.vx = vx; nb.vy = vy; nb.w = b.w + (this.rng() - 0.5) * 2; if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; } out.push(nb); return; }
       }
-      const sz = Math.max(2, ConeSim.sieve(mw * this.mmpx, Math.sqrt(4 * o.A / Math.PI) * this.mmpx, th * this.mmpx)), n = clamp(Math.round(sz / this.mmpx / 9), 1, 3);
+      const sz = Math.max(2, ConeSim.sieve(mw * this.mmpx, Math.sqrt(4 * o.A / Math.PI) * this.mmpx, th * this.mmpx)), n = sz / this.mmpx > 17 ? 2 : 1;
       for (let i = 0; i < n; i++) this.grain(x + (this.rng() - 0.5) * mw * 0.5, y + (this.rng() - 0.5) * mw * 0.5, vx, vy, kg / n, sz * (n > 1 ? 0.6 + this.rng() * 0.4 : 1), r.mat, alone ? 0.4 : 0.1);
     });
-    for (let i = 0; i < 3; i++) this.grain(fz.x + (this.rng() - 0.5) * 16, fz.y + (this.rng() - 0.5) * 16, (this.rng() - 0.5) * 220, -this.rng() * 120, finesKg / 3, this.rng.range(0.4, 6), r.mat, 0.1);
+    for (let i = 0; i < 2; i++) this.grain(fz.x + (this.rng() - 0.5) * 16, fz.y + (this.rng() - 0.5) * 16, (this.rng() - 0.5) * 220, -this.rng() * 120, finesKg / 2, this.rng.range(0.4, 6), r.mat, 0.1);
     return out;
   }
   static sieve(minW, De, th) { return [minW, De * 1.1, th].sort((p, q) => p - q)[1]; }
@@ -4527,7 +4527,7 @@ class ConeSim {
             const lim = this.gapNow(s); let z = p.size;
             if (z > lim * 1.05 && p.y > 230) z = lim * (0.6 + this.rng() * 0.42);
             else if (z > 3 && this.rng() < dt * 2.2 * clamp(this.fill[s], 0, 1) * (this.tier.stroke / this.gapOpen(s))) z *= 0.5 + this.rng() * 0.35;   // stone on stone in a full chamber: finer and rounder
-            if (z < p.size) { this.m.pendingJ += 0.34 * Rocks.bondJ(p.mat, p.kg, p.size, z); p.flat = lerp(p.flat, 0.08 + 0.5 * (1 - clamp(this.fill[s], 0, 1)), 0.5); p.size = z; p.r = clamp(z / this.mmpx * 0.5, 1.1, 13); }
+            if (z < p.size) { this.m.pendingJ += 0.27 * Rocks.bondJ(p.mat, p.kg, p.size, z); p.flat = lerp(p.flat, 0.08 + 0.5 * (1 - clamp(this.fill[s], 0, 1)), 0.5); p.size = z; p.r = clamp(z / this.mmpx * 0.5, 1.1, 13); }
           }
         }
         if (p.y > CG.OUT) { p.st = 1; p.vx = clamp(p.vx, -120, 120); }
@@ -8127,6 +8127,7 @@ const Render = (() => {
       // wear plates bolted on the inside
       g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; for (const y of [470, 640]) { g.beginPath(); g.moveTo(-F.x, y); g.lineTo(F.x, y); g.stroke(); } for (let i = -4; i <= 4; i++) { const x = Math.sin(i * 0.33) * F.x * 1.02; g.beginPath(); g.moveTo(x, 280); g.lineTo(x, 836); g.stroke(); bolt(g, x + (i < 0 ? 24 : -24), 500, 6); bolt(g, x + (i < 0 ? 24 : -24), 668, 6); }
       const a = g.createLinearGradient(0, 330, 0, F.bot); a.addColorStop(0, 'rgba(6,8,16,.66)'); a.addColorStop(0.35, 'rgba(6,8,16,.2)'); a.addColorStop(1, 'rgba(6,8,16,.62)'); g.fillStyle = a; g.fillRect(-F.x, 270, F.x * 2, 600); g.restore();
+      g.fillStyle = '#101116'; for (const s of [-1, 1]) g.fillRect(s > 0 ? 556 : -604, 128, 48, 260);
       // the arms that carry the hub, and the drive shaft's housing through the right one
       for (const s of [-1, 1]) { const P = mir([[200, 690], [F.x, 662], [F.x, 790], [200, 800]], s); painted(g, P, mixc(p, [20, 24, 34], 0.42), 0.6, 0.1); }
       cyl(g, 210, 668, F.x - 200, 92, mixc(p, [30, 34, 44], 0.35), false); for (const x of [330, 520]) { g.fillStyle = 'rgba(6,8,16,.4)'; g.fillRect(x, 664, 12, 100); }
@@ -8267,14 +8268,19 @@ const Render = (() => {
     function plate(sim) {
       const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 583, 953); g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 }); void g;
     }
+    // steel in the feed must be seen at once: drawn over the dust, with an orange edge
+    function steelMark(sim, b, L, P) {
+      drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+    }
     function dyn(sim, P, o = {}) {
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
       if (o.product !== false) { const q = sim.pile(); if (q.R > 20) drawPile(sim, 'cone', q.cx, q.R, q.H, q.R * 0.06, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false); product(sim, run); }
-      gears(sim); bowlBack(sim); head(sim);
+      gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
-      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim, L);
-      bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim, L); if (o.fx) o.fx();
+      for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
     }
     return { near, dyn, productBack, feedBack, spr, motor };
   })();
@@ -8288,11 +8294,12 @@ const Render = (() => {
     }
   }
   // the dust and sparks of one machine at a time share the game's pools; e.x, e.y are moved to plant units first
-  function plantFx(sim, L, ox = 0, oy = 0, s = 1) { for (const e of sim.fx) { if (e._r || e._m) continue; e._m = 1; if (e.x !== undefined) { e.rx = e.x; e.ry = e.y; } } const l = sim.fx.filter(e => !e._r), keep2 = l.map(e => [e, e.x, e.y]); for (const e of l) if (e.x !== undefined) { e.x = ox + e.x * s; e.y = oy + e.y * s; } consumeFx({ fx: l, up: sim.up, mmpx: sim.mmpx / s }, L); for (const [e, x, y] of keep2) { e.x = x; e.y = y; } }
+  function plantFx(sim, L, ox = 0, oy = 0, s = 1) { for (const e of sim.fx) { if (e._r || e._m) continue; e._m = 1; if (fxp.dust.length > 70 && (e.t === 'dust' || e.t === 'crush' || e.t === 'chip' || e.t === 'impact')) { e._r = 1; continue; }   // a cone breaks ~100 stones a second: enough dust is enough
+     if (e.x !== undefined) { e.rx = e.x; e.ry = e.y; } } const l = sim.fx.filter(e => !e._r), keep2 = l.map(e => [e, e.x, e.y]); for (const e of l) if (e.x !== undefined) { e.x = ox + e.x * s; e.y = oy + e.y * s; } consumeFx({ fx: l, up: sim.up, mmpx: sim.mmpx / s }, L); for (const [e, x, y] of keep2) { e.x = x; e.y = y; } }
   ConeSim.prototype.near = function (g, C) { void C; ConeArt.near(g, this); ConeArt.feedBack(g, this); ConeArt.productBack(g, this); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
-    P.at(0, 0, 1, () => { ConeArt.dyn(this, P); plantFx(this, P.L); drawFxBack(P.L); drawFxFront(P.L, P.dt); });
+    P.at(0, 0, 1, () => { plantFx(this, P.L); ConeArt.dyn(this, P, { fx() { drawFxBack(P.L); drawFxFront(P.L, P.dt); } }); });
   };
   const PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };
   Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, changed() { lastKey = ''; } });
@@ -8339,8 +8346,8 @@ const Render = (() => {
     if (s.load > 1.02) return ['The motor is overloaded. Open the setting or feed less.', 'warn'];
     if (s.holdFeed) return ['Hopper full. The feed waits.', 'warn'];
     if (s.time > 8 && s.level < 0.3) return ['Chamber nearly empty: stones break one by one, coarse and flat. Feed more.', 'warn'];
-    if (s.level > 0.92) return ['Hopper nearly full. Feed less.', 'warn'];
-    if (s.level >= 0.45) return ['Chamber full: stone crushes stone. Fine, cubical product.', ''];
+    if (s.level > 1.0) return ['Hopper nearly full. Feed less.', 'warn'];
+    if (s.level >= 0.55) return ['Chamber full: stone crushes stone. Fine, cubical product.', ''];
     return ['Filling the chamber.', ''];
   }
 
@@ -8350,7 +8357,7 @@ const Render = (() => {
     const st = STAGES[stage]; $('tabs').innerHTML = ''; for (const k in STAGES) { const b = document.createElement('button'); b.textContent = STAGES[k].name; b.className = k === stage ? 'on' : ''; b.id = 'tab-' + k; b.onclick = () => { if (k !== stage) open(k); }; $('tabs').append(b); }
     { const b = document.createElement('button'); b.id = 'snd'; b.textContent = S.snd ? 'Sound' : 'Mute'; b.onclick = () => { S.snd = !S.snd; if (S.snd) { Sound.init(); Sound.unlock(); } Sound.setOn(S.snd); b.textContent = S.snd ? 'Sound' : 'Mute'; }; $('tabs').append(b); }
     $('gauges').innerHTML = (st.gauges || [1, 1, 1]) && `<div class="g" id="gM"><div class="lab">Motor</div><div class="val"><span id="mA">0</span><small>A</small> <small id="mP"></small></div><div class="bar"><i id="mB"></i><u id="mU"></u></div></div><div class="g" id="gL"><div class="lab">${st.levLab || 'Chamber level'}</div><div class="val"><span id="lV">0</span><small>%</small></div><div class="bar"><b id="lG"></b><i id="lB"></i></div></div><div class="g"><div class="lab">Size curve <span id="cT"></span></div><canvas id="curve"></canvas></div>`;
-    gM = null; $('mU').style.left = 100 / 1.5 + '%'; $('lG').style.left = 45 / 1.2 + '%'; $('lG').style.width = 45 / 1.2 + '%';
+    gM = null; $('mU').style.left = 100 / 1.5 + '%'; $('lG').style.left = 55 / 1.2 + '%'; $('lG').style.width = 43 / 1.2 + '%';
     $('rows').innerHTML = ''; rows = st.rows(sim); for (const r of rows) {
       const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<div><div class="lab">${r.lab}</div><div class="v"></div></div><button class="m" aria-label="${r.lab} down">−</button><input type="range" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"><button class="p" aria-label="${r.lab} up">+</button>`; d.id = 'row-' + r.id; $('rows').append(d);
       r.v = d.querySelector('.v'); r.inp = d.querySelector('input'); const put = (v) => { r.set(clamp(v, r.min, r.max)); r.inp.value = r.get(); }; r.inp.oninput = () => { r.drag = 0.6; put(+r.inp.value); };

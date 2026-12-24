@@ -23,8 +23,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #tip{position:relative;margin:6px 8px 0;padding:6px 10px;background:rgba(14,15,17,.86);border-left:4px solid var(--green);font-size:15px;font-weight:600;line-height:1.2;min-height:30px;pointer-events:none}
 #tip.warn{border-color:var(--amber)}#tip.bad{border-color:var(--red)}
 #mid{flex:1;pointer-events:none;position:relative}
-#views{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
-#views button{height:40px;min-width:64px;border-radius:20px;border:1px solid rgba(241,236,226,.35);background:rgba(14,15,17,.8);font-weight:700;font-size:14px;padding:0 12px}
+#views{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#views button{height:40px;min-width:66px;border-radius:20px;border:1px solid rgba(241,236,226,.35);background:rgba(14,15,17,.8);font-weight:700;font-size:14px;padding:0 8px}
 #views button.on{border-color:var(--amber);color:var(--amber)}
 #panel{position:relative;background:linear-gradient(rgba(16,17,20,.9),rgba(12,13,15,.97));border-top:1px solid var(--line);padding:7px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 #gauges{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:6px;margin-bottom:5px}
@@ -33,7 +33,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .g .val{font-size:18px}
 .bar{position:relative;height:13px;border-radius:3px;background:#0e0f11;margin-top:5px;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:0 0;background:#c9c2b2}
-.bar b{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.34);border:solid var(--green);border-width:0 2px}
+.bar b{position:absolute;z-index:1;top:0;bottom:0;background:rgba(143,196,106,.22);border:solid var(--green);border-width:0 2px}
 .bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--red)}
 #curve{position:absolute;right:4px;bottom:3px;width:calc(100% - 8px);height:43px}
 .row{display:grid;grid-template-columns:74px 44px 1fr 44px;align-items:center;gap:6px;height:44px}
