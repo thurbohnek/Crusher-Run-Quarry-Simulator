@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 kveld – Graphics i Settings viser to bilder (beta)
+- Ørjan så ingen forskjell da han trykket. Classic og New er nå to knapper med bilde fra samme sted; den valgte er gul.
+
 ## 2026-12-24 – BETA på `main`: IKKE push til `live` før Ørjan har sagt ja
 - `main` inneholder nå alt fra 24.12 samlet: grafikkvalget Classic / New, åtte språk, ordreløypa fra dag 1, sjekkliste på ordrer, ordrestørrelser, stort anlegg og flere steinbrudd. Detaljer i avsnittene under.
 - **Ørjan skal prøve betaen på telefon først.** Trenger en annen chat å rette noe i live-spillet nå, må det gjøres fra grenen `live` (`457f199`), ikke fra `main`.

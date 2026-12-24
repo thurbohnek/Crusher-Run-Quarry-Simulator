@@ -901,7 +901,7 @@
     const snd = soundOn(), two = save && save.speed === 2;
     return `<h3>🌐 Language</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
       <h3>Graphics</h3>
-      <div class="row"><button class="btn sm ${Look.on ? '' : 'pri'}" data-look="classic">Classic</button><button class="btn sm ${Look.on ? 'pri' : ''}" data-look="new">New</button></div><p class="muted">Only the picture changes: New has daylight, shadows and more depth. The machine, the stones and the money are the same. You can switch back any time.</p>
+      <div class="row lookrow">${['classic', 'new'].map(k => { const on = Look.on === (k === 'new'); return `<button class="btn sm look ${on ? 'pri' : ''}" data-look="${k}" aria-pressed="${on}"><i style="background-image:url(${Look.thumb[k]})"></i><span>${k === 'new' ? 'New' : 'Classic'}</span></button>`; }).join('')}</div><p class="muted">Only the picture changes: New has daylight, shadows and more depth. The machine, the stones and the money are the same. You can switch back any time.</p>
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>
