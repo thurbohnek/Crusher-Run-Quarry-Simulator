@@ -183,7 +183,7 @@ texts: {
 'Black Fell': 'Monte Negro',
 'Deep dark gabbro. The hardest rock in the region and the best chippings money can buy.': 'Gabro profundo y oscuro. La roca más dura de la región y la mejor gravilla que se puede comprar.',
 'Coastline Motorway Consortium': 'Consorcio Autopista Costera',
-'Northern Rail Partnership': 'Consorcio Ferroviario del Norte',
+'Northern Rail Partnership': 'Consorcio Ferroviario',
 'Port Authority': 'Autoridad Portuaria',
 'Regional Airport Ltd': 'Aeropuerto Regional S. A.',
 'The Coastal Motorway: the last 12 km': 'La Autopista Costera: los últimos 12 km',

@@ -73,7 +73,8 @@ const I18N = (() => {
     const DAY = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' '), MON = 'January February March April May June July August September October November December'.split(' ');
     d.rules = [];
     if (d.days) {
-      const s3 = (L) => L.map(x => x.slice(0, 3)), fill = (t, D1, n, M1, y) => t.replace('{D}', D1).replace('{d}', n).replace('{M}', M1).replace('{y}', y || '');
+      const up = (x) => x.charAt(0).toUpperCase() + x.slice(1);   // a date always starts a line
+      const s3 = (L) => L.map(x => x.slice(0, 3)), fill = (t, D1, n, M1, y) => up(t.replace('{D}', D1).replace('{d}', n).replace('{M}', M1).replace('{y}', y || ''));
       d.rules.push([new RegExp(`^(${DAY.join('|')}) (\\d+) (${MON.join('|')}) (\\d{4})$`), (m) => fill(d.date, d.days[DAY.indexOf(m[1])], m[2], d.months[MON.indexOf(m[3])], m[4])],
         [new RegExp(`^(${s3(DAY).join('|')}) (\\d+) (${s3(MON).join('|')})$`), (m) => fill(d.date3, d.days3[s3(DAY).indexOf(m[1])], m[2], d.months3[s3(MON).indexOf(m[3])])],
         [new RegExp(`^(${DAY.join('|')})$`), (m) => d.days[DAY.indexOf(m[1])]]);

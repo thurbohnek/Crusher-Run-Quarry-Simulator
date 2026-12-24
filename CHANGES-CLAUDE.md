@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – sju språk sjekket på skjerm (gren `final`, ikke pushet)
+- Spansk, portugisisk, fransk, tysk, italiensk, polsk og russisk, alle «(Beta)». Hvert språk er vist på 181 skjermbilder i to telefonstørrelser. Tekster som ble kuttet, er kortet ned. Datoen begynner alltid med stor bokstav.
+- Språktestene viser nå også «Order finished», siste ordre og ingen ordrer.
+- Siden er 1,8 MB (ca. 690 kB pakket). Ingen av språkene er lest av en som har det som morsmål.
+
 ## 2026-12-24 – klart for flere språk (gren `next`, ikke pushet)
 - **Tysk** dekker nå også ordrelista, «So gehen Aufträge», åpningsordrene, stort anlegg, steinbrudd og bestyrere. 1295 tekster. Valget i Settings heter «🌐 Language», og alle språk utenom engelsk står med «(Beta)».
 - **Ett språk = én fil**, `src/lang/<kode>.js`. Oppskrift: `docs/LANGUAGES.md`. `node test/i18n_new.js pl` lager fila, `--check` kontrollerer den, `--update` legger til nye tekster. `i18n_test`, `i18n_scan` og `i18n_shots` tar språkkoden.

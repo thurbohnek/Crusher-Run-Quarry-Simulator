@@ -191,7 +191,7 @@ texts: {
 'Black Fell': 'Чёрная гора',
 'Deep dark gabbro. The hardest rock in the region and the best chippings money can buy.': 'Глубокое тёмное габбро. Самая твёрдая порода в регионе и лучший щебень, какой можно купить.',
 'Coastline Motorway Consortium': 'Консорциум «Прибрежная магистраль»',
-'Northern Rail Partnership': 'Железнодорожный союз «Север»',
+'Northern Rail Partnership': 'Ж/д союз «Север»',
 'Port Authority': 'Управление порта',
 'Regional Airport Ltd': 'Региональный аэропорт',
 'The Coastal Motorway: the last 12 km': 'Прибрежная магистраль: последние 12 км',
@@ -770,7 +770,7 @@ texts: {
 // ---------- the shift: panel ----------
 /* panel, max 10 */ 'Delivered today': 'Отгружено',
 /* panel, max 7 */ 'Value': 'Сумма',
-/* status, max 8 */ 'Running': 'Работает',
+/* status, max 8 */ 'Running': 'Идёт',
 'Pause': 'Пауза',
 /* gauge, max 8 */ 'Motor': 'Мотор',
 /* gauge, max 8 with three digits */ '{n0} rpm': '{n0}/мин',

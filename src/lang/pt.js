@@ -16,7 +16,7 @@
    order = pedido · request = solicitação · frame agreement = contrato semanal · tender = licitação · bid = proposta · spot price = preço do dia ·
    grand project = grande obra · milestone = meta · shift = turno · overtime = hora extra · foreman = encarregado · longer economy = jogo longo */
 I18N.add('pt', { name: 'Português', beta: true, and: ' e ', dec: ',', tho: '.',
-days: ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'], days3: ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'],   // Sunday first
+days: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'], days3: ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'],   // Sunday first
 months: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
 months3: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
 date: '{D}, {d} de {M} de {y}', date3: '{D} {d} {M}', plural: 'one',
@@ -343,7 +343,7 @@ texts: {
 '{0}, {n0} °C': '{0}, {n0} °C',
 '{0} {n0} °C': '{0} {n0} °C',
 '{0}: {1}, {n0} °C': '{0}: {1}, {n0} °C',
-'daylight {n0}–{n1}': 'luz do dia {n0}–{n1}',
+'daylight {n0}–{n1}': 'dia claro {n0}–{n1}',
 /* the account, max 9 */ 'Balance': 'Saldo',
 /* max 9 */ 'Loan': 'Dívida',
 /* max 9 */ 'Reputation': 'Reputação',
@@ -823,9 +823,9 @@ texts: {
 /* two lines of max 12 */ 'overload relay': 'relé térmico',
 /* {0} = time left */ 'wait {0}': 'espere {0}',
 /* {0} = time left */ 'toggle · {0}': 'abanad. · {0}',
-'Crusher run 0/250 · D95 {n0}': 'Bica corrida 0/250 · D95 {n0}',
-'Crusher run 0/120 · D95 {n0}': 'Bica corrida 0/120 · D95 {n0}',
-'Crusher run 0/90 · D95 {n0}': 'Bica corrida 0/90 · D95 {n0}',
+'Crusher run 0/250 · D95 {n0}': 'Bica 0/250 · D95 {n0}',
+'Crusher run 0/120 · D95 {n0}': 'Bica 0/120 · D95 {n0}',
+'Crusher run 0/90 · D95 {n0}': 'Bica 0/90 · D95 {n0}',
 /* panel, max 20 */ 'waiting for rock …': 'esperando rocha …',
 /* status, max 11 */ 'Locked out': 'Bloqueado',
 /* status, max 12 */ 'Overload relay': 'Relé térmico',
