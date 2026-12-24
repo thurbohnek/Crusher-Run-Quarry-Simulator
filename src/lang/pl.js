@@ -339,7 +339,7 @@ texts: {
 'Frost': 'Mróz',
 'Fog': 'Mgła',
 'sunny': 'słońce',
-'clear': 'pogodnie',
+'clear': 'jasno',
 'overcast': 'chmury',
 'rain': 'deszcz',
 'snow': 'śnieg',

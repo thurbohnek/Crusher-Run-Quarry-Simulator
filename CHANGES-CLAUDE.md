@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 kveld – kortere værord i toppen av skiftet (gren `final`, ikke pushet)
+- På smal skjerm (360) forsvant temperaturen bak «…» på flere språk. Spansk, portugisisk, fransk, italiensk, polsk og russisk har fått kortere ord akkurat der. Kontoret og pausemenyen har fortsatt de fulle ordene. Noen lange datoer kan fortsatt slutte på «…», slik «overcast» gjør på engelsk.
+
 ## 2026-12-24 kveld – Graphics i Settings viser to bilder (beta)
 - Ørjan så ingen forskjell da han trykket. Classic og New er nå to knapper med bilde fra samme sted; den valgte er gul.
 
