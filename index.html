@@ -6050,7 +6050,9 @@ const LookM = (() => {
     ctx.fillStyle = '#14161b'; ctx.beginPath(); ctx.arc(0, 0, 45, 0, TAU); ctx.fill(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, v = Math.pow(Math.abs(Math.cos(a - 0.93)), 5); ctx.fillStyle = rgb(mix([88, 94, 102], [246, 246, 240], v)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 42, a, a + TAU / 24 + 0.02); ctx.fill(); }
     ctx.strokeStyle = 'rgba(20,24,34,.3)'; ctx.lineWidth = 1; for (const q of [36, 30, 24]) { ctx.beginPath(); ctx.arc(0, 0, q, 0, TAU); ctx.stroke(); } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; bolt(ctx, Math.cos(a) * 33, Math.sin(a) * 33, 4); }
     ctx.fillStyle = '#24272d'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.fill(); ctx.fillStyle = '#c9ccd0'; ctx.beginPath(); ctx.arc(-1, -1, 9, 0, TAU); ctx.fill();
-    plate(ctx, [[Ft.x, Ft.y - 8], [Fb.x, Fb.y + 18], bb, bt], M.teethM, wear, 5);
+    // the front follows the line the teeth stand on, past both ends: the body's own corners are moved straight up and down, which
+    // left a gap behind the teeth that grew towards the bottom (Ørjan, 25.12.2026)
+    { const u = M.fu, e = -8 / u.y, f = 18 / u.y, A = [Ft.x + u.x * e, Ft.y - 8], B = [Fb.x + u.x * f, Fb.y + 18]; plate(ctx, [A, B, [B[0] - n.x * k, B[1] - n.y * k], [A[0] - n.x * k, A[1] - n.y * k]], M.teethM, wear, 5); }
   }
   // a jaw plate of manganese steel: dark casting, a groove behind every tooth, the teeth ground bright by the stones.
   // P: front top, front bottom, back bottom, back top
@@ -6060,8 +6062,8 @@ const LookM = (() => {
     ctx.fillStyle = lin(ctx, 0, a[1], 0, b[1], [0, 'rgba(255,240,206,.2)'], [0.45, 'rgba(0,0,0,0)'], [1, 'rgba(6,9,22,.42)']); ctx.fill(); ctx.restore(); poly(ctx, P); ctx.strokeStyle = 'rgba(6,8,16,.8)'; ctx.lineWidth = 1.8; ctx.stroke();
     for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * 0.76, a[1] + (b[1] - a[1]) * t + ny * 0.76, 5.2); }
     for (let i = 0; i < teeth.length; i++) {
-      const v = teeth[i].lv, w = clamp(wear ? wear[i] : 0, 0, 1.2), m = { x: (v[0].x + v[3].x) / 2, y: (v[0].y + v[3].y) / 2 }, q = { x: (v[1].x + v[2].x) / 2, y: (v[1].y + v[2].y) / 2 }, path = () => { ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); ctx.quadraticCurveTo(v[1].x, v[1].y, q.x, q.y); ctx.quadraticCurveTo(v[2].x, v[2].y, v[3].x, v[3].y); ctx.closePath(); };
-      path(); ctx.fillStyle = lin(ctx, v[0].x, v[0].y, v[3].x, v[3].y, [0, '#9a9c9b'], [0.32, rgb(mix([190, 192, 188], [250, 249, 242], Math.min(1, w * 1.6)))], [0.62, '#7c7e80'], [1, '#26282e']); ctx.fill(); ctx.strokeStyle = 'rgba(8,10,18,.65)'; ctx.lineWidth = 1; ctx.stroke();
+      const v = teeth[i].lv, w = clamp(wear ? wear[i] : 0, 0, 1.2), m = { x: (v[0].x + v[3].x) / 2, y: (v[0].y + v[3].y) / 2 }, q = { x: (v[1].x + v[2].x) / 2, y: (v[1].y + v[2].y) / 2 }, path = (root) => { ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); ctx.quadraticCurveTo(v[1].x, v[1].y, q.x, q.y); ctx.quadraticCurveTo(v[2].x, v[2].y, v[3].x, v[3].y); if (root) { ctx.lineTo(v[3].x + nx * root, v[3].y + ny * root); ctx.lineTo(v[0].x + nx * root, v[0].y + ny * root); ctx.closePath(); } };   // root: grown into the plate, no line between them
+      path(0.09); ctx.fillStyle = lin(ctx, v[0].x, v[0].y, v[3].x, v[3].y, [0, '#9a9c9b'], [0.32, rgb(mix([190, 192, 188], [250, 249, 242], Math.min(1, w * 1.6)))], [0.62, '#7c7e80'], [1, '#26282e']); ctx.fill(); path(); ctx.strokeStyle = 'rgba(8,10,18,.65)'; ctx.lineWidth = 1; ctx.stroke();
       ctx.strokeStyle = `rgba(255,255,250,${0.6 + Math.min(0.4, w)})`; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo((v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2); ctx.quadraticCurveTo(v[1].x, v[1].y, q.x, q.y); ctx.stroke(); void m;
     }
   }
