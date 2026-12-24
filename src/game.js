@@ -63,21 +63,30 @@
   // Battery saver (Settings, kept on this device): 30 pictures a second and fewer pixels
   let saver = false; try { saver = localStorage.getItem('rc_saver') === '1'; } catch (e) {}
   const qMax = () => saver ? 1.25 : 2;
-  let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0;
+  // (24.12.2026) A 60 Hz phone never gives frames under 16.7 ms, so the old rule for going up again (under 12.5 ms) could not
+  // happen there: one slow start left the picture soft for good. Now steady frames are enough, the time after a start or a
+  // change of size (everything is painted anew) is not measured, and a step up that turns out to be too much is not
+  // tried again for a while (qCeil).
+  let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0, qSlow = 0, qWait = 0, qUp = -1e9, qCeil = 9, qCeilT = 0, qTry = 60000;
   function qualityTick(ms) {
     // a pause (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the
     // average but a phone that is slow on every frame (> 100 ms) still gets fewer pixels
     if (ms <= 0 || ms > 1000) return;
+    if (qWait > 0) { qWait -= ms; qAcc = qN = qT = 0; return; }
     ms = Math.min(ms, 100);
     qAcc += ms; qN++; qT += ms;
     if (qT < 2000) return;
     const avg = qAcc / qN; qAcc = qN = qT = 0;
-    const dpr = window.devicePixelRatio || 1, cur = Math.min(qRatio, dpr);
-    if (avg > 21 && cur > 1) { qRatio = Math.max(1, cur - 0.25); qFast = 0; resize(); }
+    const dpr = window.devicePixelRatio || 1, cur = Math.min(qRatio, dpr), now = performance.now();
+    const set = (v) => { qRatio = v; qFast = qSlow = 0; resize(); qWait = 700; };
+    if (avg > 21 && cur > 1) { if (avg > 30 || ++qSlow >= 2) { if (now - qUp < 15000) { qCeil = cur - 0.25; qCeilT = now + qTry; qTry *= 2; } set(Math.max(1, cur - 0.25)); } }
     // a very slow phone (under ~30 fps at one canvas pixel per CSS pixel) goes on down to 0.75
-    else if (avg > 30 && cur > 0.75) { qRatio = Math.max(0.75, cur - 0.25); qFast = 0; resize(); }
-    else if (avg < 12.5 && qRatio < Math.min(qMax(), dpr)) { if (++qFast >= 4) { qRatio = Math.min(qMax(), qRatio + 0.25); qFast = 0; resize(); } }
-    else qFast = 0;
+    else if (avg > 30 && cur > 0.75) set(Math.max(0.75, cur - 0.25));
+    else {
+      if (avg <= 21) qSlow = 0; if (now > qCeilT) qCeil = 9;
+      const top = Math.min(qMax(), dpr, qCeil);
+      if (avg < 17.6 && qRatio < top) { if (++qFast >= 3) { qUp = now; set(Math.min(top, qRatio + 0.25)); } } else qFast = 0;
+    }
   }
   addEventListener('resize', resize); resize();
   document.addEventListener('focusout', () => setTimeout(resize, 250));   // keyboard closed: the real size again
@@ -972,6 +981,7 @@
 
   // ---------- shift ----------
   function startShift() {
+    qWait = 2500;
     if (Look.asked && $('lookTip')) Look.told();
     armBack();
     Sound.init(); Sound.setOn(save.sound);

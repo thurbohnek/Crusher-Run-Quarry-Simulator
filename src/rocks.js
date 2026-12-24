@@ -356,7 +356,7 @@ const Rocks = (() => {
       if (a.f) { g.strokeStyle = rgb(mat.fresh, 0.38); g.lineWidth = ew; g.stroke(); g.strokeStyle = rgb([Math.min(255, mat.fresh[0] + 18), Math.min(255, mat.fresh[1] + 18), Math.min(255, mat.fresh[2] + 18)], 0.45); g.lineWidth = 1.6; g.stroke(); }
       else { g.strokeStyle = rgb(mat.rind, 0.4); g.lineWidth = ew * 0.9; g.stroke(); g.strokeStyle = rgb(mat.dark, 0.35); g.lineWidth = 2.4; g.stroke(); }
     }
-    void fr;
+    void fr; if (typeof Look !== 'undefined' && Look.on) LookM.stone(g, r, R);
     // cracks
     const df = clamp(r.dmg / r.hp, 0, 1);
     for (const cr of r.cracks) {

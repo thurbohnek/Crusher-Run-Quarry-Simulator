@@ -395,21 +395,23 @@ const Render = (() => {
     g.fillStyle = g.createPattern(tex.noise, 'repeat'); g.fill();
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-10, 690, 130, 6); for (const y of [880, 1010]) g.fillRect(-10, y, 200, 2);
     }
+    if (Look.on) LookM.motor(g); else {
     g.fillStyle = '#2c2d2f'; g.fillRect(-10, 950, 130, 10);
     const mg = g.createLinearGradient(0, 860, 0, 950); mg.addColorStop(0, '#46698c'); mg.addColorStop(0.5, '#5d84a8'); mg.addColorStop(1, '#2d4a66');
     g.fillStyle = mg; g.fillRect(-10, 862, 104, 88);
     g.fillStyle = 'rgba(0,0,0,.28)'; for (let x = -4; x < 90; x += 9) g.fillRect(x, 866, 3, 80);
     g.fillStyle = '#3a3c3f'; g.beginPath(); g.arc(28, 905, 24, 0, TAU); g.fill(); g.fillStyle = '#1a1b1c'; g.beginPath(); g.arc(28, 905, 8, 0, TAU); g.fill();
     g.fillStyle = '#c9c4b6'; g.fillRect(64, 872, 22, 14);
+    }
     drawPlinthKit(g, sim);
     // cheek plate behind the chamber (the near one is cut away)
     const cp = [[60, 270], [G.FX + 60, 270], [G.FX + 60, G.BOT + 40], [250, G.BOT + 40]];
+    if (Look.on) { LookM.cheek(g, sim); Look.pit(g); return c; }
     painted(g, cp, [52, 56, 60], 0.6, 0.15);
     // liners on the cheek plate
     g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 330; y < G.BOT; y += 120) g.fillRect(120, y, G.FX - 60, 3);
     for (let y = 350; y < G.BOT; y += 120) for (let x = 170; x < G.FX; x += 110) bolt(g, x, y, 5);
     // inside of the chamber gets darker with depth
-    if (Look.on) { Look.chamber(g); Look.pit(g); return c; }
     const ao = g.createLinearGradient(0, G.TOP, 0, G.BOT); ao.addColorStop(0, 'rgba(0,0,0,0.05)'); ao.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = ao; g.fillRect(60, G.TOP, G.FX, G.BOT - G.TOP + 40);
     // under-crusher pit
     g.fillStyle = '#1e1c1a'; g.fillRect(G.BELT_X0 - 60, G.BOT + 40, G.BELT_X1 - G.BELT_X0 + 140, G.BELT_Y - G.BOT + 70);
@@ -455,14 +457,15 @@ const Render = (() => {
   }
   function buildMachineFront(sim, k = RS) {
     const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
-    const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust, xR = Look.on ? 1100 : W + 10;   // (New: one casting with the part right of the view, no seam)
+    const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust, xR = W + 10;
+    if (Look.on) LookM.frame(g, sim); else {
     // fixed jaw frame (cut-away casting) to the right of the plate
     painted(g, [[G.FX + 34, 262], [xR, 262], [xR, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
-    if (Look.on) Look.ribs(g, G.FX + 40, W + 4); else
-    g.fillStyle = 'rgba(0,0,0,.25)'; if (!Look.on) for (let y = 420; y < G.BOT; y += 150) { g.fillRect(G.FX + 40, y, W - G.FX, 14); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(G.FX + 40, y - 2, W - G.FX, 2); g.fillStyle = 'rgba(0,0,0,.25)'; }
+    g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 420; y < G.BOT; y += 150) { g.fillRect(G.FX + 40, y, W - G.FX, 14); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(G.FX + 40, y - 2, W - G.FX, 2); g.fillStyle = 'rgba(0,0,0,.25)'; }
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
+    }
     // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn, where the shift
     // gauges leave it free (PLATES); the whole name is shown: smaller, or on two lines
     const A = platesOf(T), at = (x, y, x0, y0) => { g.save(); g.translate(x, y); g.scale(A.s, A.s); g.translate(-x0, -y0); };
@@ -476,6 +479,7 @@ const Render = (() => {
       g.globalAlpha = 1; g.restore(); } }
     // type plate
     at(A.plate[0], A.plate[1], 552, 640);
+    if (Look.on) LookM.drop(g, 552, 640, 150, 92);
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
     g.font = '600 15px "Barlow Condensed", "Arial Narrow", sans-serif';
@@ -485,9 +489,9 @@ const Render = (() => {
     // hopper side plates
     const hopL = [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]];
     const hopR = [[720, 170], [760, 170], [760, 330], [G.FX + 30, 330], [G.FX - 4, 296]];
-    painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
+    if (Look.on) LookM.lip(g, hopL); else painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
     // wear liners (bolted plates) on the hopper
-    for (const [x, y] of [[30, 205], [70, 250]]) bolt(g, x, y, 5);   // (the right-hand plate is not drawn, so it has no bolts)
+    if (!Look.on) for (const [x, y] of [[30, 205], [70, 250]]) bolt(g, x, y, 5);   // (the right-hand plate is not drawn, so it has no bolts)
     // hazard stripes on the lips
     const stripe = (x, y, w, h) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let i = -4; i < w / 10 + 4; i++) { g.fillStyle = (i & 1) ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(x + i * 10, y); g.lineTo(x + i * 10 + 10, y); g.lineTo(x + i * 10, y + h); g.lineTo(x + i * 10 - 10, y + h); g.fill(); } g.restore(); };
     stripe(-40, 142, 44, 10);
@@ -495,7 +499,8 @@ const Render = (() => {
     g.fillStyle = '#2b2b2b'; g.fillRect(G.BELT_X1, G.BELT_Y - 64, 16, 66);
     // control box with emergency stop
     at(A.box[0], A.box[1], 612, 820);
-    g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110);
+    if (Look.on) LookM.drop(g, 612, 820, 84, 110);
+    g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110); if (Look.on) LookM.glossy(g, 612, 820, 84, 110);
     g.fillStyle = '#d4211a'; g.beginPath(); g.arc(654, 900, 14, 0, TAU); g.fill(); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(654, 900, 20, 0, TAU); g.arc(654, 900, 14, 0, TAU, true); g.fill();
     g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(I18N.t('EMERGENCY STOP'), 654, 934);
     g.restore();
@@ -1025,7 +1030,7 @@ const Render = (() => {
     // supports of the operator platform on the left
     for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
     // motor plinth and foundation continue to the left
-    if (Look.on) Look.concrete(g, -700, -9, 690, 1130); else {
+    if (Look.on) { Look.concrete(g, -700, 2, 690, 1130); LookM.motor(g); } else {
     g.fillStyle = '#6c6860'; g.fillRect(-700, 690, 690, 440); g.fillStyle = pat('noise'); g.fillRect(-700, 690, 690, 440);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
     }
@@ -1076,6 +1081,7 @@ const Render = (() => {
   }
   // ---------- vibrating feeder: pan with side plate, grizzly bars at the mouth end, springs and exciter ----------
   function drawFeeder(sim, time, front) {
+    if (Look.on) { LookM.feeder(ctx, sim, time, front); return; }
     const G = Machine.G, F = G.FEED, mm = sim.mmpx, v = sim.m.feedV || 0, P = (x) => x / mm;
     const amp = v > 0 ? 1.6 : 0, j = Math.sin(time * TAU * 16) * amp, jx = Math.cos(time * TAU * 16) * amp * 0.6;   // ~16 Hz throw
     const at = (k) => ({ x: F.x0 + (F.x1 - F.x0) * k + jx, y: F.y0 + (F.y1 - F.y0) * k + j });
@@ -1735,7 +1741,7 @@ const Render = (() => {
   const LOAD_MS = 8; let loadMs = 0;
   function loadSprite(it, wet) {
     const t = performance.now();
-    it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet;
+    it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet; it.cvLook = Look.on;
     loadMs += performance.now() - t;
   }
   function drawLoadRock(it, x, y, a, wet) {
@@ -1893,8 +1899,8 @@ const Render = (() => {
       const k = Math.min(QK, kCap);
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
       layers.k = k; layers.back = buildMachineBack(sim, k); layers.front = buildMachineFront(sim, k);
-      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); const x0 = Look.on ? G.FX + 34 : 700; painted(g, [[x0, 262], [1100, 262], [1100, G.BOT + 50], [x0, G.BOT + 50]], sim.tier.paint[0], Look.on ? 1 : 0.85, sim.tier.rust); if (Look.on) Look.ribs(g, 690, 1100); layers.ext = c; }
-      if (Look.on) { Look.finish(layers.back, k, { light: 0 }); const b = (x, y) => [(400 - x) * k, (200 - y) * k, 700 * k, 900 * k]; Look.finish(layers.front, k, { box: b(0, 0) }); Look.finish(layers.ext, k, { rimA: 0, box: b(690, 252) }); }
+      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); if (Look.on) LookM.frame(g, sim); else painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
+      if (Look.on) Look.finish(layers.back, k, { light: 0, rimA: 0.3 });
       layers.machKey = machK;
     }
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
@@ -2076,7 +2082,7 @@ const Render = (() => {
       const k = QK, c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d');
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
       const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; }
-      if (Look.on) Look.finish(c, k, id === 'pit' ? { dx: c.width * 0.4 } : { light: 0.4, rimA: 0.3 });
+      if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 });
       S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0 }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
@@ -2093,6 +2099,7 @@ const Render = (() => {
   }
   function drawPitmanArt(sim, L) {
     const M = sim.m, p = M.pit, T = sim.tier;
+    if (Look.on) { LookM.pitman(ctx, M, T, sim.save.wearM); return; }
     // casting body
     for (const s of p.shapes) {
       if (!s.user || !s.user.body) continue;
@@ -2168,6 +2175,7 @@ const Render = (() => {
   function drawFixedArt(sim, L) {
     const M = sim.m, G = Machine.G;
     const base = M.fix.shapes[0];
+    if (Look.on) { LookM.fixedJaw(ctx, M, sim.save.wearF); return; }
     ctx.beginPath(); base.lv.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
     ctx.fillStyle = steelFill(ctx, [74, 74, 72], G.FX, 0, G.FX + 40, 0, 1); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -2177,6 +2185,7 @@ const Render = (() => {
   function drawToggle(sim) {
     const M = sim.m, p = M.pit, c = Math.cos(p.a), s = Math.sin(p.a);
     const a = { x: p.x + M.Lt.x * c - M.Lt.y * s, y: p.y + M.Lt.x * s + M.Lt.y * c }, b = M.S;
+    if (Look.on) { LookM.toggle(ctx, sim, a, b); return; }
     // frame seat block and shims (more shims = smaller CSS)
     ctx.fillStyle = rgb(sim.tier.paint[1]); ctx.fillRect(b.x - 90, b.y - 46, 70, 92);
     if (sim.up.hydro) {
@@ -2231,6 +2240,7 @@ const Render = (() => {
     for (const r of sprOwn) if (!live.has(r)) { if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
   }
   function drawRockShadows(sim, L) {
+    if (Look.on) return;   // (New: each stone's shadow is drawn with it, so it falls on the stones behind)
     ctx.fillStyle = `rgba(10,8,6,${L.shadow})`;
     for (const b of sim.rocks) {
       if (hid(b.x, b.y, b.rock.rad + 30)) continue;
@@ -2242,9 +2252,10 @@ const Render = (() => {
     const r = b.rock;
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
-    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
+    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet || !!r.cvLook !== Look.on) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; r.cvLook = Look.on; if (r.cv) sprOwn.add(r); }
     else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
     if (hid(b.x, b.y, r.rad * 1.2)) return;
+    if (Look.on) LookM.stoneShadow(ctx, b, L);
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -2262,6 +2273,7 @@ const Render = (() => {
     // leaves out bevels under ~half a pixel wide (they cannot be seen; they are up to a dozen paths a stone)
     const spx = view.camZ * RS;
     if (r.rad * spx < (lowQ ? 1.5 : 1)) { ctx.restore(); return; }
+    if (Look.on) { LookM.facets(ctx, b, r, L, spx); ctx.restore(); return; }
     // facet lighting in world space (rotates correctly with the stone)
     const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
     const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
@@ -2438,7 +2450,7 @@ const Render = (() => {
       const mat = e.mat ? MATS[e.mat] : null;
       const col = mat ? mixc(mat.fresh, [214, 206, 190], 0.5) : [214, 206, 190];
       if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1; puff(e.x, e.y, Math.min(14, 2 + e.amount * 5 * k), 60 + e.amount * 30 * k, 14 + e.amount * 10 * k, col); }   // water spray keeps most of it down
-      else if (e.t === 'crush') { puff(e.x, e.y, 3 + Math.min(10, e.mass * 0.6), 80, 20, col); fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
+      else if (e.t === 'crush') { puff(e.x, e.y, 3 + Math.min(10, e.mass * 0.6), 80, 20, col); if (Look.on) for (let i = Math.min(7, 2 + e.mass * 0.5); i > 0; i--) chip(e.x, e.y, col); else fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
       else if (e.t === 'sledge') { for (let i = 0; i < 8; i++) chip(e.x, e.y, col); if (e.onSteel) spark(e.x, e.y, 16); }
       else if (e.t === 'breaker') { if (e.hit) chip(e.x, e.y, col); }
       else if (e.t === 'sparks') spark(e.x, e.y, 10);
@@ -2465,6 +2477,7 @@ const Render = (() => {
       const d = fxp.dust[i]; d.life += dt; if (d.life > d.max) { fxp.dust.splice(i, 1); continue; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy = d.vy * 0.97 - 8 * dt;
       const k = d.life / d.max, r = d.r * (1 + k * 2.4);
+      if (Look.on) { const q = r * (1.25 + k * 0.9), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
       ctx.globalAlpha = 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1);
       ctx.drawImage(tintedPuff(d.col, L), d.x - r, d.y - r, r * 2, r * 2);
     }
@@ -2486,12 +2499,12 @@ const Render = (() => {
   // tinted puff sprites: the light colour drifts all shift, so the tint is rounded (steps of 6) before it
   // is used as the key, and the cache is small (least recently used goes; its canvas is emptied)
   const puffCache = new Map();
-  function tintedPuff(col, L) {
-    const lc = mixc(col, L.col, 0.35).map(v => Math.round(v / 6) * 6), key = lc[0] + ',' + lc[1] + ',' + lc[2];
+  function tintedPuff(col, L, u) {   // u: which of the torn wisps (New)
+    const lc = mixc(col, L.col, 0.35).map(v => Math.round(v / 6) * 6), key = lc[0] + ',' + lc[1] + ',' + lc[2] + (u === undefined ? '' : '|' + u);
     let c = puffCache.get(key);
     if (c) { puffCache.delete(key); puffCache.set(key, c); return c; }
-    c = off(64, 64); const g = c.getContext('2d'); g.drawImage(tex.puff, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(lc); g.fillRect(0, 0, 64, 64); puffCache.set(key, c);
-    if (puffCache.size > 24) { const k0 = puffCache.keys().next().value; puffCache.get(k0).width = 0; puffCache.delete(k0); }
+    const n = u === undefined ? 64 : 96; c = off(n, n); const g = c.getContext('2d'); g.drawImage(u === undefined ? tex.puff : LookM.puff(u), 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(lc); g.fillRect(0, 0, n, n); puffCache.set(key, c);
+    if (puffCache.size > (u === undefined ? 24 : 40)) { const k0 = puffCache.keys().next().value; puffCache.get(k0).width = 0; puffCache.delete(k0); }
     return c;
   }
   function drawWeather(w, dt) {
@@ -2508,6 +2521,7 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
+  LookM.bind({ off, pat, makeNoise, seen });
   Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; } });
   return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

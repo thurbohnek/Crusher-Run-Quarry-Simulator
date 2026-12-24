@@ -509,14 +509,7 @@ const Look = (() => {
     const p = sim.tier.paint[0], key = [R, p.join(), k].join('|');
     if (!fly || fly.key !== key) {
       if (fly) { E.drop(fly.a); E.drop(fly.b); } const n = R * 2 + 8, a = E.off(n * k, n * k), b = E.off(n * k * 0.5, n * k * 0.5), g = a.getContext('2d'), s = b.getContext('2d'), o = R + 4;
-      g.setTransform(k, 0, 0, k, o * k, o * k); const col = (t) => rgb(mix(p, t < 0 ? [10, 16, 34] : [255, 240, 210], Math.abs(t)));
-      g.fillStyle = col(-0.42); for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * TAU / 6); g.beginPath(); g.moveTo(R * 0.12, -16); g.lineTo(R * 0.86, -28); g.lineTo(R * 0.86, 28); g.lineTo(R * 0.12, 16); g.fill(); g.fillStyle = col(-0.2); g.beginPath(); g.moveTo(R * 0.12, -8); g.lineTo(R * 0.86, -16); g.lineTo(R * 0.86, 16); g.lineTo(R * 0.12, 8); g.fill(); g.fillStyle = col(-0.42); g.restore(); }
-      const ring = (r0, r1, c) => { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r1, 0, TAU); g.arc(0, 0, r0, 0, TAU, true); g.fill(); };
-      ring(R * 0.84, R, col(-0.14)); ring(R * 0.84, R * 0.865, col(-0.5)); g.strokeStyle = 'rgba(6,10,20,.4)'; g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(0, 0, R * (0.9 + i * 0.025), 0, TAU); g.stroke(); }
-      ring(0, R * 0.17, '#2a2d32'); ring(0, R * 0.1, '#585d64'); g.fillStyle = '#ffc23a'; g.fillRect(R * 0.7, -7, R * 0.14, 14);
-      // the light: only on the rim
-      s.setTransform(k * 0.5, 0, 0, k * 0.5, o * k * 0.5, o * k * 0.5); s.lineWidth = R * 0.16; const l = s.createLinearGradient(-R * 0.7, -R * 0.75, R * 0.7, R * 0.75); l.addColorStop(0, 'rgba(255,240,206,.5)'); l.addColorStop(0.4, 'rgba(255,240,206,0)'); l.addColorStop(0.6, 'rgba(8,14,34,0)'); l.addColorStop(1, 'rgba(8,14,34,.55)'); s.strokeStyle = l; s.beginPath(); s.arc(0, 0, R * 0.92, 0, TAU); s.stroke();
-      s.lineWidth = 4; const e = s.createLinearGradient(-R * 0.7, -R * 0.75, R * 0.2, R * 0.2); e.addColorStop(0, 'rgba(255,248,226,.95)'); e.addColorStop(0.8, 'rgba(255,248,226,0)'); s.strokeStyle = e; s.beginPath(); s.arc(0, 0, R - 2, 0, TAU); s.stroke();
+      g.setTransform(k, 0, 0, k, o * k, o * k); s.setTransform(k * 0.5, 0, 0, k * 0.5, o * k * 0.5, o * k * 0.5); LookM.wheel(g, s, R, p);
       fly = { key, a, b };
     }
     const n = R * 2 + 8; ctx.save(); ctx.translate(cx, cy); ctx.save(); ctx.rotate(sim.m.theta); ctx.drawImage(fly.a, -n / 2, -n / 2, n, n); ctx.restore(); ctx.drawImage(fly.b, -n / 2, -n / 2, n, n); ctx.restore();

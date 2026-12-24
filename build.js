@@ -2,7 +2,7 @@
 // Bundles src/ into one self-contained HTML file. The fonts (SIL OFL, src/fonts/) are embedded so the game works
 // offline in the iPhone and Android apps and loads nothing from other sites.
 const fs = require('fs');
-const order = ['util','i18n','phys','rocks','machine','sim','career','audio','look','render','game'];
+const order = ['util','i18n','phys','rocks','machine','sim','career','audio','look','look_machine','render','game'];
 // The languages (src/lang/*.js, docs/LANGUAGES.md) go in packed: every English key once, then one list of values per language
 const LANGS = ['es', 'pt', 'fr', 'de', 'it', 'pl', 'ru'];   // the order in Settings; others follow by code
 const languages = (() => {
