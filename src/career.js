@@ -992,12 +992,12 @@ const Career = (() => {
         const T = Math.ceil(b / 50) * 50;
         rows.push({ k: 'set', ok: false, text: `Your secondary crusher takes all the coarse rock. ${P.name} is only left over above about ${n0(T)} t a shift (you make ${n0(pace)} t)` });
         todo('cant', `${no}, or crush more than ${n0(T)} t a shift with the CSS at ${wide} mm.`);
-      } else if (now >= best.t * 0.8) rows.push({ k: 'set', ok: true, text: `CSS ${s.css} mm makes ${out[o.key] ? P.name : PRODUCTS[takes(o.key).find(k => out[k])].name + ': finer than asked, and that is fine'}` });
+      } else if (now >= best.t * 0.8) rows.push({ k: 'set', ok: true, text: `Gap (CSS) ${s.css} mm makes ${out[o.key] ? P.name : PRODUCTS[takes(o.key).find(k => out[k])].name + ': finer than asked, and that is fine'}` });
       else {
         css = best.css;
         const main = Object.entries(out).sort((x, y) => y[1] - x[1])[0];
-        rows.push({ k: 'set', ok: false, text: now > 0.5 ? `CSS ${s.css} mm gives little of it: ${css} mm is better` : `CSS ${s.css} mm makes ${main ? PRODUCTS[main[0]].name : 'something else'}. Set it to ${css} mm`, act: { css } });
-        todo('do', `Set the CSS to ${css} mm.`, { css });
+        rows.push({ k: 'set', ok: false, text: now > 0.5 ? `Gap (CSS) ${s.css} mm gives little of it: ${css} mm is better` : `Gap (CSS) ${s.css} mm makes ${main ? PRODUCTS[main[0]].name : 'something else'}. Set it to ${css} mm`, act: { css } });
+        todo('do', `Set the gap (CSS) to ${css} mm.`, { css });
       }
     }
     // 3. tonnes and 4. the deadline, at your pace (with the advised setting, if that is the step to take)
@@ -1010,7 +1010,9 @@ const Career = (() => {
       if (late > 0) {
         const ot = shiftsToFill(s, book, outlook(s, css, pace * 1.4)).get(o) <= days;
         const tail = lost ? ' It is cancelled when it is three days late.' : '';
-        todo('late', ot ? 'Keep the jaw full and work overtime to make it in time.' : (mine ? 'You need more tonnes a shift: AUTO on, clear jams fast, work overtime.' : `Too big for you now. ${no}, unless you can crush a lot more.`) + tail);
+        // hopeless even at the best setting: say that, not which setting to use
+        if (lost && !ot && state === 'do') next = null;
+        todo('late', ot ? 'Keep the jaw full and work overtime to make it in time.' : (mine ? (lost ? `Too much for now: you make about ${n0(per)} t of it a shift. Crush a lot more, or cancel it.` : 'You need more tonnes a shift: AUTO on, clear jams fast, work overtime.') : `Too big for you now. ${no}, unless you can crush a lot more.`) + tail);
         if (state === 'do') state = 'late';
       }
     }
@@ -1024,9 +1026,11 @@ const Career = (() => {
     return { state, rows, next, css, per, shifts: n, days, left, kit };
   }
   // during a shift: the one thing that is wrong right now for the orders in the book, or null.
-  // prod: what this shift has made so far, by product (classify); frac: how much of the shift is gone
-  function orderAlert(s, prod, frac) {
+  // D: the shift so far; frac: how much of the shift is gone
+  function orderAlert(s, D, frac) {
     if (!s.contracts.length) return null;
+    const prod = Object.assign({}, classify(s, D.hist, D.tonnes)), ln = lineOutput(s, D.hist, D.tonnes).prod;
+    for (const k in ln) prod[k] = (prod[k] || 0) + ln[k]; if (D.armourT > 0.05) prod.armour = (prod.armour || 0) + D.armourT;
     const stock = Object.assign({}, s.stock); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
     const got = fillOrders(stock, s.contracts), of = (c) => (got.find(x => x.c === c) || { take: 0 }).take;
     const open = s.contracts.filter(c => !isFull(c, c.made + of(c))).sort((a, b) => a.due - b.due);

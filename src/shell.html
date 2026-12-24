@@ -100,6 +100,19 @@ button{font-family:inherit;color:inherit}
 .goalc.open .how{display:block}
 .viewbtn.instrip{z-index:5}
 .goalc.done{background:linear-gradient(90deg,rgba(80,200,120,.25),rgba(14,15,17,.86) 60%);border-color:rgba(80,200,120,.6)}.goalc.done .lab{background:var(--green);color:#111}
+/* an order that what you make right now does not suit */
+.goalc.ord{background:linear-gradient(90deg,rgba(225,65,42,.3),rgba(14,15,17,.88) 60%);border-color:rgba(255,140,110,.6)}.goalc.ord .lab{background:#ffb3a3}
+/* the order checklist */
+.need{display:flex;flex-direction:column;gap:calc(var(--u)*7);border-top:calc(var(--u)*2) solid var(--line);padding-top:calc(var(--u)*10);margin-top:calc(var(--u)*2)}
+.nr{display:flex;align-items:center;gap:calc(var(--u)*12);font-size:max(12px,calc(var(--u)*22));line-height:1.2}
+.nr span{flex:1;min-width:0}.nr .btn{flex-shrink:0}
+.nr i{flex:none;width:calc(var(--u)*32);height:calc(var(--u)*32);border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:calc(var(--u)*21);color:#111}
+.nr.ok i{background:var(--green)}.nr.no i{background:#ff8a73}.nr.no span{color:#ffc4b8}
+.nx{display:flex;gap:calc(var(--u)*12);align-items:baseline;background:rgba(255,208,0,.12);border-left:calc(var(--u)*5) solid var(--amber);padding:calc(var(--u)*8) calc(var(--u)*12);font-size:max(12px,calc(var(--u)*23));line-height:1.22}
+.nx b{color:var(--amber);text-transform:uppercase;letter-spacing:.06em;font-size:max(10.5px,calc(var(--u)*18))}
+.verd{display:flex;gap:calc(var(--u)*12);align-items:center;font-size:max(12px,calc(var(--u)*21));line-height:1.2}.verd .chip{flex:none}.chip.off{background:#3a3d42;color:#d6cfc0}
+.how{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:calc(var(--u)*10)}
+.card.spot{animation:spot .5s ease 4 alternate;border-color:var(--amber)}@keyframes spot{to{box-shadow:0 0 0 calc(var(--u)*6) rgba(255,208,0,.45)}}
 .goalbox{border-left:calc(var(--u)*6) solid var(--amber)}
 .ms{display:flex;flex-direction:column;gap:calc(var(--u)*6)}
 .msi{display:flex;gap:calc(var(--u)*12);align-items:flex-start;padding:calc(var(--u)*8) calc(var(--u)*10);background:var(--card);border-radius:calc(var(--u)*8);font-size:max(11px,calc(var(--u)*21))}

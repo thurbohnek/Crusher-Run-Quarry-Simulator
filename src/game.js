@@ -153,7 +153,13 @@
   // ---------- goals (milestones) ----------
   function goalCard() {
     const el = $('goal'); if (!save || mode !== 'shift') { el.classList.add('hidden'); placeGoal(); return; }
-    const g = Career.nextGoal(save);
+    const g = Career.nextGoal(save), A = ordA && !(g && LEARN.includes(g.id)) ? ordA : null;   // the first goals teach the controls: nothing over them
+    el.classList.toggle('ord', !!A);
+    if (A) {
+      el.classList.remove('hidden', 'done'); $('goalLab').textContent = 'Order'; $('goalName').textContent = A.text; $('goalHow').textContent = A.how; placeGoal();
+      if (goalShown !== A.text) { goalShown = A.text; goalOpen(7000); }
+      return;
+    }
     if (!g || otOn || !g.live) { el.classList.add('hidden'); placeGoal(); return; }
     el.classList.remove('hidden'); el.classList.remove('done');
     $('goalLab').textContent = `Goal ${Career.goalsDone(save) + 1}/${Career.goalsOf(save).length}`;
@@ -176,7 +182,13 @@
   function goalOpen(ms) { const el = $('goal'); el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
   addEventListener('resize', () => setTimeout(placeGoal, 50));
   $('goal').onclick = () => { if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
-  let goalT = 0;
+  let goalT = 0, ordT = 0, ordA = null;
+  const LEARN = ['tip1', 'crush5', 'feed', 'sledge', 'shift1'];
+  function orderTick() {
+    const D = sim.D, a = D.tonnes > Career.paceT(save) * 0.08 ? Career.orderAlert(save, D, shiftT / DAY_LEN) : null;   // a first few tonnes, so the grading means something
+    const k = (x) => x ? x.k + x.c.id : ''; if (k(a) === k(ordA)) { if (a && ordA && a.text !== ordA.text && $('goal').classList.contains('ord')) { goalShown = a.text; $('goalName').textContent = a.text; } ordA = a; return; }
+    ordA = a; if (!$('goal').classList.contains('done')) goalCard();
+  }
   function goalsTick(D) {
     const got = Career.checkGoals(save, D);
     if (!got.length) return;
@@ -407,18 +419,20 @@
     el.innerHTML = `
       ${tenderHTML()}
       ${(save.frames || []).length ? `<h3>Frame agreements</h3>${save.frames.map(f => `<div class="card"><div class="hd"><div><div class="t">${esc(f.cust)}</div><div class="d">${tt(f.tw)} t ${prodName(f.key)} every week · ${pt(f.price)}</div></div><div class="spec">week ${f.week}/${f.weeks}</div></div><div class="meter"><i style="width:${f.done / f.weeks * 100}%"></i></div><div class="spec">${f.done} of ${f.weeks} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement</div></div>`).join('')}` : ''}
+      <div class="row"><button class="btn sm" id="bHowTo">Contracts: how to ›</button></div>
       <h3>Active orders (${Career.bookUsed(save)}/${Career.BOOK}${Career.bookHeld(save) ? ' · 1 place held for your tender bid' : ''})</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
-        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${dueLeft(c)}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
+        <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${dueLeft(c)}</div>${needsHTML(Career.checklist(save, c))}<div class="more">Tap for the whole order ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
       ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${Career.BOOK}/${Career.BOOK}): finish or cancel an order${Career.bookHeld(save) ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
-        <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
-        <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.fi ? ` <span class="chip ${lastFI() && lastFI() > o.fi ? 'warn' : 'run'}">FI ≤ ${o.fi}</span>` : ''}${o.frameOf ? ' <span class="chip run">regular customer</span>' : ''}${o.need ? ' <span class="chip warn">needs new equipment</span>' : save.lastMain && !save.up.sikt ? (Career.fits(save.lastMain, o.key) ? ' <span class="chip run">matches your output</span>' : ' <span class="chip warn">needs finer CSS</span>') : ''}</span><b>${tt(o.t)} t</b></div>
-        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · ${o.frameOf ? `${o.frameOf.weeks} weekly deliveries` : `deliver by day ${save.day + o.days}: ${o.days + 1} working days, today included`} · late delivery costs ${o.grand ? 1 : 4}% per day</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
-      ${save.lastMain ? `<p>Last shift you made mostly <b>${prodName(save.lastMain)}</b>. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.</p>` : ''}
-      <p class="muted">After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.</p>`;
+        <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm${Career.checklist(save, o).state === 'cant' ? '' : ' pri'}" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
+        <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.fi ? ` <span class="chip ${lastFI() && lastFI() > o.fi ? 'warn' : 'run'}">FI ≤ ${o.fi}</span>` : ''}${o.frameOf ? ' <span class="chip run">regular customer</span>' : ''}</span><b>${tt(o.t)} t</b></div>
+        <div class="spec">${pt(o.price)} (spot ${pt(Career.spotPrice(save, o.key, save.day))}) · ${o.frameOf ? `${o.frameOf.weeks} weekly deliveries` : `deliver by day ${save.day + o.days}: ${o.days + 1} working days, today included`} · late delivery costs ${o.grand ? 1 : 4}% per day</div>${(() => { const k = Career.checklist(save, o); return `<div class="verd">${verdict(k)}<span>${k.next.text}</span></div>`; })()}<div class="more">Tap to see what you need ›</div></div>`).join('') : '<p class="muted">No new requests today.</p>'}
+      ${save.lastMain ? `<p class="muted">Last shift you made mostly ${prodName(save.lastMain)}.</p>` : ''}`;
+    $('bHowTo').onclick = () => howTo(el, () => { tabOrders(el); $('ovMain').scrollTop = 0; });
+    wireNeeds(el, () => renderOffice());
     el.querySelectorAll('[data-od]').forEach(c => c.onclick = (e) => { if (e.target.closest('button')) return; orderDetail(el, +c.dataset.od); });
     el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, +b.dataset.acc) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); });
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { Career.declineOffer(save, +b.dataset.dec); Career.store(save); renderOffice(); });
@@ -439,50 +453,73 @@
     const P = PRODUCTS[T.key], full = !T.bid && Career.bookFull(save);   // a bid needs a free place in the order book
     return `<h3>Tender</h3><div class="card" style="border-color:var(--amber)"><div class="hd"><div><div class="lab" style="color:var(--amber)">Open tender · bids close after today's shift</div><div class="t">${esc(T.cust)}</div><div class="d">${esc(T.job)}</div></div></div>
       <div class="row" style="justify-content:space-between"><span>${P.name}</span><b>${tt(T.t)} t</b></div>
+      <div class="verd">${verdict(Career.checklist(save, { key: T.key, t: T.t, days: T.days, made: 0 }))}</div>
       <div class="spec">If you win, it is due on day ${T.closes + 1 + T.days}: ${T.days + 1} working days, starting tomorrow. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>
       <div class="row">${Career.BIDS.map(b => `<button class="btn sm ${T.bid === b.k ? 'pri' : ''}" data-bid="${b.k}" ${full ? 'disabled' : ''}>${b.name} ${pt(Math.round(T.base * b.m))} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</button>`).join('')}${T.bid ? '<button class="btn sm" data-bid="none">Withdraw bid</button>' : ''}</div>
       ${full ? `<div class="spec" id="bidFull" style="color:var(--amber)">Order book full: finish or cancel an order to bid.</div>` : T.bid ? `<div class="spec">Your bid is in. It holds a place in your order book until the result comes after the shift.</div>` : ''}</div>`;
   }
-  // one order in full: what it is, what to set the crusher to, and whether you can make it in time
+  // ---------- what an order needs: the checklist from Career.checklist, green or red, with a button that fixes it ----------
+  const verdict = (k) => ({ ok: '<span class="chip run">You can make it</span>', do: '<span class="chip warn">Change one thing</span>', late: '<span class="chip warn">Tight on time</span>', cant: '<span class="chip off">Not with this plant</span>' }[k.state]);
+  function needsHTML(k) {
+    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:1'}">${a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Turn on'}</button>`;
+    return `<div class="need"><div class="lab">What you need</div>${k.rows.map(r => `<div class="nr ${r.ok ? 'ok' : 'no'}"><i aria-label="${r.ok ? 'in order' : 'missing'}">${r.ok ? '✓' : '✕'}</i><span>${esc(r.text)}</span>${btn(r.act)}</div>`).join('')}
+      <div class="nx"><b>Next</b><span>${esc(k.next.text)}</span></div></div>`;
+  }
+  function wireNeeds(el, redraw) {
+    el.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { if (!tapOk()) return;
+      const [a, v] = b.dataset.fix.split(':'); studioEv('order-fix', { k: b.dataset.fix });
+      if (a === 'buy') { Sound.ui('click'); goShop(v); return; }
+      if (a === 'css') { save.css = +v; toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = 'over'; toast('The sorting grapple is on.', 2400, 'good'); }
+      Sound.ui('click'); Career.store(save); redraw(); });
+  }
+  // Equipment, scrolled to one item, which blinks
+  function goShop(id) {
+    tab = 'equipment'; renderOffice();
+    const c = document.querySelector(`#tabBody [data-item="${id}"]`), ov = $('ovMain'); if (!c) return;
+    ov.scrollTop += c.getBoundingClientRect().top - ov.querySelector('.sticktop').getBoundingClientRect().bottom - 12; c.classList.add('spot');
+  }
+  // the handbook's page on orders
+  function howTo(el, back) {
+    const ex = `<div class="need"><div class="lab">What you need</div>
+      <div class="nr ok"><i>✓</i><span>You have the equipment</span></div><div class="nr no"><i>✕</i><span>Gap (CSS) 90 mm makes Crusher run 0/120. Set it to 70 mm</span></div><div class="nr ok"><i>✓</i><span>300 t left: about 2 shifts</span></div><div class="nr ok"><i>✓</i><span>4 shifts left, today included</span></div></div>`;
+    el.innerHTML = `<button class="btn sm odback" id="bOdBack">‹ Back</button><h2>Contracts: how to</h2>
+      <ol class="how"><li><b>Read the checklist.</b> Every order shows what you need. Green is fine. Red is the thing to fix, often with a button beside it.</li>
+        <li><b>Accept only green ones at first.</b> Tap Accept under Orders. You can hold four.</li>
+        <li><b>Set the gap (CSS).</b> It decides the stone size: smaller gap, finer product. Finer than asked is fine, coarser is not.</li>
+        <li><b>Crush.</b> There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.</li>
+        <li><b>Watch the deadline.</b> Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.</li></ol>
+      <h3>Example</h3><div class="card"><div class="t">County Highways</div><div class="row" style="justify-content:space-between"><span>Crusher run 0/90</span><b>300 t</b></div>${ex}
+        <div class="d">0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.</div></div>
+      <h3>Good to know</h3>
+      <div class="card"><div class="d"><b>A screening plant changes what you sell.</b> 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone or impact crusher turns those into chippings. Finish the old orders before you buy.</div>
+        <div class="d"><b>FI</b> is how flat the chippings are. Too flat is paid 20% less, but still counts.</div></div>`;
+    const st = document.querySelector('#ovMain .sticktop'); $('bOdBack').style.top = (st ? st.offsetHeight : 0) + 'px'; $('bOdBack').onclick = back; $('ovMain').scrollTop = 0;
+  }
+  // one order in full: what you need for it first, then the terms
   function orderDetail(el, id) {
     const c = save.contracts.find(x => x.id === id), o = c || save.offers.find(x => x.id === id);
     if (!o) { tabOrders(el); return; }
-    const P = PRODUCTS[o.key], T = TIERS[save.tier], a = Career.advise(save, o.key);
-    const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, shiftsLeft(c)) : o.frameOf ? o.frameOf.weeks * 5 : o.days + 1;
-    const perDay = left / days, avg = save.prodAvg || [120, 380, 1100, 2200, 3300][save.tier] * 0.5;
-    const mine = avg * a.share + (save.up.lines ? avg * 0.6 * save.up.lines * a.share : 0);
+    const P = PRODUCTS[o.key], k = Career.checklist(save, o);
     const spot = Career.spotPrice(save, o.key, save.day), val = o.t * o.price;
-    const ok = a.needs.length ? 'no' : mine >= perDay * 1.15 ? 'ok' : mine >= perDay * 0.8 ? 'tight' : 'no';
-    const verdict = a.needs.length ? `You need: ${a.needs.join(' and ')}. Buy it under Equipment.` : ok === 'ok' ? 'You can make this in time if you run the crusher at the advised setting.' : ok === 'tight' ? 'Tight. Full shifts at the advised setting, or a little overtime.' : 'Probably not in time at your current output. Take it only if you can produce much more per day.';
-    const pct = (v) => Math.round(v * 100) + '%';
     const range = P.top ? `0–${P.top} mm, unscreened (top size D95 ≤ ${P.top} mm)` : P.spec;
     el.innerHTML = `
       <button class="btn sm odback" id="bOdBack">‹ Orders</button>
       <div class="card"><div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div>
+        <div class="row" style="justify-content:space-between"><span>${P.name}</span><b>${c ? tt(c.made) + ' / ' : ''}${tt(o.t)} t</b></div>
+        ${needsHTML(k)}</div>
+      ${!c ? `<div class="row"><button class="btn${k.state === 'cant' ? '' : ' pri'}" id="bOdAcc" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept the ' + Career.grandInfo(save).short + ' (all 3 lots)' : o.frameOf ? 'Sign the frame agreement' : 'Accept order'}</button><button class="btn" id="bOdDec">Decline</button></div>` : ''}
+      <h3>The order</h3>
+      <div class="card">
         <div class="ledger"><span>Product</span><span>${P.name}</span><span>Grading</span><span>${range}</span><span>Amount</span><span>${tt(o.t)} t${c ? ` (delivered ${tt(c.made)} t)` : ''}</span>
         <span>Price</span><span>${pt(o.price)} · spot today ${pt(spot)}</span><span>Order value</span><span>${kr(val)}</span>
         <span>Deadline</span><span>${c ? 'day ' + c.due + (c.due < save.day ? ' (late: a penalty every day)' : ' (' + dueLeft(c) + ')') : o.frameOf ? `${tt(o.frameOf.tw)} t every week for ${o.frameOf.weeks} weeks` : `day ${save.day + o.days} if you accept today (${o.days + 1} working days, today included)`}</span>
         ${o.fi ? `<span>Shape</span><span>Flakiness index FI ≤ ${o.fi}${lastFI() ? ' (your last chippings: FI ' + lastFI() + ')' : ''}. Flakier chippings are paid 20% less.</span>` : ''}
         <span>If late</span><span>${o.grand ? kr(val * 0.01) + ' per day per lot; the consortium waits, but your reputation drops' : kr(val * 0.04) + ' per day; cancelled after 3 days late, and your reputation drops'}</span></div></div>
-      <h3>How to make it</h3>
-      <div class="card">
-        <div class="ledger"><span>Advised CSS</span><span><b>${a.css} mm</b> (${T.name}: ${T.css[0]}–${T.css[1]} mm, now ${save.css} mm)</span>
-        <span>Share of your output</span><span>about ${pct(a.share)}</span>
-        <span>Needs</span><span>${a.needs.length ? a.needs.join(', ') : 'nothing new, you have what it takes'}</span></div>
-        <div class="d">${a.note}</div>
-        ${a.css !== save.css && !a.needs.length ? `<div class="row"><button class="btn sm pri" id="bOdCss">Set CSS to ${a.css} mm</button></div>` : ''}
-      </div>
-      <h3>Can you make it in time?</h3>
-      <div class="card ${ok === 'ok' ? '' : 'warnc'}">
-        <div class="ledger"><span>Needed per day</span><span>${tt(perDay)} t of ${P.name}</span><span>You make per day</span><span>about ${tt(mine)} t of it (from ~${tt(avg)} t in total)</span></div>
-        <div class="d">${verdict}</div>
-      </div>
-      ${!c ? `<div class="row"><button class="btn pri" id="bOdAcc" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept the ' + Career.grandInfo(save).short + ' (all 3 lots)' : o.frameOf ? 'Sign the frame agreement' : 'Accept order'}</button><button class="btn" id="bOdDec">Decline</button></div>` : ''}
       ${c ? (() => { const T = Career.cancelTerms(save, id); return `<h3>Cancel</h3><div class="card"><div class="d">${T.fee ? `The customer charges ${kr(T.fee)} (10% of what is still undelivered)${T.set.length > 1 ? ' for all three lots' : ''}, and your reputation drops by ${T.rep}.` : 'You took it today and nothing is delivered yet: cancelling is free.'}${c.grand ? ` The ${Career.grandInfo(save).short} is cancelled as a whole; ${esc(Career.grandInfo(save).cust)} asks again in ten days.` : ''} What you have already delivered stays paid.</div><div class="row"><button class="btn sm" id="bOdCan" style="border-color:var(--red)">${c.grand ? 'Cancel the ' + Career.grandInfo(save).short : 'Cancel order'}</button></div></div>`; })() : ''}
-      <p class="muted">Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.</p>`;
+      <p class="muted">Estimates come from your average output and last shift's grading. Rock type, worn plates and how full you keep the jaw change it a little.</p>`;
     $('bOdBack').onclick = () => tabOrders(el);
     { const st = document.querySelector('#ovMain .sticktop'), bb = $('bOdBack'); if (st && bb) bb.style.top = st.offsetHeight + 'px'; }   // stays on screen under the money and the tabs
-    if ($('bOdCss')) $('bOdCss').onclick = () => { save.css = a.css; Career.store(save); toast(save.up.hydro ? `CSS set to ${a.css} mm.` : `Shims changed: CSS ${a.css} mm.`, 2400, 'good'); orderDetail(el, id); };
+    wireNeeds(el, () => orderDetail(el, id));
     if ($('bOdAcc')) $('bOdAcc').onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, id) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); };
     if ($('bOdDec')) $('bOdDec').onclick = () => { Career.declineOffer(save, id); Career.store(save); renderOffice(); };
     if ($('bOdCan')) { let armed = false; $('bOdCan').onclick = () => {
@@ -494,8 +531,8 @@
   function wearBars(arr) { if (!arr) return '<p class="muted">Unknown until the first shift.</p>'; return `<div class="wear" aria-label="Wear per tooth, top on the left">${arr.map(w => `<i style="height:${clamp(1 - w, 0.02, 1) * 100}%;background:${w > 0.75 ? '#e1412a' : w > 0.45 ? '#ffd000' : '#8fc46a'}"></i>`).join('')}</div>`; }
   function tabWorkshop(el) {
     const T = TIERS[save.tier];
-    const predTop = save.css * 1.45;
-    const predName = save.up.sikt ? 'screened product' : PRODUCTS[predTop <= 63 ? 'k063' : predTop <= 90 ? 'k090' : predTop <= 120 ? 'k0120' : 'k0250'].name;
+    // the same forecast as the order checklist (Career.outlook), so the two never disagree
+    const makes = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return save.up.sikt ? 'makes mostly ' + PRODUCTS[m[0]].name : 'makes ' + PRODUCTS[m[0]].name; };
     el.innerHTML = `
       <h3>Before the shift</h3>
       <div class="card"><div class="hd"><div><div class="t">Grease the bearings</div><div class="d">${save.up.autogrease ? 'The automatic lubrication system does this for you every day.' : 'The eccentric bearings need grease every day. Without it, the temperature rises and the bearings wear.'}</div></div>
@@ -506,7 +543,7 @@
       <div class="card">
         <div class="d">The gap between the jaws at the bottom when closed. ${save.up.hydro ? 'Set hydraulically from the panel.' : 'Set with shims behind the toggle plate while the machine is stopped.'} A smaller setting gives a finer product, lower capacity and more load on the motor. Worn plates open the setting by themselves.</div>
         <input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">
-        <div class="row" style="justify-content:space-between"><b id="cssV">${save.css} mm</b><span class="spec" id="cssP">expected top size approx. ${Math.round(predTop)} mm · ${predName}</span></div>
+        <div class="row" style="justify-content:space-between"><b id="cssV">${save.css} mm</b><span class="spec" id="cssP">${makes()}</span></div>
       </div>
       <h3>Jaw plates (manganese steel)</h3>
       <div class="card">
@@ -527,7 +564,7 @@
       <div class="card"><div class="hd"><div><div class="t">Spare toggle plate</div><div class="d">The toggle plate is the crusher's fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div></div><b>${save.spareToggle} in stock</b></div>
         <div class="row"><button class="btn sm" id="bTog">Buy one · ${kr(T.toggle)}</button></div></div>`;
     const sld = $('iCss');
-    sld.oninput = () => { save.css = +sld.value; const top = save.css * 1.45; $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = `expected top size approx. ${Math.round(top)} mm · ${save.up.sikt ? 'screened product' : PRODUCTS[top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : 'k0250'].name}`; Career.store(save); };
+    sld.oninput = () => { save.css = +sld.value; $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = makes(); Career.store(save); };
     const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
     act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
     for (const k in Sim.BLAST) act('bBl_' + k, () => { save.blastPlan = k; return 'ok'; });
@@ -595,7 +632,7 @@
       html += `<h3>${g}</h3>`;
       for (const u of groups[g]) {
         const own = Career.owned(save, u.id), p = Career.priceOf(save, u);
-        html += `<div class="card ${own ? 'owned' : ''}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div></div>
+        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div></div>
           ${own ? '<span class="chip run">Owned</span>' : `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-buy="${u.id}" ${save.money >= p ? '' : 'disabled'}>${kr(p)}</button>`}</div></div>`;
       }
     }
@@ -682,7 +719,8 @@
         <dt>Keyboard</dt><dd>1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.</dd>
       </dl></div>`;
   }
-  function tabBook(el) { el.innerHTML = bookHTML(); }
+  const howBtn = '<div class="row"><button class="btn sm pri" id="bHowTo">Contracts: how to ›</button></div>';
+  function tabBook(el) { el.innerHTML = howBtn + bookHTML(); $('bHowTo').onclick = () => howTo(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); }
   // ---------- settings ----------
   // Shop (studio kit runtime/40-ads.js, 45-iap.js): hidden until the server switches store_*/ads_* are on (admins see them)
   // and the app build has the RevenueCat/AdMob plugins. Products without a store price are never shown.
@@ -767,8 +805,8 @@
   }
   function handbook(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
-    ov.innerHTML = `<div class="pad"><h2>Handbook</h2>${bookHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;   // Back stays on screen
-    $('bBk').onclick = back;
+    ov.innerHTML = `<div class="pad" id="bookP"><h2>Handbook</h2>${howBtn}${bookHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;   // Back stays on screen
+    $('bBk').onclick = back; $('bHowTo').onclick = () => howTo($('bookP'), () => handbook(back));
   }
 
   // ---------- shift ----------
@@ -781,7 +819,7 @@
     mode = 'shift';
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; goalCard();
+    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; goalCard();
     Sound.ui('shiftStart');
     if (!save.tut.coachShift) setTimeout(shiftCoach, 1200);
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
@@ -1155,7 +1193,7 @@
     const ovOn = !$('ovMain').classList.contains('hidden');
     if (mode === 'shift') {
       if (!paused || !ovOn) { if (!paused) pauseMenu(); return true; }
-      const b = $('bBk') || $('bSetBk') || $('bRes'); if (b) b.click();   // handbook / settings -> pause menu -> continue
+      const b = $('bOdBack') || $('bBk') || $('bSetBk') || $('bRes'); if (b) b.click();   // handbook / settings -> pause menu -> continue
       return true;                                                         // the overtime question waits for an answer
     }
     if (mode === 'finale') { if (fin && fin.stage < 2) { finSkip(); return true; } if (!$('bBack')) return false; }
@@ -1582,6 +1620,7 @@
         else if (otAsked && shiftT >= DAY_LEN * otEnd) { endShift(false, { good: true, text: otEnd < OT_MAX - 0.01 ? 'It got dark, so the crew went home.' : 'It was 19:00, so the crew went home.' }); }
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
         goalT -= dt; if (goalT <= 0) { goalT = 0.5; goalsTick(sim.D); }
+        ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
       }
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
