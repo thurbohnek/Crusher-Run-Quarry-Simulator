@@ -4,9 +4,10 @@ const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'si
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 (async () => {
   const b = await chromium.launch();
-  for (const tier of [0, 2, 4]) {
+  for (const look of ['classic', 'new']) for (const tier of [0, 2, 4]) {
     const s = Career.newGame('Test & Co'); s.seed = 9; s.day = 5; s.tier = tier; s.up.loader = Math.min(tier, 2); s.stats.days = 4; s.lastSeen = Date.now(); s.whatsNew6 = 'kept'; s.tut = { coachOffice: 1, coachShift: 1 };
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+    await c.addInitScript(l => localStorage.setItem('rc_look', l), look);
     await c.addInitScript(sv => { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', sv); window.RC_NOTOUR = 1; }, JSON.stringify(s));
     await c.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync('rock-crusher.html', 'utf8') })); await c.route(/fonts\./, r => r.abort());
     await p.goto('http://test.local/'); await p.waitForTimeout(800); await p.click('#bCont'); await p.waitForTimeout(400); if (await p.$('#adCardOk')) await p.click('#adCardOk');
@@ -23,12 +24,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
       const a = await snap(); await p.waitForTimeout(350); const a2 = await snap(); await p.waitForTimeout(350); const a3 = await snap();
       await p.evaluate(i => { window.__rcSim().up[i] = i === 'lines' ? 1 : true; }, id); await p.waitForTimeout(700); const n = await snap();
       await p.evaluate(i => { window.__rcSim().up[i] = i === 'lines' ? 0 : false; }, id); await p.waitForTimeout(700);
-      const noise = diff(a, a2, a3), d = diff(a, a2, n); ok(d > noise + 60, `tier ${tier} ${id} shows ${where} (${d} px, noise ${noise})`);
+      const noise = diff(a, a2, a3), d = diff(a, a2, n); ok(d > noise + 60, `${look}, tier ${tier} ${id} shows ${where} (${d} px, noise ${noise})`);
     } };
     await check(['vfd', 'autogrease'], 'on the crusher');
     near = false; await p.click('#bView'); await p.waitForTimeout(1200);
     await check(['early', 'sales', 'stockloader', 'blast'].concat(tier ? ['truck2', 'grapple', 'lines'] : []), 'in Show all');
-    ok(!errs.length, `tier ${tier} no page errors ${errs}`); await c.close();
+    ok(!errs.length, `${look}, tier ${tier} no page errors ${errs}`); await c.close();
   }
   await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

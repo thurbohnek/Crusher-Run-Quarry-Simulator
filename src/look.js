@@ -67,7 +67,7 @@ const Look = (() => {
 
   // ---------- the hills behind the quarry: each ridge paler and bluer than the one in front ----------
   function range(save, weather, k) {
-    const RW = 1600, RH = 460, c = E.off(RW * k, RH * k), kp = Math.min(k, 0.7), w = Math.round(RW * kp), h = Math.round(RH * kp), s = E.off(w, h), sg = s.getContext('2d'), im = sg.createImageData(w, h), d = im.data;
+    const RW = 1600, RH = 460, c = E.off(RW * k, RH * k), kp = Math.min(k, 0.55), w = Math.round(RW * kp), h = Math.round(RH * kp), s = E.off(w, h), sg = s.getContext('2d'), im = sg.createImageData(w, h), d = im.data;
     const N = E.makeNoise(77), A = air(weather), month = Career.month(save ? save.day : 1), winter = month <= 3 || month >= 10, th = thick(weather), over = isOver(weather);
     const R = [   // base, height, frequency, colour, air, snow line, seed
       [330, 250, 2.1, [96, 112, 136], 0.62, winter ? 200 : 150, 1.3], [385, 190, 3.3, [84, 102, 116], 0.42, winter ? 290 : null, 4.1], [440, 120, 5.2, [66, 88, 84], 0.24, winter ? 400 : null, 7.7]];
@@ -78,8 +78,8 @@ const Look = (() => {
       let o = (y * w + x) * 4, i = -1; for (let j = 2; j >= 0; j--) if (y + 1 > crest[j][x]) { i = j; break; }
       if (i < 0) continue;
       const r = R[i], yy = y / kp, dep = (y - crest[i][x]) / kp, X = x / kp;
-      const wx = X * 0.02 * (1 + i * 0.5) + dep * 0.012, q0 = N.fbm(wx, dep * 0.011 + r[6], 3), q1 = N.fbm(wx + 0.14, dep * 0.011 + r[6], 3);
-      const lit = clamp(0.5 + (q1 - q0) * (over ? 1.8 : 3), 0, 1);
+      const f = 0.017 * (1 + i * 0.6), wx = X * f + dep * 0.007 + (N.n2(X * 0.011, dep * 0.02 + i) - 0.5) * 1.1, wy = dep * f * 0.95 + r[6], q0 = N.fbm(wx, wy, 5), q1 = N.fbm(wx + 0.16, wy + 0.05, 5);
+      const lit = clamp(0.5 + (q1 - q0) * (over ? 1.9 : 3.2), 0, 1);
       let col = mix(mix(mul(r[3], 0.72), [70, 92, 130], 0.2), mix(r[3], [255, 236, 200], over ? 0.14 : 0.32), lit);
       if (r[5] != null) { const sn = smooth(r[5] + 34, r[5] - 26, yy + (q0 - 0.5) * 130); col = mix(col, mix([150, 172, 206], [250, 250, 248], lit), sn * 0.92); }
       const a = clamp(r[4] + th * 0.9 + dep / 260 * 0.4, 0, 0.97);           // mist gathers low between the ridges
@@ -113,7 +113,7 @@ const Look = (() => {
         const u = x / p, v = y / p - F.TOP, o = (y * FW + x) * 4; if (v < rim[x]) continue;
         const l0 = led[0][x], l1 = led[1][x], grain = N.h(x * 3, y * 7) - 0.5;
         let col, al = 1;
-        const R = u > 42 && u < 96 ? ramp(u) : 99;
+        const R = u > 42 && u < 96 ? ramp(u) : u <= 42 && u > 29 ? 28 + (42 - u) * 1.08 : 99;
         if (v < rim[x] + 1.5) { const n = N.fbm(u * 0.5, v, 2); col = v < rim[x] + 0.35 ? (winter ? [226, 232, 238] : mix([104, 116, 62], [142, 146, 84], n)) : mix([116, 92, 64], [84, 70, 54], n); }
         else {
           const k = v < 13 + l0 ? 0 : v < 27 + l1 ? 1 : 2, t0 = k ? F.B[k][0] + led[k - 1][x] : rim[x] + 1.5, t1 = k < 2 ? F.B[k][1] + led[k][x] : 42;
@@ -161,15 +161,16 @@ const Look = (() => {
   function* gravelGen(weather) {
     const n = 512, winter = weather && weather.kind === 'snow', wet = wetOf(weather), N = E.makeNoise(99), wrap = (x, y, r, f) => { for (const ox of [0, -n, n]) for (const oy of [0, -n, n]) { const X = x + ox, Y = y + oy; if (X > -r && X < n + r && Y > -r && Y < n + r) f(X, Y); } };
     const base = winter ? [214, 220, 228] : wet ? [116, 106, 94] : [166, 150, 126];
-    const tile = (coarse) => {
+    const tile = function* (coarse) {   // (yields: painted in small slices while the office shows)
       const c = E.off(n, n), g = c.getContext('2d'), id = g.createImageData(n, n), d = id.data;
       // (noise that wraps: two shifted copies cross-faded)
       const f = (x, y, s, o) => { const a = x / n, b = y / n; return (N.fbm(x / s, y / s, o) * (1 - a) + N.fbm((x - n) / s, y / s, o) * a) * (1 - b) + (N.fbm(x / s, (y - n) / s, o) * (1 - a) + N.fbm((x - n) / s, (y - n) / s, o) * a) * b; };
       const half = coarse ? 2 : 1;
-      for (let y = 0; y < n; y += half) for (let x = 0; x < n; x += half) { const v = f(x, y, coarse ? 90 : 60, coarse ? 4 : 3); for (let j = 0; j < half; j++) for (let i = 0; i < half; i++) { const l = 1 + (v - 0.5) * (coarse ? 0.5 : 0.45) + (N.h((x + i) * 3, (y + j) * 7) - 0.5) * (coarse ? 0.09 : 0.14), o = ((y + j) * n + x + i) * 4; const col = coarse ? mix(base, wet ? [84, 78, 72] : [140, 122, 100], clamp((0.5 - v) * 1.7, 0, 0.5)) : base; d[o] = col[0] * l; d[o + 1] = col[1] * l; d[o + 2] = col[2] * l; d[o + 3] = 255; } }
+      for (let y = 0; y < n; y += half) { if (y % 64 === 0) yield; for (let x = 0; x < n; x += half) { const v = f(x, y, coarse ? 90 : 60, coarse ? 4 : 3); for (let j = 0; j < half; j++) for (let i = 0; i < half; i++) { const l = 1 + (v - 0.5) * (coarse ? 0.5 : 0.45) + (N.h((x + i) * 3, (y + j) * 7) - 0.5) * (coarse ? 0.09 : 0.14), o = ((y + j) * n + x + i) * 4; const col = coarse ? mix(base, winter ? [178, 188, 202] : wet ? [84, 78, 72] : [140, 122, 100], clamp((0.5 - v) * 1.7, 0, 0.5)) : base; d[o] = col[0] * l; d[o + 1] = col[1] * l; d[o + 2] = col[2] * l; d[o + 3] = 255; } } }
       g.putImageData(id, 0, 0);
       const cnt = coarse ? 700 : 2400;
       for (let i = 0; i < cnt; i++) {
+        if (i % 200 === 199) yield;
         const r = coarse ? 0.7 + Math.pow(N.r(), 6) * 2.6 : 1.2 + Math.pow(N.r(), 5) * 13, nv = 5 + (N.r() * 4 | 0), a0 = N.r() * TAU, P = []; for (let j = 0; j < nv; j++) { const a = a0 + j / nv * TAU, q = r * (0.75 + N.r() * 0.35); P.push([Math.cos(a) * q, Math.sin(a) * q]); }
         const t = N.r(), tone = mix(base, t < 0.4 ? [96, 90, 84] : t < 0.75 ? [212, 202, 184] : [150, 118, 88], 0.25 + N.r() * 0.45);
         wrap(N.r() * n, N.r() * n, r * 2, (X, Y) => {
@@ -182,7 +183,7 @@ const Look = (() => {
       const h = E.off(n / 4, n / 4), hg = h.getContext('2d'); hg.imageSmoothingQuality = 'high'; hg.drawImage(c, 0, 0, n / 4, n / 4); c.mip = h;
       return c;
     };
-    const fine = tile(false); yield; fine.coarse = tile(true);
+    const fine = yield* tile(false); yield; fine.coarse = yield* tile(true);
     return fine;
   }
 
@@ -211,7 +212,7 @@ const Look = (() => {
       const fw = F.Wm * pm, x0 = 360 + (-F.Wm / 2 - camM(sim, C)) * pm, sw = F.Wm * F.ppm;
       const n0 = Math.floor((B.x0 - x0) / fw), n1 = Math.floor((B.x1 - x0) / fw);
       for (let i = n0; i <= n1; i++) g.drawImage(T.face, 0, 0, sw, T.face.height, x0 + i * fw, ft - F.TOP * pm, fw + 0.5, (F.TOP + F.Hm) * pm);
-      E.drawBenches(g, sim, C, pm / 1000, ft, B, { k: pm / 1000 * 1.15, kp: 0.42 });
+      E.drawBenches(g, sim, C, pm / 1000, ft, B, { k: pm / 1000 * 1.45, kp: 0.42 });
       // close up the air between the plant and the face is seen: the machine comes forward
       const a = smooth(40, 400, q) * 0.26; if (a > 0.01) { const v = g.createLinearGradient(0, ft, 0, fy); v.addColorStop(0, rgb(A, a * 0.5)); v.addColorStop(1, rgb(mix(A, [255, 246, 228], 0.3), a * 1.5)); g.globalCompositeOperation = 'source-atop'; g.fillStyle = v; g.fillRect(B.x0, Math.max(B.y0, ft), B.x1 - B.x0, fy - Math.max(B.y0, ft)); g.globalCompositeOperation = 'source-over'; }
     }
@@ -238,7 +239,7 @@ const Look = (() => {
       g.globalAlpha = 1;
     };
     lay(T.coarse, 26, 1);
-    const af = smooth(30, 110, q); if (af > 0.02) lay(T, 1.9, af * 0.8);
+    const af = smooth(24, 80, q); if (af > 0.02) lay(T, 1.9, af * 0.8);
     // tone: pale and cool far away, warm in the middle, darker near you
     const tone = g.createLinearGradient(0, gy - S * 1.2, 0, gy + 620), f = (y) => clamp((y - (gy - S * 1.2)) / (S * 1.2 + 620), 0, 1);
     tone.addColorStop(0, rgb(mix(A, [255, 240, 212], 0.25), 0.5 + thick(weather) * 0.8)); tone.addColorStop(f(gy - S * 0.2), rgb(mix(A, [255, 236, 200], 0.55), 0.24 + thick(weather) * 0.5)); tone.addColorStop(f(gy + 60), weather && weather.kind === 'fog' ? rgb(A, 0.16) : 'rgba(120,96,70,0)'); tone.addColorStop(1, winter ? 'rgba(70,88,120,.42)' : 'rgba(44,34,30,.56)');
@@ -254,18 +255,18 @@ const Look = (() => {
       const blob = (k, dy) => { g.beginPath(); for (let i = 0; i <= 22; i++) { const t = i / 22 * TAU, r = k * (0.82 + 0.18 * Math.sin(t * 3 + x) + 0.1 * Math.sin(t * 5 + z)); g.lineTo(cx + Math.cos(t) * a * r, cy + dy + Math.sin(t) * b * r); } g.closePath(); };
       g.fillStyle = 'rgba(48,40,36,.34)'; blob(1.22, 0); g.fill(); const w = g.createLinearGradient(0, cy - b, 0, cy + b); w.addColorStop(0, rgb(mix(A, [110, 120, 130], 0.45))); w.addColorStop(1, rgb(mix(A, over ? [225, 230, 234] : [150, 196, 238], 0.45))); g.fillStyle = w; blob(1, 0); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = Math.max(0.7, b * 0.05); g.beginPath(); g.ellipse(cx + a * 0.1, cy + b * 0.75, a * 0.6, b * 0.12, 0, 0.1, Math.PI - 0.1); g.stroke(); };
-    if (q < 160) {
-      const k = 1 - smooth(90, 160, q); g.globalAlpha = k;
+    if (q < 110) {
+      const k = 1 - smooth(60, 110, q); g.globalAlpha = k;
       // the haul road: in from the ramp on the right, round in front of the plant and out towards you
       const road = curve([[70, 5], [34, 8.5], [6, 14], [-20, 22], [-34, 33], [-40, 52]], 12);
-      for (const w of [16, 14, 12.4, 11.2, 10.2, 9.4]) ribbon(road, 0, w, dust + (wet ? '.035)' : '.065)'));
+      for (let w = 16.5; w > 8.5; w -= 1.3) ribbon(road, 0, w, dust + (wet ? '.045)' : '.06)'));
       for (const [o, w, a] of [[-2.5, 1.5, 0.07], [-2.6, 0.9, 0.1], [-1.1, 0.7, 0.05], [1.2, 1.4, 0.07], [1.25, 0.8, 0.1], [2.9, 0.8, 0.05]]) ribbon(road, o, w, rut + a * (wet ? 1.8 : 1.3) + ')');
       // a low bank of earth along its outer edge
       for (const [o, w, c] of [[5.7, 2.2, rut + '.16)'], [5.2, 1.3, dust + '.3)'], [6.1, 1, rut + '.2)']]) ribbon(road, o, w, c);
       // an older track along the plant to the stockpiles
       const old = curve([[8, 14], [-14, 9.5], [-36, 7], [-70, 6]], 12); for (const o of [-0.9, 0.9]) ribbon(old, o, 0.5, rut + '.16)');
       // stones pushed up along the outer edge of the road
-      for (let i = 2; i < road.length - 1; i++) for (let j = 0; j < 4; j++) { const p0 = road[i], p1 = road[i - 1], f = N.r(), dx = p0[0] - p1[0], dz = (p0[1] - p1[1]) / 0.45, l = Math.hypot(dx, dz) || 1, s0 = size(Y(p0[1])), across = (5.2 + N.r() * N.r() * 2.6) * s0, x = p1[0] + dx * f - dz / l * across, z = p1[1] + (p0[1] - p1[1]) * f + dx / l * 0.45 * across, s = size(Y(z)), r = (0.1 + Math.pow(N.r(), 5) * 0.75) * q * s, cx = X(x), cy = Y(z); if (r < 1 || cx < B.x0 - r || cx > B.x1 + r || cy > y1 + r) continue;
+      for (let i = 2; i < road.length - 1; i++) for (let j = 0; j < 4; j++) { const p0 = road[i], p1 = road[i - 1], f = N.r(), dx = p0[0] - p1[0], dz = (p0[1] - p1[1]) / 0.45, l = Math.hypot(dx, dz) || 1, s0 = size(Y(p0[1])), across = (5.2 + N.r() * N.r() * 2.6) * s0, x = p1[0] + dx * f - dz / l * across, z = p1[1] + (p0[1] - p1[1]) * f + dx / l * 0.45 * across, s = size(Y(z)), r = (0.1 + Math.pow(N.r(), 5) * 0.5) * q * s, cx = X(x), cy = Y(z); if (r < 1 || cx < B.x0 - r || cx > B.x1 + r || cy > y1 + r) continue;
         const w2 = mix(winter ? [206, 214, 224] : [158, 146, 128], [110, 106, 104], N.r() * 0.5); g.fillStyle = 'rgba(36,32,42,.36)'; g.beginPath(); g.ellipse(cx + r * 0.7, cy + r * 0.1, r * 1.3, r * 0.34, 0, 0, TAU); g.fill();
         g.fillStyle = rgb(mul(w2, 0.68)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * 0.7, cy - r * 0.75); g.lineTo(cx + r * 0.1, cy - r); g.lineTo(cx + r * 0.9, cy - r * 0.45); g.lineTo(cx + r, cy + r * 0.1); g.closePath(); g.fill();
         g.fillStyle = rgb(mix(w2, [255, 240, 212], over ? 0.2 : 0.42)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * 0.7, cy - r * 0.75); g.lineTo(cx + r * 0.1, cy - r); g.lineTo(cx - r * 0.1, cy - r * 0.35); g.closePath(); g.fill(); }
@@ -282,7 +283,7 @@ const Look = (() => {
       // close up: the tracks of a wheel loader pass right in front of the pit, treads and all
       const a = smooth(90, 200, q), mw = sim.mmpx / 1000, tr = curve([[4200 * mw, 215 * mw], [1700 * mw, 250 * mw], [600 * mw, 345 * mw], [-500 * mw, 560 * mw], [-2600 * mw, 1500 * mw]], 40), w = 150 * mw;
       g.globalAlpha = a; for (const o of [0, 700 * mw]) {
-        for (const [e, t] of [[1.5, 0.05], [1.2, 0.07], [1, 0.09]]) ribbon(tr, o, w * e, rut + (wet ? t * 1.7 : t) + ')'); ribbon(tr, o - w * 0.62, w * 0.12, dust + '.22)');
+        for (const [e, t] of [[1.5, 0.05], [1.2, 0.07], [1, 0.09]]) ribbon(tr, o, w * e, rut + (wet ? t * 1.7 : t) + ')'); ribbon(tr, o - w * 0.62, w * 0.12, dust + '.1)');
         // the tread, pressed into the dust
         g.fillStyle = rut + '.17)'; let acc = 0; for (let i = 1; i < tr.length - 1; i++) { const dx = tr[i + 1][0] - tr[i][0], dz = tr[i + 1][1] - tr[i][1], l = Math.hypot(dx, dz * 2.2); for (acc += l; acc > 0; acc -= 62 * mw) { const t = 1 - acc / l; if (t < 0) continue; const z = tr[i][1] + dz * t, s = size(Y(z)), n = Math.hypot(dx, dz / 0.45), ax = -dz / 0.45 / n * s, az = dx / n * 0.45 * s, ux = dx / n, uz = dz / n, bx = tr[i][0] + dx * t;
           for (const e of [-1, 1]) { const at = (c, u) => g.lineTo(X(bx + ax * (o + c * e * w * 0.46) + ux * u * mw * s), Y(z + az * (o + c * e * w * 0.46) + uz * u * mw * s)); if (X(bx) < B.x0 - 80 || X(bx) > B.x1 + 80) continue; g.beginPath(); at(0.06, 0); at(1, 34); at(1, 56); at(0.06, 22); g.closePath(); g.fill(); } } }
