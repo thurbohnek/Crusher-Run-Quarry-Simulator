@@ -4619,18 +4619,20 @@ class TowerSim {
     this.isPlant = 'tower'; this.time = 0; this.stepN = 0; this.fx = []; this.listeners = []; this.up = {};
     const cone = this.cone = new ConeSim({ size: 0, seed: o.seed, css: o.css ?? 18, source: 'ext', auto: true, mat: o.mat }), s = this.jsave = Career.newGame('x');
     this.rng = cone.rng; this.mat = cone.mat; this.mmpx = cone.mmpx; this.tier = cone.tier; this.weather = cone.weather;
-    s.tier = 1; s.css = o.jcss ?? 80; s.up = { hydro: 1, vfd: 1 }; s.feedMm = 260;
+    s.tier = 1; s.css = o.jcss ?? 95; s.up = { hydro: 1, vfd: 1 }; s.feedMm = 245;
     const j = this.jaw = new Sim(s, { seed: (o.seed ?? 5) + 1, weather: this.weather }); j.world.remove(j.m.chute); this.KJ = 0.72; TW.S = j.mmpx / cone.mmpx;
     j.deliver = (kg, size, mat) => this.toBin(kg * this.KJ, size, mat);        // nothing leaves the jaw in any other way than into the bin
     this.cl = new Float64Array(ConeSim.SZ.length + 2); this.edge = [...ConeSim.SZ, 260, 420]; this.air = []; this.debt = 0; this.queue = [];
     this.set = { feed: 80, auto: true, ret: !!o.ret }; this.up.truck2 = o.ret ? 1 : 0;   // (up.truck2: only so that the cached picture is painted again)
     this.bal = { in: 0, out: 0, spill: 0, returned: 0 }; this.over = 0.75; this.vPan = 0; this.binSteel = 0; this.retKg = []; this.tphRet = 0; this.holdJaw = false; this.spillK = 0;
-    this.outH = cone.hist; cone.atHead = (p) => this.sort(p); cone.target = 0.66;
+    this.outH = cone.hist; cone.atHead = (p) => this.sort(p); cone.target = 0.8;
     // the bin starts a good third full
     for (const [z, k] of [[14, 0.12], [27, 0.22], [40, 0.24], [55, 0.24], [80, 0.18]]) { this.toBin(TW.BIN.cap * 0.5 * k, z, this.mat); this.bal.in += TW.BIN.cap * 0.5 * k; }
     // and the jaw has its first stones in the mouth and on the feeder
     for (let i = 0; i < 13; i++) { const u = j.rng, d = 110 + 210 * u(), F = Machine.G.FEED, x = i < 6 ? 220 + u() * 210 : F.x0 + 60 + (i - 6) * 150, y = i < 6 ? 170 - i * 95 : F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) - d / j.mmpx * 0.62, fol = u() * 3, b = j.addRock(Rocks.genBlockPoly(d / 2 / j.mmpx / 0.88, this.mat, u, fol), x, y, u() * TAU, this.mat, { fol }); if (b) this.bal.in += b.rock.mass * this.KJ; }
-    this.on = (f) => { this.listeners.push(f); cone.on(f); };
+    // the cone starts with a chamber full, out of the bin's stock on paper: counted in like everything else
+    for (let i = 0; i < 34; i++) { const s2 = i % 2 ? 1 : -1, b = cone.offer(30 + this.rng() * 45, s2 * (150 + this.rng() * 130), -90 - Math.floor(i / 4) * 62 - this.rng() * 20, 0, 0); if (b) this.bal.in += b.rock.mass * cone.K; }
+    this.view = 'Whole'; this.on = (f) => { this.listeners.push(f); cone.on(f); };
   }
   event(t, o) { for (const f of this.listeners) f(t, o || {}); }
   get rocks() { return this.cone.rocks; } get parts() { return this.cone.parts; }
@@ -4659,7 +4661,9 @@ class TowerSim {
     }
   }
   // ---------- bin, feeder, screen ----------
-  feedWanted() { const c = this.cone; if (c.m.state !== 'run' || c.clearing > 0 || c.holdFeed) return 0; if (!this.set.auto) return this.set.feed; return Math.min(130, c.feedWanted() / clamp(this.over, 0.3, 1)); }
+  // what is already on the feeder and the screen will reach the cone in a couple of seconds: the automatic feeder counts it in
+  coming() { let k = 0; for (const p of this.air) if (p.st === 1 || p.st === 2) k += p.size > TW.MESH ? p.kg : 0; return k / this.cone.K * TowerSim.LV; }
+  feedWanted() { const c = this.cone; if (c.m.state !== 'run' || c.clearing > 0 || c.holdFeed) return 0; if (!this.set.auto) return this.set.feed; const l = c.level; c.level = l + this.coming(); const w = c.feedWanted(); c.level = l; return Math.min(130, w / clamp(this.over, 0.3, 1)); }
   feederStep(dt) {
     const c = this.cone, want = this.feedNow = this.feedWanted(); this.vPan += ((want > 0 ? 330 : 0) - this.vPan) * Math.min(1, dt * 10);
     if (c.level > 1.1) { if (!c.holdFeed) this.event('full'); c.holdFeed = true; } else if (c.level < 0.95) c.holdFeed = false;
@@ -4706,6 +4710,19 @@ class TowerSim {
   }
   emit(t, o = {}) { o.t = t; this.fx.push(o); if (this.fx.length > 200) this.fx.splice(0, 60); }
   steel() { this.steelDue = 1; }
+  look(v) { this.view = v; }
+  trimFx() { for (const s of [this, this.jaw, this.cone]) if (s.fx.length > 60) s.fx.splice(0, s.fx.length - 60); }
+  // what is heard: one machine for the sound engine. The jaw gives the slow thump and the feeder, the cone its own faster beat when you
+  // stand by it; both motors are heard together. Blows and cracks come from both, fewer from the one you are not looking at
+  soundSim() {
+    const j = this.jaw, c = this.cone, near = this.view === 'Cone' ? c : j, far = near === j ? c : j, E = this._snd || (this._snd = []); E.length = 0;
+    for (const e of this.fx) if (!e._a) E.push(e); for (const e of near.fx) if (!e._a) E.push(e);
+    for (const e of far.fx) if (!e._a) { const big = e.t !== 'crush' && e.t !== 'chip' && e.t !== 'impact' && e.t !== 'grind' && e.t !== 'crackle'; if (big || this.view === 'Whole' || this.view === 'Bin' || this.rng2() < 0.3) E.push(e); else e._a = 1; }
+    const a = near.m, b = far.m, run = a.state === 'run' || a.state === 'relief' ? a : b, P = near.tier.kw * 1000;
+    const m = this._sm || (this._sm = {}); Object.assign(m, { theta: run.theta, w: run.w, w0: run.w0, state: run.state, power: Math.max(a.power / a.Prated, b.power / b.Prated * 0.8) * P, Prated: P, block: a.block, amps: a.amps, beltSlip: Math.max(a.beltSlip, b.beltSlip * 0.5), feedV: j.m.feedV, feedDeck: j.m.feedDeck });
+    return { m, tier: near.tier, save: j.save, up: j.up, rocks: j.rocks, fx: E, loader: { busy: false }, weather: this.weather };
+  }
+  rng2() { return Math.random(); }   // (only for the sound: it must not change the run)
   inside() { let k = this.binKg + this.debt; for (const p of this.air) k += p.kg; let a = 0; const j = this.jaw; for (const b of j.rocks) if (!b.rock.steel) a += b.rock.mass; for (const p of j.parts) a += p.kg; return k + a * this.KJ + this.cone.inside() * this.cone.K; }
   setRet(v) { this.set.ret = v; this.up.truck2 = v ? 1 : 0; }
   start() { this.jaw.start(); return this.cone.start(); }
@@ -4715,11 +4732,15 @@ class TowerSim {
     if (!this.holdJaw && this.bin > 1) { this.holdJaw = true; this.event('binFull'); } else if (this.holdJaw && this.bin < 0.85) this.holdJaw = false;
     const f0 = j.save.feedMm; if (this.holdJaw) j.save.feedMm = 0; this.jawFeed(); j.step(dt); this.jawOut(); j.save.feedMm = f0;
     if (j.m.state === 'trip' && j.m.timer <= 0) j.clearChamber(); if (j.m.state === 'stop' && this.cone.m.state === 'run' && j.m.w < 0.2 * j.m.w0 && !this.jawOff) j.start();
+    this.jawLoad = (this.jawLoad || 0) + (j.m.power / j.m.Prated - (this.jawLoad || 0)) * Math.min(1, dt / 2);   // (a jaw's motor swings with every stroke and block: the gauge shows the last seconds)
     this.feederStep(dt); this.cone.step(dt);
     const A = this.air; let w = 0; for (let i = 0; i < A.length; i++) { const p = A[i]; this.carry(p, dt); if (!p.gone) A[w++] = p; } const n = A.length; for (let i = n; i < A.length; i++) A[w++] = A[i]; A.length = w;
     if (this.stepN % 30 === 0) { const u = this.nU || 0, o = this.nO || 0; if (u + o > 4) { this.over += (o / (u + o) - this.over) * 0.08; this.nU *= 0.8; this.nO *= 0.8; } while (this.retKg.length && this.retKg[0][0] < this.time - 6) this.retKg.shift(); let s = 0; for (const e of this.retKg) s += e[1]; this.tphRet += (s / 6 * 3.6 - this.tphRet) * 0.5; }
   }
 }
+TowerSim.LV = 0.0085;   // how much a kilo (in the picture) raises the level of the cone
+// the green on the gauges, and the limits the messages use
+TowerSim.GREEN = { cone: [0.5, 0.98], bin: [0.25, 0.8] };
 
 /* ---- audio.js ---- */
 /*
@@ -8588,13 +8609,18 @@ const Render = (() => {
         if (j.m.state === 'trip') return ['The jaw has tripped. It is emptied and starts again.', 'bad'];
         if (j.m.state === 'relief') return ['The jaw opens to let the steel through.', 'warn'];
         if (t.bal.spill > (t._sp || 0)) { t._sp = t.bal.spill; return ['The bin runs over! Stone is lost over the edge.', 'bad']; }
+        if (t.jawLoad > 1.02) return ['The jaw is working at its limit. Feed it less or open its setting.', 'warn'];
         if (t.holdJaw) return ['Bin full: the jaw feed has stopped and waits.', 'warn'];
-        if (t.bin > 0.8) return ['The bin is filling up. Feed the jaw less, or open the cone.', 'warn'];
+        // the same limits as the green on the gauges, and praise only when both needles are in it
+        const [b0, b1] = TowerSim.GREEN.bin, [c0, c1] = TowerSim.GREEN.cone;
+        if (t.bin > b1) return ['The bin is filling up. Feed the jaw less, or open the cone.', 'warn'];
         if (t.bin < 0.06) return ['The bin is empty and the cone starves. Feed the jaw more.', 'warn'];
-        if (t.bin < 0.22) return ['The bin is getting low. Feed the jaw more.', 'warn'];
-        if (a[1] === 'warn' || c.level < 0.5) return a; return ['Bin in the green and the cone is full. Well run.', ''];
+        if (t.bin < b0) return ['The bin is getting low. Feed the jaw more.', 'warn'];
+        if (c.level > c1) return ['The cone is over the green. Feed it less from the bin.', 'warn'];
+        if (c.level < c0) return t.set.auto ? ['Filling the cone.', ''] : ['The cone is below the green. Feed it more from the bin.', 'warn'];
+        if (a[1] === 'warn') return a; return ['Bin and cone are both in the green. Well run.', ''];
       },
-      gauges: (t) => [bar2('Jaw', 'motor', () => t.jaw.m.power / t.jaw.m.Prated, 1.5, null, 1.02), bar2('Cone', 'motor', () => t.cone.load, 1.5, null, 1.02), bar2('Bin', '', () => t.bin, 1.1, [0.25, 0.8], 1), bar2('Cone', 'level', () => t.cone.level, 1.2, [0.5, 0.98], 1.1)]
+      gauges: (t) => [bar2('Jaw', 'motor', () => t.jawLoad || 0, 1.5, null, 1.02), bar2('Cone', 'motor', () => t.cone.load, 1.5, null, 1.02), bar2('Bin', '', () => t.bin, 1.1, TowerSim.GREEN.bin, 1), bar2('Cone', 'level', () => t.cone.level, 1.2, TowerSim.GREEN.cone, 1.1)]
     };
   }
   const bar2 = (lab, sub, get, max, band, hot) => ({ lab, sub, get, max, band, hot, s: get() || 0 });
@@ -8617,8 +8643,8 @@ const Render = (() => {
     if (s.bounceRate > 2) return ['The bowl is jumping (ring bounce). Open the setting or feed less.', 'bad'];
     if (s.load > 1.02) return ['The motor is overloaded. Open the setting or feed less.', 'warn'];
     if (s.holdFeed) return ['Hopper full. The feed waits.', 'warn'];
-    if (s.time > 8 && s.level < 0.3) return ['Chamber nearly empty: stones break one by one, coarse and flat. Feed more.', 'warn'];
-    if (s.level > 1.0) return ['Hopper nearly full. Feed less.', 'warn'];
+    if (s.time > 8 && s.level < 0.55) return ['Chamber below the green: stones break one by one, coarse and flat. Feed more.', 'warn'];
+    if (s.level > 0.98) return ['Hopper nearly full. Feed less.', 'warn'];
     if (s.level >= 0.55) return ['Chamber full: stone crushes stone. Fine, cubical product.', ''];
     return ['Filling the chamber.', ''];
   }
@@ -8649,7 +8675,7 @@ const Render = (() => {
     if (msgT > 0) msgT -= 0.12; else tip(STAGES[stage].tip(sim));
     const st = M.state === 'trip' ? ['Tripped', 'bad'] : M.state === 'stop' ? ['Stopped', ''] : s.clearing > 0 ? ['Clearing', 'warn'] : s.load > 1.02 ? ['Overload', 'warn'] : ['Running', 'run']; txt($('state'), st[0]); cls($('state'), 'chip ' + st[1]);
     const d = s.sizeAt(0.95), cu = s.cubic; txt($('hT'), fmtN(s.tphOut)); txt($('hS'), d == null ? '–' : fmtN(d)); txt($('hC'), cu == null ? '–' : fmtN(cu * 100));
-    if (G2) G2.forEach((b, i) => { b.s += (b.get() - b.s) * 0.35; txt($('n' + i), fmtN(b.s * 100) + '%'); const e = $('i' + i); e.style.transform = `scaleX(${clamp(b.s / b.max, 0, 1)})`; e.style.background = b.s > b.hot ? '#e1412a' : b.band && b.s < b.band[0] ? '#ffb52e' : '#c9c2b2'; }); else {
+    if (G2) G2.forEach((b, i) => { b.s = b.band ? b.get() : b.s + (b.get() - b.s) * 0.35; txt($('n' + i), fmtN(b.s * 100) + '%'); const e = $('i' + i); e.style.transform = `scaleX(${clamp(b.s / b.max, 0, 1)})`; e.style.background = b.s > b.hot ? '#e1412a' : b.band && b.s < b.band[0] ? '#ffb52e' : '#c9c2b2'; }); else {
     txt($('mA'), fmtN(M.amps)); txt($('mP'), fmtN(s.load * 100) + '%'); $('mB').style.transform = `scaleX(${clamp(s.load / 1.5, 0, 1)})`; $('mB').style.background = s.load > 1.02 ? '#e1412a' : s.load > 0.9 ? '#ffb52e' : '#c9c2b2'; cls($('gM'), 'g' + (s.load > 1.1 || M.state === 'trip' ? ' hot' : ''));
     const lv = STAGES[stage].level ? STAGES[stage].level(sim) : s.level; txt($('lV'), fmtN(lv * 100)); $('lB').style.transform = `scaleX(${clamp(lv / 1.2, 0, 1)})`; }
     for (const r of rows) { const v = r.get(); htm(r.v, r.show(v)); if (r.drag > 0) r.drag -= 0.12; else if (+r.inp.value !== v) r.inp.value = v; if (r.autoB) cls(r.autoB, 'auto' + (r.auto.get() ? ' on' : '')); }
@@ -8694,7 +8720,7 @@ const Render = (() => {
     requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (S.pause) return; time += dt; acc = Math.min(acc + dt, 4 / 120);
     while (acc >= 1 / 120) { const t0 = performance.now(); sim.step(1 / 120); P.step.push(performance.now() - t0); if (P.step.length > 1200) P.step.shift(); acc -= 1 / 120; }
     shake *= Math.exp(-dt * 7); if (shake < 0.2) shake = 0; camStep(dt); draw(dt); ui(dt);
-    if (S.snd) { const s = STAGES[stage].main(sim); Sound.update(s, { hour: 10, beltLoad: s.tphOut / 20 }, dt); } if (sim.trimFx) sim.trimFx(); else if (sim.fx.length > 60) sim.fx.splice(0, sim.fx.length - 60);
+    if (S.snd) { const s = STAGES[stage].main(sim); Sound.update(sim.soundSim ? sim.soundSim() : s, { hour: 10, beltLoad: s.tphOut / 20 }, dt); } if (sim.trimFx) sim.trimFx(); else if (sim.fx.length > 60) sim.fx.splice(0, sim.fx.length - 60);
     if (bench && (P.n = (P.n + 1) % 30) === 0) { const m = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * p)] || 0; $('perf').style.display = 'block'; $('perf').textContent = `step ${m(P.step, .5).toFixed(2)} / ${m(P.step, .95).toFixed(2)} ms\nframe ${m(P.frame, .5).toFixed(1)} / ${m(P.frame, .95).toFixed(1)} ms\nstones ${(sim.rocks || []).length}`; }
   }
   S = { snd: false, size: q.get('size') ? +q.get('size') : 1, seed: q.get('seed') ? +q.get('seed') : undefined, view: q.get('view') || '', pause: !!q.get('pause') };

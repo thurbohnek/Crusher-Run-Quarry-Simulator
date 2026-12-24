@@ -34,13 +34,18 @@
         if (j.m.state === 'trip') return ['The jaw has tripped. It is emptied and starts again.', 'bad'];
         if (j.m.state === 'relief') return ['The jaw opens to let the steel through.', 'warn'];
         if (t.bal.spill > (t._sp || 0)) { t._sp = t.bal.spill; return ['The bin runs over! Stone is lost over the edge.', 'bad']; }
+        if (t.jawLoad > 1.02) return ['The jaw is working at its limit. Feed it less or open its setting.', 'warn'];
         if (t.holdJaw) return ['Bin full: the jaw feed has stopped and waits.', 'warn'];
-        if (t.bin > 0.8) return ['The bin is filling up. Feed the jaw less, or open the cone.', 'warn'];
+        // the same limits as the green on the gauges, and praise only when both needles are in it
+        const [b0, b1] = TowerSim.GREEN.bin, [c0, c1] = TowerSim.GREEN.cone;
+        if (t.bin > b1) return ['The bin is filling up. Feed the jaw less, or open the cone.', 'warn'];
         if (t.bin < 0.06) return ['The bin is empty and the cone starves. Feed the jaw more.', 'warn'];
-        if (t.bin < 0.22) return ['The bin is getting low. Feed the jaw more.', 'warn'];
-        if (a[1] === 'warn' || c.level < 0.5) return a; return ['Bin in the green and the cone is full. Well run.', ''];
+        if (t.bin < b0) return ['The bin is getting low. Feed the jaw more.', 'warn'];
+        if (c.level > c1) return ['The cone is over the green. Feed it less from the bin.', 'warn'];
+        if (c.level < c0) return t.set.auto ? ['Filling the cone.', ''] : ['The cone is below the green. Feed it more from the bin.', 'warn'];
+        if (a[1] === 'warn') return a; return ['Bin and cone are both in the green. Well run.', ''];
       },
-      gauges: (t) => [bar2('Jaw', 'motor', () => t.jaw.m.power / t.jaw.m.Prated, 1.5, null, 1.02), bar2('Cone', 'motor', () => t.cone.load, 1.5, null, 1.02), bar2('Bin', '', () => t.bin, 1.1, [0.25, 0.8], 1), bar2('Cone', 'level', () => t.cone.level, 1.2, [0.5, 0.98], 1.1)]
+      gauges: (t) => [bar2('Jaw', 'motor', () => t.jawLoad || 0, 1.5, null, 1.02), bar2('Cone', 'motor', () => t.cone.load, 1.5, null, 1.02), bar2('Bin', '', () => t.bin, 1.1, TowerSim.GREEN.bin, 1), bar2('Cone', 'level', () => t.cone.level, 1.2, TowerSim.GREEN.cone, 1.1)]
     };
   }
   const bar2 = (lab, sub, get, max, band, hot) => ({ lab, sub, get, max, band, hot, s: get() || 0 });
@@ -63,8 +68,8 @@
     if (s.bounceRate > 2) return ['The bowl is jumping (ring bounce). Open the setting or feed less.', 'bad'];
     if (s.load > 1.02) return ['The motor is overloaded. Open the setting or feed less.', 'warn'];
     if (s.holdFeed) return ['Hopper full. The feed waits.', 'warn'];
-    if (s.time > 8 && s.level < 0.3) return ['Chamber nearly empty: stones break one by one, coarse and flat. Feed more.', 'warn'];
-    if (s.level > 1.0) return ['Hopper nearly full. Feed less.', 'warn'];
+    if (s.time > 8 && s.level < 0.55) return ['Chamber below the green: stones break one by one, coarse and flat. Feed more.', 'warn'];
+    if (s.level > 0.98) return ['Hopper nearly full. Feed less.', 'warn'];
     if (s.level >= 0.55) return ['Chamber full: stone crushes stone. Fine, cubical product.', ''];
     return ['Filling the chamber.', ''];
   }
@@ -95,7 +100,7 @@
     if (msgT > 0) msgT -= 0.12; else tip(STAGES[stage].tip(sim));
     const st = M.state === 'trip' ? ['Tripped', 'bad'] : M.state === 'stop' ? ['Stopped', ''] : s.clearing > 0 ? ['Clearing', 'warn'] : s.load > 1.02 ? ['Overload', 'warn'] : ['Running', 'run']; txt($('state'), st[0]); cls($('state'), 'chip ' + st[1]);
     const d = s.sizeAt(0.95), cu = s.cubic; txt($('hT'), fmtN(s.tphOut)); txt($('hS'), d == null ? '–' : fmtN(d)); txt($('hC'), cu == null ? '–' : fmtN(cu * 100));
-    if (G2) G2.forEach((b, i) => { b.s += (b.get() - b.s) * 0.35; txt($('n' + i), fmtN(b.s * 100) + '%'); const e = $('i' + i); e.style.transform = `scaleX(${clamp(b.s / b.max, 0, 1)})`; e.style.background = b.s > b.hot ? '#e1412a' : b.band && b.s < b.band[0] ? '#ffb52e' : '#c9c2b2'; }); else {
+    if (G2) G2.forEach((b, i) => { b.s = b.band ? b.get() : b.s + (b.get() - b.s) * 0.35; txt($('n' + i), fmtN(b.s * 100) + '%'); const e = $('i' + i); e.style.transform = `scaleX(${clamp(b.s / b.max, 0, 1)})`; e.style.background = b.s > b.hot ? '#e1412a' : b.band && b.s < b.band[0] ? '#ffb52e' : '#c9c2b2'; }); else {
     txt($('mA'), fmtN(M.amps)); txt($('mP'), fmtN(s.load * 100) + '%'); $('mB').style.transform = `scaleX(${clamp(s.load / 1.5, 0, 1)})`; $('mB').style.background = s.load > 1.02 ? '#e1412a' : s.load > 0.9 ? '#ffb52e' : '#c9c2b2'; cls($('gM'), 'g' + (s.load > 1.1 || M.state === 'trip' ? ' hot' : ''));
     const lv = STAGES[stage].level ? STAGES[stage].level(sim) : s.level; txt($('lV'), fmtN(lv * 100)); $('lB').style.transform = `scaleX(${clamp(lv / 1.2, 0, 1)})`; }
     for (const r of rows) { const v = r.get(); htm(r.v, r.show(v)); if (r.drag > 0) r.drag -= 0.12; else if (+r.inp.value !== v) r.inp.value = v; if (r.autoB) cls(r.autoB, 'auto' + (r.auto.get() ? ' on' : '')); }
@@ -140,7 +145,7 @@
     requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (S.pause) return; time += dt; acc = Math.min(acc + dt, 4 / 120);
     while (acc >= 1 / 120) { const t0 = performance.now(); sim.step(1 / 120); P.step.push(performance.now() - t0); if (P.step.length > 1200) P.step.shift(); acc -= 1 / 120; }
     shake *= Math.exp(-dt * 7); if (shake < 0.2) shake = 0; camStep(dt); draw(dt); ui(dt);
-    if (S.snd) { const s = STAGES[stage].main(sim); Sound.update(s, { hour: 10, beltLoad: s.tphOut / 20 }, dt); } if (sim.trimFx) sim.trimFx(); else if (sim.fx.length > 60) sim.fx.splice(0, sim.fx.length - 60);
+    if (S.snd) { const s = STAGES[stage].main(sim); Sound.update(sim.soundSim ? sim.soundSim() : s, { hour: 10, beltLoad: s.tphOut / 20 }, dt); } if (sim.trimFx) sim.trimFx(); else if (sim.fx.length > 60) sim.fx.splice(0, sim.fx.length - 60);
     if (bench && (P.n = (P.n + 1) % 30) === 0) { const m = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * p)] || 0; $('perf').style.display = 'block'; $('perf').textContent = `step ${m(P.step, .5).toFixed(2)} / ${m(P.step, .95).toFixed(2)} ms\nframe ${m(P.frame, .5).toFixed(1)} / ${m(P.frame, .95).toFixed(1)} ms\nstones ${(sim.rocks || []).length}`; }
   }
   S = { snd: false, size: q.get('size') ? +q.get('size') : 1, seed: q.get('seed') ? +q.get('seed') : undefined, view: q.get('view') || '', pause: !!q.get('pause') };

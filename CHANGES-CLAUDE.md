@@ -6,6 +6,7 @@
 - **To trinn i tårn:** kjeftknuseren PE-600×900 øverst, bufferlomme med mater, sikt som slipper småstein forbi, kjegleknuser under. Returbånd for grov stein kan slås av og på. Begge knuserne kjører full fysikk. Mellom dem bokføres steinen i kilo.
 - Utseendet er stil A («New»), kopiert uendret fra `look-day` 4be9c43 til `playable/vendor/`. Når den er flettet: `LOOK=src node playable/build.js`.
 - **Anslag, ikke kilder:** slag, turtall, klemkraft, hvor bratt kraften stiger ved trang spalte, andel flisig stein, og hvor mange snitt bildet står for (`K`, `KJ`).
+- Rettet: meldingen «Well run» kommer bare når lomme og kjegle begge er i det grønne på målerne. Med AUTO er begge der nesten hele tiden. Kjeften høres i tårnet, og motormåleren viser snittet av de siste sekundene.
 - Tester: `playable_test` (massebalanse, stein i stålet, stål, stopp og tømming), `playable_ui` (alle knapper i tre skjermstørrelser). Ikke testet på telefon.
 
 ## 2026-12-24 – mer å bygge for de som har kommet langt (gren `more-gear`, ikke flettet, ikke pushet)
