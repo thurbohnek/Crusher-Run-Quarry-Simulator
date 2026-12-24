@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – BETA på `main`: IKKE push til `live` før Ørjan har sagt ja
+- `main` inneholder nå alt fra 24.12 samlet: grafikkvalget Classic / New, åtte språk, ordreløypa fra dag 1, sjekkliste på ordrer, ordrestørrelser, stort anlegg og flere steinbrudd. Detaljer i avsnittene under.
+- **Ørjan skal prøve betaen på telefon først.** Trenger en annen chat å rette noe i live-spillet nå, må det gjøres fra grenen `live` (`457f199`), ikke fra `main`.
+
 ## 2026-12-24 – sju språk sjekket på skjerm (gren `final`, ikke pushet)
 - Spansk, portugisisk, fransk, tysk, italiensk, polsk og russisk, alle «(Beta)». Hvert språk er vist på 181 skjermbilder i to telefonstørrelser. Tekster som ble kuttet, er kortet ned. Datoen begynner alltid med stor bokstav.
 - Språktestene viser nå også «Order finished», siste ordre og ingen ordrer.
