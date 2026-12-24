@@ -137,9 +137,17 @@ const LookM = (() => {
     const [a, b, c, d] = P, nx = d[0] - a[0], ny = d[1] - a[1]; poly(ctx, P); ctx.fillStyle = lin(ctx, a[0], a[1], d[0], d[1], [0, '#a7aaa8'], [0.28, '#787a78'], [0.7, '#4c4e51'], [1, '#26282d']); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = E.pat('noise'); ctx.fill();
     for (const t of teeth) { const v = t.lv, w = 0.62; ctx.fillStyle = 'rgba(10,12,18,.5)'; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = 'rgba(255,252,240,.34)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }
     ctx.fillStyle = lin(ctx, 0, a[1], 0, b[1], [0, 'rgba(255,240,206,.2)'], [0.45, 'rgba(0,0,0,0)'], [1, 'rgba(6,9,22,.42)']); ctx.fill(); ctx.restore(); poly(ctx, P); ctx.strokeStyle = 'rgba(6,8,16,.8)'; ctx.lineWidth = 1.8; ctx.stroke();
-    for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * 0.76, a[1] + (b[1] - a[1]) * t + ny * 0.76, 5.2); }
+    const bk = nb === 6 ? 0.6 : 0.76;   // (the fixed jaw's back edge is behind the frame: its bolts sit further out, or the frame cuts them in half)
+    for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * bk, a[1] + (b[1] - a[1]) * t + ny * bk, 5.2); }
+    const fl = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / fl, uy = (b[1] - a[1]) / fl, nl = Math.hypot(nx, ny);
     for (let i = 0; i < teeth.length; i++) {
       const v = teeth[i].lv, w = clamp(wear ? wear[i] : 0, 0, 1.2), m = { x: (v[0].x + v[3].x) / 2, y: (v[0].y + v[3].y) / 2 }, q = { x: (v[1].x + v[2].x) / 2, y: (v[1].y + v[2].y) / 2 }, path = (root) => { ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); ctx.quadraticCurveTo(v[1].x, v[1].y, q.x, q.y); ctx.quadraticCurveTo(v[2].x, v[2].y, v[3].x, v[3].y); if (root) { ctx.lineTo(v[3].x + nx * root, v[3].y + ny * root); ctx.lineTo(v[0].x + nx * root, v[0].y + ny * root); ctx.closePath(); } };   // root: grown into the plate, no line between them
+      // worn flat: no tooth left to draw, a ground face on the plate's own front (the teeth's line has sunk into the plate, the stones stop at the front)
+      if (((v[0].x - v[1].x) * nx + (v[0].y - v[1].y) * ny) / nl < 1.5) {
+        const s0 = (v[0].x - a[0]) * ux + (v[0].y - a[1]) * uy, s1 = (v[3].x - a[0]) * ux + (v[3].y - a[1]) * uy, e = (s1 - s0) * 0.07, p = (s, k) => [a[0] + ux * s + nx * k, a[1] + uy * s + ny * k];
+        band(ctx, p(s0 - e, 0), p(s1 + e, 0), nx / nl, ny / nl, 13, [250, 249, 242], 0.85); ctx.strokeStyle = 'rgba(20,22,30,.35)'; ctx.lineWidth = 1; for (const q of [0.2, 0.55, 0.8]) { const c0 = p(s0 + (s1 - s0) * q, 0.03), c1 = p(s0 + (s1 - s0) * (q + 0.12), 0.2); ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke(); }
+        continue;
+      }
       path(0.09); ctx.fillStyle = lin(ctx, v[0].x, v[0].y, v[3].x, v[3].y, [0, '#9a9c9b'], [0.32, rgb(mix([190, 192, 188], [250, 249, 242], Math.min(1, w * 1.6)))], [0.62, '#7c7e80'], [1, '#26282e']); ctx.fill(); path(); ctx.strokeStyle = 'rgba(8,10,18,.65)'; ctx.lineWidth = 1; ctx.stroke();
       ctx.strokeStyle = `rgba(255,255,250,${0.6 + Math.min(0.4, w)})`; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo((v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2); ctx.quadraticCurveTo(v[1].x, v[1].y, q.x, q.y); ctx.stroke(); void m;
     }
