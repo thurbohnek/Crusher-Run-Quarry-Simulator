@@ -155,7 +155,7 @@ class ConeSim {
   feedWanted() {
     const T = this.tier; if (!this.set.auto) return this.set.tph;
     // level control: the feeder follows the level in the hopper (a real option on these machines)
-    const e = 0.82 - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
+    const e = (this.target ?? 0.82) - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
     return clamp(want, 0, T.tph[1] * 1.15) * clamp(1 + (0.94 - this.load) * 5, 0, 1);   // and it holds back when the motor nears its limit
   }
   feedStep(dt) {
@@ -180,10 +180,8 @@ class ConeSim {
     if (b) { b.vx = vx; b.vy = vy; this.take(b.rock.mass); } return b;
   }
   // a digger tooth: thicker than the setting, so only the hydraulics can let it through
-  addSteel(x, y, vx = 0) {
-    const k = this.tier.mmpx / 1.2 / this.mmpx, l = 215 * k, h = 66 * k, p = [[-l / 2, -h / 2], [l * 0.28, -h * 0.4], [l / 2, -h * 0.1], [l / 2, h * 0.14], [l * 0.28, h * 0.42], [-l / 2, h / 2]].map(([a, b]) => ({ x: a, y: b, f: false }));
-    const b = this.addRock(p, x, y, 0.1, MATS.steel); b.vx = vx; this.bal.steelIn++; this.emit('steelIn'); return b;
-  }
+  addSteelPoly(mmpx = this.mmpx) { const k = this.tier.mmpx / 1.2 / mmpx, l = 215 * k, h = 66 * k; return [[-l / 2, -h / 2], [l * 0.28, -h * 0.4], [l / 2, -h * 0.1], [l / 2, h * 0.14], [l * 0.28, h * 0.42], [-l / 2, h / 2]].map(([a, b]) => ({ x: a, y: b, f: false })); }
+  addSteel(x, y, vx = 0) { const b = this.addRock(this.addSteelPoly(), x, y, 0.1, MATS.steel); b.vx = vx; this.bal.steelIn++; this.emit('steelIn'); return b; }
   steel() { if (this.source === 'belt') { this.steelDue = 1; } else this.addSteel(0, CG.THROAT - 260); }
   // ---------- crushing ----------
   crushStep(dt) {
@@ -307,9 +305,9 @@ class ConeSim {
       const hub = p.y > 470 && p.y < 800 ? 250 : 0; if (Math.abs(p.x) < hub) { p.x = Math.sign(p.x || 1) * hub; p.vx = Math.sign(p.x) * 90; }
       if (p.y > CG.BELT_Y - r * 0.7) { p.st = 2; p.y = CG.BELT_Y - r * 0.7 - (p.lay = this.rng() * Math.min(26, 6 + this.tphOut / this.tier.tph[1] * 34)); p.va = 0; if (p.poly) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, belt: true }); }
     } else if (p.st === 2) {
-      p.x -= this.beltV * dt; if (p.x < CG.INC) { const H = CG.HEAD, k = (CG.INC - p.x) / (CG.INC - H[0]); p.y = CG.BELT_Y - r * 0.7 - (p.lay || 0) - k * (CG.BELT_Y - H[1]); if (k >= 1) { p.st = 3; p.vx = -this.beltV * 0.9; p.vy = -this.beltV * 0.2; } }
-      if (!p.poly && !p.thin && p.x < -880) { p.thin = 1; if (p.id % 3) { p.gone = 1; } else p.r *= 1.3; }   // past the scale and off to the pile: one grain stands for three
-      if (!p.counted && p.x < CG.SCALE) { p.counted = 1; this.weigh(p); }
+      p.x -= this.beltV * dt; if (p.x < CG.INC) { const H = CG.HEAD, k = (CG.INC - p.x) / (CG.INC - H[0]); p.y = CG.BELT_Y - r * 0.7 - (p.lay || 0) - k * (CG.BELT_Y - H[1]); if (k >= 1) { if (this.atHead && !p.counted && this.atHead(p)) { p.gone = 1; return; } p.st = 3; p.vx = -this.beltV * 0.9; p.vy = -this.beltV * 0.2; } }
+      if (!p.poly && !p.thin && p.counted && p.x < -880) { p.thin = 1; if (p.id % 3) { p.gone = 1; } else p.r *= 1.3; }   // past the scale and off to the pile: one grain stands for three
+      if (!p.counted && !this.atHead && p.x < CG.SCALE) { p.counted = 1; this.weigh(p); }
     } else { p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > this.pileTop(p.x)) p.gone = 1; }
   }
   pile() { const R = Math.pow(this.pileT * 1.2, 1 / 3) * 900 / this.mmpx; return { cx: CG.HEAD[0] - 190, R: Math.min(620, R), H: Math.min(620, R) * 0.62 }; }

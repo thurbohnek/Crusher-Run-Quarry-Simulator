@@ -18,6 +18,33 @@
   };
   if (typeof TowerSim !== 'undefined') STAGES.tower = towerStage();
 
+  function towerStage() {
+    return {
+      name: 'Two-stage tower', make: () => new TowerSim({ seed: S.seed, ret: S.ret }), main: (t) => t.cone,
+      views: { Whole: [-2060, -4060, 1070, 1180], Jaw: [-1690, -3990, -170, -1630], Bin: [-1240, -1800, 260, -470], Cone: [-700, -900, 720, 560] },
+      rows: (t) => [{ id: 'jaw', lab: 'Jaw feed', min: 0, max: 400, step: 10, get: () => t.jsave.feedMm, set: (v) => { t.jsave.feedMm = v; }, show: (v) => `${fmtN(v)}<small> mm/s</small>` },
+        { id: 'feed', lab: 'Bin feeder', min: 0, max: 160, step: 5, get: () => t.set.auto ? (t.feedNow || 0) : t.set.feed, set: (v) => { t.set.auto = false; t.set.feed = v; }, show: (v) => `${fmtN(v)}<small> t/h</small>`, auto: { get: () => t.set.auto, tog: () => { t.set.auto = !t.set.auto; if (!t.set.auto) t.set.feed = Math.round((t.feedNow || 0) / 5) * 5; say(t.set.auto ? 'Auto: the feeder keeps the cone full, as long as the bin has stone.' : 'Manual: you feed the cone from the bin.'); } } },
+        cssRow(t.cone, 'Cone setting')],
+      btns: (t) => [{ ...startBtn(t.cone), small: () => t.cone.m.state === 'trip' ? 'clear first' : 'plant', on: () => { const s = t.cone; if (s.m.state === 'run') t.stop(); else if (s.m.state === 'trip') say('The cone has tripped on a full chamber. Press Clear first.', 'bad'); else if (s.clearing > 0) say('Wait until the bowl is down again.', 'warn'); else t.start(); } }, clearBtn(t.cone),
+        { t: 'Steel', small: 'in the feed', on: () => { t.steel(); say('A digger tooth is in the feed. It has to get through both crushers.', 'warn'); } },
+        { t: 'Return', small: () => t.set.ret ? 'belt on' : 'belt off', cls: () => t.set.ret ? 'green' : '', on: () => { t.setRet(!t.set.ret); S.ret = t.set.ret; say(t.set.ret ? `Return belt on: stones over ${TW.MESH} mm go up to the bin and around again.` : 'Return belt off: everything goes to the pile.'); } },
+        { t: () => `Jaw ${t.jsave.css}`, small: 'mm setting', on: () => { const o = [65, 80, 95, 110], c = o[(o.indexOf(t.jsave.css) + 1) % 4]; t.jsave.css = c; Machine.setCSS(t.jaw, c); say(`Jaw setting ${c} mm. ${c < 80 ? 'Smaller stones to the cone, less through the jaw.' : c > 95 ? 'Coarser stones: more work for the cone.' : ''}`); } }],
+      tip: (t) => {
+        const c = t.cone, j = t.jaw, a = coneTip(c); if (a[1] === 'bad' || c.m.state !== 'run' || c.clearing > 0) return a;
+        if (j.m.state === 'trip') return ['The jaw has tripped. It is emptied and starts again.', 'bad'];
+        if (j.m.state === 'relief') return ['The jaw opens to let the steel through.', 'warn'];
+        if (t.bal.spill > (t._sp || 0)) { t._sp = t.bal.spill; return ['The bin runs over! Stone is lost over the edge.', 'bad']; }
+        if (t.holdJaw) return ['Bin full: the jaw feed has stopped and waits.', 'warn'];
+        if (t.bin > 0.8) return ['The bin is filling up. Feed the jaw less, or open the cone.', 'warn'];
+        if (t.bin < 0.06) return ['The bin is empty and the cone starves. Feed the jaw more.', 'warn'];
+        if (t.bin < 0.22) return ['The bin is getting low. Feed the jaw more.', 'warn'];
+        if (a[1] === 'warn') return a; return ['Bin in the green and the cone is full. Well run.', ''];
+      },
+      gauges: (t) => [bar2('Jaw', 'motor', () => t.jaw.m.power / t.jaw.m.Prated, 1.5, null, 1.02), bar2('Cone', 'motor', () => t.cone.load, 1.5, null, 1.02), bar2('Bin', '', () => t.bin, 1.1, [0.25, 0.8], 1), bar2('Cone', 'level', () => t.cone.level, 1.2, [0.5, 0.98], 1.1)]
+    };
+  }
+  const bar2 = (lab, sub, get, max, band, hot) => ({ lab, sub, get, max, band, hot, s: 0 });
+
   const fmtN = (v) => Math.round(v).toString();
   function feedRow(s) { return { id: 'feed', lab: 'Feed', min: 0, max: Math.round(s.tier.tph[1] * 1.1 / 10) * 10, step: 5, get: () => s.set.auto ? (s.feedNow || 0) : s.set.tph, set: (v) => { s.set.auto = false; s.set.tph = v; }, show: (v) => `${fmtN(v)}<small> t/h</small>`, auto: { get: () => s.set.auto, tog: () => { s.set.auto = !s.set.auto; if (!s.set.auto) s.set.tph = Math.round((s.feedNow || 0) / 5) * 5; say(s.set.auto ? 'Auto: the feeder follows the level in the hopper.' : 'Manual feed: keep the level in the green.'); } } }; }
   function cssRow(s, lab) { return { id: 'css', lab, min: s.tier.css[0], max: s.tier.css[1], step: 1, get: () => s.set.css, set: (v) => s.setCss(v), show: (v) => `${fmtN(v)}<small> mm</small>` }; }
@@ -43,12 +70,12 @@
   }
 
   // ---------- panel ----------
-  let rows = [], btns = [], gM, lastTip = '';
+  let rows = [], btns = [], G2 = null, gM, lastTip = '';
   function panel() {
     const st = STAGES[stage]; $('tabs').innerHTML = ''; for (const k in STAGES) { const b = document.createElement('button'); b.textContent = STAGES[k].name; b.className = k === stage ? 'on' : ''; b.id = 'tab-' + k; b.onclick = () => { if (k !== stage) open(k); }; $('tabs').append(b); }
     { const b = document.createElement('button'); b.id = 'snd'; b.textContent = S.snd ? 'Sound' : 'Mute'; b.onclick = () => { S.snd = !S.snd; if (S.snd) { Sound.init(); Sound.unlock(); } Sound.setOn(S.snd); b.textContent = S.snd ? 'Sound' : 'Mute'; }; $('tabs').append(b); }
-    $('gauges').innerHTML = (st.gauges || [1, 1, 1]) && `<div class="g" id="gM"><div class="lab">Motor</div><div class="val"><span id="mA">0</span><small>A</small> <small id="mP"></small></div><div class="bar"><i id="mB"></i><u id="mU"></u></div></div><div class="g" id="gL"><div class="lab">${st.levLab || 'Chamber level'}</div><div class="val"><span id="lV">0</span><small>%</small></div><div class="bar"><b id="lG"></b><i id="lB"></i></div></div><div class="g"><div class="lab">Size curve <span id="cT"></span></div><canvas id="curve"></canvas></div>`;
-    gM = null; $('mU').style.left = 100 / 1.5 + '%'; $('lG').style.left = 55 / 1.2 + '%'; $('lG').style.width = 43 / 1.2 + '%';
+    G2 = st.gauges ? st.gauges(sim) : null; if (G2) { const one = (b, i) => `<div class="b2"><span class="lab">${b.lab} ${b.sub}</span><b class="n" id="n${i}">0</b><div class="bar">${b.band ? `<b style="left:${b.band[0] / b.max * 100}%;width:${(b.band[1] - b.band[0]) / b.max * 100}%"></b>` : `<u style="left:${100 / b.max}%"></u>`}<i id="i${i}"></i></div></div>`; $('gauges').innerHTML = `<div class="g">${one(G2[0], 0)}${one(G2[1], 1)}</div><div class="g">${one(G2[2], 2)}${one(G2[3], 3)}</div><div class="g"><div class="lab">Size curve</div><canvas id="curve"></canvas></div>`; } else $('gauges').innerHTML = `<div class="g" id="gM"><div class="lab">Motor</div><div class="val"><span id="mA">0</span><small>A</small> <small id="mP"></small></div><div class="bar"><i id="mB"></i><u id="mU"></u></div></div><div class="g" id="gL"><div class="lab">${st.levLab || 'Chamber level'}</div><div class="val"><span id="lV">0</span><small>%</small></div><div class="bar"><b id="lG"></b><i id="lB"></i></div></div><div class="g"><div class="lab">Size curve <span id="cT"></span></div><canvas id="curve"></canvas></div>`;
+    gM = null; if (!G2) $('mU').style.left = 100 / 1.5 + '%'; if (!G2) $('lG').style.left = 55 / 1.2 + '%'; if (!G2) $('lG').style.width = 43 / 1.2 + '%';
     $('rows').innerHTML = ''; rows = st.rows(sim); for (const r of rows) {
       const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<div><div class="lab">${r.lab}</div><div class="v"></div></div><button class="m" aria-label="${r.lab} down">−</button><input type="range" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"><button class="p" aria-label="${r.lab} up">+</button>`; d.id = 'row-' + r.id; $('rows').append(d);
       r.v = d.querySelector('.v'); r.inp = d.querySelector('input'); const put = (v) => { r.set(clamp(v, r.min, r.max)); r.inp.value = r.get(); }; r.inp.oninput = () => { r.drag = 0.6; put(+r.inp.value); };
@@ -68,8 +95,9 @@
     if (msgT > 0) msgT -= 0.12; else tip(STAGES[stage].tip(sim));
     const st = M.state === 'trip' ? ['Tripped', 'bad'] : M.state === 'stop' ? ['Stopped', ''] : s.clearing > 0 ? ['Clearing', 'warn'] : s.load > 1.02 ? ['Overload', 'warn'] : ['Running', 'run']; txt($('state'), st[0]); cls($('state'), 'chip ' + st[1]);
     const d = s.sizeAt(0.95), cu = s.cubic; txt($('hT'), fmtN(s.tphOut)); txt($('hS'), d == null ? '–' : fmtN(d)); txt($('hC'), cu == null ? '–' : fmtN(cu * 100));
+    if (G2) G2.forEach((b, i) => { b.s += (b.get() - b.s) * 0.35; txt($('n' + i), fmtN(b.s * 100) + '%'); const e = $('i' + i); e.style.transform = `scaleX(${clamp(b.s / b.max, 0, 1)})`; e.style.background = b.s > b.hot ? '#e1412a' : b.band && b.s < b.band[0] ? '#ffb52e' : '#c9c2b2'; }); else {
     txt($('mA'), fmtN(M.amps)); txt($('mP'), fmtN(s.load * 100) + '%'); $('mB').style.transform = `scaleX(${clamp(s.load / 1.5, 0, 1)})`; $('mB').style.background = s.load > 1.02 ? '#e1412a' : s.load > 0.9 ? '#ffb52e' : '#c9c2b2'; cls($('gM'), 'g' + (s.load > 1.1 || M.state === 'trip' ? ' hot' : ''));
-    const lv = STAGES[stage].level ? STAGES[stage].level(sim) : s.level; txt($('lV'), fmtN(lv * 100)); $('lB').style.transform = `scaleX(${clamp(lv / 1.2, 0, 1)})`;
+    const lv = STAGES[stage].level ? STAGES[stage].level(sim) : s.level; txt($('lV'), fmtN(lv * 100)); $('lB').style.transform = `scaleX(${clamp(lv / 1.2, 0, 1)})`; }
     for (const r of rows) { const v = r.get(); htm(r.v, r.show(v)); if (r.drag > 0) r.drag -= 0.12; else if (+r.inp.value !== v) r.inp.value = v; if (r.autoB) cls(r.autoB, 'auto' + (r.auto.get() ? ' on' : '')); }
     for (const b of btns) { htm(b.e, val(b.t) + `<small>${val(b.small) || ''}</small>`); cls(b.e, val(b.cls) || ''); }
     curve(s);
@@ -98,7 +126,7 @@
 
   // ---------- run ----------
   function open(k) {
-    stage = k; sim = STAGES[k].make(); if (sim.on) sim.on((t) => { if (t === 'bounce') shake = Math.max(shake, 5); if (t === 'tramp') { shake = 7; } if (t === 'steelOut') say('The steel is out on the belt. The bowl is back on its setting.', ''); if (t === 'trip') shake = 6; }); panel(); resize(true);
+    stage = k; sim = STAGES[k].make(); if (sim.on) sim.on((t) => { if (t === 'bounce') shake = Math.max(shake, 5); if (t === 'tramp') { shake = 7; } if (t === 'steelOut') say('The steel is out on the belt. The bowl is back on its setting.', ''); if (t === 'trip') shake = 6; if (t === 'relief') shake = 5; }); panel(); resize(true);
     const v = STAGES[k].views, first = Object.keys(v)[0]; setView(S.view && v[S.view] ? S.view : cssH < 720 && v.Chamber ? 'Chamber' : first, true); uiT = 0; window.PLAY = { get sim() { return sim; }, get C() { return C; }, setView, open, S, step: (n) => { for (let i = 0; i < n; i++) sim.step(1 / 120); }, draw, perf: P };
   }
   function resize(keep) {
