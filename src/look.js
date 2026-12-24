@@ -385,7 +385,7 @@ const Look = (() => {
       rect(0, 0, 8600, 1500, '#77736c'); for (let y = 0; y < 1500; y += 500) for (let x = (y / 500 % 2) * -700; x < 8600; x += 1400) { const a = Math.max(0, x); rect(a + 20, y + 20, Math.min(8600, x + 1400) - a - 40, 460, '#96918a'); rect(a + 20, y + 440, Math.min(8600, x + 1400) - a - 40, 40, '#b9b2a6'); }
       heap(350, 2450, 1250, '#a98f62', '#d8bd86'); heap(3150, 2450, 1400, '#7d7a76', '#aaa69e'); heap(5950, 2350, 1050, '#8c7458', '#bb9f78'); for (const x of [-120, 2780, 5680, 8420]) { rect(x, 0, 330, 1100, '#8a857d'); rect(x, 1060, 330, 60, '#c9c1b2'); rect(x, 0, 60, 1100, '#aaa498'); } });
     // the site pickup is parked in front of the office
-    const px = up.grapple && up.sales && up.early ? [S.x0 + 11.6, 5.1] : [S.x0 + 1.4, 7.5]; at(px[0], px[1], 5300, 1700, () => { g.scale(mm, mm); E.drawPickup(g, 0, 0, (v) => v / mm, sim.save && sim.save.company); });
+    const px = up.grapple && up.sales && up.early ? [S.x0 + 0.4, 7.4] : [S.x0 + 1.4, 7.5]; at(px[0], px[1], 5300, 1700, () => { g.scale(mm, mm); E.drawPickup(g, 0, 0, (v) => v / mm, sim.save && sim.save.company); });
   }
   // how far left of the stacker's head the picture goes (mm): in New the pickup stands in front, so the plant can be bigger
   function leftMm(sim, P, headX) {
