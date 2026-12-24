@@ -1666,7 +1666,7 @@ const Render = (() => {
       loadMs = 0;
       for (const it of Lo.items) if (!it.out) {
         const lx = it.lx - (it.sl || 0);
-        if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet) hid.push(it); continue; }
+        if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) hid.push(it); continue; }
         drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet);
       }
       for (const it of hid) { if (loadMs >= LOAD_MS) break; loadSprite(it, wet); } }
@@ -1745,7 +1745,7 @@ const Render = (() => {
     loadMs += performance.now() - t;
   }
   function drawLoadRock(it, x, y, a, wet) {
-    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet) && loadMs < LOAD_MS) loadSprite(it, wet);
+    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) && loadMs < LOAD_MS) loadSprite(it, wet);
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
     else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
