@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – tyrkisk og magneten, lagt på versjonen spillerne har (Ørjan ba om det kl. 15.07)
+- Tyrkisk (Beta): velges av seg selv på en telefon med tyrkisk, ellers i Settings → Language. Språkmotoren fra `main`, 34 gamle tekster oversatt i tillegg. Engelsk er uendret. Ikke lest av noen med tyrkisk som morsmål.
+- Overband magnet: butikkteksten sier at den henger etter kjeften og ikke kan redde toggle plate, og hva som hjelper. Melding når den tar stål, forklaring når plata ryker, rettet råd fra formannen, større magnet med lampe på PE-400.
+- Ingenting av den nye versjonen (grafikk, kjegle, tipping) er med.
+
 ## 27.12.2026 – skjult betabryter
 - Sju raske trykk på versjonslinjen nederst i Settings gir en knapp som bytter akkurat den telefonen til betaen (`main`) og tilbake. Lagringen er den samme. Vanlige spillere ser ingenting.
 - Ellers er spillet likt 457f199.

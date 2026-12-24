@@ -23,6 +23,7 @@
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
   let tab = 'overview';
 
+  I18N.start();   // the language (src/i18n.js): every text below is English and is translated as it reaches the page
   Render.init(cv);
   // The keyboard for a name field makes the web view shorter; the board must not shrink and jump under the finger
   // while you type (Ørjan 20.12.2026). It keeps its size until the field is left.
@@ -143,7 +144,7 @@
       toast(heat && worn ? `The motor overload relay tripped. ${worn.text} Fix it in the Workshop after the shift, and feed slower until then.`
         : heat ? 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.'
           : 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
-    else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); shake = 14; }
+    else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); if (sim.up.magnet) toast('The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.', 6500); shake = 14; }
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
     else if (type === 'relief') toast(o && o.steel ? 'The hydraulics opened the jaws and let the steel through.' : 'Overload: the hydraulics opened the jaws for a moment.', 2800);
@@ -164,6 +165,7 @@
   // the strip sits right under the HUD; the Show all pill goes under the strip
   let goalShown = null, goalOpenT = 0;
   function placeGoal() {
+    I18N.flush();   // the sizes below are those of the translated text
     const el = $('goal'), bv = $('bView'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
     if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; return; }
     el.style.top = (h.bottom - w.top) + 'px';
@@ -336,13 +338,14 @@
       </div>
       <div class="pad" id="tabBody"></div>
       <div class="foot"><button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
+    I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     { const tb = $('tabsBar'), on = tb.querySelector('.on'), fade = () => tb.classList.toggle('more', tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4);   // a fading edge shows the row scrolls
       if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20; fade(); tb.onscroll = fade; }
     $('bShift').onclick = startShift;
     const body = $('tabBody');
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
-    ov.scrollTop = keep; roTab = tab;
+    I18N.flush(); ov.scrollTop = keep; roTab = tab;
   }
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // also ' : safe in any attribute
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -480,7 +483,7 @@
       ${!c ? `<div class="row"><button class="btn pri" id="bOdAcc" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept the ' + Career.grandInfo(save).short + ' (all 3 lots)' : o.frameOf ? 'Sign the frame agreement' : 'Accept order'}</button><button class="btn" id="bOdDec">Decline</button></div>` : ''}
       ${c ? (() => { const T = Career.cancelTerms(save, id); return `<h3>Cancel</h3><div class="card"><div class="d">${T.fee ? `The customer charges ${kr(T.fee)} (10% of what is still undelivered)${T.set.length > 1 ? ' for all three lots' : ''}, and your reputation drops by ${T.rep}.` : 'You took it today and nothing is delivered yet: cancelling is free.'}${c.grand ? ` The ${Career.grandInfo(save).short} is cancelled as a whole; ${esc(Career.grandInfo(save).cust)} asks again in ten days.` : ''} What you have already delivered stays paid.</div><div class="row"><button class="btn sm" id="bOdCan" style="border-color:var(--red)">${c.grand ? 'Cancel the ' + Career.grandInfo(save).short : 'Cancel order'}</button></div></div>`; })() : ''}
       <p class="muted">Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.</p>`;
-    $('bOdBack').onclick = () => tabOrders(el);
+    $('bOdBack').onclick = () => tabOrders(el); I18N.flush();
     { const st = document.querySelector('#ovMain .sticktop'), bb = $('bOdBack'); if (st && bb) bb.style.top = st.offsetHeight + 'px'; }   // stays on screen under the money and the tabs
     if ($('bOdCss')) $('bOdCss').onclick = () => { save.css = a.css; Career.store(save); toast(save.up.hydro ? `CSS set to ${a.css} mm.` : `Shims changed: CSS ${a.css} mm.`, 2400, 'good'); orderDetail(el, id); };
     if ($('bOdAcc')) $('bOdAcc').onclick = () => { if (!tapOk()) return; if (Career.acceptOffer(save, id) === 'ok') { save.goals.flags.order = 1; Sound.ui('click'); } Career.store(save); goalsTick(null); renderOffice(); };
@@ -595,7 +598,7 @@
       html += `<h3>${g}</h3>`;
       for (const u of groups[g]) {
         const own = Career.owned(save, u.id), p = Career.priceOf(save, u);
-        html += `<div class="card ${own ? 'owned' : ''}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div></div>
+        html += `<div class="card ${own ? 'owned' : ''}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div>${u.note && u.note(save) ? `<div class="d" style="margin-top:4px;color:var(--amber)">${u.note(save)}</div>` : ''}</div>
           ${own ? '<span class="chip run">Owned</span>' : `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-buy="${u.id}" ${save.money >= p ? '' : 'disabled'}>${kr(p)}</button>`}</div></div>`;
       }
     }
@@ -705,7 +708,8 @@
   const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off';
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
-    return `<h3>Sound</h3>
+    return `<h3 translate="no">🌐 Language</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
+      <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>
       ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
@@ -740,6 +744,7 @@
     $('sAbout').onclick = aboutTap;
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
+    document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qRatio = Math.max(qRatio, 1.5); resize(); redraw(); };
@@ -772,7 +777,7 @@
   function settings(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
     let first = true;   // a toggle redraws the page where you are; only opening it starts at the top
-    const draw = () => { const top = first ? 0 : ov.scrollTop; first = false; ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; ov.scrollTop = top; };
+    const draw = () => { const top = first ? 0 : ov.scrollTop; first = false; ov.innerHTML = `<div class="pad"><h2>Settings</h2>${settingsHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bSetBk">Back</button></div></div>`; wireSettings(draw); $('bSetBk').onclick = back; I18N.flush(); ov.scrollTop = top; };
     draw();
   }
   function handbook(back) {
@@ -895,7 +900,7 @@
       <div class="finroll hidden" id="finRoll"><div class="finrollIn" id="finRollIn">
         <div class="credit">studio.grane presents</div>
         <h1 class="title">Crusher<br>Run</h1><div class="subtitle">Quarry Simulator</div>
-        <h3>${esc(save.company)}</h3>
+        <h3 translate="no">${esc(save.company)}</h3>
         <div class="ledger">${row('Working days', days)}${row('Delivered', tt(st.totalT) + ' t')}${row('Best day', tt(st.bestDay) + ' t')}${row('Orders filled', st.ordersDone || 0)}${row('Blocks split', st.splits || 0)}${row('Revenue', kr(st.totalKr || 0))}${row('In the bank', kr(save.money))}</div>
         <h3>Made by</h3>
         <p>Game design, code and physics<br><b>Studio.grane</b></p>
@@ -1304,8 +1309,8 @@
     if (!on) return;
     const st = L.b.rock.steel, kg = L.b.rock.mass;
     const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg / 10) * 10 + ' kg');
-    if ($('hoistLab').textContent !== lab) $('hoistLab').textContent = lab;
-    const a = st ? 'Scrap it' : 'Set aside'; if ($('bAside').textContent !== a) $('bAside').textContent = a;
+    if (I18N.srcOf($('hoistLab')) !== lab) $('hoistLab').textContent = lab;
+    const a = st ? 'Scrap it' : 'Set aside'; if (I18N.srcOf($('bAside')) !== a) $('bAside').textContent = a;
   }
   $('bLower').onclick = () => {
     if (mode !== 'shift' || paused || !sim.lift) return;
@@ -1584,7 +1589,7 @@
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
         cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
