@@ -8008,6 +8008,7 @@ const Render = (() => {
       const ck = aggKey(z, col, soil); if (!aggTiles.has(ck)) addJob('agg|' + ck, aggGen(z, col, soil), (tile) => { for (const m of tile.mips) settle(m); });
     }
   }
+  let lookNew = false;   // the look was just switched: all stones are repainted at once, also behind the pause menu
   function ensureLayers(sim, save, weather, dt) {
     // detail follows the zoom once the pinch has settled
     if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = camFor(sim).Z;
@@ -8055,7 +8056,7 @@ const Render = (() => {
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
-    spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
+    spriteBudget = lookNew ? 1e4 : 4; lookNew = false; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
@@ -8619,7 +8620,7 @@ const Render = (() => {
       const d = fxp.dust[i]; d.life += dt; if (d.life > d.max) { fxp.dust.splice(i, 1); continue; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy = d.vy * 0.97 - 8 * dt;
       const k = d.life / d.max, r = d.r * (1 + k * 2.4);
-      if (Look.on) { const q = r * (1.25 + k * 0.9), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
+      if (Look.on) { const q = r * (1.25 + k * 0.9), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * Math.min(1, 70 / fxp.dust.length) * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
       ctx.globalAlpha = 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1);
       ctx.drawImage(tintedPuff(d.col, L), d.x - r, d.y - r, r * 2, r * 2);
     }
@@ -8664,7 +8665,7 @@ const Render = (() => {
   }
   function viewInfo() { return view; }
   LookM.bind({ off, pat, makeNoise, seen });
-  Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; } });
+  Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
   return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
 
