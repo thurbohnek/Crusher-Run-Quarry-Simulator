@@ -9,7 +9,7 @@ const SC = Object.assign(base, {
   kit_all: { tier: 2, up: kit, view: 'all', pile: 900, truck: 3 }, kit4_all: { tier: 4, up: kit, view: 'all', pile: 900, truck: 3 }, kit_near: { tier: 1, up: kit }, screen_all: { tier: 2, up: { sikt: true, kjegle: true, scalper: true, loader: 2 }, view: 'all', pile: 900 }, mobile_all: { tier: 1, up: { mobile: true }, view: { zoom: 0.35 } },
   mid: { tier: 1, view: { zoom: 0.45, dx: 60 } }, mid2: { tier: 1, view: { zoom: 0.2, dx: 60 } }, close: { tier: 1, view: { zoom: 1.9 } }, late_near: { tier: 1, hour: 14.5 }, late_all: { tier: 1, hour: 14.5, view: 'all', pile: 300 },
   small_near: { tier: 0, w: 360, h: 640 }, small_all: { tier: 0, w: 360, h: 640, view: 'all' }, tab_near: { tier: 2, w: 820, h: 1180 }, tab_all: { tier: 2, w: 820, h: 1180, view: 'all', pile: 400 } });
-for (const k in SC) if (!SC[k].weather) SC[k].weather = 'sun';
+for (const k in SC) { if (!SC[k].weather) SC[k].weather = 'sun'; if (SC[k].tier > 1) SC[k].frames = 260; }   // (4 stone pictures are painted a frame: wait for all of them)
 (async () => {
   const [out, names, looks = 'classic,new'] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1 }); p.on('pageerror', e => console.log('ERR', e.stack.slice(0, 500)));
