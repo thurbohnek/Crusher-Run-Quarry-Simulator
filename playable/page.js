@@ -21,13 +21,13 @@
   function towerStage() {
     return {
       name: 'Two-stage tower', make: () => new TowerSim({ seed: S.seed, ret: S.ret }), main: (t) => t.cone,
-      views: { Whole: [-2060, -4060, 1070, 1180], Jaw: [-1690, -3990, -170, -1630], Bin: [-1240, -1800, 260, -470], Cone: [-700, -900, 720, 560] },
+      views: { Whole: [-2170, -4060, 1070, 1180], Jaw: [-1800, -3990, -280, -1630], Bin: [-1390, -1800, 200, -470], Cone: [-720, -900, 700, 560] },
       rows: (t) => [{ id: 'jaw', lab: 'Jaw feed', min: 0, max: 400, step: 10, get: () => t.jsave.feedMm, set: (v) => { t.jsave.feedMm = v; }, show: (v) => `${fmtN(v)}<small> mm/s</small>` },
         { id: 'feed', lab: 'Bin feeder', min: 0, max: 160, step: 5, get: () => t.set.auto ? (t.feedNow || 0) : t.set.feed, set: (v) => { t.set.auto = false; t.set.feed = v; }, show: (v) => `${fmtN(v)}<small> t/h</small>`, auto: { get: () => t.set.auto, tog: () => { t.set.auto = !t.set.auto; if (!t.set.auto) t.set.feed = Math.round((t.feedNow || 0) / 5) * 5; say(t.set.auto ? 'Auto: the feeder keeps the cone full, as long as the bin has stone.' : 'Manual: you feed the cone from the bin.'); } } },
         cssRow(t.cone, 'Cone setting')],
       btns: (t) => [{ ...startBtn(t.cone), small: () => t.cone.m.state === 'trip' ? 'clear first' : 'plant', on: () => { const s = t.cone; if (s.m.state === 'run') t.stop(); else if (s.m.state === 'trip') say('The cone has tripped on a full chamber. Press Clear first.', 'bad'); else if (s.clearing > 0) say('Wait until the bowl is down again.', 'warn'); else t.start(); } }, clearBtn(t.cone),
         { t: 'Steel', small: 'in the feed', on: () => { t.steel(); say('A digger tooth is in the feed. It has to get through both crushers.', 'warn'); } },
-        { t: 'Return', small: () => t.set.ret ? 'belt on' : 'belt off', cls: () => t.set.ret ? 'green' : '', on: () => { t.setRet(!t.set.ret); S.ret = t.set.ret; say(t.set.ret ? `Return belt on: stones over ${TW.MESH} mm go up to the bin and around again.` : 'Return belt off: everything goes to the pile.'); } },
+        { t: 'Return', small: () => t.set.ret ? 'belt on' : 'belt off', cls: () => t.set.ret ? 'green' : '', on: () => { t.setRet(!t.set.ret); S.ret = t.set.ret; say(t.set.ret ? `Return belt on: stones over ${TW.MESH} mm go around again.` : 'Return belt off: everything goes to the pile.'); } },
         { t: () => `Jaw ${t.jsave.css}`, small: 'mm setting', on: () => { const o = [65, 80, 95, 110], c = o[(o.indexOf(t.jsave.css) + 1) % 4]; t.jsave.css = c; Machine.setCSS(t.jaw, c); say(`Jaw setting ${c} mm. ${c < 80 ? 'Smaller stones to the cone, less through the jaw.' : c > 95 ? 'Coarser stones: more work for the cone.' : ''}`); } }],
       tip: (t) => {
         const c = t.cone, j = t.jaw, a = coneTip(c); if (a[1] === 'bad' || c.m.state !== 'run' || c.clearing > 0) return a;
@@ -43,7 +43,7 @@
       gauges: (t) => [bar2('Jaw', 'motor', () => t.jaw.m.power / t.jaw.m.Prated, 1.5, null, 1.02), bar2('Cone', 'motor', () => t.cone.load, 1.5, null, 1.02), bar2('Bin', '', () => t.bin, 1.1, [0.25, 0.8], 1), bar2('Cone', 'level', () => t.cone.level, 1.2, [0.5, 0.98], 1.1)]
     };
   }
-  const bar2 = (lab, sub, get, max, band, hot) => ({ lab, sub, get, max, band, hot, s: 0 });
+  const bar2 = (lab, sub, get, max, band, hot) => ({ lab, sub, get, max, band, hot, s: get() || 0 });
 
   const fmtN = (v) => Math.round(v).toString();
   function feedRow(s) { return { id: 'feed', lab: 'Feed', min: 0, max: Math.round(s.tier.tph[1] * 1.1 / 10) * 10, step: 5, get: () => s.set.auto ? (s.feedNow || 0) : s.set.tph, set: (v) => { s.set.auto = false; s.set.tph = v; }, show: (v) => `${fmtN(v)}<small> t/h</small>`, auto: { get: () => s.set.auto, tog: () => { s.set.auto = !s.set.auto; if (!s.set.auto) s.set.tph = Math.round((s.feedNow || 0) / 5) * 5; say(s.set.auto ? 'Auto: the feeder follows the level in the hopper.' : 'Manual feed: keep the level in the green.'); } } }; }

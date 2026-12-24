@@ -12,25 +12,27 @@
    Weights here are for the whole machine; a crusher's picture is a slice of it (KJ, cone.K slices). KJ is an estimate.
    ============================================================ */
 const TW = {
-  S: 0, JX: -1503, JY: -3940,                          // the jaw's origin in the units of the cone, and its scale (S is set from the two machines)
-  BIN: { top: -1650, bot: -1170, tl: -1130, tr: -210, bl: -900, br: -650, cap: 1300 },      // kg when level with the top
-  PAN: [[-920, -1112], [-430, -1078]], DECK: [[-476, -1012], [44, -806]], MESH: 22,
-  PIPE: [-872, -812], RET: [[-1690, 830], [-1190, -1740]], SLIDE: (x) => -620 - (x + 826) * 0.16
+  S: 0, JX: -1613, JY: -3940,                          // the jaw's origin in the units of the cone, and its scale (S is set from the two machines)
+  BIN: { top: -1650, bot: -1170, tl: -1240, tr: -320, bl: -1010, br: -760, cap: 1300 },      // kg when level with the top
+  PAN: [[-1030, -1112], [-540, -1078]], DECK: [[-586, -1012], [-66, -806]], MESH: 22,
+  PIPE: [-872, -812], RET: [[-1690, 830], [-1300, -1740]], SLIDE: (x) => -620 - (x + 826) * 0.16
 };
 class TowerSim {
   constructor(o = {}) {
     this.isPlant = 'tower'; this.time = 0; this.stepN = 0; this.fx = []; this.listeners = []; this.up = {};
     const cone = this.cone = new ConeSim({ size: 0, seed: o.seed, css: o.css ?? 18, source: 'ext', auto: true, mat: o.mat }), s = this.jsave = Career.newGame('x');
     this.rng = cone.rng; this.mat = cone.mat; this.mmpx = cone.mmpx; this.tier = cone.tier; this.weather = cone.weather;
-    s.tier = 1; s.css = o.jcss ?? 80; s.up = { hydro: 1, vfd: 1 }; s.feedMm = 190;
-    const j = this.jaw = new Sim(s, { seed: (o.seed ?? 5) + 1, weather: this.weather }); j.world.remove(j.m.chute); this.KJ = 0.8; TW.S = j.mmpx / cone.mmpx;
+    s.tier = 1; s.css = o.jcss ?? 80; s.up = { hydro: 1, vfd: 1 }; s.feedMm = 260;
+    const j = this.jaw = new Sim(s, { seed: (o.seed ?? 5) + 1, weather: this.weather }); j.world.remove(j.m.chute); this.KJ = 0.72; TW.S = j.mmpx / cone.mmpx;
     j.deliver = (kg, size, mat) => this.toBin(kg * this.KJ, size, mat);        // nothing leaves the jaw in any other way than into the bin
     this.cl = new Float64Array(ConeSim.SZ.length + 2); this.edge = [...ConeSim.SZ, 260, 420]; this.air = []; this.debt = 0; this.queue = [];
     this.set = { feed: 80, auto: true, ret: !!o.ret }; this.up.truck2 = o.ret ? 1 : 0;   // (up.truck2: only so that the cached picture is painted again)
     this.bal = { in: 0, out: 0, spill: 0, returned: 0 }; this.over = 0.75; this.vPan = 0; this.binSteel = 0; this.retKg = []; this.tphRet = 0; this.holdJaw = false; this.spillK = 0;
     this.outH = cone.hist; cone.atHead = (p) => this.sort(p); cone.target = 0.66;
     // the bin starts a good third full
-    for (const [z, k] of [[14, 0.12], [27, 0.22], [40, 0.24], [55, 0.24], [80, 0.18]]) { this.toBin(TW.BIN.cap * 0.42 * k, z, this.mat); this.bal.in += TW.BIN.cap * 0.42 * k; }
+    for (const [z, k] of [[14, 0.12], [27, 0.22], [40, 0.24], [55, 0.24], [80, 0.18]]) { this.toBin(TW.BIN.cap * 0.5 * k, z, this.mat); this.bal.in += TW.BIN.cap * 0.5 * k; }
+    // and the jaw has its first stones in the mouth and on the feeder
+    for (let i = 0; i < 13; i++) { const u = j.rng, d = 110 + 210 * u(), F = Machine.G.FEED, x = i < 6 ? 220 + u() * 210 : F.x0 + 60 + (i - 6) * 150, y = i < 6 ? 170 - i * 95 : F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) - d / j.mmpx * 0.62, fol = u() * 3, b = j.addRock(Rocks.genBlockPoly(d / 2 / j.mmpx / 0.88, this.mat, u, fol), x, y, u() * TAU, this.mat, { fol }); if (b) this.bal.in += b.rock.mass * this.KJ; }
     this.on = (f) => { this.listeners.push(f); cone.on(f); };
   }
   event(t, o) { for (const f of this.listeners) f(t, o || {}); }
@@ -46,7 +48,7 @@ class TowerSim {
   // ---------- the jaw ----------
   jawFeed() {
     const j = this.jaw, F = Machine.G.FEED, run = j.m.state === 'run' && !this.holdJaw && j.save.feedMm > 0; if (!run || this.stepN % 18) return;
-    let n = 0; for (const b of j.rocks) if (b.x > F.x0 + 640 && !b.rock.steel) n++; if (n >= 3) return;
+    let n = 0; for (const b of j.rocks) if (b.x > F.x0 + 640 && !b.rock.steel) n++; if (n >= 4) return;
     const u = j.rng, d = 90 + 310 * Math.pow(u(), 1.5), fol = u() * Math.PI, x = F.x0 + 1000 + u() * 120, yd = F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0);
     const b = j.addRock(Rocks.genBlockPoly(d / 2 / j.mmpx / 0.88, this.mat, u, fol), x, yd - d / j.mmpx * 0.62, u() * TAU, this.mat, { fol }); if (b) { b.vx = -60; this.bal.in += b.rock.mass * this.KJ; }
     if (this.steelDue) { this.steelDue = 0; const s = this.cone.addSteelPoly(j.mmpx), q = j.addRock(s, x - 260, yd - 150, 0.1, MATS.steel); if (q) j.emit('steelIn'); }
@@ -55,7 +57,7 @@ class TowerSim {
     const j = this.jaw, G = Machine.G, P = j.parts, S = TW.S; let w = 0;
     for (const p of P) { if (p.y > G.BOT + 26 || p.passed) { const y = Math.max(p.y, G.BOT + 26); this.air.push({ st: 0, x: TW.JX + clamp(p.x, 250, 560) * S, y: TW.JY + Math.min(y, G.BOT + 60) * S, vx: p.vx * S * 0.4, vy: Math.max(60, p.vy * S), kg: p.kg * this.KJ, size: p.size, mat: p.mat, a: p.rot, w: 2, id: (this.rng() * 1e6) | 0 }); } else P[w++] = p; } P.length = w;
     for (let i = j.rocks.length - 1; i >= 0; i--) {
-      const b = j.rocks[i], r = b.rock; if (!(b.y > G.BOT + 26 && b.x < G.FX + 90)) continue; const sz = Sim.sieveSize(r.minW, r.De, r.th * j.mmpx); j.removeRock(b);
+      const b = j.rocks[i], r = b.rock; if (!(b.y > G.BOT + 26 && b.x < G.FX + 90)) continue; const sz = Math.min(Sim.sieveSize(r.minW, r.De, r.th * j.mmpx), j.save.css * 1.35); j.removeRock(b);   // (a long slab breaks when it lands in the bin)
       this.air.push({ st: 0, x: TW.JX + b.x * S, y: TW.JY + b.y * S, vx: b.vx * S * 0.4, vy: b.vy * S, kg: r.mass * this.KJ, size: sz, mat: r.mat, a: b.a, w: b.w, id: (this.rng() * 1e6) | 0 });
     }
   }
@@ -76,7 +78,7 @@ class TowerSim {
     const g = this.cone.g, r = p.r ?? (p.r = clamp(p.size / this.mmpx * 0.5, 1.2, 70)), line = ([a, b], x) => a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
     if (p.st === 0) {   // from the jaw into the bin
       p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.w * dt; const B = TW.BIN; p.x = clamp(p.x, B.tl + 50, B.tr - 50);
-      if (p.y > this.binTop() - r * 0.4) { if (this.bin > 1.14 && !p.mat.steel) { p.st = 6; p.vx = (p.x < -670 ? -1 : 1) * (160 + this.rng() * 220); p.vy = -170; this.event('spill'); } else { if (this.rng() < 0.3) this.emit('impact', { x: p.x, y: p.y, v: Math.min(5, p.vy * this.mmpx / 1000), m: p.kg, mat: this.mat.key }); this.toBin(p.kg, p.size, p.mat); p.gone = 1; } }
+      if (p.y > this.binTop() - r * 0.4) { if (this.bin > 1.14 && !p.mat.steel) { p.st = 6; p.vx = (p.x < -780 ? -1 : 1) * (160 + this.rng() * 220); p.vy = -170; this.event('spill'); } else { if (this.rng() < 0.3) this.emit('impact', { x: p.x, y: p.y, v: Math.min(5, p.vy * this.mmpx / 1000), m: p.kg, mat: this.mat.key }); this.toBin(p.kg, p.size, p.mat); p.gone = 1; } }
     } else if (p.st === 1) {   // walking along the feeder pan
       p.x += this.vPan * (0.85 + 0.3 * ((p.id % 17) / 17)) * dt; p.y = line(TW.PAN, p.x) - r * 0.7 - (p.h || 0) * 30 - (this.vPan > 40 ? Math.abs(Math.sin(this.time * 50 + p.id)) * 3 : 0); if (p.x > TW.PAN[1][0]) { p.st = 2; p.vx = 260; p.vy = 0; }
     } else if (p.st === 2) {   // down onto the screen, then along it in small hops; what is smaller than the holes falls through

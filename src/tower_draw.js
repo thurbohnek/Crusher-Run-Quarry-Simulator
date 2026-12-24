@@ -14,6 +14,13 @@
         Rocks.renderSprite(r, 1, false); const g = r.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); g.globalCompositeOperation = 'source-atop'; const l = g.createLinearGradient(-rad * 0.7, -rad, rad * 0.7, rad); l.addColorStop(0, 'rgba(255,240,208,.26)'); l.addColorStop(0.5, 'rgba(0,0,0,0)'); l.addColorStop(1, 'rgba(12,12,24,.36)'); g.fillStyle = l; g.fillRect(-rad - 4, -rad - 4, rad * 2 + 8, rad * 2 + 8); g.globalCompositeOperation = 'source-over'; a.push({ c: r.cv, w: Poly.minWidth(poly) }); }
       return a;
     }
+    // a tile of packed stones for the inside of the bin
+    const tiles = {};
+    function heapTile(mat) {
+      let c = tiles[mat.key]; if (c) return c; c = tiles[mat.key] = off(400, 400); const g = c.getContext('2d'), R = makeRng(31), S = stampsOf(mat); g.fillStyle = rgb(mixc(mat.dark, [10, 10, 14], 0.4)); g.fillRect(0, 0, 400, 400);
+      for (let i = 0; i < 260; i++) { const r = i < 90 ? 12 + R() * 10 : 14 + R() * R() * 26, s = S[(R() * 12) | 0], w = s.c.width * r * 2 / s.w, x = R() * 400, y = R() * 400, a = R() * 6; for (const ox of [-400, 0, 400]) for (const oy of [-400, 0, 400]) { if (x + ox < -60 || x + ox > 460 || y + oy < -60 || y + oy > 460) continue; g.save(); g.translate(x + ox + 3, y + oy + 5); g.rotate(a); g.globalAlpha = 0.35; g.fillStyle = '#000'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.globalAlpha = 1; g.restore(); g.save(); g.translate(x + ox, y + oy); g.rotate(a); g.drawImage(s.c, -w / 2, -w / 2, w, w); g.restore(); } }
+      return c;
+    }
     function piece(p) {
       const r = p.r || (p.r = 4); if (hid(p.x, p.y, r * 2)) return;
       if (p.mat.steel) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = '#7b848d'; ctx.fillRect(-100, -30, 200, 60); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 6; ctx.strokeRect(-100, -30, 200, 60); ctx.restore(); return; }
@@ -24,15 +31,15 @@
 
     // ---------- fixed: columns, floors, railings, return belt frame ----------
     function near(g, t) {
-      slab(g, -2150, 1400, -1950, 1150);
+      slab(g, -2260, 1400, -2060, 1150);
       const col = [84, 92, 100]; g.globalAlpha = 1;
-      for (const x of [-1880, -1230, 1010]) { beam(g, x, -1640, x, 1118, 46, col); g.fillStyle = '#5a5e64'; g.fillRect(x - 44, 1098, 88, 20); }
-      for (const [a, b] of [[-1880, -1230]]) for (const [y0, y1] of [[-1600, -580], [-520, 1080]]) { beam(g, a + 20, y0, b - 20, y1, 18, col); beam(g, b - 20, y0, a + 20, y1, 18, col); }
+      for (const x of [-1990, -1340, 1010]) { beam(g, x, -1640, x, 1118, 46, col); g.fillStyle = '#5a5e64'; g.fillRect(x - 44, 1098, 88, 20); }
+      for (const [a, b] of [[-1990, -1340]]) for (const [y0, y1] of [[-1600, -580], [-520, 1080]]) { beam(g, a + 20, y0, b - 20, y1, 18, col); beam(g, b - 20, y0, a + 20, y1, 18, col); }
       // floors: the jaw stands on the upper one, the screen is reached from the lower one
       const floor = (x0, x1, y) => { const c = g.createLinearGradient(0, y, 0, y + 46); c.addColorStop(0, '#b0b4b8'); c.addColorStop(0.16, '#7d838a'); c.addColorStop(1, '#3c4046'); g.fillStyle = c; g.fillRect(x0, y, x1 - x0, 46); g.fillStyle = 'rgba(8,10,18,.4)'; g.fillRect(x0, y + 16, x1 - x0, 14); g.fillStyle = 'rgba(10,12,22,.35)'; for (let x = x0 + 60; x < x1; x += 120) g.fillRect(x, y + 14, 7, 18); };
-      floor(-2060, -1160, -1669 + 6); floor(-170, 1090, -1669 + 6); floor(-1900, -910, -500); floor(700, 1090, -500);
-      railing(g, -2050, -1960, -1664, 240); railing(g, 800, 1080, -1664, 240); railing(g, -1890, -930, -500, 240); railing(g, 700, 1080, -500, 240);
-      if (t.set.ret) { const [a, b] = TW.RET; beam(g, a[0] - 34, a[1] + 60, b[0] - 34, b[1] + 60, 46, [104, 110, 118]); for (const k of [0.25, 0.5, 0.75]) { const x = lerp(a[0], b[0], k), y = lerp(a[1], b[1], k); beam(g, x - 30, y, k < 0.5 ? -1880 : -1230, y + 60, 16, col); } }
+      floor(-2170, -1270, -1669 + 6); floor(-280, 1090, -1669 + 6); floor(-2010, -910, -500); floor(700, 1090, -500);
+      railing(g, -2160, -2070, -1664, 240); railing(g, 800, 1080, -1664, 240); railing(g, -2000, -930, -500, 240); railing(g, 700, 1080, -500, 240);
+      if (t.set.ret) { const [a, b] = TW.RET; beam(g, a[0] - 34, a[1] + 60, b[0] - 34, b[1] + 60, 46, [104, 110, 118]); for (const k of [0.25, 0.5, 0.75]) { const x = lerp(a[0], b[0], k), y = lerp(a[1], b[1], k); beam(g, x - 30, y, k < 0.5 ? -1990 : -1340, y + 60, 16, col); } }
       const k = t.cone; swapCtx(g, () => 0); ConeArt.productBack(g, k); ConeArt.near(g, k);
       // the last screen, at the head of the product belt
       if (t.set.ret) { const [hx, hy] = CG.HEAD; for (const x of [hx - 10, hx - 130]) beam(g, x, hy + 90, x - 6, 1130, 16, col); }
@@ -57,11 +64,13 @@
       for (const p of t.air) if (p.st === 0) piece(p);
       // the stones in it: a heap that sinks towards the outlet as the feeder takes them away
       if (t.bin > 0.004) {
-        const sx = (y, s) => { const f = clamp((y - B.bot) / (B.top - B.bot), 0, 1.15); return s < 0 ? lerp(B.bl, B.tl, f) : lerp(B.br, B.tr, f); }, wl = sx(top, -1), wr = sx(top, 1), cx = -690, hp = Math.min(60, (wr - wl) * 0.09), yAt = (x) => top - hp * (1 - Math.min(1, Math.abs(x - cx) / Math.max(60, (wr - wl) / 2))) + hp * 0.4;
+        const sx = (y, s) => { const f = clamp((y - B.bot) / (B.top - B.bot), 0, 1.15); return s < 0 ? lerp(B.bl, B.tl, f) : lerp(B.br, B.tr, f); }, wl = sx(top, -1), wr = sx(top, 1), cx = -800, hp = Math.min(60, (wr - wl) * 0.09), yAt = (x) => top - hp * (1 - Math.min(1, Math.abs(x - cx) / Math.max(60, (wr - wl) / 2))) + hp * 0.4;
         const N = 12, P2 = []; for (let i = 0; i <= N; i++) { const x = lerp(wl, wr, i / N); P2.push([x, yAt(x)]); } P2.push([B.br, B.bot], [B.bl, B.bot]);
-        g.save(); pathOf(g, P2); g.clip(); const col = mixc(t.mat.base, t.mat.fresh, 0.35), A = aggTile([22, 48, 82], col.map(v => Math.round(v / 4) * 4), false), T = A.T / t.mmpx, scr = T * view.camZ * RS, im = A.mips[scr > 300 ? 0 : scr > 70 ? 1 : 2], k = T / im.width, q = g.createPattern(im, 'repeat'); t._binRun = ((t._binRun || 0) + t.vPan * 0.11 * P.dt) % T; q.setTransform(new DOMMatrix([k, 0, 0, k, -900, t._binRun])); g.fillStyle = q; g.fillRect(B.tl, top - 90, B.tr - B.tl, B.bot - top + 100);
+        g.save(); pathOf(g, P2); g.clip(); const T = 400, im = heapTile(t.mat), q = g.createPattern(im, 'repeat'); t._binRun = ((t._binRun || 0) + t.vPan * 0.11 * P.dt) % T; q.setTransform(new DOMMatrix([1, 0, 0, 1, -900, t._binRun])); g.fillStyle = q; g.fillRect(B.tl, top - 90, B.tr - B.tl, B.bot - top + 100);
         const v = g.createLinearGradient(wl, 0, wr, 0); v.addColorStop(0, 'rgba(8,10,20,.4)'); v.addColorStop(0.3, 'rgba(255,240,206,.1)'); v.addColorStop(1, 'rgba(8,10,20,.6)'); g.fillStyle = v; g.fillRect(B.tl, top - 90, B.tr - B.tl, B.bot - top + 100); g.restore();
+        g.save(); pathOf(g, [[B.tl, B.top - 200], [B.tr, B.top - 200], [B.tr, B.top], [B.br, B.bot], [B.bl, B.bot], [B.tl, B.top]]); g.clip();
         const R = makeRng(5), S = stampsOf(t.mat); for (let i = 0; i < 26; i++) { const u = R(), x = lerp(wl + 22, wr - 22, u), r = 17 + R() * 26, s = S[(R() * 12) | 0], w = s.c.width * r * 2 / s.w; g.save(); g.translate(x, yAt(x) + r * 0.35 + R() * 14); g.rotate(R() * 6); g.drawImage(s.c, -w / 2, -w / 2, w, w); g.restore(); }
+        g.restore();
       }
       spr('twBinF', B.tl - 90, B.top - 90, B.tr + 150, B.bot + 40, () => { const g = ctx; for (const s of [0, 1]) { const o = s ? 1 : -1, a = s ? B.tr : B.tl, b = s ? B.br : B.bl; cutFace(g, s ? [[a, B.top - 44], [a + 34, B.top - 44], [b + 30, B.bot + 6], [b, B.bot + 6]] : [[a - 34, B.top - 44], [a, B.top - 44], [b, B.bot + 6], [b - 30, B.bot + 6]], [98, 108, 118], 12); for (const f of [0.25, 0.62]) { const x = lerp(a, b, f) + o * 34, y = lerp(B.top, B.bot, f); painted(g, [[x - 26, y - 14], [x + 26, y - 14], [x + 26, y + 14], [x - 26, y + 14]], STEEL, 0.8, 0.1); } }
         // the level mark beside the bin: green from a quarter to four fifths
@@ -71,21 +80,21 @@
     // ---------- feeder pan, screen, slide and pipe ----------
     function screen(t, P) {
       const g = ctx, on = t.vPan > 40, sh = on ? Math.sin(P.t * 95) * 2.2 : 0, [a, b] = TW.PAN, [c, d] = TW.DECK, sl = TW.SLIDE;
-      spr('twPipe', -940, -780, 90, 1000, () => { const g = ctx, [x0, x1] = TW.PIPE; g.fillStyle = '#2a2d32'; pathOf(g, [[60, sl(60) - 30], [60, sl(60)], [x1, sl(x1)], [x1, 930], [x0, 940], [x0, sl(x0) - 60], [x1, sl(x1) - 60]]); g.fill(); painted(g, [[70, sl(70)], [70, sl(70) + 22], [x1 + 12, sl(x1) + 24], [x1 + 12, 925], [x1, 925], [x1, sl(x1)]], GREY, 1, 0.25); painted(g, [[x0 - 14, sl(x0) - 70], [x0, sl(x0) - 70], [x0, 948], [x0 - 14, 948]], GREY, 1, 0.25); for (let y = -480; y < 900; y += 230) { painted(g, [[x0 - 24, y], [x1 + 22, y], [x1 + 22, y + 22], [x0 - 24, y + 22]], STEEL, 1, 0.1); } }, { light: 0.6 });
+      spr('twPipe', -940, -780, 0, 1000, () => { const g = ctx, [x0, x1] = TW.PIPE; g.fillStyle = '#2a2d32'; pathOf(g, [[-46, sl(-46) - 30], [-46, sl(-46)], [x1, sl(x1)], [x1, 930], [x0, 940], [x0, sl(x0) - 60], [x1, sl(x1) - 60]]); g.fill(); painted(g, [[-36, sl(-36)], [-36, sl(-36) + 22], [x1 + 12, sl(x1) + 24], [x1 + 12, 925], [x1, 925], [x1, sl(x1)]], GREY, 1, 0.25); painted(g, [[x0 - 14, sl(x0) - 70], [x0, sl(x0) - 70], [x0, 948], [x0 - 14, 948]], GREY, 1, 0.25); for (let y = -480; y < 900; y += 230) { painted(g, [[x0 - 24, y], [x1 + 22, y], [x1 + 22, y + 22], [x0 - 24, y + 22]], STEEL, 1, 0.1); } }, { light: 0.6 });
       for (const p of t.air) if (p.st === 3) piece(p);
       // rear side plate of the screen, the deck with its holes
-      g.save(); g.translate(0, sh); spr('twScreenB', -560, -1130, 110, -740, () => { const g = ctx; pathOf(g, [[c[0] - 20, c[1] - 78], [d[0] + 4, d[1] - 78], [d[0] + 4, d[1] + 22], [c[0] - 20, c[1] + 22]]); g.fillStyle = steelFill(g, [70, 76, 84], c[0], c[1] - 80, d[0], d[1], 0.7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; for (let x = c[0] + 60; x < d[0]; x += 86) { g.beginPath(); g.moveTo(x, deckY(x) - 78); g.lineTo(x, deckY(x) + 20); g.stroke(); } }, { light: 0.4 });
+      g.save(); g.translate(0, sh); spr('twScreenB', -670, -1130, 0, -740, () => { const g = ctx; pathOf(g, [[c[0] - 20, c[1] - 78], [d[0] + 4, d[1] - 78], [d[0] + 4, d[1] + 22], [c[0] - 20, c[1] + 22]]); g.fillStyle = steelFill(g, [70, 76, 84], c[0], c[1] - 80, d[0], d[1], 0.7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; for (let x = c[0] + 60; x < d[0]; x += 86) { g.beginPath(); g.moveTo(x, deckY(x) - 78); g.lineTo(x, deckY(x) + 20); g.stroke(); } }, { light: 0.4 });
       g.strokeStyle = '#c9cdd0'; g.lineWidth = 9; g.setLineDash([22, 13]); g.beginPath(); g.moveTo(c[0] - 16, c[1] + 6); g.lineTo(d[0] + 4, d[1] + 6); g.stroke(); g.setLineDash([]); g.restore();
       for (const p of t.air) if (p.st === 2) piece(p);
-      g.save(); g.translate(0, sh); spr('twScreenF', -560, -1040, 110, -700, () => { const g = ctx, p = [214, 160, 40]; painted(g, [[c[0] - 26, c[1] + 12], [d[0] + 8, d[1] + 12], [d[0] + 8, d[1] + 50], [c[0] - 26, c[1] + 50]], p, 1, 0.1); for (let x = c[0] + 30; x < d[0]; x += 92) bolt(g, x, deckY(x) + 31, 7); }, { light: 0.8 });
-      const mx = -210, my = deckY(-210) + 34; g.fillStyle = '#2f3338'; g.beginPath(); g.arc(mx, my, 46, 0, TAU); g.fill(); g.fillStyle = '#7c838b'; g.beginPath(); g.arc(mx, my, 36, 0, TAU); g.fill(); const th = on ? P.t * 32 : 0; g.fillStyle = '#33373c'; g.beginPath(); g.moveTo(mx, my); g.arc(mx, my, 33, th, th + 2.4); g.fill(); g.restore();
+      g.save(); g.translate(0, sh); spr('twScreenF', -670, -1040, 0, -700, () => { const g = ctx, p = [214, 160, 40]; painted(g, [[c[0] - 26, c[1] + 12], [d[0] + 8, d[1] + 12], [d[0] + 8, d[1] + 50], [c[0] - 26, c[1] + 50]], p, 1, 0.1); for (let x = c[0] + 30; x < d[0]; x += 92) bolt(g, x, deckY(x) + 31, 7); }, { light: 0.8 });
+      const mx = -320, my = deckY(-320) + 34; g.fillStyle = '#2f3338'; g.beginPath(); g.arc(mx, my, 46, 0, TAU); g.fill(); g.fillStyle = '#7c838b'; g.beginPath(); g.arc(mx, my, 36, 0, TAU); g.fill(); const th = on ? P.t * 32 : 0; g.fillStyle = '#33373c'; g.beginPath(); g.moveTo(mx, my); g.arc(mx, my, 33, th, th + 2.4); g.fill(); g.restore();
       const spring = (x, y0, y1) => { g.strokeStyle = '#1f2125'; g.lineWidth = 9; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= 8; i++) g.lineTo(x + (i % 2 ? 15 : -15), y0 + (y1 - y0) * i / 8); g.stroke(); g.strokeStyle = '#8f959c'; g.lineWidth = 4; g.stroke(); };
-      for (const x of [-420, -14]) { const y = deckY(x) + 50 + sh; spring(x, y, deckY(x) + 124); g.fillStyle = '#4b5057'; g.fillRect(x - 34, deckY(x) + 122, 68, 14); }
+      for (const x of [-530, -124]) { const y = deckY(x) + 50 + sh; spring(x, y, deckY(x) + 124); g.fillStyle = '#4b5057'; g.fillRect(x - 34, deckY(x) + 122, 68, 14); }
       // the feeder under the bin
-      g.save(); g.translate(sh * 0.8, -sh * 0.8); spr('twPan', -1000, -1230, -380, -1020, () => { const g = ctx; g.fillStyle = '#34383d'; pathOf(g, [[a[0] - 20, a[1] - 96], [-640, -1190], [b[0], b[1] - 60], [b[0], b[1]], [a[0] - 20, a[1]]]); g.fill(); }, { light: 0.3 }); g.restore();
+      g.save(); g.translate(sh * 0.8, -sh * 0.8); spr('twPan', -1110, -1230, -490, -1020, () => { const g = ctx; g.fillStyle = '#34383d'; pathOf(g, [[a[0] - 20, a[1] - 96], [-750, -1190], [b[0], b[1] - 60], [b[0], b[1]], [a[0] - 20, a[1]]]); g.fill(); }, { light: 0.3 }); g.restore();
       for (const p of t.air) if (p.st === 1) piece(p);
-      g.save(); g.translate(sh * 0.8, -sh * 0.8); spr('twPanF', -1000, -1230, -380, -1000, () => { const g = ctx; painted(g, [[a[0] - 34, a[1] - 100], [a[0] - 16, a[1] - 100], [a[0] - 16, a[1]], [b[0], b[1]], [b[0], b[1] + 30], [a[0] - 34, a[1] + 32]], [210, 154, 30], 1, 0.1); cyl(g, -800, -1070, 120, 58, [75, 110, 143], false); bolt(g, -740, -1041, 14); }, { light: 0.8 }); g.restore();
-      for (const x of [-880, -520]) spring(x, -1230, -1112 + (x + 900) * 0.07);
+      g.save(); g.translate(sh * 0.8, -sh * 0.8); spr('twPanF', -1110, -1230, -490, -1000, () => { const g = ctx; painted(g, [[a[0] - 34, a[1] - 100], [a[0] - 16, a[1] - 100], [a[0] - 16, a[1]], [b[0], b[1]], [b[0], b[1] + 30], [a[0] - 34, a[1] + 32]], [210, 154, 30], 1, 0.1); cyl(g, -910, -1070, 120, 58, [75, 110, 143], false); bolt(g, -850, -1041, 14); }, { light: 0.8 }); g.restore();
+      for (const x of [-990, -630]) spring(x, -1230, -1112 + (x + 1010) * 0.07);
     }
     function ret(t, P) {
       if (!t.set.ret) return; const g = ctx, [a, b] = TW.RET, run = t.time * 1150, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
@@ -100,7 +109,7 @@
       P.at(0, 0, 1, () => { plantFx(j, P.L, TW.JX, TW.JY, S); plantFx(c, P.L); plantFx(t, P.L); if (sees(-1960, -1800, -1100, 1000)) ret(t, P); });
       let jawIn = false; P.at(TW.JX, TW.JY, S, () => { if (sees(-420, -200, 1300, 1110)) { jawIn = true; jaw(j, P); } });
       P.at(0, 0, 1, () => {
-        const coneIn = sees(-1900, -560, 1100, 1200); if (sees(-1250, -1780, 200, -1000)) bin(t, P); if (sees(-1000, -1300, 200, 1000)) screen(t, P);
+        const coneIn = sees(-1900, -560, 1100, 1200); if (sees(-1400, -1780, 100, -1000)) bin(t, P); if (sees(-1000, -1300, 200, 1000)) screen(t, P);
         for (const p of t.air) if (p.st === 6) piece(p); drawFxBack(P.L);
         if (coneIn) ConeArt.dyn(c, P, { feed: false, fx() { drawFxFront(P.L, P.dt); } }); else drawFxFront(P.L, P.dt); if (coneIn && jawIn) void 0;
       });
