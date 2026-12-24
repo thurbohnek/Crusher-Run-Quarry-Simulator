@@ -490,12 +490,12 @@ const Render = (() => {
     // hopper side plates
     const hopL = [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]];
     const hopR = [[720, 170], [760, 170], [760, 330], [G.FX + 30, 330], [G.FX - 4, 296]];
-    if (Look.on) LookM.lip(g, hopL); else painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
+    if (!Look.on) painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
     // wear liners (bolted plates) on the hopper
     if (!Look.on) for (const [x, y] of [[30, 205], [70, 250]]) bolt(g, x, y, 5);   // (the right-hand plate is not drawn, so it has no bolts)
     // hazard stripes on the lips
     const stripe = (x, y, w, h) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let i = -4; i < w / 10 + 4; i++) { g.fillStyle = (i & 1) ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(x + i * 10, y); g.lineTo(x + i * 10 + 10, y); g.lineTo(x + i * 10, y + h); g.lineTo(x + i * 10 - 10, y + h); g.fill(); } g.restore(); };
-    stripe(-40, 142, 44, 10);
+    if (!Look.on) stripe(-40, 142, 44, 10);
     // skirt boards at the loading point of the belt
     g.fillStyle = '#2b2b2b'; g.fillRect(G.BELT_X1, G.BELT_Y - 64, 16, 66);
     // control box with emergency stop
@@ -1982,6 +1982,7 @@ const Render = (() => {
     LT();
     ctx.drawImage(layers.front, 0, 0);
     WT();
+    if (Look.on && seen.x0 < 130) sprite('lip', QK, -44, 146, 128, 316, () => LookM.lip(ctx, [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]]));   // (the cached layer starts at x 0 and cut it off)
     drawFeeder(sim, opt.time || 0, true);
     drawMagnet(sim, opt.time || 0);
     drawFxBack(L);
