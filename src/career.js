@@ -22,7 +22,7 @@ const PRODUCTS = {
   f48: { name: 'Chippings 4/8', spec: 'crushed and screened', price: 199, demand: 55 },
   f816: { name: 'Aggregate 8/16', spec: 'crushed and screened', price: 150, demand: 120 },
   f1632: { name: 'Aggregate 16/32', spec: 'crushed and screened', price: 179, demand: 110 },
-  f02: { name: 'Manufactured sand 0/2', spec: 'VSI-shaped, washed', price: 238, demand: 70 },
+  f02: { name: 'Manufactured sand 0/2', spec: 'for concrete, washed', price: 238, demand: 70 },
   fill: { name: 'Fill 0/63 (scalpings)', spec: 'soil, sand and grit', price: 42, demand: 240, cheap: true },
   // econ 6 only: blocks too big for the jaw, sorted out at the face by the grapple (EN 13383 heavy grading)
   armour: { name: 'Armourstone 1–6 t', spec: 'HMB 1000/3000 and 3000/6000, sorted at the face', price: 236, demand: 45, armour: true }
@@ -53,8 +53,17 @@ const UPGRADES = [
   { id: 'kjegle', group: 'Plant', name: 'Cone crusher (secondary)', price: 1450000, desc: 'Crushes coarse material down to aggregate and chippings: 0/4, 4/8, 8/16 and 16/32. This is where the good prices are. Handles hard, abrasive rock with little wear.', req: (s) => s.up.sikt && !s.up.kjegle && !s.up.hsi },
   { id: 'hsi', group: 'Plant', name: 'Impact crusher (HSI, secondary)', price: 980000, desc: 'Horizontal shaft impactor instead of a cone: blow bars throw the rock against aprons. Cubical chippings that pay about 7% more and a finer product. Cheap in marble and schist, but the blow bars wear fast in hard gneiss, granite and gabbro.', req: (s) => s.up.sikt && !s.up.kjegle && !s.up.hsi },
   { id: 'vsi', group: 'Plant', name: 'VSI sand crusher (tertiary)', price: 1250000, desc: 'Vertical shaft impactor: rock-on-rock crushing of the fines into manufactured sand 0/2, the best paid product in the quarry. Takes part of the 0/4 and 4/8.', req: (s) => (s.up.kjegle || s.up.hsi) && !s.up.vsi },
-  { id: 'line', group: 'Plant', name: 'New crushing line with crew', price: 2600000, desc: 'An extra line deeper in the quarry, with its own operator. Produces about 60% of what you manage yourself.', req: (s) => s.tier >= 2 && s.up.lines < 2 }
+  { id: 'line', group: 'Plant', name: 'New crushing line with crew', price: 2600000, desc: 'An extra line deeper in the quarry, with its own operator. Produces about 60% of what you manage yourself.', req: (s) => s.tier >= 2 && s.up.lines < 2 },
+  // the big plant (24.12.2026): the longer economy only, after the PE-1200. One item per picture in the yard (render.js drawBigPlant)
+  { id: 'cone1', group: 'Big plant', name: 'Hydraulic cone crusher, 250 kW', price: 3500000, desc: 'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.', req: (s) => big(s) && !!(s.up.kjegle || s.up.hsi) },
+  { id: 'power', group: 'Big plant', name: 'Transformer station and grid line', price: 3000000, desc: 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.', req: (s) => big(s) },
+  { id: 'screen2', group: 'Big plant', name: 'Large triple-deck screen with long stackers', price: 3000000, desc: 'A screen twice the size, and long conveyors that build a pile for each size. Clean, sharp sizes: customers pay 5% more for everything that is screened. What is too big goes back round, which gives the cone 15% more capacity.', req: (s) => big(s) && s.up.sikt },
+  { id: 'wash', group: 'Big plant', name: 'Washing plant for sand', price: 3500000, desc: 'Washes the cheap crusher dust 0/4 into sand 0/2, the best paid product in the quarry. About 8 of 10 tonnes become sand, the rest is silt. Concrete works buy washed sand, so you can sell three times as much of it.', req: (s) => big(s) && !!(s.up.kjegle || s.up.hsi) },
+  { id: 'cone2', group: 'Big plant', name: 'Large hydraulic cone crusher, 600 kW', price: 12000000, desc: 'The biggest cone in the catalogue, with automatic setting. Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best. Chippings pay 8% more, and flakiness goes down 6. Needs the 250 kW cone, the transformer station and the large screen first.', req: (s) => big(s) && s.up.cone >= 1 && !!s.up.power && !!s.up.screen2 },
+  { id: 'rail', group: 'Big plant', name: 'Rail siding and loading silo', price: 6500000, desc: 'Your own track, a silo and trains of hopper wagons. The rock reaches customers a long way off: 60% more sold at spot price, one more request every day, about 6% better paid, and room for six orders instead of four.', req: (s) => big(s) && !!s.up.stockloader }
 ];
+// the big plant is for a company on the longer economy with a PE-1200 or bigger
+function big(s) { return (s.econ || 1) > 1 && s.tier >= 3; }
 
 // ---------- milestones: the first ones teach the game, the later ones mark the way to a real quarry ----------
 // check(s, D, f): s = save, D = today's counters (null between shifts), f = flags the UI sets (s.goals.flags)
@@ -82,10 +91,13 @@ const GOALS = [
   { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
   { id: 'quarry', name: 'A real quarry: 250,000 tonnes', how: 'From a used PE-400 and a tractor to a quarry that supplies the whole region.', check: (s) => s.stats.totalT >= 250000, rep: 6 },
   // the milestone is the first quarry's grand project: its name and story come from the quarry data (Career.QUARRIES)
-  { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With ${(Career.ek(Career.goalSave()) > 1) ? 'a PE-1200×1500 or bigger' : 'the biggest jaw'} and ${fmt.n(Career.grandT(Career.goalSave()))} t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done'), rep: 10, final: true },
+  { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With ${(Career.ek(Career.goalSave()) > 1) ? 'a PE-1200×1500 or bigger' : 'the biggest jaw'} and ${fmt.n(Career.grandT(Career.goalSave()))} t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done') && !(s.estate && s.quarry), rep: 10, final: true },
   // the longer economy (econ 6) only: never counted or shown for a company on the old economy (Career.goalsOf)
   { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 400 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => s.tier >= 4, rep: 5 },
   { id: 'armour1', only: (s) => (s.econ || 1) > 1, name: 'Deliver 500 t of armourstone', how: 'Quarry → Sorting grapple. Sort the big blocks out at the face and sell them to the harbour and river works.', check: (s) => (s.stats.armourT || 0) >= 500, rep: 4 },
+  { id: 'cone2', only: (s) => (s.econ || 1) > 1, name: 'Install the 600 kW cone', how: 'Equipment → Big plant. It needs the 250 kW cone, the transformer station and the large screen first.', check: (s) => (s.up.cone || 0) >= 2, rep: 4 },
+  { id: 'quarry2', only: (s) => (s.econ || 1) > 1, name: 'Own two quarries', how: 'Quarries → buy a second one. A manager runs the first while you build up the new one.', check: (s) => Career.ownCount(s) >= 2, rep: 5 },
+  { id: 'quarry4', only: (s) => (s.econ || 1) > 1, name: 'Own all four quarries', how: 'Four quarries, four kinds of rock, one company.', check: (s) => Career.ownCount(s) >= 4, rep: 8 },
   { id: 'grand2', only: (s) => !!s.grand2, get name() { const s = Career.goalSave(); return 'Grand Project II' + (s ? ': ' + Career.grandInfo(s).name : ''); }, get how() { const s = Career.goalSave(); return `At ${fmt.n(s && s.grand2 ? s.grand2.target : 2000000)} t delivered in total, the next grand project comes to your quarry: three big lots at a premium.`; }, check: (s) => !!(s.grand2 && s.grand2.done), rep: 8 }
 ];
 
@@ -139,6 +151,7 @@ const Career = (() => {
     const d = newGame(s.company); const out = Object.assign(d, s); out.up = Object.assign(newGame().up, s.up || {}); out.stats = Object.assign(newGame().stats, s.stats || {}); out.tut = s.tut || {}; out.goals = Object.assign({ done: {}, flags: {} }, s.goals || {});
     if (!obj(out.goals.done) || !obj(out.goals.flags)) return null;
     if (!('econ' in s)) out.econ = 1;   // a company started before the longer economy keeps its prices and goals
+    if (!healEstate(out)) return null;
     out.loan = Math.max(0, Math.round(out.loan || 0));   // loans are in whole units (older saves could hold a fraction)
     return out;
   }
@@ -231,15 +244,16 @@ const Career = (() => {
   }
   // ---------- quarries: after the first grand project the company can open new ones ----------
   const QUARRIES = [
-    { name: 'Rockside Quarry', move: 0, price: 1, demand: 1, haul: 1, desc: 'Where it all started.',
+    // buy, start, pay: buying it as a second quarry (econ 6). buy: the price before ×6, with the plant in start; pay: what this rock is known for
+    { name: 'Rockside Quarry', move: 0, price: 1, demand: 1, haul: 1, desc: 'Where it all started.', buy: 5000000, start: { tier: 1, up: { breaker: 1, loader: 1 } }, plant: 'A PE-600×900 with a breaker and a 25 t dump truck',
       grand: { cust: 'Coastline Motorway Consortium', job: 'The Coastal Motorway: the last 12 km', name: 'The Coastal Motorway', what: 'the last stretch of the motorway', opens: 'opens on your rock.', short: 'motorway contract', done: 'All three lots are in. The Coastal Motorway will open on your rock.' } },
-    { name: 'Northern Ridge', move: 450000, price: 1.12, demand: 0.9, haul: 1.15, desc: 'Hard granite and gabbro high on the ridge. Tough on plates, but the rock fetches top prices.',
+    { name: 'Northern Ridge', move: 450000, price: 1.12, demand: 0.9, haul: 1.15, desc: 'Hard granite and gabbro high on the ridge. Tough on plates, but the rock fetches top prices.', buy: 6500000, start: { tier: 1, up: { breaker: 1, loader: 1 } }, plant: 'A PE-600×900 with a breaker and a 25 t dump truck', pay: { f3263: 1.15, f1632: 1.08 }, known: 'Track ballast: 32/63 pays 15% more, 16/32 8% more',
       dep: (d) => d < 20000 ? { granitt: 55, gneis: 30, gabbro: 15 } : { granitt: 45, gabbro: 45, gneis: 10 },
       grand: { cust: 'Northern Rail Partnership', job: 'The Ridge Rail Link: track ballast and formation', name: 'The Ridge Rail Link', what: 'the track ballast and formation', opens: 'runs on your ballast.', short: 'rail contract', done: 'All three lots are in. The first trains will run on your ballast.' } },
-    { name: 'Harbour Cliffs', move: 650000, price: 0.97, demand: 1.3, haul: 0.8, desc: 'Gneiss and schist right by the sea. Short haul and a big market by the harbour, but softer, flakier rock.',
+    { name: 'Harbour Cliffs', move: 650000, price: 0.97, demand: 1.3, haul: 0.8, desc: 'Gneiss and schist right by the sea. Short haul and a big market by the harbour, but softer, flakier rock.', buy: 11000000, start: { tier: 2, up: { breaker: 1, loader: 1, truck2: true, blast: true } }, plant: 'A PE-900×1200 with a breaker and two 25 t dump trucks', pay: { armour: 1.2, f63120: 1.2 }, known: 'Breakwaters: 63/120 and armourstone pay 20% more',
       dep: (d) => d < 20000 ? { gneis: 50, skifer: 35, marmor: 15 } : { gneis: 60, skifer: 20, granitt: 20 },
       grand: { cust: 'Port Authority', job: 'The new outer breakwater', name: 'The Outer Breakwater', what: 'the new outer breakwater', opens: 'holds back the sea with your rock.', short: 'breakwater contract', done: 'All three lots are in. The new breakwater holds back the sea with your rock.' } },
-    { name: 'Black Fell', move: 900000, price: 1.2, demand: 1.05, haul: 1.1, desc: 'Deep dark gabbro. The hardest rock in the region and the best chippings money can buy.',
+    { name: 'Black Fell', move: 900000, price: 1.2, demand: 1.05, haul: 1.1, desc: 'Deep dark gabbro. The hardest rock in the region and the best chippings money can buy.', buy: 18000000, start: { tier: 2, up: { breaker: 1, loader: 2, truck2: true, blast: true, sikt: true } }, plant: 'A PE-900×1200 with a screening plant and two 40 t dump trucks', pay: { f48: 1.12, f816: 1.12 }, known: 'Road surfacing: 4/8 and 8/16 pay 12% more',
       dep: (d) => d < 20000 ? { gabbro: 60, granitt: 30, gneis: 10 } : { gabbro: 75, granitt: 25 },
       grand: { cust: 'Regional Airport Ltd', job: 'The new runway: 3 km of pavement', name: 'The New Runway', what: '3 km of runway pavement', opens: 'lands its first jets on your aggregate.', short: 'runway contract', done: 'All three lots are in. The first jets will land on your aggregate.' } }
   ];
@@ -252,8 +266,10 @@ const Career = (() => {
     { job: 'The New Runway, phase II: taxiways and aprons', done: 'All three lots of phase II are in. The taxiways are paved with your aggregate.' }
   ];
   const two = (s) => !!(s.grand2 && s.grand2.active);
+  // what a tonne of a product is worth at this quarry, against the price list
+  function priceK(s, key) { const q = Q(s); return q.price * (ek(s) > 1 && q.pay && q.pay[key] || 1); }
   // a new quarry opens once the grand project of this one is delivered
-  function quarryMoves(s) { return (s.grand && s.grand.state === 'done') || (s.grand2 && (s.grand2.active || s.grand2.done)) ? QUARRIES.map((q, i) => ({ i, q })).filter(x => x.i !== (s.quarry || 0) && !(s.quarriesDone || []).includes(x.i)) : []; }
+  function quarryMoves(s) { return (s.grand && s.grand.state === 'done') || (s.grand2 && (s.grand2.active || s.grand2.done)) ? QUARRIES.map((q, i) => ({ i, q })).filter(x => x.i !== (s.quarry || 0) && !(s.quarriesDone || []).includes(x.i) && !parked(s, x.i)) : []; }
   function moveQuarry(s, i) {
     const q = QUARRIES[i]; if (!q || !quarryMoves(s).some(x => x.i === i)) return 'no';
     if (s.contracts.length) return 'orders';
@@ -261,6 +277,7 @@ const Career = (() => {
     s.money -= mc; s.quarriesDone = (s.quarriesDone || []).concat([s.quarry || 0]);
     s.quarry = i; s.quarryT0 = s.stats.totalT; s.grand = null; s.offers = s.offers.filter(o => !o.grand); if (s.grand2) s.grand2.active = false;
     s.bench = 'mixed'; s.frames = []; s.tender = null;
+    if (s.estate) { s.estate.cur = i; s.estate.net = []; }
     return 'ok';
   }
   function grandInfo(s) { return Q(s).grand; }
@@ -271,13 +288,104 @@ const Career = (() => {
   }
   function depositBase(s) {
     if (s.quarry) return Q(s).dep(s.stats.totalT - (s.quarryT0 || 0));
-    const d = s.stats.totalT;   // the more you have taken out, the deeper the bench
+    const d = s.stats.totalT - (s.homeT0 || 0);   // homeT0: what was delivered from other quarries (estate). The more you have taken out, the deeper the bench
     if (d < 2500) return { marmor: 55, skifer: 35, gneis: 10 };
     if (d < 12000) return { marmor: 30, skifer: 20, gneis: 40, granitt: 10 };
     if (d < 45000) return { marmor: 15, skifer: 10, gneis: 40, granitt: 30, gabbro: 5 };
     return { marmor: 10, gneis: 30, granitt: 35, gabbro: 25 };
   }
   function depositName(s) { const d = deposit(s); return Object.entries(d).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => MATS[k].name.toLowerCase()).join(' and '); }
+
+  // ---------- several quarries (econ 6, 24.12.2026) ----------
+  // The save's own fields are always the quarry you run yourself, exactly as before there could be more than one. The
+  // others lie in s.estate.parked, each with its machines, stockpile, orders and wear as you left them, and a manager
+  // pays a share of what you earned there on your last shifts. The save version stays 5: an older version of the game
+  // reads the quarry you run as an ordinary company and carries s.estate along untouched (healEstate puts right what
+  // it may have changed: it can move the company to another quarry).
+  const SITE = ['tier', 'css', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'up', 'blastPlan', 'strip', 'bench', 'spareToggle', 'guard', 'bearing', 'vbelt', 'greased', 'lastGrease',
+    'stock', 'contracts', 'offers', 'offersDay', 'frames', 'tender', 'prodAvg', 'lastHist', 'lastCss', 'lastMain', 'lastFI', 'carryT', 'armourSort', 'grand', 'feedMm', 'feedLv', 'oldKit'];
+  // never more than about a third of what playing there gives
+  const MANAGERS = [{ name: 'Foreman', share: 0.15 }, { name: 'Quarry manager', share: 0.22, price: 2000000 }, { name: 'Manager and full crew', share: 0.3, price: 5000000 }];
+  const NETS = 20;
+  const parked = (s, i) => (s.estate && s.estate.parked[i]) || null;
+  const ownCount = (s) => 1 + (s.estate ? Object.keys(s.estate.parked).length : 0);
+  function estateOf(s) {
+    if (!s.estate) {
+      // the first time: the days already played count too. With Double Pay they were paid twice, which a manager's share is not measured by
+      const twice = (typeof globalThis !== 'undefined' && typeof globalThis.rcPayMul === 'function') && globalThis.rcPayMul() > 1;
+      s.estate = { cur: s.quarry || 0, net: s.hist.slice(-NETS).map(h => Math.round((+h.net || 0) * (twice ? 0.35 : 1))), mgr: 0, parked: {} };
+    }
+    return s.estate;
+  }
+  // the results of the last shifts you worked there yourself. A quarry you have hardly worked in earns little: at least ten shifts share the sum
+  function netAvg(net) { return net && net.length ? net.reduce((a, b) => a + b, 0) / Math.max(10, net.length) : 0; }
+  function noteNet(s, net) { const E = estateOf(s); E.net.push(Math.round(net)); while (E.net.length > NETS) E.net.shift(); }
+  function sharePay(net, mgr) { return Math.max(0, Math.round(netAvg(net) * MANAGERS[mgr || 0].share)); }
+  // the quarries under a manager, and what each pays for a working day
+  function managed(s) { return s.estate ? Object.keys(s.estate.parked).map(Number).sort((a, b) => a - b).map(i => ({ i, site: s.estate.parked[i], pay: sharePay(s.estate.parked[i].net, s.estate.parked[i].mgr) })) : []; }
+  function managerPrice(s, i) { const E = estateOf(s), lv = (i === (s.quarry || 0) ? E : E.parked[i]).mgr || 0, M = MANAGERS[lv + 1]; return M ? M.price * ek(s) : null; }
+  function hireManager(s, i) {
+    if (!(ek(s) > 1) || (i !== (s.quarry || 0) && !parked(s, i))) return 'no';
+    const p = managerPrice(s, i); if (p == null) return 'no'; if (s.money < p) return 'money';
+    s.money -= p; const x = i === (s.quarry || 0) ? s.estate : s.estate.parked[i]; x.mgr = (x.mgr || 0) + 1; return 'ok';
+  }
+  // what is still missing before a second quarry makes sense: [text, done]
+  function needsForQuarry(s) {
+    return [['a PE-1200×1500 or bigger', s.tier >= 3], ['the screening plant', !!s.up.sikt], ['a secondary crusher', !!(s.up.kjegle || s.up.hsi)], ['two trucks', !!s.up.truck2], ['an extra crushing line', s.up.lines >= 1]];
+  }
+  function developed(s) { return ek(s) > 1 && needsForQuarry(s).every(x => x[1]); }
+  function buyPrice(s, i) { return QUARRIES[i].buy * ek(s); }
+  function quarriesForSale(s) { return ek(s) > 1 ? QUARRIES.map((q, i) => ({ i, q })).filter(x => x.i !== (s.quarry || 0) && !parked(s, x.i)) : []; }
+  function buyQuarry(s, i) {
+    if (!quarriesForSale(s).some(x => x.i === i) || !(developed(s) || managed(s).some(x => x.site.dev))) return 'no';
+    const p = buyPrice(s, i); if (s.money < p) return 'money';
+    s.money -= p; const E = estateOf(s), q = QUARRIES[i], T = TIERS[q.start.tier], been = (s.quarriesDone || []).includes(i), n = newGame();
+    const x = { since: s.day, mgr: 0, net: [], got: s.day, qT: been ? 60000 : 0 };
+    for (const k of SITE) if (k in n) x[k] = n[k];
+    Object.assign(x, { tier: q.start.tier, css: Math.round((T.css[0] + T.css[1]) / 2 / 5) * 5, plates0: 0.15, bearing: 0.95, vbelt: 0.95, lastGrease: s.day - 1, up: Object.assign(n.up, q.start.up, { hydro: false }), oldKit: false,
+      grand: been ? { state: 'done', day: s.day } : null });   // a quarry the company once moved away from: its grand project is delivered
+    E.parked[i] = x; return 'ok';
+  }
+  // run another of your quarries yourself: the one you leave goes to its manager. Free, between shifts. Orders wait:
+  // on return every date is moved by the days you were away, so nothing runs late and nothing is lost.
+  function switchQuarry(s, i) {
+    const x = parked(s, i); if (!x || s.over) return 'no';
+    const E = s.estate, here = s.quarry || 0, out = { since: s.day, mgr: E.mgr || 0, net: E.net, got: E.got, dev: developed(s), qT: s.stats.totalT - ((here ? s.quarryT0 : s.homeT0) || 0) };
+    for (const k of SITE) if (s[k] !== undefined) out[k] = s[k];
+    if (two(s)) { out.g2 = 1; s.grand2.active = false; }
+    E.parked[here] = out; delete E.parked[i];
+    for (const k of SITE) if (x[k] !== undefined) s[k] = x[k]; else delete s[k];
+    s.quarry = i; E.cur = i; E.mgr = x.mgr || 0; E.net = x.net || []; E.got = x.got;
+    delete s.quarryT0; delete s.homeT0; if (i) s.quarryT0 = s.stats.totalT - (x.qT || 0); else s.homeT0 = s.stats.totalT - (x.qT || 0);
+    if (x.g2 && s.grand2) s.grand2.active = true;
+    const d = s.day - x.since;
+    for (const c of s.contracts) c.due += d;
+    for (const f of (s.frames || [])) f.next += d;
+    if (s.tender) s.tender.closes += d;
+    if (s.grand) for (const k of ['day', 'start']) if (s.grand[k] != null) s.grand[k] += d;
+    s.lastGrease = (s.lastGrease || 0) + d;
+    if (!s.contracts.length && !s.offers.length) genOffers(s);
+    return 'ok';
+  }
+  // a stored estate: true when it can be used. An older version of the game may have moved the company meanwhile
+  // (it only knows the quarry you run): if it moved onto a quarry you own already, that one takes the place it left.
+  function healEstate(s) {
+    if (s.estate === undefined || s.estate === null) { delete s.estate; return true; }
+    const E = s.estate; if (!obj(E) || !obj(E.parked)) return false;
+    E.net = Array.isArray(E.net) ? E.net.filter(Number.isFinite).slice(-NETS) : []; E.mgr = MANAGERS[E.mgr] ? E.mgr : 0;
+    for (const i in E.parked) {
+      const x = E.parked[i];
+      if (!QUARRIES[i] || !obj(x) || !TIERS[x.tier] || !obj(x.up) || !obj(x.stock) || !Array.isArray(x.contracts) || !Array.isArray(x.offers)) return false;
+      x.up = Object.assign(newGame().up, x.up); x.since = Number.isFinite(x.since) ? Math.min(x.since, s.day) : s.day; x.qT = Number.isFinite(x.qT) ? x.qT : 0; x.mgr = MANAGERS[x.mgr] ? x.mgr : 0;
+      x.net = Array.isArray(x.net) ? x.net.filter(Number.isFinite).slice(-NETS) : [];
+    }
+    const now = s.quarry || 0;
+    if (E.parked[now]) { const x = E.parked[now], open = (i) => QUARRIES[i] && i !== now && !E.parked[i]; delete E.parked[now]; E.parked[open(E.cur) ? E.cur : QUARRIES.findIndex((q, i) => open(i))] = x; }
+    if (E.cur !== now) { E.cur = now; E.net = []; }
+    return true;
+  }
+  // a quarry under a manager as a save of its own, for the texts and pictures of the overview
+  function siteLook(s, i) { const x = i === (s.quarry || 0) ? null : parked(s, i); return x ? Object.assign({}, s, x, { quarry: i, estate: null, quarryT0: i ? s.stats.totalT - (x.qT || 0) : undefined, homeT0: i ? undefined : s.stats.totalT - (x.qT || 0) }) : i === (s.quarry || 0) ? s : Object.assign(newGame(s.company), { econ: s.econ, seed: s.seed, day: s.day, quarry: i, tier: QUARRIES[i].start.tier, up: Object.assign(newGame().up, QUARRIES[i].start.up) }); }
 
   // ---------- products ----------
   function d95(hist) {
@@ -292,10 +400,17 @@ const Career = (() => {
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
   function canMake(s) { const m = canMake0(s); return s.up.grapple ? m.concat(['armour']) : m; }   // armourstone: econ 6, sorted at the face
   function canMake0(s) {
-    if (s.up.kjegle || s.up.hsi) return (s.up.vsi ? ['f02'] : []).concat(['f04', 'f48', 'f816', 'f1632', 'f3263', 'f63120']);
+    if (s.up.kjegle || s.up.hsi) return (s.up.vsi || s.up.wash ? ['f02'] : []).concat(['f04', 'f48', 'f816', 'f1632', 'f3263', 'f63120']);
     if (s.up.sikt) return ['f032', 'f3263', 'f63120'];
     return ['k063', 'k090', 'k0120', 'k0250'];
   }
+  // the secondary cone: the first one, the 250 kW and the 600 kW one. What it can take, and what it makes: 0/4, 4/8, 8/16, 16/32
+  const CONE_CAP = [1, 1.4, 2.8], CONE_PAY = [1, 1.03, 1.08], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24]], WASH_YIELD = 0.8;
+  const SCREENED = ['f02', 'f04', 'f48', 'f816', 'f1632', 'f032', 'f3263', 'f63120'];
+  const lineK = (s) => s.up.power ? 0.75 : 0.6;   // what an extra line makes of what you manage yourself
+  // the big cones have a bypass: with plenty of chippings in stock they leave alone what orders and the market take of
+  // a coarse product, crushing that finer would only cost. Nothing is left while chippings are short
+  function wanted(s, k) { let have = 0, take = 0; for (const c of CHIPS) { have += s.stock[c] || 0; take += demand(s, c, s.day); } return clamp(have / Math.max(1, take * 1.5) - 0.5, 0, 1) * Math.max(0, s.contracts.reduce((a, c) => a + (c.key === k ? Math.max(0, c.t - c.made) / Math.max(1, c.due - s.day) : 0), 0) + demand(s, k, s.day) - (s.stock[k] || 0)); }
   // split the day's measured gradation into saleable products
   function classify(s, hist, tonnes) {
     const out = {};
@@ -306,13 +421,14 @@ const Career = (() => {
     if (!s.up.kjegle && !s.up.hsi) { add('f032', fine); add('f3263', b3263); add('f63120', b63120); add('spreng', over); return out; }
     // the secondary takes the coarse stream (with capacity), its product is screened with the jaw fines.
     // An impactor has a bigger reduction ratio: more capacity and a finer, more cubical product than a cone
-    const hsi = s.up.hsi && !s.up.kjegle, cap = [260, 520, 1300, 2600, 3600][s.tier] * (hsi ? 1.25 : 1);
-    const coarse = b3263 + b63120 + over, toSec = Math.min(coarse, cap), left = coarse - toSec;
-    const sp = hsi ? [0.26, 0.16, 0.27, 0.31] : [0.2, 0.14, 0.27, 0.39];
+    const hsi = s.up.hsi && !s.up.kjegle, cone = hsi ? 0 : s.up.cone || 0, cap = [260, 520, 1300, 2600, 3600][s.tier] * (hsi ? 1.25 : CONE_CAP[cone]) * (s.up.screen2 ? 1.15 : 1);
+    const coarse = b3263 + b63120 + over, keep32 = cone ? Math.min(b3263, wanted(s, 'f3263')) : 0, keep63 = cone ? Math.min(b63120 + over, wanted(s, 'f63120')) : 0, toSec = Math.min(coarse - keep32 - keep63, cap), left = coarse - toSec;
+    const sp = hsi ? [0.26, 0.16, 0.27, 0.31] : CONE_SPLIT[cone];
     let f04 = H[0] + toSec * sp[0], f48 = H[1] + toSec * sp[1];
     if (s.up.vsi) { const cap3 = [90, 180, 420, 800, 1100][s.tier], take = Math.min(cap3, f04 * 0.55 + f48 * 0.35), k = take / Math.max(1e-9, f04 * 0.55 + f48 * 0.35); add('f02', take * 0.96); f04 -= f04 * 0.55 * k; f48 -= f48 * 0.35 * k; add('f04', take * 0.04); }
+    if (s.up.wash) { const take = Math.min([100, 200, 500, 1300, 1900][s.tier], f04 * 0.85); add('f02', take * WASH_YIELD); f04 -= take; }   // the rest is silt for the settling pond
     add('f04', f04); add('f48', f48); add('f816', H[2] + toSec * sp[2]); add('f1632', H[3] + toSec * sp[3]);
-    if (left > 0) { const k = left / coarse; add('f3263', b3263 * k); add('f63120', (b63120 + over) * k); }
+    if (left > 0) { const k = (left - keep32 - keep63) / Math.max(1e-9, coarse - keep32 - keep63); add('f3263', keep32 + (b3263 - keep32) * k); add('f63120', keep63 + (b63120 + over - keep63) * k); }
     Object.defineProperty(out, '_sec', { value: toSec, enumerable: false });
     return out;
   }
@@ -351,8 +467,12 @@ const Career = (() => {
     if (['f04', 'f48', 'f816', 'f1632'].includes(key)) {
       if (!s.up.sikt) r.needs.push('screening plant'); if (!s.up.kjegle && !s.up.hsi) r.needs.push('cone or impact crusher');
       r.css = Math.round((lo + (hi - lo) * 0.3) / 5) * 5;
-      const sh = { f04: 0.2, f48: 0.14, f816: 0.27, f1632: 0.39 }[key];
+      const sp = CONE_SPLIT[(s.up.kjegle && s.up.cone) || 0], sh = { f04: sp[0], f48: sp[1], f816: sp[2], f1632: sp[3] }[key];
       r.share = sh * 0.85; r.note = 'The secondary crusher makes these from everything over 32 mm. A smaller CSS on the jaw gives it less work and more capacity.';
+      return r;
+    }
+    if (key === 'f02' && s.up.wash) {
+      r.css = lo; r.share = 0.85 * 0.18 * WASH_YIELD; r.note = 'The washing plant makes sand from the crusher dust 0/4. The more the cone crushes, the more dust there is to wash.';
       return r;
     }
     if (RANGE[key]) {
@@ -384,17 +504,17 @@ const Career = (() => {
   // a cone better, an impactor and a VSI cubical ones. Foliated rock (schist, gneiss) splits flat, and worn plates make it worse.
   const CHIPS = ['f48', 'f816', 'f1632'];
   function flakiness(s, byMat) {
-    const base = s.up.vsi ? 9 : (s.up.hsi && !s.up.kjegle) ? 12 : s.up.kjegle ? 17 : 28;
+    const base = s.up.vsi ? 9 : (s.up.hsi && !s.up.kjegle) ? 12 : s.up.kjegle ? 17 - 3 * (s.up.cone || 0) : 28;
     let t = 0, f = 0; for (const k in (byMat || {})) { const m = MATS[k]; if (!m || m.soil || m.steel) continue; t += byMat[k]; f += byMat[k] * (1 - (m.fol ?? 1)) * 30; }
     const rock = t ? f / t : 8;
     return Math.round(base + rock * (base < 20 ? 0.55 : 1) + (1 - plateLife(s)) * 6);
   }
   function spotPrice(s, key, day) {
     const r = makeRng(s.seed + day * 31 + key.length * 97);
-    return Math.round(PRODUCTS[key].price * Q(s).price * (0.95 + r() * 0.1) * (seasonFactor(day) > 1 ? 1.03 : seasonFactor(day) < 0.7 ? 0.95 : 1));
+    return Math.round(PRODUCTS[key].price * priceK(s, key) * (0.95 + r() * 0.1) * (seasonFactor(day) > 1 ? 1.03 : seasonFactor(day) < 0.7 ? 0.95 : 1));
   }
   function demand(s, key, day) {
-    const size = (1 + s.tier * 0.85 + s.up.lines * 0.5) * (s.up.stockloader ? 1.5 : 1);   // a bigger plant reaches a wider market, but not without limit
+    const size = (1 + s.tier * 0.85 + s.up.lines * 0.5) * (s.up.stockloader ? 1.5 : 1) * (s.up.rail ? 1.6 : 1) * (s.up.wash && key === 'f02' ? 3 : 1);   // a bigger plant reaches a wider market, but not without limit
     return Math.round(PRODUCTS[key].demand * 1.5 * Q(s).demand * seasonFactor(day) * (0.7 + s.rep / 150) * size);
   }
 
@@ -409,7 +529,7 @@ const Career = (() => {
     const r = makeRng(s.seed + s.day * 131);
     const prods = canMake(s);
     const avg = Math.max(60, s.prodAvg || [120, 380, 1100, 2200, 3300][s.tier]);
-    const n = Math.max(0, Math.min(s.up.sales ? 4 : 3, (s.up.sales ? 5 : 4) - s.offers.length));
+    const n = Math.max(0, Math.min((s.up.sales ? 4 : 3) + (s.up.rail ? 1 : 0), (s.up.sales ? 5 : 4) + (s.up.rail ? 1 : 0) - s.offers.length));
     for (let i = 0; i < n; i++) {
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
       // now and then an order for something you cannot make yet — a reason to invest
@@ -420,14 +540,14 @@ const Career = (() => {
       if (!key || !PRODUCTS[key]) continue;
       const days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5);
       const t = Math.max(30, Math.round(avg * (0.3 + r() * 0.5) * days / 10) * 10);
-      const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0);
-      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * Q(s).price * prem), days, need: future, made: 0 };
+      const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0) + (s.up.rail ? 0.06 : 0);
+      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * priceK(s, key) * prem), days, need: future, made: 0 };
       // asphalt and concrete customers ask for cubical chippings
       if (CHIPS.includes(key) && r() < 0.5) { o.fi = r() < 0.5 ? 20 : 25; o.price = Math.round(o.price * 1.06); }
       // now and then a regular customer offers a frame agreement: a set amount every week for four weeks
       if (!future && s.stats.days >= 6 && (s.frames || []).length < 2 && !s.offers.some(x => x.frameOf) && r() < 0.22) {
         const tw = Math.max(40, Math.round(avg * 0.45 * 5 / 10) * 10);
-        Object.assign(o, { job: 'Frame agreement: ' + n0(tw) + ' t every week for 4 weeks', t: tw * 4, price: Math.round(PRODUCTS[key].price * Q(s).price * (1.04 + s.rep / 1000)), days: 20, frameOf: { tw, weeks: 4 } });
+        Object.assign(o, { job: 'Frame agreement: ' + n0(tw) + ' t every week for 4 weeks', t: tw * 4, price: Math.round(PRODUCTS[key].price * priceK(s, key) * (1.04 + s.rep / 1000)), days: 20, frameOf: { tw, weeks: 4 } });
         delete o.fi;
       }
       s.offers.push(o);
@@ -440,13 +560,13 @@ const Career = (() => {
         const [cust, job] = ARMOUR_JOBS[Math.floor(r2() * ARMOUR_JOBS.length)], need = !s.up.grapple;
         const days = need ? 10 + Math.floor(r2() * 6) : 5 + Math.floor(r2() * 6);
         const t = Math.max(100, Math.round(Math.max(1500, s.prodAvg || 2200) * Math.max(0.04, armourShare(s)) * days * (0.5 + r2() * 0.4) / 20) * 20);
-        s.offers.push({ id: freeId(s, s.day * 10 + 9 + Math.floor(r2() * 1e6)), cust, job, key: 'armour', t, price: Math.round(PRODUCTS.armour.price * Q(s).price * (1.12 + r2() * 0.15 + s.rep / 1000)), days, need, made: 0 });
+        s.offers.push({ id: freeId(s, s.day * 10 + 9 + Math.floor(r2() * 1e6)), cust, job, key: 'armour', t, price: Math.round(PRODUCTS.armour.price * priceK(s, 'armour') * (1.12 + r2() * 0.15 + s.rep / 1000)), days, need, made: 0 });
       }
     }
     s.offersDay = s.day;
   }
   // The grand project: the last stretch of a motorway, three lots at once, the game's final job
-  function grand2Ready(s) { const g = s.grand2; return !!g && ek(s) > 1 && !g.done && !g.active && (!s.grand || s.grand.state === 'done') && s.tier >= 3 && !!(s.up.kjegle || s.up.hsi) && s.stats.totalT >= g.target; }
+  function grand2Ready(s) { const g = s.grand2; return !!g && ek(s) > 1 && !g.done && !g.active && !(s.estate && Object.values(s.estate.parked).some(x => x.g2)) && (!s.grand || s.grand.state === 'done') && s.tier >= 3 && !!(s.up.kjegle || s.up.hsi) && s.stats.totalT >= g.target; }
   function grandReady(s) { return !s.grand && s.tier >= 3 && (s.up.kjegle || s.up.hsi) && s.stats.totalT - (s.quarryT0 || 0) >= grandT(s, !!s.quarry); }
   function offerGrand(s) {
     const mk = canMake(s), pick = (list) => list.find(k => mk.includes(k));
@@ -454,7 +574,7 @@ const Career = (() => {
     const names = ['Lot 1: asphalt chippings', 'Lot 2: base course', 'Lot 3: sub-base and embankment'], G2 = two(s), GRAND = G2 ? Object.assign({}, Q(s).grand, { job: PHASE2[s.quarry || 0].job }) : Q(s).grand;
     const avg = Math.max(1500, s.prodAvg || 2200), days = G2 ? 30 : 24, id0 = s.day * 1000 + 777;
     s.grand = { state: 'offered', day: s.day, lots: 3, done: 0 };
-    s.offers.unshift(...keys.map((k, i) => ({ id: id0 + i, cust: GRAND.cust, job: GRAND.job + ' · ' + names[i], key: k, t: Math.max(1000, Math.round(avg * (1 + s.up.lines * 0.6) * Math.min(0.4, advise(s, k).share) * days * 0.7 / 100) * 100), price: Math.round(PRODUCTS[k].price * Q(s).price * 1.32), days, need: false, made: 0, grand: true, fi: i === 0 ? 25 : undefined })));
+    s.offers.unshift(...keys.map((k, i) => ({ id: id0 + i, cust: GRAND.cust, job: GRAND.job + ' · ' + names[i], key: k, t: Math.max(1000, Math.round(avg * (1 + s.up.lines * lineK(s)) * Math.min(0.4, advise(s, k).share) * days * 0.7 / 100) * 100), price: Math.round(PRODUCTS[k].price * priceK(s, k) * 1.32), days, need: false, made: 0, grand: true, fi: i === 0 ? 25 : undefined })));
   }
   function acceptOffer(s, id) {
     const i = s.offers.findIndex(o => o.id === id); if (i < 0) return 'gone';
@@ -479,10 +599,10 @@ const Career = (() => {
   }
   // The order book: four ordinary orders (the grand project and frame weeks come on top). A tender bid holds a
   // place until the result comes, so a won tender always fits and the book never shows 5/4.
-  const BOOK = 4;
+  const BOOK = 4, bookMax = (s) => s.up.rail ? 6 : BOOK;   // the rail siding: customers further off
   function bookUsed(s) { return s.contracts.filter(c => !c.grand && !c.frame).length; }
   function bookHeld(s) { return s.tender && s.tender.bid ? 1 : 0; }
-  function bookFull(s) { return bookUsed(s) + bookHeld(s) >= BOOK; }
+  function bookFull(s) { return bookUsed(s) + bookHeld(s) >= bookMax(s); }
   // Cancel an accepted order. Free on the day it was taken (nothing delivered yet); after that the
   // customer charges 10% of what is still undelivered and your reputation drops. The motorway goes as one.
   function cancelTerms(s, id) {
@@ -505,10 +625,10 @@ const Career = (() => {
   // ---------- money ----------
   // what a machine is worth is what it cost: things bought before the upgrade to econ 6 keep their old value
   // (no windfall in loans, trade-in or a rescue sale from the upgrade itself)
-  function paidK(s, id) { const V = s.veteran; return V && (id === 'tier' ? V.tier === s.tier : (V.owned || []).includes(id)) ? 1 : ek(s); }
+  function paidK(s, id) { const V = s.oldKit === false ? null : s.veteran; return V && (id === 'tier' ? V.tier === s.tier : (V.owned || []).includes(id)) ? 1 : ek(s); }
   function valueOf(s, u) { return priceOf(s, u) / ek(s) * paidK(s, u.id); }
   function tierValue(s) { return (TIERS[s.tier].price || 180000) * paidK(s, 'tier'); }
-  function machineValue(s) {
+  function machineValue(s) {   // the machines at the quarry you run: those under a manager are not security for a loan
     let v = tierValue(s);
     for (const u of UPGRADES) if (owned(s, u.id)) v += valueOf(s, u) * 0.6;
     return v;
@@ -520,6 +640,7 @@ const Career = (() => {
       case 'vfd': return u.vfd; case 'early': return u.early; case 'autogrease': return u.autogrease; case 'lights': return u.lights; case 'sales': return u.sales; case 'stockloader': return u.stockloader; case 'breaker': return u.breaker >= 1; case 'breaker2': return u.breaker >= 2; case 'hydro': return u.hydro; case 'magnet': return u.magnet;
       case 'loader2': return u.loader >= 1; case 'loader3': return u.loader >= 2; case 'loader4': return u.loader >= 3; case 'blast': return u.blast; case 'dust': return u.dust;
       case 'sikt': return u.sikt; case 'kjegle': return u.kjegle; case 'line': return false;
+      case 'cone1': return !!u.kjegle && u.cone >= 1; case 'cone2': return !!u.kjegle && u.cone >= 2;
     }
     return !!u[id];
   }
@@ -536,6 +657,8 @@ const Career = (() => {
     if (u.id === 'hydro') return [0, 240000, 620000, 1100000, 1600000][s.tier] * k;
     if (u.id === 'line') return u.price * (s.up.lines + 1) * k;
     if (u.id === 'mobile') return [0, 380000, 720000, 1300000, 1300000][s.tier] * k;
+    // the 250 kW cone replaces an impact crusher too: that one is traded in, like an old jaw
+    if (u.id === 'cone1' && s.up.hsi && !s.up.kjegle) return u.price * k - Math.round(valueOf(s, UPGRADES.find(x => x.id === 'hsi')) * 0.32);
     return u.price * k;
   }
   function buyUpgrade(s, id) {
@@ -546,6 +669,7 @@ const Career = (() => {
     if (id === 'vfd') up.vfd = true; else if (id === 'early') up.early = true; else if (id === 'autogrease') up.autogrease = true; else if (id === 'lights') up.lights = true; else if (id === 'sales') up.sales = true; else if (id === 'stockloader') up.stockloader = true; else if (id === 'breaker') up.breaker = 1; else if (id === 'breaker2') up.breaker = 2; else if (id === 'hydro') up.hydro = true; else if (id === 'magnet') up.magnet = true;
     else if (id === 'loader2') up.loader = 1; else if (id === 'loader3') up.loader = 2; else if (id === 'loader4') up.loader = 3; else if (id === 'blast') up.blast = true; else if (id === 'dust') up.dust = true;
     else if (id === 'sikt') up.sikt = true; else if (id === 'kjegle') up.kjegle = true; else if (id === 'line') up.lines++;
+    else if (id === 'cone1') { up.kjegle = true; up.hsi = false; up.cone = 1; } else if (id === 'cone2') up.cone = 2;
     else up[id] = true;
     return 'ok';
   }
@@ -584,6 +708,7 @@ const Career = (() => {
   function healthFactor(s) { return (0.75 + 0.25 * s.bearing) * (0.82 + 0.18 * s.vbelt); }
 
   // ---------- end of day ----------
+  function abrasive(byMat) { let t = 0, a = 0; for (const k in byMat) { if (!MATS[k] || MATS[k].soil) continue; t += byMat[k]; a += byMat[k] * MATS[k].ai; } return t ? a / t : 0.3; }
   function endDay(s, D, sim) {
     const day = s.day;
     const T = TIERS[s.tier];
@@ -600,15 +725,17 @@ const Career = (() => {
     for (const k in prod) s.stock[k] = (s.stock[k] || 0) + prod[k];
     // extra lines (crew) produce 60 % of your average into the same products
     let linesT = 0;
+    let secT = prod._sec || 0;   // tonnes through the secondary crushers, for the liners of the big cones
     if (s.up.lines) {
-      linesT = s.up.lines * 0.6 * Math.max(D.tonnes, s.prodAvg * 0.8);
+      linesT = s.up.lines * lineK(s) * Math.max(D.tonnes, s.prodAvg * 0.8);
       // the lines crush the same rock at the same setting: today's grading scaled to their tonnes
       const H = Array.from(D.hist), tot = H.reduce((a, b) => a + b, 0) || 1;
       const add = classify(s, H.map(v => v / tot * linesT), linesT);
       for (const k in add) s.stock[k] = (s.stock[k] || 0) + add[k];
+      secT += add._sec || 0;
     }
     // contracts get stock first
-    let income = 0;
+    let income = 0, oneOff = 0;   // oneOff: the completion bonuses of the grand projects, not an ordinary day's result (managers)
     for (const c of s.contracts) {
       // a finer all-in material meets a coarser spec (0/63 is fine where 0/90 is asked for)
       const srcs = ALLIN.includes(c.key) ? [c.key, ...ALLIN.slice(0, ALLIN.indexOf(c.key)).reverse()] : [c.key];
@@ -617,14 +744,14 @@ const Career = (() => {
       if (take > 0) { c.made += take; if (c.key === 'armour') s.stats.armourT = (s.stats.armourT || 0) + take; const bad = c.fi && rep.fi > c.fi, kr = take * c.price * qOf(c.key) * (bad ? 0.8 : 1); income += kr; rep.deliveries.push({ c, take, kr, bad });
         if (bad) { s.rep = Math.max(0, s.rep - 1); rep.events.push({ good: false, text: `${c.cust} wanted FI ≤ ${c.fi}, but today's chippings measured FI ${rep.fi}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.` }); } }
     }
-    function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : 1); }
+    function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.screen2 && SCREENED.includes(k) ? 1.05 : 1) * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : s.up.kjegle && s.up.cone && CHIPS.includes(k) ? CONE_PAY[s.up.cone] : 1); }
     const done = [], late = [];
     for (const c of s.contracts) {
       if (c.made >= c.t - 0.5) { done.push(c); s.rep = Math.min(100, s.rep + 3); if (c.frame) income += frameWeekDone(s, c, rep); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
         if (c.grand && s.grand) { s.grand.done = (s.grand.done || 0) + 1; if (s.grand.done >= s.grand.lots) { s.grand.state = 'done'; s.grand.end = day; s.grand.late = Math.max(0, day - c.due); const wasII = two(s); rep.events.push({ good: true, text: wasII ? PHASE2[s.quarry || 0].done : Q(s).grand.done });
-          if (wasII) { s.grand2.done = day; s.grand2.active = false; const g = 900000; income += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, Grand Project II', g]); }
-          else if (ek(s) > 1 && !s.grand2) s.grand2 = { target: Math.max(2000000, Math.round((s.stats.totalT + 1000000) / 100000) * 100000) };   // the next grand project, a million tonnes on
-          if (s.quarry && !wasII) { const g = 400000 + 200000 * (s.quarriesDone || []).length; income += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, ' + Q(s).grand.short, g]); } if (quarryMoves(s).length) rep.events.push({ good: true, text: 'Word is out. Landowners are offering you new quarries: see Overview.' }); } } }
+          if (wasII) { s.grand2.done = day; s.grand2.active = false; const g = 900000; income += g; oneOff += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, Grand Project II', g]); }
+          else if (ek(s) > 1 && !s.grand2 && (!s.estate || !s.quarry || s.goals.done.grand)) s.grand2 = { target: Math.max(2000000, Math.round((s.stats.totalT + 1000000) / 100000) * 100000) };   // the next grand project, a million tonnes on
+          if (s.quarry && !wasII) { const g = 400000 + 200000 * (s.quarriesDone || []).length; income += g; oneOff += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, ' + Q(s).grand.short, g]); } if (quarryMoves(s).length) rep.events.push({ good: true, text: 'Word is out. Landowners are offering you new quarries: see Overview.' }); } } }
       else if (day >= c.due) {
         const over = day - c.due + 1;
         if (over >= 3 && !c.grand) { late.push(c); s.rep = Math.max(0, s.rep - 9); if (c.frame) frameBroken(s, c, rep); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
@@ -646,9 +773,9 @@ const Career = (() => {
     const fedT = Math.max(0, D.fedT - (D.leftT || 0)) + linesT * 1.08;
     const bl = Sim.blastSpec(s), blastKr = (fedT + (D.armourFaceT || 0)) * (28 + bl.kr);   // blocks sorted out at the face were blasted too
     const loaderKr = [4400, 6900, 11200, 15800][s.up.loader] * Q(s).haul * (1 + s.up.lines * 0.8) * (s.up.mobile ? 0.6 : 1) * (s.up.truck2 ? 1.85 : 1);
-    const energyKr = (D.kWh * (1 + s.up.lines * 0.6)) * 1.35 + (s.up.sikt ? 600 : 0) + (s.up.kjegle ? 2400 : 0) + (s.up.hsi ? 2100 : 0) + (s.up.vsi ? 1800 : 0) + (s.up.scalper ? 150 : 0);
+    const energyKr = (D.kWh * (1 + s.up.lines * 0.6)) * 1.35 * (s.up.power ? 0.6 : 1) + (s.up.sikt ? 600 : 0) + (s.up.kjegle ? 2400 : 0) + (s.up.hsi ? 2100 : 0) + (s.up.vsi ? 1800 : 0) + (s.up.scalper ? 150 : 0) + (s.up.power ? 0.6 : 1) * ((s.up.kjegle ? [0, 4200, 9800][s.up.cone || 0] : 0) + (s.up.screen2 ? 1300 : 0) + (s.up.wash ? 2600 : 0));
     const royalty = (D.tonnes + linesT) * 8;
-    const fixed = [1400, 2600, 5200, 9800, 14000][s.tier] + (s.up.sikt ? 800 : 0) + (s.up.kjegle ? 1900 : 0) + (s.up.hsi ? 1500 : 0) + (s.up.vsi ? 1200 : 0) + s.up.lines * 6500;
+    const fixed = [1400, 2600, 5200, 9800, 14000][s.tier] + (s.up.sikt ? 800 : 0) + (s.up.kjegle ? 1900 : 0) + (s.up.hsi ? 1500 : 0) + (s.up.vsi ? 1200 : 0) + s.up.lines * 6500 + (s.up.kjegle ? [0, 2400, 6200][s.up.cone || 0] : 0) + (s.up.screen2 ? 1200 : 0) + (s.up.wash ? 2200 : 0) + (s.up.power ? 1800 : 0);
     const crew = s.up.lines * 7800;
     if (s.up.autogrease && !s.greased) s.greased = true;   // the pump greases before the costs are summed
     const grease = s.greased ? [150, 220, 380, 600, 820][s.tier] : 0;
@@ -658,6 +785,9 @@ const Career = (() => {
     const wage = 3400;                                  // your own day's pay (operator)
     // blow bars and aprons in the impactor wear with the abrasiveness of the rock
     if (s.up.hsi && !s.up.kjegle && prod._sec) { let t = 0, a = 0; for (const k in D.byMat) { if (!MATS[k] || MATS[k].soil) continue; t += D.byMat[k]; a += D.byMat[k] * MATS[k].ai; } const ai = t ? a / t : 0.3; rep.costs.push(['Blow bars and aprons, impact crusher (' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock)', -Math.round(prod._sec * (2 + 60 * ai))]); }
+    if (s.up.kjegle && s.up.cone && secT > 0.5) { const ai = abrasive(D.byMat); rep.costs.push(['Cone liners, ' + n0(secT) + ' t of ' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock', -Math.round(secT * (1.5 + 6 * ai))]); }
+    if (s.up.wash) rep.costs.push(['Washing plant: water, silt and an operator', -4200]);
+    if (s.up.rail) rep.costs.push(['Rail siding and trains', -9500]);
     if (s.strip) rep.costs.push(['Stripping overburden (' + n0(fedT) + ' t)', -Math.round(fedT * 4)]);
     rep.costs.push(['Drilling and blasting, ' + (Sim.BLAST[s.blastPlan || 'normal'] || Sim.BLAST.normal).name.toLowerCase() + ' plan (' + n0(fedT) + ' t)', -blastKr], ['Haulage from the bench (' + (s.up.truck2 ? 'two trucks, ' : '') + (s.up.mobile ? 'short haul, ' : '') + 'drivers and diesel)', -loaderKr], ['Electricity (' + n0(D.kWh) + ' kWh)', -energyKr],
       ['Wear parts and service (per tonne)', -wearKr], ['Your own wages', -wage],
@@ -677,6 +807,9 @@ const Career = (() => {
     if ((s.guard ?? 1) <= 0) rep.events.push({ good: false, text: 'The guard plate over the flywheel is smashed. Replace it in the Workshop before the next shift.' });
     else if (D.guardHits > 6) rep.events.push({ good: false, text: `The guard plate took ${D.guardHits} heavy hits today. The hopper has been overfilled.` });
     if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + pl(D.scrap, 'piece') + ')', D.scrap * 450]);
+    const ownIncome = income;
+    // the other quarries of the company: the managers' results count as income of the day
+    for (const x of managed(s)) if (x.pay > 0) { income += x.pay; rep.lines.push([QUARRIES[x.i].name + ', run by the manager', x.pay]); }
     // "Double Pay" (in-app purchase crusher_pay2x, set by game.js): every shift's income counts twice
     { const pm = (typeof globalThis !== 'undefined' && typeof globalThis.rcPayMul === 'function') ? globalThis.rcPayMul() : 1;
       rep.baseIncome = income;
@@ -690,6 +823,7 @@ const Career = (() => {
     const w = weather(s, day);
     if (!s.up.dust && !w.wet && w.wind > 0.72 && D.tonnes > 60) { const fine = 8000; s.money -= fine; rep.costs.push(['Neighbour complaint about dust (fine)', -fine]); s.rep = Math.max(0, s.rep - 3); rep.events.push({ good: false, text: 'The neighbours complained about dust. Water spray helps.' }); }
     s.money += income - costs;
+    if (s.estate || big(s)) noteNet(s, ownIncome - oneOff - costs);
     rep.income = income;
     if (D.tonnes > 5) { const tot = D.hist.reduce ? Array.from(D.hist).reduce((x, y) => x + y, 0) : 0; if (tot > 0) { s.lastHist = Array.from(D.hist).map(v => v / tot); s.lastCss = s.css; } }
     rep.prod = prod; rep.qm = qm; { const mk = Object.entries(prod).sort((a, b) => b[1] - a[1])[0]; if (mk) s.lastMain = mk[0]; } rep.tonnes = D.tonnes; rep.linesT = linesT; rep.d95 = d95(Array.from(D.hist));
@@ -754,7 +888,7 @@ const Career = (() => {
       if (T.bid) {
         const r = makeRng(s.seed + T.id * 13)(), b = BIDS.find(x => x.k === T.bid);
         // a won tender needs a place in the order book (the bid held one; a save from before that rule may be full)
-        if (r < bidChance(s, T.bid) && bookUsed(s) >= BOOK) rep.events.push({ good: false, text: `${T.cust} could not give you the tender: your order book was full.` });
+        if (r < bidChance(s, T.bid) && bookUsed(s) >= bookMax(s)) rep.events.push({ good: false, text: `${T.cust} could not give you the tender: your order book was full.` });
         else if (r < bidChance(s, T.bid)) { s.contracts.push({ id: freeId(s, T.id), cust: T.cust, job: T.job + ' (tender)', key: T.key, t: T.t, price: Math.round(T.base * b.m), days: T.days, due: s.day + T.days, made: 0, tender: true }); rep.events.push({ good: true, text: `You won the tender from ${T.cust}: ${n0(T.t)} t ${PRODUCTS[T.key].name}. It is on your order list.` }); s.stats.tendersWon = (s.stats.tendersWon || 0) + 1; }
         else rep.events.push({ good: false, text: `${T.cust} gave the tender to another quarry.` });
       }
@@ -766,7 +900,7 @@ const Career = (() => {
       if (!key) return;
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
       const avg = Math.max(150, s.prodAvg || 300), days = 8 + Math.floor(r() * 5);
-      s.tender = { id: s.day * 1000 + 313, cust, job, key, t: Math.round(avg * Math.min(0.6, advise(s, key).share + 0.2) * days * 0.8 / 50) * 50, base: Math.round(PRODUCTS[key].price * Q(s).price * (1.22 + r() * 0.1)), days, closes: s.day, bid: null };   // bids close after this (Monday's) shift, as the Orders tab and the report say
+      s.tender = { id: s.day * 1000 + 313, cust, job, key, t: Math.round(avg * Math.min(0.6, advise(s, key).share + 0.2) * days * 0.8 / 50) * 50, base: Math.round(PRODUCTS[key].price * priceK(s, key) * (1.22 + r() * 0.1)), days, closes: s.day, bid: null };   // bids close after this (Monday's) shift, as the Orders tab and the report say
       rep && rep.events.push({ good: true, text: `${cust} has put out a tender for ${n0(s.tender.t)} t ${PRODUCTS[key].name}. Bids close tomorrow: see Orders.` });
     }
   }
@@ -786,7 +920,7 @@ const Career = (() => {
     const own = UPGRADES.filter(u => owned(s, u.id)).map(u => ({ u, v: Math.round(valueOf(s, u) * 0.5) })).sort((a, b) => b.v - a.v);
     const up = JSON.parse(JSON.stringify(s.up));
     // the smallest piece that covers what is left, else the biggest that may be sold, and so on
-    const free = (x) => { const t = JSON.parse(JSON.stringify(up)); sellUp(t, x.u.id); const s1 = Object.assign({}, s, { up }), s2 = Object.assign({}, s, { up: t }); return !own.some(y => y !== x && !sold.includes(y) && owned(s2, y.u.id) && y.u.req(s1) && !y.u.req(s2)); };
+    const free = (x) => { if ((x.u.id === 'kjegle' && up.cone >= 1) || (x.u.id === 'cone1' && up.cone >= 2)) return false; const t = JSON.parse(JSON.stringify(up)); sellUp(t, x.u.id); const s1 = Object.assign({}, s, { up }), s2 = Object.assign({}, s, { up: t }); return !own.some(y => y !== x && !sold.includes(y) && owned(s2, y.u.id) && y.u.req(s1) && !y.u.req(s2)); };
     while (cover < debt) {
       const can = own.filter(x => !sold.includes(x) && free(x)); if (!can.length) break;
       const x = can.filter(c => c.v >= debt - cover).sort((a, b) => a.v - b.v)[0] || can[0];
@@ -798,7 +932,8 @@ const Career = (() => {
   function sellUp(up, id) {
     if (id === 'breaker2') up.breaker = Math.min(up.breaker, 1); else if (id === 'breaker') up.breaker = 0;
     else if (id === 'loader4') up.loader = Math.min(up.loader, 2); else if (id === 'loader3') up.loader = Math.min(up.loader, 1); else if (id === 'loader2') up.loader = 0;
-    else if (id === 'line') up.lines = Math.max(0, up.lines - 1); else up[id] = false;
+    else if (id === 'line') up.lines = Math.max(0, up.lines - 1); else if (id === 'cone2') up.cone = Math.min(up.cone || 0, 1); else if (id === 'cone1') up.cone = 0;
+    else up[id] = false;
   }
   function rescue(s) {
     if (!s.over) return 'no';
@@ -942,9 +1077,10 @@ const Career = (() => {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
-    endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
+    lineK, priceK, CONE_CAP, SCREENED, big, developed, parked, ownCount, managed, MANAGERS, managerPrice, hireManager, siteLook, buyPrice, quarriesForSale, buyQuarry, switchQuarry, needsForQuarry, netAvg,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
 })();

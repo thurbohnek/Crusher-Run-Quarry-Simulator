@@ -28,6 +28,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     await check(['vfd', 'autogrease'], 'on the crusher');
     near = false; await p.click('#bView'); await p.waitForTimeout(1200);
     await check(['early', 'sales', 'stockloader', 'blast'].concat(tier ? ['truck2', 'grapple', 'lines'] : []), 'in Show all');
+    if (tier === 4) {   // the big plant (24.12.2026): each step changes the picture, and the 600 kW cone looks different from the 250 kW one
+      await p.evaluate(() => { const u = window.__rcSim().up; u.sikt = u.kjegle = u.stockloader = true; }); await p.waitForTimeout(700);
+      await check(['screen2', 'power', 'wash', 'rail'], 'in Show all');
+      const cone = async (from, to) => { await p.evaluate(v => { window.__rcSim().up.cone = v; }, from); await p.waitForTimeout(700); const a = await snap(); await p.waitForTimeout(350); const a2 = await snap(); await p.waitForTimeout(350); const a3 = await snap(); await p.evaluate(v => { window.__rcSim().up.cone = v; }, to); await p.waitForTimeout(700); const n = await snap(), noise = diff(a, a2, a3), d = diff(a, a2, n); ok(d > noise + 200, `tier 4 cone ${from} → ${to} shows in Show all (${d} px, noise ${noise})`); };
+      await cone(0, 1); await cone(1, 2);
+    }
     ok(!errs.length, `tier ${tier} no page errors ${errs}`); await c.close();
   }
   await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -318,12 +318,13 @@
   function renderOffice() {
     const ov = $('ovMain'), keep = roTab === tab && !ov.classList.contains('hidden') && !!$('tabsBar') ? ov.scrollTop : 0;
     ov.className = 'ov'; ov.classList.remove('hidden');
+    if (tab === 'quarries' && !quarriesOn()) tab = 'overview';
     const w = Career.weather(save, save.day);
     const wIcon = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[w.kind];
-    const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop' + (Career.wornParts(save).length ? ' (!)' : '')], ['equipment', 'Equipment'], ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
+    const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop' + (Career.wornParts(save).length ? ' (!)' : '')], ['equipment', 'Equipment'], ...(quarriesOn() ? [['quarries', 'Quarries' + (Career.ownCount(save) > 1 ? ` (${Career.ownCount(save)})` : '')]] : []), ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
     ov.innerHTML = `
       <div class="ofhead">
-        <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
+        <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · ${Career.ownCount(save) > 1 ? Career.QUARRIES[save.quarry || 0].name + ' · ' : ''}day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
         <h2 style="font-size:calc(var(--u)*44)">${cap(Career.dateStr(save.day))}</h2>
       </div>
       <div class="sticktop">
@@ -341,7 +342,7 @@
       if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20; fade(); tb.onscroll = fade; }
     $('bShift').onclick = startShift;
     const body = $('tabBody');
-    ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
+    ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, quarries: tabQuarries, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
     ov.scrollTop = keep; roTab = tab;
   }
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // also ' : safe in any attribute
@@ -397,22 +398,70 @@
   function quarriesHTML() {
     const mv = Career.quarryMoves(save); if (!mv.length) return '';
     const lost = moveLossText(), n = save.contracts.length;
-    return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.</p>
+    return `<h3>New quarries</h3><p class="muted">Your name is made. Landowners offer you the rights to new quarries. You take the machines, the stockpile and your reputation with you; moving costs money, and you cannot have active orders when you go.${Career.ek(save) > 1 ? ' You can also buy a quarry and keep this one running under a manager: see Quarries.' : ''}</p>
       ${mv.map(({ i, q }) => `<div class="card"><div class="t">${q.name}</div><div class="d">${q.desc}</div><div class="spec">Prices ×${q.price.toFixed(2)} · market ×${q.demand.toFixed(2)} · haulage ×${q.haul.toFixed(2)} · its own grand project: ${esc(grandName(q.grand.job))}</div>
-        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < Career.moveCost(save, q) || n ? 'disabled' : ''}>Move here · ${kr(Career.moveCost(save, q))}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < q.move ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
+        <div class="row"><button class="btn sm pri" data-mv="${i}" ${save.money < Career.moveCost(save, q) || n ? 'disabled' : ''}>Move here · ${kr(Career.moveCost(save, q))}</button></div>${n ? `<div class="spec">Finish or cancel your ${n === 1 ? 'active order' : n + ' active orders'} first${save.contracts.some(c => c.frame) ? ' (a frame agreement week counts)' : ''}.</div>` : save.money < Career.moveCost(save, q) ? '<div class="spec">Not enough money in the account.</div>' : ''}</div>`).join('')}
       ${lost && !n ? `<p class="muted">Moving ends ${esc(lost)}.</p>` : ''}`;
+  }
+  // ---------- the company's quarries: the one you run, the ones under a manager, and the ones for sale (econ 6) ----------
+  function quarriesOn() { return !!save && Career.ek(save) > 1 && (save.tier >= 2 || Career.ownCount(save) > 1); }
+  // a small picture of each quarry: the benches in the colour of its rock, and what stands around it
+  function quarryArt(i, s, dim) {
+    const dep = Career.deposit(s); let t = 0, c = [0, 0, 0]; for (const k in dep) { const m = MATS[k]; if (!m || m.soil || m.steel) continue; c = c.map((v, j) => v + (m.base[j] * 0.6 + m.fresh[j] * 0.4) * dep[k]); t += dep[k]; }
+    c = c.map(v => v / (t || 1)); if (i === 3) c = c.map(v => v * 0.62); if (i === 1) c = [c[0] * 1.06, c[1] * 0.99, c[2] * 0.97];
+    const col = (k) => `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v * k)))).join(',')})`, L = Career.siteLook(save, i).tier, R = [['#8fb4d6', '#dfe8ec'], ['#7f9cbd', '#e6ebee'], ['#78add0', '#e4eef0'], ['#8a90a0', '#d8cfc4']][i];
+    const back = [
+      '<path d="M0 62 70 38 130 52 210 30 300 54 390 36 480 56 640 40V90H0z" fill="#8b9a93"/>',
+      '<path d="M0 60 60 26 96 44 158 8 214 46 262 22 330 50 402 12 470 48 540 24 640 56V90H0z" fill="#6d7f95"/><path d="M158 8 136 24 150 22 160 30 172 20 182 26zM402 12 380 26 396 24 408 32 420 22 430 26zM60 26 46 34 60 34 74 36zM540 24 526 32 542 32 556 34z" fill="#f2f5f7"/>',
+      '<rect y="50" width="640" height="40" fill="#3f7690"/><path d="M0 58H640M40 66H600M0 74H640" stroke="#6ea2b6" stroke-width="2" stroke-dasharray="46 22"/><path d="M420 54h118l-12 14H436zM452 54V40h26v14M500 54V34h8v20" fill="#a33b2c"/><path d="M60 58V20h7v38M60 24h62M60 24 40 34M120 24v14" stroke="#e0a21d" stroke-width="5" fill="none"/>',
+      '<path d="M0 58 90 34 180 42 260 16 380 12 470 34 560 30 640 50V90H0z" fill="#4d5361"/><path d="M260 16 380 12 372 24 300 26z" fill="#626a7a"/>'][i];
+    const bench = [0, 1, 2].map(j => { const y = 74 + j * 24, x = 46 - j * 23; return `<path d="M${x} ${y} H640 V${y + 24} H${x - 23} z" fill="${col(0.98 - j * 0.1)}"/><path d="M${x} ${y} H640 v5 H${x - 5}z" fill="${col(1.28 - j * 0.06)}"/>` + Array.from({ length: 13 }, (_, k) => `<path d="M${x + 20 + ((k * 47 + j * 29 + i * 13) % 13) * 45} ${y + 6}v${10 + (k * 7) % 9}" stroke="${col(0.72)}" stroke-width="3"/>`).join(''); }).join('');
+    const h = 26 + L * 9, pc = TIERS[L].paint[0].join(','), x0 = 300;   // the plant: its crusher grows with the size bought, a secondary stands beside it
+    const plant = `<path d="M${x0} 146h${h}l6 ${-h}h${-h * 0.8}z" fill="rgb(${pc})"/><circle cx="${x0 + 3}" cy="${146 - h * 0.62}" r="${h * 0.34}" fill="#26282b"/><circle cx="${x0 + 3}" cy="${146 - h * 0.62}" r="${h * 0.13}" fill="rgb(${pc})"/><path d="M${x0 + h * 0.5} ${146 - h}l${h * 1.3} -8v9l${-h * 1.3} 8z" fill="#d9a21c"/><path d="M${x0 - 4} 144 230 ${120 - L * 3}" stroke="#2c2e31" stroke-width="5"/><path d="M${190 - L * 6} 146 230 ${122 - L * 3} ${270 + L * 4} 146z" fill="${col(0.8)}"/>`
+      + (s.up.kjegle || s.up.hsi ? `<path d="M126 146l6 -${22 + (s.up.cone || 0) * 6}h26l6 ${22 + (s.up.cone || 0) * 6}z" fill="#8d979c"/><path d="M130 ${122 - (s.up.cone || 0) * 6}h30l-7 -9h-16z" fill="#e0a21d"/>` : '') + (s.up.rail ? '<path d="M420 146h200" stroke="#b9bec2" stroke-width="4"/><path d="M440 142l4 -20h64l4 20zM524 142l4 -20h64l4 20z" fill="#8c4a33"/>' : '') + Array.from({ length: s.up.lines || 0 }, (_, k) => `<path d="M${470 + k * 74} ${k ? 74 : 98}h22v-20h-22zm-20 -14h20v-7h-20z" fill="${k ? '#4a7a54' : '#3a6896'}"/>`).join('');
+    return `<svg viewBox="0 0 640 152" style="display:block;width:100%;border-radius:calc(var(--u)*6)${dim ? ';filter:saturate(.45) brightness(.75)' : ''}" role="img" aria-label="${Career.QUARRIES[i].name}"><defs><linearGradient id="qs${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R[0]}"/><stop offset=".6" stop-color="${R[1]}"/></linearGradient></defs><rect width="640" height="152" fill="url(#qs${i})"/>${back}${bench}<rect y="146" width="640" height="6" fill="${col(0.62)}"/>${dim ? '' : plant}</svg>`;
+  }
+  const pctOf = (v) => (v >= 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + '%';
+  function quarryFacts(q) {   // its character in a few words; what is as at home is left out
+    const o = []; if (q.price !== 1) o.push(`Prices ${pctOf(q.price)}`); if (q.demand !== 1) o.push(`Market ${pctOf(q.demand)}`); if (q.haul !== 1) o.push(`Haulage ${pctOf(q.haul)}`); return o.map(x => `<span>${x}</span>`).join('');
+  }
+  function plantText(s) {
+    const up = s.up, o = [TIERS[s.tier].name]; if (up.kjegle) o.push(up.cone ? ['', '250 kW cone', '600 kW cone'][up.cone] : 'cone crusher'); else if (up.hsi) o.push('impact crusher'); else if (up.sikt) o.push('screening plant'); if (up.lines) o.push(up.lines + 1 + ' lines'); return o.join(', ');
+  }
+  function tabQuarries(el) {
+    const here = save.quarry || 0, M = Career.MANAGERS, mine = Career.managed(save), sale = Career.quarriesForSale(save), pay = mine.reduce((a, x) => a + x.pay, 0), needs = Career.needsForQuarry(save), can = Career.developed(save) || mine.some(x => x.site.dev), myPay = save.estate ? Career.netAvg(save.estate.net) : 0;
+    const crew = (i, lv) => { const n = M[lv + 1], p = n && Career.managerPrice(save, i); return n ? `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-mgr="${i}" ${save.money >= p ? '' : 'disabled'}>${n.name} (${Math.round(n.share * 100)}%) · ${kr(p)}</button>` : ''; };
+    const lvH = save.estate ? save.estate.mgr || 0 : 0;
+    el.innerHTML = `
+      ${mine.length ? `<div class="card goalbox"><span class="lab">Your quarries: ${mine.length + 1} of ${Career.QUARRIES.length}</span><div class="t">Your managers earn ${kr(pay)} a day</div><div class="d">It is paid with every shift you work, wherever you work it.</div></div>`
+        : `<div class="card goalbox"><span class="lab">Your quarries: 1 of ${Career.QUARRIES.length}</span><div class="t">${can ? 'Ready for a second quarry' : 'A second quarry'}</div><div class="d">Buy one and build it up. A manager keeps this one running and pays you a share of what you earn here yourself. You can change place any day.</div>${can ? '' : `<div class="needs">${needs.map(([n, d]) => `<div class="${d ? 'y' : ''}">${d ? '✓' : '○'} ${cap(n)}</div>`).join('')}</div>`}</div>`}
+      <h3>You run this one</h3>
+      <div class="card qc on">${quarryArt(here, save)}<div class="hd"><div><div class="t">${Career.QUARRIES[here].name}</div><div class="d">${plantText(save)}</div></div><span class="chip run">You are here</span></div>
+        <div class="spec">Mostly ${Career.depositName(save)}${myPay > 0 ? ` · you earn about ${kr(myPay)} a day here` : ''}${Career.QUARRIES[here].known ? `<br>${Career.QUARRIES[here].known}` : ''}</div>
+        <div class="d">When you work at another quarry: <b>${M[lvH].name.toLowerCase()}, ${Math.round(M[lvH].share * 100)}%</b> of that${myPay > 0 ? `, about ${kr(myPay * M[lvH].share)} a day` : ''}.</div>${can || mine.length ? `<div class="row">${crew(here, lvH)}</div>` : ''}</div>
+      ${mine.length ? `<h3>Under a manager</h3>${mine.map(({ i, site, pay }) => { const v = Career.siteLook(save, i), n = site.contracts.length; return `<div class="card qc">${quarryArt(i, v)}<div class="hd"><div><div class="t">${Career.QUARRIES[i].name}</div><div class="d">${plantText(site)}</div></div><div style="text-align:right;flex-shrink:0"><b class="qpay">${pay > 0 ? kr(pay) : '$0'}</b><div class="spec">a day</div></div></div>
+        <div class="spec">Mostly ${Career.depositName(v)} · ${M[site.mgr || 0].name.toLowerCase()}, ${Math.round(M[site.mgr || 0].share * 100)}%${n ? ` · ${fmt.pl(n, 'order')} waiting for you` : ''}${Career.QUARRIES[i].known ? `<br>${Career.QUARRIES[i].known}` : ''}</div>
+        ${(site.net || []).length < 10 ? `<div class="spec" style="color:var(--amber)">${pay > 0 ? 'It earns little yet: work more shifts there and build it up.' : 'It earns nothing yet: work there yourself and build it up.'}</div>` : ''}
+        <div class="row"><button class="btn sm ${mine.length && pay <= 0 ? 'pri' : ''}" data-go="${i}">Work here yourself</button>${crew(i, site.mgr || 0)}</div></div>`; }).join('')}` : ''}
+      ${sale.length ? `<h3>For sale</h3>${sale.map(({ i, q }) => { const p = Career.buyPrice(save, i); return `<div class="card qc">${quarryArt(i, Career.siteLook(save, i), !can)}<div class="t">${q.name}</div><div class="qf">${quarryFacts(q)}</div><div class="d">${i ? q.desc : 'Where it all started. The rights are for sale again.'}</div><div class="spec">${q.known ? q.known + '<br>' : ''}Comes with: ${q.plant}</div>
+        <div class="row"><button class="btn sm ${can && save.money >= p ? 'pri' : ''}" data-qb="${i}" ${can && save.money >= p ? '' : 'disabled'}>Buy · ${kr(p)}</button>${!can ? '<span class="spec">Build up your first quarry first</span>' : save.money < p ? `<span class="spec">${kr(p - save.money)} short</span>` : ''}</div></div>`; }).join('')}` : ''}
+      <p class="muted">Each quarry has its own machines, stockpile and orders. Money, loan and reputation belong to the company. When you leave a quarry its orders wait: the deadlines move by the days you are away. A manager's share follows your last ${20} shifts there.</p>`;
+    const twice = (b, text, fn) => { let armed = false; b.onclick = () => { if (!tapOk()) return; if (!armed) { armed = true; b.textContent = text; b.classList.add('pri'); return; } fn(); }; };
+    el.querySelectorAll('[data-qb]').forEach(b => twice(b, 'Yes, buy it', () => { const i = +b.dataset.qb, r = Career.buyQuarry(save, i); Career.store(save); if (r === 'ok') { studioEv('quarry-buy', { q: i, money: Math.round(save.money) }); Sound.ui('goal'); toast(Career.QUARRIES[i].name + ' is yours. Tap Work here yourself to start building it up.', 4600, 'good'); goalsTick(null); } else toast('Not enough money in the account.', 2400, 'bad'); renderOffice(); }));
+    el.querySelectorAll('[data-go]').forEach(b => { const i = +b.dataset.go; twice(b, 'Yes, go to ' + Career.QUARRIES[i].name, () => { const r = Career.switchQuarry(save, i); Career.store(save); if (r === 'ok') { studioEv('quarry-go', { q: i }); Sound.ui('shiftStart'); toast('Welcome to ' + Career.QUARRIES[i].name + '. ' + Career.QUARRIES[here].name + ' is with its manager now.', 3600, 'good'); Render.prewarm(save, Career.weather(save, save.day)); goalsTick(null); $('ovMain').scrollTop = 0; } renderOffice(); }); });
+    el.querySelectorAll('[data-mgr]').forEach(b => b.onclick = () => { if (!tapOk()) return; const i = +b.dataset.mgr, r = Career.hireManager(save, i); Career.store(save); if (r === 'ok') { studioEv('quarry-crew', { q: i }); Sound.ui('cash'); toast('Hired at ' + Career.QUARRIES[i].name + '.', 2200, 'good'); } renderOffice(); });
   }
   function tabOrders(el) {
     const prodName = (k) => PRODUCTS[k].name;
     el.innerHTML = `
       ${tenderHTML()}
       ${(save.frames || []).length ? `<h3>Frame agreements</h3>${save.frames.map(f => `<div class="card"><div class="hd"><div><div class="t">${esc(f.cust)}</div><div class="d">${tt(f.tw)} t ${prodName(f.key)} every week · ${pt(f.price)}</div></div><div class="spec">week ${f.week}/${f.weeks}</div></div><div class="meter"><i style="width:${f.done / f.weeks * 100}%"></i></div><div class="spec">${f.done} of ${f.weeks} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement</div></div>`).join('')}` : ''}
-      <h3>Active orders (${Career.bookUsed(save)}/${Career.BOOK}${Career.bookHeld(save) ? ' · 1 place held for your tender bid' : ''})</h3>
+      <h3>Active orders (${Career.bookUsed(save)}/${Career.bookMax(save)}${Career.bookHeld(save) ? ' · 1 place held for your tender bid' : ''})</h3>
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
         <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${dueLeft(c)}</div><div class="more">Tap for details and settings ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
       <h3>Requests</h3>
-      ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${Career.BOOK}/${Career.BOOK}): finish or cancel an order${Career.bookHeld(save) ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
+      ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${Career.bookMax(save)}/${Career.bookMax(save)}): finish or cancel an order${Career.bookHeld(save) ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm pri" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(o.key)}${o.fi ? ` <span class="chip ${lastFI() && lastFI() > o.fi ? 'warn' : 'run'}">FI ≤ ${o.fi}</span>` : ''}${o.frameOf ? ' <span class="chip run">regular customer</span>' : ''}${o.need ? ' <span class="chip warn">needs new equipment</span>' : save.lastMain && !save.up.sikt ? (Career.fits(save.lastMain, o.key) ? ' <span class="chip run">matches your output</span>' : ' <span class="chip warn">needs finer CSS</span>') : ''}</span><b>${tt(o.t)} t</b></div>
@@ -450,7 +499,7 @@
     const P = PRODUCTS[o.key], T = TIERS[save.tier], a = Career.advise(save, o.key);
     const left = Math.max(0, o.t - (o.made || 0)), days = c ? Math.max(1, shiftsLeft(c)) : o.frameOf ? o.frameOf.weeks * 5 : o.days + 1;
     const perDay = left / days, avg = save.prodAvg || [120, 380, 1100, 2200, 3300][save.tier] * 0.5;
-    const mine = avg * a.share + (save.up.lines ? avg * 0.6 * save.up.lines * a.share : 0);
+    const mine = avg * a.share + (save.up.lines ? avg * Career.lineK(save) * save.up.lines * a.share : 0);
     const spot = Career.spotPrice(save, o.key, save.day), val = o.t * o.price;
     const ok = a.needs.length ? 'no' : mine >= perDay * 1.15 ? 'ok' : mine >= perDay * 0.8 ? 'tight' : 'no';
     const verdict = a.needs.length ? `You need: ${a.needs.join(' and ')}. Buy it under Equipment.` : ok === 'ok' ? 'You can make this in time if you run the crusher at the advised setting.' : ok === 'tight' ? 'Tight. Full shifts at the advised setting, or a little overtime.' : 'Probably not in time at your current output. Take it only if you can produce much more per day.';
@@ -599,8 +648,10 @@
           ${own ? '<span class="chip run">Owned</span>' : `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-buy="${u.id}" ${save.money >= p ? '' : 'disabled'}>${kr(p)}</button>`}</div></div>`;
       }
     }
+    if (Career.ek(save) === 1 && save.tier >= 3 && !save.over) html += `<h3>More to build</h3><div class="card"><div class="d">Bigger cones, a washing plant, a rail siding, the PE-1500 and more quarries are in the longer economy.</div><div class="row"><button class="btn sm" id="bMoreEcon">See the upgrade</button></div></div>`;
     html += `<p class="muted">Short of money? Borrow from the bank with the machines as security.</p>`;
     el.innerHTML = html;
+    if ($('bMoreEcon')) $('bMoreEcon').onclick = () => upgradeDialog('equipment');
     if ($('bTier')) $('bTier').onclick = () => { if (Career.buyTier(save) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } };
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
@@ -613,7 +664,7 @@
     const pay = Career.repayable(save);   // the repay buttons show what is really repaid: never more than the account holds
     el.innerHTML = `
       <div class="card"><div class="t">Investment loan</div>
-        <div class="d">The bank lends against the machines as security. Interest ${Math.round(Career.LOAN_RATE * 100)}% a year, charged daily, and a ${Math.round(Career.LOAN_FEE * 100)}% arrangement fee on each new loan. The account can go down to ${kr(-100000)} on overdraft (18%), but five days below that means bankruptcy.</div>
+        <div class="d">The bank lends against the machines${Career.ownCount(save) > 1 ? ' at the quarry you run' : ''} as security. Interest ${Math.round(Career.LOAN_RATE * 100)}% a year, charged daily, and a ${Math.round(Career.LOAN_FEE * 100)}% arrangement fee on each new loan. The account can go down to ${kr(-100000)} on overdraft (18%), but five days below that means bankruptcy.</div>
         <div class="ledger"><span>Current loan</span><span>${kr(save.loan)}</span><span>Loan limit</span><span>${kr(lim)}</span><span>Interest per day</span><span>${kr(save.loan * Career.LOAN_RATE / 250)}</span>${save.investor ? `<span>Investor</span><span>${Math.round(save.investor.share * 100)}% of income until day ${save.investor.until}</span>` : ''}</div>
         <div class="row"><button class="btn sm" id="bL1" ${room1 > 0 ? '' : 'disabled'}>Borrow ${kr(Math.max(room1, 0) || 100000)}</button>${room5 > room1 ? `<button class="btn sm" id="bL5">Borrow ${kr(room5)}</button>` : ''}${pay > 100000 ? `<button class="btn sm" id="bR1">Repay ${kr(100000)}</button>` : ''}<button class="btn sm" id="bRA" ${pay ? '' : 'disabled'}>${pay && pay >= save.loan ? 'Repay all · ' + kr(pay) : pay ? 'Repay ' + kr(pay) + ' (all in the account)' : 'Repay'}</button></div>
         ${save.loan > 0 && !pay ? '<div class="spec">Nothing to repay with: the account is empty.</div>' : ''}
@@ -676,6 +727,8 @@
         <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
         <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
         <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
+        ${save && Career.ek(save) > 1 ? `<dt>Several quarries</dt><dd>With a PE-1200, a secondary crusher, two trucks and an extra line you can buy a second quarry (Quarries). You work at one of them; managers run the others and pay you 15–30% of what you earned there on your last shifts. Change place any day: orders at the quarry you leave wait for you.</dd>
+        <dt>The big plant</dt><dd>From the PE-1200 on (Equipment). Most of what a big jaw makes is coarse, and a small secondary cone cannot take it all: the rest is sold as 63/120. Bigger cones turn it into chippings. A large screen, a washing plant, a transformer station and a rail siding make more of every tonne.</dd>` : ''}
         ${save && Career.ek(save) > 1 ? `<dt>Armourstone</dt><dd>Big blocks for breakwaters, sea walls and river banks (EN 13383, heavy gradings 1–3 t and 3–6 t). With the sorting grapple, an excavator at the face takes the blocks out of each load before the truck leaves: only the ones too big for your jaw, or every block of a tonne or more. Sorted blocks are never crushed, so they cost no plates and no breaker time, but they are not crushed product either. Blocks you set aside with the chain go to the stack too.</dd>
         <dt>The 60 t hauler and the PE-1500</dt><dd>The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.</dd>
         <dt>Grand Project II</dt><dd>After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.</dd>` : ''}
@@ -990,6 +1043,7 @@
         <li><b>PE-1500×2000.</b> The biggest jaw yet: 400 kW, blocks up to 1.3 m, hydraulic setting as standard.</li>
         <li><b>Rigid hauler 60 t.</b> Loaded by a big face shovel: bigger loads and bigger blocks.</li>
         <li><b>Sorting grapple and armourstone.</b> Sort the biggest blocks out at the face and sell them as armourstone 1–6 t. New orders from harbours and river works.</li>
+        <li><b>A bigger plant and more quarries.</b> Cone crushers up to 600 kW, a washing plant for sand and a rail siding. Buy other quarries and let a manager run the ones you are not working at.</li>
         <li><b>${done ? 'Grand Project II.' : 'A longer road to the grand project.'}</b> ${done ? `You keep the grand project you delivered and its stars. At 2,000,000 t in total the client comes back for phase II. You have ${tt(save.stats.totalT)} t.` : `It needs 2,000,000 t instead of 200,000, and everything you have delivered counts: you have ${tt(save.stats.totalT)} t.`}</li>
         <li><b>★ Veteran.</b> A Veteran badge and the Founder's bronze paint, as thanks for playing from the start.</li>
       </ul>
