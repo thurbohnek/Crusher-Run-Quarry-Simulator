@@ -2125,7 +2125,7 @@ const Render = (() => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of p.shapes) for (const q of s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     x0 = Math.min(x0, -50) - 12; y0 = Math.min(y0, -50) - 12; x1 = Math.max(x1, 50) + 12; y1 = Math.max(y1, 50) + 12;
-    const key = QK + '|' + sim.tier.id + '|' + M.teethM.map(t => t._k).join(',');
+    const key = QK + '|' + sim.tier.id + (Look.on ? sim.tier.paint[0] : '') + '|' + M.teethM.map(t => t._k).join(',');
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
     sprite('pit', key, x0, y0, x1, y1, () => drawPitmanArt(sim, L));
     ctx.restore();
