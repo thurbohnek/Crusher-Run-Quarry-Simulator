@@ -6,8 +6,8 @@
   // ---------- what the operator can do with each machine ----------
   MACH.push({ mod: Impactor, tab: 'Impact crusher', fix: 'New bars', need: 'Stop the rotor first.',
     ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['tip', 'Rotor speed', 20, 45, 1, (v) => v + ' m/s'], ['gap1', 'First apron gap', 60, 200, 5, mm], ['gap', 'Last apron gap', 25, 120, 5, mm]],
-    init: { gap1: 125 }, gauges: ['Motor A', 'Bar tip m/s', 'Output t/h', 'Bars left'],
-    hello: 'Press Start. Stone is thrown at the aprons until it fits the gap.',
+    init: { gap1: 125 }, gauges: ['Motor A', 'Tip m/s', 'Output t/h', 'Bars left'],
+    hello: 'Press Start. The bars smash the stone on the aprons.',
     fixIt(s) { Impactor.newBars(s); return 'Four new blow bars fitted.'; },
     advice(s, I) { const M = s.m;
       if (M.vib > 0.3) return ['Bar broken: the rotor shakes. Stop and fit new bars.', 'bad']; if (I.wear > 0.95) return ['The bars are worn out. Stop and fit new bars.', 'bad'];
@@ -59,7 +59,7 @@
     const c = $('curve'); if (!c) return; const w = c.clientWidth, h = c.clientHeight, k = 2; if (c.width !== w * k) { c.width = w * k; c.height = h * k; } const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
     const n = BINS.length, bw = w / n, hh = h - 12; let mx = 0.3; for (let i = 0; i < n; i++) mx = Math.max(mx, sim.win[i] / Math.max(1, sim.winKg)); g.textAlign = 'center'; g.font = '600 11px "Barlow Condensed",sans-serif';
     for (let i = 0; i < n; i++) { const v = sim.winKg > 1 ? sim.win[i] / sim.winKg : 0, y = v / mx * (hh - 1); g.fillStyle = '#2b2e33'; g.fillRect(i * bw + 1, 0, bw - 2, hh); g.fillStyle = i < 2 ? '#c9b48a' : '#ffd000'; g.fillRect(i * bw + 1, hh - y, bw - 2, y); g.fillStyle = '#b0a99b'; if (i % 2 === 0) { g.textAlign = i === n - 1 ? 'right' : 'center'; g.fillText(BINS[i], i === n - 1 ? w - 1 : (i + 0.5) * bw, h - 2); } }
-    const t = sim.winKg > 5 ? `Largest about ${Math.round(sim.sizeAt(0.97) / 5) * 5} mm` : 'Stone size, mm'; if ($('cap').textContent !== t) $('cap').textContent = t;
+    const t = sim.winKg > 5 ? `Top size ${Math.round(sim.sizeAt(0.97) / 5) * 5} mm` : 'Stone size, mm'; if ($('cap').textContent !== t) $('cap').textContent = t;
   }
   let said = '', saidT = 0, hold = false;
   function say(t, kind, sec, soft) { const p = $('say').firstElementChild; if (said !== t) p.textContent = said = t; p.className = 'on ' + (kind || ''); saidT = sec || 3; hold = !soft; }
@@ -78,9 +78,9 @@
   function layout() { const w = wrap.clientWidth, h = wrap.clientHeight; if (!w) return; const u = W / w; Render.resize(w, h, ratio); FREE = [$('top').offsetHeight * u, (h - $('bot').offsetHeight) * u]; $('all').style.top = $('top').offsetHeight + 8 + 'px'; }
   const C = { Z: 0, ox: 0, oy: 0 };
   function target() {
-    let b = A.view; if (far) { const st = sim.stacker(), F = Machine.G.FEED, t = sim.trGeom(); b = { x0: st.head.x - 600, x1: Math.max(F.x1, t.hinge.x + t.Lb) + 400, y0: Math.min(st.head.y, t.rampY - 3200 / sim.mmpx) - 100, y1: 1330 }; }
+    let b = A.view; if (far) { const st = sim.stacker(), F = Machine.G.FEED, t = sim.trGeom(); b = { x0: st.head.x - 500, x1: Math.max(F.x1, t.hinge.x + t.Lb) + 400, y0: Math.min(st.head.y, t.rampY - 3200 / sim.mmpx) - 100, y1: 1330 }; }
     const h = FREE[1] - FREE[0], Z = Math.min(W / (b.x1 - b.x0), h / (b.y1 - b.y0)), o = { Z, ox: W / 2 - (b.x0 + b.x1) / 2 * Z, oy: FREE[0] + h / 2 - (b.y0 + b.y1) / 2 * Z };
-    if (user) { o.Z = user.Z; o.ox = user.ox; o.oy = user.oy; } return o;
+    if (far) o.oy = FREE[0] + h * 0.7 - 1130 * Z; if (user) { o.Z = user.Z; o.ox = user.ox; o.oy = user.oy; } return o;
   }
   function camera(dt) { const t = target(); if (!C.Z || user) Object.assign(C, t); else { const k = 1 - Math.exp(-dt * 9), d = Math.abs(t.Z / C.Z - 1) + Math.abs(t.ox - C.ox) / 700 + Math.abs(t.oy - C.oy) / 700; if (d < 0.0015) Object.assign(C, t); else { C.Z += (t.Z - C.Z) * k; C.ox += (t.ox - C.ox) * k; C.oy += (t.oy - C.oy) * k; } } C.cx = (360 - C.ox) / C.Z; C.cy = (X.H / 2 - C.oy) / C.Z; C.Z0 = 0.75; return C; }
   { const P = new Map(), cv = $('cv'), at = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.width * W }; }; let tap = 0;

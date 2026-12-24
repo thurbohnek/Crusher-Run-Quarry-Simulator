@@ -25,7 +25,7 @@ const Rolls = (() => {
   const HOUSE = [[-70, -80], [-70, 150], [-95, 292], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 292], [730, 190], [766, 140], [766, -80]], OUT_Y = 1072;
   const v2 = (p) => p.map(([x, y]) => ({ x, y }));
   function layout(G) { G.FEED.x0 = 772; G.FEED.y0 = 134; G.BELT_X0 = 110; G.BELT_X1 = 566; }
-  function inside(sim, x, y) { let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 755 && x < 800 && y < 160 && y > -500) || (x > -90 && y <= -80 && y > -500 && x < 800); }
+  function inside(sim, x, y) { if (y > 292 && y < 960 && x > -125 && x < 785) return true; let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 755 && x < 800 && y < 160 && y > -500) || (x > -90 && y <= -80 && y > -500 && x < 800); }
   const half = (P, gapPx) => (2 * P.R + P.h + gapPx) / 2;    // the gap is from the tips of one roll to the body of the other
   function toothPoly(P, i, off, w) { const a = (i + off) / P.n * TAU, H = P.R + P.h * (1 - 0.8 * w), da = TAU / P.n, b = [[-0.3, P.R - 6], [-0.1 - 0.05 * w, H], [0.08 + 0.09 * w, H], [0.3, P.R - 6]]; return b.map(([t, r]) => ({ x: r * Math.cos(a + t * da), y: r * Math.sin(a + t * da) })); }
   function build(sim) {
@@ -50,10 +50,10 @@ const Rolls = (() => {
     if (M.back > 0) { M.back -= dt; if (M.back <= 0) sim.tell('note', { say: 'Rolls turn inwards again.' }); }
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // the hopper over the rolls is full: the feeder waits
-    let hop = 0; for (const b of sim.rocks) if (b.x < 760 && b.y < PAIR[0].y - 60) hop += b.rock.A; M.hop = hop / 90000; S.hold = M.hop > (M.held ? 0.75 : 1); M.held = S.hold;
+    let hop = 0, mid = 0; for (const b of sim.rocks) if (b.x < 760) { if (b.y < PAIR[0].y - 60) hop += b.rock.A; else if (b.y > PAIR[0].y + 60 && b.y < PAIR[1].y) mid += b.rock.A; } M.mid = mid / 60000; M.hop = Math.max(hop / 90000, M.mid); S.hold = M.hop > (M.held ? 0.7 : 0.9); M.held = S.hold;
     M.feedOk = M.w > 0.8 * set && !(M.back > 0); setGaps(sim);
     for (const p of M.pairs) {
-      const P = p.P; p.gap += clamp(p.want - p.gap, -30 * dt, 30 * dt); if (p.ov > 0) { p.open = Math.min(64, p.open + p.ov * dt); p.ov = 0; } else p.open = Math.max(0, p.open - (p.open > 25 ? 60 : 34) * dt);
+      const P = p.P; p.gap += clamp(p.want - p.gap, -30 * dt, 30 * dt); if (p.ov > 0) { p.open = Math.min(42, p.open + p.ov * dt); p.ov = 0; } else p.open = Math.max(0, p.open - (p.open > 25 ? 60 : 34) * dt);
       const h = half(P, p.gap), sp = M.w * (M.back > 0 ? -1 : 1) * (p.k ? 1.06 : 1);
       p.a += sp * dt; for (const [i, b] of p.rolls.entries()) { const sg = i ? 1 : -1, x = CX + sg * h + (i ? p.open : 0); b.vx = (x - b.x) / dt; b.vy = 0; b.w = -sg * sp; }
     }
@@ -78,14 +78,14 @@ const Rolls = (() => {
         }
         if (steel) { p.ov = 340; if (!steel.rock.told) { steel.rock.told = 1; sim.tell('steelPass'); sim.emit('toggle', { x: steel.x, y: steel.y }); p.wear = Math.min(1.1, p.wear + 0.03); } if (sim.rng() < dt * 14) sim.emit('sparks', { x: steel.x, y: steel.y }); M.pendingJ += 9000 * dt * T.slices; for (const b of ch) if (b.vy < 200) b.vy += 1400 * dt; continue; }
         let w = null, wF = Infinity; for (const b of ch) { if (sim.time - b.rock.born < 0.07) continue; const F = b.rock.mat.soil ? 1 : Rocks.Fcrit(b.rock, ang) * (P.h > 15 ? 0.55 : 0.8) * (1 + 0.5 * p.wear); if (F < wF) { wF = F; w = b; } } if (!w) continue; const r = w.rock; r.nipped = 2;
-        if (r.mat.soil) { p.cake = Math.min(1, p.cake + r.mass * 0.0022); sim.crumble(w, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, 1, 40); continue; }
+        if (r.mat.soil) { p.cake = Math.min(1, p.cake + r.mass * 0.006); sim.crumble(w, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, 1, 40); continue; }
         if (wF > P.F) {   // harder than the spring can hold: the roll goes back
           p.ov = Math.max(p.ov, 70 + 160 * (wF / P.F - 1)); M.cnt.spring += dt; r.crushT += dt * 1.6 * run01; M.pendingJ += 5000 * dt * T.slices; wear(sim, p, r.mass * dt * 1.2, r.mat.ai); if (sim.rng() < dt * 5) sim.emit('grind', { x: cl.x, y: cl.y, mass: 0.3 }); if (r.crushT < 1) continue;
         } else r.crushT += dt * run01 * clamp((P.F / wF - 1) * 14 + 7, 7, 45);
         if (r.crushT > 0.4 && r.stage === 0 && r.De > 110) { r.stage = 1; sim.crackRock(w, ang); }
         if (r.crushT < 1) continue;
         const g = (p.gap + p.open) * T.mmpx, K = clamp(Math.round(0.9 + r.De / Math.max(20, g) * 1.15), 2, 6); M.cnt.nip++; M.pendingJ += 0.6 * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5) * T.slices; wear(sim, p, r.mass, r.mat.ai);
-        sim.shatter(w, K, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, { fines: 0.012 + 0.008 * (p.k ? 1 : 0), kick: 45, spin: 2, lift: 0 });
+        sim.shatter(w, K, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, { fines: 0.012 + 0.008 * (p.k ? 1 : 0), kick: 45, spin: 2, lift: 0, dust: 0.3 });
       }
       p.cake = Math.max(0, p.cake - dt * 0.012 * run01);   // the scrapers keep at it
     }
@@ -95,7 +95,7 @@ const Rolls = (() => {
   function wear(sim, p, kg, ai) { p.wear = Math.min(1.1, p.wear + kg * sim.TLm / 1000 * (ai + 0.012) / (p.P.life * 0.56) * 2.2); }
   // grains go through; the lower pair knocks the biggest of them smaller
   function grain(sim, p, dt) {
-    for (const q of sim.m.pairs) { const P = q.P; if (Math.abs(p.y - P.y) > 14 || p['n' + q.k]) continue; const L = q.rolls[0].x + P.R, g = (q.gap + q.open + P.h * 0.5) * T.mmpx; if (Math.abs(p.x - L) > g / T.mmpx + 40) continue; p['n' + q.k] = 1; if (p.soil) { q.cake = Math.min(1, q.cake + p.kg * 0.0014); continue; } if (p.size > g * 0.85 && !p.mat.steel) { sim.m.pendingJ += 0.6 * Rocks.bondJ(p.mat, p.kg, p.size, p.size * 0.6) * T.slices; p.size = g * (0.35 + 0.5 * sim.rng()); p.r = clamp(p.size / T.mmpx * 0.5, 0.8, 5.5); wear(sim, q, p.kg, p.mat.ai); if (sim.rng() < 0.2) sim.emit('dust', { x: p.x, y: p.y, amount: 0.05, mat: p.mat.key }); } }
+    for (const q of sim.m.pairs) { const P = q.P; if (Math.abs(p.y - P.y) > 14 || p['n' + q.k]) continue; const L = q.rolls[0].x + P.R, g = (q.gap + q.open + P.h * 0.5) * T.mmpx; if (Math.abs(p.x - L) > g / T.mmpx + 40) continue; p['n' + q.k] = 1; if (p.soil) { q.cake = Math.min(1, q.cake + p.kg * 0.006); continue; } if (p.size > g * 0.85 && !p.mat.steel) { sim.m.pendingJ += 0.6 * Rocks.bondJ(p.mat, p.kg, p.size, p.size * 0.6) * T.slices; p.size = g * (0.35 + 0.5 * sim.rng()); p.r = clamp(p.size / T.mmpx * 0.5, 0.8, 5.5); wear(sim, q, p.kg, p.mat.ai); if (sim.rng() < 0.2) sim.emit('dust', { x: p.x, y: p.y, amount: 0.05, mat: p.mat.key }); } }
     void dt;
   }
   function info(sim) { const M = sim.m; return { amps: M.amps, ampsMax: T.kw * T.maxCurrent, speed: M.vRoll || 0, speedMax: VR, wear: Math.max(...M.pairs.map(p => p.wear)), ride: M.pairs.map(p => p.ride), cake: Math.max(...M.pairs.map(p => p.cake)), hop: M.hop }; }
@@ -168,7 +168,7 @@ const Rolls = (() => {
       for (const p of sim.m.pairs) { const [L, Rr] = p.rolls, y = p.P.y;
         // rail, spring pack and cylinder between the right block and the wall
         const x1 = 764, x0 = Rr.x + 40; g.fillStyle = '#23262b'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 12); g.fillStyle = 'rgba(255,250,236,.25)'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 2.5);
-        const w = Math.max(10, x1 - x0), hot = clamp(p.open / 40, 0, 1); { const c = g.createLinearGradient(0, y - 9, 0, y + 9); c.addColorStop(0, '#f4f4ee'); c.addColorStop(0.5, '#b9bab6'); c.addColorStop(1, '#5b5e61'); g.fillStyle = c; g.fillRect(x0, y - 9, w, 18); }
+        const w = Math.max(10, x1 - x0), hot = clamp(p.open / 30, 0, 1); { const c = g.createLinearGradient(0, y - 9, 0, y + 9); c.addColorStop(0, '#f4f4ee'); c.addColorStop(0.5, '#b9bab6'); c.addColorStop(1, '#5b5e61'); g.fillStyle = c; g.fillRect(x0, y - 9, w, 18); }
         g.strokeStyle = '#17181b'; g.lineWidth = 11; const N = 6; const coil = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(x0 + 4 + (w - 8) * i / N, y + (i % 2 ? 24 : -24)); g.stroke(); }; g.lineJoin = 'round'; coil(); g.strokeStyle = rgb(mixc([214, 160, 34], [232, 66, 36], hot)); g.lineWidth = 7; coil(); g.lineJoin = 'miter';
         for (const [b, sg] of [[L, -1], [Rr, 1]]) { block(g, b.x, y, sg); g.save(); g.translate(b.x, y); g.rotate(b.a); const h = g.createRadialGradient(-5, -6, 2, 0, 0, 20); h.addColorStop(0, '#c9c6bd'); h.addColorStop(1, '#565a60'); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 18, 0, TAU); g.fill(); g.fillStyle = '#1a1c1f'; g.fillRect(-4, -18, 8, 9); g.fillStyle = '#ffc23a'; g.fillRect(-2.5, 6, 5, 9); g.restore(); }
       }
@@ -177,11 +177,11 @@ const Rolls = (() => {
   }
   // what the test page shows for it
   const page = (mm) => ({ mod: api, tab: 'Four-roll crusher', fix: 'New teeth', need: 'Stop the rolls first.', rocks: [['kalk', 'Limestone'], ['granitt', 'Granite'], ['dirt', 'With clay']], rockSay: { dirt: 'Dirty limestone. Clay packs between the teeth.', granitt: 'Granite: too hard for rolls. Watch the springs.' },
-    ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['v', 'Roll speed', 0.6, 2.6, 0.1, (v) => v.toFixed(1) + ' m/s'], ['gap1', 'Upper gap', 50, 160, 5, mm], ['gap2', 'Lower gap', 20, 80, 5, mm]], gauges: ['Motor A', 'Rolls m/s', 'Output t/h', 'Teeth left'],
-    hello: 'Press Start. It cracks the stone once, then once more below.', fixIt(s) { newTeeth(s); return 'New teeth on all four rolls.'; },
+    ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['v', 'Roll speed', 0.6, 2.6, 0.1, (v) => v.toFixed(1) + ' m/s'], ['gap1', 'Upper gap', 50, 130, 5, mm], ['gap2', 'Lower gap', 20, 80, 5, mm]], gauges: ['Motor A', 'Rolls m/s', 'Output t/h', 'Teeth left'],
+    hello: 'Press Start. It cracks the stone twice, top and below.', fixIt(s) { newTeeth(s); return 'New teeth on all four rolls.'; },
     advice(s, I) { const M = s.m; if (I.wear > 0.95) return ['The teeth are worn off. Stop and fit new teeth.', 'bad']; if (M.state !== 'run' || M.starting) return null;
-      if (I.cake > 0.55) return ['Clay between the teeth: the rolls lose their grip.', 'bad']; const sp = M.pairs.find(p => p.open > 22); if (sp) return [`Too hard: the ${sp.k ? 'lower' : 'upper'} roll is pushed back.`, 'bad'];
-      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less.', 'bad']; if (I.ride[1] > 1) return ['Too big for the lower pair. Close the upper gap.', 'bad']; if (I.hop > 0.95) return ['The hopper is full. The feeder waits.', '']; if (I.ride[0] > 0) return [`Over ${Math.round(nipMax(0, s.set.gap1) / 10) * 10} mm is too big to grip. It rides on top.`, '']; return null; } });
+      if (I.cake > 0.55) return ['Clay between the teeth: the rolls lose their grip.', 'bad']; const sp = M.pairs.find(p => p.open > 18); if (sp) return [`Too hard: the ${sp.k ? 'lower' : 'upper'} roll is pushed back.`, 'bad'];
+      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less.', 'bad']; if (I.ride[1] > 1) return ['Too big for the lower pair. Close the upper gap.', 'bad']; if (M.held && M.mid > 0.6) return ['The lower pair cannot keep up. The feeder waits.', 'bad']; if (M.held) return ['The hopper is full. The feeder waits.', '']; if (I.ride[0] > 0) return [`Over ${Math.round(nipMax(0, s.set.gap1) / 10) * 10} mm is too big to grip. It rides on top.`, '']; return null; } });
   const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, page, toothPoly, defaults: { feed: 340, v: 1.5, gap1: 100, gap2: 35 } };
   return api;
 })();

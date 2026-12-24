@@ -49,7 +49,7 @@ class MachineSim extends Sim {
   // ---------- feed ----------
   load() {
     const T = this.tier, items = [], mat = MATS[this.set.mat], [lo, hi, x50] = T.feedMm; let a = 0;
-    const want = T.loadA * (0.85 + 0.3 * this.rng());
+    const want = T.loadA * (0.85 + 0.3 * this.rng()) * clamp(this.set.feed / 300, 0.7, 1.9);   // the faster the feeder, the more the driver brings
     while (a < want && items.length < 60) { const x = clamp(x50 * Math.pow(-Math.log(1 - this.rng() * 0.999) / Math.LN2, 1 / 1.7), lo, hi); items.push({ mm: x, mat }); a += x * x; }
     return items;
   }
@@ -58,7 +58,12 @@ class MachineSim extends Sim {
     if (b && this._src === 'blast' && !b.rock.steel) this.fedKg += b.rock.mass;
     return b;
   }
-  addPart(x, y, vx, vy, kg, s, mat, passed) { if (this._feeding) this.fedKg += kg; super.addPart(x, y, vx, vy, kg, s, mat, passed); }
+  addPart(x, y, vx, vy, kg, s, mat, passed) {
+    if (this._feeding) this.fedKg += kg;
+    // these machines break far more stones a second than a jaw: of the finest from one break only every third becomes a grain of its own (the weight goes into it)
+    const f = this._pf; if (s < 9 && f && f.n === this.stepN && f.k++ % 3 && f.p.mat === mat && f.p.passed === !!passed && this.parts[this.parts.length - 1] === f.p) { f.p.size = (f.p.size * f.p.kg + s * kg) / (f.p.kg + kg); f.p.kg += kg; return; }
+    super.addPart(x, y, vx, vy, kg, s, mat, passed); if (s < 9) this._pf = { n: this.stepN, k: 1, p: this.parts[this.parts.length - 1] };
+  }
   updateLoader(dt) { this._feeding = true; const b = this._src; super.updateLoader(dt); this._src = b; this._feeding = false; }
   dropSteel() {
     const F = Machine.G.FEED, p = Rocks.genSteelPoly(this.rng, this.mmpx), b = this.addRock(p, F.x0 + 60, F.y0 - 110, this.rng() * TAU, MATS.steel, {});
@@ -88,7 +93,7 @@ class MachineSim extends Sim {
     const cells = Rocks.voronoiCells(r.poly, seeds); if (cells.length < 2) return null;
     const m = r.mass, mat = r.mat; this.breaks++; this.D.crushes++;
     const kids = this.fragment(b, cells, Object.assign({ from: { x, y }, kick: 90, lift: 0.1, spin: 5, fz: { x, y }, finesKg: m * (o.fines ?? 0.03) }, o));
-    this.emit('crush', { x, y, size: r.De, mass: m, mat: mat.key }); this.emit('dust', { x, y, amount: 0.3 + m * (o.fines ?? 0.03) * 1.5, mat: mat.key });
+    this.emit('crush', { x, y, size: r.De, mass: m, mat: mat.key }); const d = o.dust ?? 1; if (d < 1) this.fx[this.fx.length - 1]._r = 1; this.emit('dust', { x, y, amount: (0.3 + m * (o.fines ?? 0.03) * 1.5) * d - (1 - d) * 0.3, mat: mat.key });   // (little dust: only a puff, so the nip stays in sight)
     return kids;
   }
 
@@ -120,7 +125,12 @@ class MachineSim extends Sim {
         r.passed = true; b.cat = 2; this.tops.push(Math.min(r.minW, r.De)); if (this.tops.length > 60) this.tops.shift();
         if (!r.steel && r.A < 1000) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
-      if (!r.passed && b.x < F.x0 - 10 && !mod.inside(this, b.x, b.y, 0)) { r.outT = (r.outT || 0) + 1; if (r.outT > 2) { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); const p = mod.home; b.x = p.x; b.y = p.y; b.vx = b.vy = 0; r.outT = 0; } } else r.outT = 0;
+      // a stone squeezed into the steel by the load goes back to where it was a moment ago; one that is really outside is a leak (there should be none)
+      if (!r.passed && b.x < F.x0 - 10) {
+        if (mod.inside(this, b.x, b.y, 0)) { r.ix = b.x; r.iy = b.y; r.outT = 0; }
+        else if (r.ix !== undefined && Math.hypot(b.x - r.ix, b.y - r.iy) < 60) { if ((r.outT = (r.outT || 0) + 1) > 2) { this.pressed = (this.pressed || 0) + 1; b.x = r.ix; b.y = r.iy; b.vx = b.vy = 0; r.outT = 0; } }
+        else { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); b.x = r.ix = mod.home.x; b.y = r.iy = mod.home.y; b.vx = b.vy = 0; }
+      }
       if (!r.passed && b.x > F.x0 + 120 && b.y > F.y0 + 60) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; }
       if (r.passed && b.x < G.BELT_X0 + 10 && b.y > G.BELT_Y - 200) {
         this.removeRock(b); const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);
@@ -147,7 +157,7 @@ class MachineSim extends Sim {
         p.x -= this.beltV * dt;
         if (p.x < G.BELT_X0 + 10) {
           this.deliver(p.kg, p.size, p.mat, p.src, false); p.counted = true; const lt = this._lastT;
-          if (lt && lt.st === 2 && lt.s < 30 && !lt.chunk && lt.mat === p.mat && lt.kg < 3) { lt.kg += p.kg; lt.r = Math.min(6, Math.max(lt.r, p.r) * 1.04); P.splice(i, 1); continue; }
+          if (lt && lt.st === 2 && lt.s < 60 && !lt.chunk && lt.mat === p.mat && lt.kg < 9) { lt.kg += p.kg; lt.r = Math.min(6, Math.max(lt.r, p.r) * 1.04); P.splice(i, 1); continue; }
           p.st = 2; p.s = 0; p.lift = p.y - G.BELT_Y; this._lastT = p;
         }
         continue;
