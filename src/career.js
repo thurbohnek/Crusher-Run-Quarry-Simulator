@@ -74,7 +74,7 @@ const GOALS = [
   { id: 'sledge', name: 'Break a block with the sledgehammer', how: 'Pick Sledge, hold your finger on top of a block in the feed opening, let go to strike. Corners first; it splits once the cracks have grown.', live: true, check: (s, D) => D && (D.splits + D.spalls) >= 1, rep: 2 },
   { id: 'shift1', name: 'Finish your first shift', how: 'Work until 15:00 and read the report: what you made, what it cost.', live: true, check: (s) => s.stats.days >= 1, rep: 2, grant: 15000 },
   { id: 'grease', name: 'Grease the bearings before a shift', how: 'Workshop → Grease. Every day. Dry bearings run hot and wear out.', check: (s, D, f) => !!f.grease || s.up.autogrease, rep: 1 },
-  { id: 'order1', name: 'Accept an order', how: 'Orders → tap a request for details and the advised setting, then Accept.', check: (s, D, f) => !!f.order || s.contracts.length > 0 || s.stats.ordersDone > 0, rep: 1 },
+  { id: 'order1', name: 'Accept an order', how: 'Orders → tap a request for details and the advised setting, then Accept.', check: (s, D, f) => !!f.order || s.contracts.some(c => !c.opening) || s.stats.ordersDone > 0, rep: 1 },
   { id: 'deliver1', name: 'Deliver a whole order', how: 'Set the CSS the order asks for and keep crushing until it is filled. Late delivery costs 4% a day.', check: (s) => s.stats.ordersDone >= 1, rep: 3, grant: 20000 },
   { id: 'day150', name: 'Deliver 150 t in one day', how: 'Keep the chamber full all day: AUTO feed, the right feeder speed, and clear jams fast.', live: true, check: (s, D) => s.stats.bestDay >= 150 || (D && D.tonnes >= 150), rep: 2 },
   { id: 'spare', name: 'Keep a spare toggle plate in stock', how: 'Workshop → Spare toggle plate. Steel in the jaw snaps it; without a spare the plant stands for hours.', check: (s) => s.spareToggle >= 1 || s.up.hydro, rep: 1 },
@@ -153,6 +153,8 @@ const Career = (() => {
     if (!('econ' in s)) out.econ = 1;   // a company started before the longer economy keeps its prices and goals
     if (!healEstate(out)) return null;
     out.loan = Math.max(0, Math.round(out.loan || 0));   // loans are in whole units (older saves could hold a fraction)
+    // a setting that is no setting (the button on an armourstone order could save null): the middle of this crusher's range
+    { const [lo, hi] = TIERS[out.tier].css; if (!Number.isFinite(out.css) || out.css <= 0) out.css = Math.round((lo + hi) / 2 / 5) * 5; else out.css = clamp(out.css, lo, hi); }
     return out;
   }
   const ECON_NEW = 6;
@@ -396,7 +398,30 @@ const Career = (() => {
   }
   const n0 = fmt.n, pl = fmt.pl;   // the same number and plural formatting as the UI (util.js)
   const ALLIN = ['k063', 'k090', 'k0120', 'k0250'];
-  function fits(have, want) { return have === want || (ALLIN.includes(want) && ALLIN.indexOf(have) >= 0 && ALLIN.indexOf(have) < ALLIN.indexOf(want)); }
+  // the products an order takes, the one it asks for first: a finer all-in meets a coarser spec (0/63 is fine where 0/90 is asked for)
+  const takes = (key) => ALLIN.includes(key) ? [key, ...ALLIN.slice(0, ALLIN.indexOf(key)).reverse()] : [key];
+  const fits = (have, want) => takes(want).includes(have);
+  // stock goes to the orders from the top of the list. The one place this rule lives: endDay delivers with it, and the
+  // order checklist (below) looks ahead with it. Takes from the stock it is given; says what each order gets.
+  function fillOrders(stock, orders) {
+    const out = [];
+    for (const c of orders) {
+      let take = 0;
+      for (const k of takes(c.key)) { const need = c.t - c.made - take, have = stock[k] || 0, tk = Math.min(need, have); if (tk > 0) { take += tk; stock[k] = have - tk; } }
+      if (take > 0) out.push({ c, take });
+    }
+    return out;
+  }
+  const isFull = (c, made = c.made) => made >= c.t - 0.5;
+  const fiFails = (c, fi) => c.fi && fi > c.fi;        // chippings flatter than the order allows: 20% off the price
+  const LATE_MAX = 3;                                      // an order this many days late is cancelled (the grand project waits)
+  // what the extra lines add: the same rock at the same setting, this shift's grading scaled to their tonnes
+  function lineOutput(s, hist, tonnes) {
+    const t = s.up.lines ? s.up.lines * lineK(s) * Math.max(tonnes, s.prodAvg * 0.8) : 0;
+    if (!t) return { t: 0, prod: {} };
+    const H = Array.from(hist), tot = H.reduce((a, b) => a + b, 0) || 1;
+    return { t, prod: classify(s, H.map(v => v / tot * t), t) };
+  }
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
   function canMake(s) { const m = canMake0(s); return s.up.grapple ? m.concat(['armour']) : m; }   // armourstone: econ 6, sorted at the face
   function canMake0(s) {
@@ -525,10 +550,31 @@ const Career = (() => {
     ['Valley Council', 'footpath and cycle track'], ['Stonebridge Construction', 'car park'], ['Private customer', 'driveway and drainage'],
     ['Rail Network', 'level crossing'], ['Coastline Fish Farms', 'quay and breakwater'], ['City Asphalt Works', 'aggregate for asphalt']
   ];
+  // The first two shifts each start with a small order already in the book, at an opening price. Without one a new company
+  // could not earn anything on day 1: the market takes only so much of one product a day, and blasting, wear and royalty
+  // are paid for every tonne. Never from day 3 on. They come on top of the order book, and neither the goals about orders,
+  // the statistics nor the reputation count them.
+  const OPENING = [{ day: 1, cust: 'Riverside Council', job: 'opening order: water main trench', t: 150, price: 165, days: 2 }, { day: 2, cust: 'Baker & Sons Builders', job: 'opening order: house plot', t: 150, price: 165, days: 2 }];
+  function openingOrder(s) {
+    const o = OPENING.find(x => x.day === s.day); if (!o || (s.opened || 0) >= s.day) return;
+    s.opened = s.day;
+    s.contracts.push({ id: freeId(s, s.day * 10 + 5), cust: o.cust, job: o.job, key: 'k0120', t: o.t, price: o.price, days: o.days, due: s.day + o.days, made: 0, opening: true });
+  }
+  // (24.12.2026) least: a product under this share of a shift is not asked for; stretch: how often an order is too big on purpose;
+  // lo–hi: the share of a product's output an order wants; small: no order under this part of a shift; prem: orders now get
+  // filled on time, so they pay a little less over spot, and the income a day stays what it was (test/order_size_test.js)
+  const ORDER = { least: 0.05, stretch: 0.14, lo: 0.4, hi: 0.95, small: 0.3, prem: 0.88 };
   function genOffers(s) {
-    const r = makeRng(s.seed + s.day * 131);
-    const prods = canMake(s);
+    openingOrder(s);
+    const r = makeRng(s.seed + s.day * 131), rs = makeRng(s.seed + s.day * 389);   // rs: the stretch orders, so the other draws stay as they were
     const avg = Math.max(60, s.prodAvg || [120, 380, 1100, 2200, 3300][s.tier]);
+    // tonnes of each product the plant (extra lines too) really makes in a shift at its best setting: the size of an order
+    // follows that, not the whole output. With one unscreened mix the two are the same
+    // A company that keeps the original economy (econ 1) keeps its requests as they were too: it was promised that nothing
+    // changes, and econ6_test compares it with the old code. Drop `bySize` to give it the new sizes
+    const bySize = ek(s) > 1, per = {}, makes = canMake(s), prods = bySize ? [] : makes.slice();
+    if (bySize) for (const k of makes) { per[k] = k === 'armour' ? avg * armourShare(s) : bestCss(s, k, avg).t; if (per[k] >= avg * ORDER.least) prods.push(k); }
+    if (!prods.length) prods.push(...makes);
     const n = Math.max(0, Math.min((s.up.sales ? 4 : 3) + (s.up.rail ? 1 : 0), (s.up.sales ? 5 : 4) + (s.up.rail ? 1 : 0) - s.offers.length));
     for (let i = 0; i < n; i++) {
       const [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)];
@@ -538,15 +584,18 @@ const Career = (() => {
       if (!future && !s.up.sikt && s.lastMain && r() < 0.65) { const fit = ALLIN.filter(k => fits(s.lastMain, k)); if (fit.length) pool = fit; }
       const key = pool[Math.floor(r() * pool.length)];
       if (!key || !PRODUCTS[key]) continue;
-      const days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5);
-      const t = Math.max(30, Math.round(avg * (0.3 + r() * 0.5) * days / 10) * 10);
+      const base = future ? avg : per[key] || avg, part = !future && base < avg * 0.95;   // part: one product among several
+      let days = future ? 8 + Math.floor(r() * 7) : 2 + Math.floor(r() * 5), size = 0.3 + r() * 0.5;
+      const stretch = rs() < ORDER.stretch; if (part) { if (stretch) size = 1.3 + rs() * 0.7; else size = ORDER.lo + (size - 0.3) * 2 * (ORDER.hi - ORDER.lo); }
+      while (part && !stretch && days < 9 && base * size * days < avg * ORDER.small) days++;   // a small share: more days rather than a tiny order
+      const t = Math.max(30, Math.round(base * size * days / 10) * 10);
       const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0) + (s.up.rail ? 0.06 : 0);
-      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * priceK(s, key) * prem), days, need: future, made: 0 };
+      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * priceK(s, key) * (part ? Math.max(1.05, prem * ORDER.prem) : prem)), days, need: future, made: 0 };
       // asphalt and concrete customers ask for cubical chippings
       if (CHIPS.includes(key) && r() < 0.5) { o.fi = r() < 0.5 ? 20 : 25; o.price = Math.round(o.price * 1.06); }
       // now and then a regular customer offers a frame agreement: a set amount every week for four weeks
       if (!future && s.stats.days >= 6 && (s.frames || []).length < 2 && !s.offers.some(x => x.frameOf) && r() < 0.22) {
-        const tw = Math.max(40, Math.round(avg * 0.45 * 5 / 10) * 10);
+        const tw = Math.max(40, Math.round(base * 0.45 * 5 / 10) * 10);
         Object.assign(o, { job: 'Frame agreement: ' + n0(tw) + ' t every week for 4 weeks', t: tw * 4, price: Math.round(PRODUCTS[key].price * priceK(s, key) * (1.04 + s.rep / 1000)), days: 20, frameOf: { tw, weeks: 4 } });
         delete o.fi;
       }
@@ -600,7 +649,7 @@ const Career = (() => {
   // The order book: four ordinary orders (the grand project and frame weeks come on top). A tender bid holds a
   // place until the result comes, so a won tender always fits and the book never shows 5/4.
   const BOOK = 4, bookMax = (s) => s.up.rail ? 6 : BOOK;   // the rail siding: customers further off
-  function bookUsed(s) { return s.contracts.filter(c => !c.grand && !c.frame).length; }
+  function bookUsed(s) { return s.contracts.filter(c => !c.grand && !c.frame && !c.opening).length; }
   function bookHeld(s) { return s.tender && s.tender.bid ? 1 : 0; }
   function bookFull(s) { return bookUsed(s) + bookHeld(s) >= bookMax(s); }
   // Cancel an accepted order. Free on the day it was taken (nothing delivered yet); after that the
@@ -724,37 +773,26 @@ const Career = (() => {
     if ((D.armourT || 0) > 0.05) { prod.armour = (prod.armour || 0) + D.armourT; rep.armourT = D.armourT; }
     for (const k in prod) s.stock[k] = (s.stock[k] || 0) + prod[k];
     // extra lines (crew) produce 60 % of your average into the same products
-    let linesT = 0;
-    let secT = prod._sec || 0;   // tonnes through the secondary crushers, for the liners of the big cones
-    if (s.up.lines) {
-      linesT = s.up.lines * lineK(s) * Math.max(D.tonnes, s.prodAvg * 0.8);
-      // the lines crush the same rock at the same setting: today's grading scaled to their tonnes
-      const H = Array.from(D.hist), tot = H.reduce((a, b) => a + b, 0) || 1;
-      const add = classify(s, H.map(v => v / tot * linesT), linesT);
-      for (const k in add) s.stock[k] = (s.stock[k] || 0) + add[k];
-      secT += add._sec || 0;
-    }
+    const ln = lineOutput(s, D.hist, D.tonnes), linesT = ln.t;
+    const secT = (prod._sec || 0) + (ln.prod._sec || 0);   // tonnes through the secondary crushers, for the liners of the big cones
+    for (const k in ln.prod) s.stock[k] = (s.stock[k] || 0) + ln.prod[k];
     // contracts get stock first
     let income = 0, oneOff = 0;   // oneOff: the completion bonuses of the grand projects, not an ordinary day's result (managers)
-    for (const c of s.contracts) {
-      // a finer all-in material meets a coarser spec (0/63 is fine where 0/90 is asked for)
-      const srcs = ALLIN.includes(c.key) ? [c.key, ...ALLIN.slice(0, ALLIN.indexOf(c.key)).reverse()] : [c.key];
-      let take = 0;
-      for (const k of srcs) { const need = c.t - c.made - take, have = s.stock[k] || 0, tk = Math.min(need, have); if (tk > 0) { take += tk; s.stock[k] = have - tk; } }
-      if (take > 0) { c.made += take; if (c.key === 'armour') s.stats.armourT = (s.stats.armourT || 0) + take; const bad = c.fi && rep.fi > c.fi, kr = take * c.price * qOf(c.key) * (bad ? 0.8 : 1); income += kr; rep.deliveries.push({ c, take, kr, bad });
+    for (const { c, take } of fillOrders(s.stock, s.contracts)) {
+      { c.made += take; if (c.key === 'armour') s.stats.armourT = (s.stats.armourT || 0) + take; const bad = fiFails(c, rep.fi), kr = take * c.price * qOf(c.key) * (bad ? 0.8 : 1); income += kr; rep.deliveries.push({ c, take, kr, bad });
         if (bad) { s.rep = Math.max(0, s.rep - 1); rep.events.push({ good: false, text: `${c.cust} wanted FI ≤ ${c.fi}, but today's chippings measured FI ${rep.fi}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.` }); } }
     }
     function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.screen2 && SCREENED.includes(k) ? 1.05 : 1) * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : s.up.kjegle && s.up.cone && CHIPS.includes(k) ? CONE_PAY[s.up.cone] : 1); }
     const done = [], late = [];
     for (const c of s.contracts) {
-      if (c.made >= c.t - 0.5) { done.push(c); s.rep = Math.min(100, s.rep + 3); if (c.frame) income += frameWeekDone(s, c, rep); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
+      if (isFull(c)) { done.push(c); if (!c.opening) { s.rep = Math.min(100, s.rep + 3); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; } if (c.frame) income += frameWeekDone(s, c, rep); rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
         if (c.grand && s.grand) { s.grand.done = (s.grand.done || 0) + 1; if (s.grand.done >= s.grand.lots) { s.grand.state = 'done'; s.grand.end = day; s.grand.late = Math.max(0, day - c.due); const wasII = two(s); rep.events.push({ good: true, text: wasII ? PHASE2[s.quarry || 0].done : Q(s).grand.done });
           if (wasII) { s.grand2.done = day; s.grand2.active = false; const g = 900000; income += g; oneOff += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, Grand Project II', g]); }
           else if (ek(s) > 1 && !s.grand2 && (!s.estate || !s.quarry || s.goals.done.grand)) s.grand2 = { target: Math.max(2000000, Math.round((s.stats.totalT + 1000000) / 100000) * 100000) };   // the next grand project, a million tonnes on
           if (s.quarry && !wasII) { const g = 400000 + 200000 * (s.quarriesDone || []).length; income += g; oneOff += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, ' + Q(s).grand.short, g]); } if (quarryMoves(s).length) rep.events.push({ good: true, text: 'Word is out. Landowners are offering you new quarries: see Overview.' }); } } }
       else if (day >= c.due) {
         const over = day - c.due + 1;
-        if (over >= 3 && !c.grand) { late.push(c); s.rep = Math.max(0, s.rep - 9); if (c.frame) frameBroken(s, c, rep); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
+        if (over >= LATE_MAX && !c.grand) { late.push(c); s.rep = Math.max(0, s.rep - 9); if (c.frame) frameBroken(s, c, rep); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
         else { const fee = Math.round(c.t * c.price * (c.grand ? 0.01 : 0.04)); rep.costs.push(['Daily penalty, late order (' + c.cust + ')', -fee]); s.rep = Math.max(0, s.rep - 2); }
       }
     }
@@ -821,7 +859,7 @@ const Career = (() => {
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
     // dust complaints: dry, windy days without water spray
     const w = weather(s, day);
-    if (!s.up.dust && !w.wet && w.wind > 0.72 && D.tonnes > 60) { const fine = 8000; s.money -= fine; rep.costs.push(['Neighbour complaint about dust (fine)', -fine]); s.rep = Math.max(0, s.rep - 3); rep.events.push({ good: false, text: 'The neighbours complained about dust. Water spray helps.' }); }
+    if (!s.up.dust && !w.wet && w.wind > 0.72 && D.tonnes > 60 && day > 2 /* the neighbours give a new quarry two days */) { const fine = 8000; s.money -= fine; rep.costs.push(['Neighbour complaint about dust (fine)', -fine]); s.rep = Math.max(0, s.rep - 3); rep.events.push({ good: false, text: 'The neighbours complained about dust. Water spray helps.' }); }
     s.money += income - costs;
     if (s.estate || big(s)) noteNet(s, ownIncome - oneOff - costs);
     rep.income = income;
@@ -1022,12 +1060,16 @@ const Career = (() => {
     if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
     if (D.trips >= 2) tips.push(`The overload relay tripped ${D.trips} times. Slow the feeder with − when the ammeter turns red, or open the CSS a little.`);
     if (D.jamT / run > 0.15) tips.push(`Rock was stuck in the feed opening ${Math.round(D.jamT / run * 100)}% of the time. ${s.up.breaker ? 'Use the breaker on the big blocks sooner,' : 'Hit the blocks with the sledge sooner, or buy a breaker,'} and a finer blast plan (Workshop) gives smaller blocks.`);
+    if ((D.stallT || 0) / run > 0.15) tips.push(`Nothing came out for ${Math.round(D.stallT / run * 100)}% of the shift: a block lay across the opening. ${s.up.breaker ? 'Use the breaker on it at once' : 'Hit it with the sledge at once'}, and pick the Fine blast plan (Workshop) for smaller blocks.`);
     if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO on Tip load${s.up.loader < 2 ? ', or a bigger truck (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
     if (plateLife(s) < 0.22) tips.push('The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.');
     if (worn.length) tips.push(worn[0].text + ' Fix it in the Workshop before the next shift.');
     if (!s.up.autogrease && day0(s) - s.lastGrease > 1) tips.push('The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.');
     const late = s.contracts.find(c => c.due - s.day <= 1 && c.t - c.made > Math.max(20, (s.prodAvg || 0) * 0.8));
     if (late) tips.push(`${late.cust} needs ${n0(late.t - late.made)} t more by day ${late.due}. Set the CSS for ${PRODUCTS[late.key].name} and run a full shift, with overtime if needed.`);
+    { // made more than the market takes: every tonne was paid for, only some of them were sold
+      const sales = rep.sales || [], sold = sales.reduce((a, x) => a + x.t, 0) + (rep.deliveries || []).reduce((a, d) => a + d.take, 0), top = sales[0];
+      if (rep.netDay - (rep.grants || 0) < 0 && top && rep.tonnes > sold * 1.25) tips.push(`You made ${n0(rep.tonnes)} t, but only ${n0(sold)} t were sold today: the market takes just so much of one product. The rest is in stock. An order sells more, at a better price: see Orders.`); }
     const stockT = Object.values(s.stock).reduce((a, b) => a + b, 0);
     if (stockT > Math.max(400, (s.prodAvg || 0) * 2.5)) tips.push('Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.');
     if (rep.fi && rep.fi > 22 && s.contracts.some(c => c.fi)) tips.push(`Your chippings measure FI ${rep.fi}. An impact crusher or VSI makes them more cubical.`);
@@ -1035,6 +1077,145 @@ const Career = (() => {
     const g = nextGoal(s);
     return rep.netDay > 0 ? 'A clean shift. ' + (g ? 'Next: ' + g.how : 'Keep the plates fresh and the orders flowing.') : 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.';
   }
+  // ---------- the order checklist: what an order needs, checked against the plant as it stands ----------
+  // Nothing here has its own idea of the rules: the products come from classify() and lineOutput(), the deliveries from
+  // fillOrders()/isFull(), the shape from flakiness()/fiFails(), all of them what endDay uses. (test/checklist_test.js)
+  const DEF_T = [120, 380, 1100, 2200, 3300];
+  const paceT = (s) => s.prodAvg || DEF_T[s.tier] * 0.5;   // tonnes a shift: your average, or a careful guess before the first shift
+  // the grading to expect at a setting: last shift's, scaled to it
+  function gradingAt(s, css) { let a = 0; return SIEVE.map(d => { const p = Math.max(a, passing(s, css, d)), v = p - a; a = p; return v; }); }
+  // one shift's output by product, at a setting and a tonnage
+  function outlook(s, css = s.css, t = paceT(s)) {
+    const H = gradingAt(s, css).map(v => v * t), out = Object.assign({}, classify(s, H, t)), ln = lineOutput(s, H, t).prod;
+    for (const k in ln) out[k] = (out[k] || 0) + ln[k];
+    const ar = t * armourShare(s); if (ar > 0.05) out.armour = (out.armour || 0) + ar;
+    return out;
+  }
+  const usable = (out, key) => takes(key).reduce((a, k) => a + (out[k] || 0), 0);
+  const cssList = (s) => { const [lo, hi] = TIERS[s.tier].css, o = []; for (let c = lo; c <= hi; c += 5) o.push(c); return o; };
+  // the widest setting that makes (nearly) the most of a product: wider means more tonnes and less wear
+  function bestCss(s, key, t = paceT(s)) {
+    const L = cssList(s), v = L.map(c => usable(outlook(s, c, t), key)), mx = Math.max(...v);
+    if (!(mx > 0.5)) return { css: null, t: 0 };
+    let i = L.length - 1; while (v[i] < mx * 0.9) i--;
+    if (i > 0 && ALLIN.includes(key) && v[i - 1] >= mx * 0.9 && L[i] !== s.css) i--;   // a step of margin: worn plates open the gap during the day
+    return { css: L[i], t: v[i] };
+  }
+  const canProduce = (s, key, t) => cssList(s).some(c => usable(outlook(s, c, t), key) > 0.5);
+  // the equipment missing for a product: the shortest list that makes classify() (or the grapple) turn it out.
+  // [] = nothing missing, null = nothing you can buy makes it
+  const KITS = [[], ['sikt'], ['sikt', 'kjegle'], ['sikt', 'hsi'], ['sikt', 'kjegle', 'vsi'], ['sikt', 'hsi', 'vsi'], ['grapple']];
+  function missingKit(s, key) {
+    for (const kit of KITS) {
+      if ((kit.includes('kjegle') && s.up.hsi) || (kit.includes('hsi') && s.up.kjegle)) continue;   // one secondary only
+      const add = kit.filter(k => !s.up[k]); if (kit.length && !add.length) continue;
+      const up = Object.assign({}, s.up); for (const k of add) up[k] = true;
+      if (canProduce(Object.assign({}, s, { up }), key, paceT(s) * 40)) return add;
+    }
+    return null;
+  }
+  // how many shifts until each of these orders is full, with the plant as it is now (99 = not in sight)
+  function shiftsToFill(s, orders, out, max = 60) {
+    const stock = Object.assign({}, s.stock), L = orders.map(o => ({ o, key: o.key, t: o.t, made: o.made || 0 })), res = new Map(orders.map(o => [o, 99]));
+    for (let n = 1; n <= max && L.length; n++) {
+      for (const k in out) stock[k] = (stock[k] || 0) + out[k];
+      for (const { c, take } of fillOrders(stock, L)) c.made += take;
+      for (let i = L.length - 1; i >= 0; i--) if (isFull(L[i])) { res.set(L[i].o, n); L.splice(i, 1); }
+    }
+    return res;
+  }
+  // o: an accepted order, or a request (then judged as the last one in the book). The UI shows rows and next as they are.
+  // rows: { k, ok, text, act }; act: { buy: id } | { css: mm } | { sort: key of SORTS }
+  // state: 'ok' (keep crushing), 'do' (something to change first), 'late' (won't be ready in time), 'cant' (this plant can't make it)
+  function checklist(s, o) {
+    const P = PRODUCTS[o.key], mine = s.contracts.includes(o), rows = [], book = mine ? s.contracts : s.contracts.concat([o]);
+    const nm = (id) => UPGRADES.find(u => u.id === id).name.replace(/ \(.*\)$/, ''), low = (x) => /^[A-Z]{2}/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1);
+    const left = Math.max(0, o.t - (o.made || 0)), days = o.frameOf ? o.frameOf.weeks * 5 : mine ? o.due - s.day + 1 : o.days + 1;
+    const fromStock = left - 0.5 <= (fillOrders(Object.assign({}, s.stock), book).find(x => x.c === o) || { take: 0 }).take;
+    const out = outlook(s), now = usable(out, o.key), pace = paceT(s), best = bestCss(s, o.key);
+    const kit = o.key === 'armour' ? (fromStock || s.up.grapple ? [] : ['grapple']) : fromStock || now > 0.5 || canProduce(s, o.key, pace * 40) ? [] : missingKit(s, o.key), no = mine ? 'Cancel it' : 'Decline it';
+    let state = 'ok', next = null; const todo = (st, text, act) => { if (state === 'ok') state = st; if (!next) next = { text, act: act || null }; };
+    let big = false;   // too many tonnes: cancelled for lateness long before it is full
+    // 1. equipment
+    if (kit === null) {
+      const why = ALLIN.includes(o.key) ? 'Your screening plant splits the unscreened mix into sizes.' : 'Your secondary crusher turns this into finer products.';
+      rows.push({ k: 'kit', ok: false, text: `${why} You no longer make ${P.name}.` });
+      todo('cant', `${no}: only what is in stock can go to this order.`);
+    } else if (kit.length) {
+      kit.forEach((id, i) => rows.push({ k: 'kit', ok: false, text: `Missing: ${low(nm(id))}${id === 'kjegle' ? ' (or an impact crusher)' : ''}`, act: i ? null : { buy: id } }));
+      todo('cant', `Buy the ${low(nm(kit[0]))} first${kit.length > 1 ? ', then the ' + kit.slice(1).map(x => low(nm(x))).join(' and the ') : ''}.${mine ? '' : ' Until then, decline it.'}`, { buy: kit[0] });
+    } else rows.push({ k: 'kit', ok: true, text: fromStock ? 'Everything is in stock already' : 'You have the equipment' });
+    // 2. the setting
+    let css = s.css, sort = null;
+    if (!fromStock && kit && !kit.length) {
+      if (o.key === 'armour') {
+        // the sorting that gives the most: the player's own unless it gives nothing
+        const alt = SORTS.map(x => ({ x, t: pace * armourShare(Object.assign({}, s, { armourSort: x.k })) })).filter(a => a.t > 0.5)[0];
+        if (now > 0.5) rows.push({ k: 'set', ok: true, text: 'The grapple is sorting blocks out' });
+        else if (alt) { sort = alt.x.k; rows.push({ k: 'set', ok: false, text: isFinite(sortMm(s)) ? 'No blocks are too big for this jaw. Sort out every block of a tonne' : 'The sorting grapple is off', act: { sort } }); todo('do', isFinite(sortMm(s)) ? 'Set the sorting grapple to every block of a tonne or more.' : 'Turn the sorting grapple on.', { sort }); }
+        else { rows.push({ k: 'set', ok: false, text: 'The loads hold hardly any blocks that big' }); todo('cant', `${no}, or get bigger blocks: a bigger truck, or a coarser blast plan (Workshop).`); }
+      } else if (best.css === null) {
+        // only what the secondary cannot take is left over: find the output where there is some
+        const wide = TIERS[s.tier].css[1]; let a = pace, b = pace * 40; while (b - a > Math.max(10, a * 0.03)) { const m = (a + b) / 2; if (canProduce(s, o.key, m)) b = m; else a = m; }
+        const T = Math.ceil(b / 50) * 50;
+        rows.push({ k: 'set', ok: false, text: `Your secondary crusher takes all the coarse rock. ${P.name} is only left over above about ${n0(T)} t a shift (you make ${n0(pace)} t)` });
+        todo('cant', `${no}, or crush more than ${n0(T)} t a shift with the CSS at ${wide} mm.`);
+      } else if (now >= best.t * 0.8) rows.push({ k: 'set', ok: true, text: `Gap (CSS) ${s.css} mm makes ${out[o.key] ? P.name : PRODUCTS[takes(o.key).find(k => out[k])].name + ': finer than asked, and that is fine'}` });
+      else {
+        css = best.css;
+        const main = Object.entries(out).sort((x, y) => y[1] - x[1])[0];
+        rows.push({ k: 'set', ok: false, text: now > 0.5 ? `Gap (CSS) ${s.css} mm gives little of it: ${css} mm is better` : `Gap (CSS) ${s.css} mm makes ${main ? PRODUCTS[main[0]].name : 'something else'}. Set it to ${css} mm`, act: { css } });
+        todo('do', `Set the gap (CSS) to ${css} mm.`, { css });
+      }
+    }
+    // 3. tonnes and 4. the deadline, at your pace (with the advised setting, if that is the step to take)
+    const s1 = sort ? Object.assign({}, s, { armourSort: sort }) : s, plan = css === s.css && !sort ? out : outlook(s1, css), per = usable(plan, o.key), n = shiftsToFill(s, book, plan).get(o), can = n < 99;
+    const ahead = book.slice(0, book.indexOf(o)).some(c => takes(o.key).some(k => takes(c.key).includes(k)));
+    if (state !== 'cant') {
+      const late = n - days, lost = late >= LATE_MAX && !o.grand;
+      rows.push({ k: 't', ok: can && late <= 0, text: `${fmt.t(left)} t left: ${fromStock ? 'delivered after this shift' : can ? `about ${pl(n, 'shift')} at ${n0(per)} t a shift` : 'more than you make in 60 shifts'}${!fromStock && ahead ? ', after the orders above it' : ''}` });
+      rows.push({ k: 'due', ok: days >= 1 && late <= 0, text: `${mine ? 'Due day ' + o.due + ': ' : ''}${days < 1 ? `late by ${pl(1 - days, 'day')}` : `${pl(days, 'shift')} left, today included`}` });
+      if (late > 0) {
+        const ot = shiftsToFill(s, book, outlook(s1, css, pace * 1.4)).get(o) <= days;
+        const tail = lost ? ' It is cancelled when it is three days late.' : '';
+        big = lost && !ot;
+        // hopeless even at the best setting: say that, not which setting to use
+        if (lost && !ot && state === 'do') next = null;
+        todo('late', ot ? 'Keep the jaw full and work overtime to make it in time.' : (mine ? (lost ? `Too much for now: you make about ${n0(per)} t of it a shift. Crush a lot more, or cancel it.` : 'You need more tonnes a shift: AUTO on, clear jams fast, work overtime.') : `Too big for you now. ${no}, unless you can crush a lot more.`) + tail);
+        if (state === 'do') state = 'late';
+      }
+    }
+    // 5. the shape of the chippings: never stops a delivery, only the price
+    if (o.fi && kit && !kit.length) {
+      const fi = s.lastFI || flakiness(s, deposit(s)), bad = fiFails(o, fi), has = s.up.kjegle || s.up.hsi;
+      const fix = bad && has && !s.up.vsi && !fiFails(o, flakiness(Object.assign({}, s, { up: Object.assign({}, s.up, { vsi: true }) }), deposit(s)));
+      rows.push({ k: 'fi', ok: !bad, text: bad ? `Too flat: FI ${fi}, wanted ${o.fi} or less. Paid 20% less${fix ? '; a VSI fixes it' : '; fresh plates help'}` : `Shape is fine: FI ${fi}, limit ${o.fi}`, act: fix ? { buy: 'vsi' } : null });
+    }
+    if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the jaw full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
+    return { state, big, rows, next, css, sort, per, shifts: n, days, left, kit };
+  }
+  // during a shift: the one thing that is wrong right now for the orders in the book, or null.
+  // D: the shift so far; frac: how much of the shift is gone
+  function orderAlert(s, D, frac) {
+    if (!s.contracts.length) return null;
+    const prod = Object.assign({}, classify(s, D.hist, D.tonnes)), ln = lineOutput(s, D.hist, D.tonnes).prod;
+    for (const k in ln) prod[k] = (prod[k] || 0) + ln[k]; if (D.armourT > 0.05) prod.armour = (prod.armour || 0) + D.armourT;
+    const stock = Object.assign({}, s.stock); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
+    const got = fillOrders(stock, s.contracts), of = (c) => (got.find(x => x.c === c) || { take: 0 }).take;
+    const open = s.contracts.filter(c => !isFull(c, c.made + of(c))).sort((a, b) => a.due - b.due);
+    if (!open.length) return null;
+    const made = Object.entries(prod).sort((a, b) => b[1] - a[1])[0]; if (!made) return null;
+    // nothing made today suits any open order, though the plant could
+    if (!open.some(c => usable(prod, c.key) > 0.5)) {
+      const c = open.find(x => bestCss(s, x.key).css !== null && x.key !== 'armour'); if (!c) return null;
+      const b = bestCss(s, c.key).css, up = b > s.css;
+      return { k: 'wrong', c, text: `${c.cust} wants ${PRODUCTS[c.key].name}`, how: b === s.css ? `You are making ${PRODUCTS[made[0]].name}. Worn plates or a full jaw make it coarser: lower the CSS a step.` : `You are making ${PRODUCTS[made[0]].name}, which this order can't take. ${s.up.hydro ? `Set the CSS to ${b} mm with ${up ? '+' : '−'}.` : `Set the CSS to ${b} mm in the Workshop after the shift.`}` };
+    }
+    const c = open[0], l = c.t - c.made - of(c);
+    if (c.due <= s.day && frac > 0.6 && usable(prod, c.key) > 0.5) return { k: 'due', c, text: `${c.cust}: ${fmt.t(l)} t to go today`, how: `Due today. Overtime after 15:00 counts too. Late costs ${c.grand ? 1 : 4}% a day.` };
+    return null;
+  }
+
   const day0 = (s) => s.day;
   // milestones: returns the goals completed just now (and applies their rewards)
   function checkGoals(s, D) {
@@ -1075,7 +1256,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, canMake, fits, passing, advise, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
