@@ -120,7 +120,7 @@ class MachineSim extends Sim {
         r.passed = true; b.cat = 2; this.tops.push(Math.min(r.minW, r.De)); if (this.tops.length > 60) this.tops.shift();
         if (!r.steel && r.A < 1000) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
-      if (!r.passed && b.x < F.x0 - 10 && !mod.inside(this, b.x, b.y, 0)) { r.outT = (r.outT || 0) + 1; if (r.outT > 2) { this.leaks++; const p = mod.home; b.x = p.x; b.y = p.y; b.vx = b.vy = 0; r.outT = 0; } } else r.outT = 0;
+      if (!r.passed && b.x < F.x0 - 10 && !mod.inside(this, b.x, b.y, 0)) { r.outT = (r.outT || 0) + 1; if (r.outT > 2) { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); const p = mod.home; b.x = p.x; b.y = p.y; b.vx = b.vy = 0; r.outT = 0; } } else r.outT = 0;
       if (!r.passed && b.x > F.x0 + 120 && b.y > F.y0 + 60) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; }
       if (r.passed && b.x < G.BELT_X0 + 10 && b.y > G.BELT_Y - 200) {
         this.removeRock(b); const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);

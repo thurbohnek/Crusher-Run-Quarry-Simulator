@@ -40,10 +40,10 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 .ac{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:6px}
 .ac button{height:50px;border-radius:10px;background:#2d3136;border:1px solid var(--line);font-size:16px;font-weight:700;line-height:1.05}
 .ac button.on{background:#d8e6f4;color:#14161a}.ac #go{background:#3c7a2d;font-size:20px}.ac #go.stop{background:#a62f1d}.ac button:disabled{opacity:.42;cursor:default}
-#say{position:absolute;left:8px;right:8px;display:flex;justify-content:center;pointer-events:none}
-#say p{margin:0;background:rgba(14,15,17,.9);border-left:4px solid var(--amber);border-radius:6px;padding:7px 12px;font-size:17px;font-weight:600;line-height:1.18;max-width:44ch;opacity:0;transition:opacity .25s}
+#say{height:24px;overflow:hidden}
+#say p{margin:0;border-left:4px solid var(--amber);padding:0 0 0 9px;font-size:16.5px;font-weight:600;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s}
 #say p.on{opacity:1}#say p.bad{border-color:var(--red)}#say p.ok{border-color:var(--green)}
-#all{position:absolute;right:8px;height:40px;padding:0 14px;border-radius:20px;background:rgba(14,15,17,.86);border:1px solid var(--line);font-size:16px;font-weight:700}
+#all{position:absolute;left:8px;height:40px;padding:0 14px;border-radius:20px;background:rgba(14,15,17,.86);border:1px solid var(--line);font-size:16px;font-weight:700}
 @media(max-height:700px){.seg button{height:36px}.seg.sm button,#chip{height:32px}.ic{height:40px}#top{gap:4px;padding-bottom:4px}.st,.ac button{height:44px}.g svg{height:20px}#curve{height:33px}.g b{font-size:16px}#bot{gap:5px;padding-top:5px}}
 @media(prefers-reduced-motion:reduce){#say p{transition:none}}
 </style>
@@ -52,7 +52,6 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 <div id="top"><div class="r"><div class="seg" id="mach"></div><button class="ic" id="snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="wav" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
 <div class="r"><div class="seg sm" id="rock"></div><div id="chip">Stopped</div></div></div>
 <button id="all">Show all</button>
-<div id="say" role="status"><p></p></div>
-<div id="bot"><div class="gs" id="gs"></div><div class="ct" id="ct"></div>
+<div id="bot"><div id="say" role="status"><p></p></div><div class="gs" id="gs"></div><div class="ct" id="ct"></div>
 <div class="ac"><button id="go">Start</button><button id="steel">Drop steel</button><button id="slow">Slow motion</button><button id="fix">New bars</button></div></div>
 </div>

@@ -7,12 +7,12 @@
   MACH.push({ mod: Impactor, tab: 'Impact crusher', fix: 'New bars', need: 'Stop the rotor first.',
     ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['tip', 'Rotor speed', 20, 45, 1, (v) => v + ' m/s'], ['gap1', 'First apron gap', 60, 200, 5, mm], ['gap', 'Last apron gap', 25, 120, 5, mm]],
     init: { gap1: 125 }, gauges: ['Motor A', 'Bar tip m/s', 'Output t/h', 'Bars left'],
-    hello: 'Press Start. The bars throw the stone at the aprons until it fits the last gap.',
+    hello: 'Press Start. Stone is thrown at the aprons until it fits the gap.',
     fixIt(s) { Impactor.newBars(s); return 'Four new blow bars fitted.'; },
     advice(s, I) { const M = s.m;
       if (M.vib > 0.3) return ['Bar broken: the rotor shakes. Stop and fit new bars.', 'bad']; if (I.wear > 0.95) return ['The bars are worn out. Stop and fit new bars.', 'bad'];
       if (M.state !== 'run' || M.starting) return null; if (M.tipV < s.set.tip * 0.88) return ['Overfed: the rotor is losing speed. Feed less.', 'bad'];
-      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less, or slow the rotor.', 'bad']; if (s.set.tip >= 41 && s.winKg > 60) return ['High speed: fine stone, but more dust and bar wear.', ''];
+      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less, or slow the rotor.', 'bad']; if (s.set.tip >= 41 && s.winKg > 60) return ['High speed: fine stone, more dust, more bar wear.', ''];
       if (s.set.tip <= 24 && s.winKg > 60) return ['Low speed: coarse stone. The bars last longer.', '']; if (s.set.mat === 'granitt' && I.wear > 0.25) return ['Granite eats the bars. Limestone hardly wears them.', '']; return null; } });
   if (typeof Rolls !== 'undefined') MACH.push(Rolls.page(mm));
 
@@ -58,15 +58,15 @@
   function curve() {
     const c = $('curve'); if (!c) return; const w = c.clientWidth, h = c.clientHeight, k = 2; if (c.width !== w * k) { c.width = w * k; c.height = h * k; } const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
     const n = BINS.length, bw = w / n, hh = h - 12; let mx = 0.3; for (let i = 0; i < n; i++) mx = Math.max(mx, sim.win[i] / Math.max(1, sim.winKg)); g.textAlign = 'center'; g.font = '600 11px "Barlow Condensed",sans-serif';
-    for (let i = 0; i < n; i++) { const v = sim.winKg > 1 ? sim.win[i] / sim.winKg : 0, y = v / mx * (hh - 1); g.fillStyle = '#2b2e33'; g.fillRect(i * bw + 1, 0, bw - 2, hh); g.fillStyle = i < 2 ? '#c9b48a' : '#ffd000'; g.fillRect(i * bw + 1, hh - y, bw - 2, y); g.fillStyle = '#b0a99b'; if (w > 125 || i % 2 === 0) g.fillText(BINS[i], (i + 0.5) * bw, h - 2); }
+    for (let i = 0; i < n; i++) { const v = sim.winKg > 1 ? sim.win[i] / sim.winKg : 0, y = v / mx * (hh - 1); g.fillStyle = '#2b2e33'; g.fillRect(i * bw + 1, 0, bw - 2, hh); g.fillStyle = i < 2 ? '#c9b48a' : '#ffd000'; g.fillRect(i * bw + 1, hh - y, bw - 2, y); g.fillStyle = '#b0a99b'; if (i % 2 === 0) { g.textAlign = i === n - 1 ? 'right' : 'center'; g.fillText(BINS[i], i === n - 1 ? w - 1 : (i + 0.5) * bw, h - 2); } }
     const t = sim.winKg > 5 ? `Largest about ${Math.round(sim.sizeAt(0.97) / 5) * 5} mm` : 'Stone size, mm'; if ($('cap').textContent !== t) $('cap').textContent = t;
   }
   let said = '', saidT = 0, hold = false;
   function say(t, kind, sec, soft) { const p = $('say').firstElementChild; if (said !== t) p.textContent = said = t; p.className = 'on ' + (kind || ''); saidT = sec || 3; hold = !soft; }
   function told(D, s, t, e) {
     if (s !== sim) return;
-    if (t === 'trip') say(e.why === 'vibration' ? 'Vibration switch tripped. Fit new bars before you start again.' : e.why === 'stall' ? 'The machine stalled. Press Start to try again, with less feed.' : 'Motor overload tripped. Let it cool, then start again.', 'bad', 6);
-    else if (t === 'barBroken') { say('CRACK! The steel broke a blow bar.', 'bad', 5); shake = 14; } else if (t === 'steelHit') { say('Steel in the rotor! The aprons swing back to let it out.', 'bad', 3); shake = Math.max(shake, 8); } else if (t === 'steelPass') { say('Steel in the rolls! The roll springs back and lets it through.', 'bad', 3); shake = Math.max(shake, 5); } else if (e && e.say) say(e.say, e.kind, e.sec || 3);
+    if (t === 'trip') say(e.why === 'vibration' ? 'Vibration trip. Fit new bars before you start again.' : e.why === 'stall' ? 'Stalled. Feed less and start again.' : 'Overload trip. Let the motor cool, then start again.', 'bad', 6);
+    else if (t === 'barBroken') { say('CRACK! The steel broke a blow bar.', 'bad', 5); shake = 14; } else if (t === 'steelHit') { say('Steel in the rotor! The aprons swing back.', 'bad', 3); shake = Math.max(shake, 8); } else if (t === 'steelPass') { say('Steel in the rolls! The roll springs back.', 'bad', 3); shake = Math.max(shake, 5); } else if (e && e.say) say(e.say, e.kind, e.sec || 3);
   }
   $('go').onclick = () => { Sound.init(); const M = sim.m; if (M.state === 'run') { sim.stop(); say('Stopping.', '', 2); } else if (sim.start()) say('Starting. The feeder waits until the speed is up.', 'ok', 3); else say(M.why || 'Wait a moment before you start it again.', 'bad', 3); };
   $('steel').onclick = () => { Sound.init(); sim.dropSteel(); say('A bucket tooth lies on the feeder lip…', '', 2); };
@@ -75,7 +75,7 @@
   $('snd').onclick = () => { snd = !snd; Sound.init(); Sound.setOn(snd); $('snd').classList.toggle('off', !snd); $('wav').style.display = snd ? '' : 'none'; };
   $('all').onclick = () => { far = !far; user = null; $('all').textContent = far ? 'Close up' : 'Show all'; };
   // ---------- camera ----------
-  function layout() { const w = wrap.clientWidth, h = wrap.clientHeight; if (!w) return; const u = W / w; Render.resize(w, h, ratio); FREE = [$('top').offsetHeight * u, (h - $('bot').offsetHeight) * u]; $('say').style.bottom = $('bot').offsetHeight + 8 + 'px'; $('all').style.top = $('top').offsetHeight + 8 + 'px'; }
+  function layout() { const w = wrap.clientWidth, h = wrap.clientHeight; if (!w) return; const u = W / w; Render.resize(w, h, ratio); FREE = [$('top').offsetHeight * u, (h - $('bot').offsetHeight) * u]; $('all').style.top = $('top').offsetHeight + 8 + 'px'; }
   const C = { Z: 0, ox: 0, oy: 0 };
   function target() {
     let b = A.view; if (far) { const st = sim.stacker(), F = Machine.G.FEED, t = sim.trGeom(); b = { x0: st.head.x - 600, x1: Math.max(F.x1, t.hinge.x + t.Lb) + 400, y0: Math.min(st.head.y, t.rampY - 3200 / sim.mmpx) - 100, y1: 1330 }; }
@@ -96,17 +96,17 @@
     const k = Math.min(X.QK, Math.sqrt(4.2e6 / (A.BX.w * A.BX.h))); if (!lay.back || lay.k !== k) { X.drop(lay.back); X.drop(lay.front); lay.k = k; lay.back = A.back(sim, k); lay.front = A.front(sim, k); }
   }
   function frame(dt) {
-    zT += dt; const c = camera(dt); X.view.hour = HOUR; X.view.month = 6; X.view.camZ = c.Z; ensure(); X.tick(6); const g = X.ctx, RS = X.RS, L = X.lightAt(HOUR, weather);
+    zT += dt; const c = camera(dt); X.view.hour = HOUR; X.view.month = 6; X.view.camZ = c.Z; ensure(); X.tick(6); X.slow = slow; const g = X.ctx, RS = X.RS, L = X.lightAt(HOUR, weather);
     X.consumeFx(sim, L); X.sweepSprites(sim, dt); { const m = 24 / c.Z, s = X.seen; s.x0 = -c.ox / c.Z - m; s.x1 = (W - c.ox) / c.Z + m; s.y0 = -c.oy / c.Z - m; s.y1 = (X.H - c.oy) / c.Z + m; }
     shake = Math.max(0, shake * Math.exp(-dt * 6) - 0.02); const sh = shake + (sim.m.vib || 0) * 5 + Math.min(1, (sim.m.w / (sim.m.wR || 1e9))) * 0.25, sx = (Math.random() - 0.5) * sh * RS, sy = (Math.random() - 0.5) * sh * RS;
     const WT = () => g.setTransform(RS * c.Z, 0, 0, RS * c.Z, c.ox * RS + sx, c.oy * RS + sy), B = A.BX;
     X.drawSceneCached(sim, weather, c, 0, 0, L, dt); WT(); X.drawStacker(sim, L); g.drawImage(lay.back, B.x, B.y, B.w, B.h);
     X.drawFeeder(sim, sim.time, false); X.drawBelt(sim, sim.time); A.behind(g, sim, X.QK, slow ? dt / 8 : dt); X.drawRockShadows(sim, L); for (const b of sim.rocks) X.drawRock(b, L, weather); X.drawParts(sim, L);
-    A.before(g, sim, X.QK, dt); g.drawImage(lay.front, B.x, B.y, B.w, B.h); X.drawFeeder(sim, sim.time, true); X.drawFxBack(L); X.drawTruck(sim, weather); X.drawFxFront(L, slow ? dt / 8 : dt);
+    A.before(g, sim, X.QK, dt); g.drawImage(lay.front, B.x, B.y, B.w, B.h); A.over && A.over(g, sim); X.drawFeeder(sim, sim.time, true); X.drawFxBack(L); X.drawTruck(sim, weather); X.drawFxFront(L, slow ? dt / 8 : dt);
     g.setTransform(1, 0, 0, 1, 0, 0); const cv = X.cv, vk = cv.width + 'x' + cv.height; if (lay.vk !== vk) { lay.vk = vk; X.drop(lay.vig); const v = lay.vig = X.off(cv.width, cv.height), q = v.getContext('2d'); q.fillStyle = X.rgb(L.col, 0.05); q.fillRect(0, 0, v.width, v.height); const r = q.createRadialGradient(v.width / 2, v.height * 0.45, v.height * 0.3, v.width / 2, v.height * 0.5, v.height * 0.78); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(10,12,24,.32)'); q.fillStyle = r; q.fillRect(0, 0, v.width, v.height); }
     g.drawImage(lay.vig, 0, 0); scale(g, c, RS);
   }
-  function scale(g, c, RS) { const per = 1000 / sim.mmpx * c.Z; let m = 0.2; for (const v of [0.2, 0.5, 1, 2, 5, 10, 20]) { m = v; if (v * per >= 80) break; } const len = m * per, x = 22, y = FREE[0] + 56; g.setTransform(RS, 0, 0, RS, 0, 0); g.fillStyle = 'rgba(14,15,17,.6)'; g.fillRect(x - 8, y - 36, len + 16, 50); g.fillStyle = '#f1ece2'; g.fillRect(x, y, len, 4); g.fillRect(x, y - 6, 2, 14); g.fillRect(x + len - 2, y - 6, 2, 14); g.font = '700 24px "Barlow Condensed",sans-serif'; g.textAlign = 'left'; g.fillText(m < 1 ? m * 100 + ' cm' : m + ' m', x, y - 9); }
+  function scale(g, c, RS) { const per = 1000 / sim.mmpx * c.Z; let m = 0.2; for (const v of [0.2, 0.5, 1, 2, 5, 10, 20]) { m = v; if (v * per >= 80) break; } const len = m * per, x = 22, y = FREE[0] + 56 + 84; g.setTransform(RS, 0, 0, RS, 0, 0); g.fillStyle = 'rgba(14,15,17,.6)'; g.fillRect(x - 8, y - 36, len + 16, 50); g.fillStyle = '#f1ece2'; g.fillRect(x, y, len, 4); g.fillRect(x, y - 6, 2, 14); g.fillRect(x + len - 2, y - 6, 2, 14); g.font = '700 24px "Barlow Condensed",sans-serif'; g.textAlign = 'left'; g.fillText(m < 1 ? m * 100 + ' cm' : m + ' m', x, y - 9); }
   // ---------- the machine's own sound, on top of the game's (motor, feeder, belt, stone on steel) ----------
   let V = null;
   function hum(dt) {

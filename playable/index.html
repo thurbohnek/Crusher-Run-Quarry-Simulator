@@ -44,10 +44,10 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 .ac{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:6px}
 .ac button{height:50px;border-radius:10px;background:#2d3136;border:1px solid var(--line);font-size:16px;font-weight:700;line-height:1.05}
 .ac button.on{background:#d8e6f4;color:#14161a}.ac #go{background:#3c7a2d;font-size:20px}.ac #go.stop{background:#a62f1d}.ac button:disabled{opacity:.42;cursor:default}
-#say{position:absolute;left:8px;right:8px;display:flex;justify-content:center;pointer-events:none}
-#say p{margin:0;background:rgba(14,15,17,.9);border-left:4px solid var(--amber);border-radius:6px;padding:7px 12px;font-size:17px;font-weight:600;line-height:1.18;max-width:44ch;opacity:0;transition:opacity .25s}
+#say{height:24px;overflow:hidden}
+#say p{margin:0;border-left:4px solid var(--amber);padding:0 0 0 9px;font-size:16.5px;font-weight:600;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s}
 #say p.on{opacity:1}#say p.bad{border-color:var(--red)}#say p.ok{border-color:var(--green)}
-#all{position:absolute;right:8px;height:40px;padding:0 14px;border-radius:20px;background:rgba(14,15,17,.86);border:1px solid var(--line);font-size:16px;font-weight:700}
+#all{position:absolute;left:8px;height:40px;padding:0 14px;border-radius:20px;background:rgba(14,15,17,.86);border:1px solid var(--line);font-size:16px;font-weight:700}
 @media(max-height:700px){.seg button{height:36px}.seg.sm button,#chip{height:32px}.ic{height:40px}#top{gap:4px;padding-bottom:4px}.st,.ac button{height:44px}.g svg{height:20px}#curve{height:33px}.g b{font-size:16px}#bot{gap:5px;padding-top:5px}}
 @media(prefers-reduced-motion:reduce){#say p{transition:none}}
 </style>
@@ -56,8 +56,7 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 <div id="top"><div class="r"><div class="seg" id="mach"></div><button class="ic" id="snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="wav" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
 <div class="r"><div class="seg sm" id="rock"></div><div id="chip">Stopped</div></div></div>
 <button id="all">Show all</button>
-<div id="say" role="status"><p></p></div>
-<div id="bot"><div class="gs" id="gs"></div><div class="ct" id="ct"></div>
+<div id="bot"><div id="say" role="status"><p></p></div><div class="gs" id="gs"></div><div class="ct" id="ct"></div>
 <div class="ac"><button id="go">Start</button><button id="steel">Drop steel</button><button id="slow">Slow motion</button><button id="fix">New bars</button></div></div>
 </div>
 <script>
@@ -8686,8 +8685,8 @@ const vfdDrive = (M, T0, I, set, dt, fric, k = 1.7) => {
    the rotor turns to the left.
    ============================================================ */
 const Impactor = (() => {
-  const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.6, kw: 250, weight: 14, year: 2024, rust: 0.05, paint: [[176, 66, 40], [116, 40, 26]],
-    feeder: 3600, feedMm: [70, 340, 180], loadA: 0.75e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250 };
+  const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 1.6, kw: 250, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
+    feeder: 3600, feedMm: [70, 340, 180], loadA: 0.7e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250 };
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000;   // tonnes of granite a set of bars lasts
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
   const H1 = { x: 455, y: 118 }, H2 = { x: -14, y: 372 }, A1 = -112 * Math.PI / 180, A2 = 176 * Math.PI / 180;
@@ -8859,7 +8858,7 @@ const Impactor = (() => {
 
   // ============ the picture (called only with a screen; X: what render.js lends out) ============
   function art(X) {
-    const { off, painted, bolt, tex, rgb, mixc } = X, BX = { x: -300, y: -130, w: 1400, h: 1260 }; let rot = null, apS = [], vis = 0, lastTh = 0;
+    const { off, painted, bolt, tex, rgb, mixc } = X, BX = { x: -300, y: -130, w: 1400, h: 1400 }; let rot = null, apS = [], vis = 0, lastTh = 0;
     const poly = (g, p) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); };
     const noise = (g) => g.createPattern(tex.noise, 'repeat');
     const mix = (a, b, t) => rgb(mixc(a, b, t));
@@ -8900,14 +8899,12 @@ const Impactor = (() => {
       const shell = [[712, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075], [84, 1090], [-60, 1090], [-176, 950], [-176, 338], [528, -76], [712, -76]]; painted(g, shell, P, 1, T.rust);
       g.save(); poly(g, shell); g.clip(); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 2; g.beginPath(); for (let i = -1300; i < 1300; i += 12) { g.moveTo(i, 1100); g.lineTo(i + 1200, -100); } g.save(); g.lineWidth = 2; const inn = new Path2D(); [[712, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075]].forEach((q, i) => i ? inn.lineTo(q[0], q[1]) : inn.moveTo(q[0], q[1])); g.restore(); g.globalAlpha = 0.8; g.stroke(); g.globalAlpha = 1; g.strokeStyle = rgb(P, 0.9); g.lineWidth = 0; 
       // the outer half of the shell is whole (not cut): paint it over the hatching
-      g.fillStyle = X.steelFill(g, P, -176, -76, 560, 1090, 1); const outer = [[712, -20], [544, -20], [-120, 370], [-120, 896], [40, 1090], [-300, 1090], [-300, 200], [500, -300], [712, -300]]; poly(g, outer); g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = 'rgba(10,8,12,.5)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,240,214,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(712, -23); g.lineTo(543, -23); g.lineTo(-123, 368); g.stroke(); g.restore();
+      g.fillStyle = X.steelFill(g, P, -176, -76, 560, 1090, 0.2); const outer = [[712, -20], [544, -20], [-120, 370], [-120, 896], [40, 1090], [-300, 1090], [-300, 200], [500, -300], [712, -300]]; poly(g, outer); g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = 'rgba(10,8,12,.5)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,240,214,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(712, -23); g.lineTo(543, -23); g.lineTo(-123, 368); g.stroke(); g.restore();
       const bolts = (ax, ay, bx, by, n) => { for (let i = 0; i <= n; i++) bolt(g, ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 6.5); }; bolts(690, -46, 560, -46, 2); bolts(500, -26, -126, 342, 9); bolts(-148, 420, -148, 900, 7);
-      // stiffening ribs on the outside of the left wall
-      for (const y of [470, 640, 810]) { g.fillStyle = rgb(D); g.fillRect(-196, y, 24, 18); g.fillStyle = 'rgba(255,240,214,.4)'; g.fillRect(-196, y, 24, 3); }
       // wear plates, bolted on all round
       liner(g, 560, 10, 706, 10, 14); liner(g, -90, 392, 560, 10, 14); liner(g, -90, 880, -90, 392, 14); liner(g, 96, 1075, -90, 880, 14); liner(g, 672, 890, 566, 1062, 14, 2); liner(g, 672, 645, 672, 890, 14); liner(g, 618, 565, 672, 645, 14, 1); liner(g, 560, 440, 618, 565, 18, 2); liner(g, 706, 262, 560, 440, 18, 2);
       // type plate and control box
-      g.save(); g.translate(690, 664); g.scale(0.6, 0.6); g.fillStyle = '#d6cfbe'; g.fillRect(0, 0, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(3, 3, 144, 86); g.fillStyle = '#2a2721'; g.font = '700 23px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 12, 28); g.font = '600 16px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · 4 blow bars`, 12, 48); g.fillText('Feed 340 mm', 12, 66); g.fillText(`${T.weight} t · built ${T.year}`, 12, 83); for (const [x, y] of [[8, 8], [142, 8], [8, 84], [142, 84]]) bolt(g, x, y, 3); g.restore();
+      g.save(); g.translate(690, 664); g.scale(0.6, 0.6); g.fillStyle = '#d6cfbe'; g.fillRect(0, 0, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(3, 3, 144, 86); g.fillStyle = '#2a2721'; g.font = '700 23px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 12, 28); g.font = '600 16px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · 4 bars`, 12, 48); g.fillText('Feed 340 mm', 12, 66); g.fillText(`${T.weight} t · built ${T.year}`, 12, 83); for (const [x, y] of [[8, 8], [142, 8], [8, 84], [142, 84]]) bolt(g, x, y, 3); g.restore();
       g.save(); g.translate(704, 776); g.scale(0.55, 0.55); g.fillStyle = '#c9c4b6'; g.fillRect(0, 0, 84, 92); g.strokeStyle = '#4b483f'; g.lineWidth = 2; g.strokeRect(0, 0, 84, 92); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(42, 50, 23, 0, TAU); g.fill(); g.fillStyle = '#d4211a'; g.beginPath(); g.arc(42, 50, 16, 0, TAU); g.fill(); g.restore();
       // warning stripes on the lip of the feed plate
       g.save(); g.beginPath(); g.rect(706, 268, 394, 12); g.clip(); for (let i = -2; i < 42; i++) { g.fillStyle = i & 1 ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(706 + i * 12, 268); g.lineTo(718 + i * 12, 268); g.lineTo(706 + i * 12, 280); g.lineTo(694 + i * 12, 280); g.fill(); } g.restore();
@@ -8939,9 +8936,11 @@ const Impactor = (() => {
       const key = [k.toFixed(2), M.wear.map(w => Math.round(w * 12)).join(), M.broken.join()].join('|'); if (!rot || rot.key !== key) { if (rot) rot.s.forEach(c => X.drop(c)); rot = { key, s: [] }; }
       if (rot.s[lv]) return rot.s[lv]; const n = R * 2 + 24, base = lv ? rotorSprite(M, k, 0) : null, c = off(n * k, n * k), g = c.getContext('2d');
       if (!lv) { g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); rotorArt(g, M.wear, M.broken); }
-      else { const N = Math.round(BL[lv] / 1.6); for (let i = 0; i < N; i++) { g.setTransform(1, 0, 0, 1, c.width / 2, c.height / 2); g.rotate(i / N * BL[lv] * Math.PI / 180); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 / (i + 1); g.drawImage(base, -c.width / 2, -c.height / 2); }
+      else {   // smear: average the picture with itself turned by half, a quarter, an eighth … of the angle (adding halves keeps the colours true)
+        let a = base, tmp = off(c.width, c.height), t = tmp.getContext('2d'); const turn = (q, img, r) => { q.setTransform(1, 0, 0, 1, c.width / 2, c.height / 2); q.rotate(r); q.globalAlpha = 0.5; q.globalCompositeOperation = 'lighter'; q.drawImage(img, -c.width / 2, -c.height / 2); };
+        for (let i = 1; i <= 6; i++) { const q = i % 2 ? t : g, o = i % 2 ? tmp : c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); turn(q, a, 0); turn(q, a, BL[lv] * Math.PI / 180 / 2 ** i); a = o; } X.drop(tmp);
         // the front of the smear stays crisp enough to follow
-        g.setTransform(1, 0, 0, 1, c.width / 2, c.height / 2); g.globalAlpha = 0.22; g.drawImage(base, -c.width / 2, -c.height / 2); }
+        g.setTransform(1, 0, 0, 1, c.width / 2, c.height / 2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.25; g.drawImage(base, -c.width / 2, -c.height / 2); }
       return rot.s[lv] = c;
     }
     let sheen = null;
@@ -8962,15 +8961,26 @@ const Impactor = (() => {
       { const a = at(0.985, 2), b = at(1.02, -th * 0.72); g.strokeStyle = '#c9c5bb'; g.lineWidth = 9; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); g.strokeStyle = 'rgba(20,20,22,.6)'; g.lineWidth = 1.5; g.stroke(); }
       g.fillStyle = '#26292d'; g.beginPath(); g.arc(0, 0, 25, 0, TAU); g.fill(); g.fillStyle = rgb(mixc(P, [255, 240, 214], 0.12)); g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill();
     }
-    const cyl = [[0.62, [150, 158]], [0.6, [-112, 610]]];         // where each apron's cylinder grips it, and its fixed end on the housing
+    // each apron hangs in a hydraulic cylinder that stands outside on the housing: [grip along the apron, where the rod goes through the shell, direction out]
+    const cyl = [[0.66, [176, 196], [-0.507, -0.862]], [0.36, [-133, 500], [-1, 0.02]]];
+    const rodEnd = (A) => { const s = cyl[A.id][0], d = -A.th - 14, lx = A.u.x * A.L * s + A.n.x * d, ly = A.u.y * A.L * s + A.n.y * d, ca = Math.cos(A.b.a), sa = Math.sin(A.b.a); return [A.H.x + lx * ca - ly * sa, A.H.y + lx * sa + ly * ca]; };
+    function rods(g, sim) {
+      for (const A of sim.m.ap) { const [, e] = cyl[A.id], [px, py] = rodEnd(A), D = Math.hypot(px - e[0], py - e[1]); g.save(); g.translate(e[0], e[1]); g.rotate(Math.atan2(py - e[1], px - e[0])); g.fillStyle = 'rgba(6,8,14,.45)'; g.fillRect(0, 6, D, 12); const b = g.createLinearGradient(0, -8, 0, 8); b.addColorStop(0, '#f4f4ee'); b.addColorStop(0.5, '#b9bab6'); b.addColorStop(1, '#5b5e61'); g.fillStyle = b; g.fillRect(0, -8, D, 16); g.restore(); g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(px, py, 13, 0, TAU); g.fill(); bolt(g, px, py, 6); }
+    }
+    function barrels(g, sim) {
+      for (const A of sim.m.ap) { const [, e, o] = cyl[A.id], [px, py] = rodEnd(A), D = Math.hypot(px - e[0], py - e[1]), L = 118, top = clamp(150 - D, 20, L) ; g.save(); g.translate(e[0], e[1]); g.rotate(Math.atan2(o[1], o[0]));
+        // the gland on the shell, the barrel, its cap and the two hoses
+        g.fillStyle = 'rgba(10,8,14,.35)'; g.fillRect(26, 14, L, 18); g.fillStyle = '#3a3e43'; g.fillRect(20, -30, 16, 60); bolt(g, 28, -22, 4.5); bolt(g, 28, 22, 4.5); const b = g.createLinearGradient(0, -20, 0, 20); b.addColorStop(0, '#ffe08a'); b.addColorStop(0.35, '#e0a51d'); b.addColorStop(1, '#7a540a'); g.fillStyle = b; g.fillRect(36, -20, L - 22, 40); g.fillStyle = noise(g); g.fillRect(36, -20, L - 22, 40); g.fillStyle = '#54585e'; g.fillRect(L + 12, -23, 14, 46); g.fillStyle = 'rgba(20,14,4,.35)'; g.fillRect(56, -20, 5, 40); g.fillRect(L - 4, -20, 5, 40);
+        // a rod out of the end shows how far the apron is set: longer = tighter
+        g.fillStyle = '#d9d9d2'; g.fillRect(L + 26, -5, top * 0.35, 10); g.restore(); }
+      g.strokeStyle = '#17181b'; g.lineWidth = 8; g.lineCap = 'round'; for (const [a, b, c, d, e2, f] of [[108, 70, 10, 60, -60, 190], [128, 52, 0, 20, -90, 210], [-226, 482, -240, 400, -176, 372]]) { g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(c, d, e2, f); g.stroke(); } g.lineCap = 'butt';
+    }
+    // grains that fly fast are seen as streaks
+    function streaks(g, sim, k) { g.strokeStyle = 'rgba(236,226,202,.5)'; g.lineWidth = 2.4; g.beginPath(); for (const p of sim.parts) { if (p.st !== 0 || p.passed || p.x > 700) continue; const v2 = p.vx * p.vx + p.vy * p.vy; if (v2 < 6e5) continue; g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.014 * k, p.y - p.vy * 0.014 * k); } g.stroke(); }
     function aprons(g, sim, k) {
       for (const A of sim.m.ap) {
         const kk = k.toFixed(2); let S = apS[A.id]; if (!S || S.k !== kk) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s of [-0.1, 0.34, 0.62, 1.05]) for (const d of [6, -A.th - 24]) { const x = A.u.x * A.L * s + A.n.x * d, y = A.u.y * A.L * s + A.n.y * d; x0 = Math.min(x0, x - 8); x1 = Math.max(x1, x + 8); y0 = Math.min(y0, y - 8); y1 = Math.max(y1, y + 8); } x0 = Math.min(x0, -32); x1 = Math.max(x1, 32); y0 = Math.min(y0, -32); y1 = Math.max(y1, 32);
           const c = off((x1 - x0) * k, (y1 - y0) * k), q = c.getContext('2d'); q.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); apronArt(q, A); X.Look.finish(c, k, { light: 0.5, rimA: 0.45 }); if (S) X.drop(S.c); S = apS[A.id] = { k: kk, c, x0, y0, w: x1 - x0, h: y1 - y0 }; }
-        // hydraulic cylinder: barrel on the housing, bright rod to the back of the apron
-        const [s, e] = cyl[A.id], d = -A.th - 14, lx = A.u.x * A.L * s + A.n.x * d, ly = A.u.y * A.L * s + A.n.y * d, ca = Math.cos(A.b.a), sa = Math.sin(A.b.a), px = A.H.x + lx * ca - ly * sa, py = A.H.y + lx * sa + ly * ca, D = Math.hypot(px - e[0], py - e[1]), an = Math.atan2(py - e[1], px - e[0]);
-        g.save(); g.translate(e[0], e[1]); g.rotate(an); g.fillStyle = 'rgba(6,8,14,.4)'; g.fillRect(0, 2, D, 14); g.fillStyle = '#dcdcd6'; g.fillRect(0, -5, D, 10); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 1, D, 4); const b = g.createLinearGradient(0, -14, 0, 14); b.addColorStop(0, '#ffd76a'); b.addColorStop(0.4, '#d59f1c'); b.addColorStop(1, '#6f4e08'); g.fillStyle = b; g.fillRect(-6, -13, D * 0.6, 26); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(D * 0.6 - 12, -13, 5, 26); g.restore();
-        g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(px, py, 10, 0, TAU); g.fill();
         g.save(); g.translate(A.H.x, A.H.y); g.rotate(A.b.a); g.fillStyle = 'rgba(6,8,14,.35)'; g.drawImage(S.c, S.x0, S.y0, S.w, S.h); g.restore(); bolt(g, A.H.x, A.H.y, 11);
       }
     }
@@ -8981,13 +8991,200 @@ const Impactor = (() => {
       for (let i = near ? 3 : 0; i < (near ? 6 : 3); i++) { const x0 = 612 + (i % 3) * 26 + (near ? 9 : 0), y0 = 10, s = sw[i], L = 178 + (i * 37 % 22), n = 8; g.beginPath(); let x = x0, y = y0; g.moveTo(x, y); for (let j = 0; j < n; j++) { const a = s.a * (0.35 + 0.65 * j / n); x += Math.sin(a) * L / n; y += Math.cos(a) * L / n; g.lineTo(x, y); }
         g.lineCap = 'round'; g.strokeStyle = near ? '#15171a' : '#0c0d10'; g.lineWidth = 11; g.setLineDash([9, 9]); g.stroke(); g.strokeStyle = near ? '#a3a49f' : '#6a6d70'; g.lineWidth = 6.5; g.stroke(); g.strokeStyle = near ? '#4d5054' : '#303337'; g.lineWidth = 4; g.lineDashOffset = 9; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt'; }
     }
-    return { BX, view: { x0: -184, x1: 792, y0: -92, y1: 1222 }, back, front, key: () => '',
+    return { BX, view: { x0: -236, x1: 772, y0: -88, y1: 1222 }, back, front, key: () => '',
       behind(g, sim, k, dt) { rotor(g, sim, k); chains(g, sim, false, dt); },
-      before(g, sim, k, dt) { aprons(g, sim, k); chains(g, sim, true, dt); } };
+      before(g, sim, k, dt) { streaks(g, sim, X.slow ? 0.125 : 1); rods(g, sim); aprons(g, sim, k); chains(g, sim, true, dt); }, over(g, sim) { barrels(g, sim); } };
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 200, tip: 35, gap: 60 } };
+    defaults: { feed: 300, tip: 35, gap: 60 } };
+})();
+
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   rolls.js — four-roll crusher: a toothed pair on top breaks the
+   stone coarsely and drops it straight into a finer pair that
+   breaks it again.
+   A pair can only take a stone it can grip: the angle between the
+   roll and the stone where they touch must be smaller than the
+   friction (and the teeth) can hold. A bigger stone rides on top
+   and is only worn down by the teeth.
+   The right roll of each pair is held by a hydraulic spring: a
+   stone (or steel) that needs more force pushes it back and goes
+   through. So this machine is for soft and medium rock.
+   ============================================================ */
+const Rolls = (() => {
+  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', mmpx: 2.2, slices: 1.6, kw: 150, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
+    feeder: 3600, feedMm: [60, 300, 150], loadA: 0.62e6, maxCurrent: 1.72, cap: 250 };
+  const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
+  // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
+  const PAIR = [{ y: 430, R: 150, h: 24, n: 10, nip: 33, F: 150e3, life: 26000 }, { y: 830, R: 150, h: 9, n: 26, nip: 27, F: 52e3, life: 22000 }];
+  const HOUSE = [[-70, -80], [-70, 150], [-95, 292], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 292], [730, 190], [766, 140], [766, -80]], OUT_Y = 1072;
+  const v2 = (p) => p.map(([x, y]) => ({ x, y }));
+  function layout(G) { G.FEED.x0 = 772; G.FEED.y0 = 134; G.BELT_X0 = 110; G.BELT_X1 = 566; }
+  function inside(sim, x, y) { let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 755 && x < 800 && y < 160 && y > -500) || (x > -90 && y <= -80 && y > -500 && x < 800); }
+  const half = (P, gapPx) => (2 * P.R + P.h + gapPx) / 2;    // the gap is from the tips of one roll to the body of the other
+  function toothPoly(P, i, off, w) { const a = (i + off) / P.n * TAU, H = P.R + P.h * (1 - 0.8 * w), da = TAU / P.n, b = [[-0.3, P.R - 6], [-0.1 - 0.05 * w, H], [0.08 + 0.09 * w, H], [0.3, P.R - 6]]; return b.map(([t, r]) => ({ x: r * Math.cos(a + t * da), y: r * Math.sin(a + t * da) })); }
+  function build(sim) {
+    const M = sim.m, W = sim.world, mm = T.mmpx;
+    M.wR = V0 * 1000 / (150 * mm); M.T0 = T.kw * 1000 / (VR * 1000 / (150 * mm)); M.I = 2600; M.vib = 0; M.cnt = { nip: 0, ride: 0, spring: 0 };
+    M.pairs = PAIR.map((P, k) => {
+      const p = { P, k, open: 0, ov: 0, wear: 0, cake: 0, ride: 0, gap: 0, a: 0, rolls: [] };
+      for (const sg of [-1, 1]) { const b = new Phys.Body(Phys.KINEMATIC, CX + sg * half(P, 40), P.y, 0); b.tag = 'roll'; const u = { roll: sg, pair: k }, o = { friction: 0.62, restitution: 0.05, tag: 'roll', user: u }, big = P.h > 15, n = big ? 26 : 32, r = big ? P.R : P.R + P.h * 0.6;
+        b.addShape(Array.from({ length: n }, (_, i) => ({ x: r * Math.cos(i / n * TAU), y: r * Math.sin(i / n * TAU) })), o); if (big) for (let i = 0; i < P.n; i++) b.addShape(toothPoly(P, i, sg > 0 ? 0.5 : 0, 0), o); W.add(b); p.rolls.push(b); }
+      return p; });
+    const hs = new Phys.Body(Phys.STATIC); hs.tag = 'house'; const o = { friction: 0.35, restitution: 0.12, tag: 'liner' };
+    for (const p of [ [[-70, -80], [-70, 150], [-150, 150], [-150, -80]], [[-70, 150], [40, 296], [16, 316], [-150, 200]], [[766, 140], [622, 290], [646, 312], [790, 200]],          // hopper
+      [[-95, 292], [-95, 960], [-170, 960], [-170, 292]], [[755, 292], [755, 960], [830, 960], [830, 292]], [[-150, 190], [-60, 270], [-95, 300], [-170, 300]], [[790, 190], [710, 262], [755, 300], [830, 300]],
+      [[-95, 590], [72, 706], [60, 726], [-95, 660]], [[755, 590], [592, 706], [604, 726], [755, 660]],                                                                        // plates that lead the stone to the lower pair
+      [[-95, 960], [60, 1075], [40, 1090], [-170, 1090]], [[755, 960], [602, 1075], [622, 1100], [830, 1090]], [[566, 1075], [640, 1075], [640, 1200], [566, 1200]] ]) hs.addShape(v2(p), o);
+    W.add(hs); setGaps(sim, true);
+  }
+  function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = sim.set[i ? 'gap2' : 'gap1'] / T.mmpx; if (snap) p.gap = p.want; }); }
+  function drive(sim, dt) {
+    const M = sim.m, S = sim.set, set = S.v * 1000 / (150 * T.mmpx) * (M.back > 0 ? 0.5 : 1);
+    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, 1.9); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
+    if (M.back > 0) { M.back -= dt; if (M.back <= 0) sim.tell('note', { say: 'Rolls turn inwards again.' }); }
+    if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
+    // the hopper over the rolls is full: the feeder waits
+    let hop = 0; for (const b of sim.rocks) if (b.x < 760 && b.y < PAIR[0].y - 60) hop += b.rock.A; M.hop = hop / 90000; S.hold = M.hop > (M.held ? 0.75 : 1); M.held = S.hold;
+    M.feedOk = M.w > 0.8 * set && !(M.back > 0); setGaps(sim);
+    for (const p of M.pairs) {
+      const P = p.P; p.gap += clamp(p.want - p.gap, -30 * dt, 30 * dt); if (p.ov > 0) { p.open = Math.min(64, p.open + p.ov * dt); p.ov = 0; } else p.open = Math.max(0, p.open - (p.open > 25 ? 60 : 34) * dt);
+      const h = half(P, p.gap), sp = M.w * (M.back > 0 ? -1 : 1) * (p.k ? 1.06 : 1);
+      p.a += sp * dt; for (const [i, b] of p.rolls.entries()) { const sg = i ? 1 : -1, x = CX + sg * h + (i ? p.open : 0); b.vx = (x - b.x) / dt; b.vy = 0; b.w = -sg * sp; }
+    }
+  }
+  // stones between the two rolls of a pair, straight or through each other
+  function after(sim, dt) {
+    const M = sim.m; if (M.w < 0.15) return; const run01 = clamp(M.w / M.wR, 0, 1.3);
+    for (const p of M.pairs) {
+      const P = p.P, [L, Rr] = p.rolls, tl = new Map(), tr = new Map(), crit = (P.nip - 9 * p.cake - 5 * p.wear) * Math.PI / 180; p.ride = 0;
+      for (const b of sim.rocks) { if (Math.abs(b.y - P.y) > P.R * 1.7) continue; for (const arb of b.touch) { const o = arb.A.body === b ? arb.B : arb.A; if (o.body === L || o.body === Rr) { const q = arb.pts[0], m = o.body === L ? tl : tr, e = m.get(b); if (!e || q.y > e.y) m.set(b, { x: q.x, y: q.y, tooth: undefined }); } } }
+      const done = new Set();
+      for (const [b0, cl] of tl) {
+        if (b0.dead || done.has(b0)) continue; const prev = new Map([[b0, null]]); let q = [b0], end = null;
+        for (let d = 0; d < 3 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tr.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o)) continue; prev.set(o, b); nq.push(o); } } q = nq; }
+        if (!end) continue; const ch = []; for (let b = end; b; b = prev.get(b)) { ch.push(b); done.add(b); } const cr = tr.get(end), ang = Math.atan2(cr.y - cl.y, cr.x - cl.x);
+        // the nip angle: how far above the shafts the rolls touch it
+        const na = (Math.asin(clamp((P.y - cl.y) / Math.max(P.R, Math.hypot(cl.x - L.x, cl.y - L.y)), -1, 1)) + Math.asin(clamp((P.y - cr.y) / Math.max(P.R, Math.hypot(cr.x - Rr.x, cr.y - Rr.y)), -1, 1))) / 2;
+        const steel = ch.find(b => b.rock.steel);
+        if (na > crit) {   // too steep: it rides on top, turning, and the teeth pick at it
+          for (const b of ch) { const r = b.rock; if (r.steel) continue; p.ride++; M.cnt.ride += dt; r.riding = 0.3; if (r.mat.soil) { sim.crumble(b, b.x, b.y, 0.6, 20); break; } r.rub = (r.rub || 0) + dt * run01 * (P.h > 15 ? 5 : 2.4) * (4 / (r.mat.is50 + 1.5)) * (1 - 0.6 * p.wear); if (r.rub > 1) { r.rub = 0; for (let k = 0; k < (P.h > 15 ? 2 : 1) && !b.dead; k++) sim.grindRock(b, tl.get(b) || cl, tr.get(b) || cr); wear(sim, p, r.mass * 0.05, r.mat.ai); break; } if (sim.rng() < dt * 5) { b.vy -= 90; b.w += (sim.rng() - 0.5) * 3; } }
+          continue;
+        }
+        if (steel) { p.ov = 340; if (!steel.rock.told) { steel.rock.told = 1; sim.tell('steelPass'); sim.emit('toggle', { x: steel.x, y: steel.y }); p.wear = Math.min(1.1, p.wear + 0.03); } if (sim.rng() < dt * 14) sim.emit('sparks', { x: steel.x, y: steel.y }); M.pendingJ += 9000 * dt * T.slices; for (const b of ch) if (b.vy < 200) b.vy += 1400 * dt; continue; }
+        let w = null, wF = Infinity; for (const b of ch) { if (sim.time - b.rock.born < 0.07) continue; const F = b.rock.mat.soil ? 1 : Rocks.Fcrit(b.rock, ang) * (P.h > 15 ? 0.55 : 0.8) * (1 + 0.5 * p.wear); if (F < wF) { wF = F; w = b; } } if (!w) continue; const r = w.rock; r.nipped = 2;
+        if (r.mat.soil) { p.cake = Math.min(1, p.cake + r.mass * 0.0022); sim.crumble(w, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, 1, 40); continue; }
+        if (wF > P.F) {   // harder than the spring can hold: the roll goes back
+          p.ov = Math.max(p.ov, 70 + 160 * (wF / P.F - 1)); M.cnt.spring += dt; r.crushT += dt * 1.6 * run01; M.pendingJ += 5000 * dt * T.slices; wear(sim, p, r.mass * dt * 1.2, r.mat.ai); if (sim.rng() < dt * 5) sim.emit('grind', { x: cl.x, y: cl.y, mass: 0.3 }); if (r.crushT < 1) continue;
+        } else r.crushT += dt * run01 * clamp((P.F / wF - 1) * 14 + 7, 7, 45);
+        if (r.crushT > 0.4 && r.stage === 0 && r.De > 110) { r.stage = 1; sim.crackRock(w, ang); }
+        if (r.crushT < 1) continue;
+        const g = (p.gap + p.open) * T.mmpx, K = clamp(Math.round(0.9 + r.De / Math.max(20, g) * 1.15), 2, 6); M.cnt.nip++; M.pendingJ += 0.6 * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5) * T.slices; wear(sim, p, r.mass, r.mat.ai);
+        sim.shatter(w, K, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, { fines: 0.012 + 0.008 * (p.k ? 1 : 0), kick: 45, spin: 2, lift: 0 });
+      }
+      p.cake = Math.max(0, p.cake - dt * 0.012 * run01);   // the scrapers keep at it
+    }
+    // nothing lies still on the plates: the whole machine shakes a little
+    for (const b of sim.rocks) if (b.x < 755 && !b.rock.passed) { const v = Math.abs(b.vx) + Math.abs(b.vy); b.rock.lazy = v < 40 ? (b.rock.lazy || 0) + dt : 0; if (b.rock.lazy > 0.8) { b.rock.lazy = 0.3; b.vx += (CX - b.x) * 0.35 + (sim.rng() - 0.5) * 90; b.vy -= 40 + sim.rng() * 70; } }
+  }
+  function wear(sim, p, kg, ai) { p.wear = Math.min(1.1, p.wear + kg * sim.TLm / 1000 * (ai + 0.012) / (p.P.life * 0.56) * 2.2); }
+  // grains go through; the lower pair knocks the biggest of them smaller
+  function grain(sim, p, dt) {
+    for (const q of sim.m.pairs) { const P = q.P; if (Math.abs(p.y - P.y) > 14 || p['n' + q.k]) continue; const L = q.rolls[0].x + P.R, g = (q.gap + q.open + P.h * 0.5) * T.mmpx; if (Math.abs(p.x - L) > g / T.mmpx + 40) continue; p['n' + q.k] = 1; if (p.soil) { q.cake = Math.min(1, q.cake + p.kg * 0.0014); continue; } if (p.size > g * 0.85 && !p.mat.steel) { sim.m.pendingJ += 0.6 * Rocks.bondJ(p.mat, p.kg, p.size, p.size * 0.6) * T.slices; p.size = g * (0.35 + 0.5 * sim.rng()); p.r = clamp(p.size / T.mmpx * 0.5, 0.8, 5.5); wear(sim, q, p.kg, p.mat.ai); if (sim.rng() < 0.2) sim.emit('dust', { x: p.x, y: p.y, amount: 0.05, mat: p.mat.key }); } }
+    void dt;
+  }
+  function info(sim) { const M = sim.m; return { amps: M.amps, ampsMax: T.kw * T.maxCurrent, speed: M.vRoll || 0, speedMax: VR, wear: Math.max(...M.pairs.map(p => p.wear)), ride: M.pairs.map(p => p.ride), cake: Math.max(...M.pairs.map(p => p.cake)), hop: M.hop }; }
+  function newTeeth(sim) { for (const p of sim.m.pairs) p.wear = p.cake = 0; }
+  const nipMax = (k, gapMm) => { const P = PAIR[k], R = (P.R + P.h / 2) * T.mmpx; return 2 * ((R + gapMm / 2) / Math.cos(P.nip * Math.PI / 180) - R); };   // the biggest stone a pair can grip
+  const sound = (sim) => { const M = sim.m, u = clamp((M.vRoll || 0) / V0, 0, 1.6), l = clamp(M.power / (T.kw * 1000), 0, 1.5); return { g: 0.02 * u + 0.05 * l, f: 240 + 120 * u, l: Math.max(1, 10 * M.w / TAU), o: 58 + 34 * u, og: 0.03 * u }; };
+
+  // ============ the picture (called only with a screen; X: what render.js lends out) ============
+  function art(X) {
+    const { off, painted, bolt, tex, rgb, mixc } = X, BX = { x: -300, y: -210, w: 1400, h: 1480 }, spr = {};
+    const poly = (g, p) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); }, noise = (g) => g.createPattern(tex.noise, 'repeat');
+    const shade = (g, x0, y0, x1, y1, a0, a1) => { const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, `rgba(8,10,18,${a0})`); c.addColorStop(1, `rgba(8,10,18,${a1})`); return c; };
+    function plate(g, ax, ay, bx, by, th, n) {
+      const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy), k = n || Math.max(1, Math.round(L / 110)); g.save(); g.translate(ax, ay); g.rotate(Math.atan2(dy, dx));
+      for (let i = 0; i < k; i++) { const x = i * L / k, w = L / k - 3, c = g.createLinearGradient(0, 0, 0, -th); c.addColorStop(0, '#a9a69e'); c.addColorStop(0.22, '#7f7e7a'); c.addColorStop(1, '#4a4a4a'); g.fillStyle = c; g.fillRect(x + 1, -th, w, th); g.fillStyle = noise(g); g.fillRect(x + 1, -th, w, th); g.fillStyle = 'rgba(255,250,236,.4)'; g.fillRect(x + 2, -1.8, w - 2, 1.8); g.fillStyle = 'rgba(20,16,14,.6)'; g.fillRect(x + w, -th, 3, th); bolt(g, x + w / 2, -th / 2, Math.min(4.6, th * 0.3)); } g.restore();
+    }
+    function back(sim, k) {
+      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k);
+      X.Look.concrete(g, -230, 60, 1086, 1130);
+      const IN = [[-70, -80], [-70, 150], [-95, 292], [-95, 960], [60, 1075], [60, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [766, 140], [766, -80]];
+      painted(g, IN.map(p => p.slice()), [68, 72, 76], 0.8, 0.12); g.save(); poly(g, IN); g.clip();
+      for (let y = -60, j = 0; y < 1090; y += 128, j++) { g.fillStyle = 'rgba(6,8,12,.42)'; g.fillRect(-100, y, 880, 3); g.fillStyle = 'rgba(255,250,236,.08)'; g.fillRect(-100, y + 3, 880, 2); for (let x = -90 + (j % 2) * 74; x < 760; x += 148) { g.fillStyle = 'rgba(6,8,12,.36)'; g.fillRect(x, y, 3, 128); for (const [a, b] of [[22, 26], [126, 26], [22, 104], [126, 104]]) bolt(g, x + a, y + b, 4); } }
+      // slots in the far wall where the shafts of the right rolls slide
+      for (const P of PAIR) { const x = CX + half(P, 40); g.fillStyle = '#0c0e12'; g.beginPath(); g.roundRect(x - 60, P.y - 46, 190, 92, 14); g.fill(); g.strokeStyle = 'rgba(255,250,236,.14)'; g.lineWidth = 3; g.stroke(); }
+      const s = g.createLinearGradient(CX - 170, 0, CX + 170, 0); s.addColorStop(0, 'rgba(214,204,184,0)'); s.addColorStop(0.5, 'rgba(214,204,184,.2)'); s.addColorStop(1, 'rgba(214,204,184,0)'); g.fillStyle = s; g.fillRect(CX - 170, 160, 340, 930);
+      g.fillStyle = shade(g, 0, -40, 0, 1090, 0, 0.6); g.fillRect(-110, -90, 900, 1200); g.fillStyle = shade(g, -95, 0, 50, 0, 0.5, 0); g.fillRect(-95, 292, 150, 800);
+      for (const P of PAIR) for (const sg of [-1, 1]) { const x = CX + sg * half(P, 40) + 14, y = P.y + 24, r = g.createRadialGradient(x, y, P.R * 0.8, x, y, P.R * 1.35); r.addColorStop(0, 'rgba(6,8,14,.7)'); r.addColorStop(1, 'rgba(6,8,14,0)'); g.fillStyle = r; g.beginPath(); g.arc(x, y, P.R * 1.35, 0, TAU); g.fill(); }
+      g.restore(); X.Look.pit(g); X.Look.finish(c, k, { light: 0, rimA: 0.35 }); return c;
+    }
+    function front(sim, k) {
+      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k); const P = T.paint[0], D = T.paint[1];
+      const ribs = (poly2, x0, x1, ys) => { g.save(); poly(g, poly2); g.clip(); for (const y of ys) { const s = g.createLinearGradient(0, y + 14, 0, y + 46); s.addColorStop(0, 'rgba(12,14,24,.42)'); s.addColorStop(1, 'rgba(12,14,24,0)'); g.fillStyle = s; g.fillRect(x0, y + 14, x1 - x0, 32); g.fillStyle = 'rgba(12,14,24,.16)'; g.fillRect(x0, y, x1 - x0, 14); g.fillStyle = 'rgba(255,244,218,.4)'; g.fillRect(x0, y - 3, x1 - x0, 4); } g.restore(); };
+      // right: the welded body under the feeder, with the hydraulic springs in it
+      const body = [[772, 156], [1100, 156], [1100, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [622, 292], [766, 140]]; painted(g, body, P, 1, T.rust); ribs(body, 600, 1100, [330, 560, 720, 960]);
+      // left side wall and the hopper's side
+      const left = [[-70, -80], [-70, 150], [40, 296], [-95, 296], [-95, 960], [60, 1075], [60, 1090], [-60, 1090], [-172, 990], [-172, 210], [-128, 150], [-128, -80]]; painted(g, left, P, 1, T.rust); ribs(left, -180, -95, [330, 560, 720, 940]);
+      // the pocket over the left roll and the plates between the pairs are cut: their steel shows
+      painted(g, [[-95, 590], [72, 706], [60, 726], [-95, 668]], D, 0.8, 0.2); painted(g, [[755, 590], [592, 706], [604, 726], [755, 668]], D, 0.8, 0.2);
+      for (let y = 250; y < 960; y += 110) bolt(g, -134, y, 8); for (let y = -40; y < 150; y += 80) bolt(g, -99, y, 6.5); for (let y = 340; y < 960; y += 110) bolt(g, 780, y, 8);
+      plate(g, -70, 150, -70, -80, 14); plate(g, 40, 296, -70, 150, 16, 2); plate(g, 766, 140, 622, 292, 16, 2); plate(g, -95, 960, -95, 296, 12); plate(g, 755, 296, 755, 960, 12); plate(g, 72, 706, -95, 590, 13, 2); plate(g, 755, 590, 592, 706, 13, 2); plate(g, 60, 1075, -95, 960, 14); plate(g, 755, 960, 602, 1075, 14);
+      g.save(); g.translate(660, 996); g.scale(0.62, 0.62); g.fillStyle = '#d6cfbe'; g.fillRect(0, 0, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(3, 3, 144, 86); g.fillStyle = '#2a2721'; g.font = '700 23px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 12, 28); g.font = '600 16px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · 4 rolls`, 12, 48); g.fillText('Soft and medium rock', 12, 66); g.fillText(`${T.weight} t · built ${T.year}`, 12, 83); g.restore();
+      g.save(); g.beginPath(); g.rect(772, 156, 330, 12); g.clip(); for (let i = -2; i < 34; i++) { g.fillStyle = i & 1 ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(772 + i * 12, 156); g.lineTo(784 + i * 12, 156); g.lineTo(772 + i * 12, 168); g.lineTo(760 + i * 12, 168); g.fill(); } g.restore();
+      X.Look.finish(c, k, { box: [(-180 - BX.x) * k, (-90 - BX.y) * k, 1150 * k, 1180 * k] }); return c;
+    }
+    function rollArt(g, p, sg) {
+      const P = p.P, w = p.wear, big = P.h > 15, off2 = sg > 0 ? 0.5 : 0;
+      const steel = (r) => { const b = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r); b.addColorStop(0, '#555a61'); b.addColorStop(0.8, '#6d7278'); b.addColorStop(1, '#43474d'); return b; };
+      // teeth: cast manganese, bright where they bite
+      for (let i = 0; i < P.n; i++) { const q = toothPoly(P, i, off2, clamp(w, 0, 1)).map(v => [v.x, v.y]); poly(g, q); const a = (i + off2) / P.n * TAU, m = g.createLinearGradient(Math.cos(a) * (P.R - 8), Math.sin(a) * (P.R - 8), Math.cos(a) * (P.R + P.h), Math.sin(a) * (P.R + P.h)); m.addColorStop(0, '#5a5b5b'); m.addColorStop(0.55, '#9b9891'); m.addColorStop(1, '#e6e2d7'); g.fillStyle = m; g.fill(); g.strokeStyle = '#1d1e20'; g.lineWidth = big ? 2 : 1.2; g.stroke(); }
+      g.fillStyle = steel(P.R); g.beginPath(); g.arc(0, 0, P.R - 2, 0, TAU); g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = 'rgba(14,16,20,.75)'; g.lineWidth = 2.5; g.stroke();
+      // the shell is made of segments bolted to the drum
+      const n = big ? 5 : 6; for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.2; g.strokeStyle = 'rgba(10,12,16,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(Math.cos(a) * P.R * 0.76, Math.sin(a) * P.R * 0.76); g.lineTo(Math.cos(a) * P.R, Math.sin(a) * P.R); g.stroke(); for (const d of [-0.18, 0.18]) bolt(g, Math.cos(a + d) * P.R * 0.86, Math.sin(a + d) * P.R * 0.86, 5); }
+      g.fillStyle = '#2b2e33'; g.beginPath(); g.arc(0, 0, P.R * 0.74, 0, TAU); g.fill(); const d = g.createRadialGradient(-20, -24, 10, 0, 0, P.R * 0.7); d.addColorStop(0, rgb(mixc(T.paint[0], [255, 244, 220], 0.2))); d.addColorStop(1, rgb(T.paint[1])); g.fillStyle = d; g.beginPath(); g.arc(0, 0, P.R * 0.7, 0, TAU); g.fill(); g.fillStyle = noise(g); g.fill();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, h = P.R * 0.47; g.fillStyle = '#15171b'; g.beginPath(); g.arc(Math.cos(a) * h, Math.sin(a) * h, P.R * 0.125, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,244,220,.25)'; g.lineWidth = 2; g.stroke(); }
+      if (p.cake > 0.04) { const N = 46; g.fillStyle = 'rgba(96,72,44,.95)'; for (let i = 0; i < N; i++) { const a = i / N * TAU + Math.sin(i * 7.3) * 0.05, u = 0.5 + 0.5 * Math.sin(i * 12.9); if (u > p.cake * 1.4) continue; g.beginPath(); g.ellipse(Math.cos(a) * (P.R + P.h * 0.3), Math.sin(a) * (P.R + P.h * 0.3), 13 + u * 8, 5 + P.h * 0.3 * p.cake + u * 4, a + Math.PI / 2, 0, TAU); g.fill(); } }
+    }
+    let sheen = null;
+    function roll(g, p, i, k) {
+      const b = p.rolls[i], P = p.P, key = [k.toFixed(2), Math.round(p.wear * 12), Math.round(p.cake * 8)].join('|'), id = p.k + '' + i; let S = spr[id]; const n = (P.R + P.h + 8) * 2;
+      if (!S || S.key !== key) { const c = off(n * k, n * k), q = c.getContext('2d'); q.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); rollArt(q, p, i ? 1 : -1); if (S) X.drop(S.c); S = spr[id] = { key, c }; }
+      if (!sheen) { sheen = off(200, 200); const s = sheen.getContext('2d'); s.setTransform(100, 0, 0, 100, 100, 100); const l = s.createLinearGradient(-0.7, -0.75, 0.7, 0.75); l.addColorStop(0, 'rgba(255,240,206,.36)'); l.addColorStop(0.42, 'rgba(255,240,206,0)'); l.addColorStop(0.55, 'rgba(8,12,26,0)'); l.addColorStop(1, 'rgba(8,12,26,.6)'); s.fillStyle = l; s.beginPath(); s.arc(0, 0, 0.99, 0, TAU); s.fill(); }
+      g.save(); g.translate(b.x, b.y); g.save(); g.rotate(b.a); g.drawImage(S.c, -n / 2, -n / 2, n, n); g.restore(); g.drawImage(sheen, -P.R, -P.R, P.R * 2, P.R * 2); g.restore();
+    }
+    // the bearing blocks in front of the shafts; the right ones slide, held by a hydraulic spring
+    function block(g, x, y, sg) {
+      g.fillStyle = 'rgba(6,8,14,.35)'; g.beginPath(); g.roundRect(x - 40 + 8, y - 40 + 10, 80, 80, 12); g.fill(); const c = g.createLinearGradient(x - 40, y - 40, x + 40, y + 40); c.addColorStop(0, rgb(mixc(T.paint[0], [255, 244, 220], 0.34))); c.addColorStop(1, rgb(T.paint[1])); g.fillStyle = c; g.beginPath(); g.roundRect(x - 40, y - 40, 80, 80, 12); g.fill(); g.strokeStyle = 'rgba(10,12,18,.65)'; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = 'rgba(255,244,220,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 38, y + 28); g.lineTo(x - 38, y - 30); g.quadraticCurveTo(x - 38, y - 38, x - 30, y - 38); g.lineTo(x + 28, y - 38); g.stroke();
+      for (const [a, b] of [[-28, -28], [28, -28], [-28, 28], [28, 28]]) bolt(g, x + a, y + b, 5); g.fillStyle = '#24272c'; g.beginPath(); g.arc(x, y, 24, 0, TAU); g.fill(); void sg;
+    }
+    function blocks(g, sim) {
+      for (const p of sim.m.pairs) { const [L, Rr] = p.rolls, y = p.P.y;
+        // rail, spring pack and cylinder between the right block and the wall
+        const x1 = 764, x0 = Rr.x + 40; g.fillStyle = '#23262b'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 12); g.fillStyle = 'rgba(255,250,236,.25)'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 2.5);
+        const w = Math.max(10, x1 - x0), hot = clamp(p.open / 40, 0, 1); { const c = g.createLinearGradient(0, y - 9, 0, y + 9); c.addColorStop(0, '#f4f4ee'); c.addColorStop(0.5, '#b9bab6'); c.addColorStop(1, '#5b5e61'); g.fillStyle = c; g.fillRect(x0, y - 9, w, 18); }
+        g.strokeStyle = '#17181b'; g.lineWidth = 11; const N = 6; const coil = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(x0 + 4 + (w - 8) * i / N, y + (i % 2 ? 24 : -24)); g.stroke(); }; g.lineJoin = 'round'; coil(); g.strokeStyle = rgb(mixc([214, 160, 34], [232, 66, 36], hot)); g.lineWidth = 7; coil(); g.lineJoin = 'miter';
+        for (const [b, sg] of [[L, -1], [Rr, 1]]) { block(g, b.x, y, sg); g.save(); g.translate(b.x, y); g.rotate(b.a); const h = g.createRadialGradient(-5, -6, 2, 0, 0, 20); h.addColorStop(0, '#c9c6bd'); h.addColorStop(1, '#565a60'); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 18, 0, TAU); g.fill(); g.fillStyle = '#1a1c1f'; g.fillRect(-4, -18, 8, 9); g.fillStyle = '#ffc23a'; g.fillRect(-2.5, 6, 5, 9); g.restore(); }
+      }
+    }
+    return { BX, view: { x0: -196, x1: 852, y0: -96, y1: 1222 }, back, front, behind(g, sim, k) { for (const p of sim.m.pairs) for (const i of [0, 1]) roll(g, p, i, k); }, before() {}, over(g, sim) { blocks(g, sim); } };
+  }
+  // what the test page shows for it
+  const page = (mm) => ({ mod: api, tab: 'Four-roll crusher', fix: 'New teeth', need: 'Stop the rolls first.', rocks: [['kalk', 'Limestone'], ['granitt', 'Granite'], ['dirt', 'With clay']], rockSay: { dirt: 'Dirty limestone. Clay packs between the teeth.', granitt: 'Granite: too hard for rolls. Watch the springs.' },
+    ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['v', 'Roll speed', 0.6, 2.6, 0.1, (v) => v.toFixed(1) + ' m/s'], ['gap1', 'Upper gap', 50, 160, 5, mm], ['gap2', 'Lower gap', 20, 80, 5, mm]], gauges: ['Motor A', 'Rolls m/s', 'Output t/h', 'Teeth left'],
+    hello: 'Press Start. It cracks the stone once, then once more below.', fixIt(s) { newTeeth(s); return 'New teeth on all four rolls.'; },
+    advice(s, I) { const M = s.m; if (I.wear > 0.95) return ['The teeth are worn off. Stop and fit new teeth.', 'bad']; if (M.state !== 'run' || M.starting) return null;
+      if (I.cake > 0.55) return ['Clay between the teeth: the rolls lose their grip.', 'bad']; const sp = M.pairs.find(p => p.open > 22); if (sp) return [`Too hard: the ${sp.k ? 'lower' : 'upper'} roll is pushed back.`, 'bad'];
+      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less.', 'bad']; if (I.ride[1] > 1) return ['Too big for the lower pair. Close the upper gap.', 'bad']; if (I.hop > 0.95) return ['The hopper is full. The feeder waits.', '']; if (I.ride[0] > 0) return [`Over ${Math.round(nipMax(0, s.set.gap1) / 10) * 10} mm is too big to grip. It rides on top.`, '']; return null; } });
+  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, page, toothPoly, defaults: { feed: 260, v: 1.5, gap1: 100, gap2: 35 } };
+  return api;
 })();
 
 /* page.js — the test page: runs one machine at a time in the game's own quarry, with the operator's controls. */
@@ -8999,12 +9196,12 @@ const Impactor = (() => {
   MACH.push({ mod: Impactor, tab: 'Impact crusher', fix: 'New bars', need: 'Stop the rotor first.',
     ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['tip', 'Rotor speed', 20, 45, 1, (v) => v + ' m/s'], ['gap1', 'First apron gap', 60, 200, 5, mm], ['gap', 'Last apron gap', 25, 120, 5, mm]],
     init: { gap1: 125 }, gauges: ['Motor A', 'Bar tip m/s', 'Output t/h', 'Bars left'],
-    hello: 'Press Start. The bars throw the stone at the aprons until it fits the last gap.',
+    hello: 'Press Start. Stone is thrown at the aprons until it fits the gap.',
     fixIt(s) { Impactor.newBars(s); return 'Four new blow bars fitted.'; },
     advice(s, I) { const M = s.m;
       if (M.vib > 0.3) return ['Bar broken: the rotor shakes. Stop and fit new bars.', 'bad']; if (I.wear > 0.95) return ['The bars are worn out. Stop and fit new bars.', 'bad'];
       if (M.state !== 'run' || M.starting) return null; if (M.tipV < s.set.tip * 0.88) return ['Overfed: the rotor is losing speed. Feed less.', 'bad'];
-      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less, or slow the rotor.', 'bad']; if (s.set.tip >= 41 && s.winKg > 60) return ['High speed: fine stone, but more dust and bar wear.', ''];
+      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less, or slow the rotor.', 'bad']; if (s.set.tip >= 41 && s.winKg > 60) return ['High speed: fine stone, more dust, more bar wear.', ''];
       if (s.set.tip <= 24 && s.winKg > 60) return ['Low speed: coarse stone. The bars last longer.', '']; if (s.set.mat === 'granitt' && I.wear > 0.25) return ['Granite eats the bars. Limestone hardly wears them.', '']; return null; } });
   if (typeof Rolls !== 'undefined') MACH.push(Rolls.page(mm));
 
@@ -9050,15 +9247,15 @@ const Impactor = (() => {
   function curve() {
     const c = $('curve'); if (!c) return; const w = c.clientWidth, h = c.clientHeight, k = 2; if (c.width !== w * k) { c.width = w * k; c.height = h * k; } const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
     const n = BINS.length, bw = w / n, hh = h - 12; let mx = 0.3; for (let i = 0; i < n; i++) mx = Math.max(mx, sim.win[i] / Math.max(1, sim.winKg)); g.textAlign = 'center'; g.font = '600 11px "Barlow Condensed",sans-serif';
-    for (let i = 0; i < n; i++) { const v = sim.winKg > 1 ? sim.win[i] / sim.winKg : 0, y = v / mx * (hh - 1); g.fillStyle = '#2b2e33'; g.fillRect(i * bw + 1, 0, bw - 2, hh); g.fillStyle = i < 2 ? '#c9b48a' : '#ffd000'; g.fillRect(i * bw + 1, hh - y, bw - 2, y); g.fillStyle = '#b0a99b'; if (w > 125 || i % 2 === 0) g.fillText(BINS[i], (i + 0.5) * bw, h - 2); }
+    for (let i = 0; i < n; i++) { const v = sim.winKg > 1 ? sim.win[i] / sim.winKg : 0, y = v / mx * (hh - 1); g.fillStyle = '#2b2e33'; g.fillRect(i * bw + 1, 0, bw - 2, hh); g.fillStyle = i < 2 ? '#c9b48a' : '#ffd000'; g.fillRect(i * bw + 1, hh - y, bw - 2, y); g.fillStyle = '#b0a99b'; if (i % 2 === 0) { g.textAlign = i === n - 1 ? 'right' : 'center'; g.fillText(BINS[i], i === n - 1 ? w - 1 : (i + 0.5) * bw, h - 2); } }
     const t = sim.winKg > 5 ? `Largest about ${Math.round(sim.sizeAt(0.97) / 5) * 5} mm` : 'Stone size, mm'; if ($('cap').textContent !== t) $('cap').textContent = t;
   }
   let said = '', saidT = 0, hold = false;
   function say(t, kind, sec, soft) { const p = $('say').firstElementChild; if (said !== t) p.textContent = said = t; p.className = 'on ' + (kind || ''); saidT = sec || 3; hold = !soft; }
   function told(D, s, t, e) {
     if (s !== sim) return;
-    if (t === 'trip') say(e.why === 'vibration' ? 'Vibration switch tripped. Fit new bars before you start again.' : e.why === 'stall' ? 'The machine stalled. Press Start to try again, with less feed.' : 'Motor overload tripped. Let it cool, then start again.', 'bad', 6);
-    else if (t === 'barBroken') { say('CRACK! The steel broke a blow bar.', 'bad', 5); shake = 14; } else if (t === 'steelHit') { say('Steel in the rotor! The aprons swing back to let it out.', 'bad', 3); shake = Math.max(shake, 8); } else if (t === 'steelPass') { say('Steel in the rolls! The roll springs back and lets it through.', 'bad', 3); shake = Math.max(shake, 5); } else if (e && e.say) say(e.say, e.kind, e.sec || 3);
+    if (t === 'trip') say(e.why === 'vibration' ? 'Vibration trip. Fit new bars before you start again.' : e.why === 'stall' ? 'Stalled. Feed less and start again.' : 'Overload trip. Let the motor cool, then start again.', 'bad', 6);
+    else if (t === 'barBroken') { say('CRACK! The steel broke a blow bar.', 'bad', 5); shake = 14; } else if (t === 'steelHit') { say('Steel in the rotor! The aprons swing back.', 'bad', 3); shake = Math.max(shake, 8); } else if (t === 'steelPass') { say('Steel in the rolls! The roll springs back.', 'bad', 3); shake = Math.max(shake, 5); } else if (e && e.say) say(e.say, e.kind, e.sec || 3);
   }
   $('go').onclick = () => { Sound.init(); const M = sim.m; if (M.state === 'run') { sim.stop(); say('Stopping.', '', 2); } else if (sim.start()) say('Starting. The feeder waits until the speed is up.', 'ok', 3); else say(M.why || 'Wait a moment before you start it again.', 'bad', 3); };
   $('steel').onclick = () => { Sound.init(); sim.dropSteel(); say('A bucket tooth lies on the feeder lip…', '', 2); };
@@ -9067,7 +9264,7 @@ const Impactor = (() => {
   $('snd').onclick = () => { snd = !snd; Sound.init(); Sound.setOn(snd); $('snd').classList.toggle('off', !snd); $('wav').style.display = snd ? '' : 'none'; };
   $('all').onclick = () => { far = !far; user = null; $('all').textContent = far ? 'Close up' : 'Show all'; };
   // ---------- camera ----------
-  function layout() { const w = wrap.clientWidth, h = wrap.clientHeight; if (!w) return; const u = W / w; Render.resize(w, h, ratio); FREE = [$('top').offsetHeight * u, (h - $('bot').offsetHeight) * u]; $('say').style.bottom = $('bot').offsetHeight + 8 + 'px'; $('all').style.top = $('top').offsetHeight + 8 + 'px'; }
+  function layout() { const w = wrap.clientWidth, h = wrap.clientHeight; if (!w) return; const u = W / w; Render.resize(w, h, ratio); FREE = [$('top').offsetHeight * u, (h - $('bot').offsetHeight) * u]; $('all').style.top = $('top').offsetHeight + 8 + 'px'; }
   const C = { Z: 0, ox: 0, oy: 0 };
   function target() {
     let b = A.view; if (far) { const st = sim.stacker(), F = Machine.G.FEED, t = sim.trGeom(); b = { x0: st.head.x - 600, x1: Math.max(F.x1, t.hinge.x + t.Lb) + 400, y0: Math.min(st.head.y, t.rampY - 3200 / sim.mmpx) - 100, y1: 1330 }; }
@@ -9088,17 +9285,17 @@ const Impactor = (() => {
     const k = Math.min(X.QK, Math.sqrt(4.2e6 / (A.BX.w * A.BX.h))); if (!lay.back || lay.k !== k) { X.drop(lay.back); X.drop(lay.front); lay.k = k; lay.back = A.back(sim, k); lay.front = A.front(sim, k); }
   }
   function frame(dt) {
-    zT += dt; const c = camera(dt); X.view.hour = HOUR; X.view.month = 6; X.view.camZ = c.Z; ensure(); X.tick(6); const g = X.ctx, RS = X.RS, L = X.lightAt(HOUR, weather);
+    zT += dt; const c = camera(dt); X.view.hour = HOUR; X.view.month = 6; X.view.camZ = c.Z; ensure(); X.tick(6); X.slow = slow; const g = X.ctx, RS = X.RS, L = X.lightAt(HOUR, weather);
     X.consumeFx(sim, L); X.sweepSprites(sim, dt); { const m = 24 / c.Z, s = X.seen; s.x0 = -c.ox / c.Z - m; s.x1 = (W - c.ox) / c.Z + m; s.y0 = -c.oy / c.Z - m; s.y1 = (X.H - c.oy) / c.Z + m; }
     shake = Math.max(0, shake * Math.exp(-dt * 6) - 0.02); const sh = shake + (sim.m.vib || 0) * 5 + Math.min(1, (sim.m.w / (sim.m.wR || 1e9))) * 0.25, sx = (Math.random() - 0.5) * sh * RS, sy = (Math.random() - 0.5) * sh * RS;
     const WT = () => g.setTransform(RS * c.Z, 0, 0, RS * c.Z, c.ox * RS + sx, c.oy * RS + sy), B = A.BX;
     X.drawSceneCached(sim, weather, c, 0, 0, L, dt); WT(); X.drawStacker(sim, L); g.drawImage(lay.back, B.x, B.y, B.w, B.h);
     X.drawFeeder(sim, sim.time, false); X.drawBelt(sim, sim.time); A.behind(g, sim, X.QK, slow ? dt / 8 : dt); X.drawRockShadows(sim, L); for (const b of sim.rocks) X.drawRock(b, L, weather); X.drawParts(sim, L);
-    A.before(g, sim, X.QK, dt); g.drawImage(lay.front, B.x, B.y, B.w, B.h); X.drawFeeder(sim, sim.time, true); X.drawFxBack(L); X.drawTruck(sim, weather); X.drawFxFront(L, slow ? dt / 8 : dt);
+    A.before(g, sim, X.QK, dt); g.drawImage(lay.front, B.x, B.y, B.w, B.h); A.over && A.over(g, sim); X.drawFeeder(sim, sim.time, true); X.drawFxBack(L); X.drawTruck(sim, weather); X.drawFxFront(L, slow ? dt / 8 : dt);
     g.setTransform(1, 0, 0, 1, 0, 0); const cv = X.cv, vk = cv.width + 'x' + cv.height; if (lay.vk !== vk) { lay.vk = vk; X.drop(lay.vig); const v = lay.vig = X.off(cv.width, cv.height), q = v.getContext('2d'); q.fillStyle = X.rgb(L.col, 0.05); q.fillRect(0, 0, v.width, v.height); const r = q.createRadialGradient(v.width / 2, v.height * 0.45, v.height * 0.3, v.width / 2, v.height * 0.5, v.height * 0.78); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(10,12,24,.32)'); q.fillStyle = r; q.fillRect(0, 0, v.width, v.height); }
     g.drawImage(lay.vig, 0, 0); scale(g, c, RS);
   }
-  function scale(g, c, RS) { const per = 1000 / sim.mmpx * c.Z; let m = 0.2; for (const v of [0.2, 0.5, 1, 2, 5, 10, 20]) { m = v; if (v * per >= 80) break; } const len = m * per, x = 22, y = FREE[0] + 56; g.setTransform(RS, 0, 0, RS, 0, 0); g.fillStyle = 'rgba(14,15,17,.6)'; g.fillRect(x - 8, y - 36, len + 16, 50); g.fillStyle = '#f1ece2'; g.fillRect(x, y, len, 4); g.fillRect(x, y - 6, 2, 14); g.fillRect(x + len - 2, y - 6, 2, 14); g.font = '700 24px "Barlow Condensed",sans-serif'; g.textAlign = 'left'; g.fillText(m < 1 ? m * 100 + ' cm' : m + ' m', x, y - 9); }
+  function scale(g, c, RS) { const per = 1000 / sim.mmpx * c.Z; let m = 0.2; for (const v of [0.2, 0.5, 1, 2, 5, 10, 20]) { m = v; if (v * per >= 80) break; } const len = m * per, x = 22, y = FREE[0] + 56 + 84; g.setTransform(RS, 0, 0, RS, 0, 0); g.fillStyle = 'rgba(14,15,17,.6)'; g.fillRect(x - 8, y - 36, len + 16, 50); g.fillStyle = '#f1ece2'; g.fillRect(x, y, len, 4); g.fillRect(x, y - 6, 2, 14); g.fillRect(x + len - 2, y - 6, 2, 14); g.font = '700 24px "Barlow Condensed",sans-serif'; g.textAlign = 'left'; g.fillText(m < 1 ? m * 100 + ' cm' : m + ' m', x, y - 9); }
   // ---------- the machine's own sound, on top of the game's (motor, feeder, belt, stone on steel) ----------
   let V = null;
   function hum(dt) {
