@@ -68,6 +68,7 @@ const Render = (() => {
   }
   function lightAt(hour, weather) {
     // sun from the left in the morning, right in the afternoon; low and warm at the ends
+    if (Look.on) return Look.light(hour, weather, darkness(hour, view.month));
     const u = clamp((hour - 7) / 8, 0, 1);
     const ang = lerp(-2.35, -0.8, u);                       // direction the light comes FROM (screen)
     const warm = 1 - Math.sin(u * Math.PI);
@@ -100,6 +101,7 @@ const Render = (() => {
   // the sky fills the whole screen; the sun sits where the light comes from
   // k: pixels per unit (the sky is only ever drawn at half resolution, so it is built at that size)
   function buildBg(save, weather, hour, k = RS) {
+    if (Look.on) return Look.sky(save, weather, hour, k);
     const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const L = lightAt(hour, weather), S = skyCols(weather, L);
     const sky = g.createLinearGradient(0, 0, 0, H * 0.75);
@@ -145,13 +147,17 @@ const Render = (() => {
     if (q === 2) {
       const w = g.createLinearGradient(0, 316, 0, 440); w.addColorStop(0, rgb(mixc([96, 136, 152], S.hor, 0.45))); w.addColorStop(1, rgb(mixc([52, 96, 116], S.hor, 0.12))); g.fillStyle = w; g.fillRect(0, 316, RW, 130);
       g.fillStyle = 'rgba(255,255,255,.16)'; for (let i = 0; i < 90; i++) { const y = 322 + ((i * 53) % 100), l = 12 + (y - 316) * 0.4; g.fillRect((i * 211) % RW, y, l, 1.4); }
-      const far = (c) => rgb(mixc(c, S.hor, 0.22)), crane = (x, k) => { g.strokeStyle = far([176, 118, 30]); g.lineWidth = 5 * k; g.beginPath(); g.moveTo(x, 410); g.lineTo(x + 10 * k, 410 - 92 * k); g.lineTo(x + 34 * k, 410 - 92 * k); g.lineTo(x + 44 * k, 410); g.moveTo(x - 62 * k, 410 - 84 * k); g.lineTo(x + 70 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x - 56 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 64 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 22 * k, 410 - 84 * k); g.stroke(); };
+      quarryPort(g, (c) => rgb(mixc(c, S.hor, 0.22)));
+    }
+  }
+  function quarryPort(g, far) {
+      const crane = (x, k) => { g.strokeStyle = far([176, 118, 30]); g.lineWidth = 5 * k; g.beginPath(); g.moveTo(x, 410); g.lineTo(x + 10 * k, 410 - 92 * k); g.lineTo(x + 34 * k, 410 - 92 * k); g.lineTo(x + 44 * k, 410); g.moveTo(x - 62 * k, 410 - 84 * k); g.lineTo(x + 70 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x - 56 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 64 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 22 * k, 410 - 84 * k); g.stroke(); };
       g.fillStyle = far([92, 90, 86]); g.fillRect(860, 402, 420, 20); crane(930, 1); crane(1090, 1.1);                                          // the quay and two harbour cranes
       g.fillStyle = far([132, 44, 34]); g.beginPath(); g.moveTo(520, 372); g.lineTo(748, 372); g.lineTo(728, 396); g.lineTo(540, 396); g.fill(); g.fillStyle = far([226, 224, 214]); g.fillRect(696, 344, 36, 28); g.fillStyle = far([46, 50, 58]); g.fillRect(706, 330, 12, 16); g.fillStyle = far([140, 134, 122]); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(538 + i * 38, 372); g.lineTo(554 + i * 38, 360); g.lineTo(572 + i * 38, 372); g.fill(); }   // a ship loaded with rock
-    }
   }
   // mountains and forest beyond the quarry rim: fractal ridges with snow above a ragged snow line
   function buildRange(save, weather, L, k = RS) {
+    if (Look.on) return Look.range(save, weather, k);
     const RW = 1600, RH = 460, c = off(RW * k, RH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const N = makeNoise(77), S = skyCols(weather, L), month = Career.month(save ? save.day : 1), winter = month <= 3 || month >= 10;
     const ridge = (base, amp, freq, col, haze, snowLine, sd) => {
@@ -204,7 +210,8 @@ const Render = (() => {
   function buildFace(save, weather) { return drain(faceGen(save, weather)); }
   // (a generator: the pixel loop yields every 8 rows, so it can be painted in idle time while the office shows)
   // (what it is painted from is read when the generator is made, not when it runs)
-  function* faceGen(save, weather, dep = save ? Career.deposit(save) : { gneis: 1 }, seed = save ? save.seed % 1000 : 0) {
+  function* faceGen(save, weather, dep = save ? Career.deposit(save) : { gneis: 1 }, seed = save ? save.seed % 1000 : 0, look = Look.on) {
+    if (look) return yield* Look.faceGen(save, weather, dep, seed);
     const ppm = FACE.ppm, FW = FACE.Wm * ppm, FH = FACE.Hm * ppm, c = off(FW, FH + 40 * 1), g = c.getContext('2d');
     const N = makeNoise(4242 + seed), id = g.createImageData(FW, FH), d = id.data;
     let rc = [0, 0, 0], tw = 0; for (const k in dep) { const m = MATS[k]; if (!m) continue; const w = dep[k], col = mixc(m.base, m.rind, 0.35); rc = rc.map((v, i) => v + col[i] * w); tw += w; }
@@ -279,7 +286,8 @@ const Render = (() => {
   function drain(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }
   // tile of the yard surface: compacted crusher dust and gravel, pebbles seen at a low angle (3 m square)
   function buildGravel(weather) { return drain(gravelGen(weather)); }
-  function* gravelGen(weather) {
+  function* gravelGen(weather, look = Look.on) {
+    if (look) return yield* Look.gravelGen(weather);
     const n = 512, c = off(n, n), g = c.getContext('2d'), N = makeNoise(99);
     const winter = weather && (weather.kind === 'snow'), wet = weather && weather.wet > 0.5;
     const base = winter ? [206, 210, 214] : wet ? [104, 98, 88] : [140, 132, 118];
@@ -296,9 +304,10 @@ const Render = (() => {
   // draws sky, range and face for a camera; returns the screen y of the face's top (for the caller)
   // B: the screen box to fill (a cache plane can be bigger than the screen) and which parts to draw
   const SCREEN = { x0: 0, x1: 720, y0: 0, get y1() { return H; }, range: true, face: true };
-  function faceTopOf(sim, C) { return C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
+  function faceTopOf(sim, C) { return Look.on ? Look.faceTop(sim, C) : C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
   const rangeScale = (Z) => clamp(0.7 + Z * 0.6, 0.72, 1.2);
   function drawFar(g, sim, weather, C, L, B = SCREEN) {
+    if (Look.on) { Look.far(g, sim, weather, C, L, B); return; }
     const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, kp = 0.3;
     const sf = Z * kp / mm;                                   // screen px per mm on the face
     const camMm = C.cx * mm;                                  // camera centre in mm
@@ -326,6 +335,7 @@ const Render = (() => {
   }
   // the yard: the gravel tile at true size, hazier towards the face, tyre tracks to the ramp
   function drawYard(g, sim, weather, C, B = SCREEN) {
+    if (Look.on) { if (B !== SCREEN) Look.yard(g, sim, weather, C, null, B); return; }   // (on the whole screen it is drawn in drawFar, before the face)
     const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, X0 = B.x0, Wd = B.x1 - B.x0, Y1 = B.y1;
     if (gy >= Y1) return;
     const pt = g.createPattern(layers.gravel, 'repeat'), k = 2000 / mm * Z / 512;
@@ -379,10 +389,12 @@ const Render = (() => {
     // ground and foundation
     // (the yard and the concrete pad are drawn with the surroundings)
     // concrete foundation and the drive motor on its slide rails, left of the crusher
+    if (Look.on) Look.concrete(g, -10, 290, 690, 1130, () => { g.moveTo(-10, 690); g.lineTo(166, 690); g.lineTo(290, G.BOT + 40); g.lineTo(290, 1130); g.lineTo(-10, 1130); g.closePath(); }); else {
     const fg = g.createLinearGradient(0, 690, 0, 1130); fg.addColorStop(0, '#77736b'); fg.addColorStop(1, '#4d4a44');
     g.fillStyle = fg; g.beginPath(); g.moveTo(-10, 690); g.lineTo(120, 690); g.lineTo(270, G.BOT + 40); g.lineTo(270, 1130); g.lineTo(-10, 1130); g.closePath(); g.fill();
     g.fillStyle = g.createPattern(tex.noise, 'repeat'); g.fill();
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-10, 690, 130, 6); for (const y of [880, 1010]) g.fillRect(-10, y, 200, 2);
+    }
     g.fillStyle = '#2c2d2f'; g.fillRect(-10, 950, 130, 10);
     const mg = g.createLinearGradient(0, 860, 0, 950); mg.addColorStop(0, '#46698c'); mg.addColorStop(0.5, '#5d84a8'); mg.addColorStop(1, '#2d4a66');
     g.fillStyle = mg; g.fillRect(-10, 862, 104, 88);
@@ -397,6 +409,7 @@ const Render = (() => {
     g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 330; y < G.BOT; y += 120) g.fillRect(120, y, G.FX - 60, 3);
     for (let y = 350; y < G.BOT; y += 120) for (let x = 170; x < G.FX; x += 110) bolt(g, x, y, 5);
     // inside of the chamber gets darker with depth
+    if (Look.on) { Look.chamber(g); Look.pit(g); return c; }
     const ao = g.createLinearGradient(0, G.TOP, 0, G.BOT); ao.addColorStop(0, 'rgba(0,0,0,0.05)'); ao.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = ao; g.fillRect(60, G.TOP, G.FX, G.BOT - G.TOP + 40);
     // under-crusher pit
     g.fillStyle = '#1e1c1a'; g.fillRect(G.BELT_X0 - 60, G.BOT + 40, G.BELT_X1 - G.BELT_X0 + 140, G.BELT_Y - G.BOT + 70);
@@ -442,10 +455,11 @@ const Render = (() => {
   }
   function buildMachineFront(sim, k = RS) {
     const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
-    const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
+    const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust, xR = Look.on ? 1100 : W + 10;   // (New: one casting with the part right of the view, no seam)
     // fixed jaw frame (cut-away casting) to the right of the plate
-    painted(g, [[G.FX + 34, 262], [W + 10, 262], [W + 10, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
-    g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 420; y < G.BOT; y += 150) { g.fillRect(G.FX + 40, y, W - G.FX, 14); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(G.FX + 40, y - 2, W - G.FX, 2); g.fillStyle = 'rgba(0,0,0,.25)'; }
+    painted(g, [[G.FX + 34, 262], [xR, 262], [xR, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
+    if (Look.on) Look.ribs(g, G.FX + 40, W + 4); else
+    g.fillStyle = 'rgba(0,0,0,.25)'; if (!Look.on) for (let y = 420; y < G.BOT; y += 150) { g.fillRect(G.FX + 40, y, W - G.FX, 14); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(G.FX + 40, y - 2, W - G.FX, 2); g.fillStyle = 'rgba(0,0,0,.25)'; }
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
@@ -519,10 +533,10 @@ const Render = (() => {
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
-  function leftMm(sim) { const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
+  function leftMm(sim) { if (Look.on) return Look.leftMm(sim, sim.pileShape(), sim.stacker().head.x); const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
-    return { x0: st.head.x - (sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
+    return { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
       y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 };
   }
   function zoomAt(sim, sx, sy, f) {
@@ -537,13 +551,13 @@ const Render = (() => {
   function showAll(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
-    const x0 = st.head.x - (sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
+    const x0 = st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
     const y0 = Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150, y1 = 1260;
     const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
     cam.uz = clamp(Z / Z0, 0.02 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
     // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
     // over the tool bar in this view (shell.html .far) instead of covering the crusher
-    const oy = 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
+    const oy = Look.on ? Look.frameAll(sim, Zr, 250 + FT, y0) - 1130 * Zr : 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
     cam.cx = (x0 + x1) / 2; cam.cy = (CY - oy) / Zr; cam.zT = 0.35;
   }
   // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
@@ -579,6 +593,7 @@ const Render = (() => {
   // where a plane painted for camera P sits for camera C: screen = t + k · (screen at P)
   function planeMap(name, sim, P, C) {
     if (name === 'sky') return { k: 1, tx: 0, ty: 0 };
+    if (Look.on && name !== 'yard' && name !== 'near') return Look.planeMap(name, sim, P, C);
     if (name === 'range') { const k = rangeScale(C.Z) / rangeScale(P.Z), y0 = faceTopOf(sim, P) + 12, y1 = faceTopOf(sim, C) + 12; return { k, tx: 360 - 360 * k, ty: y1 - y0 * k }; }
     const k = C.Z / P.Z;
     if (name === 'face') return { k, tx: (252 + 0.3 * C.ox) - (252 + 0.3 * P.ox) * k, ty: (C.oy - 4) - (P.oy - 4) * k };
@@ -603,7 +618,7 @@ const Render = (() => {
       gradeA(p.c, L.col);
     }
     p.cam = { Z: C.Z, ox: C.ox, oy: C.oy }; p.key = baseK.key; p.s = s; p.m = m; p.band = false;
-    if (name === 'range' || name === 'face') { const ft = faceTopOf(sim, C), y0 = name === 'range' ? ft + 12 - 460 * rangeScale(C.Z) : ft, y1 = name === 'range' ? ft + 12 : C.oy + C.Z * 1130; p.band = y0 >= -m && y1 <= H + m; }
+    if (name === 'range' || name === 'face') { const ft = faceTopOf(sim, C), y0 = name === 'range' ? ft + 12 - 460 * rangeScale(C.Z) : ft, y1 = name === 'range' ? ft + 12 : C.oy + C.Z * 1130, b = Look.on ? Look.band(name, sim, C) : [y0, y1]; p.band = b[0] >= -m && b[1] <= H + m; }
   }
   function planeFor(name, sim, weather, C, L, baseK) {
     let p = planes[name], M = p && p.key === baseK.key ? planeMap(name, sim, p.cam, C) : null;
@@ -631,12 +646,12 @@ const Render = (() => {
     if (!farC || farC.width !== hw || farC.height !== hh) { drop(farC); farC = off(hw, hh); }
     const f = farC.getContext('2d'), h = RS / 2;
     const ft = faceTopOf(sim, C), gy = C.oy + C.Z * 1130;
-    for (const name of ['sky', 'range', 'face', 'yard']) {
+    for (const name of Look.on ? ['sky', 'range', 'yard', 'face'] : ['sky', 'range', 'face', 'yard']) {
       if ((name === 'range' || name === 'face') && DB.far) continue; if (name === 'yard' && DB.yard) continue;
       // a band that is off the screen now is not placed (nor repainted)
-      if (name === 'range' && (ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
+      if (!Look.on && name === 'range' && (ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
       if (name === 'face' && (gy < 0 || ft > H + 10)) continue;
-      if (name === 'yard' && gy >= H) continue;
+      if (name === 'yard' && (Look.on ? gy >= H + 200 : gy >= H)) continue;
       const { p, M } = planeFor(name, sim, weather, C, L, baseK), k = h * M.k / p.s;
       place(f, p.c, k, (M.tx - M.k * p.m) * h, (M.ty - M.k * p.m) * h);
     }
@@ -647,8 +662,8 @@ const Render = (() => {
   }
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
-    const u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * 40) / 40;
-    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen].join('|');   // (the title screen's crusher has other upgrades than the save)
+    const nu = Look.on ? 20 : 40, u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * nu) / nu;   // (New: more to paint, so half as often)
+    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
     const key = camK + '|' + base;
@@ -775,7 +790,7 @@ const Render = (() => {
       x += w + P(120);
     }
     // the site pickup parked left of the plant: 5.3 m long, 1.93 m high to the beacon
-    { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi && sim.up.cone ? 18200 : sim.up.vsi || sim.up.cone ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
+    if (!Look.on) { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi && sim.up.cone ? 18200 : sim.up.vsi || sim.up.cone ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
       drawPickup(g, x0, gy, P, sim.save && sim.save.company);
     }
   }
@@ -806,10 +821,10 @@ const Render = (() => {
   }
   // on the benches of the quarry face: the drill rig (blast plan) and the extra crushing lines. They hang on the face
   // (same parallax), a little bigger than the distance says so they can be made out in "Show all"
-  function drawBenches(g, sim, C, sf, faceTop, B) {
+  function drawBenches(g, sim, C, sf, faceTop, B, o) {   // o: scale and parallax of the New look
     const up = sim.up; if (!up.blast && !up.lines) return;
-    const mm = sim.mmpx, E = plantBox(sim), Wm = (E.x1 - E.x0) * mm, mid = (E.x0 + E.x1) / 2 * mm, k = 0.55 * C.Z / mm;
-    const put = (frac, v, draw) => { const x = 360 + (mid + frac * Wm / 0.3 - C.cx * mm) * sf, y = faceTop + v * 1000 * sf; if (x < B.x0 - 14000 * k || x > B.x1 + 14000 * k) return; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
+    const mm = sim.mmpx, E = plantBox(sim), Wm = (E.x1 - E.x0) * mm, mid = (E.x0 + E.x1) / 2 * mm, k = o ? o.k : 0.55 * C.Z / mm, kp = o ? o.kp : 0.3;
+    const put = (frac, v, draw) => { const x = 360 + (mid + frac * Wm / kp - C.cx * mm) * sf, y = faceTop + v * 1000 * sf; if (x < B.x0 - 14000 * k || x > B.x1 + 14000 * k) return; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
     const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); };
     const shade = (r) => { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, r, 260, 0, 0, TAU); g.fill(); };
     if (up.blast) put(-0.3, 14.1, () => {
@@ -852,7 +867,9 @@ const Render = (() => {
     const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130 + P(4800), yB = 1130 + P(11300), top = H + PM;
     const vis = (y, h) => C.oy + (y - P(h)) * C.Z < top;
     if (!vis(yA, 4200)) return;
-    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); draw(); ctx.restore(); };
+    const kA = Look.on ? Look.size(sim, yA) : 1, kB = Look.on ? Look.size(sim, yB) : 1;   // (New: a little bigger the nearer it stands)
+    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); if (Look.on) { const s = Look.size(sim, y); ctx.scale(s / mm, s / mm); Look.shade(ctx, w); } else { ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); } draw(); ctx.restore(); };
+    const near = (x, y, s, draw) => { if (s === 1) { draw(); return; } ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y); draw(); ctx.restore(); };
     const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, -y - h, w, h); };                 // y: up from the ground, mm
     const poly = (c, ...p) => { ctx.fillStyle = c; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)); ctx.closePath(); ctx.fill(); };
     const grad = (x, y, w, h, a, b) => { const g = ctx.createLinearGradient(0, -y - h, 0, -y); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(x, -y - h, w, h); };
@@ -870,13 +887,13 @@ const Render = (() => {
       rect(500, 250, 950, 2050, '#2f5d8a'); rect(650, 1300, 650, 800, '#ffe2a0'); rect(400, 0, 1150, 240, '#8a8680');
       window_(1950, 1150, 1300, 950); window_(3750, 1150, 1300, 950);
       rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label(I18N.t('SALES OFFICE'), 2800, 3020, 560, '#f4f1e8', 3500);
-    }); x += P(6700); }
+    }); x += P(6700) * kA; }
     if (up.early) { at(x, yA, 3000, () => {
       cabin(3000, '#e0a21d', '#a87412'); rect(300, 250, 850, 2000, '#3a3f45'); window_(1550, 1100, 1050, 850);
       // the clock: six o'clock, when the driver starts
       ctx.fillStyle = '#2b2d30'; ctx.beginPath(); ctx.arc(1500, -3250, 520, 0, TAU); ctx.fill(); ctx.fillStyle = '#f7f4ea'; ctx.beginPath(); ctx.arc(1500, -3250, 430, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 80; ctx.beginPath(); ctx.moveTo(1500, -3620); ctx.lineTo(1500, -2990); ctx.stroke();
-    }); x += P(4100); }
+    }); x += P(4100) * kA; }
     if (up.stockloader) at(Math.max(x, Math.min(sim.stacker().head.x - P(1500), E.x1 - P(8200))), yA, 7400, () => {
       const Y = '#e8b024', D = '#a87a10', K = '#26282b';
       wheel(5500, 800, Y); 
@@ -897,16 +914,16 @@ const Render = (() => {
       const x0 = E.x0 + P(900), n = clamp(4 + Math.round(((sim.save && sim.save.stock && sim.save.stock.armour) || 0) / 60), 4, 9);   // the stack follows what is in stock
       const B = [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2]];
       at(x0, yB, 6000, () => { for (let i = 0; i < n; i++) { const [a, b] = B[i]; block(850 + a * 1430, -520 - b * 960, 1480, 1060, col, i + 1); } });
-      at(x0 + P(10400), yB, 3600, () => {}); drawGrapple(sim, x0 + P(12000), yB, col);
+      at(x0 + P(10400), yB, 3600, () => {}); near(x0 + P(12000), yB, kB, () => drawGrapple(sim, x0 + P(12000), yB, col));
     }
-    if (up.truck2) { const lv = up.loader || 0, L = sim.trGeom().spec.L + [4100, 4000, 2500, 2700][lv]; at(E.x1 - P(L + 900), yB, L, () => {}); drawTruck(sim, weather, { x: E.x1 - P(L + 900), y: yB }); }
+    if (up.truck2) { const lv = up.loader || 0, L = sim.trGeom().spec.L + [4100, 4000, 2500, 2700][lv]; const tx = E.x1 - P(L + 900) * kB; at(tx, yB, L, () => {}); near(tx, yB, kB, () => drawTruck(sim, weather, { x: tx, y: yB })); }
   }
   // ---------- the big plant (24.12.2026): cones, washing plant, transformer station, rail ----------
   // Painted into the cached scene like the rest of the yard, so it costs nothing per frame. Units: mm, y up from the ground.
   function kitPen(sim) {
     const mm = sim.mmpx, g = ctx, P = (v) => v / mm;
     const K = {
-      P, at: (x, y, w, draw, sh = 230) => { g.save(); g.translate(x, y); g.scale(1 / mm, 1 / mm); if (w) { g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(w / 2, 30, w * 0.54, sh, 0, 0, TAU); g.fill(); } draw(); g.restore(); },
+      P, at: (x, y, w, draw, sh = 230) => { g.save(); g.translate(x, y); if (Look.on) { const s = Look.size(sim, y); g.scale(s / mm, s / mm); if (w) Look.shade(g, w, 3000); draw(); g.restore(); return; } g.scale(1 / mm, 1 / mm); if (w) { g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(w / 2, 30, w * 0.54, sh, 0, 0, TAU); g.fill(); } draw(); g.restore(); },
       rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); },
       poly: (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); },
       line: (c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.stroke(); },
@@ -1003,12 +1020,15 @@ const Render = (() => {
     // world space at the camera
     g.setTransform(k * Z, 0, 0, k * Z, cam.ox * k + sx, cam.oy * k + sy);
     const T = sim.tier, paint = T.paint[0];
+    if (Look.on) Look.under(g, sim, weather, C, lightAt(view.hour, weather));
     // hopper side walls above the frame
     // supports of the operator platform on the left
     for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
     // motor plinth and foundation continue to the left
+    if (Look.on) Look.concrete(g, -700, -9, 690, 1130); else {
     g.fillStyle = '#6c6860'; g.fillRect(-700, 690, 690, 440); g.fillStyle = pat('noise'); g.fillRect(-700, 690, 690, 440);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
+    }
     // the crusher's own frame continues right of the view
     g.drawImage(layers.ext, 690, 252, 420, G.BOT + 50 - 242);
     const rh = 1000 / mm;
@@ -1022,10 +1042,12 @@ const Render = (() => {
     }
     // earth ramp behind the feeder: the tipper backs up it to the hopper
     { const F = G.FEED, rY = sim.trGeom().rampY, xA = F.x1 + 30, xB = F.x1 + 12000 / mm, xC = xB + 9000 / mm;
+      if (Look.on) Look.ramp(g, sim, weather); else {
       const rg = g.createLinearGradient(0, rY, 0, 1130); rg.addColorStop(0, '#8a7d68'); rg.addColorStop(1, '#5f5546');
       g.fillStyle = rg; g.beginPath(); g.moveTo(xA, 1130); g.lineTo(xA, rY); g.lineTo(xB, rY); g.lineTo(xC, 1130); g.closePath(); g.fill();
       g.fillStyle = pat('noise'); g.fill();
       g.fillStyle = '#5c5850'; g.fillRect(xA - 10, rY - 8, 40, 1130 - rY + 8);   // retaining wall at the hopper
+      }
       g.fillStyle = '#e9b11c'; g.fillRect(xA + 40, rY - 30, 160, 30); g.fillStyle = '#1b1b1b'; for (let i = 0; i < 4; i++) g.fillRect(xA + 52 + i * 40, rY - 30, 18, 30);   // wheel stop
     }
     // stacker conveyor: from the head of the crusher belt up to the left, over the stockpile
@@ -1044,9 +1066,11 @@ const Render = (() => {
     const can = (x) => { const w = P(345), h = P(470); g.fillStyle = '#b8261c'; g.fillRect(x, ground - h, w, h); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + w * 0.1, ground - h * 0.92, w * 0.8, P(18)); g.fillStyle = '#8a1c14'; g.fillRect(x + w * 0.55, ground - h - P(60), P(110), P(60)); g.fillRect(x + w * 0.1, ground - h - P(40), P(130), P(40)); };
     const shovel = (x) => { g.save(); g.translate(x, ground); g.rotate(-0.1); g.fillStyle = '#7a4f24'; g.fillRect(-P(18), -P(1250), P(36), P(1000)); g.fillStyle = '#1d1d1d'; g.fillRect(-P(70), -P(1300), P(140), P(60)); g.fillStyle = '#4b5258'; g.beginPath(); g.moveTo(-P(130), -P(250)); g.lineTo(P(130), -P(250)); g.lineTo(P(110), 0); g.lineTo(0, P(40)); g.lineTo(-P(110), 0); g.closePath(); g.fill(); g.restore(); };
     const cone = (x) => { const h = P(750), w = P(380); g.fillStyle = '#ef6b16'; g.beginPath(); g.moveTo(x - w * 0.18, ground - h); g.lineTo(x + w * 0.18, ground - h); g.lineTo(x + w * 0.42, ground - P(40)); g.lineTo(x - w * 0.42, ground - P(40)); g.closePath(); g.fill(); g.fillStyle = '#f2f2ee'; g.fillRect(x - w * 0.3, ground - h * 0.55, w * 0.6, P(90)); g.fillStyle = '#2b2b2b'; g.fillRect(x - w / 2, ground - P(40), w, P(40)); };
+    if (!Look.on) {
     g.fillStyle = '#8a8680'; g.fillRect(-900, 1130, 2600, 34); g.fillStyle = pat('noise'); g.fillRect(-900, 1130, 2600, 34);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-900, 1162, 2600, 4);
-    { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } }
+    }
+    { const keep = ctx, lay = Look.on && Look.kitLayer(g, sim, C); ctx = lay || g; try { drawBigPlant(sim, C); if (lay) Look.props(lay, sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } if (lay) Look.kitDone(g, k); }
     void can; void shovel; void cone;   // the operator himself is the size reference now
     void rh;
   }
@@ -1236,6 +1260,7 @@ const Render = (() => {
   function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { drop(pileSpr[id].c); delete pileSpr[id]; } }
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
     if (R < 2 || Hh < 1 || cx + R * 1.4 < seen.x0 || cx - R * 1.4 > seen.x1) return;
+    if (Look.on) Look.pileShadow(ctx, cx, R, Hh, L);
     const mm = sim.mmpx, Z = view.camZ || 0.3, ground = 1130;
     let col = colIn || pileColor(sim); if (wet) col = mixc(col, [38, 36, 34], 0.3);
     col = col.map(v => Math.round(v / 4) * 4);
@@ -1813,9 +1838,9 @@ const Render = (() => {
     const r = buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
     return { bgA: a, bgB: b, range: r };
   }
-  const skyKeyOf = (save, weather) => [RS, H, save ? save.day : 0, weather.kind, save && save.quarry || 0].join('|');
-  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost'].join('|');
-  const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow'].join('|');
+  const skyKeyOf = (save, weather) => [RS, H, save ? save.day : 0, weather.kind, save && save.quarry || 0, Look.tag].join('|');
+  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost', Look.on ? 'N' + weather.kind : ''].join('|');
+  const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow', Look.tag].join('|');
   // the stockpiles of a shift start grey (nothing crushed yet) and turn the colour of the rock being crushed
   function prewarm(save, weather) {
     if (!save || !weather || typeof document === 'undefined') return;
@@ -1848,7 +1873,7 @@ const Render = (() => {
     // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
     const faceK = faceKeyOf(save, weather);
     const gravK = gravKeyOf(weather);
-    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', I18N.paint].join('|');   // paint and decal: Equipment · Looks
+    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', I18N.paint, Look.tag].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
@@ -1868,7 +1893,8 @@ const Render = (() => {
       const k = Math.min(QK, kCap);
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
       layers.k = k; layers.back = buildMachineBack(sim, k); layers.front = buildMachineFront(sim, k);
-      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
+      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); const x0 = Look.on ? G.FX + 34 : 700; painted(g, [[x0, 262], [1100, 262], [1100, G.BOT + 50], [x0, G.BOT + 50]], sim.tier.paint[0], Look.on ? 1 : 0.85, sim.tier.rust); if (Look.on) Look.ribs(g, 690, 1100); layers.ext = c; }
+      if (Look.on) { Look.finish(layers.back, k, { light: 0 }); const b = (x, y) => [(400 - x) * k, (200 - y) * k, 700 * k, 900 * k]; Look.finish(layers.front, k, { box: b(0, 0) }); Look.finish(layers.ext, k, { rimA: 0, box: b(690, 252) }); }
       layers.machKey = machK;
     }
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
@@ -1879,7 +1905,7 @@ const Render = (() => {
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   function frame(sim, save, weather, opt) {
     const dt = opt.dt || 0.016;
-    view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
+    view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
     spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather);
@@ -1936,12 +1962,12 @@ const Render = (() => {
     // At night the tint has to go under the dark veil, so it stays a pass of its own.
     const night = L.dark > 0.01, tc = L.col.map(v => Math.round(v / 3) * 3);
     if (night) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, cam, L.dark); }
-    const vk = cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(','));
+    const vk = cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(',')) + Look.tag;
     if (!layers.vig || layers.vigK !== vk) {
       const v = layers.vig && layers.vig.width === cv.width && layers.vig.height === cv.height ? layers.vig : (drop(layers.vig), off(cv.width, cv.height)), g = v.getContext('2d');
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, v.width, v.height);
       if (!night) { g.fillStyle = rgb(tc, 0.05); g.fillRect(0, 0, v.width, v.height); }
-      const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height);
+      const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, Look.on ? 'rgba(10,12,24,0.32)' : 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height);
       layers.vig = v; layers.vigK = vk;
     }
     ctx.drawImage(layers.vig, 0, 0);
@@ -2019,6 +2045,7 @@ const Render = (() => {
   function drawFlywheel(sim) {
     const M = sim.m, G = Machine.G, R = clamp(500 / sim.mmpx, 260, 470);
     const cx = G.E0.x, cy = G.E0.y;
+    if (Look.on) Look.flywheel(ctx, sim, R, cx, cy, Math.min(QK, 1.5)); else {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(M.theta);
     const paint = sim.tier.paint[0];
     ctx.fillStyle = rgb(mixc(paint, [0, 0, 0], 0.15)); ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.arc(0, 0, R * 0.84, 0, TAU, true); ctx.fill();
@@ -2029,24 +2056,27 @@ const Render = (() => {
     ctx.fillStyle = '#26282b'; ctx.beginPath(); ctx.arc(0, 0, R * 0.16, 0, TAU); ctx.fill();
     ctx.fillStyle = '#e8b13a'; ctx.fillRect(R * 0.7, -6, R * 0.14, 12);   // paint mark to see it turn
     ctx.restore();
+    }
     // belts running down-left to the motor
     ctx.strokeStyle = '#121212'; ctx.lineWidth = 9;
     ctx.beginPath(); ctx.moveTo(cx - R * 0.98, cy + 40); ctx.lineTo(28, 905); ctx.stroke();
     ctx.setLineDash([14, 18]); ctx.lineDashOffset = -M.theta * R * 0.95; ctx.strokeStyle = '#2c2c2c'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(cx - R * 0.98, cy + 40); ctx.lineTo(28, 905); ctx.stroke(); ctx.setLineDash([]);
     // dimming so the machine in front reads
-    ctx.fillStyle = 'rgba(30,26,22,0.18)'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+    if (!Look.on) ctx.fillStyle = 'rgba(30,26,22,0.18)', ctx.beginPath(), ctx.arc(cx, cy, R, 0, TAU), ctx.fill();
   }
   // The jaws are drawn once into sprites (rebuilt only when the teeth wear to a new shape or the
   // zoom detail changes) and then just placed each frame: the gradients, clips and patterns of
   // every tooth are far too costly to redo 60 times a second on a phone.
   const jawSpr = {};
   function sprite(id, key, x0, y0, x1, y1, draw) {
+    key += Look.tag;
     let S = jawSpr[id];
     if (!S || S.key !== key) {
       const k = QK, c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d');
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
       const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; }
+      if (Look.on) Look.finish(c, k, id === 'pit' ? { dx: c.width * 0.4 } : { light: 0.4, rimA: 0.3 });
       S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0 }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
@@ -2478,5 +2508,6 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
+  Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; } });
   return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
