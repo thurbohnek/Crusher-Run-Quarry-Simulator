@@ -10,11 +10,12 @@
    page and swaps it before the picture is drawn. In English the observer is never connected, so nothing changes.
    Only text nodes are written, never HTML, so buttons, handlers and markup cannot break. Saves stay in English.
 
-   A dictionary: I18N.add('de', { name: 'Deutsch', texts: { 'English': 'Deutsch', … }, rules: [[/regex/, fn], …] })
+   A dictionary: I18N.add('de', { name: 'Deutsch', dec: ',', tho: '.', texts: { 'English': 'Deutsch', … }, rules: [[/regex/, fn], …] })
    Keys are the whole text as the player sees it. Placeholders:
      {0}  a part that is itself looked up in the dictionary (a product, a customer, an optional clause); may be empty
      {n0} a number as the game writes it: 12 · 1,234 · 0.5 · $1,200 · $7.35/t · 40% · 07:00
-     {r0} kept exactly as it is (the company name, a restore code)
+     {r0} kept exactly as it is (the company name, a restore code, a version)
+   {n0} and numbers that stand alone get the language's own format (dec, tho). Numbers inside a translation are written that way by hand.
    Text with <b>, <span> … inside is one key with ¦ where the tags are: 'Last shift you made mostly ¦{0}¦. Finer …'
    (the translation has the same number of ¦, in the same order). <br> starts a new text.
    A text that is not a key as a whole is tried sentence by sentence, then part by part at ' · ', ', ' and ' and '. All parts must be
@@ -30,6 +31,10 @@ const I18N = (() => {
   const UNITS = /(?:PE-?|\b(?:HMB|EN|CSS|OSS|FI|D95|VSI|HSI|GPS|Hz|LED|OK|kWh|kWh\/t|kW|MPa|mm\/s|mm|cm|km|kg|t\/h|t|m|h|min|s|A|J|II?)\b|°C)/g;
   const letters = (s) => /[A-Za-zÀ-ÖØ-öø-ɏ]/.test(s);
   const neutral = (s) => !letters(s) || !letters(s.replace(UNITS, ''));
+  // numbers as the language writes them (dec, tho in the dictionary): 4,000 → 4.000 · 50.7 → 50,7 · $14.14/t → $14,14/t. Only what
+  // the game wrote as an English number: not 1.0.7, 07:00, 0/32 or 400×600. Always from the English text (srcOf), so never twice.
+  const NUMS = /\d+(?:[.,]\d+)*/g, EN_NUM = /^(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+)$/;
+  const num = (s) => !D || !D.dec ? s : s.replace(NUMS, (x) => EN_NUM.test(x) ? x.replace(/[.,]/g, (c) => c === '.' ? D.dec : D.tho) : x);
   let lang = 'en', D = null, ob = null, track = false;
 
   function add(code, d) { dicts[code] = d; d.code = code; d.list = null; }
@@ -50,13 +55,13 @@ const I18N = (() => {
   // a text without outer spaces → the translation, or null when it is not known
   function whole(s) {
     const x = D.map.get(s); if (x !== undefined) return x;
-    if (s === '' || neutral(s)) return s;
+    if (s === '' || neutral(s)) return num(s);
     for (const [re, fn] of D.rules || []) { const m = re.exec(s); if (m) { const r = fn(m); if (r != null) return r; } }
     for (const p of D.list) {
       if (!s.includes(p.long)) continue;
       const m = p.re.exec(s); if (!m) continue;
       const v = {}; let ok = true;
-      for (let i = 0; i < p.names.length && ok; i++) { const n = p.names[i], c = m[i + 1]; const r = n[0] === 'n' || n[0] === 'r' ? c : part(c); if (r === null) ok = false; else v[n] = r; }
+      for (let i = 0; i < p.names.length && ok; i++) { const n = p.names[i], c = m[i + 1]; const r = n[0] === 'n' ? num(c) : n[0] === 'r' ? c : part(c); if (r === null) ok = false; else v[n] = r; }
       if (ok) return p.out.replace(/\{([nr]?\d)\}/g, (a, n) => n in v ? v[n] : a);
     }
     return null;
@@ -124,7 +129,7 @@ const I18N = (() => {
   function line(ns, el) {
     if (!ns.length) return;
     const S = ns.map(srcOf);
-    if (S.every(s => neutral(s) && !D.map.has(s.trim()))) return;
+    if (S.every(s => neutral(s) && !D.map.has(s.trim()) && num(s) === s)) { ns.forEach((n, i) => { if (n.nodeValue !== S[i]) n.nodeValue = S[i]; }); return; }
     if (ns.length > 1) {
       const j = tr(S.join('¦')), J = j === null ? null : j.split('¦');
       if (J && J.length === ns.length) { ns.forEach((n, i) => put(n, S[i], J[i])); return; }
