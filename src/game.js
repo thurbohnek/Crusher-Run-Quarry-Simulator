@@ -200,6 +200,27 @@
     }
     if (mode === 'shift') { const el = $('goal'); el.classList.add('done'); $('goalLab').textContent = 'Done'; $('goalName').textContent = got[got.length - 1].name; $('goalHow').textContent = 'Nice work.'; setTimeout(goalCard, 2600); }
   }
+  // ---------- standing still: when nothing happens and nothing on the screen says why, one clear line and the button to use ----------
+  // A block across the mouth stops everything while the motor hums along in the green: no overload, no relay, no message.
+  let help = null, helpT = 0;
+  function callTool(id) { for (const k of ['tHammer', 'tFeed', 'tMotor']) $(k).classList.toggle('call', k === id); }
+  function helpTick(dt) {   // dt in game seconds
+    const M = sim.m, D = sim.D; if (!help) help = { t: 0, q: [], k: '', said: {}, on: '' };
+    const H = help; H.q.push(D.tonnes); if (H.q.length > 13) H.q.shift();
+    const flows = H.q.length < 13 || D.tonnes - H.q[0] > 1.2 || (D.tonnes < 2 && shiftT < 20);   // over the last 6 s; the first load needs time to get there
+    const lock = M.state === 'stop' || (M.state === 'trip' && M.timer <= 0);
+    const k = lock ? (tool === 'pry' || tool === 'lift' || sim.lift ? '' : 'start') : M.state !== 'run' ? '' : sim.hopperLoad() > 1 ? (flows ? '' : 'stall') : !autoFeed && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom() ? 'empty' : '';
+    if (k !== H.k) { H.k = k; H.t = 0; H.on = ''; callTool(''); return; }
+    if (!k) return;
+    H.t += dt; if (k === 'stall') D.stallT = (D.stallT || 0) + dt;
+    const n = H.said[k] || 0;
+    if (H.t < { start: 7, stall: 2, empty: 5 }[k] || (H.on && H.t < 25) || n >= (k === 'stall' ? 3 : 2) || (k !== 'stall' && save.day > 5)) return;
+    H.said[k] = n + 1; H.on = k; H.t = 0;
+    if (k === 'stall') { const b = sim.bridging();
+      toast(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad'); callTool('tHammer'); }
+    else if (k === 'empty') { toast('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000); callTool('tFeed'); }
+    else { toast(M.state === 'trip' ? 'The relay has cooled. Tap Start. If it trips again, tap Clear first: that empties the jaw.' : 'The crusher stands still. Tap Start.', 5000); callTool('tMotor'); }
+  }
   // coach marks: a spotlight on one control and a short line, for the first office visit and the first shift
   function coach(steps, done) {
     const ov = $('coach'), hole = $('coachHole'), bub = $('coachBub'); let i = -1, cur = null;
@@ -819,7 +840,7 @@
     mode = 'shift';
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; goalCard();
+    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; help = null; helpT = 0; callTool(''); goalCard();
     Sound.ui('shiftStart');
     if (!save.tut.coachShift) setTimeout(shiftCoach, 1200);
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
@@ -1078,7 +1099,7 @@
       ${rep.fi ? `<p class="muted">Chippings shape: flakiness index FI ${rep.fi} (lower is more cubical).</p>` : ''}
       ${rep.tip ? `<div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
-      ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
+      ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust && save.day > 2 ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
       </div><div class="foot"><div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;   // the buttons stay at the bottom: no scrolling to find them
     if ($('bVid')) $('bVid').onclick = async () => {
       const k = kitAds(); if (!k || rep.vid || adOn) return;
@@ -1620,6 +1641,7 @@
         else if (otAsked && shiftT >= DAY_LEN * otEnd) { endShift(false, { good: true, text: otEnd < OT_MAX - 0.01 ? 'It got dark, so the crew went home.' : 'It was 19:00, so the crew went home.' }); }
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
         goalT -= dt; if (goalT <= 0) { goalT = 0.5; goalsTick(sim.D); }
+        helpT += sdt * (sim.skip || 1); if (helpT >= 0.5) { helpTick(helpT); helpT = 0; }
         ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
       }
     }

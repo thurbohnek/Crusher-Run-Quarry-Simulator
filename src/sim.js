@@ -664,6 +664,12 @@ class Sim {
   }
   // the back part of the feeder is free: room for the next tipper load
   feederRoom() { const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
+  // the block that lies across the feed opening and holds everything back, if any: in the mouth, resting, nearly as wide as the gape
+  bridging() {
+    const G = Machine.G; let best = null;
+    for (const b of this.rocks) if (!b.rock.steel && !b.rock.passed && b.x > G.E0.x && b.x < G.FX + 60 && b.y > G.TOP - 260 && b.y < G.TOP + 120 && b.rock.rad * 2 > G.GAPE * 0.8 && Math.hypot(b.vx, b.vy) < 120 && (!best || b.rock.De > best.rock.De)) best = b;
+    return best;
+  }
   hopperLoad() { let a = 0; const G = Machine.G; for (const b of this.rocks) if (b.y < G.BOT - 40 && !b.rock.steel && !b.rock.passed && (b.y < G.TOP + 20 || b.x > G.FX - Machine.gapAtY(this, b.y) - this.m.toothPx - 40)) a += b.rock.A; return a / (Machine.G.GAPE * (Machine.G.BOT - Machine.G.TOP) * 0.6); }
 
   // ---------- operator tools ----------

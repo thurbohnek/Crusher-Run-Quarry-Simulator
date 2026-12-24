@@ -159,6 +159,8 @@ button{font-family:inherit;color:inherit}
 .tb small{font-size:max(10px,calc(var(--u)*14));font-weight:500;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .tb.on{background:var(--amber);color:#1b1206;border-color:#ffd790}.tb.on small{color:#4a2e06}
 .tb.red{background:#6d1f14;border-color:#ff9c88}.tb.green{background:#284a1f;border-color:#a7dd86}
+/* the button to use now (nothing happens in the jaw) */
+.tb.call{border-color:var(--amber);animation:call .7s ease-in-out infinite alternate}@keyframes call{to{background:#5a4a08}}
 .tb:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*-6)}
 .tb .auto{position:absolute;top:calc(var(--u)*6);right:calc(var(--u)*6);font-size:max(9px,calc(var(--u)*13));line-height:1.1;padding:calc(var(--u)*2) calc(var(--u)*6);border-radius:calc(var(--u)*4);background:#2a2d31;color:var(--muted)}
 .tb .auto.on{background:var(--green);color:#132008}
@@ -2566,6 +2568,12 @@ class Sim {
   }
   // the back part of the feeder is free: room for the next tipper load
   feederRoom() { const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
+  // the block that lies across the feed opening and holds everything back, if any: in the mouth, resting, nearly as wide as the gape
+  bridging() {
+    const G = Machine.G; let best = null;
+    for (const b of this.rocks) if (!b.rock.steel && !b.rock.passed && b.x > G.E0.x && b.x < G.FX + 60 && b.y > G.TOP - 260 && b.y < G.TOP + 120 && b.rock.rad * 2 > G.GAPE * 0.8 && Math.hypot(b.vx, b.vy) < 120 && (!best || b.rock.De > best.rock.De)) best = b;
+    return best;
+  }
   hopperLoad() { let a = 0; const G = Machine.G; for (const b of this.rocks) if (b.y < G.BOT - 40 && !b.rock.steel && !b.rock.passed && (b.y < G.TOP + 20 || b.x > G.FX - Machine.gapAtY(this, b.y) - this.m.toothPx - 40)) a += b.rock.A; return a / (Machine.G.GAPE * (Machine.G.BOT - Machine.G.TOP) * 0.6); }
 
   // ---------- operator tools ----------
@@ -3639,7 +3647,7 @@ const Career = (() => {
   // could not earn anything on day 1: the market takes only so much of one product a day, and blasting, wear and royalty
   // are paid for every tonne. Never from day 3 on. They come on top of the order book, and neither the goals about orders,
   // the statistics nor the reputation count them.
-  const OPENING = [{ day: 1, cust: 'Riverside Council', job: 'opening order: water main trench', t: 100, price: 185, days: 2 }, { day: 2, cust: 'Baker & Sons Builders', job: 'opening order: house plot', t: 100, price: 185, days: 2 }];
+  const OPENING = [{ day: 1, cust: 'Riverside Council', job: 'opening order: water main trench', t: 150, price: 165, days: 2 }, { day: 2, cust: 'Baker & Sons Builders', job: 'opening order: house plot', t: 150, price: 165, days: 2 }];
   function openingOrder(s) {
     const o = OPENING.find(x => x.day === s.day); if (!o || (s.opened || 0) >= s.day) return;
     s.opened = s.day;
@@ -3919,7 +3927,7 @@ const Career = (() => {
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
     // dust complaints: dry, windy days without water spray
     const w = weather(s, day);
-    if (!s.up.dust && !w.wet && w.wind > 0.72 && D.tonnes > 60) { const fine = 8000; s.money -= fine; rep.costs.push(['Neighbour complaint about dust (fine)', -fine]); s.rep = Math.max(0, s.rep - 3); rep.events.push({ good: false, text: 'The neighbours complained about dust. Water spray helps.' }); }
+    if (!s.up.dust && !w.wet && w.wind > 0.72 && D.tonnes > 60 && day > 2 /* the neighbours give a new quarry two days */) { const fine = 8000; s.money -= fine; rep.costs.push(['Neighbour complaint about dust (fine)', -fine]); s.rep = Math.max(0, s.rep - 3); rep.events.push({ good: false, text: 'The neighbours complained about dust. Water spray helps.' }); }
     s.money += income - costs;
     rep.income = income;
     if (D.tonnes > 5) { const tot = D.hist.reduce ? Array.from(D.hist).reduce((x, y) => x + y, 0) : 0; if (tot > 0) { s.lastHist = Array.from(D.hist).map(v => v / tot); s.lastCss = s.css; } }
@@ -4118,6 +4126,7 @@ const Career = (() => {
     if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
     if (D.trips >= 2) tips.push(`The overload relay tripped ${D.trips} times. Slow the feeder with − when the ammeter turns red, or open the CSS a little.`);
     if (D.jamT / run > 0.15) tips.push(`Rock was stuck in the feed opening ${Math.round(D.jamT / run * 100)}% of the time. ${s.up.breaker ? 'Use the breaker on the big blocks sooner,' : 'Hit the blocks with the sledge sooner, or buy a breaker,'} and a finer blast plan (Workshop) gives smaller blocks.`);
+    if ((D.stallT || 0) / run > 0.15) tips.push(`Nothing came out for ${Math.round(D.stallT / run * 100)}% of the shift: a block lay across the opening. ${s.up.breaker ? 'Use the breaker on it at once' : 'Hit it with the sledge at once'}, and pick the Fine blast plan (Workshop) for smaller blocks.`);
     if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO on Tip load${s.up.loader < 2 ? ', or a bigger truck (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
     if (plateLife(s) < 0.22) tips.push('The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.');
     if (worn.length) tips.push(worn[0].text + ' Fix it in the Workshop before the next shift.');
@@ -7476,6 +7485,27 @@ const Render = (() => {
     }
     if (mode === 'shift') { const el = $('goal'); el.classList.add('done'); $('goalLab').textContent = 'Done'; $('goalName').textContent = got[got.length - 1].name; $('goalHow').textContent = 'Nice work.'; setTimeout(goalCard, 2600); }
   }
+  // ---------- standing still: when nothing happens and nothing on the screen says why, one clear line and the button to use ----------
+  // A block across the mouth stops everything while the motor hums along in the green: no overload, no relay, no message.
+  let help = null, helpT = 0;
+  function callTool(id) { for (const k of ['tHammer', 'tFeed', 'tMotor']) $(k).classList.toggle('call', k === id); }
+  function helpTick(dt) {   // dt in game seconds
+    const M = sim.m, D = sim.D; if (!help) help = { t: 0, q: [], k: '', said: {}, on: '' };
+    const H = help; H.q.push(D.tonnes); if (H.q.length > 13) H.q.shift();
+    const flows = H.q.length < 13 || D.tonnes - H.q[0] > 1.2 || (D.tonnes < 2 && shiftT < 20);   // over the last 6 s; the first load needs time to get there
+    const lock = M.state === 'stop' || (M.state === 'trip' && M.timer <= 0);
+    const k = lock ? (tool === 'pry' || tool === 'lift' || sim.lift ? '' : 'start') : M.state !== 'run' ? '' : sim.hopperLoad() > 1 ? (flows ? '' : 'stall') : !autoFeed && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom() ? 'empty' : '';
+    if (k !== H.k) { H.k = k; H.t = 0; H.on = ''; callTool(''); return; }
+    if (!k) return;
+    H.t += dt; if (k === 'stall') D.stallT = (D.stallT || 0) + dt;
+    const n = H.said[k] || 0;
+    if (H.t < { start: 7, stall: 2, empty: 5 }[k] || (H.on && H.t < 25) || n >= (k === 'stall' ? 3 : 2) || (k !== 'stall' && save.day > 5)) return;
+    H.said[k] = n + 1; H.on = k; H.t = 0;
+    if (k === 'stall') { const b = sim.bridging();
+      toast(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad'); callTool('tHammer'); }
+    else if (k === 'empty') { toast('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000); callTool('tFeed'); }
+    else { toast(M.state === 'trip' ? 'The relay has cooled. Tap Start. If it trips again, tap Clear first: that empties the jaw.' : 'The crusher stands still. Tap Start.', 5000); callTool('tMotor'); }
+  }
   // coach marks: a spotlight on one control and a short line, for the first office visit and the first shift
   function coach(steps, done) {
     const ov = $('coach'), hole = $('coachHole'), bub = $('coachBub'); let i = -1, cur = null;
@@ -8095,7 +8125,7 @@ const Render = (() => {
     mode = 'shift';
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; goalCard();
+    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; help = null; helpT = 0; callTool(''); goalCard();
     Sound.ui('shiftStart');
     if (!save.tut.coachShift) setTimeout(shiftCoach, 1200);
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
@@ -8354,7 +8384,7 @@ const Render = (() => {
       ${rep.fi ? `<p class="muted">Chippings shape: flakiness index FI ${rep.fi} (lower is more cubical).</p>` : ''}
       ${rep.tip ? `<div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
-      ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
+      ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust && save.day > 2 ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
       </div><div class="foot"><div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;   // the buttons stay at the bottom: no scrolling to find them
     if ($('bVid')) $('bVid').onclick = async () => {
       const k = kitAds(); if (!k || rep.vid || adOn) return;
@@ -8896,6 +8926,7 @@ const Render = (() => {
         else if (otAsked && shiftT >= DAY_LEN * otEnd) { endShift(false, { good: true, text: otEnd < OT_MAX - 0.01 ? 'It got dark, so the crew went home.' : 'It was 19:00, so the crew went home.' }); }
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
         goalT -= dt; if (goalT <= 0) { goalT = 0.5; goalsTick(sim.D); }
+        helpT += sdt * (sim.skip || 1); if (helpT >= 0.5) { helpTick(helpT); helpT = 0; }
         ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
       }
     }

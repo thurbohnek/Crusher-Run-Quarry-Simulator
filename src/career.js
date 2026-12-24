@@ -712,7 +712,7 @@ const Career = (() => {
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
     // dust complaints: dry, windy days without water spray
     const w = weather(s, day);
-    if (!s.up.dust && !w.wet && w.wind > 0.72 && D.tonnes > 60) { const fine = 8000; s.money -= fine; rep.costs.push(['Neighbour complaint about dust (fine)', -fine]); s.rep = Math.max(0, s.rep - 3); rep.events.push({ good: false, text: 'The neighbours complained about dust. Water spray helps.' }); }
+    if (!s.up.dust && !w.wet && w.wind > 0.72 && D.tonnes > 60 && day > 2 /* the neighbours give a new quarry two days */) { const fine = 8000; s.money -= fine; rep.costs.push(['Neighbour complaint about dust (fine)', -fine]); s.rep = Math.max(0, s.rep - 3); rep.events.push({ good: false, text: 'The neighbours complained about dust. Water spray helps.' }); }
     s.money += income - costs;
     rep.income = income;
     if (D.tonnes > 5) { const tot = D.hist.reduce ? Array.from(D.hist).reduce((x, y) => x + y, 0) : 0; if (tot > 0) { s.lastHist = Array.from(D.hist).map(v => v / tot); s.lastCss = s.css; } }
@@ -911,6 +911,7 @@ const Career = (() => {
     if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
     if (D.trips >= 2) tips.push(`The overload relay tripped ${D.trips} times. Slow the feeder with − when the ammeter turns red, or open the CSS a little.`);
     if (D.jamT / run > 0.15) tips.push(`Rock was stuck in the feed opening ${Math.round(D.jamT / run * 100)}% of the time. ${s.up.breaker ? 'Use the breaker on the big blocks sooner,' : 'Hit the blocks with the sledge sooner, or buy a breaker,'} and a finer blast plan (Workshop) gives smaller blocks.`);
+    if ((D.stallT || 0) / run > 0.15) tips.push(`Nothing came out for ${Math.round(D.stallT / run * 100)}% of the shift: a block lay across the opening. ${s.up.breaker ? 'Use the breaker on it at once' : 'Hit it with the sledge at once'}, and pick the Fine blast plan (Workshop) for smaller blocks.`);
     if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO on Tip load${s.up.loader < 2 ? ', or a bigger truck (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
     if (plateLife(s) < 0.22) tips.push('The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.');
     if (worn.length) tips.push(worn[0].text + ' Fix it in the Workshop before the next shift.');
