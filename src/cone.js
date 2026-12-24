@@ -255,7 +255,7 @@ class ConeSim {
         if (nb) { nb.setMass(kg, kg * Poly.inertia(nb.rock.poly)); nb.rock.mass = kg; nb.vx = vx; nb.vy = vy; nb.w = b.w + (this.rng() - 0.5) * 2; if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; } out.push(nb); return; }
       }
       const sz = Math.max(2, ConeSim.sieve(mw * this.mmpx, Math.sqrt(4 * o.A / Math.PI) * this.mmpx, th * this.mmpx)), n = sz / this.mmpx > 17 ? 2 : 1;
-      for (let i = 0; i < n; i++) this.grain(x + (this.rng() - 0.5) * mw * 0.5, y + (this.rng() - 0.5) * mw * 0.5, vx, vy, kg / n, sz * (n > 1 ? 0.6 + this.rng() * 0.4 : 1), r.mat, alone ? 0.4 : 0.1);
+      for (let i = 0; i < n; i++) this.grain(x + (this.rng() - 0.5) * mw * 0.5, y + (this.rng() - 0.5) * mw * 0.5, vx, vy, kg / n, sz * (n > 1 ? 0.6 + this.rng() * 0.4 : 1), r.mat, clamp(lerp(0.46, 0.05, clamp(this.fill[b.x > 0 ? 1 : 0] / 0.85, 0, 1)) + (alone ? 0.12 : 0), 0, 1));   // EST: how much flat stone a half-empty chamber makes
     });
     for (let i = 0; i < 2; i++) this.grain(fz.x + (this.rng() - 0.5) * 16, fz.y + (this.rng() - 0.5) * 16, (this.rng() - 0.5) * 220, -this.rng() * 120, finesKg / 2, this.rng.range(0.4, 6), r.mat, 0.1);
     return out;
@@ -285,9 +285,9 @@ class ConeSim {
           const s = p.x > 0 ? 1 : 0;
           if (sq[s]) {
             const lim = this.gapNow(s); let z = p.size;
-            if (z > lim * 1.05 && p.y > 230) z = lim * (0.6 + this.rng() * 0.42);
+            if (z > lim * 1.05 && p.y > 230) z = lim * (0.6 + this.rng() * 0.42) * (1 + 0.4 * (1 - clamp(this.fill[s], 0, 1)));   // (alone, a flat piece slips through on its edge)
             else if (z > 3 && this.rng() < dt * 2.2 * clamp(this.fill[s], 0, 1) * (this.tier.stroke / this.gapOpen(s))) z *= 0.5 + this.rng() * 0.35;   // stone on stone in a full chamber: finer and rounder
-            if (z < p.size) { this.m.pendingJ += 0.27 * Rocks.bondJ(p.mat, p.kg, p.size, z); p.flat = lerp(p.flat, 0.08 + 0.5 * (1 - clamp(this.fill[s], 0, 1)), 0.5); p.size = z; p.r = clamp(z / this.mmpx * 0.5, 1.1, 13); }
+            if (z < p.size) { this.m.pendingJ += 0.27 * Rocks.bondJ(p.mat, p.kg, p.size, z); p.flat = lerp(p.flat, 0.06 + 0.62 * (1 - clamp(this.fill[s], 0, 1)), 0.5); p.size = z; p.r = clamp(z / this.mmpx * 0.5, 1.1, 13); }
           }
         }
         if (p.y > CG.OUT) { p.st = 1; p.vx = clamp(p.vx, -120, 120); }

@@ -1,0 +1,30 @@
+// node test/playable_test.js [quick]: the cone (src/cone.js) and the tower (src/tower.js) without a screen:
+// mass balance (in = out + inside), no stone through a liner, no stone stuck, and that the machine behaves as it should
+const fs = require('fs'), vm = require('vm'), path = require('path'), quick = process.argv[2] === 'quick';
+const ctx = { console, Math, Date, performance: require('perf_hooks').performance, Set, Map, JSON, Object, Array, Infinity, NaN, isFinite, Float32Array, Float64Array }; vm.createContext(ctx);
+vm.runInContext(['util', 'phys', 'rocks', 'machine', 'sim', 'career', 'cone', 'tower'].map(f => fs.readFileSync(path.join(__dirname, '../src', f + '.js'), 'utf8')).join('\n') + ';this.X={ConeSim,TowerSim,CG,MATS}', ctx);
+const { ConeSim, TowerSim } = ctx.X; let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+// a stone's middle inside the steel of the head or the bowl
+function inSteel(s, b) { return s.world.pointQuery(b.x, b.y, q => q.body === s.headB || q.body === s.bowlB).length > 0; }
+function cone(o, secs, f) {
+  const s = new ConeSim({ seed: 7, ...o }); const r = { s, bal: 0, steel: 0, old: 0, load: 0, lvl: 0, n: 0, F: 0, bod: 0 }, N = secs * 120;
+  for (let i = 0; i < N; i++) { if (f) f(s, i / 120); s.step(1 / 120); s.fx.length = 0; if (i % 60 === 0) { r.bal = Math.max(r.bal, Math.abs(s.bal.in - s.bal.out - s.inside())); } if (i % 12 === 0) for (const b of s.rocks) { b._in = inSteel(s, b) ? (b._in || 0) + 1 : 0; if (b._in === 4) r.steel++; } if (i > 1200) { r.load += s.load; r.lvl += s.level; r.n++; r.F = Math.max(r.F, ...s.F); r.bod = Math.max(r.bod, s.rocks.length); } }
+  for (const b of s.rocks) if (b.y > -120 && s.time - b.rock.born > 12) r.old++; r.load /= r.n; r.lvl /= r.n; return r;
+}
+const T = quick ? 16 : 30, show = (n, r) => console.log('     ' + n, 't/h', r.s.tphOut.toFixed(0), 'level', r.lvl.toFixed(2), 'load', r.load.toFixed(2), 'P80', (r.s.sizeAt(0.8) || 0).toFixed(1), 'D95', (r.s.sizeAt(0.95) || 0).toFixed(1), 'cubical', ((r.s.cubic || 0) * 100).toFixed(0), 'bounce', r.s.D.bounces, 'trips', r.s.D.trips, 'stones', r.bod);
+const R = {}; for (const [n, o] of [['full', {}], ['starved', { auto: false, tph: 60 }], ['tight', { css: 14 }], ['wide', { css: 46 }], ['hard', { mat: 'gabbro' }], ['small', { size: 0 }], ['small tight', { size: 0, css: 10 }]]) {
+  const r = R[n] = cone({ size: 1, ...o }, T); show(n, r); ok(r.bal < 0.01, n + ': mass balance, worst ' + r.bal.toExponential(1) + ' kg'); ok(r.steel === 0, n + ': no stone inside the steel for more than 0.4 s (' + r.steel + ')'); if (r.s.m.state === 'run') ok(r.old === 0, n + ': no stone stuck for 12 s (' + r.old + ')');
+}
+ok(R.full.s.D.trips === 0, 'full chamber at the standard setting runs without a trip');
+ok(R.full.s.tphOut > R.starved.s.tphOut * 1.6, 'a full chamber gives more than a starved one');
+ok(R.starved.s.passing(30) < R.full.s.passing(30) + 0.01, `a starved chamber gives no finer product (${(R.starved.s.passing(30) * 100).toFixed(0)} against ${(R.full.s.passing(30) * 100).toFixed(0)} % under 30 mm)`);
+ok(R.starved.s.cubic < R.full.s.cubic - 0.05, `and flatter stone (${(R.starved.s.cubic * 100).toFixed(1)} against ${(R.full.s.cubic * 100).toFixed(1)} %)`);
+ok(R.tight.s.D.bounces > 3, 'too tight: the bowl jumps'); ok(R.wide.s.sizeAt(0.8) > R.full.s.sizeAt(0.8) * 1.15, 'a wider setting gives coarser product'); ok(R.hard.load > R.full.load, 'harder stone takes more power');
+{ let lift = 0; const r = cone({ size: 1 }, 26, (s, t) => { if (Math.abs(t - 12) < 0.004) s.steel(); lift = Math.max(lift, ...s.lift); }); ok(r.s.bal.steelOut === 1 && r.s.D.tramps >= 1 && lift > 15, `steel: the bowl lifts ${(lift * r.s.mmpx).toFixed(0)} mm and the piece comes out`); ok(Math.max(...r.s.lift) < 1, 'and the bowl is back on its setting'); ok(r.bal < 0.01, 'steel: mass balance'); }
+{ const r = cone({ size: 1, auto: false, tph: 480, css: 16 }, 40, (s) => { if (s.m.state === 'trip') { s.clear(); s.set.auto = true; s.setCss(30); s._c = s.time; } if (s._c && s.time > s._c + 4 && s.m.state === 'stop') s.start(); }); ok(r.s.D.trips >= 1, 'overfed and too tight: the motor trips'); ok(r.s.m.state === 'run' && r.s.m.w > 0.9 * r.s.m.w0, 'cleared and started again: ' + r.s.m.state); ok(r.bal < 0.01, 'trip and clearing: mass balance'); }
+function tower(o, secs, f) { const t = new TowerSim({ seed: 3, ...o }); let bal = 0; for (let i = 0; i < secs * 120; i++) { if (f) f(t, i / 120); t.step(1 / 120); t.fx.length = t.jaw.fx.length = t.cone.fx.length = 0; if (i % 120 === 0) bal = Math.max(bal, Math.abs(t.bal.in - t.bal.out - t.bal.spill - t.inside())); } console.log('     tower', JSON.stringify(o), 'out', (t.bal.out / secs * 3.6).toFixed(0), 't/h, bin', (t.bin * 100).toFixed(0) + ' %, cone level', t.cone.level.toFixed(2), 'return', t.tphRet.toFixed(0), 'D95', (t.cone.sizeAt(0.95) || 0).toFixed(0), 'spill', t.bal.spill.toFixed(0)); t._b = bal; return t; }
+{ const t = tower({}, quick ? 20 : 50); ok(t._b < 0.05, 'tower: mass balance, worst ' + t._b.toExponential(1) + ' kg of ' + t.bal.in.toFixed(0)); ok(t.bal.out > 0 && t.bin > 0.05 && t.bin < 1, 'tower: the bin is neither empty nor full at the start values'); }
+{ const t = tower({ ret: true, css: 28 }, quick ? 20 : 40); ok(t._b < 0.05, 'return belt: mass balance, worst ' + t._b.toExponential(1)); ok(t.bal.returned > 0 && t.cone.sizeAt(0.98) < 23.5, 'return belt: coarse stones go round, product under 22 mm'); }
+if (!quick) { let full = 0; const t = tower({}, 60, (t) => { t.jsave.feedMm = 400; t.set.auto = false; t.set.feed = 20; if (t.holdJaw) full = 1; }); ok(full, 'a full bin stops the jaw feed'); ok(t._b < 0.05, 'full bin: mass balance ' + t._b.toExponential(1));
+  const u = tower({}, 50, (t, s) => { if (Math.abs(s - 2) < 0.004) t.steel(); }); ok(u.cone.bal.steelOut + u.cone.bal.steelIn >= 1, `steel gets through the jaw and the bin to the cone (in ${u.cone.bal.steelIn}, out ${u.cone.bal.steelOut}, in the bin ${u.binSteel})`); }
+console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
