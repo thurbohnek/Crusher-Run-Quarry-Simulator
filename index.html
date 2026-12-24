@@ -4990,18 +4990,18 @@ const Look = (() => {
       const blob = (k, dy) => { g.beginPath(); for (let i = 0; i <= 22; i++) { const t = i / 22 * TAU, r = k * (0.82 + 0.18 * Math.sin(t * 3 + x) + 0.1 * Math.sin(t * 5 + z)); g.lineTo(cx + Math.cos(t) * a * r, cy + dy + Math.sin(t) * b * r); } g.closePath(); };
       g.fillStyle = 'rgba(48,40,36,.34)'; blob(1.22, 0); g.fill(); const w = g.createLinearGradient(0, cy - b, 0, cy + b); w.addColorStop(0, rgb(mix(A, [110, 120, 130], 0.45))); w.addColorStop(1, rgb(mix(A, over ? [225, 230, 234] : [150, 196, 238], 0.45))); g.fillStyle = w; blob(1, 0); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = Math.max(0.7, b * 0.05); g.beginPath(); g.ellipse(cx + a * 0.1, cy + b * 0.75, a * 0.6, b * 0.12, 0, 0.1, Math.PI - 0.1); g.stroke(); };
-    if (q < 110) {
-      const k = 1 - smooth(60, 110, q); g.globalAlpha = k;
+    if (q < 72) {
+      const k = 1 - smooth(48, 72, q); g.globalAlpha = k;
       // the haul road: in from the ramp on the right, round in front of the plant and out towards you
       const road = curve([[70, 5], [34, 8.5], [6, 14], [-20, 22], [-34, 33], [-40, 52]], 12);
-      for (let w = 16.5; w > 8.5; w -= 1.3) ribbon(road, 0, w, dust + (wet ? '.045)' : '.06)'));
+      for (let w = 16.5; w > 8.5; w -= 1.5) ribbon(road, 0, w, dust + (wet ? '.05)' : '.07)'));
       for (const [o, w, a] of [[-2.5, 1.5, 0.07], [-2.6, 0.9, 0.1], [-1.1, 0.7, 0.05], [1.2, 1.4, 0.07], [1.25, 0.8, 0.1], [2.9, 0.8, 0.05]]) ribbon(road, o, w, rut + a * (wet ? 1.8 : 1.3) + ')');
       // a low bank of earth along its outer edge
       for (const [o, w, c] of [[5.7, 2.2, rut + '.16)'], [5.2, 1.3, dust + '.3)'], [6.1, 1, rut + '.2)']]) ribbon(road, o, w, c);
       // an older track along the plant to the stockpiles
       const old = curve([[8, 14], [-14, 9.5], [-36, 7], [-70, 6]], 12); for (const o of [-0.9, 0.9]) ribbon(old, o, 0.5, rut + '.16)');
       // stones pushed up along the outer edge of the road
-      for (let i = 2; i < road.length - 1; i++) for (let j = 0; j < 4; j++) { const p0 = road[i], p1 = road[i - 1], f = N.r(), dx = p0[0] - p1[0], dz = (p0[1] - p1[1]) / 0.45, l = Math.hypot(dx, dz) || 1, s0 = size(Y(p0[1])), across = (5.2 + N.r() * N.r() * 2.6) * s0, x = p1[0] + dx * f - dz / l * across, z = p1[1] + (p0[1] - p1[1]) * f + dx / l * 0.45 * across, s = size(Y(z)), r = (0.1 + Math.pow(N.r(), 5) * 0.5) * q * s, cx = X(x), cy = Y(z); if (r < 1 || cx < B.x0 - r || cx > B.x1 + r || cy > y1 + r) continue;
+      for (let i = 2; i < road.length - 1; i++) for (let j = 0; j < 4; j++) { const p0 = road[i], p1 = road[i - 1], f = N.r(), dx = p0[0] - p1[0], dz = (p0[1] - p1[1]) / 0.45, l = Math.hypot(dx, dz) || 1, across = (5.6 + N.r() * N.r() * 2.6) * (1 + p0[1] * 0.049), x = p1[0] + dx * f - dz / l * across, z = p1[1] + (p0[1] - p1[1]) * f + dx / l * 0.45 * across, s = size(Y(z)), r = (0.1 + Math.pow(N.r(), 5) * 0.5) * q * s, cx = X(x), cy = Y(z); if (r < 1 || cx < B.x0 - r || cx > B.x1 + r || cy > y1 + r) continue;
         const w2 = mix(winter ? [206, 214, 224] : [158, 146, 128], [110, 106, 104], N.r() * 0.5); g.fillStyle = 'rgba(36,32,42,.36)'; g.beginPath(); g.ellipse(cx + r * 0.7, cy + r * 0.1, r * 1.3, r * 0.34, 0, 0, TAU); g.fill();
         g.fillStyle = rgb(mul(w2, 0.68)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * 0.7, cy - r * 0.75); g.lineTo(cx + r * 0.1, cy - r); g.lineTo(cx + r * 0.9, cy - r * 0.45); g.lineTo(cx + r, cy + r * 0.1); g.closePath(); g.fill();
         g.fillStyle = rgb(mix(w2, [255, 240, 212], over ? 0.2 : 0.42)); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * 0.7, cy - r * 0.75); g.lineTo(cx + r * 0.1, cy - r); g.lineTo(cx - r * 0.1, cy - r * 0.35); g.closePath(); g.fill(); }
