@@ -6125,11 +6125,11 @@ const LookM = (() => {
     // two or three brushes instead of one gradient per face
     for (let i = 0; i < n; i++) {
       const a = p[i], e = p[(i + 1) % n], i1 = (i + 1) % n * 2; let nx = e.y - a.y, ny = a.x - e.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }
-      const d = (nx * ca - ny * sa) * lx + (nx * sa + ny * ca) * ly, k = soil ? 0.6 : 1; if (small && d > -0.2 && d < 0.3) continue;
+      const d = (nx * ca - ny * sa) * lx + (nx * sa + ny * ca) * ly, k = soil ? 0.6 : 1; if (d > -0.03 && d < (small ? 0.3 : 0.12)) continue;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.lineTo(q[i1], q[i1 + 1]); ctx.lineTo(q[i * 2], q[i * 2 + 1]); ctx.closePath();
-      ctx.fillStyle = d > 0 ? `rgba(255,244,214,${0.4 * d * C * k})` : `rgba(10,14,34,${(0.1 - 0.62 * d) * C * k})`; ctx.fill();
+      ctx.fillStyle = d > 0 ? `rgba(255,244,214,${0.38 * d * C * k})` : `rgba(10,14,34,${(0.1 - 0.62 * d) * C * k})`; ctx.fill();
     }
-    if (!small && !soil) { ctx.beginPath(); for (let i = 0; i < n; i++) i ? ctx.lineTo(q[i * 2], q[i * 2 + 1]) : ctx.moveTo(q[0], q[1]); ctx.closePath(); ctx.fillStyle = `rgba(255,248,230,${0.1 * C})`; ctx.fill(); ctx.strokeStyle = `rgba(255,250,236,${0.15 * C})`; ctx.lineWidth = Math.max(0.7 / spx, Math.min(1.8, R * 0.03)); ctx.stroke(); }
+    if (R * spx > 14 && !soil) { ctx.beginPath(); for (let i = 0; i < n; i++) i ? ctx.lineTo(q[i * 2], q[i * 2 + 1]) : ctx.moveTo(q[0], q[1]); ctx.closePath(); ctx.strokeStyle = `rgba(255,250,236,${0.15 * C})`; ctx.lineWidth = Math.max(0.7 / spx, Math.min(1.8, R * 0.03)); ctx.stroke(); }
   }
   // the shadow of a stone on whatever lies behind it (the plates, the stones drawn before it)
   function stoneShadow(ctx, b, L) { const p = b.rock.poly, c = Math.cos(b.a), s = Math.sin(b.a), o = Math.min(11, 3 + b.rock.rad * 0.13); ctx.fillStyle = `rgba(4,6,16,${0.2 + L.shadow * 0.8})`; ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + o * 0.8 + p[i].x * c - p[i].y * s, y = b.y + o + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill(); }
@@ -7631,7 +7631,7 @@ const Render = (() => {
   // operator platform on the left side of the mouth (over the flywheel side), with railing and the scrap skip
   function drawPlatform(sim) {
     const G = Machine.G, mm = sim.mmpx, y = G.PLAT_L, rh = 1000 / mm;
-    if (Look.on) { sprite('plat', [QK, mm, Math.round((sim.save.guard ?? 1) * 28), sim.m.guard ? 1 : 0, I18N.paint].join('|'), -800, Math.min(y - rh, -170) - 40, 0, 190, () => LookM.platform(ctx, sim, y, rh)); return; }
+    if (Look.on) { if (seen.x0 < 0) sprite('plat', [QK, mm, Math.round((sim.save.guard ?? 1) * 28), sim.m.guard ? 1 : 0, I18N.paint].join('|'), -800, Math.min(y - rh, -170) - 40, 0, 190, () => LookM.platform(ctx, sim, y, rh)); return; }
     // guard plate on the rim over the flywheel and eccentric shaft (dented by blows, or torn off)
     const hp = sim.save.guard ?? 1;
     if (sim.m.guard) {
@@ -8763,7 +8763,7 @@ const Render = (() => {
       const d = fxp.dust[i]; d.life += dt; if (d.life > d.max) { fxp.dust.splice(i, 1); continue; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy = d.vy * 0.97 - 8 * dt;
       const k = d.life / d.max, r = d.r * (1 + k * 2.4);
-      if (Look.on) { const q = r * (1.25 + k * 0.9), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * Math.min(1, 70 / fxp.dust.length) * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
+      if (Look.on) { const q = r * (1.2 + k * 0.6), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * Math.min(1, 70 / fxp.dust.length) * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
       ctx.globalAlpha = 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1);
       ctx.drawImage(tintedPuff(d.col, L), d.x - r, d.y - r, r * 2, r * 2);
     }

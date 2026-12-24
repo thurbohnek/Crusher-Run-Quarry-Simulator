@@ -1387,7 +1387,7 @@ const Render = (() => {
   // operator platform on the left side of the mouth (over the flywheel side), with railing and the scrap skip
   function drawPlatform(sim) {
     const G = Machine.G, mm = sim.mmpx, y = G.PLAT_L, rh = 1000 / mm;
-    if (Look.on) { sprite('plat', [QK, mm, Math.round((sim.save.guard ?? 1) * 28), sim.m.guard ? 1 : 0, I18N.paint].join('|'), -800, Math.min(y - rh, -170) - 40, 0, 190, () => LookM.platform(ctx, sim, y, rh)); return; }
+    if (Look.on) { if (seen.x0 < 0) sprite('plat', [QK, mm, Math.round((sim.save.guard ?? 1) * 28), sim.m.guard ? 1 : 0, I18N.paint].join('|'), -800, Math.min(y - rh, -170) - 40, 0, 190, () => LookM.platform(ctx, sim, y, rh)); return; }
     // guard plate on the rim over the flywheel and eccentric shaft (dented by blows, or torn off)
     const hp = sim.save.guard ?? 1;
     if (sim.m.guard) {
@@ -2519,7 +2519,7 @@ const Render = (() => {
       const d = fxp.dust[i]; d.life += dt; if (d.life > d.max) { fxp.dust.splice(i, 1); continue; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy = d.vy * 0.97 - 8 * dt;
       const k = d.life / d.max, r = d.r * (1 + k * 2.4);
-      if (Look.on) { const q = r * (1.25 + k * 0.9), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * Math.min(1, 70 / fxp.dust.length) * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
+      if (Look.on) { const q = r * (1.2 + k * 0.6), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * Math.min(1, 70 / fxp.dust.length) * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
       ctx.globalAlpha = 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1);
       ctx.drawImage(tintedPuff(d.col, L), d.x - r, d.y - r, r * 2, r * 2);
     }
