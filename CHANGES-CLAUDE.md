@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – valg av grafikk: Classic / New «dagslys og dybde» (gren `look-day`, ikke pushet)
+- Settings → «Graphics: Classic / New». Lagres på enheten (`rc_look`), ikke i lagringen av firmaet. Kan byttes når som helst, også midt i et skift. Classic er standard for alle.
+- Alt nytt ligger i `src/look.js`. `render.js` har bare korte kroker (`Look.on`). Posisjoner, kollisjon, kamera og trykkpunkter er ikke endret.
+- New: bakken er et plan som går bort fra deg (grusen blir mindre og lysere bakover, hjulspor og vei foran), knuseren står på betongsåle med grop, kant og skygger, og sola kommer alltid fra øvre venstre. Fjellveggen er lengst unna, lysere og kjøligere, så trær og himmel er med også i nærbildet. Steinene står mot mørkt kammer og lys himmel.
+- Classic er sammenlignet piksel for piksel med `457f199` i 9 bilder, også etter at New har vært på: 0 forskjeller.
+- Prosessortid per bilde i nærbildet: PE-600×900 −13 %, PE-1200×1500 +6 % mot Classic. Bakgrunnsbildene til New tar ca. 1,5–2 ganger så lang tid å male første gang (males mens kontoret vises).
+- Nye tester: `look_test.js`, `look_ui_test.js`, og `look_cost.js`/`look_shot.js` for måling og bilder. `visible_kit_test.js` går nå gjennom begge utseendene. Ikke testet på telefon.
+
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
 - Tittelskjermen: 30 bilder i sekundet (ca. 95 % → 50 %). Skift: høyst ca. 60 på 120 Hz-skjermer.
