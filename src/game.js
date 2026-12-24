@@ -215,9 +215,9 @@
     const o = B.find(x => !x.full && x.fits) || B.filter(x => !x.full).sort((a, b) => a.c.due - b.c.due)[0], was = ordP;
     ordP = o ? { id: 'o' + o.c.id, name: `${o.c.cust} · ${fmt.n(Math.floor(o.made))} / ${fmt.n(o.c.t)} t`, how: `${fmt.n(o.c.t)} t of ${PRODUCTS[o.c.key].name}, due day ${o.c.due}. It is delivered by itself after the shift.`, f: o.made / o.c.t }
       : { id: 'none', name: 'No open orders', how: 'What you make now is sold at spot price, or goes to stock.', f: 0 };
-    const row = $('ordRow'); if ($('ordName').textContent !== ordP.name) $('ordName').textContent = ordP.name; $('ordBar').style.width = Math.min(100, ordP.f * 100) + '%'; row.classList.toggle('none', !o);
+    const row = $('ordRow'); if (I18N.srcOf($('ordName')) !== ordP.name) $('ordName').textContent = ordP.name; $('ordBar').style.width = Math.min(100, ordP.f * 100) + '%'; row.classList.toggle('none', !o);
     if (!was || was.id !== ordP.id) goalCard();
-    else if (ordOnly && $('goalName').textContent !== ordP.name) $('goalName').textContent = ordP.name;
+    else if (ordOnly && I18N.srcOf($('goalName')) !== ordP.name) $('goalName').textContent = ordP.name;
   }
   const liveD = () => Object.assign({}, sim.D, { hist: Array.from(sim.D.hist), leftT: sim.leftNow() });
   const endBtns = () => [{ t: 'End shift', pri: true, fn: () => { if (mode === 'shift') endShift(shiftT < DAY_LEN); } }, { t: 'Keep crushing' }];
