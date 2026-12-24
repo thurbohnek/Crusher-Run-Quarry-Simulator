@@ -16,7 +16,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   if (await p.evaluate(() => !document.getElementById('hud') || document.getElementById('hud').classList.contains('hidden'))) throw new Error('first shift did not start from the office tour');
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_shift2.png' });
   await p.click('#coachNext'); await p.waitForTimeout(200); await p.click('#coachNext'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/t_shift4.png' });
-  await p.click('#coachNext'); await p.waitForTimeout(300);
+  await p.click('#coachNext'); await p.waitForTimeout(200); await p.click('#coachNext'); await p.waitForTimeout(300);   // five steps: the first is the opening order
   await p.click('#tFeed'); await p.waitForTimeout(6000); await p.screenshot({ path: 'shots/t_goal.png' });
   await p.click('#fMinus'); await p.waitForTimeout(1500); await p.screenshot({ path: 'shots/t_goal2.png' });
   console.log(await p.evaluate(() => JSON.stringify(Career.load().goals)));

@@ -92,10 +92,27 @@
   function toast(msg, ms = 3200, kind = '') {
     if ((tCur && tCur.msg === msg) || tq.some(t => t.msg === msg)) return;
     tq.push({ msg, ms, kind }); if (tq.length > 3) tq.shift();
-    if (!tCur) nextToast();
+    if (!tCur && !nCur) nextToast();
   }
+  // A notice: something the player must not miss (an order is finished, no more orders). One at a time in the toasts' place;
+  // the toasts wait behind it. It counts down only while the shift runs, so a pause or the overtime question keeps it.
+  let nCur = null; const nq = [];
+  function notice(n) { nq.push(n); if (!nCur) nextNotice(); }
+  function nextNotice() {
+    const el = $('notice'); nCur = nq.shift() || null;
+    if (!nCur) { el.classList.add('hidden'); clearTimeout(toastT); nextToast(); return; }
+    if (tCur) { tq.unshift(tCur); tCur = null; } clearTimeout(toastT); $('toast').classList.remove('show');
+    const n = nCur; n.left = n.ms;
+    el.className = 'notice ' + (n.kind || '');
+    el.innerHTML = `<b class="nt">${esc(n.title)}</b>${n.text.map(x => `<p>${esc(x)}</p>`).join('')}${n.btns ? `<div class="row">${n.btns.map((b, i) => `<button class="btn sm${b.pri ? ' pri' : ''}" data-n="${i}">${b.t}</button>`).join('')}</div>` : ''}`;
+    el.onclick = (e) => { const b = e.target.closest('[data-n]'); if (n !== nCur || (n.btns && !b)) return; nextNotice(); if (b && n.btns[+b.dataset.n].fn) n.btns[+b.dataset.n].fn(); };
+    if (n.snd) { Sound.ui(n.snd); buzz([40, 40, 80]); }
+  }
+  function noticeTick(dt) { if (nCur && (nCur.left -= dt) <= 0) nextNotice(); }
+  function clearNotices() { nq.length = 0; nCur = null; $('notice').classList.add('hidden'); }
   function nextToast() {
-    const el = $('toast'); tCur = tq.shift() || null;
+    const el = $('toast'); if (nCur) { tCur = null; el.classList.remove('show'); return; }   // a notice is up: the toasts wait
+    tCur = tq.shift() || null;
     if (!tCur) { el.classList.remove('show'); return; }
     el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? 2600 : tCur.ms));
@@ -154,14 +171,21 @@
   // ---------- goals (milestones) ----------
   function goalCard() {
     const el = $('goal'); if (!save || mode !== 'shift') { el.classList.add('hidden'); placeGoal(); return; }
+    ordOnly = false;
     const g = Career.nextGoal(save), A = ordA && !(g && LEARN.includes(g.id)) ? ordA : null;   // the first goals teach the controls: nothing over them
     el.classList.toggle('ord', !!A);
     if (A) {
-      el.classList.remove('hidden', 'done'); $('goalLab').textContent = 'Order'; $('goalName').textContent = A.text; $('goalHow').textContent = A.how; placeGoal();
+      el.classList.remove('hidden', 'done'); $('ordRow').classList.add('hidden'); $('goalLab').textContent = 'Order'; $('goalName').textContent = A.text; $('goalHow').textContent = A.how; placeGoal();
       if (goalShown !== A.text) { goalShown = A.text; goalOpen(7000); }
       return;
     }
-    if (!g || otOn || !g.live) { el.classList.add('hidden'); placeGoal(); return; }
+    const P = ordP; $('ordRow').classList.toggle('hidden', !P);
+    if (!g || otOn || !g.live) {
+      if (!P) { el.classList.add('hidden'); placeGoal(); return; }
+      el.classList.remove('hidden', 'done'); ordOnly = true; $('goalLab').textContent = 'Order'; $('goalName').textContent = P.name; $('goalHow').textContent = P.how; $('ordRow').classList.add('hidden'); placeGoal();
+      if (goalShown !== P.id) { goalShown = P.id; goalOpen(5000); }
+      return;
+    }
     el.classList.remove('hidden'); el.classList.remove('done');
     $('goalLab').textContent = `Goal ${Career.goalsDone(save) + 1}/${Career.goalsOf(save).length}`;
     const nm = g.name; $('goalName').textContent = nm; $('goalHow').textContent = g.how;
@@ -184,9 +208,43 @@
   function goalOpen(ms) { const el = $('goal'); el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
   addEventListener('resize', () => setTimeout(placeGoal, 50));
   $('goal').onclick = () => { if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
-  let goalT = 0, ordT = 0, ordA = null;
+  let goalT = 0, ordT = 0, ordA = null, ordP = null, ordSeen = {}, spotT = 0, ordOnly = false;
   const LEARN = ['tip1', 'crush5', 'feed', 'sledge', 'shift1'];
+  // how far the order being filled is: a line in the strip, also under the goal
+  function orderProgress(B) {
+    const o = B.find(x => !x.full && x.fits) || B.filter(x => !x.full).sort((a, b) => a.c.due - b.c.due)[0], was = ordP;
+    ordP = o ? { id: 'o' + o.c.id, name: `${o.c.cust} · ${fmt.n(Math.floor(o.made))} / ${fmt.n(o.c.t)} t`, how: `${fmt.n(o.c.t)} t of ${PRODUCTS[o.c.key].name}, due day ${o.c.due}. It is delivered by itself after the shift.`, f: o.made / o.c.t }
+      : { id: 'none', name: 'No open orders', how: 'What you make now is sold at spot price, or goes to stock.', f: 0 };
+    const row = $('ordRow'); if ($('ordName').textContent !== ordP.name) $('ordName').textContent = ordP.name; $('ordBar').style.width = Math.min(100, ordP.f * 100) + '%'; row.classList.toggle('none', !o);
+    if (!was || was.id !== ordP.id) goalCard();
+    else if (ordOnly && $('goalName').textContent !== ordP.name) $('goalName').textContent = ordP.name;
+  }
+  const liveD = () => Object.assign({}, sim.D, { hist: Array.from(sim.D.hist), leftT: sim.leftNow() });
+  const endBtns = () => [{ t: 'End shift', pri: true, fn: () => { if (mode === 'shift') endShift(shiftT < DAY_LEN); } }, { t: 'Keep crushing' }];
+  // an order is finished the moment what is made (with the stock) fills it: said once per order. When that was the last one,
+  // or there never was one: what the market takes, and that more costs money, when endDay's own sums say so
+  function orderNews(B) {
+    const S = ordSeen, now = []; for (const x of B) if (x.full && !S[x.c.id]) { if (x.c.id in S) now.push(x); else S[x.c.id] = 0; }   // seen full twice in a row (2 s apart): the grading can still move
+    for (const x of B) if (!x.full && S[x.c.id] === 0) delete S[x.c.id];
+    const none = !B.some(x => !x.full), D = now.length || (none && !S.spot && (spotT += 1) % 3 === 0) ? liveD() : null; if (!D) return;
+    const spot = none ? Career.spotNow(save, D) : null, text = [], lose = !!(spot && spot.loses && D.tonnes > 5), P = spot && PRODUCTS[spot.key].name;
+    if (!now.length && !lose) return;
+    if (now.length) {
+      const pay = new Map(Career.dryDay(save, D).deliveries.map(d => [d.c.id, d.kr])), sum = now.reduce((a, x) => a + (pay.get(x.c.id) || 0), 0); for (const x of now) S[x.c.id] = 1;
+      if (now.length > 1) text.push(now.slice(0, 3).map(x => `${x.c.cust}, ${fmt.n(x.c.t)} t`).join(' · ') + (now.length > 3 ? ' · …' : ''));
+      text.push(`${kr(sum)} is paid at the end of the shift.`);
+    }
+    if (none && spot) {
+      text.push((now.length ? 'You have no more orders. ' : 'You have no orders. ') + `The rest is sold at spot, and the market takes only about ${tt(Math.round(spot.takes / 5) * 5)} t of ${P} a day.`);
+      if (lose) { S.spot = 1; text.push('More crushing now loses money today. End the shift and pick a new order in the office.'); }
+    }
+    notice({ title: now.length > 1 ? `${now.length} orders finished` : now.length ? `Order finished: ${now[0].c.cust}, ${fmt.n(now[0].c.t)} t` : 'More crushing loses money', text, kind: now.length ? 'good' : 'warn', snd: now.length ? 'goal' : 'click', ms: lose ? 25 : now.length ? 10 : 12, btns: lose ? endBtns() : null });
+  }
+  // the first two days start with an order in the book: say so (on the very first shift the tour does, see shiftCoach)
+  const newOpening = () => save.contracts.find(c => c.opening && !c.made && c.due - c.days === save.day);
+  function sayOpening() { const o = newOpening(); if (o) notice({ title: `${save.day === 1 ? 'Your first order' : 'New order'}: ${fmt.n(o.t)} t for ${o.cust}`, text: ['It is in your book already. Crush it, and it is delivered by itself after the shift. The bar at the top shows how far you are.'], ms: 9, kind: 'good' }); }
   function orderTick() {
+    const B = Career.orderBook(save, sim.D); orderProgress(B); orderNews(B);
     const D = sim.D, a = D.tonnes > Career.paceT(save) * 0.08 ? Career.orderAlert(save, D, shiftT / DAY_LEN) : null;   // a first few tonnes, so the grading means something
     const k = (x) => x ? x.k + x.c.id : ''; if (k(a) === k(ordA)) { if (a && ordA && a.text !== ordA.text && $('goal').classList.contains('ord')) { goalShown = a.text; $('goalName').textContent = a.text; } ordA = a; return; }
     ordA = a; if (!$('goal').classList.contains('done')) goalCard();
@@ -262,7 +320,9 @@
   function shiftCoach() {
     if (!save || mode !== 'shift' || paused || save.tut.coachShift || (window.RC_NOTOUR && DEV())) return;
     save.tut.coachShift = 1; Career.store(save); studioEv('tutorial', { step: 'shift' });
+    const op = newOpening();
     coach([
+      ...(op ? [{ el: 'goal', text: `Your first order: ${fmt.n(op.t)} t for ${op.cust}. Crush it, and it is delivered by itself after the shift. The bar at the top shows how far you are.` }] : []),
       { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.' },
       { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.' },
       { el: 'tHammer', text: 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.' },
@@ -276,7 +336,7 @@
   let lastTap = 0;
   function tapOk() { const n = performance.now(); if (n - lastTap < 350) return false; lastTap = n; return true; }
   function title() {
-    mode = 'title'; paused = false; Render.resetView();
+    clearNotices(); mode = 'title'; paused = false; Render.resetView();
     $('goal').classList.add('hidden'); $('bOT').classList.add('hidden'); tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;   // (a toast still current here blocked every later toast)
     if (!sim || !sim.demo) sim = demoSim();
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false);
@@ -341,6 +401,7 @@
     if (!sim || !sim.demo) sim = demoSim();
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false);
     if (save.offersDay !== save.day && save.offers.length < 2) Career.genOffers(save);
+    Career.ensureOffer(save);
     goalsTick(null);
     renderOffice();
     Render.prewarm(save, Career.weather(save, save.day));   // the next shift's sky, quarry face and tiles, in idle time
@@ -371,15 +432,28 @@
         <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       </div>
       <div class="pad" id="tabBody"></div>
-      <div class="foot"><button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
+      <div class="foot">${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     { const tb = $('tabsBar'), on = tb.querySelector('.on'), fade = () => tb.classList.toggle('more', tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4);   // a fading edge shows the row scrolls
       if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20; fade(); tb.onscroll = fade; }
     $('bShift').onclick = startShift;
+    if ($('bReq')) $('bReq').onclick = () => { if (tapOk()) goRequests(); };
     const body = $('tabBody');
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, quarries: tabQuarries, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
     I18N.flush(); ov.scrollTop = keep; roTab = tab;
+  }
+  // no order in the book that can be finished: said at the Start button, with what an ordinary shift would leave
+  function noOrderHTML() {
+    if (Career.hasOrder(save)) return '';
+    const v = Career.forecast(save), r = CURRENCIES[fmt.cur].rate, x = Math.abs(v) * r, st = Math.max(10, Math.pow(10, Math.floor(Math.log10(Math.max(1, x))) - 1)), a = kr(Math.max(st, Math.round(x / st) * st) / r);   // two figures: it is a guess
+    return `<div class="noord" id="noOrd"><span>${save.contracts.length ? 'No order you can finish.' : 'No orders.'} ${v < 0 ? `You will probably lose about ${a} today.` : `You will probably make only about ${a} today.`}</span>${tab === 'orders' ? '' : '<button class="btn sm" id="bReq">See requests</button>'}</div>`;
+  }
+  // Orders, at the first request that can be delivered
+  function goRequests() {
+    Career.ensureOffer(save); Career.store(save); tab = 'orders'; renderOffice();
+    const o = save.offers.find(x => !x.need && canAccept(x) && Career.canFinish(save, x)), c = o ? document.querySelector(`[data-od="${o.id}"]`) : $('hReq'), ov = $('ovMain'); if (!c) return;
+    ov.scrollTop += c.getBoundingClientRect().top - ov.querySelector('.sticktop').getBoundingClientRect().bottom - 12; if (o) c.classList.add('spot');
   }
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // also ' : safe in any attribute
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -497,7 +571,7 @@
       ${save.contracts.length ? save.contracts.map(c => `<div class="card tap${c.grand ? ' grand' : ''}" data-od="${c.id}" role="button" tabindex="0"><div class="hd"><div>${c.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(c.cust)}</div><div class="d">${esc(c.job)}</div></div><div class="spec">due day ${c.due}</div></div>
         <div class="row" style="justify-content:space-between"><span>${prodName(c.key)}${c.fi ? ` <span class="chip ${lastFI() && lastFI() > c.fi ? 'warn' : 'run'}">FI ≤ ${c.fi}</span>` : ''}${c.frame ? ' <span class="chip run">weekly</span>' : ''}</span><b>${tt(c.made)} / ${tt(c.t)} t</b></div>
         <div class="meter"><i style="width:${Math.min(100, c.made / c.t * 100)}%"></i></div><div class="spec">${pt(c.price)} · ${dueLeft(c)}</div>${needsHTML(Career.checklist(save, c))}<div class="more">Tap for the whole order ›</div></div>`).join('') : '<p class="muted">No active orders. Without orders you sell at spot price, and demand is limited.</p>'}
-      <h3>Requests</h3>
+      <h3 id="hReq">Requests</h3>
       ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${Career.bookMax(save)}/${Career.bookMax(save)}): finish or cancel an order${Career.bookHeld(save) ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
       ${save.offers.length ? save.offers.map(o => `<div class="card tap${o.grand ? ' grand' : ''}" data-od="${o.id}" role="button" tabindex="0"><div class="hd"><div>${o.grand ? '<div class="lab" style="color:var(--amber)">★ Grand project</div>' : ''}<div class="t">${esc(o.cust)}</div><div class="d">${esc(o.job)}</div></div>
         <div class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="btn sm${Career.checklist(save, o).state === 'cant' ? '' : ' pri'}" data-acc="${o.id}" ${!canAccept(o) ? 'disabled' : ''}>${o.grand ? 'Accept all 3' : o.frameOf ? 'Sign' : 'Accept'}</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div>
@@ -898,9 +972,9 @@
     mode = 'shift';
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; help = null; helpT = 0; callTool(''); goalCard();
+    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard();
     Sound.ui('shiftStart');
-    if (!save.tut.coachShift) setTimeout(shiftCoach, 1200);
+    { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
     { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
@@ -943,7 +1017,7 @@
   $('bOT').onclick = () => { if (mode === 'shift') endShift(false); };
   function endShift(early, note) {
     if (mode !== 'shift') return;
-    mode = 'report';
+    mode = 'report'; clearNotices();
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     $('bOT').classList.add('hidden');
     sim.D.otHours = otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0;
@@ -1141,12 +1215,14 @@
   }
   function showReport(rep, early) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
-    const prod = Object.entries(rep.prod).filter(([, t]) => t > 0.05);
+    const prod = Object.entries(rep.prod).filter(([, t]) => t > 0.05), noBook = !save.over && !pendingFinale && !Career.hasOrder(save);
     const row = (a, b, cls = '') => `<span>${a}</span><span class="${cls}">${b}</span>`;
     ov.innerHTML = `<div class="pad">
       <span class="lab">${cap(rep.date)}${early ? ' · ended early' : ''}${rep.otHours > 0.05 ? ' · overtime ' + rep.otHours.toFixed(1) + ' h' : ''}</span>
       <h2>Shift over${rep.newBest ? ' · best day so far' : ''}</h2>
       <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:max(10px,.5em);color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
+      ${(rep.finished || []).map(x => `<div class="card fin"><i>✓</i><div><div class="t">Order finished: ${esc(x.c.cust)}</div><div class="d">${tt(x.c.t)} t of ${PRODUCTS[x.c.key].name}${x.kr ? ` · ${kr(x.kr)} today` : ''}</div></div></div>`).join('')}
+      ${noBook ? `<p class="noord">${save.contracts.length ? 'You have no order you can finish.' : 'You have no orders left.'} ${Career.forecast(save) < 0 ? 'Without a new one you will probably lose money tomorrow.' : 'Without a new one you will earn little tomorrow.'}</p>` : ''}
       <h3>Produced</h3>
       <div class="ledger">${prod.length ? prod.map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('') : row('Nothing came out of the crusher', '')}${rep.linesT ? row('From extra lines', tt(rep.linesT) + ' t') : ''}</div>
       ${rep.deliveries.length ? `<h3>Delivered on orders</h3><div class="ledger">${rep.deliveries.map(d => row(`${esc(d.c.cust)}: ${tt(d.take)} t`, kr(d.kr), 'pos')).join('')}</div>` : ''}
@@ -1159,7 +1235,7 @@
       ${rep.tip ? `<div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust && save.day > 2 ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
-      </div><div class="foot"><div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}<button class="btn pri" id="bOff">To the office</button></div></div>`;   // the buttons stay at the bottom: no scrolling to find them
+      </div><div class="foot"><div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}${noBook ? '<button class="btn pri half" id="bNewOrd">Get new orders</button><button class="btn half" id="bOff">To the office</button>' : '<button class="btn pri" id="bOff">To the office</button>'}</div></div>`;   // the buttons stay at the bottom: no scrolling to find them
     if ($('bVid')) $('bVid').onclick = async () => {
       const k = kitAds(); if (!k || rep.vid || adOn) return;
       const add = rep.baseIncome ?? rep.income;   // the amount the button offered
@@ -1175,6 +1251,7 @@
       if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
       adCard('Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
+    if ($('bNewOrd')) $('bNewOrd').onclick = () => { $('bOff').click(); if (mode === 'office') goRequests(); };
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { const seen = save.lastSeen; tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(seen); } };   // awayCheck: the app may have waited in the background on the report
   }
   // ---------- while you were away: a small crew kept a line going (idea 6); a video doubles it ----------
@@ -1272,7 +1349,7 @@
     if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
     const ovOn = !$('ovMain').classList.contains('hidden');
     if (mode === 'shift') {
-      if (!paused || !ovOn) { if (!paused) pauseMenu(); return true; }
+      if (!paused || !ovOn) { if (nCur) nextNotice(); else if (!paused) pauseMenu(); return true; }
       const b = $('bOdBack') || $('bBk') || $('bSetBk') || $('bRes'); if (b) b.click();   // handbook / settings -> pause menu -> continue
       return true;                                                         // the overtime question waits for an answer
     }
@@ -1701,7 +1778,7 @@
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
         goalT -= dt; if (goalT <= 0) { goalT = 0.5; goalsTick(sim.D); }
         helpT += sdt * (sim.skip || 1); if (helpT >= 0.5) { helpTick(helpT); helpT = 0; }
-        ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
+        noticeTick(dt); ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
       }
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself

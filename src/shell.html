@@ -113,6 +113,18 @@ button{font-family:inherit;color:inherit}
 .verd{display:flex;gap:calc(var(--u)*12);align-items:center;font-size:max(12px,calc(var(--u)*21));line-height:1.2}.verd .chip{flex:none}.chip.off{background:#3a3d42;color:#d6cfc0}
 .how{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:calc(var(--u)*10)}
 .card.spot{animation:spot .5s ease 4 alternate;border-color:var(--amber)}@keyframes spot{to{box-shadow:0 0 0 calc(var(--u)*6) rgba(255,208,0,.45)}}
+/* the order being filled: a line with a bar under the goal */
+.goalc .ordr{flex-basis:100%;display:flex;align-items:center;gap:calc(var(--u)*14);font-size:max(11px,calc(var(--u)*20));font-weight:600;line-height:1.1}
+.ordr span{flex:none;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ordr i{flex:1;height:calc(var(--u)*9);border-radius:calc(var(--u)*5);background:rgba(0,0,0,.55);overflow:hidden}.ordr u{display:block;height:100%;width:0;background:var(--green)}
+.ordr.none{color:var(--muted)}.ordr.none i{display:none}
+/* a notice: an order is finished, no orders left. In the toasts' place, which wait behind it */
+.notice{position:absolute;z-index:4;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:rgba(14,15,17,.97);border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*14) calc(var(--u)*18);display:flex;flex-direction:column;gap:calc(var(--u)*8);box-shadow:0 calc(var(--u)*8) calc(var(--u)*26) rgba(0,0,0,.6);pointer-events:auto;animation:nin .25s ease-out}
+.notice.good{border-color:var(--green)}.notice .nt{font-size:calc(var(--u)*31);line-height:1.1;color:var(--amber)}.notice.good .nt{color:var(--green)}.notice p{font-size:max(12.5px,calc(var(--u)*24));line-height:1.25}.notice .btn{flex:1 1 0}
+@keyframes nin{from{transform:translateY(calc(var(--u)*30));opacity:0}}
+.far .notice{bottom:calc(var(--u)*400 + var(--sab))}#wrap.hoisting .notice{bottom:calc(var(--u)*330 + var(--sab))}
+.noord{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*14);background:#3a2008;border:calc(var(--u)*2) solid #ff9c50;border-radius:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*14);margin-bottom:calc(var(--u)*10);font-size:max(12.5px,calc(var(--u)*24));line-height:1.2;color:#ffd9b0}
+.foot .noord .btn{width:auto;flex:none}p.noord{margin:0}.foot .half{flex:1 1 0;width:auto;padding-left:calc(var(--u)*10);padding-right:calc(var(--u)*10)}
+.card.fin{flex-direction:row;align-items:center;gap:calc(var(--u)*16);border-color:var(--green);background:#1d2a1b}.card.fin i{flex:none;width:calc(var(--u)*44);height:calc(var(--u)*44);border-radius:50%;background:var(--green);color:#111;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700}
 .goalbox{border-left:calc(var(--u)*6) solid var(--amber)}
 .ms{display:flex;flex-direction:column;gap:calc(var(--u)*6)}
 .msi{display:flex;gap:calc(var(--u)*12);align-items:flex-start;padding:calc(var(--u)*8) calc(var(--u)*10);background:var(--card);border-radius:calc(var(--u)*8);font-size:max(11px,calc(var(--u)*21))}
@@ -272,8 +284,9 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   </div>
   <button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button>
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>
-  <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/28</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span></div>
+  <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/28</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span><span class="ordr hidden" id="ordRow"><span id="ordName"></span><i><u id="ordBar"></u></i></span></div>
   <div class="toast" id="toast"></div>
+  <div class="notice hidden" id="notice" role="alert"></div>
   <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Drop it</button><button class="btn pri" id="bAside">Set aside</button></div></div>
 
   <div class="tools hidden" id="tools">
