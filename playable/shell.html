@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Crusher Run: Quarry Simulator · Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved. Test page, built by playable/build.js -->
+<html lang="en"><head><meta charset="utf-8"><title>Crusher test yard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<style>
+/*FONTS*/
+:root{--ink:#f1ece2;--muted:#b3ac9e;--amber:#ffd000;--red:#e1412a;--green:#8fc46a;--line:rgba(241,236,226,.16);--ui:"Barlow Condensed","Arial Narrow",Arial,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0f1012;color:var(--ink);overflow:hidden;font-family:var(--ui);user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1a1a1a;display:flex;flex-direction:column;justify-content:space-between}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#top{position:relative;padding-top:env(safe-area-inset-top,0px);background:linear-gradient(rgba(12,13,15,.94),rgba(12,13,15,.72));border-bottom:1px solid rgba(255,208,0,.45)}
+#tabs{display:flex;gap:6px;padding:6px 8px 0}
+#tabs button{flex:1;height:40px;border:1px solid var(--line);border-radius:6px;background:#24272c;font-weight:700;font-size:15px;letter-spacing:.03em;padding:0 4px;white-space:nowrap}
+#tabs button.on{background:var(--amber);color:#14161a;border-color:var(--amber)}
+#tabs #snd{flex:0 0 44px;font-size:13px}
+#hud{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:10px;align-items:center;padding:6px 10px 7px}
+.lab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;white-space:nowrap;line-height:1.1}
+.val{font-size:21px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}.val small{font-size:12px;color:var(--muted);font-weight:600;margin-left:2px}
+.chip{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:5px 9px;border-radius:4px;background:#2c3e57;color:#cfe3ff;min-width:76px;text-align:center}
+.chip.run{background:#294a22;color:#c7f0a6}.chip.warn{background:#5a3d0a;color:#ffd892}.chip.bad{background:#6e1f13;color:#ffc9bd}
+#tip{position:relative;margin:6px 8px 0;padding:6px 10px;background:rgba(14,15,17,.86);border-left:4px solid var(--green);font-size:15px;font-weight:600;line-height:1.2;min-height:30px;pointer-events:none}
+#tip.warn{border-color:var(--amber)}#tip.bad{border-color:var(--red)}
+#mid{flex:1;pointer-events:none;position:relative}
+#views{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#views button{height:40px;min-width:64px;border-radius:20px;border:1px solid rgba(241,236,226,.35);background:rgba(14,15,17,.8);font-weight:700;font-size:14px;padding:0 12px}
+#views button.on{border-color:var(--amber);color:var(--amber)}
+#panel{position:relative;background:linear-gradient(rgba(16,17,20,.9),rgba(12,13,15,.97));border-top:1px solid var(--line);padding:7px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+#gauges{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:6px;margin-bottom:5px}
+.g{background:#1d2024;border:1px solid var(--line);border-radius:7px;padding:5px 7px;min-width:0;height:66px;position:relative;overflow:hidden}
+.g.hot{border-color:var(--red);background:#3a1812}
+.g .val{font-size:18px}
+.bar{position:relative;height:13px;border-radius:3px;background:#0e0f11;margin-top:5px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:0 0;background:#c9c2b2}
+.bar b{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.34);border:solid var(--green);border-width:0 2px}
+.bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--red)}
+#curve{position:absolute;right:4px;bottom:3px;width:calc(100% - 8px);height:43px}
+.row{display:grid;grid-template-columns:74px 44px 1fr 44px;align-items:center;gap:6px;height:44px}
+.row .v{font-size:17px;font-weight:700;white-space:nowrap;line-height:1}.row .v small{font-size:12px;color:var(--muted)}
+.row button{height:40px;border-radius:20px;border:1px solid rgba(241,236,226,.35);background:#25282d;font-size:23px;font-weight:700;line-height:1;padding:0}
+.row button.auto{font-size:13px;letter-spacing:.03em}.row button.auto.on{background:var(--green);color:#132008;border-color:var(--green)}
+.row input{width:100%;height:40px;margin:0;accent-color:var(--amber);touch-action:none}
+#btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:4px}
+#btns button{height:48px;border-radius:7px;border:2px solid rgba(241,236,226,.2);background:#24272c;font-weight:700;font-size:15px;line-height:1.05;padding:0 2px}
+#btns .red{background:#6d1f14;border-color:#ff9c88}#btns .green{background:#284a1f;border-color:#a7dd86}#btns .call{border-color:var(--amber);background:#4d400b}
+#btns small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+#perf{position:absolute;left:8px;bottom:8px;font:11px/1.25 monospace;background:rgba(0,0,0,.6);padding:4px 6px;white-space:pre;display:none}
+.hide{display:none!important}
+@media (max-height:700px){#tabs button{height:36px}.g{height:58px}.row{height:40px}#btns button{height:42px}#tip{font-size:14px;margin-top:4px}}
+</style></head><body>
+<div id="wrap"><canvas id="cv"></canvas>
+<div id="top"><div id="tabs"></div>
+<div id="hud"><span class="chip run" id="state">Running</span><div><div class="lab">Output</div><div class="val"><span id="hT">0</span><small>t/h</small></div></div><div><div class="lab">Top size</div><div class="val"><span id="hS">–</span><small>mm</small></div></div><div><div class="lab">Cubical</div><div class="val"><span id="hC">–</span><small>%</small></div></div></div></div>
+<div id="tip"></div>
+<div id="mid"><div id="perf"></div><div id="views"></div></div>
+<div id="panel"><div id="gauges"></div><div id="rows"></div><div id="btns"></div></div>
+</div>
+<script>
+/*JS*/
+</script></body></html>
