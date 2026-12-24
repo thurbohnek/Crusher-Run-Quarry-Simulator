@@ -1,5 +1,15 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – mer å bygge for de som har kommet langt (gren `more-gear`, ikke flettet, ikke pushet)
+- **Stort anlegg** (Equipment → Big plant, fra PE-1200, bare den lange økonomien): kjegleknuser 250 kW og 600 kW, stort sikteverk med lange transportbånd, vaskeanlegg for sand, trafostasjon og jernbanespor med silo. Kapasitet, produktfordeling, flisighet, strøm og slitedeler følger med. Alt er tegnet i de bufrede bildene.
+- **Flere steinbrudd** (ny fane «Quarries», vises fra PE-900): kjøp Northern Ridge, Harbour Cliffs og Black Fell, hvert med egen stein, egne priser og egen utsikt. Du jobber i ett, bestyrere driver resten og betaler 15, 22 eller 30 % av det du selv tjente der de siste 20 skiftene. Bytt når som helst mellom skift. Ordrene venter, og fristene flyttes med dagene du er borte.
+- «Move here» etter det store prosjektet er som før.
+- **Lagring:** fortsatt versjon 5. Bruddet du driver ligger i de vanlige feltene, resten i `estate`. En eldre versjon leser lagringen som et vanlig firma og lar `estate` være. `healEstate` rydder opp hvis den eldre versjonen har flyttet firmaet. En ødelagt `estate` gir reservekopien, som før.
+- Tidlig spill er uendret: 25 skift med PE-400 og PE-600 og 40 med PE-900 gir de samme rapportene som `457f199`.
+- Priser i `UPGRADES`, `QUARRIES` (`buy`) og `MANAGERS`, ganget med 6 som alt annet i den lange økonomien. `test/late_game.js` viser dagen for hvert kjøp (`RICH=1` starter på dag 118 med 51,6 millioner).
+- Firma på den gamle økonomien får ikke dette før de oppgraderer. Fra PE-1200 har de et kort under Equipment som viser vei.
+- Nye tester: `estate_test`, `estate_ui`, `late_game`. `visible_kit_test` er utvidet. Ikke testet på telefon.
+
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
 - Tittelskjermen: 30 bilder i sekundet (ca. 95 % → 50 %). Skift: høyst ca. 60 på 120 Hz-skjermer.

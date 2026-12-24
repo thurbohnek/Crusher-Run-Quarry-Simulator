@@ -1080,7 +1080,7 @@ const Career = (() => {
     endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
-    lineK, priceK, CONE_CAP, SCREENED, big, developed, parked, ownCount, managed, MANAGERS, managerPrice, hireManager, siteLook, buyPrice, quarriesForSale, buyQuarry, switchQuarry, needsForQuarry, netAvg,
+    lineK, priceK, CONE_CAP, SCREENED, big, developed, parked, ownCount, managed, MANAGERS, managerPrice, hireManager, siteLook, buyPrice, quarriesForSale, estateOf, buyQuarry, switchQuarry, needsForQuarry, netAvg,
     QUARRIES, quarryMoves, moveQuarry, grandInfo, flakiness, CHIPS, BIDS, bidChance, placeBid, rescueTerms, rescue, awayProduction, addStock, advice
   };
 })();

@@ -419,7 +419,7 @@
     const h = 26 + L * 9, pc = TIERS[L].paint[0].join(','), x0 = 300;   // the plant: its crusher grows with the size bought, a secondary stands beside it
     const plant = `<path d="M${x0} 146h${h}l6 ${-h}h${-h * 0.8}z" fill="rgb(${pc})"/><circle cx="${x0 + 3}" cy="${146 - h * 0.62}" r="${h * 0.34}" fill="#26282b"/><circle cx="${x0 + 3}" cy="${146 - h * 0.62}" r="${h * 0.13}" fill="rgb(${pc})"/><path d="M${x0 + h * 0.5} ${146 - h}l${h * 1.3} -8v9l${-h * 1.3} 8z" fill="#d9a21c"/><path d="M${x0 - 4} 144 230 ${120 - L * 3}" stroke="#2c2e31" stroke-width="5"/><path d="M${190 - L * 6} 146 230 ${122 - L * 3} ${270 + L * 4} 146z" fill="${col(0.8)}"/>`
       + (s.up.kjegle || s.up.hsi ? `<path d="M126 146l6 -${22 + (s.up.cone || 0) * 6}h26l6 ${22 + (s.up.cone || 0) * 6}z" fill="#8d979c"/><path d="M130 ${122 - (s.up.cone || 0) * 6}h30l-7 -9h-16z" fill="#e0a21d"/>` : '') + (s.up.rail ? '<path d="M420 146h200" stroke="#b9bec2" stroke-width="4"/><path d="M440 142l4 -20h64l4 20zM524 142l4 -20h64l4 20z" fill="#8c4a33"/>' : '') + Array.from({ length: s.up.lines || 0 }, (_, k) => `<path d="M${470 + k * 74} ${k ? 74 : 98}h22v-20h-22zm-20 -14h20v-7h-20z" fill="${k ? '#4a7a54' : '#3a6896'}"/>`).join('');
-    return `<svg viewBox="0 0 640 152" style="display:block;width:100%;border-radius:calc(var(--u)*6)${dim ? ';filter:saturate(.45) brightness(.75)' : ''}" role="img" aria-label="${Career.QUARRIES[i].name}"><defs><linearGradient id="qs${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R[0]}"/><stop offset=".6" stop-color="${R[1]}"/></linearGradient></defs><rect width="640" height="152" fill="url(#qs${i})"/>${back}${bench}<rect y="146" width="640" height="6" fill="${col(0.62)}"/>${dim ? '' : plant}</svg>`;
+    return `<svg viewBox="0 0 640 152" style="display:block;width:100%;border-radius:calc(var(--u)*6)${dim ? ';filter:saturate(.45) brightness(.75)' : ''}" role="img" aria-label="${Career.QUARRIES[i].name}"><defs><linearGradient id="qs${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R[0]}"/><stop offset=".6" stop-color="${R[1]}"/></linearGradient></defs><rect width="640" height="152" fill="url(#qs${i})"/>${back}<path d="M46 74H640V152H0V98z" fill="${col(0.9)}"/>${bench}<rect y="146" width="640" height="6" fill="${col(0.62)}"/>${dim ? '' : plant}</svg>`;
   }
   const pctOf = (v) => (v >= 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + '%';
   function quarryFacts(q) {   // its character in a few words; what is as at home is left out
@@ -429,7 +429,7 @@
     const up = s.up, o = [TIERS[s.tier].name]; if (up.kjegle) o.push(up.cone ? ['', '250 kW cone', '600 kW cone'][up.cone] : 'cone crusher'); else if (up.hsi) o.push('impact crusher'); else if (up.sikt) o.push('screening plant'); if (up.lines) o.push(up.lines + 1 + ' lines'); return o.join(', ');
   }
   function tabQuarries(el) {
-    const here = save.quarry || 0, M = Career.MANAGERS, mine = Career.managed(save), sale = Career.quarriesForSale(save), pay = mine.reduce((a, x) => a + x.pay, 0), needs = Career.needsForQuarry(save), can = Career.developed(save) || mine.some(x => x.site.dev), myPay = save.estate ? Career.netAvg(save.estate.net) : 0;
+    const here = save.quarry || 0, M = Career.MANAGERS, mine = Career.managed(save), sale = Career.quarriesForSale(save), pay = mine.reduce((a, x) => a + x.pay, 0), needs = Career.needsForQuarry(save), can = Career.developed(save) || mine.some(x => x.site.dev), myPay = Career.netAvg(Career.estateOf(save).net);
     const crew = (i, lv) => { const n = M[lv + 1], p = n && Career.managerPrice(save, i); return n ? `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-mgr="${i}" ${save.money >= p ? '' : 'disabled'}>${n.name} (${Math.round(n.share * 100)}%) · ${kr(p)}</button>` : ''; };
     const lvH = save.estate ? save.estate.mgr || 0 : 0;
     el.innerHTML = `
@@ -648,7 +648,7 @@
           ${own ? '<span class="chip run">Owned</span>' : `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-buy="${u.id}" ${save.money >= p ? '' : 'disabled'}>${kr(p)}</button>`}</div></div>`;
       }
     }
-    if (Career.ek(save) === 1 && save.tier >= 3 && !save.over) html += `<h3>More to build</h3><div class="card"><div class="d">Bigger cones, a washing plant, a rail siding, the PE-1500 and more quarries are in the longer economy.</div><div class="row"><button class="btn sm" id="bMoreEcon">See the upgrade</button></div></div>`;
+    if (Career.ek(save) === 1 && save.tier >= 3 && !save.over) html += `<h3>More to build</h3><div class="card"><div class="d">A bigger jaw, bigger cones, a washing plant, a rail siding and more quarries are in the longer economy.</div><div class="row"><button class="btn sm" id="bMoreEcon">See the upgrade</button></div></div>`;
     html += `<p class="muted">Short of money? Borrow from the bank with the machines as security.</p>`;
     el.innerHTML = html;
     if ($('bMoreEcon')) $('bMoreEcon').onclick = () => upgradeDialog('equipment');
