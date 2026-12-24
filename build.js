@@ -2,7 +2,7 @@
 // Bundles src/ into one self-contained HTML file. The fonts (SIL OFL, src/fonts/) are embedded so the game works
 // offline in the iPhone and Android apps and loads nothing from other sites.
 const fs = require('fs');
-const order = ['util','phys','rocks','machine','sim','career','audio','render','game'];
+const order = ['util','i18n','lang_de','phys','rocks','machine','sim','career','audio','render','game'];
 const js = order.map(n => `/* ---- ${n}.js ---- */\n` + fs.readFileSync(`src/${n}.js`, 'utf8').replace(/^'use strict';\n/, '')).join('\n');
 const FONTS = [
   ['Barlow Condensed', 400, 'barlow-condensed-latin-400-normal'], ['Barlow Condensed', 500, 'barlow-condensed-latin-500-normal'],
