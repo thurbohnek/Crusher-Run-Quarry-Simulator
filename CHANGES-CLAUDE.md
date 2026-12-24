@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – studio-kit 1.4.14: mindre datatrafikk (beta)
+- Oppdateringssjekken lastet ned hele siden hvert 10. minutt, også uten endringer. Nå svarer nettstedet 304 når ingenting er nytt. Prøvd mot en lokal server; ikke i appene ennå.
+
 ## 2026-12-24 – New-grafikken gjelder nå selve maskinen (gren `machine-look`, ikke pushet)
 - Ørjan byttet på sin egen telefon og så ingen forskjell: i nærbildet var det bare bakgrunnen som skiftet. Nå er knuseren, steinene og støvet tegnet på nytt i New (`src/look_machine.js`).
 - Rammen er støpegods med dype lommer, ribber, sveis, muttere og rust som renner. Snittflata er rød, som på en modell. Svingkjeften er en kasse med lommer og lagerhus i stål. Kjeveplatene har tydelige, blanke tenner. Kammeret har slitasjeplater og lys ovenfra. Nytt svinghjul, motor, mater, leddplate og fjær.
