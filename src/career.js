@@ -613,6 +613,20 @@ const Career = (() => {
       }
     }
     s.offersDay = s.day;
+    ensureOffer(s);
+  }
+  // with nothing in the book that can be finished, there is always a request that can. The same one all day, so
+  // declining it and coming back brings no better price. Not for a company on the original economy (its requests are as before)
+  function canFinish(s, o) { const k = checklist(s, o); return k.state === 'ok' || k.state === 'do' || (k.state === 'late' && !k.big); }
+  const hasOrder = (s) => s.contracts.some(c => canFinish(s, c));
+  function ensureOffer(s) {
+    if (ek(s) === 1 || hasOrder(s) || s.offers.some(o => !o.need && canFinish(s, o))) return false;
+    const r = makeRng(s.seed + s.day * 577), out = outlook(s), [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)], days = 2 + Math.floor(r() * 2), f = 1.1 + r() * 0.6, pr = 1.1 + r() * 0.08;
+    for (const key of Object.keys(out).filter(k => canMake(s).includes(k)).sort((a, b) => out[b] - out[a])) {
+      const o = { id: freeId(s, s.day * 10 + 7), cust, job, key, t: Math.max(30, Math.round(out[key] * f / 10) * 10), price: Math.round(PRODUCTS[key].price * priceK(s, key) * pr), days, need: false, made: 0 };
+      if (canFinish(s, o)) { s.offers.push(o); return true; }
+    }
+    return false;
   }
   // The grand project: the last stretch of a motorway, three lots at once, the game's final job
   function grand2Ready(s) { const g = s.grand2; return !!g && ek(s) > 1 && !g.done && !g.active && !(s.estate && Object.values(s.estate.parked).some(x => x.g2)) && (!s.grand || s.grand.state === 'done') && s.tier >= 3 && !!(s.up.kjegle || s.up.hsi) && s.stats.totalT >= g.target; }
@@ -758,7 +772,8 @@ const Career = (() => {
 
   // ---------- end of day ----------
   function abrasive(byMat) { let t = 0, a = 0; for (const k in byMat) { if (!MATS[k] || MATS[k].soil) continue; t += byMat[k]; a += byMat[k] * MATS[k].ai; } return t ? a / t : 0.3; }
-  function endDay(s, D, sim) {
+  // dry: only the money is wanted (dryDay below), so it stops before tomorrow is set up
+  function endDay(s, D, sim, dry) {
     const day = s.day;
     const T = TIERS[s.tier];
     const rep = { day, date: dateStr(day), lines: [], costs: [], deliveries: [], events: [] };
@@ -881,6 +896,9 @@ const Career = (() => {
     if (s.money < -100000) s.neg++; else s.neg = 0;
     if (s.neg >= 5) s.over = true;
     rep.money = s.money; rep.netDay = income - costs - (rep.costs.find(c => c[0].startsWith('Neighbour complaint')) ? 8000 : 0);
+    // not part of the stored report (JSON leaves it out): the orders finished today, with what they paid today
+    Object.defineProperty(rep, 'finished', { value: done.map(c => ({ c, kr: (rep.deliveries.find(d => d.c === c) || { kr: 0 }).kr })), enumerable: false });
+    if (dry) return rep;
     s.day++;
     s.offers = s.offers.filter(o => o.grand || Math.random() < 0.6);
     // the grand project: offered once the quarry is big enough; declined, it comes back ten days later
@@ -1194,12 +1212,38 @@ const Career = (() => {
     if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the jaw full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
     return { state, big, rows, next, css, sort, per, shifts: n, days, left, kit };
   }
+  // ---------- the shift so far, as endDay would settle it ----------
+  function madeSoFar(s, D) {
+    const prod = Object.assign({}, classify(s, D.hist, D.tonnes)), ln = lineOutput(s, D.hist, D.tonnes).prod;
+    for (const k in ln) prod[k] = (prod[k] || 0) + ln[k]; if (D.armourT > 0.05) prod.armour = (prod.armour || 0) + D.armourT;
+    return prod;
+  }
+  // every order in the book with what it has if the shift ended now: { c, made, full }
+  function orderBook(s, D) {
+    const prod = madeSoFar(s, D), stock = Object.assign({}, s.stock); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
+    const got = new Map(fillOrders(stock, s.contracts).map(x => [x.c, x.take]));
+    return s.contracts.map(c => { const made = c.made + (got.get(c) || 0); return { c, made, full: isFull(c, made), fits: usable(prod, c.key) > 0.5 }; });
+  }
+  // the books for a day on a copy of the company: nothing in s changes
+  function dryDay(s, D) { return endDay(JSON.parse(JSON.stringify(s)), D, null, true); }
+  // no open orders: what the market takes of today's main product, and whether more crushing costs more than it brings in
+  function spotNow(s, D) {
+    const prod = madeSoFar(s, D), top = Object.entries(prod).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; if (!top || !(D.tonnes > 1)) return null;
+    const k = 1 + Math.max(5, paceT(s) * 0.04) / D.tonnes, byMat = {}; for (const m in D.byMat) byMat[m] = D.byMat[m] * k;
+    const more = Object.assign({}, D, { tonnes: D.tonnes * k, hist: Array.from(D.hist).map(v => v * k), byMat, kWh: D.kWh * k, fedT: Math.max(0, D.fedT - (D.leftT || 0)) * k, leftT: 0 });
+    return { key: top[0], takes: demand(s, top[0], s.day), loses: dryDay(s, more).netDay < dryDay(s, D).netDay };
+  }
+  // an ordinary shift (your average, at the setting you have) with the book as it is: what it would leave
+  function forecast(s) {
+    const T = paceT(s), dep = deposit(s), W = Object.values(dep).reduce((a, b) => a + b, 0), soil = s.up.scalper ? 0 : s.strip ? 0.05 : 0.2, byMat = { jord: T * soil };
+    for (const k in dep) byMat[k] = T * (1 - soil) * dep[k] / W;
+    return dryDay(s, { tonnes: T, hist: gradingAt(s, s.css).map(v => v * T), byMat, kWh: T * 0.25, crushes: 0, blows: 0, spalls: 0, splits: 0, trips: 0, toggles: 0, fedT: T, jamT: 0, scrap: 0, runT: 100, armourT: T * armourShare(s) }).netDay;
+  }
   // during a shift: the one thing that is wrong right now for the orders in the book, or null.
   // D: the shift so far; frac: how much of the shift is gone
   function orderAlert(s, D, frac) {
     if (!s.contracts.length) return null;
-    const prod = Object.assign({}, classify(s, D.hist, D.tonnes)), ln = lineOutput(s, D.hist, D.tonnes).prod;
-    for (const k in ln) prod[k] = (prod[k] || 0) + ln[k]; if (D.armourT > 0.05) prod.armour = (prod.armour || 0) + D.armourT;
+    const prod = madeSoFar(s, D);
     const stock = Object.assign({}, s.stock); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
     const got = fillOrders(stock, s.contracts), of = (c) => (got.find(x => x.c === c) || { take: 0 }).take;
     const open = s.contracts.filter(c => !isFull(c, c.made + of(c))).sort((a, b) => a.due - b.due);
@@ -1256,7 +1300,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
