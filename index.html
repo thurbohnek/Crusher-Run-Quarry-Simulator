@@ -6155,16 +6155,17 @@ const Look = (() => {
   // the shadow of a thing w wide and hh high (mm), standing at 0,0 of the context: under the thing, whatever is drawn first
   let base = null;
   function shade(g, w, hh = 2600) {
-    const t = base || g; t.save(); if (base) t.setTransform(g.getTransform()); const L = E.light, a = clamp(L.shadow * 1.3, 0.08, 0.5), kx = -L.lx * 0.95;
+    const t = base || g; t.save(); if (base) { const M = g.getTransform(); t.setTransform(M.a, 0, 0, M.d, M.e, M.f + kitY); } const L = E.light, a = clamp(L.shadow * 1.3, 0.08, 0.5), kx = -L.lx * 0.95;
     for (const [f, o] of [[1.06, 0.45], [1, 0.55]]) { t.fillStyle = `rgba(26,22,34,${a * o})`; t.beginPath(); t.moveTo(w * 0.02, -40); t.lineTo(w * 0.98, -40); t.lineTo(w * 0.98 + hh * kx * f, hh * 0.17 * f); t.lineTo(w * 0.05 + hh * kx * f, hh * 0.19 * f); t.closePath(); t.fill(); }
     t.fillStyle = `rgba(18,14,22,${a * 0.9})`; t.beginPath(); t.ellipse(w / 2, 20, w * 0.52, 110, 0, 0, TAU); t.fill(); t.restore();
   }
   // everything out on the site is painted on a layer of its own, so it gets the same rim of sunlight as the crusher
-  let kitC = null;
+  let kitC = null, kitY = 0;   // kitY: the layer starts here, above the highest thing (canvas pixels)
   function kitLayer(g, sim, C) {
-    if (qOf(sim, C) > 150) return null; kitC = E.off(g.canvas.width, g.canvas.height); const t = kitC.getContext('2d'); t.setTransform(g.getTransform()); base = g; return t;
+    if (qOf(sim, C) > 150) return null; const M = g.getTransform(), y = M.f + M.d * (GY - 16500 / sim.mmpx); kitY = Math.round(clamp(y, 0, g.canvas.height - 1)); if (M.f + M.d * GY > g.canvas.height * 2) return null;
+    kitC = E.off(g.canvas.width, g.canvas.height - kitY); const t = kitC.getContext('2d'); t.setTransform(M.a, 0, 0, M.d, M.e, M.f - kitY); base = g; return t;
   }
-  function kitDone(g, k) { base = null; finish(kitC, k, { light: 0, rim: 1.1, rimA: isNaN(E.light.contrast) ? 0.4 : 0.42 * E.light.contrast }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kitC, 0, 0); g.restore(); E.drop(kitC); kitC = null; }
+  function kitDone(g, k) { base = null; finish(kitC, k, { light: 0, rim: 1.1, rimA: isNaN(E.light.contrast) ? 0.4 : 0.42 * E.light.contrast }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kitC, 0, kitY); g.restore(); E.drop(kitC); kitC = null; }
   // small things of a working quarry, and stand-ins where nothing has been bought yet
   function props(g, sim, C) {
     const up = sim.up, mm = sim.mmpx, S = site(sim), W2 = (x) => x * 1000 / mm;
@@ -6202,7 +6203,7 @@ const Look = (() => {
   function under(g, sim, weather, C, L, k) {
     const G = Machine.G, mm = sim.mmpx, P = (v) => v / mm, st = sim.stacker(), F0 = G.FEED, tr = sim.trGeom(), wet = wetOf(weather), winter = weather && weather.kind === 'snow';
     // soft shadows: the outline of everything that stands here, laid down on the ground to the right and towards you
-    const x0 = st.head.x - (sim.up.cone ? P(14000) : 700), x1 = F0.x1 + 26000 / mm, y0 = 1070, y1 = 1130 + P(3400) + 330, s = clamp(260 / (y1 - y0), 0.01, 0.16) * 1, w = Math.min(1400, (x1 - x0) * s), sx = w / (x1 - x0), h = (y1 - y0) * s;
+    const x0 = st.head.x - (sim.up.cone ? P(14000) : 700), x1 = F0.x1 + 26000 / mm, y0 = 1070, y1 = 1130 + P(3400) + 330, farQ = qOf(sim, C) < 110, s = farQ ? clamp(520 / (y1 - y0), 0.02, 0.32) : clamp(260 / (y1 - y0), 0.01, 0.16), w = Math.min(farQ ? 2800 : 1400, (x1 - x0) * s), sx = w / (x1 - x0), h = (y1 - y0) * s;
     if (!shC) shC = E.off(1, 1); shC.width = Math.ceil(w); shC.height = Math.ceil(h);
     const q = shC.getContext('2d'), kx = -L.lx * 0.95, ky = 0.2; q.setTransform(sx, 0, 0, s, -x0 * sx, -y0 * s); q.fillStyle = '#000';
     const cast = (...p) => { q.beginPath(); p.forEach(([x, hh], i) => { const X = x + hh * kx, Y = 1130 + hh * ky; i ? q.lineTo(X, Y) : q.moveTo(X, Y); }); q.closePath(); q.fill(); };
@@ -6990,7 +6991,7 @@ const Render = (() => {
   }
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
-    const u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * 40) / 40;
+    const nu = Look.on ? 20 : 40, u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * nu) / nu;   // (New: more to paint, so half as often)
     const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
