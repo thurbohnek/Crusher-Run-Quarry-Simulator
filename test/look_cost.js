@@ -6,7 +6,7 @@ const { chromium } = require('playwright'), fs = require('fs'), { html } = requi
   const med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
   for (const [n, o] of [['PE-600x900 close-up', { tier: 1 }], ['PE-1200x1500 close-up', { tier: 3, secs: 6 }], ['PE-600x900 show all', { tier: 1, view: 'all', pile: 500 }], ['PE-1500x2000 show all, everything bought', { tier: 4, secs: 3, css: 225, view: 'all', pile: 900, up: { early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, sikt: true, kjegle: true, vsi: true, scalper: true, loader: 3, cone: 2, screen2: true, power: true, wash: true, rail: true } }]]) {
     const r = { classic: [], new: [] }, q = { classic: [], new: [] };
-    for (let k = 0; k < 3; k++) for (const look of k % 2 ? ['new', 'classic'] : ['classic', 'new']) {
+    for (let k = 0; k < 5; k++) for (const look of k % 2 ? ['new', 'classic'] : ['classic', 'new']) {
       await p.evaluate(o => scene(o), Object.assign({ weather: 'sun', look }, o)); let t = cpu(); await p.evaluate(() => timeIt(40)); r[look].push((cpu() - t) / 40);
       t = cpu(); await p.evaluate(() => { for (let i = 0; i < 8; i++) { S.o.hour = 9 + i * 0.4; timeIt(1); } }); q[look].push((cpu() - t) / 8);   // the light moves a step: the surroundings are painted again
     }

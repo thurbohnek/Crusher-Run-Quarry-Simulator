@@ -17,6 +17,13 @@
 - Er boka tom, finnes det alltid en forespørsel som kan leveres (`ensureOffer`), bare i den lange økonomien.
 - **Rapporten:** ferdige ordrer øverst, og «Get new orders» som hovedknapp når boka er tom.
 - Ny test `order_news_test.js`. De nye tekstene mangler oversettelse. Ikke testet på telefon.
+## 2026-12-24 – New-grafikken: hele anlegget på en ordentlig plass (gren `next-look`, ikke pushet)
+- `look-day` er flettet med tysk, ordrene og det store anlegget. Alt nytt utstyr er med i New: kjegler, stort sikteverk, vaskeanlegg, trafo med linje, jernbane, og egen horisont for Northern Ridge, Harbour Cliffs og Black Fell.
+- **«Show all» i New:** plassen har tre nivåer med skråning og steinkant, rampe, vei og hjulspor. Alt står på bakken med skygge og lyskant, litt større jo nærmere det er. Der ingenting er kjøpt, står container, dekk, slitedeler og båser med sand og stein. Skilt og kjegler ved rampa. Bilen står foran kontoret, så utsnittet er strammere og anlegget større.
+- Fjellene er tegnet på nytt som stein og snø. Tåke: mer kontrast på anlegget.
+- **Standard:** har enheten et firma og intet valg (`rc_look`), er det Classic. Uten noen lagring starter den på New. Grafikkvalget står som nummer to i Settings, og kontoret nevner det én gang (`rc_look_tip`).
+- Classic er fortsatt lik `457f199` piksel for piksel (`look_test`). Tyske tekster er lagt til.
+- New maler bakgrunnen på nytt 20 ganger i løpet av skiftet i stedet for 40, fordi hver gang koster mer. Fjellveggen males på nytt når været skifter. Ikke testet på telefon.
 
 ## 2026-12-24 – mer å bygge for de som har kommet langt (gren `more-gear`, ikke flettet, ikke pushet)
 - **Stort anlegg** (Equipment → Big plant, fra PE-1200, bare den lange økonomien): kjegleknuser 250 kW og 600 kW, stort sikteverk med lange transportbånd, vaskeanlegg for sand, trafostasjon og jernbanespor med silo. Kapasitet, produktfordeling, flisighet, strøm og slitedeler følger med. Alt er tegnet i de bufrede bildene.
