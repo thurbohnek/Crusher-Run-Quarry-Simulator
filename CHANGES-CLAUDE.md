@@ -1,5 +1,15 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – ordrer fra dag 1, og tydelig beskjed når de er ferdige (gren `next-orders`, ikke pushet)
+- **Første ordre:** omvisningen i det første skiftet starter med «Your first order: 150 t for Riverside Council». Er omvisningen sett før, og på dag 2, kommer den som en melding.
+- **Fremdrift:** stripa under HUD-en viser ordren som fylles (62 / 150 t), under målet når det er et mål, ellers alene.
+- **«Order finished»:** en egen melding med lyd og beløpet som betales, i det øyeblikket ordren er full. Én gang per ordre, flere samtidig blir én melding. Vanlige meldinger venter bak den, og den teller ikke ned i pausen.
+- **Ingen flere ordrer:** meldingen sier hvor mye markedet tar, og at mer knusing taper penger når det er sant. Regnet med `endDay` på en kopi av firmaet (`Career.dryDay`, `spotNow`). Knapper: End shift og Keep crushing.
+- **Kontoret:** uten en ordre som kan bli ferdig, står det ved Start-knappen hva et vanlig skift trolig gir (`Career.forecast`), med knapp til forespørslene. Man kan starte likevel.
+- Er boka tom, finnes det alltid en forespørsel som kan leveres (`ensureOffer`), bare i den lange økonomien.
+- **Rapporten:** ferdige ordrer øverst, og «Get new orders» som hovedknapp når boka er tom.
+- Ny test `order_news_test.js`. De nye tekstene mangler oversettelse. Ikke testet på telefon.
+
 ## 2026-12-24 – mer å bygge for de som har kommet langt (gren `more-gear`, ikke flettet, ikke pushet)
 - **Stort anlegg** (Equipment → Big plant, fra PE-1200, bare den lange økonomien): kjegleknuser 250 kW og 600 kW, stort sikteverk med lange transportbånd, vaskeanlegg for sand, trafostasjon og jernbanespor med silo. Kapasitet, produktfordeling, flisighet, strøm og slitedeler følger med. Alt er tegnet i de bufrede bildene.
 - **Flere steinbrudd** (ny fane «Quarries», vises fra PE-900): kjøp Northern Ridge, Harbour Cliffs og Black Fell, hvert med egen stein, egne priser og egen utsikt. Du jobber i ett, bestyrere driver resten og betaler 15, 22 eller 30 % av det du selv tjente der de siste 20 skiftene. Bytt når som helst mellom skift. Ordrene venter, og fristene flyttes med dagene du er borte.
