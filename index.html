@@ -8864,7 +8864,7 @@ const Render = (() => {
     wrap.style.setProperty('--bt', Math.max(0, (vh - h) / 2) + 'px');
     wrap.classList.toggle('narrow', w < 600);   // phone-sized board: tool sub-labels in small letters, may wrap
     // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
-    if (!qInit && w > 0) { qInit = true; qRatio = clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2); }
+    if (!qInit && w > 0) { qInit = true; qStart(clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2)); }
     Render.resize(w, h, Math.min(qRatio, qMax(), window.devicePixelRatio || 1));
     insets(); stillT = 0;
   }
@@ -8879,30 +8879,66 @@ const Render = (() => {
   // Battery saver (Settings, kept on this device): 30 pictures a second and fewer pixels
   let saver = false; try { saver = localStorage.getItem('rc_saver') === '1'; } catch (e) {}
   const qMax = () => saver ? 1.25 : 2;
-  // (24.12.2026) A 60 Hz phone never gives frames under 16.7 ms, so the old rule for going up again (under 12.5 ms) could not
-  // happen there: one slow start left the picture soft for good. Now steady frames are enough, the time after a start or a
-  // change of size (everything is painted anew) is not measured, and a step up that turns out to be too much is not
-  // tried again for a while (qCeil).
-  let qRatio = 2, qInit = false, qAcc = 0, qN = 0, qT = 0, qFast = 0, qSlow = 0, qWait = 0, qUp = -1e9, qCeil = 9, qCeilT = 0, qTry = 60000;
-  function qualityTick(ms) {
-    // a pause (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the
-    // average but a phone that is slow on every frame (> 100 ms) still gets fewer pixels
-    if (ms <= 0 || ms > 1000) return;
-    if (qWait > 0) { qWait -= ms; qAcc = qN = qT = 0; return; }
-    ms = Math.min(ms, 100);
-    qAcc += ms; qN++; qT += ms;
+  // (25.12.2026) Every change of the resolution paints all layers again, which is a hitch in itself. So:
+  // - at most two changes a shift. Down when the pictures come too slowly for four seconds, in one bigger step when it is far off;
+  //   up while nothing is drawn (office, report, pause), and in a shift only when the picture is really soft and the phone has
+  //   had room to spare for a long time.
+  // - what the phone can do is measured, not assumed: qBase is the time between frames while nothing is drawn (office, pause).
+  //   A phone in power saving gives 30 or 48 frames a second whatever we draw, and fewer pixels would only blur it. Before a step
+  //   down in a shift the drawing is held for a few frames to see whether the phone itself is that slow (qHold).
+  // - the last good level and the levels that failed are kept on this phone, for each look (rc_q, not in the cloud backup).
+  let qRatio = 2, qInit = false, qLook = '', qMem = {}, qBase = 16.7, qIdle = [], qHold = 0, qHeld = [];
+  let qAcc = 0, qN = 0, qWork = 0, qT = 0, qWait = 0, qSlow = 0, qRoom = 0, qSteps = 0, qRest = true, qDrawn = 0;
+  const Q_DAY = 864e5;
+  try { qMem = JSON.parse(localStorage.getItem('rc_q')) || {}; } catch (e) {}
+  try { if (window.Studio && Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('q'); } catch (e) {}
+  const qStore = () => { try { localStorage.setItem('rc_q', JSON.stringify(qMem)); } catch (e) {} };
+  const qOf = () => { const k = Look.on ? 'new' : 'classic', m = qMem[k]; return m && typeof m === 'object' ? m : (qMem[k] = {}); };
+  // the highest level to try now: under one that failed, for a day the first time and up to a week when it fails again
+  const qTop = () => { const m = qOf(), top = Math.min(qMax(), window.devicePixelRatio || 1); return m.bad && Date.now() < m.until && Date.now() > m.until - 8 * Q_DAY ? Math.min(top, Math.max(0.75, m.bad - 0.25)) : top; };
+  function qStart(def) { qLook = Look.tag; const g = qOf().good; qRatio = Math.max(0.75, Math.min(g >= 0.75 && g <= 2 ? g : def, qTop())); qReset(); }
+  function qReset() { qAcc = qN = qT = qWork = qSlow = qRoom = 0; qWait = 1500; qHold = 0; }
+  function qSet(v) { qRatio = v; qReset(); resize(); }
+  // a new shift: two changes again. The first seconds are not measured
+  function qShift() { qSteps = 0; qReset(); }
+  // nothing is drawn: learn the phone's own pace, and use the pause to go up a step
+  function qualityRest(ms) {
+    if (Look.tag !== qLook) { const r = qRatio; qStart(r); if (qRatio !== r) resize(); }
+    if (ms > 4 && ms < 70) { qIdle.push(ms); if (qIdle.length >= 30) { qBase = qIdle.sort((a, b) => a - b)[7]; qIdle = []; } }
+    if (qRest) return; qRest = true;
+    if (qRoom >= 20000 && qRatio < qTop()) { const pre = mode !== 'shift'; qSet(Math.min(qTop(), qRatio + 0.25)); if (pre && save) Render.prewarm(save, Career.weather(save, save.day)); }
+  }
+  // ms: since the last picture, work: our own time in it
+  function qualityTick(ms, work) {
+    qRest = false; qIdle = [];
+    // a gap (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the average
+    if (!(ms > 0) || ms > 1000) return;
+    if (Look.tag !== qLook) { const r = qRatio; qStart(r); if (qRatio !== r) resize(); return; }
+    if (qWait > 0) { qWait -= ms; return; }
+    ms = Math.min(ms, 100); qAcc += ms; qN++; qT += ms; qWork += work;
     if (qT < 2000) return;
-    const avg = qAcc / qN; qAcc = qN = qT = 0;
-    const dpr = window.devicePixelRatio || 1, cur = Math.min(qRatio, dpr), now = performance.now();
-    const set = (v) => { qRatio = v; qFast = qSlow = 0; resize(); qWait = 700; };
-    if (avg > 21 && cur > 1) { if (avg > 30 || ++qSlow >= 2) { if (now - qUp < 15000) { qCeil = cur - 0.25; qCeilT = now + qTry; qTry *= 2; } set(Math.max(1, cur - 0.25)); } }
-    // a very slow phone (under ~30 fps at one canvas pixel per CSS pixel) goes on down to 0.75
-    else if (avg > 30 && cur > 0.75) set(Math.max(0.75, cur - 0.25));
-    else {
-      if (avg <= 21) qSlow = 0; if (now > qCeilT) qCeil = 9;
-      const top = Math.min(qMax(), dpr, qCeil);
-      if (avg < 17.6 && qRatio < top) { if (++qFast >= 3) { qUp = now; set(Math.min(top, qRatio + 0.25)); } } else qFast = 0;
+    const avg = qAcc / qN, wk = qWork / qN; qAcc = qN = qT = qWork = 0;
+    if (avg < qBase * 0.9) qBase = avg;                                      // power saving is over
+    const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), over = avg / goal;   // 60 pictures a second are enough, on any screen
+    if (over > 1.26) {
+      qRoom = 0;
+      if (qRatio > 0.75 && qSteps < 2 && ++qSlow >= 2) { qSlow = 0; qHold = 7; qHeld = []; qDrawn = over; }
+      return;
     }
+    qSlow = 0; qRoom = over < 1.08 && wk < goal * 0.6 ? qRoom + 2000 : 0;
+    const m = qOf(); if (!saver && over < 1.15 && m.good !== qRatio) { m.good = qRatio; qStore(); }
+    if (qRoom >= 45000 && qSteps < 2 && qRatio <= qTop() - 0.5) { qSteps++; qSet(qRatio + 0.5); }
+  }
+  // the drawing is held: are the frames of the phone itself this far apart? (the first two still carry the last pictures)
+  function qualityHold(ms) {
+    if (--qHold < 5) qHeld.push(ms); if (qHold) return;
+    const own = qHeld.sort((a, b) => a - b)[2], goal = Math.max(16.7, qBase, saver ? 33.4 : 0);
+    if (own > goal * 1.2 && own < 70) { qBase = own; qWait = 300; return; }   // power saving: the picture stays sharp
+    const from = Math.min(qRatio, window.devicePixelRatio || 1), known = qOf().good < from ? qOf().good : 0;   // back to the level that worked, else down by how far off it is
+    const to = Math.max(known, qDrawn > 1.8 ? 0.75 : Math.min(1, from), Math.min(from - 0.25, qDrawn > 1.8 ? from - 0.5 : 9));
+    if (to >= from) { qWait = 300; return; }
+    if (!saver) { const m = qOf(), again = m.bad && Date.now() < m.until + 7 * Q_DAY; m.n = again ? Math.min(3, (m.n || 1) + 1) : 1; m.bad = from; m.until = Date.now() + [1, 3, 7][m.n - 1] * Q_DAY; m.good = to; qStore(); }
+    qSteps++; qSet(to);
   }
   addEventListener('resize', resize); resize();
   document.addEventListener('focusout', () => setTimeout(resize, 250));   // keyboard closed: the real size again
@@ -9755,7 +9791,7 @@ const Render = (() => {
     document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
-    $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qRatio = Math.max(qRatio, 1.5); resize(); redraw(); };
+    $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qStart(Math.max(qRatio, 1.5)); resize(); redraw(); };
     document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { Look.told(); Look.set(b.dataset.look); try { localStorage.setItem('rc_look', b.dataset.look); } catch (e) {} stillT = 0; if (mode === 'office' && save) Render.prewarm(save, Career.weather(save, save.day)); redraw(); });
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
@@ -9804,7 +9840,7 @@ const Render = (() => {
     weather = Career.weather(save, save.day);
     sim = newSim(save, save.seed + save.day * 101);
     shiftT = 0; lastLoadT = 0; otAsked = false; otOn = false; otEnd = OT_MAX; $('bOT').classList.add('hidden'); paused = false; sl = null; br = null; autoFeed = !!save.autoFeed && !!save.tut.coachShift; tool = null;
-    mode = 'shift';
+    mode = 'shift'; qShift();
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
     setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard();
@@ -10304,16 +10340,16 @@ const Render = (() => {
   function updateTools() {
     if (!sim) return;
     const st = sim.m.state;
-    $('tHamName').textContent = sim.up.breaker ? 'Breaker' : 'Sledge';
-    $('tHamSub').textContent = sim.up.breaker ? 'hydraulic' : 'hold & release';
+    put('tHamName', sim.up.breaker ? 'Breaker' : 'Sledge');
+    put('tHamSub', sim.up.breaker ? 'hydraulic' : 'hold & release');
     $('tAuto').classList.toggle('on', autoFeed);
     const stopped = st === 'stop' || st === 'trip';
-    $('tFeedName').textContent = stopped ? 'Clear' : 'Tip load';
-    $('tFeedSub').textContent = stopped ? (sim.up.hydro ? 'open setting' : 'remove shims') : sim.loader.busy ? 'tipping …' : sim.loader.cd > 0 ? 'hauling …' : lastLoadT ? Math.round(lastLoadT) + ' t / load' : 'tipper';
+    put('tFeedName', stopped ? 'Clear' : 'Tip load');
+    put('tFeedSub', stopped ? (sim.up.hydro ? 'open setting' : 'remove shims') : sim.loader.busy ? 'tipping …' : sim.loader.cd > 0 ? 'hauling …' : lastLoadT ? Math.round(lastLoadT) + ' t / load' : 'tipper');
     const m = $('tMotor');
     m.classList.toggle('green', st === 'run' || st === 'relief'); m.classList.toggle('red', st === 'trip' || st === 'broken');
-    $('tMotorName').textContent = st === 'run' || st === 'relief' ? 'Stop' : st === 'broken' ? 'Replacing' : st === 'clearing' ? 'Clearing' : 'Start';
-    $('tMotorSub').textContent = st === 'run' ? 'running' : st === 'relief' ? 'hydraulics' : st === 'stop' ? 'locked out' : st === 'trip' ? (sim.m.timer > 0 ? 'wait ' + plantMin(sim.m.timer) : 'overload relay') : st === 'broken' ? 'toggle · ' + plantMin(sim.m.timer) : st === 'clearing' ? plantMin(sim.m.timer) : '';
+    put('tMotorName', st === 'run' || st === 'relief' ? 'Stop' : st === 'broken' ? 'Replacing' : st === 'clearing' ? 'Clearing' : 'Start');
+    put('tMotorSub', st === 'run' ? 'running' : st === 'relief' ? 'hydraulics' : st === 'stop' ? 'locked out' : st === 'trip' ? (sim.m.timer > 0 ? 'wait ' + plantMin(sim.m.timer) : 'overload relay') : st === 'broken' ? 'toggle · ' + plantMin(sim.m.timer) : st === 'clearing' ? plantMin(sim.m.timer) : '');
   }
   // ---------- the hoist: a block hanging on the chain ----------
   // The chain lifts the block clear of the mouth and holds it. The card over the tool bar offers the choice:
@@ -10500,37 +10536,39 @@ const Render = (() => {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 
   // ---------- HUD ----------
+  // ten times a second: a text that is the same is not written again (each write is a new layout, and work for the translator)
+  const put = (id, t) => { const e = $(id); if (I18N.srcOf(e) !== t) e.textContent = t; };
   function updateHud() {
     const M = sim.m, T = sim.tier;
-    if (sim.up.hydro) { const rel = M.state === 'relief'; const el = $('gHyd'); el.textContent = rel ? 'RELIEF · OPEN' : cssNow !== cssWant ? 'SETTING → ' + cssWant + ' mm' : 'HYDRAULIC'; el.classList.toggle('hot', rel); }
+    if (sim.up.hydro) { const rel = M.state === 'relief'; const el = $('gHyd'); put('gHyd', rel ? 'RELIEF · OPEN' : cssNow !== cssWant ? 'SETTING → ' + cssWant + ' mm' : 'HYDRAULIC'); el.classList.toggle('hot', rel); }
     const hour = 7 + 8 * shiftT / DAY_LEN, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
-    $('hClock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
-    $('hTon').innerHTML = `${tt(sim.D.tonnes)} <small>t</small>`;
+    put('hClock', String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
+    if (I18N.srcOf($('hTon')) !== tt(sim.D.tonnes) + ' ') $('hTon').innerHTML = `${tt(sim.D.tonnes)} <small>t</small>`;
     const prod = Career.classify(save, sim.D.hist, sim.D.tonnes), d95 = Career.d95(Array.from(sim.D.hist));
     const main = Object.entries(prod).sort((a, b) => b[1] - a[1])[0];
     // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
     // of the day (the D95 is the jaw's, it says nothing about a screened product)
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
-    $('hProd').textContent = !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : '');
+    put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
-    $('hKr').textContent = kr(val);
+    put('hKr', kr(val));
     const st = M.state, chip = $('hState');
     const map = { run: ['Running', 'run'], relief: ['Hydraulics', 'warn'], stop: ['Locked out', 'stop'], trip: ['Overload relay', 'bad'], broken: ['Toggle broken', 'bad'], clearing: ['Clearing', 'warn'] };
     let [txt, cls] = map[st] || ['', ''];
     if (st === 'run' && M.block > 0.6) { txt = 'Overload'; cls = 'bad'; } else if (st === 'run' && M.amps > T.kw * 1.72 * 1.05) { txt = 'High load'; cls = 'warn'; }
     if (st === 'broken' || st === 'clearing' || (st === 'trip' && M.timer > 0)) txt += ' ⏩';
-    chip.textContent = txt; chip.className = 'chip ' + cls;
+    put('hState', txt); if (chip.className !== 'chip ' + cls) chip.className = 'chip ' + cls;
     // ammeter: full scale 2.5 × rated current
     const rated = T.kw * 1.72, f = clamp(M.amps / (rated * 2.5), 0, 1), th = Math.PI + f * Math.PI;
     const n = $('gNeedle'); n.setAttribute('x2', 46 + Math.cos(th) * 34); n.setAttribute('y2', 62 + Math.sin(th) * 34);
     $('gMotor').classList.toggle('hot', st === 'run' && f > 0.72);
-    $('gAmp').textContent = Math.round(M.amps) + ' A';
-    $('gRpm').textContent = st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High · ' + Math.round(M.w * 60 / TAU) : Math.round(M.w * 60 / TAU) + ' rpm';   // words as well as colour
-    $('gPlate').textContent = Math.round(Career.plateLife(save) * 100) + ' %';
+    put('gAmp', Math.round(M.amps) + ' A');
+    put('gRpm', st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High · ' + Math.round(M.w * 60 / TAU) : Math.round(M.w * 60 / TAU) + ' rpm');   // words as well as colour
+    put('gPlate', Math.round(Career.plateLife(save) * 100) + ' %');
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
-    $('gCss').textContent = 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm';
+    put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
-    $('bView').textContent = Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all';
+    put('bView', Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all');
     updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
@@ -10563,14 +10601,17 @@ const Render = (() => {
     requestAnimationFrame(frame);
     // behind an opaque office or report the scene cannot be seen: no physics, no drawing (battery)
     const ov = $('ovMain');
-    if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { last = now; return; }
+    if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { last = now; qualityRest(now - lastRaf); lastRaf = now; return; }
     // battery: at most 60 pictures a second in a shift (a 120 Hz screen would double the work), 30 behind the title and
     // with Battery saver on. The physics keeps its own fixed step either way.
     const raf = now - lastRaf; lastRaf = now;
-    if (!(mode === 'shift' && paused)) qualityTick(raf);
+    if (qHold > 0) { if (mode === 'shift' && !paused) { qualityHold(raf); return; } qHold = 0; }
     const gap = saver || (mode !== 'shift' && mode !== 'finale') ? 30 : 10;
     if (now - last < gap && now >= last) return;
+    const since = now - last, t0 = performance.now();
     try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'frame' }); } }
+    // measured in a shift only; a paused picture that stands still is not drawn, so the frames are the phone's own
+    if (mode === 'shift' && paused) { if (stillT && now - stillT > 700) qualityRest(raf); } else if (mode === 'shift') qualityTick(since, performance.now() - t0);
   }
   function frameBody(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
