@@ -190,12 +190,17 @@ const LookM = (() => {
   // ---------- toggle plate, seat, tension rod ----------
   function toggle(ctx, sim, a, b) {
     const M = sim.m, c = rich(sim.tier.paint[0]), ln = (x0, y0, x1, y1, ...s) => { ctx.lineCap = 'round'; for (const [col, w, ox, oy] of s) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0 + (ox || 0), y0 + (oy || 0)); ctx.lineTo(x1 + (ox || 0), y1 + (oy || 0)); ctx.stroke(); } ctx.lineCap = 'butt'; };
+    // the seat hangs from the foundation in a bracket
+    { const yT = Machine.G.BOT + 40; if (b.y - 46 > yT) { ctx.fillStyle = lin(ctx, b.x - 80, 0, b.x - 30, 0, [0, rgb(mix(c, WARM, 0.1))], [1, rgb(mix(c, COOL, 0.7))]); ctx.fillRect(b.x - 80, yT, 50, b.y - 46 - yT); } }
     ctx.fillStyle = 'rgba(4,7,18,.5)'; ctx.fillRect(b.x - 84, b.y - 38, 72, 92); ctx.fillStyle = lin(ctx, b.x - 90, b.y - 46, b.x - 30, b.y + 46, [0, rgb(mix(c, WARM, 0.4))], [0.4, rgb(c)], [1, rgb(mix(c, COOL, 0.55))]); ctx.fillRect(b.x - 90, b.y - 46, 70, 92); ctx.strokeStyle = 'rgba(6,10,24,.8)'; ctx.lineWidth = 2; ctx.strokeRect(b.x - 90, b.y - 46, 70, 92);
     if (sim.up.hydro) { ctx.fillStyle = lin(ctx, 0, b.y - 15, 0, b.y + 15, [0, '#ffe08a'], [0.4, '#e0a21d'], [1, '#6e4a08']); ctx.fillRect(b.x - 88, b.y - 15, 70, 30); ctx.fillStyle = lin(ctx, 0, b.y - 8, 0, b.y + 8, [0, '#fff'], [0.5, '#b9bec4'], [1, '#5d636b']); ctx.fillRect(b.x - 20, b.y - 8, 20, 16); }
-    else { const n = clamp(Math.round((M.Sset - M.S0.x + 200) / 18), 1, 20); for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#7f848b' : '#d2d5d8'; ctx.fillRect(b.x - 22 - i * 3.2 + (M.S.x - M.Sset), b.y - 32, 3, 64); } }
+    else { const n = clamp(Math.round((M.Sset - M.S0.x + 200) / 18), 1, 20); for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#7f848b' : '#d2d5d8'; ctx.fillRect(b.x - 22 - i * 3.2, b.y - 32, 3, 64); } }   // (b moves with the seat, so the shims do too)
+    // the socket the plate stands in, tight against the shims (or on the cylinder's rod)
+    ctx.fillStyle = lin(ctx, 0, b.y - 22, 0, b.y + 22, [0, '#aeb3ba'], [0.4, '#5c626b'], [1, '#22252b']); ctx.fillRect(b.x - 19, b.y - 22, 13, 44); ctx.strokeStyle = 'rgba(6,10,24,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(b.x - 19, b.y - 22, 13, 44);
     const st = [['#0c0e13', 24], ['#4d525b', 18], ['#8d939c', 9, -1.5, -3], ['rgba(255,255,250,.75)', 2.4, -2, -5.5]];
     if (M.toggleBroken) { ln(a.x, a.y, a.x - 30, a.y + 34, ...st); ln(b.x, b.y, b.x + 26, b.y + 40, ...st); } else ln(a.x, a.y, b.x, b.y, ...st);
-    const r0 = { x: a.x - 30, y: a.y + 30 }, r1 = { x: b.x - 70, y: b.y + 70 }; ln(r0.x, r0.y, r1.x, r1.y, ['#0c0e13', 9], ['#9298a1', 5], ['#f0f1f2', 1.4, -1, -1]);
+    // the tension rod: from inside the jaw's foot to a lug under the seat (it ended in the air at both ends)
+    const r0 = { x: a.x + 34, y: a.y - 2 }, r1 = { x: b.x - 44, y: b.y + 50 }; ctx.fillStyle = rgb(mix(c, COOL, 0.5)); ctx.fillRect(b.x - 58, b.y + 45, 28, 10); ln(r0.x, r0.y, r1.x, r1.y, ['#0c0e13', 9], ['#9298a1', 5], ['#f0f1f2', 1.4, -1, -1]);
     const sp = (col, w, o) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); for (let i = 0; i <= 14; i++) { const t = 0.5 + i / 14 * 0.42, s = i % 2 ? 10 : -10; ctx.lineTo(r0.x + (r1.x - r0.x) * t + s * 0.7 + o, r0.y + (r1.y - r0.y) * t - s * 0.7 + o); } ctx.stroke(); }; sp('#5a140a', 7.5, 0); sp('#e2482a', 4.6, -0.4); sp('rgba(255,206,184,.8)', 1.2, -1.4);
   }
 
