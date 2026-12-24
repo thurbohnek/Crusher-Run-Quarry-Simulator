@@ -1,11 +1,11 @@
 // The big plant (bigger cones, screen, washing plant, transformer station, rail) and several quarries, without the browser:
-//  - the first weeks are the same as before (git BASE, default 457f199), tonne for tonne and dollar for dollar
+//  - the first weeks are the same as before (git BASE, default ad07808: the first days and order sizes were changed on purpose there), tonne for tonne and dollar for dollar
 //  - each purchase does what its text says; no tonnes appear from nowhere
 //  - buying, changing place, managers, orders that wait, save and load
 //  - an older version of the game can read a save with several quarries, play on and move, and nothing is lost
 // node test/estate_test.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), cp = require('child_process');
-const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js'], BASE = process.env.BASE || '457f199';
+const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js'], BASE = process.env.BASE || 'ad07808';
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
 const mem = {}, LS = { getItem: (k) => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
 function loadFrom(read) {

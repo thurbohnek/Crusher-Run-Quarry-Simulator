@@ -1,5 +1,6 @@
 // Lists every player-visible text without a translation. Run after `node build.js`:
 //   NODE_PATH=/opt/npm-tools/node_modules node test/i18n_scan.js [de] [--static]
+// (one word must be a key itself: 'Order' inside 'Order book full' does not count)
 // 1. static: every string and template in src/ (and shell.html) that looks like a text for the player, tried with its
 //    ${…} parts filled in. Each piece is looked up the way the page does it. --static stops here (a few seconds).
 // 2. running: all screens and hundreds of shift reports in the other language; what the game could not translate.
@@ -11,7 +12,7 @@ const acorn = require('acorn');
 const lang = process.argv.slice(2).find(a => !a.startsWith('--')) || 'de';
 const FILES = ['util', 'rocks', 'machine', 'sim', 'career', 'render', 'game'];
 const NOT = [
-  /^use strict$/, /^US dollar$/, /^W+ W+$/, /^disabled title=/, /^(Steel|Soil and gravel)$/,                                  // names that are never shown
+  /^(Sharp|List|Premium)$/, /saturate\(/, /^use strict$/, /^US dollar$/, /^W+ W+$/, /^disabled title=/, /^(Steel|Soil and gravel)$/,                                  // names that are never shown
   /^(ArrowLeft|ArrowRight|Escape|Enter|Capacitor|INPUT|TEXTAREA|App)$/, /^Rockside Ltd$/,
   /^(Barlow|Saira|Unbounded|Impact|Arial)/, /^mouse|^pointer|^touch/, /Barlow Condensed/
 ];
@@ -58,7 +59,7 @@ const looksText = (s) => { const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z
     }
     // a part of a longer text ('or a second truck') is fine when the longer text is in the dictionary; rock names are shown in small letters
     const keys = Object.keys(I18N.dicts[I18N.lang].texts), rx = (t) => new RegExp(t.replace(/^[\s·,(]+|[\s·,)]+$/g, '').split(/0%?/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.{0,60}?'));
-    I18N.miss.clear(); return out.map(([at, m]) => [at, m.flatMap(t => t.split(/(?<=\.) (?=[A-Z0])/)).filter(t => !keys.some(k => rx(t).test(k)) && I18N.tr(t.toLowerCase()) === null && I18N.tr('Monday 5 ' + t + ' 2027') === null)]).filter(x => x[1].length);
+    I18N.miss.clear(); return out.map(([at, m]) => [at, m.flatMap(t => t.split(/(?<=\.) (?=[A-Z0])/)).filter(t => !(/\S \S/.test(t) && keys.some(k => rx(t).test(k))) && I18N.tr(t.toLowerCase()) === null && I18N.tr('Monday 5 ' + t + ' 2027') === null)]).filter(x => x[1].length);
   }, items);
   console.log(`1. source: ${items.length} texts tried, ${miss.length} with something missing`);
   for (const [at, m] of miss) { bad++; console.log('  ' + at); m.forEach(t => console.log('      ' + t)); }
