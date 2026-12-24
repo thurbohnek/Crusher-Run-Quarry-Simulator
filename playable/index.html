@@ -23,10 +23,10 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 .seg{display:flex;flex:1;background:#1d2024;border-radius:8px;padding:2px;border:1px solid var(--line)}
 .seg button{flex:1;height:40px;border-radius:6px;background:none;font-size:17px;font-weight:700;color:var(--muted);white-space:nowrap}
 .seg button.on{background:var(--amber);color:#14161a}
-.seg.sm button{height:36px;font-size:16px}.seg.sm button.on{background:#4a4d52;color:var(--ink)}
+.seg.sm button{height:40px;font-size:16px}.seg.sm button.on{background:#4a4d52;color:var(--ink)}
 .ic{width:44px;height:44px;flex:none;border-radius:8px;background:#25282d;border:1px solid var(--line);display:grid;place-items:center}
 .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ic.off{color:#7d776c}
-#chip{flex:none;min-width:86px;height:40px;display:grid;place-items:center;padding:0 10px;border-radius:8px;font-weight:700;font-size:16px;background:#2c3e57;color:#cfe3ff}
+#chip{flex:none;min-width:86px;height:46px;display:grid;place-items:center;padding:0 10px;border-radius:8px;font-weight:700;font-size:16px;background:#2c3e57;color:#cfe3ff}
 #chip.run{background:#294a22;color:#c7f0a6}#chip.warn{background:#5a3d0a;color:#ffd892}#chip.bad{background:#6b1f13;color:#ffd0c6}
 #bot{position:absolute;left:0;right:0;bottom:0;padding:7px 8px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(rgba(12,13,15,.8),rgba(12,13,15,.96) 30%);border-top:1px solid var(--line);display:grid;gap:6px}
 .gs{display:grid;grid-template-columns:repeat(4,1fr) 1.75fr;gap:5px}
@@ -48,7 +48,7 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #say p{margin:0;border-left:4px solid var(--amber);padding:0 0 0 9px;font-size:16.5px;font-weight:600;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s}
 #say p.on{opacity:1}#say p.bad{border-color:var(--red)}#say p.ok{border-color:var(--green)}
 #all{position:absolute;left:8px;height:40px;padding:0 14px;border-radius:20px;background:rgba(14,15,17,.86);border:1px solid var(--line);font-size:16px;font-weight:700}
-@media(max-height:700px){.seg button{height:36px}.seg.sm button,#chip{height:32px}.ic{height:40px}#top{gap:4px;padding-bottom:4px}.st,.ac button{height:44px}.g svg{height:20px}#curve{height:33px}.g b{font-size:16px}#bot{gap:5px;padding-top:5px}}
+@media(max-height:700px){.seg button,.seg.sm button{height:40px}#top{gap:4px;padding-bottom:4px}.st,.ac button{height:44px}.g svg{height:20px}#curve{height:33px}.g b{font-size:16px}#bot{gap:5px;padding-top:5px}}
 @media(max-width:374px){#say p{font-size:15px}.ac button{font-size:15px}.st b{font-size:17.5px}.st button{width:42px}}
 @media(prefers-reduced-motion:reduce){#say p{transition:none}}
 </style>
@@ -8522,13 +8522,13 @@ class MachineSim extends Sim {
   // ---------- feed ----------
   load() {
     const T = this.tier, items = [], mat = MATS[this.set.mat], [lo, hi, x50] = T.feedMm; let a = 0;
-    const want = T.loadA * (0.85 + 0.3 * this.rng());
+    const want = T.loadA * (0.85 + 0.3 * this.rng()) * clamp(this.set.feed / 300, 0.7, 1.9);   // the faster the feeder, the more the driver brings
     while (a < want && items.length < 60) { const x = clamp(x50 * Math.pow(-Math.log(1 - this.rng() * 0.999) / Math.LN2, 1 / 1.7), lo, hi); items.push({ mm: x, mat }); a += x * x; }
     return items;
   }
   addRock(poly, x, y, a, mat, o) {
     const b = super.addRock(poly, x, y, a, mat, o);
-    if (b && this._src === 'blast' && !b.rock.steel) this.fedKg += b.rock.mass;
+    if (b && this._src === 'blast' && !b.rock.steel) { this.fedKg += b.rock.mass; b.rock.raw = true; }
     return b;
   }
   addPart(x, y, vx, vy, kg, s, mat, passed) {
@@ -8595,10 +8595,16 @@ class MachineSim extends Sim {
       const b = this.rocks[i], r = b.rock;
       if (r.nipped > 0) r.nipped -= dt;
       if (!r.passed && b.y > mod.OUT_Y) {
-        r.passed = true; b.cat = 2; this.tops.push(Math.min(r.minW, r.De)); if (this.tops.length > 60) this.tops.shift();
+        r.passed = true; b.cat = 2; if (r.raw && !r.steel) { this.rawOut = (this.rawOut || 0) + 1; this.rawMax = Math.max(this.rawMax || 0, r.minW); } this.tops.push(Math.min(r.minW, r.De)); if (this.tops.length > 60) this.tops.shift();
         if (!r.steel && r.A < 1000) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
-      if (!r.passed && b.x < F.x0 - 10 && !mod.inside(this, b.x, b.y, 0)) { r.outT = (r.outT || 0) + 1; if (r.outT > 2) { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); const p = mod.home; b.x = p.x; b.y = p.y; b.vx = b.vy = 0; r.outT = 0; } } else r.outT = 0;
+      // a stone squeezed into the steel by the load goes back to where it was a moment ago; one that is really outside is a leak (there should be none)
+      if (!r.passed && b.x < F.x0 - 10) {
+        if (mod.inside(this, b.x, b.y, 0)) { r.ix = b.x; r.iy = b.y; r.outT = 0; }
+        else if (r.ix !== undefined && Math.hypot(b.x - r.ix, b.y - r.iy) < 60) { if ((r.outT = (r.outT || 0) + 1) > 2) { this.pressed = (this.pressed || 0) + 1; b.x = r.ix; b.y = r.iy; b.vx = b.vy = 0; r.outT = 0; } }
+        else if (r.ix === undefined && mod.inside(this, b.x + (330 - b.x) * 40 / Math.hypot(330 - b.x, 640 - b.y), b.y + (640 - b.y) * 40 / Math.hypot(330 - b.x, 640 - b.y), 0)) { const d = Math.hypot(330 - b.x, 640 - b.y); b.x += (330 - b.x) * 6 / d; b.y += (640 - b.y) * 6 / d; this.pressed = (this.pressed || 0) + 1; }   // (a new piece that broke off right at the wall)
+        else { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); b.x = r.ix = mod.home.x; b.y = r.iy = mod.home.y; b.vx = b.vy = 0; }
+      }
       if (!r.passed && b.x > F.x0 + 120 && b.y > F.y0 + 60) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; }
       if (r.passed && b.x < G.BELT_X0 + 10 && b.y > G.BELT_Y - 200) {
         this.removeRock(b); const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);
@@ -8659,12 +8665,12 @@ class MachineSim extends Sim {
 }
 // how a motor on a frequency converter turns a shaft: torque limited to k times rated, brakes when it is to go slower
 const vfdDrive = (M, T0, I, set, dt, fric, k = 1.7) => {
-  const run = M.state === 'run', tgt = run ? set : 0; let Tm = run ? clamp((tgt - M.w) / Math.max(0.5, set * 0.012), -0.8, k) * T0 : M.w > 0 ? -0.55 * T0 : 0;
-  if (run) Tm += fric; Tm = clamp(Tm, -0.8 * T0, k * T0);
+  const run = M.state === 'run', tgt = run ? set : 0; let Tm = run ? clamp((tgt - M.w) / Math.max(0.5, set * 0.012), -0.8, k) * T0 : M.w > 0 ? -1.2 * T0 : 0;
+  if (run) Tm += fric; Tm = clamp(Tm, -1.2 * T0, k * T0);
   let w = Math.max(0, M.w + (Tm - fric) / I * dt);
   if (M.pendingJ > 0) { w = Math.sqrt(Math.max(0, w * w - 2 * M.pendingJ / I)); M.pendingJ = 0; }
   if (!run && w < 0.15) w = 0;
-  const rise = (w - M.w) / dt; M.w = w; M.w0 = Math.max(0.01, set); const ir = run ? Math.max(0, Tm) / T0 : 0; M.ir = (M.ir || 0) + (ir - (M.ir || 0)) * Math.min(1, dt * 8);
+  const rise = (w - M.w) / dt; M.w = w; M.w0 = Math.max(0.01, set); const ir = run ? Math.max(0, Tm) / T0 : 0; M.ir = (M.ir || 0) + (ir - (M.ir || 0)) * Math.min(1, dt * 2.5);
   M.runup = run && w < 0.93 * set && M.starting ? 1 : 0; if (run && w >= 0.93 * set) M.starting = false; if (!run) M.starting = true;
   M.heat = Math.max(0, M.heat + (M.runup ? Math.min(0, (ir * ir - 1.05) * dt / 9) : (ir * ir - 1.1) * dt / 9));
   M.power = Math.max(0, Tm) * w;
@@ -8691,7 +8697,7 @@ const vfdDrive = (M, T0, I, set, dt, fric, k = 1.7) => {
    the rotor turns to the left.
    ============================================================ */
 const Impactor = (() => {
-  const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 1.6, kw: 250, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
+  const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 250, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
     feeder: 3600, feedMm: [70, 340, 180], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250 };
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000;   // tonnes of granite a set of bars lasts
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
@@ -8749,7 +8755,7 @@ const Impactor = (() => {
   function drive(sim, dt) {
     const M = sim.m, S = sim.set, set = S.tip * 1000 / (R * T.mmpx) * (M.creep ? 0.05 : 1);
     M.barsLeft = M.broken.filter(b => !b).length;
-    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2));
+    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > 0.8 * set && !M.creep;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
@@ -8801,11 +8807,11 @@ const Impactor = (() => {
     const mm = T.mmpx, vb = M.w * l * mm / 1000, x = q.x, y = q.y, vs = (b.vx * tx + b.vy * ty) * mm / 1000 * (r.vk || 1), dv = vb - vs; r.freeT = sim.time + period * 0.55;
     if (dv < 0.8) return;
     const pen = clamp((barR(M.wear[i]) - q.rmin) / 26, 0.12, 1), m = r.mass, eff = 0.35 + 0.65 * pen;
-    M.pendingJ += 0.62 * m * vb * dv * eff * T.slices; M.hits++; M.cnt.bar++;
+    M.pendingJ += 0.8 * m * vb * dv * eff * T.slices; M.hits++; M.cnt.bar++;
     const t = m * sim.TLm / 1000, k = (dv / 35) ** 2 * eff;
     const g = dv * m; if (g > 25) sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key });
     if (r.steel) { steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb); return; }
-    M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.3);
+    M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.55);
     if (r.mat.soil) { b.vx = tx * 1800 + nx * 700; b.vy = ty * 1800 + ny * 700; sim.crumble(b, x, y, 1, 200); return; }
     // a stone between a bar and the lip of an apron has nowhere to go: it is sheared off there
     let need = 1; for (const A of M.ap) { const c = Math.cos(A.b.a), s = Math.sin(A.b.a), px = A.H.x + A.tip.x * c - A.tip.y * s, py = A.H.y + A.tip.x * s + A.tip.y * c, gap = Math.hypot(px - C.x, py - C.y); if (q.rmax > gap - 3 && Math.hypot(b.x - px, b.y - py) < r.rad + 46) { need = 0.3; r.lip = A; } }
@@ -8951,7 +8957,7 @@ const Impactor = (() => {
     }
     let sheen = null;
     function rotor(g, sim, k) {
-      const M = sim.m, th = M.th; let d = th - lastTh; lastTh = th; if (d < 0 || d > 40) d = 0; const deg = d * 57.3; let lv = 0; while (lv < 4 && deg * 0.6 > (BL[lv] + BL[lv + 1]) / 2) lv++;
+      const M = sim.m, th = M.th; let d = th - lastTh; lastTh = th; if (d < 0 || d > 40) d = 0; const deg = d * 57.3; let lv = 0; while (!X.slow && lv < 4 && deg * 0.6 > (BL[lv] + BL[lv + 1]) / 2) lv++;
       if (d < 0.3) vis = th; else vis += 0.2; const c = rotorSprite(M, k, lv), n = c.width / k;
       g.save(); g.translate(C.x, C.y); g.save(); g.rotate(-vis); g.drawImage(c, -n / 2, -n / 2, n, n); g.restore();
       if (!sheen) { sheen = off(R + 8, R + 8); const s = sheen.getContext('2d'), o = (R + 8) / 2; s.setTransform(0.5, 0, 0, 0.5, o, o); const l = s.createLinearGradient(-R * 0.7, -R * 0.75, R * 0.7, R * 0.75); l.addColorStop(0, 'rgba(255,240,206,.3)'); l.addColorStop(0.45, 'rgba(255,240,206,0)'); l.addColorStop(0.55, 'rgba(8,12,26,0)'); l.addColorStop(1, 'rgba(8,12,26,.5)'); s.fillStyle = l; s.beginPath(); s.arc(0, 0, R0, 0, TAU); s.fill(); }
@@ -9003,7 +9009,7 @@ const Impactor = (() => {
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 300, tip: 35, gap: 60 } };
+    defaults: { feed: 240, tip: 35, gap: 60 } };
 })();
 
 /*

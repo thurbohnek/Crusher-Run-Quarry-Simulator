@@ -55,7 +55,7 @@ class MachineSim extends Sim {
   }
   addRock(poly, x, y, a, mat, o) {
     const b = super.addRock(poly, x, y, a, mat, o);
-    if (b && this._src === 'blast' && !b.rock.steel) this.fedKg += b.rock.mass;
+    if (b && this._src === 'blast' && !b.rock.steel) { this.fedKg += b.rock.mass; b.rock.raw = true; }
     return b;
   }
   addPart(x, y, vx, vy, kg, s, mat, passed) {
@@ -122,13 +122,14 @@ class MachineSim extends Sim {
       const b = this.rocks[i], r = b.rock;
       if (r.nipped > 0) r.nipped -= dt;
       if (!r.passed && b.y > mod.OUT_Y) {
-        r.passed = true; b.cat = 2; this.tops.push(Math.min(r.minW, r.De)); if (this.tops.length > 60) this.tops.shift();
+        r.passed = true; b.cat = 2; if (r.raw && !r.steel) { this.rawOut = (this.rawOut || 0) + 1; this.rawMax = Math.max(this.rawMax || 0, r.minW); } this.tops.push(Math.min(r.minW, r.De)); if (this.tops.length > 60) this.tops.shift();
         if (!r.steel && r.A < 1000) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
       // a stone squeezed into the steel by the load goes back to where it was a moment ago; one that is really outside is a leak (there should be none)
       if (!r.passed && b.x < F.x0 - 10) {
         if (mod.inside(this, b.x, b.y, 0)) { r.ix = b.x; r.iy = b.y; r.outT = 0; }
         else if (r.ix !== undefined && Math.hypot(b.x - r.ix, b.y - r.iy) < 60) { if ((r.outT = (r.outT || 0) + 1) > 2) { this.pressed = (this.pressed || 0) + 1; b.x = r.ix; b.y = r.iy; b.vx = b.vy = 0; r.outT = 0; } }
+        else if (r.ix === undefined && mod.inside(this, b.x + (330 - b.x) * 40 / Math.hypot(330 - b.x, 640 - b.y), b.y + (640 - b.y) * 40 / Math.hypot(330 - b.x, 640 - b.y), 0)) { const d = Math.hypot(330 - b.x, 640 - b.y); b.x += (330 - b.x) * 6 / d; b.y += (640 - b.y) * 6 / d; this.pressed = (this.pressed || 0) + 1; }   // (a new piece that broke off right at the wall)
         else { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); b.x = r.ix = mod.home.x; b.y = r.iy = mod.home.y; b.vx = b.vy = 0; }
       }
       if (!r.passed && b.x > F.x0 + 120 && b.y > F.y0 + 60) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; }
@@ -191,12 +192,12 @@ class MachineSim extends Sim {
 }
 // how a motor on a frequency converter turns a shaft: torque limited to k times rated, brakes when it is to go slower
 const vfdDrive = (M, T0, I, set, dt, fric, k = 1.7) => {
-  const run = M.state === 'run', tgt = run ? set : 0; let Tm = run ? clamp((tgt - M.w) / Math.max(0.5, set * 0.012), -0.8, k) * T0 : M.w > 0 ? -0.55 * T0 : 0;
-  if (run) Tm += fric; Tm = clamp(Tm, -0.8 * T0, k * T0);
+  const run = M.state === 'run', tgt = run ? set : 0; let Tm = run ? clamp((tgt - M.w) / Math.max(0.5, set * 0.012), -0.8, k) * T0 : M.w > 0 ? -1.2 * T0 : 0;
+  if (run) Tm += fric; Tm = clamp(Tm, -1.2 * T0, k * T0);
   let w = Math.max(0, M.w + (Tm - fric) / I * dt);
   if (M.pendingJ > 0) { w = Math.sqrt(Math.max(0, w * w - 2 * M.pendingJ / I)); M.pendingJ = 0; }
   if (!run && w < 0.15) w = 0;
-  const rise = (w - M.w) / dt; M.w = w; M.w0 = Math.max(0.01, set); const ir = run ? Math.max(0, Tm) / T0 : 0; M.ir = (M.ir || 0) + (ir - (M.ir || 0)) * Math.min(1, dt * 8);
+  const rise = (w - M.w) / dt; M.w = w; M.w0 = Math.max(0.01, set); const ir = run ? Math.max(0, Tm) / T0 : 0; M.ir = (M.ir || 0) + (ir - (M.ir || 0)) * Math.min(1, dt * 2.5);
   M.runup = run && w < 0.93 * set && M.starting ? 1 : 0; if (run && w >= 0.93 * set) M.starting = false; if (!run) M.starting = true;
   M.heat = Math.max(0, M.heat + (M.runup ? Math.min(0, (ir * ir - 1.05) * dt / 9) : (ir * ir - 1.1) * dt / 9));
   M.power = Math.max(0, Tm) * w;

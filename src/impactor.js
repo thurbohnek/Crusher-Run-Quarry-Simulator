@@ -132,7 +132,7 @@ const Impactor = (() => {
     const t = m * sim.TLm / 1000, k = (dv / 35) ** 2 * eff;
     const g = dv * m; if (g > 25) sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key });
     if (r.steel) { steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb); return; }
-    M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.3);
+    M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.55);
     if (r.mat.soil) { b.vx = tx * 1800 + nx * 700; b.vy = ty * 1800 + ny * 700; sim.crumble(b, x, y, 1, 200); return; }
     // a stone between a bar and the lip of an apron has nowhere to go: it is sheared off there
     let need = 1; for (const A of M.ap) { const c = Math.cos(A.b.a), s = Math.sin(A.b.a), px = A.H.x + A.tip.x * c - A.tip.y * s, py = A.H.y + A.tip.x * s + A.tip.y * c, gap = Math.hypot(px - C.x, py - C.y); if (q.rmax > gap - 3 && Math.hypot(b.x - px, b.y - py) < r.rad + 46) { need = 0.3; r.lip = A; } }
@@ -278,7 +278,7 @@ const Impactor = (() => {
     }
     let sheen = null;
     function rotor(g, sim, k) {
-      const M = sim.m, th = M.th; let d = th - lastTh; lastTh = th; if (d < 0 || d > 40) d = 0; const deg = d * 57.3; let lv = 0; while (lv < 4 && deg * 0.6 > (BL[lv] + BL[lv + 1]) / 2) lv++;
+      const M = sim.m, th = M.th; let d = th - lastTh; lastTh = th; if (d < 0 || d > 40) d = 0; const deg = d * 57.3; let lv = 0; while (!X.slow && lv < 4 && deg * 0.6 > (BL[lv] + BL[lv + 1]) / 2) lv++;
       if (d < 0.3) vis = th; else vis += 0.2; const c = rotorSprite(M, k, lv), n = c.width / k;
       g.save(); g.translate(C.x, C.y); g.save(); g.rotate(-vis); g.drawImage(c, -n / 2, -n / 2, n, n); g.restore();
       if (!sheen) { sheen = off(R + 8, R + 8); const s = sheen.getContext('2d'), o = (R + 8) / 2; s.setTransform(0.5, 0, 0, 0.5, o, o); const l = s.createLinearGradient(-R * 0.7, -R * 0.75, R * 0.7, R * 0.75); l.addColorStop(0, 'rgba(255,240,206,.3)'); l.addColorStop(0.45, 'rgba(255,240,206,0)'); l.addColorStop(0.55, 'rgba(8,12,26,0)'); l.addColorStop(1, 'rgba(8,12,26,.5)'); s.fillStyle = l; s.beginPath(); s.arc(0, 0, R0, 0, TAU); s.fill(); }
@@ -330,5 +330,5 @@ const Impactor = (() => {
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 300, tip: 35, gap: 60 } };
+    defaults: { feed: 240, tip: 35, gap: 60 } };
 })();

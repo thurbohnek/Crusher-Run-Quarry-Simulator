@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – prøveside for to nye knusere (gren `playable-hsi`, ikke pushet, ikke i spillet)
+- `playable/index.html`: én side uten nett med **slagknuser** (rotor med fire slaglister og to aproner) og **firevalseknuser** (knuser grovt øverst og på nytt under). Bygges med `node playable/build.js` av spillets egne moduler; det render.js holder for seg selv, lånes ut med tre tekstendringer i kopien. Spillets kode og `index.html` er ikke endret.
+- Nye moduler: `src/msim.js` (anlegget rundt en annen maskin enn kjeften), `src/impactor.js`, `src/rolls.js`. De er ikke med i `build.js`.
+- Slaglistene er for raske til å være legemer: hvert steg prøves sektoren listen feier over mot hver stein. Energi etter Bond, tatt fra rotoren.
+- Valsene griper bare stein under gripevinkelen; større stein rir på toppen. Høyre valse fjærer tilbake for stål og hard stein.
+- Tester: `hsi_test`, `rolls_test`, `playable_ui_test`, og `jaw_cost` for å sammenligne regnetid. Ikke testet på telefon, og lyden er ikke hørt.
 ## 2026-12-24 – mer å bygge for de som har kommet langt (gren `more-gear`, ikke flettet, ikke pushet)
 - **Stort anlegg** (Equipment → Big plant, fra PE-1200, bare den lange økonomien): kjegleknuser 250 kW og 600 kW, stort sikteverk med lange transportbånd, vaskeanlegg for sand, trafostasjon og jernbanespor med silo. Kapasitet, produktfordeling, flisighet, strøm og slitedeler følger med. Alt er tegnet i de bufrede bildene.
 - **Flere steinbrudd** (ny fane «Quarries», vises fra PE-900): kjøp Northern Ridge, Harbour Cliffs og Black Fell, hvert med egen stein, egne priser og egen utsikt. Du jobber i ett, bestyrere driver resten og betaler 15, 22 eller 30 % av det du selv tjente der de siste 20 skiftene. Bytt når som helst mellom skift. Ordrene venter, og fristene flyttes med dagene du er borte.
