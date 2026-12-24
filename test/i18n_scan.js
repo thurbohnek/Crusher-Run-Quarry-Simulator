@@ -4,7 +4,7 @@
 // 1. static: every string and template in src/ (and shell.html) that looks like a text for the player, tried with its
 //    ${…} parts filled in. Each piece is looked up the way the page does it. --static stops here (a few seconds).
 // 2. running: all screens and hundreds of shift reports in the other language; what the game could not translate.
-// Add what is listed to src/lang_de.js (the key is the English text; {n0} number, {0} part, {r0} as it is, ¦ at tags).
+// Add what is listed to src/lang/de.js (the key is the English text; {n0} number, {0} part, {r0} as it is, ¦ at tags).
 // A string that is not for the player and still turns up in 1 goes into NOT below. Exit code 1 when something is missing.
 const { chromium, open, tour, reports, saves } = require('./i18n_lib');
 const fs = require('fs'), path = require('path');
@@ -12,6 +12,7 @@ const acorn = require('acorn');
 const lang = process.argv.slice(2).find(a => !a.startsWith('--')) || 'de';
 const FILES = ['util', 'rocks', 'machine', 'sim', 'career', 'render', 'game'];
 const NOT = [
+  /^(The grapple sorts the blocks out of each|The secondary crusher makes these|The washing plant makes sand from|The screen sorts the whole output|With the screening plant running|Your crusher cannot go below|The top size \(D95\) is about|Shot rock is anything|cone or impact crusher|sorting grapple)/,   // Career.advise: never shown
   /^(Sharp|List|Premium)$/, /saturate\(/, /^use strict$/, /^US dollar$/, /^W+ W+$/, /^disabled title=/, /^(Steel|Soil and gravel)$/,                                  // names that are never shown
   /^(ArrowLeft|ArrowRight|Escape|Enter|Capacitor|INPUT|TEXTAREA|App)$/, /^Rockside Ltd$/,
   /^(Barlow|Saira|Unbounded|Impact|Arial)/, /^mouse|^pointer|^touch/, /Barlow Condensed/

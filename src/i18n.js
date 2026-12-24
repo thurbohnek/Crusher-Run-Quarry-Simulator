@@ -5,19 +5,13 @@
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
 /* ============================================================
-   i18n.js — languages. The game is written in English; a dictionary (src/lang_de.js) maps the English text to another
+   i18n.js — languages. The game is written in English; a dictionary (src/lang/de.js …) maps the English text to another
    language. The game code does not call anything for its texts: a MutationObserver sees the text that is put into the
    page and swaps it before the picture is drawn. In English the observer is never connected, so nothing changes.
    Only text nodes are written, never HTML, so buttons, handlers and markup cannot break. Saves stay in English.
 
-   A dictionary: I18N.add('de', { name: 'Deutsch', dec: ',', tho: '.', texts: { 'English': 'Deutsch', … }, rules: [[/regex/, fn], …] })
-   Keys are the whole text as the player sees it. Placeholders:
-     {0}  a part that is itself looked up in the dictionary (a product, a customer, an optional clause); may be empty
-     {n0} a number as the game writes it: 12 · 1,234 · 0.5 · $1,200 · $7.35/t · 40% · 07:00
-     {r0} kept exactly as it is (the company name, a restore code, a version)
-   {n0} and numbers that stand alone get the language's own format (dec, tho). Numbers inside a translation are written that way by hand.
-   Text with <b>, <span> … inside is one key with ¦ where the tags are: 'Last shift you made mostly ¦{0}¦. Finer …'
-   (the translation has the same number of ¦, in the same order). <br> starts a new text.
+   Languages: src/lang/<code>.js, one readable file each, pure data; how to write one is in docs/LANGUAGES.md. build.js packs them into the
+   page: the English keys once, then each language as a list of values (I18N.pack).
    A text that is not a key as a whole is tried sentence by sentence, then part by part at ' · ', ', ' and ' and '. All parts must be
    known, or the whole text stays English: never half a sentence. test/i18n_scan.js lists what is missing.
    translate="no" on an element keeps its text (a company name on its own).
@@ -34,10 +28,34 @@ const I18N = (() => {
   // numbers as the language writes them (dec, tho in the dictionary): 4,000 → 4.000 · 50.7 → 50,7 · $14.14/t → $14,14/t. Only what
   // the game wrote as an English number: not 1.0.7, 07:00, 0/32 or 400×600. Always from the English text (srcOf), so never twice.
   const NUMS = /\d+(?:[.,]\d+)*/g, EN_NUM = /^(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+)$/;
-  const num = (s) => !D || !D.dec ? s : s.replace(NUMS, (x) => EN_NUM.test(x) ? x.replace(/[.,]/g, (c) => c === '.' ? D.dec : D.tho) : x);
-  let lang = 'en', D = null, ob = null, track = false;
+  // units: { t: 'т', mm: 'мм' } for a language that writes them in its own letters
+  const num = (s) => {
+    if (!D) return s;
+    if (D.dec) s = s.replace(NUMS, (x) => EN_NUM.test(x) ? x.replace(/[.,]/g, (c) => c === '.' ? D.dec : D.tho) : x);
+    return D.units ? s.replace(UNITS, (u) => D.units[u] || u) : s;
+  };
+  // which form of a word goes with a number: {n0|день|дня|дней}. A last extra form, if given, is for fractions (1,5)
+  const PLURAL = {
+    one: [2, (n) => n === 1 ? 0 : 1],                      // de en es it pt: 1 | the rest
+    one2: [2, (n) => n < 2 ? 0 : 1],                       // fr: 0–1,9 | the rest
+    pl: [3, (n) => n === 1 ? 0 : slav(n) ? 1 : 2],
+    ru: [3, (n) => n % 10 === 1 && n % 100 !== 11 ? 0 : slav(n) ? 1 : 2]
+  };
+  const slav = (n) => n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  function form(en, F) {
+    const n = Math.abs(parseFloat(en.replace(/[^\d.]/g, ''))) || 0, [cnt, fn] = PLURAL[D.plural] || PLURAL.one;
+    if (n % 1) return cnt === 2 ? F[fn(n)] : F[cnt] || F[1];
+    return F[fn(n)];
+  }
+  const PH = /\{([nr]?\d)(?::(\w+))?(\|[^{}]*)?\}/g;   // {0} {n0} {r0} {0:gen} {n0|one|few|many}
+  let lang = 'en', D = null, ob = null, track = false, cas = null, gen = 0;
 
   function add(code, d) { dicts[code] = d; d.code = code; d.list = null; }
+  // the packed form in the built page: keys and values joined by line breaks; '' = not translated, '=' = the same as in English
+  function pack(keys, langs) {
+    const K = keys.split('\n');
+    for (const [code, d, vals] of langs) { d.texts = {}; vals.split('\n').forEach((v, i) => { if (v) d.texts[K[i]] = v === '=' ? K[i] : v; }); add(code, d); }
+  }
   // the keys with placeholders as patterns, the most specific first
   function compile(d) {
     d.map = new Map(); d.list = [];
@@ -51,18 +69,33 @@ const I18N = (() => {
       d.list.push({ k, re: new RegExp(re + '$'), names, lit: lit + names.filter(n => n[0] === 'n').length, long, out: d.texts[k] });
     }
     d.list.sort((a, b) => b.lit - a.lit);
+    // dates: 'Monday 5 April 2027', 'Mon 5 Apr', 'Monday'
+    const DAY = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' '), MON = 'January February March April May June July August September October November December'.split(' ');
+    d.rules = [];
+    if (d.days) {
+      const s3 = (L) => L.map(x => x.slice(0, 3)), fill = (t, D1, n, M1, y) => t.replace('{D}', D1).replace('{d}', n).replace('{M}', M1).replace('{y}', y || '');
+      d.rules.push([new RegExp(`^(${DAY.join('|')}) (\\d+) (${MON.join('|')}) (\\d{4})$`), (m) => fill(d.date, d.days[DAY.indexOf(m[1])], m[2], d.months[MON.indexOf(m[3])], m[4])],
+        [new RegExp(`^(${s3(DAY).join('|')}) (\\d+) (${s3(MON).join('|')})$`), (m) => fill(d.date3, d.days3[s3(DAY).indexOf(m[1])], m[2], d.months3[s3(MON).indexOf(m[3])])],
+        [new RegExp(`^(${DAY.join('|')})$`), (m) => d.days[DAY.indexOf(m[1])]]);
+    }
   }
   // a text without outer spaces → the translation, or null when it is not known
   function whole(s) {
+    if (cas && D.forms && D.forms[cas] && D.forms[cas][s] !== undefined) return D.forms[cas][s];   // {0:gen}: the word in another case
     const x = D.map.get(s); if (x !== undefined) return x;
     if (s === '' || neutral(s)) return num(s);
     for (const [re, fn] of D.rules || []) { const m = re.exec(s); if (m) { const r = fn(m); if (r != null) return r; } }
     for (const p of D.list) {
       if (!s.includes(p.long)) continue;
       const m = p.re.exec(s); if (!m) continue;
-      const v = {}; let ok = true;
-      for (let i = 0; i < p.names.length && ok; i++) { const n = p.names[i], c = m[i + 1]; const r = n[0] === 'n' ? num(c) : n[0] === 'r' ? c : part(c); if (r === null) ok = false; else v[n] = r; }
-      if (ok) return p.out.replace(/\{([nr]?\d)\}/g, (a, n) => n in v ? v[n] : a);
+      const c = {}; p.names.forEach((n, i) => { c[n] = m[i + 1]; });
+      let ok = true; const was = cas;
+      const out = p.out.replace(PH, (a, n, ca, F) => {
+        if (F) return form(c[n], F.slice(1).split('|'));
+        if (n[0] === 'n') return num(c[n]); if (n[0] === 'r') return c[n];
+        cas = ca || null; const r = part(c[n]); cas = was; if (r === null) ok = false; return r;
+      });
+      if (ok && p.names.every(n => n[0] === 'n' || n[0] === 'r' || part(c[n]) !== null)) return out;
     }
     return null;
   }
@@ -171,12 +204,19 @@ const I18N = (() => {
     flush();   // nothing that is waiting is left behind
     if (ob) ob.disconnect();
     if (D) back(document.body);
-    lang = code; D = code === 'en' ? null : dicts[code]; cache.clear(); document.documentElement.lang = code;
+    lang = code; D = code === 'en' ? null : dicts[code]; cache.clear(); gen++; document.documentElement.lang = code;
     if (!D) return;
     if (!D.list) compile(D);
+    fonts();
     walk(document.body);
     if (!ob) ob = new MutationObserver(work);
     ob.observe(document.body, { childList: true, subtree: true });
+  }
+  // text painted on a canvas does not wait for its font: load the letters this language needs, then the painted layers are made again
+  function fonts() {
+    const d = D, t = [...new Set(Object.values(d.texts).join(''))].filter(c => c > '\u00ff').join(''); if (!t || !document.fonts || !document.fonts.load) return;
+    const need = ['600 16px "Barlow Condensed"', '700 16px "Barlow Condensed"'].filter(f => !document.fonts.check(f, t));
+    if (need.length) Promise.all(need.map(f => document.fonts.load(f, t))).then(() => { if (D === d) gen++; }, () => {});
   }
   // the player's choice on this device, or else the phone's language when the game has it
   function pick() {
@@ -190,7 +230,8 @@ const I18N = (() => {
     use(pick());
     try { if (window.Studio && Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('lang'); } catch (e) { /* ignore */ }   // the language stays on this device, out of the backup
   }
-  return { add, start, set, t, tr, flush, walk, srcOf: (el) => el.firstChild && el.firstChild.nodeType === 3 ? srcOf(el.firstChild) : el.textContent,
-    get lang() { return lang; }, get list() { return [['en', 'English']].concat(Object.keys(dicts).map(k => [k, dicts[k].name])); },
+  return { add, pack, start, set, t, tr, flush, walk, srcOf: (el) => el.firstChild && el.firstChild.nodeType === 3 ? srcOf(el.firstChild) : el.textContent,
+    get lang() { return lang; }, get paint() { return lang + gen; },   // paint: part of the key of the painted layers
+    get list() { return [['en', 'English']].concat(Object.keys(dicts).map(k => [k, dicts[k].name + (dicts[k].beta ? ' (Beta)' : '')])); },
     miss, set track(v) { track = v; }, dicts, neutral };
 })();

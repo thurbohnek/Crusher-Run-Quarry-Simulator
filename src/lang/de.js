@@ -4,22 +4,15 @@
  * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
-/* German. How the keys work: src/i18n.js. What is missing: node test/i18n_scan.js.
+/* German. How the keys work: docs/LANGUAGES.md. What is missing: node test/i18n_scan.js de.
    Words: CSS = Spaltweite (CSS) · jaw plates = Brechbacken · swing/fixed jaw = bewegliche/feste Backe · toggle plate = Druckplatte ·
    shims = Beilagen · tension rod = Zugstange · feeder = Aufgeber · hopper = Trichter · overload relay = Motorschutz ·
    shot rock = Haufwerk · bench = Sohle · overburden = Abraum · stockpile = Halde · scalper = Vorsieb · blow bars = Schlagleisten */
-I18N.add('de', { name: 'Deutsch (Beta)', and: ' und ', dec: ',', tho: '.',
-rules: (() => {
-  const D = { Sunday: 'Sonntag', Monday: 'Montag', Tuesday: 'Dienstag', Wednesday: 'Mittwoch', Thursday: 'Donnerstag', Friday: 'Freitag', Saturday: 'Samstag' };
-  const M = { January: 'Januar', February: 'Februar', March: 'März', April: 'April', May: 'Mai', June: 'Juni', July: 'Juli', August: 'August', September: 'September', October: 'Oktober', November: 'November', December: 'Dezember' };
-  const d3 = {}, m3 = {}; for (const k in D) d3[k.slice(0, 3)] = D[k].slice(0, 2); for (const k in M) m3[k.slice(0, 3)] = M[k].slice(0, 3);
-  const days = Object.keys(D).join('|'), mon = Object.keys(M).join('|');
-  return [   // dates: 'Monday 5 April 2027', 'Mon 5 Apr', 'Monday'
-    [new RegExp(`^(${days}) (\\d+) (${mon}) (\\d{4})$`), (m) => `${D[m[1]]}, ${m[2]}. ${M[m[3]]} ${m[4]}`],
-    [new RegExp(`^(${Object.keys(d3).join('|')}) (\\d+) (${Object.keys(m3).join('|')})$`), (m) => `${d3[m[1]]} ${m[2]}. ${m3[m[3]]}`],
-    [new RegExp(`^(${days})$`), (m) => D[m[1]]]
-  ];
-})(),
+I18N.add('de', { name: 'Deutsch', beta: true, and: ' und ', dec: ',', tho: '.',
+days: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], days3: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
+months: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+months3: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+date: '{D}, {d}. {M} {y}', date3: '{D} {d}. {M}', plural: 'one',
 texts: {
 // ---------- names that stay ----------
 'Crusher': 'Crusher', 'Run': 'Run', 'studio.grane': 'studio.grane', 'Studio.grane': 'Studio.grane', 'Quarry Simulator': 'Steinbruch-Simulator',
@@ -32,9 +25,8 @@ texts: {
 'Sub-base 0/63': 'Frostschutz 0/63', 'Base course 0/32': 'Tragschicht 0/32', 'Aggregate 32/63': 'Schotter 32/63', 'Rock fill 63/120': 'Grobschotter 63/120',
 'Crusher dust 0/4': 'Brechsand 0/4', 'Chippings 4/8': 'Splitt 4/8', 'Aggregate 8/16': 'Splitt 8/16', 'Aggregate 16/32': 'Splitt 16/32',
 'Manufactured sand 0/2': 'Edelbrechsand 0/2', 'Fill 0/63 (scalpings)': 'Füllmaterial 0/63 (Vorsieb)', 'Armourstone 1–6 t': 'Wasserbausteine 1–6 t',
-'unscreened': 'ungesiebt', 'screened': 'gesiebt', 'crushed and screened': 'gebrochen und gesiebt', 'VSI-shaped, washed': 'im VSI geformt, gewaschen', 'soil, sand and grit': 'Boden, Sand und Kies',
+'unscreened': 'ungesiebt', 'screened': 'gesiebt', 'crushed and screened': 'gebrochen und gesiebt', 'soil, sand and grit': 'Boden, Sand und Kies',
 'HMB 1000/3000 and 3000/6000, sorted at the face': 'HMB 1000/3000 und 3000/6000, an der Wand sortiert',
-'screened product': 'gesiebtes Material',
 
 // ---------- rock ----------
 'mica schist': 'Glimmerschiefer', 'marble': 'Marmor', 'gneiss': 'Gneis', 'granite': 'Granit', 'gabbro': 'Gabbro',
@@ -182,7 +174,7 @@ texts: {
 
 // ---------- office ----------
 'Overview': 'Übersicht', 'Orders': 'Aufträge', 'Orders ({n0})': 'Aufträge ({n0})', 'Workshop': 'Werkstatt', 'Workshop (!)': 'Werkstatt (!)', 'Bank': 'Bank',
-'{r0} · day {n0}': '{r0} · Tag {n0}', '{r0} ¦★ Veteran¦ · day {n0}': '{r0} ¦★ Veteran¦ · Tag {n0}', 
+'{r0} · day {n0}': '{r0} · Tag {n0}', '{r0} ¦★ Veteran¦ · day {n0}': '{r0} ¦★ Veteran¦ · Tag {n0}',
 '{r0} · Rockside Quarry · day {n0}': '{r0} · Steinbruch Rockside · Tag {n0}', '{r0} ¦★ Veteran¦ · Rockside Quarry · day {n0}': '{r0} ¦★ Veteran¦ · Steinbruch Rockside · Tag {n0}', '{r0} · Northern Ridge · day {n0}': '{r0} · Nordgrat · Tag {n0}', '{r0} ¦★ Veteran¦ · Northern Ridge · day {n0}': '{r0} ¦★ Veteran¦ · Nordgrat · Tag {n0}', '{r0} · Harbour Cliffs · day {n0}': '{r0} · Hafenklippen · Tag {n0}', '{r0} ¦★ Veteran¦ · Harbour Cliffs · day {n0}': '{r0} ¦★ Veteran¦ · Hafenklippen · Tag {n0}', '{r0} · Black Fell · day {n0}': '{r0} · Schwarzer Berg · Tag {n0}', '{r0} ¦★ Veteran¦ · Black Fell · day {n0}': '{r0} ¦★ Veteran¦ · Schwarzer Berg · Tag {n0}',
 '★ Veteran': '★ Veteran', 'Played since the first version': 'Spielt seit der ersten Version',
 'Sunny': 'Sonnig', 'Clear, {n0} °C': 'Klar, {n0} °C', 'Overcast': 'Bedeckt', 'Rain': 'Regen', 'Snow': 'Schnee', 'Frost': 'Frost', 'Fog': 'Nebel', 'sunny': 'sonnig', 'clear': 'klar', 'overcast': 'bedeckt', 'rain': 'Regen', 'snow': 'Schnee', 'frost': 'Frost', 'fog': 'Nebel',
@@ -210,14 +202,13 @@ texts: {
 // ---------- orders ----------
 'Frame agreements': 'Rahmenverträge', '{n0} t {0} every week · {n1}': '{n0} t {0} pro Woche · {n1}', 'week {n0}/{n1}': 'Woche {n0}/{n1}', '{n0} of {n1} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement': '{n0} von {n1} Wochen geliefert · 5% Bonus, wenn alle da sind · eine Woche mit drei Tagen Verspätung beendet den Vertrag',
 'Active orders ({n0}/{n1})': 'Offene Aufträge ({n0}/{n1})', 'Active orders ({n0}/{n1} · 1 place held for your tender bid)': 'Offene Aufträge ({n0}/{n1} · 1 Platz für dein Gebot frei gehalten)',
-'★ Grand project': '★ Großprojekt', 'due day {n0}': 'fällig Tag {n0}', 'weekly': 'wöchentlich', 'Tap for details and settings ›': 'Details und Einstellung ›',
+'★ Grand project': '★ Großprojekt', 'due day {n0}': 'fällig Tag {n0}', 'weekly': 'wöchentlich',
 'No active orders. Without orders you sell at spot price, and demand is limited.': 'Keine offenen Aufträge. Ohne Aufträge verkaufst du zum Tagespreis, und die Nachfrage ist begrenzt.',
 'Requests': 'Anfragen', 'Order book full ({n0}/{n1}): finish or cancel an order{0} to accept a new one.': 'Auftragsbuch voll ({n0}/{n1}): Erledige oder storniere einen Auftrag{0}, um einen neuen anzunehmen.', ', or withdraw your tender bid,': ' oder zieh dein Gebot zurück',
-'Accept all 3': 'Alle 3 annehmen', 'Sign': 'Abschließen', 'Accept': 'Annehmen', 'Decline': 'Ablehnen', 'regular customer': 'Stammkunde', 'needs new equipment': 'neue Ausrüstung nötig', 'matches your output': 'passt zu deinem Material', 'needs finer CSS': 'feinerer Spalt nötig',
+'Accept all 3': 'Alle 3 annehmen', 'Sign': 'Abschließen', 'Accept': 'Annehmen', 'Decline': 'Ablehnen', 'regular customer': 'Stammkunde',
 '{n0} (spot {n1}) · {0} · late delivery costs {n2} per day': '{n0} (Tagespreis {n1}) · {0} · Verspätung kostet {n2} pro Tag', '{n0} weekly deliveries': '{n0} Lieferungen, eine pro Woche', 'deliver by day {n0}: {n1} working days, today included': 'liefern bis Tag {n0}: {n1} Arbeitstage, heute mitgezählt',
 'No new requests today.': 'Heute keine neuen Anfragen.',
-'Last shift you made mostly ¦{0}¦. Finer material can be delivered where the customer asks for coarser (0/63 is fine as 0/90), but not the other way round. Set the CSS in the Workshop.': 'Letzte Schicht kam vor allem ¦{0}¦ heraus. Feineres Material darfst du liefern, wo gröberes verlangt ist (0/63 geht als 0/90), umgekehrt nicht. Die Spaltweite (CSS) stellst du in der Werkstatt ein.',
-"After each shift, output goes first to orders that need the same product. The product is set by the grading curve: with only a jaw crusher everything is sold as one mix, and the top size (D95) decides what it's called.": 'Nach jeder Schicht geht das Material zuerst in Aufträge, die dieses Produkt brauchen. Die Sieblinie bestimmt das Produkt: Nur mit dem Backenbrecher wird alles als ein Gemisch verkauft, und das Größtkorn (D95) entscheidet, wie es heißt.',
+
 'Order book full: finish or cancel an order to bid.': 'Auftragsbuch voll: Erledige oder storniere einen Auftrag, um zu bieten.',
 'late by {n0} working day': '{n0} Arbeitstag zu spät', 'late by {n0} working days': '{n0} Arbeitstage zu spät', 'due today: the last shift': 'heute fällig: die letzte Schicht', '{n0} working days left, today included': 'noch {n0} Arbeitstage, heute mitgezählt',
 'Tender': 'Ausschreibung', "Open tender · bids close after today's shift": 'Offene Ausschreibung · Gebote bis nach der heutigen Schicht',
@@ -228,23 +219,17 @@ texts: {
 'day {n0} (late: a penalty every day)': 'Tag {n0} (zu spät: jeden Tag Strafe)', 'day {n0} ({0})': 'Tag {n0} ({0})', '{n0} t every week for {n1} weeks': '{n0} t pro Woche, {n1} Wochen lang', 'day {n0} if you accept today ({n1} working days, today included)': 'Tag {n0}, wenn du heute annimmst ({n1} Arbeitstage, heute mitgezählt)',
 'Shape': 'Kornform', 'Flakiness index FI ≤ {n0}{0}. Flakier chippings are paid 20% less.': 'Plattigkeit FI ≤ {n0}{0}. Für plattigeren Splitt gibt es 20% weniger.', '(your last chippings: FI {n0})': '(dein letzter Splitt: FI {n0})',
 'If late': 'Bei Verzug', '{n0} per day per lot; the consortium waits, but your reputation drops': '{n0} pro Tag und Los; der Kunde wartet, aber dein Ruf sinkt', '{n0} per day; cancelled after 3 days late, and your reputation drops': '{n0} pro Tag; nach 3 Tagen Verzug storniert, und dein Ruf sinkt',
-'0–{n0} mm, unscreened (top size D95 ≤ {n1} mm)': '0–{n0} mm, ungesiebt (Größtkorn D95 ≤ {n1} mm)', 'How to make it': 'So stellst du es her', 'Advised CSS': 'Empfohlene CSS', '{n0} mm¦ ({0}: {n1}–{n2} mm, now {n3} mm)': '{n0} mm¦ ({0}: {n1}–{n2} mm, jetzt {n3} mm)',
-'Share of your output': 'Anteil an deiner Menge', 'about {n0}': 'etwa {n0}', 'Needs': 'Nötig', 'nothing new, you have what it takes': 'nichts Neues, du hast alles', 'Set CSS to {n0} mm': 'CSS auf {n0} mm stellen', 'Can you make it in time?': 'Schaffst du es rechtzeitig?',
-'Needed per day': 'Nötig pro Tag', '{n0} t of {0}': '{n0} t {0}', 'You make per day': 'Du schaffst pro Tag', 'about {n0} t of it (from {n1} t in total)': 'etwa {n0} t davon (von {n1} t insgesamt)',
-'You need: {0}. Buy it under Equipment.': 'Dir fehlt: {0}. Kaufe es unter „Ausrüstung“.', 'You can make this in time if you run the crusher at the advised setting.': 'Du schaffst das rechtzeitig, wenn der Brecher mit der empfohlenen Einstellung läuft.', 'Tight. Full shifts at the advised setting, or a little overtime.': 'Knapp. Volle Schichten mit der empfohlenen Einstellung oder ein paar Überstunden.', 'Probably not in time at your current output. Take it only if you can produce much more per day.': 'Mit deiner jetzigen Leistung wohl nicht rechtzeitig. Nimm ihn nur an, wenn du pro Tag viel mehr schaffst.',
-'sorting grapple': 'Sortiergreifer', 'screening plant': 'Siebanlage', 'cone or impact crusher': 'Kegel- oder Prallbrecher',
-'The grapple sorts the blocks out of each load at the face, before the jaw. A bigger truck brings bigger blocks; with "every block of a tonne or more" you get more armourstone and crush less.': 'Der Greifer sortiert die Blöcke an der Wand aus jeder Fuhre, noch vor dem Brecher. Ein größerer Kipper bringt größere Blöcke; mit „Jeder Block ab einer Tonne“ bekommst du mehr Wasserbausteine und brichst weniger.',
-'The secondary crusher makes these from everything over 32 mm. A smaller CSS on the jaw gives it less work and more capacity.': 'Der Nachbrecher macht das aus allem über 32 mm. Eine kleinere CSS am Backenbrecher gibt ihm weniger Arbeit und mehr Leistung.',
-'The screen sorts the whole output into 0/32, 32/63 and 63/120 at the same time, so one setting serves all screened orders. A tighter CSS also lowers the capacity.': 'Die Siebanlage trennt alles gleichzeitig in 0/32, 32/63 und 63/120. Eine Einstellung reicht also für alle gesiebten Aufträge. Eine engere CSS senkt auch die Leistung.',
-'With the screening plant running, the output is sold screened, not as an all-in mix.': 'Mit laufender Siebanlage wird das Material gesiebt verkauft, nicht als Gemisch.',
-'Your crusher cannot go below {n0} mm, which gives a top size of about {n1} mm. You need a screen to make this.': 'Dein Brecher geht nicht unter {n0} mm, das ergibt ein Größtkorn von etwa {n1} mm. Dafür brauchst du eine Siebanlage.',
-'The top size (D95) is about 1.45 × CSS. Keep ~5 mm margin: worn plates open the gap during the day. Any finer all-in also counts.': 'Das Größtkorn (D95) ist etwa 1,45 × CSS. Lass ~5 mm Reserve: Verschlissene Backen öffnen den Spalt im Lauf des Tages. Jedes feinere Gemisch zählt auch.',
-'Shot rock is anything the crusher lets through.': 'Haufwerk ist alles, was der Brecher durchlässt.',
+'0–{n0} mm, unscreened (top size D95 ≤ {n1} mm)': '0–{n0} mm, ungesiebt (Größtkorn D95 ≤ {n1} mm)', '{n0} mm¦ ({0}: {n1}–{n2} mm, now {n3} mm)': '{n0} mm¦ ({0}: {n1}–{n2} mm, jetzt {n3} mm)',
+'about {n0}': 'etwa {n0}', 'Needs': 'Nötig',
+'{n0} t of {0}': '{n0} t {0}',
+
+'sorting grapple': 'Sortiergreifer', 'screening plant': 'Siebanlage',
+
 'Accept the {0} (all 3 lots)': '{0} annehmen (alle 3 Lose)', 'motorway contract': 'Autobahnauftrag', 'rail contract': 'Bahnauftrag', 'breakwater contract': 'Wellenbrecherauftrag', 'runway contract': 'Landebahnauftrag', 'Sign the frame agreement': 'Rahmenvertrag abschließen', 'Accept order': 'Auftrag annehmen',
 'Cancel': 'Abbrechen', 'The customer charges {n0} (10% of what is still undelivered), and your reputation drops by {n1}.': 'Der Kunde verlangt {n0} (10% der noch offenen Menge), und dein Ruf sinkt um {n1}.', 'The customer charges {n0} (10% of what is still undelivered) for all three lots, and your reputation drops by {n1}.': 'Der Kunde verlangt {n0} (10% der noch offenen Menge) für alle drei Lose, und dein Ruf sinkt um {n1}.',
 'You took it today and nothing is delivered yet: cancelling is free.': 'Du hast ihn heute angenommen und noch nichts geliefert: Stornieren ist kostenlos.', 'The {0} is cancelled as a whole; {1} asks again in ten days.': 'Es wird alles auf einmal storniert ({0}); {1} fragt in zehn Tagen wieder an.', 'What you have already delivered stays paid.': 'Was schon geliefert ist, bleibt bezahlt.',
 'Cancel the {0}': '{0} stornieren', 'Cancel order': 'Auftrag stornieren', 'Yes, cancel it': 'Ja, stornieren',
-"Estimates come from your last shift's grading, scaled to the new setting. Rock type, worn plates and how full you keep the chamber all change it a little.": 'Die Schätzung kommt aus der Sieblinie deiner letzten Schicht, umgerechnet auf die neue Einstellung. Gestein, Verschleiß und ein voller Brechraum ändern sie etwas.',
+
 'CSS set to {n0} mm.': 'CSS auf {n0} mm gestellt.', 'Shims changed: CSS {n0} mm.': 'Beilagen gewechselt: CSS {n0} mm.', 'Order cancelled. {n0} paid to the customer.': 'Auftrag storniert. {n0} an den Kunden gezahlt.', 'Order cancelled.': 'Auftrag storniert.',
 
 // ---------- workshop ----------
@@ -253,7 +238,7 @@ texts: {
 'Automatic': 'Automatisch', 'Greased': 'Geschmiert', 'Grease': 'Schmieren', 'Closed side setting (CSS)': 'Spaltweite (CSS)',
 'The gap between the jaws at the bottom when closed. {0} A smaller setting gives a finer product, lower capacity and more load on the motor. Worn plates open the setting by themselves.': 'Der Spalt zwischen den Backen unten, wenn sie geschlossen sind. {0} Ein kleinerer Spalt gibt feineres Material, weniger Leistung und mehr Last am Motor. Verschlissene Backen öffnen den Spalt von selbst.',
 'Set hydraulically from the panel.': 'Hydraulisch vom Pult aus verstellbar.', 'Set with shims behind the toggle plate while the machine is stopped.': 'Wird bei stehender Maschine mit Beilagen hinter der Druckplatte eingestellt.', 'CSS in millimetres': 'CSS in Millimetern',
-'expected top size approx. {n0} mm · {0}': 'Größtkorn ca. {n0} mm · {0}', 'Jaw plates (manganese steel)': 'Brechbacken (Manganstahl)',
+'Jaw plates (manganese steel)': 'Brechbacken (Manganstahl)',
 "Teeth wear most where the crushing happens, usually at the bottom. Turn a plate upside down when the bottom is about 30–50% worn, and you get fresh teeth where they're needed. Each plate can be turned once.": 'Die Zähne verschleißen am meisten, wo gebrochen wird, meist unten. Wende eine Backe, wenn sie unten zu etwa 30–50% verschlissen ist, dann sind frische Zähne da, wo du sie brauchst. Jede Backe lässt sich einmal wenden.',
 'Swing jaw': 'Bewegliche Backe', 'Fixed jaw': 'Feste Backe', 'top → bottom': 'oben → unten', 'Swing jaw turned': 'Bewegliche gewendet', 'Turn swing jaw': 'Bewegliche wenden', 'Fixed jaw turned': 'Feste gewendet', 'Turn fixed jaw': 'Feste wenden', 'New plates · {n0}': 'Neue Backen · {n0}', '22% Mn plates · {n0}': 'Backen mit 22% Mn · {n0}',
 'Fitted now: high-manganese (22% Mn) plates, about 40% longer life.': 'Eingebaut: Backen mit 22% Mangan, etwa 40% längere Standzeit.', 'Fitted now: standard 14% Mn plates. The 22% Mn plates cost 60% more and last about 40% longer: worth it in hard, abrasive rock.': 'Eingebaut: Standardbacken mit 14% Mangan. Die mit 22% kosten 60% mehr und halten etwa 40% länger: Das lohnt sich in hartem, abrasivem Gestein.',
@@ -321,7 +306,7 @@ texts: {
 // ---------- settings ----------
 'Double Pay': 'Doppelter Lohn', 'Ads': 'Werbung', 'Double Pay: yours': 'Doppelter Lohn: gekauft', 'Double Pay forever · {r0}': 'Für immer doppelter Lohn · {r0}', 'Restore purchases': 'Käufe wiederherstellen', 'Privacy choices (ads)': 'Datenschutz (Werbung)',
 'Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.': 'Doppelter Lohn: Jede Schicht zahlt für immer doppelt, und es gibt keine Vollbildwerbung mehr. Einmal kaufen; auf einem neuen Handy tippst du auf „Käufe wiederherstellen“.',
-'Sound': 'Ton', 'Test sound': 'Ton testen', 'Game speed': 'Spieltempo', '2× speed': '2× Tempo', 'You can also switch with the 1×/2× button at the top during a shift.': 'Während der Schicht geht das auch mit dem Knopf 1×/2× oben.',
+'🌐 Language': '🌐 Sprache', 'Sound': 'Ton', 'Test sound': 'Ton testen', 'Game speed': 'Spieltempo', '2× speed': '2× Tempo', 'You can also switch with the 1×/2× button at the top during a shift.': 'Während der Schicht geht das auch mit dem Knopf 1×/2× oben.',
 'Phone': 'Handy', 'Leave full screen': 'Vollbild beenden', 'Full screen': 'Vollbild', 'Vibration off': 'Vibration aus', 'Vibration on': 'Vibration an', 'Battery saver on': 'Akku sparen: an', 'Battery saver off': 'Akku sparen: aus', 'Battery saver draws 30 pictures a second and a slightly softer picture. The phone stays cooler and the battery lasts longer.': '„Akku sparen“ zeichnet 30 Bilder pro Sekunde und etwas weicher. Das Handy bleibt kühler, und der Akku hält länger.',
 'Help': 'Hilfe', 'Show the tips again': 'Tipps wieder zeigen', 'Resets the one-time tips and the guided tour. Your milestones stay.': 'Setzt die einmaligen Tipps und die Einführung zurück. Deine Meilensteine bleiben.',
 'Save': 'Spielstand', 'Delete company': 'Firma löschen', 'Removes {r0} and everything it owns. Cannot be undone.': 'Löscht {r0} mit allem, was dazugehört. Das lässt sich nicht rückgängig machen.',
@@ -462,7 +447,7 @@ texts: {
 'More to build': 'Mehr zu bauen', 'A bigger jaw, bigger cones, a washing plant, a rail siding and more quarries are in the longer economy.': 'Ein größerer Backenbrecher, größere Kegelbrecher, eine Waschanlage, ein Gleisanschluss und mehr Steinbrüche gibt es im längeren Spiel.',
 'The big plant': 'Die Groß\u00adanlage', 'From the PE-1200 on (Equipment). Most of what a big jaw makes is coarse, and a small secondary cone cannot take it all: the rest is sold as 63/120. Bigger cones turn it into chippings. A large screen, a washing plant, a transformer station and a rail siding make more of every tonne.': 'Ab dem PE-1200 (Ausrüstung). Ein großer Backenbrecher liefert vor allem Grobes, und ein kleiner Kegelbrecher schafft nicht alles: Der Rest wird als 63/120 verkauft. Größere Kegelbrecher machen Splitt daraus. Große Siebanlage, Waschanlage, Trafostation und Gleisanschluss holen mehr aus jeder Tonne.',
 'A bigger plant and more quarries.¦ Cone crushers up to 600 kW, a washing plant for sand and a rail siding. Buy other quarries and let a manager run the ones you are not working at.': 'Eine größere Anlage und mehr Steinbrüche.¦ Kegelbrecher bis 600 kW, eine Sandwaschanlage und ein Gleisanschluss. Kauf weitere Steinbrüche und lass einen Leiter die führen, in denen du gerade nicht arbeitest.',
-'The washing plant makes sand from the crusher dust 0/4. The more the cone crushes, the more dust there is to wash.': 'Die Waschanlage macht Sand aus dem Brechsand 0/4. Je mehr der Kegelbrecher bricht, desto mehr gibt es zu waschen.',
+
 'Cone liners, {n0} t of {0} rock': 'Auskleidung Kegelbrecher, {n0} t {0} Gestein', 'Washing plant: water, silt and an operator': 'Waschanlage: Wasser, Schlamm und Maschinist', 'Rail siding and trains': 'Gleisanschluss und Züge',
 
 // ---------- several quarries ----------

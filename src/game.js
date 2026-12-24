@@ -820,7 +820,7 @@
   const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off';
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
-    return `<h3 translate="no">Language / Sprache</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
+    return `<h3>🌐 Language</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>

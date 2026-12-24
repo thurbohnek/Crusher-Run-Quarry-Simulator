@@ -1,6 +1,11 @@
-// Languages (src/i18n.js, src/lang_de.js). Run after `node build.js`: node test/i18n_test.js
+// Languages (src/i18n.js, src/lang/*.js). Run after `node build.js`:
+//   node test/i18n_test.js          the machinery (with German) and every screen in German
+//   node test/i18n_test.js pl       only Polish: the file, the page, every screen on two phone sizes (missing, placeholders, numbers, cut off)
+//   node test/i18n_test.js all      the machinery and every language there is
 // OLD=<an earlier index.html> also compares the English texts of every screen with that build.
-const { chromium, open, tour, Career, saves } = require('./i18n_lib');
+const { chromium, open, tour, cuts, Career, saves } = require('./i18n_lib'); const { check, read } = require('./i18n_new');
+const ALL = require('fs').readdirSync(__dirname + '/../src/lang').map(f => f.slice(0, 2)), arg = process.argv[2], CODES = arg === 'all' ? ALL : [arg || 'de'], BASE = !arg || arg === 'all' || arg === 'de';
+if (!CODES.every(c => ALL.includes(c))) { console.log('no src/lang/' + arg + '.js'); process.exit(1); }
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 // what a screen says, without what differs from run to run (numbers)
 const dump = (p) => p.evaluate(() => { const o = []; const w = document.createTreeWalker(document.body, 4); for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentNode; if (/^(SCRIPT|STYLE)$/.test(e.tagName) || e.closest('.hidden') || e.closest('#studioIntro, .toast')) continue; const t = n.nodeValue.replace(/\s+/g, ' ').trim(); if (t) o.push(t.replace(/\d[\d,.:]*/g, '#')); }
@@ -8,15 +13,27 @@ const dump = (p) => p.evaluate(() => { const o = []; const w = document.createTr
 const text = (p, sel = '#wrap') => p.evaluate((s) => document.querySelector(s).innerText, sel);
 (async () => {
   const b = await chromium.launch();
+  for (const c of CODES) { const L = check(read(c)); ok(!L.length, `src/lang/${c}.js: ${Object.keys(read(c).texts).length} texts; placeholders, tags, numbers, lengths ${L.slice(0, 15).join('\n       ')}${L.length > 15 ? '\n       … ' + L.length + ' in all (node test/i18n_new.js ' + c + ' --check)' : ''}`); }
+  if (BASE) {
   // 1. the language at the start
-  for (const [locale, stored, want] of [['de-DE', null, 'de'], ['de-AT', null, 'de'], ['en-GB', null, 'en'], ['nb-NO', null, 'en'], ['fr-FR', null, 'en'], ['de-DE', 'en', 'en'], ['en-US', 'de', 'de'], ['de-DE', 'xx', 'de']]) {
+  for (const [locale, stored, want] of [['de-DE', null, 'de'], ['de-AT', null, 'de'], ['en-GB', null, 'en'], ['nb-NO', null, 'en'], ['fr-FR', null, ALL.includes('fr') ? 'fr' : 'en'], ['pt-BR', null, ALL.includes('pt') ? 'pt' : 'en'], ['ru-RU', null, ALL.includes('ru') ? 'ru' : 'en'], ['de-DE', 'en', 'en'], ['en-US', 'de', 'de'], ['de-DE', 'xx', 'de']]) {
     const p = await open(b, null, { locale, lang: stored }), r = await p.evaluate(() => [I18N.lang, document.documentElement.lang, document.getElementById('bNew').textContent, localStorage.getItem('rc_lang')]);
-    ok(r[0] === want && r[1] === want && r[2] === (want === 'de' ? 'Neue Firma' : 'New company') && r[3] === stored, `phone ${locale}, choice ${stored}: ${r[0]} (${r[2]}); nothing is stored by itself`); await p.close2();
+    ok(r[0] === want && r[1] === want && r[2] === (want === 'en' ? 'New company' : read(want).texts['New company']) && r[3] === stored, `phone ${locale}, choice ${stored}: ${r[0]} (${r[2]}); nothing is stored by itself`); await p.close2();
   }
-  // 2. the dictionary: same placeholders and tags on both sides, nothing empty
-  { const p = await open(b, null, {}); const r = await p.evaluate(() => { const T = I18N.dicts.de.texts, h = (s) => (s.match(/\{[nr]?\d\}|¦/g) || []).sort().join(), n = (s) => (s.match(/\d[\d,.:/]*/g) || []).map(x => x.replace(/[,.:]+$/, '')).sort().join(' '), g = (s) => s.replace(/\d+(?:[.,]\d+)*/g, x => /^(\d{1,3}(,\d{3})+|\d+\.\d+)$/.test(x) ? x.replace(/[.,]/g, c => c === '.' ? ',' : '.') : x); return { keys: Object.keys(T).length, ph: Object.keys(T).filter(k => h(k) !== h(T[k]) || !T[k].trim()), num: Object.keys(T).filter(k => n(g(k.replace(/\{[nr]?\d\}/g, ''))) !== n(T[k].replace(/\{[nr]?\d\}/g, ''))) }; });
-    ok(r.keys > 1000 && !r.ph.length, r.keys + ' German texts, same placeholders and tags as in English ' + r.ph.join(' | ')); ok(!r.num.filter(k => !/8-hour|two weeks|Ten working/.test(k)).length, 'every number in a text is also in the translation, written the German way ' + r.num.join(' | '));
-    const id = await p.evaluate(() => I18N.t('Not a text of the game') + I18N.tr('Settings')); ok(id === 'Not a text of the game' + null, 'in English nothing is looked up'); await p.close2(); }
+  // 2. what is in the page is what is in the files
+  { const p = await open(b, null, {}); const T = await p.evaluate(() => Object.fromEntries(Object.entries(I18N.dicts).map(([k, d]) => [k, d.texts]))); ok(ALL.every(c => { const a = read(c).texts; return Object.keys(a).every(k => (a[k] || undefined) === T[c][k]) && Object.keys(T[c]).every(k => k in a); }), 'the packed languages (' + Object.keys(T) + ') are the same as src/lang');
+    const id = await p.evaluate(() => I18N.t('Not a text of the game') + I18N.tr('Settings')); ok(id === 'Not a text of the game' + null, 'in English nothing is looked up');
+    // Polish and Russian forms, cases, units and spaces, with a small made-up dictionary
+    const R = await p.evaluate(() => { const H = { and: ' и ', dec: ',', tho: '\u00a0', days: 'вс пн вт ср чт пт сб'.split(' '), days3: 'вс пн вт ср чт пт сб'.split(' '), months: 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' '), months3: 'янв фев мар апр мая июн июл авг сен окт ноя дек'.split(' '), date: '{D}, {d} {M} {y}', date3: '{D} {d} {M}' };
+      I18N.add('xr', Object.assign({ name: 'xr', plural: 'ru', units: { t: 'т', mm: 'мм' }, forms: { gen: { marble: 'мрамора', gneiss: 'гнейса' } }, texts: { '{n0} working days left, today included': 'ещё {n0} {n0|день|дня|дней}', 'marble': 'мрамор', 'gneiss': 'гнейс', 'The bench now yields mostly {0}. The deeper you go, the harder and more abrasive the rock gets.': 'Больше всего {0:gen}: {0}.' } }, H));
+      I18N.add('xp', Object.assign({ name: 'xp', plural: 'pl', texts: { '{n0} working days left, today included': '{n0} {n0|dzień|dni|dni|dnia}' } }, H)); I18N.add('xf', Object.assign({ name: 'xf', plural: 'one2', texts: { '{n0} working days left, today included': '{n0} {n0|jour|jours}' } }, H));
+      const o = {}, f = (c, L) => { I18N.set(c); o[c] = L.map(n => I18N.tr(n + ' working days left, today included')).join('|'); }; f('xp', [1, 2, 5, 12, 22, 25, 112, '1.5']); f('xf', [0, 1, 2, '1.5']); f('xr', [1, 2, 5, 11, 14, 21, 23, 111, '1.5', '1,002']);
+      o.more = [I18N.tr('4,000 t'), I18N.tr('250 mm'), I18N.tr('$14.14/t'), I18N.tr('The bench now yields mostly marble and gneiss. The deeper you go, the harder and more abrasive the rock gets.'), I18N.tr('Monday 5 April 2027')].join('|').replace(/\u00a0/g, '_'); localStorage.removeItem('rc_lang'); return o; });
+    ok(R.xp === '1 dzień|2 dni|5 dni|12 dni|22 dni|25 dni|112 dni|1,5 dnia' && R.xf === '0 jour|1 jour|2 jours|1,5 jour', 'forms for Polish and French ' + R.xp + ' / ' + R.xf); ok(R.xr.replace(/\u00a0/g, '_') === 'ещё 1 день|ещё 2 дня|ещё 5 дней|ещё 11 дней|ещё 14 дней|ещё 21 день|ещё 23 дня|ещё 111 дней|ещё 1,5 дня|ещё 1_002 дня', 'forms for Russian ' + R.xr);
+    ok(R.more === '4_000 т|250 мм|$14,14/т|Больше всего мрамора и гнейса: мрамор и гнейс.|пн, 5 апреля 2027', 'units, spaces in thousands, words in another case, dates: ' + R.more); await p.close2(); }
+  // 2b. the letters: Polish and Cyrillic are drawn with the bundled fonts, on the page and on a canvas, and English loads none of them
+  { const p = await open(b, null, {}); await p.click('#bBook'); await p.waitForTimeout(200); const F = () => p.evaluate(() => [...document.fonts].filter(f => /U\+(104|401)/i.test(f.unicodeRange)).map(f => f.family.replace(/"/g, '') + f.weight + f.status).filter(x => /\dloaded$/.test(x)));
+    ok((await F()).length === 0, 'English: no extra letters are loaded ' + await F()); const W = await p.evaluate(async () => { const o = {}; for (const [n, fam, w] of [['ui4', 'Barlow Condensed', 400], ['ui5', 'Barlow Condensed', 500], ['ui6', 'Barlow Condensed', 600], ['ui7', 'Barlow Condensed', 700], ['disp', 'Saira Stencil One', 400]]) for (const [l, t] of [['pl', 'ąćęłńśźżĄĆĘŁŃŚŹŻ'], ['ru', 'ЩЖдёуй№']]) { await document.fonts.load(`${w} 40px "${fam}"`, t); const g = document.createElement('canvas').getContext('2d'); const m = (f) => { g.font = f; return g.measureText(t).width; }; o[n + l] = Math.abs(m(`${w} 40px "${fam}", monospace`) - m(`${w} 40px monospace`)) > 5; } return o; }); ok(Object.values(W).every(Boolean), 'Polish and Russian letters in every weight, on a canvas ' + JSON.stringify(W)); await p.close2(); }
   // 3. names the player typed are never translated
   for (const name of ['Settings', 'Monday · day 3', 'Shot rock', '<b>Bank</b> {0}', 'Orders: 5 t', '4,000 t', 'Pit 7.5 & 1,234']) {
     const s = saves.mid(name); const p = await open(b, s, { lang: 'de' }); const a = await text(p, '#bCont'); await p.click('#bCont'); await p.waitForTimeout(300); await p.cards();
@@ -51,14 +68,15 @@ const text = (p, sel = '#wrap') => p.evaluate((s) => document.querySelector(s).i
     await p.evaluate(() => Studio.ui.statsAsk(true)); await p.waitForTimeout(50); ok(/Hilfst du uns/.test(await text(p, '#studioStatsAsk')), 'the stats question in German'); await p.click('#studioStatsAsk .n');
     await p.evaluate(() => { Studio.cloud.on = true; Studio.ui.cloud(); }); await p.waitForTimeout(50); ok(/Dein Wiederherstellungscode/.test(await text(p, '#studioCloud')), 'backup and restore code in German'); await p.click('#studioCloud .sk-go'); ok(/Der Code hat 12/.test(await text(p, '#studioCloud')), 'and its messages'); await p.click('#studioCloud .sk-back');
     await p.evaluate(() => Studio.toast('Purchases restored', 1500)); await p.waitForTimeout(50); ok(/Käufe wiederhergestellt/.test(await p.evaluate(() => document.body.innerText)), 'kit messages in German'); await p.close2(); }
-  // ('null mm' is a fault in the English text of an armourstone order, not in the translation)
+  }
   // 6. every screen: complete in German, no leftover placeholders, nothing outside the screen
-  { const miss = new Map(), left = [], enNum = new Set(); let n = 0;
-    await tour(b, { lang: 'de', track: true, quick: true }, async (name, p) => { n++; for (const [t] of await p.evaluate(() => [...I18N.miss])) if (!/null mm/.test(t)) miss.set(t, name); const t = (await dump(p)).join('\n'); if (/\{[nr]?\d\}|¦|undefined/.test(t)) left.push(name);
-      for (const l of await p.evaluate(() => (document.body.innerText + '\n' + [...window.__canvas].join('\n')).split('\n'))) { const x = l.replace(/Granite & Co|\d+\.\d+\.\d+/g, '').match(/\d,\d{3}(?!\d)|\d\.\d{1,2}(?![\d.])/); if (x) enNum.add(name + ': ' + l.slice(0, 90)); } });
-    ok(n > 60 && !miss.size, `${n} screens, every text has a translation ` + [...miss].map(([t, w]) => w + ': ' + t).join(' | ')); ok(!left.length, 'no leftover placeholders ' + left.join()); ok(!enNum.size, 'no number in English format on any screen or sign ' + [...enNum].slice(0, 12).join(' | ')); }
+  for (const lang of CODES) for (const [w, h] of [[360, 640], [390, 844]]) { const miss = new Map(), left = [], enNum = new Set(), cut = new Set(), D = read(lang); let n = 0;
+    await tour(b, { lang, w, h, track: true, quick: true }, async (name, p) => { n++; for (const [t] of await p.evaluate(() => [...I18N.miss])) miss.set(t, name); const t = (await dump(p)).join('\n'); if (/\{[nr]?\d\}|¦|undefined/.test(t)) left.push(name);
+      for (const c of await cuts(p)) cut.add(name + ' ' + c);
+      if (D.dec === ',') for (const l of await p.evaluate(() => (document.body.innerText + '\n' + [...window.__canvas].join('\n')).split('\n'))) { const x = l.replace(/Granite & Co|\d+\.\d+\.\d+/g, '').match(/\d,\d{3}(?!\d)|\d\.\d{1,2}(?![\d.])/); if (x) enNum.add(name + ': ' + l.slice(0, 90)); } });
+    ok(n > 60 && !miss.size, `${lang} ${w}x${h}: ${n} screens, every text has a translation ` + [...miss].map(([t, w]) => w + ': ' + t).join(' | ')); ok(!left.length, 'no leftover placeholders ' + left.join()); ok(!cut.size, 'nothing cut off or outside ' + [...cut].slice(0, 25).join(' | ')); ok(!enNum.size, 'no number in English format on any screen or sign ' + [...enNum].slice(0, 12).join(' | ')); }
   // 7. English as it was (needs an earlier build)
-  if (process.env.OLD) { const run = async (html) => { const m = new Map(); await tour(b, { html, quick: true, lang: 'en' }, async (name, p) => m.set(name, (await dump(p)).filter(t => !/^(Language \/ Sprache|English|Deutsch \(Beta\))$/.test(t)))); return m; };
+  if (process.env.OLD) { const run = async (html) => { const m = new Map(); await tour(b, { html, quick: true, lang: 'en' }, async (name, p) => m.set(name, (await dump(p)).filter(t => !/^(🌐 Language|English|Deutsch \(Beta\))$/.test(t)))); return m; };
     const VOL = /^(wait|toggle|Overload|High load|Running|▲ High|waiting for rock|tipping|hauling|tipper|# t \/ load|Floodlights)/, A = await run(process.env.OLD), B = await run(); let diff = 0;
     for (const [k, v] of A) { const w = B.get(k) || [], shift = /shift|pause|tour/.test(k), f = (l) => shift || /report/.test(k) ? l.filter(t => /[a-z]{3}/.test(t) && !VOL.test(t)) : l, x = f(v), y = f(w), d = x.filter(t => !y.includes(t)).map(t => '- ' + t).concat(y.filter(t => !x.includes(t)).map(t => '+ ' + t)); if (d.length || (!shift && !/report/.test(k) && x.length !== y.length)) { diff++; console.log('   ' + k + ': ' + d.slice(0, 8).join(' | ')); } }
     ok(!diff, `English texts equal to ${process.env.OLD} on ${A.size - diff} of ${A.size} screens`); }

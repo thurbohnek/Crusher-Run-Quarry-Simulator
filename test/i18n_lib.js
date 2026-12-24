@@ -109,6 +109,13 @@ async function tour(b, o, see) {
   { const s = mid(); s.contracts = []; await T(s, async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await see('interrupted', p); await p.click('#bLeftEnd'); await p.waitForTimeout(400); await see('interrupted-report', p); },
     { shift: { v: 1, day: s.day, seed: s.seed, t: 0.4, carry0: 0, D: { tonnes: 1, dumps: 1, fedT: 1, hist: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], byMat: { marmor: 1 }, kWh: 3, crushes: 3, blows: 0, splits: 0, spalls: 0, toggles: 0, trips: 0, jamT: 0, idleT: 0, runT: 10 } } }); }
 }
+// texts that are cut off or run out of their box on the page now. The date, and the product beside a long status, are shortened on purpose
+const cuts = (p) => p.evaluate(() => { const W = document.getElementById('wrap').getBoundingClientRect(), r = new Set();
+  for (const e of document.querySelectorAll('#wrap *')) { if (!e.firstChild || e.closest('svg') || e.closest('.hidden') || e.id === 'hDate' || (e.id === 'hProd' && !document.querySelector('#hState.run'))) continue;
+    if ([...e.childNodes].some(c => c.nodeType === 3 && c.nodeValue.trim())) { const cs = getComputedStyle(e), b = e.getBoundingClientRect(); if (cs.visibility === 'hidden' || !b.width) continue; const t = (e.id || e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 60);
+      if (!e.closest('.tabs') && (b.right > W.right + 1 || b.left < W.left - 1)) r.add('outside ' + t); if (e.scrollWidth > e.clientWidth && e.clientWidth > 0 && cs.display !== 'inline') r.add('cut ' + t); }
+    if (e.matches('.card,.btn,.tb,.kpi,.gauge') && e.scrollWidth > e.clientWidth) r.add('box ' + (e.id || e.className) + ': ' + e.textContent.trim().slice(0, 60)); }
+  return [...r]; });
 // many shift reports with everything that can happen in them, run by Career inside the page: the texts, in English
 const reports = (p) => p.evaluate((saves) => {
   const out = new Set(), add = (t) => { if (t) out.add(String(t)); };
@@ -121,7 +128,7 @@ const reports = (p) => p.evaluate((saves) => {
     if (r % 6 === 5) { s.grand = { state: 'done' }; s.grand2 = { target: 10, active: r % 12 === 5 }; }
     for (let d = 0; d < 12; d++) {
       Career.genOffers(s); for (const w of Career.wornParts(s)) add(w.text); s.offers.slice().forEach((o, i) => { add(o.cust); add(o.job); if ((i + d) % 2) Career.acceptOffer(s, o.id); });
-      for (const c of s.contracts.slice(0, 8)) { const a = Career.advise(s, c.key); add(a.note); a.needs.forEach(add); add(c.job); if (d % 3 === 0) c.made = c.t; if (d % 3 === 1 && c.frame) c.due = s.day - 5; }
+      for (const c of s.contracts.slice(0, 8)) { add(c.job); if (d % 3 === 0) c.made = c.t; if (d % 3 === 1 && c.frame) c.due = s.day - 5; }
       const D = D0([0, 30, 300, 2500][(d + r) % 4], d + r), R = Career.endDay(s, D, null); Career.goalsAfterShift(s, R);
       R.lines.concat(R.costs).forEach(x => add(x[0])); R.events.forEach(e => add(e.text)); add(Career.advice(s, R, D)); add(R.date);
       if (!s.tender && s.tier) s.tender = { id: 30313, cust: 'County Highways', job: 'road widening', key: 'f032', t: 4000, base: 170, days: 10, closes: s.day, bid: d % 2 ? 'high' : 'low' };
@@ -137,4 +144,4 @@ const reports = (p) => p.evaluate((saves) => {
   }
   return [...out];
 }, [small(), mid(), late(), finale(), rich(), estate()].map(s => JSON.stringify(s)));
-module.exports = { chromium, L, Career, HTML, open, tour, reports, saves: { mid, late, finale, moves, over, old1, small, orders1, orders2, rich, estate } };
+module.exports = { chromium, L, Career, HTML, open, tour, reports, cuts, saves: { mid, late, finale, moves, over, old1, small, orders1, orders2, rich, estate } };

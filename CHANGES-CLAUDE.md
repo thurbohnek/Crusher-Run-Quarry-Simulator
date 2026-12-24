@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – klart for flere språk (gren `next`, ikke pushet)
+- **Tysk** dekker nå også ordrelista, «So gehen Aufträge», åpningsordrene, stort anlegg, steinbrudd og bestyrere. 1295 tekster. Valget i Settings heter «🌐 Language», og alle språk utenom engelsk står med «(Beta)».
+- **Ett språk = én fil**, `src/lang/<kode>.js`. Oppskrift: `docs/LANGUAGES.md`. `node test/i18n_new.js pl` lager fila, `--check` kontrollerer den, `--update` legger til nye tekster. `i18n_test`, `i18n_scan` og `i18n_shots` tar språkkoden.
+- **Størrelse:** engelsk tekst lagres én gang og hvert språk bare som verdier. Siden er 1,24 MB (515 kB pakket). Med 7 språk ca. 1,7 MB (ca. 660 kB pakket, anslag).
+- **Bokstaver:** polske fra de samme skriftene, russiske fra Roboto Condensed og Russo One (OFL), til sammen 42 kB. Engelsk er tegnet piksel for piksel som før på åtte skjermer.
+- Flertall for polsk, russisk og fransk, kasus (`{0:gen}`), enheter med egne bokstaver og mellomrom i tusentall er på plass i `src/i18n.js`.
+- **Feil i live-spillet, rettet her:** Workshop viste «$NaN» på tre knapper med PE-1500×2000. Prisen som ble trukket, var riktig.
+- Oppdateringssjekken i kitet henter hele siden hver gang (ved start og hvert 10. minutt). Den har ingen størrelsesgrense, men flere språk gir mer datatrafikk.
+
 ## 2026-12-24 – mer å bygge for de som har kommet langt (gren `more-gear`, ikke flettet, ikke pushet)
 - **Stort anlegg** (Equipment → Big plant, fra PE-1200, bare den lange økonomien): kjegleknuser 250 kW og 600 kW, stort sikteverk med lange transportbånd, vaskeanlegg for sand, trafostasjon og jernbanespor med silo. Kapasitet, produktfordeling, flisighet, strøm og slitedeler følger med. Alt er tegnet i de bufrede bildene.
 - **Flere steinbrudd** (ny fane «Quarries», vises fra PE-900): kjøp Northern Ridge, Harbour Cliffs og Black Fell, hvert med egen stein, egne priser og egen utsikt. Du jobber i ett, bestyrere driver resten og betaler 15, 22 eller 30 % av det du selv tjente der de siste 20 skiftene. Bytt når som helst mellom skift. Ordrene venter, og fristene flyttes med dagene du er borte.

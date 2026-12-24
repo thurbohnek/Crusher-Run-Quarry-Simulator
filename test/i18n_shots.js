@@ -1,0 +1,7 @@
+// Pictures of every screen in a language: node test/i18n_shots.js pl /tmp/shots [390 844]
+const { chromium, tour, cuts } = require('./i18n_lib'); const fs = require('fs');
+(async () => { const [lang, out, w = 390, h = 844] = process.argv.slice(2); if (!out) { console.log('node test/i18n_shots.js <code> <folder> [width height]'); process.exit(1); } fs.mkdirSync(out, { recursive: true }); const b = await chromium.launch();
+  await tour(b, { lang, w: +w, h: +h, dpr: 2, quick: true }, async (name, p) => { const c = await cuts(p); if (c.length) console.log(name + '\n   ' + c.join('\n   ')); await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 80 });
+    const pages = await p.evaluate(() => { const o = document.getElementById('ovMain'); return o.classList.contains('hidden') ? 1 : Math.min(8, Math.ceil(o.scrollHeight / o.clientHeight)); }); if (!/^(late|estate|orders1|newcompany|title|howto|settings|rescue|whatsnew|quarries|.*report)/.test(name)) return;
+    const at = await p.evaluate(() => document.getElementById('ovMain').scrollTop); for (let i = 1; i < pages; i++) { await p.evaluate(i => { const o = document.getElementById('ovMain'); o.scrollTop = i * o.clientHeight * 0.72; }, i); await p.screenshot({ path: `${out}/${name}_${i}.jpg`, type: 'jpeg', quality: 80 }); } await p.evaluate(t => { document.getElementById('ovMain').scrollTop = t; }, at); });
+  await b.close(); })();
