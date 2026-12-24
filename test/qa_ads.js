@@ -11,7 +11,7 @@ const SHOTS = '/tmp/claude-0/s/501786425057/scratchpad/cr/platform'; try { fs.mk
 const KIT_HTML = fs.readFileSync(path.join(ROOT, 'rock-crusher.html'), 'utf8');
 // the game alone, without the studio kit (same steps as the first half of build.js, no fonts)
 const NOKIT_HTML = (() => {
-  const order = ['util', 'phys', 'rocks', 'machine', 'sim', 'career', 'audio', 'render', 'game'];
+  const order = fs.readFileSync(path.join(ROOT, 'build.js'), 'utf8').match(/order = \[(.*?)\]/)[1].match(/\w+/g);   // the file list of build.js
   const js = order.map(n => fs.readFileSync(path.join(ROOT, 'src', n + '.js'), 'utf8').replace(/^'use strict';\n/, '')).join('\n');
   return fs.readFileSync(path.join(ROOT, 'src', 'shell.html'), 'utf8').replace('<!--FONTS-->', '') + `\n<script>\n'use strict';\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>\n`;
 })();

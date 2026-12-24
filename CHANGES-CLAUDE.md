@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-24 – tysk (gren `german`, ikke pushet)
+- Spillet finnes på tysk, etter en tilbakemelding fra Tyskland. Settings → «Language / Sprache: English | Deutsch». Tysk er standard når telefonen står på tysk, ellers engelsk. Valget ligger på enheten (`rc_lang`) og ikke i sikkerhetskopien. Det kan byttes midt i et skift.
+- `src/i18n.js`: oversetter teksten idet den kommer inn i bildet. Koden og lagringen er fortsatt på engelsk, og med engelsk valgt er laget slått av. `src/lang_de.js`: 1109 tyske tekster. Et nytt språk er én ny ordliste (og en linje i `build.js`).
+- Firmanavnet som spilleren har skrevet, oversettes aldri. Kjenner den ikke en hel setning, blir den stående på engelsk.
+- `test/i18n_scan.js` lister tekster uten oversettelse. Kjør den etter hver tekstendring. `test/i18n_test.js`: standardspråk, bytte, alle skjermer. De engelske tekstene er like som før på 88 av 88 skjermer.
+- Funnet, ikke rettet: en ordre på armourstone viser «null mm» som anbefalt CSS når du har gripekloa, og knappen «Set CSS to null mm» setter CSS til null.
+- `qa_ads` leser nå fillista fra `build.js`.
+- Sett på bilder i 360×640 og 390×844. Ikke testet på telefon, og ikke lest av en tysktalende.
+
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
 - Tittelskjermen: 30 bilder i sekundet (ca. 95 % → 50 %). Skift: høyst ca. 60 på 120 Hz-skjermer.
