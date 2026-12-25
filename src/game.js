@@ -1822,7 +1822,8 @@
     if (id === 'jaw') return jawLive() ? sim.m.block > 0.6 ? 'amber' : 'green' : 'red';
     const s = st.sim; return s.m.state !== 'run' ? 'red' : staTrouble(s) ? 'amber' : 'green';
   };
-  function mapUi() { const el = $('plantMap'); if (!mapKey) return; for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here())); }
+  let yard = null;   // for the lamps in the yard: { id: { state: 'run' | 'warn' | 'stop' } }
+  function mapUi() { const el = $('plantMap'); if (!mapKey) { yard = null; return; } yard = yard || {}; for (const id of Object.keys(Stations.places(save))) (yard[id] = yard[id] || {}).state = { red: 'stop', amber: 'warn' }[lampOf(id)] || 'run'; for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here())); }
   // under the strip and the overtime pill, whichever is lower
   function staPlace() {
     const b = $('plantMap'); if (b.classList.contains('hidden')) return;
@@ -1877,7 +1878,7 @@
     old.style.transition = cv.style.transition = 'none'; old.style.transform = 'none'; old.classList.remove('hidden');
     try { plantLeave(from); if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); else plantArrive('jaw'); }
     catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'station ' + id }); if (st) { st.broken = true; staClose(); } else staHome(); }
-    if (!st) { stillT = 0; Render.frame(sim, save, weather, { dt: 0.001, hour: 7 + 8 * shiftT / DAY_LEN, time: simTime, back: 0, shake: 0 }); }
+    if (!st) { stillT = 0; Render.frame(sim, save, weather, { dt: 0.001, hour: 7 + 8 * shiftT / DAY_LEN, time: simTime, back: 0, shake: 0, plant: yard }); }
     cv.style.transform = `translate(${dir[0] * 100}%,${dir[1] * 100}%)`; void cv.offsetWidth; mapUi();
     const go = () => { const t = `transform ${SLIDE}ms cubic-bezier(.25,.7,.3,1)`; old.style.transition = cv.style.transition = t; old.style.transform = `translate(${-dir[0] * 100}%,${-dir[1] * 100}%)`; cv.style.transform = 'none'; };
     const end = () => { clearTimeout(slideT); old.classList.add('hidden'); old.style.transform = cv.style.transform = old.style.transition = cv.style.transition = ''; stBusy = false; };
@@ -1903,10 +1904,10 @@
     el.addEventListener('pointermove', (e) => { if (e.pointerId === pt && flick) flick.q = scr(e); });
     el.addEventListener('pointerup', (e) => { if (e.pointerId !== pt) return; pt = null; if (flick) { flick.q = scr(e); flickEnd(); } }); el.addEventListener('pointercancel', (e) => { if (e.pointerId === pt) { pt = null; flick = null; } });
   }
-  // a tap on a machine in the yard (Show all at the jaw): go to it. Render.yardHit(x, y): world px of the jaw's picture -> id
+  // a tap on a machine in the yard (Show all at the jaw): go to it. Render.yardHit(x, y): in the picture's units (720 wide) -> id
   function yardTap(p) {
     if (st || !mapKey || typeof Render.yardHit !== 'function' || !Render.isFar(sim)) return false;
-    const c = Render.camFor(sim); let id = null; try { id = Render.yardHit((p.x - c.ox) / c.Z, (p.y - c.oy) / c.Z); } catch (e) { console.error(e); }
+    let id = null; try { id = Render.yardHit(p.x, p.y); } catch (e) { console.error(e); }
     if (!id || id === 'jaw') { if (id) Render.resetView(); return !!id; } Sound.ui('click'); staGo(id); return true;
   }
   // Machine.G is the layout of the jaw. A machine built on sim.js lays it out for itself while it runs and puts it back (dispose):
@@ -2220,7 +2221,7 @@
       if (mode === 'shift') prepTick();
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
-      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime - back, back, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
+      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime - back, back, shake, plant: yard, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
       Sound.update(sim, { hour, beltLoad, active: (mode === 'shift' && !paused) || mode === 'finale' }, dt);
       sim.fx.length = 0;

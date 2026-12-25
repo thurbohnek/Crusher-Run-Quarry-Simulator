@@ -45,7 +45,7 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
   });
   const ALL = { kjegle: true, cone: 1, vsi: true, mill: true, sizer: true, rolls: true, gyr: true }, TUT = { coachOffice: 1, coachShift: 1, sta: 1 }, SEEN = { set: {}, seen: { cone: 1, gyr: 1, mill: 1, vsi: 1, sizer: 1, rolls: 1, hsi: 1 } };
   const big = (up = {}) => company({ tier: 3, css: 200, prodAvg: 4000, tut: { ...TUT }, sta: JSON.parse(JSON.stringify(SEEN)) }, { ...ALL, ...up });
-  for (const [w, h] of SIZES) {
+  if (!process.env.ALL) for (const [w, h] of SIZES) {   // ALL=1: only the part with every machine
     const T = `${w}x${h}: `, look = w === 390 ? 'classic' : 'new', p = await page(company(), w, h, look), shot = (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${w}_${n}.png` }); await shift(p); const touch = await finger(p);
     ok((await p.$$('#plantMap button')).length === 2 && await lamp(p, 'cone') === 'green' && /Jaw/.test(await text(p, 'mapName')), T + 'the map: the jaw and the cone'); let l = await layout(p); ok(!l.length, T + 'layout at the jaw ' + l.join(' | ')); await p.waitForTimeout(6000); await shot('1jaw');
     const j0 = await D(p); await go(p, 'cone');
@@ -113,6 +113,15 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
       const ms = await p.evaluate(async (id) => { const t = performance.now(); document.querySelector(`[data-go="${id}"]`).click(); while (__rcSta().busy) await new Promise(r => requestAnimationFrame(r)); return performance.now() - t; }, id); await p.waitForTimeout(700); const t0 = await sta(p, 'x => x.sim.time'); await until(p, async () => await sta(p, 'x => x.sim.time') > t0 + 0.3); l = await layout(p); const x = await sta(p, 'x => ({ id: x.id, t: x.sim.time, n: x.sim.rocks.length, st: x.sim.m.state })');
       ok(x.id === id && x.st === 'run' && x.t > t0 && !l.length && (await p.$$('#stTools button')).length === 5, T + `${id} (${ms.toFixed(0)} ms, ${x.n} stones) ${l.join(' | ')}`); await shot(id);
       await p.tap('#bView'); await p.waitForTimeout(900); l = await layout(p); ok(!l.length, T + `${id}, Show all ${l.join(' | ')}`); await p.tap('#bView');
+    }
+    // from Show all: a tap on each machine in the yard; there, a finger on the middle of the picture reaches the machine's own tap()
+    for (const id of ids.filter(x => x !== 'jaw')) {
+      await go(p, 'jaw'); await p.tap('#bView'); await p.waitForTimeout(500); if (id === ids.find(x => x !== 'jaw')) await shot('yard');
+      const q = await p.evaluate((id) => { const s = __rcSta().jaw, m = Render.yardLayout(s).m[id], L = Render.yardLayout(s), C = Render.camFor(s), r = document.getElementById('cv').getBoundingClientRect(), k = r.width / 720, X = (v) => r.left + (C.ox + v / s.mmpx * C.Z) * k, Y = (v) => r.top + (C.oy + (1130 - v / s.mmpx) * C.Z) * k;
+        const free = []; for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const x = X(m.x - m.w + 2 * m.w * i / 10), y = Y(L.h + m.f + (m.y + m.H - m.f) * j / 10), e = document.elementFromPoint(x, y); if (e && e.id === 'cv') free.push([Math.hypot(i - 5, j - 5), x, y]); } free.sort((a, b) => a[0] - b[0]); return { n: free.length, x: free[0] && free[0][1], y: free[0] && free[0][2] }; }, id);
+      if (q.n) { await p.touchscreen.tap(q.x, q.y); await p.waitForTimeout(80); await idle(p); } const got = await sta(p); ok(got === id, T + `Show all, a tap on the ${id} in the yard -> ${got} (${q.n} of 81 points free of panels)`); if (got !== id) { await go(p, id); }
+      const r = await p.evaluate(() => { const s = __rcSta().sim, f = s.tap; window.__tp = []; if (typeof f !== 'function') return null; s.tap = function (x, y, k) { const q = f.call(this, x, y, k); window.__tp.push([k, Math.round(x), Math.round(y), !!q]); return q; }; const pl = s.plant instanceof Set ? [...s.plant] : null; return { above: s.above || '', below: s.below || '', pl }; });
+      await p.touchscreen.tap(w * 0.36, h * 0.55); await p.waitForTimeout(150); const tp = await p.evaluate(() => { delete __rcSta().sim.tap; return window.__tp; }); ok(r && tp.length && tp[0][0] === 'down' && isFinite(tp[0][1]), T + `${id}: its own tap() gets the finger ${JSON.stringify(tp[0])}, storeys ${JSON.stringify(r)}`);
     }
     // a flick up and down in a column, and across
     await go(p, 'mill'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'rolls', w * 0.3, h * 0.75, 0, -h * 0.35), T + 'a flick upwards: the machine below'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'mill', w * 0.3, h * 0.45, 0, h * 0.35), T + 'and down: the one above'); await p.waitForTimeout(300); ok(await flickTo(p, touch, (up.hsi ? 'hsi' : 'cone'), 8, h * 0.6, w * 0.5, 0), T + 'across to the next column');
