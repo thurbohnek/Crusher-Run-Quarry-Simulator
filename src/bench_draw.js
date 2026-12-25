@@ -51,7 +51,7 @@
       const P = along.concat(o.slice().reverse()), [x0, y0, x1, y1] = box(P); poly(g, P);
       if (!Look.on) { g.fillStyle = '#8c3a2a'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke(); return; }
       g.fillStyle = lin(g, x0, y0, x1, y1, [0, '#dc6040'], [0.5, '#b83d26'], [1, '#842718']); g.fill(); g.save(); g.clip(); g.strokeStyle = 'rgba(255,214,190,.3)'; g.lineWidth = 2.2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += 12) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore();
-      g.strokeStyle = 'rgba(8,8,16,.75)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,226,206,.8)'; g.lineWidth = 1.8; g.beginPath(); o.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+      poly(g, P); g.strokeStyle = 'rgba(8,8,16,.75)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,226,206,.8)'; g.lineWidth = 1.8; g.beginPath(); o.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
     }
     // bolted wear plates of manganese steel, their working face along a → b (on the left hand of it)
     function plates(g, a, b, th, n) {
@@ -155,7 +155,7 @@
     // sim: a MachineSim, C: camera { Z, ox, oy }, opt: { dt, hour, time, shake, slow } — the same as Render.plant.frame
     function frame(sim, C, weather, opt = {}) {
       const dt = opt.dt || 0.016, save = sim.src; view.weather = weather; view.hour = opt.hour ?? 10; view.month = save && save.day ? Career.month(save.day) : null; view.camZ = C.Z; frameNo++;
-      layersFor(save, weather, sim, dt, C); spriteBudget = lookNew ? 1e4 : 4; lookNew = false; litBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01; if (frameNo % 60 === 0) sweepPiles();
+      layersFor(save, weather, sim, dt, C); spriteBudget = lookNew ? 1e4 : 4; lookNew = false; litBudget = 8; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01; if (frameNo % 60 === 0) sweepPiles();
       QK = RS * clamp(Math.ceil(cam.zSettled * 2) / 2, 0.5, 1.5);
       if (surOf !== sim) { surOf = sim; sur = surround(sim, weather); X.sim = sim; if (art && art.reset) art.reset(); fxp.dust.length = fxp.chips.length = fxp.sparks.length = 0; sim.onGone = () => { if (surOf === sim) surOf = sur = null; sceneCam = null; lastKey = ''; }; }
       build(sim); X.slow = !!opt.slow;

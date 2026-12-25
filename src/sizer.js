@@ -22,7 +22,7 @@ const Sizer = (() => {
   const HOUSE = [[-70, -80], [-70, 130], [25, 403], [-52, 560], [-95, 640], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 640], [712, 560], [638, 398], [790, 146], [790, -80]], OUT_Y = 1072;
   const SKIP = { x0: -352, x1: -204, y0: 640, y1: 812 }, v2 = (p) => p.map(([x, y]) => ({ x, y }));
   function layout(G) { G.FEED.x0 = 800; G.FEED.y0 = 134; G.BELT_X0 = 110; G.BELT_X1 = 566; }
-  function inside(sim, x, y, m) { if (y > 280 && y < 965 && x > -125 && x < 785) return true; if (m === 0 && x < 40 && x > -420 && y > 60 && y < 980) return true; let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 740 && x < 830 && y < 170 && y > -600) || (x > -90 && x < 830 && y <= -70 && y > -600); }
+  function inside(sim, x, y, m) { if (y > 280 && y < 965 && x > -125 && x < 785) return true; if (m === 0 && x < 40 && x > -420 && y > 60 && y < 980) return true; let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 740 && x < 830 && y < 170 && y > -1400) || (x > -90 && x < 830 && y <= -70 && y > -1400); }
   const half = (gapPx) => (RB + RT + gapPx) / 2, tipR = (w) => RT - LOSS * clamp(w, 0, 1.1);
   // a tooth of shaft sg (−1 left, 1 right) in the shaft's own frame; it leans the way it moves. o: another ring of teeth (for the picture)
   function tooth(i, sg, w, o = 0) { const t = clamp(w, 0, 1.1), r = tipR(w), a0 = i * STEP + (sg > 0 ? STEP / 2 : 0) + o; return [[-0.4, RB - 10], [-0.17, RB + 30], [0.02, r - 6], [0.075 + 0.02 * t, r], [0.17 + 0.015 * t, r - 8 - 12 * t], [0.19, RB + 34], [0.3, RB - 10]].map(([a, q]) => { const b = sg > 0 ? Math.PI - a0 - a : a0 + a; return { x: q * Math.cos(b), y: q * Math.sin(b) }; }); }
@@ -113,11 +113,12 @@ const Sizer = (() => {
       const G = Machine.G; if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
       X.wall(g, IN, -80, 1092, { more: (q) => { q.fillStyle = lin(q, CX - 200, 0, CX + 200, 0, [0, 'rgba(226,218,200,0)'], [0.5, 'rgba(226,218,200,.2)'], [1, 'rgba(226,218,200,0)']); q.fillRect(CX - 200, 60, 400, 1030); for (const s of [-1, 1]) X.shadow(q, CX + s * half(46) + 18, SY + 30, RB * 0.9, RT * 1.16, 0.72); } });
       // the chute to the skip: its far side
-      poly(g, [[-70, 130], [25, 403], [-215, 537], [-215, 330]]); g.fillStyle = X.on ? lin(g, -215, 330, 20, 480, [0, '#5b616b'], [1, '#2a2e36']) : '#4b4f54'; g.fill();
+      const P = mixc(X.paint(T), [30, 34, 44], 0.3), ch = [[-128, 96], [-60, 96], [25, 403], [-215, 537], [-215, 300]]; slab(g, ch, P, { w: 8 });
+      X.pocket(g, [[-112, 128], [-74, 128], [-8, 384], [-104, 440]], [70, 76, 86], 22); X.pocket(g, [[-202, 310], [-142, 214], [-126, 450], [-202, 494]], [70, 76, 86], 22); for (const y of [340, 400, 460]) nut(g, -122 + (y - 340) * 0.09, y, 5.5);
       if (X.on) X.Look.pit(g); else { g.fillStyle = '#26282b'; g.fillRect(G.BELT_X0 - 60, 1080, G.BELT_X1 - G.BELT_X0 + 140, 190); }
       // skip: legs and the inside
       for (const x of [SKIP.x0 + 16, SKIP.x1 - 30]) bar(g, x, SKIP.y1, 16, 1130 - SKIP.y1, [92, 98, 108], true);
-      g.fillStyle = X.on ? lin(g, 0, SKIP.y0, 0, SKIP.y1, [0, '#4a5058'], [1, '#181a20']) : '#3b3e42'; g.fillRect(SKIP.x0, SKIP.y0, SKIP.x1 - SKIP.x0, SKIP.y1 - SKIP.y0);
+      g.fillStyle = X.on ? lin(g, 0, SKIP.y0, 0, SKIP.y1, [0, '#4a5058'], [1, '#181a20']) : '#3b3e42'; g.fillRect(SKIP.x0 - 4, SKIP.y0 + 48, SKIP.x1 - SKIP.x0 + 8, 60); bar(g, SKIP.x0 - 10, SKIP.y0 + 42, SKIP.x1 - SKIP.x0 + 20, 9, [150, 112, 30]);
     }
     function front(g) {
       const P = X.paint(T), ru = T.rust;

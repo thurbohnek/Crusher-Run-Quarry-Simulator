@@ -200,7 +200,7 @@ const Impactor = (() => {
       const L = Machine.G;
       if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
       X.motor(g, -296, 566, 112, 112);
-      const IN = HOUSE.slice(0, 5).concat([[96, 1092], [566, 1092]], HOUSE.slice(8));
+      const IN = HOUSE.slice(0, 5).concat([[96, 1092], [566, 1092]], HOUSE.slice(8, 12), [[568, 448], [722, 272], [722, 10]]);
       X.wall(g, IN, 0, 1092, { more: (q) => {
         // scoured lighter in a ring where the stone flies, shade under the rotor and in the sun's lee of the roof
         const s = q.createRadialGradient(C.x, C.y, R * 0.98, C.x, C.y, R * 1.55); s.addColorStop(0, 'rgba(226,218,200,.26)'); s.addColorStop(0.4, 'rgba(226,218,200,.12)'); s.addColorStop(1, 'rgba(226,218,200,0)'); q.fillStyle = s; q.fillRect(-100, 0, 820, 1100);
@@ -211,7 +211,7 @@ const Impactor = (() => {
       const P = X.paint(T), ru = T.rust;
       // right: one welded frame under the feeder, with pockets between the ribs
       const body = [[706, 268], [1100, 268], [1100, 1090], [566, 1090], [566, 1062], [672, 890], [672, 645], [618, 565], [560, 440]]; slab(g, body, P, { w: 12 });
-      for (const [y0, y1, x0] of [[318, 428, 748], [462, 578, 748], [612, 728, 900], [762, 878, 900], [912, 1034, 748]]) for (const [a, b] of x0 > 800 ? [[x0, 1078]] : [[x0, 900], [930, 1078]]) pocketBox(g, a, y0, b, y1, P);
+      for (const [y0, y1, x0] of [[318, 428, 748], [462, 578, 748], [612, 728, 946], [762, 878, 946], [912, 1034, 748]]) for (const [a, b] of x0 > 800 ? [[x0, 1078]] : [[x0, 900], [930, 1078]]) pocketBox(g, a, y0, b, y1, P);
       // roof and left wall, a shell with bolted ribs
       const shell = [[712, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075], [84, 1090], [-60, 1090], [-176, 950], [-176, 338], [528, -76], [712, -76]]; slab(g, shell, P, { w: 11 });
       for (const [y0, y1] of [[430, 560], [590, 720], [750, 880]]) pocketBox(g, -166, y0, -130, y1, P, 7);
@@ -221,7 +221,7 @@ const Impactor = (() => {
       for (const x of [780, 860, 960, 1040]) nut(g, x, 1062, 8, ru); for (const y of [296, 446, 596, 746, 896]) nut(g, 915, y, 6.5, ru);
       // the hinge blocks of the aprons on the outside
       for (const H of [H1, H2]) { g.save(); g.translate(H.x, H.y); g.rotate(H === H1 ? -0.53 : -Math.PI / 2); slab(g, [[-44, -74], [44, -74], [30, -34], [-30, -34]], P, { w: 6 }); g.restore(); }
-      X.plate(g, 752, 630, 0.82, [T.name, `${T.kw} kW · 4 bars`, 'Feed 340 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 776, 756, 0.82); X.stripes(g, 706, 268, 1100, 282);
+      X.plate(g, 800, 630, 0.82, [T.name, `${T.kw} kW · 4 bars`, 'Feed 340 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 806, 756, 0.82); X.stripes(g, 706, 268, 1100, 282);
     }
     // ---------- the rotor: painted once for each amount of blur, then only turned ----------
     function rotorArt(g, wear, broken) {
@@ -282,7 +282,7 @@ const Impactor = (() => {
       g.lineCap = 'round'; for (const [c, w] of [['#101114', 9], ['#3d4148', 3]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const [a, b, q, d, e2, f] of [[108, 70, 10, 60, -60, 190], [-226, 482, -240, 400, -176, 372]]) { g.moveTo(a, b); g.quadraticCurveTo(q, d, e2, f); } g.stroke(); } g.lineCap = 'butt';
     }
     // grains that fly fast are seen as streaks
-    function streaks(g, sim, k) { g.strokeStyle = 'rgba(228,216,190,.42)'; g.lineWidth = 2.2; g.beginPath(); for (const p of sim.parts) { if (p.st !== 0 || p.passed || p.x > 700) continue; const v2 = p.vx * p.vx + p.vy * p.vy; if (v2 < 6e5) continue; g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.014 * k, p.y - p.vy * 0.014 * k); } g.stroke(); }
+    function streaks(g, sim, k) { g.strokeStyle = 'rgba(228,216,190,.26)'; g.lineWidth = 2.6; g.beginPath(); for (const p of sim.parts) { if (p.st !== 0 || p.passed || p.x > 700) continue; const v2 = p.vx * p.vx + p.vy * p.vy; if (v2 < 1.1e6) continue; g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.014 * k, p.y - p.vy * 0.014 * k); } g.stroke(); }
     // ---------- chains over the inlet ----------
     const sw = Array.from({ length: 6 }, () => ({ a: 0, v: 0 })); let ct = 0;
     function chains(g, sim, near, dt) {
