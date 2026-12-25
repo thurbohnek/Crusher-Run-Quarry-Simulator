@@ -7,7 +7,7 @@
    plant_draw.js, which has the helpers (plantSpr, cutFace, liner, plantBolt, drawGrains, dust). Painted = the machine's outside,
    red = cast steel sawn through, grey = concrete sawn through, bright = steel the stones have ground. */
   const GyrArt = (() => {
-    const lin = plin, WARM = [255, 238, 200], COOL = [14, 20, 44], RED = [186, 58, 38], CON = [168, 160, 147], IRON = [96, 102, 112];
+    const lin = plin, WARM = [255, 238, 200], COOL = [14, 20, 44], RED = [150, 62, 48], CON = [168, 160, 147], IRON = [96, 102, 112];
     const seg = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     // ---------- materials in both looks ----------
     const cast = (g, P, col, w = 10) => { if (Look.on) LookM.slab(g, P, LookM.rich(col), { w }); else painted(g, P, col, 1, 0.05); };
@@ -26,7 +26,7 @@
     function near(g, sim) {
       const T = GG.TOP, gy = GG.GROUND, L = GG.LRIM, R = GG.RIM, xl = L[0] - 260, xr = R[0] + 250, bot = 2130, on = Look.on; swapCtx(g, () => {
         // --- the ground, cut open: soil on top, then rock
-        g.fillStyle = lin(g, 0, gy, 0, bot + 500, [0, '#77654e'], [0.08, '#5f5040'], [0.2, '#565049'], [0.6, '#403e3f'], [1, '#2a292d']); g.fillRect(-5200, gy, 10400, 3300); const N = makeNoise(23); g.fillStyle = pat('noise'); g.fillRect(-5200, gy, 10400, 1500);
+        g.fillStyle = lin(g, 0, gy, 0, bot + 500, [0, '#77654e'], [0.08, '#5f5040'], [0.2, '#565049'], [0.6, '#403e3f'], [1, '#2a292d']); g.fillRect(-5200, gy, 10400, 3300); const N = makeNoise(23); g.fillStyle = pat('noise'); g.fillRect(-5200, gy, 10400, 3300);
         for (let i = 0; i < 520; i++) { const x = -2700 + N.r() * 5000, d = N.r(), y = gy + 24 + d * 1050, q = d < 0.12 ? 5 + N.r() * 16 : 14 + N.r() * 46; g.fillStyle = d < 0.12 ? 'rgba(168,150,124,.5)' : N.r() < 0.5 ? 'rgba(150,146,142,.13)' : 'rgba(10,10,16,.2)'; g.beginPath(); g.ellipse(x, y, q, q * (d < 0.12 ? 0.7 : 0.32), (N.r() - 0.5) * 0.5, 0, TAU); g.fill(); }
         g.strokeStyle = 'rgba(12,12,18,.34)'; g.lineWidth = 5; for (let i = 0; i < 15; i++) { let x = -2700 + N.r() * 5000, y = gy + 190 + N.r() * 700; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += 60 + N.r() * 90; y += (N.r() - 0.42) * 60; g.lineTo(x, y); } g.stroke(); }
         // --- the ramp the trucks come on: a wall of concrete panels with the fill behind it
@@ -35,7 +35,7 @@
           g.fillStyle = lin(g, 0, T - 6, 0, T + 44, [0, '#a8977c'], [0.3, '#8b7a61'], [1, '#54493c']); g.fillRect(x0, T - 2, xl - x0 + 4, 46); g.fillStyle = 'rgba(255,240,206,.45)'; g.fillRect(x0, T - 2, xl - x0, 5); for (let i = 0; i < 200; i++) { const x = -3400 + N.r() * (xl + 3400), q = 3 + N.r() * 7; g.fillStyle = i % 2 ? 'rgba(200,186,160,.7)' : 'rgba(60,52,44,.6)'; g.fillRect(x, T + N.r() * 26, q * 1.5, q); }
           g.fillStyle = lin(g, 0, gy - 220, 0, gy, [0, 'rgba(150,128,98,0)'], [1, 'rgba(150,128,98,.45)']); g.fillRect(x0, gy - 220, xl - x0, 220); }
         // --- the concrete house round the crusher: rear wall, dark towards the bottom
-        g.fillStyle = '#23242a'; g.fillRect(xl, -60, xr - xl, bot - 60 + 60);
+        g.fillStyle = '#23242a'; g.fillRect(xl, -60, xr - xl, gy + 120);
         { const x0 = xl + 90, x1 = xr - 90; if (on) Look.concrete(g, x0, x1, -60, gy + 60); else { g.fillStyle = '#8f897f'; g.fillRect(x0, -60, x1 - x0, gy + 120); } g.fillStyle = lin(g, 0, -60, 0, gy + 60, [0, 'rgba(8,10,20,.5)'], [0.3, 'rgba(8,10,20,.42)'], [1, 'rgba(8,10,20,.78)']); g.fillRect(x0, -60, x1 - x0, gy + 120);
           for (const [x, y] of [[-770, 330], [860, 330]]) { const q = g.createRadialGradient(x, y + 30, 6, x, y + 90, 330); q.addColorStop(0, 'rgba(255,222,150,.5)'); q.addColorStop(1, 'rgba(255,222,150,0)'); g.fillStyle = q; g.fillRect(x - 330, y - 100, 660, 560); g.fillStyle = '#2a2c30'; g.fillRect(x - 40, y - 14, 80, 16); g.fillStyle = '#fff3cf'; g.fillRect(x - 32, y + 2, 64, 13); } }
         // floors of the house and the walkway round the crusher
@@ -50,11 +50,11 @@
         const [a, b] = GG.APRON, [c, d] = GG.BELT; for (const x of [-250, 60, 420]) { beam(g, x, a[1] + 70, x, bot, 30, IRON); g.fillStyle = '#6d7178'; g.fillRect(x - 34, bot - 12, 68, 12); } g.fillStyle = lin(g, 0, a[1] + 46, 0, a[1] + 84, [0, '#d8a42a'], [0.4, '#b67f14'], [1, '#5c3d08']); g.fillRect(a[0] - 40, a[1] + 48, b[0] - a[0] + 60, 32);
         for (const k of [0.1, 0.4, 0.7, 0.98]) { const x = lerp(c[0], d[0], k), y = lerp(c[1], d[1], k); beam(g, x, y + 40, x, bot, 22, IRON); } beam(g, c[0] - 40, c[1] + 48, d[0] + 900, lerp(c[1], d[1], 1 + 900 / (d[0] - c[0])) + 40, 26, [110, 116, 124]);
         // --- the front of the house: walls sawn through
-        const TH = GG.THROAT, o = 60; conCut(g, [[L[0] - o, T + 4], [xl, T + 4], [xl, gy + 60], [xl + 90, gy + 60], [xl + 90, 60], [-660, 60], [-660, TH[1] - 8], [-TH[0] - 118, TH[1] - 8]], 5); conCut(g, [[R[0] + o, -1080], [xr, -1080], [xr, gy + 60], [xr - 90, gy + 60], [xr - 90, 60], [660, 60], [660, TH[1] - 8], [TH[0] + 118, TH[1] - 8], [R[0] + o, R[1] + 10]], 6);
+        const TH = GG.THROAT; conCut(g, [[L[0] - 24, T + 4], [xl, T + 4], [xl, gy + 60], [xl + 90, gy + 60], [xl + 90, 60], [-660, 60], [-660, TH[1] - 8], [-TH[0] - 24, TH[1] - 8], [L[0] - 24, L[1]]], 5); conCut(g, [[R[0] + 40, -1080], [xr, -1080], [xr, gy + 60], [xr - 90, gy + 60], [xr - 90, 60], [660, 60], [660, TH[1] - 8], [TH[0] + 24, TH[1] - 8], [R[0] + 24, R[1]]], 6);
         rebar(g, xl + 34, T + 60, xl + 34, gy, 120); rebar(g, xr - 30, -1040, xr - 30, gy, 120); rebar(g, xl + 80, 26, -700, 26, 60); rebar(g, 700, 26, xr - 100, 26, 60);
         // the blocks the crusher stands on
         for (const s of [-1, 1]) { conCut(g, mir([[500, 1174], [s > 0 ? 780 : 640, 1174], [s > 0 ? 780 : 640, 1262], [524, 1262]], s), 8 + s); }
-        plantSpr('gyrHopper', -1010, -1130, 1130, 60, () => hopperFar(sim), { light: 0.5, rimA: 0.4, must: 1 }); plantSpr('gyrBack', -700, -80, 700, 1240, () => back(sim), { light: 0.4, rimA: 0.35, must: 1 });
+        plantSpr('gyrHopper', -1010, -1130, 1130, 60, () => hopperFar(sim), { light: 0.5, rimA: 0.4, must: 1 }); plantSpr('gyrBack', -700, -330, 700, 1240, () => back(sim), { light: 0.4, rimA: 0.35, must: 1 });
         cabin(g);
       });
     }
@@ -153,8 +153,8 @@
     // ---------- under the crusher: surge pocket, apron feeder, belt ----------
     const stamps = {}, tiles = {};                          // a dozen stones and a tile of packed ones for each kind of rock
     function stampsOf(mat) {
-      const id = mat.key + Look.tag; let a = stamps[id]; if (a) return a; a = stamps[id] = []; const R = makeRng(77), sun = { lx: -0.6, ly: -0.8, contrast: 0.9, shadow: 0.2 };
-      for (let i = 0; i < 12; i++) { const fol = R() * 3, poly = Poly.simplify(Rocks.genBlockPoly(34, mat, R, fol), 2.4, 0.015), rad = Poly.radius(poly), r = { mat, poly, rad, tex: Rocks.genTex(mat, rad, R, fol), tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + i }; for (const q of poly) q.f = R() < 0.6; Rocks.renderSprite(r, 1, false); const g = r.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); if (Look.on) LookM.facets(g, { a: 0 }, r, sun, 1); a.push({ c: r.cv, w: Poly.minWidth(poly) }); }
+      const id = mat.key + Look.tag; let a = stamps[id]; if (a) return a; a = stamps[id] = []; const R = makeRng(77), M2 = Object.assign({}, mat, { shape: 'equant' }), sun = { lx: -0.6, ly: -0.8, contrast: 0.9, shadow: 0.2 };
+      for (let i = 0; i < 12; i++) { const fol = R() * 3, poly = Poly.simplify(Rocks.genBlockPoly(34, M2, R, fol), 2.4, 0.015), rad = Poly.radius(poly), r = { mat, poly, rad, tex: Rocks.genTex(mat, rad, R, fol), tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + i }; for (const q of poly) q.f = R() < 0.6; Rocks.renderSprite(r, 1, false); const g = r.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); if (Look.on) LookM.facets(g, { a: 0 }, r, sun, 1); a.push({ c: r.cv, w: Poly.minWidth(poly) }); }
       return a;
     }
     function heapTile(mat) {
@@ -200,7 +200,7 @@
       cast(g, [[-1230, -330], [-1560, -330], [-1610, -60], [-1610, 150], [-1560, 196], [-1230, 196]], C, 16); g.fillStyle = '#1b1d22'; g.fillRect(-1612, -40, 20, 170); for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(150,156,166,.5)'; g.fillRect(-1611, -30 + i * 23, 16, 6); }
       // cab
       cast(g, [[-1250, -700], [-1520, -700], [-1580, -470], [-1580, -330], [-1230, -330]], C, 14); g.fillStyle = lin(g, -1560, -680, -1300, -380, [0, '#d8eaf2'], [0.42, '#7ba1b3'], [0.47, '#a8c6d3'], [1, '#1f3440']); pathOf(g, [[-1452, -668], [-1506, -668], [-1552, -470], [-1552, -388], [-1452, -388]]); g.fill(); g.strokeStyle = '#22262c'; g.lineWidth = 8; g.stroke(); pathOf(g, [[-1286, -668], [-1424, -668], [-1424, -388], [-1286, -388]]); g.fill(); g.stroke(); box(g, -1290, -350, 60, 18, IRON, 3);
-      g.fillStyle = '#fff6d2'; for (const yy of [30, 74]) { g.beginPath(); g.ellipse(-1602, yy, 12, 17, 0, 0, TAU); g.fill(); } railing(g, -1600, -1250, -330, 0.1); g.strokeStyle = '#e8b323'; g.lineWidth = 10; g.beginPath(); g.moveTo(-1602, -60); g.lineTo(-1660, 190); g.moveTo(-1500, 190); g.lineTo(-1540, 196); g.stroke(); box(g, -1640, 190, 420, 26, [40, 43, 50], 5);
+      g.fillStyle = '#fff6d2'; for (const yy of [30, 74]) { g.beginPath(); g.ellipse(-1602, yy, 12, 17, 0, 0, TAU); g.fill(); } g.strokeStyle = '#e8b323'; g.lineWidth = 10; g.beginPath(); g.moveTo(-1602, -60); g.lineTo(-1660, 190); g.moveTo(-1500, 190); g.lineTo(-1540, 196); g.stroke(); box(g, -1640, 190, 420, 26, [40, 43, 50], 5);
       g.fillStyle = '#24272d'; g.font = '700 92px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText('40 t', -1400, 40); hazard(g, -1600, 150, 360, 30, 18);
       // mudguards
       for (const x of [-150, -1130]) { g.strokeStyle = '#1b1d22'; g.lineWidth = 26; g.beginPath(); g.arc(x, y - WH, WH + 26, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); }
@@ -237,7 +237,7 @@
       g.save(); g.translate(t.x, t.y); g.rotate(ang(w, t) - Math.PI / 2); plantSpr('gyrHammer', -70, -350, 70, 10, () => { const g = ctx; cyl(g, -17, -130, 34, 100, [170, 174, 180]); pathOf(g, [[-17, -32], [17, -32], [4, 0], [-4, 0]]); g.fillStyle = '#cfd2d5'; g.fill(); cast(g, [[-48, -330], [48, -330], [52, -120], [-52, -120]], [64, 70, 80], 12); g.fillStyle = '#e9b11c'; g.fillRect(-49, -290, 98, 32); for (const y of [-220, -160]) { plantBolt(g, -32, y, 8); plantBolt(g, 32, y, 8); } }, { light: 0.6, rimA: 0.6 }); g.restore(); if (B.hit > 0.7) spark(t.x, t.y, 1);
     }
     function signs(sim) {   // plate on the house, lamp for the trucks: green = tip
-      const g = ctx; plantSpr('gyrPlate', 668, 96, 1040, 262, () => { const g = ctx, T = sim.tier; g.fillStyle = '#d6cfbe'; g.fillRect(676, 104, 326, 142); g.strokeStyle = '#3a372f'; g.lineWidth = 3; g.strokeRect(682, 110, 314, 130); g.fillStyle = '#2a2721'; g.textAlign = 'left'; const f = '"Barlow Condensed", "Arial Narrow", sans-serif'; g.font = '700 46px ' + f; g.fillText(T.name.toUpperCase(), 696, 156); g.font = '600 31px ' + f; g.fillText(`${T.kw} kW · ${T.kg / 1000} t`, 696, 192); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 696, 226); }, { light: 0 });
+      const g = ctx; plantSpr('gyrPlate', 668, 96, 1040, 262, () => { const g = ctx, T = sim.tier; g.fillStyle = '#d6cfbe'; g.fillRect(676, 104, 326, 142); g.strokeStyle = '#3a372f'; g.lineWidth = 3; g.strokeRect(682, 110, 314, 130); g.fillStyle = '#2a2721'; g.textAlign = 'left'; const f = '"Barlow Condensed", "Arial Narrow", sans-serif'; g.font = '700 46px ' + f; { const t = T.name.toUpperCase(), w = g.measureText(t).width; g.font = `700 ${Math.min(46, 46 * 292 / w)}px ` + f; g.fillText(t, 696, 156); } g.font = '600 31px ' + f; g.fillText(`${T.kw} kW · ${T.kg / 1000} t`, 696, 192); { const t = `${I18N.t('Setting')} ${T.css[0]}–${T.css[1]} mm`, w = g.measureText(t).width; g.font = `600 ${Math.min(31, 31 * 292 / w)}px ` + f; g.fillText(t, 696, 226); } }, { light: 0 });
       const x = GG.LRIM[0] - 170, y = GG.TOP - 640, go = sim.level < 1.05 && sim.m.state === 'run'; g.fillStyle = '#3a3e45'; g.fillRect(x + 26, y + 120, 16, 520); g.fillStyle = '#1b1d21'; g.fillRect(x, y, 68, 132); g.fillStyle = go ? '#4a1c14' : '#ff4a2e'; g.beginPath(); g.arc(x + 34, y + 36, 22, 0, TAU); g.fill(); g.fillStyle = go ? '#7dff6a' : '#1d3b1a'; g.beginPath(); g.arc(x + 34, y + 94, 22, 0, TAU); g.fill();
     }
     function dyn(sim, P) {
