@@ -42,10 +42,22 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
   353a970: after a change of either, run `node test/late_game.js 450 2 1` with and without `NOMACH=1` and compare the day of `cone2`.
 - Missing data = today's numbers.
 
+## The whole plant (game.js, stations.js; the plan is docs/PLANT.md)
+- `Stations.MAP` says where each machine stands ([column, row]); `places(save)` closes the columns up to what is owned, `next(save, id, dx, dy)` is the neighbour.
+- The screen is the jaw's: map with lamps under the strip, panels at the right, five tools, Show all / Close-up, messages as toasts. From the definition:
+  `rows` in the order [feed, setting, speed] (the first gets the slider and a `level` bar), `btns` = [Start/Stop, then at most three tools] (Help fills up), a gauge
+  about wear is shown under the setting, `views`: the first is the close-up, the widest is Show all. The close-up keeps its right side clear for the panels.
+- `Plant` holds the machines that are not on the screen: no simulation, a state each. On the definition, all optional: `RATE` { kind: per minute of play },
+  `SAY` { kind: 'What is wrong.' }, `calm(save)` -> factor (1 = nothing, 0.5 = half as often). First problem after 15 s, 20 s between two, none while
+  he is in the middle of one, the crew after 45 s.
+- When he comes to a machine with a problem, `sim.cause(kind)` makes it real; `sim.problem` ({ kind, text } or null; without it, `sim.jam`) says when it is over. A machine
+  the crew has put right, or one opened for the first time, gets `sim.settle()` (a full, working machine at once). The jaw: `sim.wedgeIn()`.
+- Ignoring everything costs nothing. Fixing adds 9 to 21 well-run seconds inside the bonus there already is (`Plant.credit`).
+
 ## Files and owners (do not edit the others' files; ask by leaving a note in your report)
 | Branch | Owner of |
 |---|---|
-| `st-frame` | stations.js, career.js, game.js, shell.html, audio.js, cone.js registration and cone ui, sim.js jaw-as-a-rate, build.js, test/load.js |
+| `st-frame` | stations.js, the pay in career.js, game.js, shell.html, audio.js, cone.js registration and cone ui, sim.js jaw-as-a-rate, build.js, test/load.js |
 | `st-cone` | cone.js physics (Cone 1800, liner wear), gyratory.js + gyratory_draw.js, plant_draw.js |
 | `st-hsi` | msim.js, impactor.js, rolls.js, bench_draw.js (the frame for MachineSim), sizer.js |
 | `st-mill` | mill.js + mill_draw.js (hammer mill, early cheap machine), vsi.js + vsi_draw.js (rock on rock) |
@@ -53,7 +65,7 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
 New source files: add the name to `order` (before 'audio') or `DRAW` in build.js, on a line of your own; the lead merges.
 
 ## Made ready beforehand, and sound
-- One machine (the one run last) is built and its pictures painted before it is opened: in the office in idle time, the rest at the jaw a picture now and then
-  (game.js `staPrep`, `Render.stationPrep`). A frame of the machine is drawn on a hidden canvas and left at the first new picture, so every cache of finished
-  pictures must call `made()` right after it has stored one. A machine left for the jaw is kept as it stands; it is disposed of when another one is opened or the shift ends.
+- One machine of each picture family (cone and gyratory; hammer mill; VSI; the ones on the bench) is built and its pictures painted before it is opened: in the office in
+  idle time, the rest at the jaw a picture now and then (game.js `staPrep`, `Render.stationPrep`). Every cache of finished pictures must call `made()` right after it has
+  stored one. A machine he leaves is kept as it stands until another of its family is opened or the shift ends.
 - `voice()` -> { g, f, l, o, og }: the machine's own running sound (see VOICES in audio.js, where cone, gyr, mill and vsi have theirs). Events are pitched per machine (PITCH).

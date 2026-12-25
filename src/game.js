@@ -844,7 +844,7 @@
     el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (Career.buyTier(save, +b.dataset.tier) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap ⇄ to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -908,7 +908,7 @@
         <dt>Haulage</dt><dd>The truck sets the load: a tractor with a tipping trailer, a 25 t dump truck or a 40 t dump truck. A bigger crusher eats a load faster, so a bigger truck or a second one keeps it fed.</dd>
         <dt>Soil and fill</dt><dd>The top of the bench brings soil and gravel. Stripping the overburden keeps it out of the loads; a scalper under the grizzly takes what still comes and makes cheap fill of it, so it does not spoil your product.</dd>
         <dt>Secondary crushers</dt><dd>Cone crusher: compressive, little wear in hard rock. Impact crusher (HSI): cubical chippings that pay more, but the blow bars wear fast in hard, abrasive rock. VSI: rock-on-rock, makes manufactured sand.</dd>
-        <dt>Running other machines</dt><dd>A cone, an impact crusher or a machine from "Machines you run" (Equipment) can be run by you: tap ⇄ at the top left in a shift. The jaw keeps crushing meanwhile, at the pace it had when you left it. A machine you never open works as before; run well, it pays a bonus. Full bonus takes about half a shift.</dd>
+        <dt>Running other machines</dt><dd>Every machine you own runs at the same time. The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it. A red lamp means a machine needs you. The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus. The jaw keeps crushing while you are away.</dd>
         <dt>Mobile crusher</dt><dd>On crawler tracks the jaw walks to the face: a short haul, less diesel, and you choose the bench: soft rock on top, hard rock deep down.</dd>
         <dt>Seasons</dt><dd>Short days in winter: without floodlight masts the plant is dark in the morning and overtime ends at sunset. Rain makes the rock slippery, frost and snow slow the market down.</dd>
         <dt>Flakiness (FI)</dt><dd>The share of flat, slabby stones in the chippings. Asphalt and concrete want cubical stones, FI 20–25 or less. A jaw alone makes flat stones; a cone is better, an impact crusher or VSI best. Schist and gneiss split flat, and worn plates make it worse.</dd>
@@ -1833,7 +1833,8 @@
   const buddy = () => st ? !!staTrouble(st.sim) : !!(sl || br || sim.pry || sim.lift || sim.bridging());   // in the middle of a problem already
   function plantTick(clock) {
     if (!plant || !mapKey) return;
-    if (fixing) { const F = fixing; if (F.id !== here()) fixing = null; else { F.t += clock; const bad = F.id === 'jaw' ? !!sim.bridging() || !jawLive() : !!staTrouble(st.sim) || st.sim.m.state !== 'run'; F.ok = bad ? 0 : F.ok + clock; if (F.ok > 1) { fixing = null; Plant.credit(sim.D, F.id, F.t); Sound.ui('fixed'); toast(`${staName(F.id)}: fixed. It runs again.`, 2200, 'good'); } } }
+    if (fixing) { const F = fixing; if (F.id !== here()) fixing = null; else { F.t += clock; const bad = F.id === 'jaw' ? !!sim.bridging() || !jawLive() : !!staTrouble(st.sim) || st.sim.m.state !== 'run'; F.ok = bad ? 0 : F.ok + clock; if (bad) F.seen = 1; if (!F.seen && F.ok > 8) fixing = null;   // (it can take a moment before it shows)
+      if (F.seen && F.ok > 1) { fixing = null; Plant.credit(sim.D, F.id, F.t); Sound.ui('fixed'); toast(`${staName(F.id)}: fixed. It runs again.`, 2200, 'good'); } } }
     const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawLive() });
     for (const e of E) {
       if (e.id === 'jaw' && sim.rate) sim.rateHold(e.what === 'new');
@@ -1890,7 +1891,7 @@
   function flickEnd() {
     const F = flick; flick = null; if (!F || stBusy || paused || !mapKey) return false;
     const dx = F.q.x - F.p.x, dy = F.q.y - F.p.y, d = Math.hypot(dx, dy), ms = performance.now() - F.t, side = Math.abs(dx) > Math.abs(dy) * 1.4, up = Math.abs(dy) > Math.abs(dx) * 1.4;
-    if (d < 90 || ms > 500 || !(side || up) || d / ms < 0.35) return false;
+    if (d < 90 || ms > 700 || !(side || up) || d / ms < 0.35) return false;
     const c = camNow(), moved = side ? Math.abs(c[0] - F.c[0]) : Math.abs(c[1] - F.c[1]), edge = side && (F.p.x < 46 || F.p.x > 674);
     if (!edge && moved > (side ? Math.abs(dx) : Math.abs(dy)) * 0.45) return false;
     const to = Stations.next(save, here(), side ? -Math.sign(dx) : 0, up ? -Math.sign(dy) : 0); if (!to) return false;
