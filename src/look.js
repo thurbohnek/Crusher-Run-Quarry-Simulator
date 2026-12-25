@@ -498,7 +498,7 @@ const Look = (() => {
     const g = c.getContext('2d'), w = c.width, h = c.height; if (!w || !h) return;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
     if (!rimC) rimC = E.off(1, 1); rimC.width = w; rimC.height = h; const r = rimC.getContext('2d'), d = Math.max(1, (o.rim || 3.2) * k);
-    r.drawImage(c, 0, 0); r.globalCompositeOperation = 'destination-out'; r.drawImage(c, d * 0.8, d); r.globalCompositeOperation = 'source-in'; r.fillStyle = 'rgb(255,240,208)'; r.fillRect(0, 0, w, h);
+    r.drawImage(c, 0, 0); r.globalCompositeOperation = 'destination-out'; r.drawImage(c, d * 0.8, d); r.globalCompositeOperation = 'source-in'; r.fillStyle = 'rgb(255,240,208)'; r.fillRect(0, 0, w, h); if (o.cut) r.clearRect(0, 0, d + 1, h);   // cut: the picture goes on to the left of this layer, no lit edge there
     if (o.light !== 0) { g.globalCompositeOperation = 'source-atop'; const a = o.light || 1, [lx, ly, lw, lh] = o.box || [0, 0, w, h], l = g.createLinearGradient(lx, ly, lx + lw * 0.55 + (o.dx || 0), ly + lh); l.addColorStop(0, `rgba(255,232,186,${0.2 * a})`); l.addColorStop(0.45, 'rgba(255,232,186,0)'); l.addColorStop(1, `rgba(18,26,56,${0.34 * a})`); g.fillStyle = l; g.fillRect(0, 0, w, h); }
     g.globalCompositeOperation = 'source-atop'; g.globalAlpha = o.rimA ?? 0.6; g.drawImage(rimC, 0, 0); g.restore(); rimC.width = 1; rimC.height = 1;
   }

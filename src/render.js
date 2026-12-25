@@ -389,7 +389,7 @@ const Render = (() => {
     // ground and foundation
     // (the yard and the concrete pad are drawn with the surroundings)
     // concrete foundation and the drive motor on its slide rails, left of the crusher
-    if (Look.on) Look.concrete(g, -10, 290, 690, 1130, () => { g.moveTo(-10, 690); g.lineTo(166, 690); g.lineTo(290, G.BOT + 40); g.lineTo(290, 1130); g.lineTo(-10, 1130); g.closePath(); }); else {
+    if (Look.on) { if (!sim.up.mobile) Look.concrete(g, -700, 290, 690, 1130, () => { g.moveTo(-10, 690); g.lineTo(166, 690); g.lineTo(290, G.BOT + 40); g.lineTo(290, 1130); g.lineTo(-10, 1130); g.closePath(); }); } else {   // (on tracks: no loose piece of foundation in front of them)
     const fg = g.createLinearGradient(0, 690, 0, 1130); fg.addColorStop(0, '#77736b'); fg.addColorStop(1, '#4d4a44');
     g.fillStyle = fg; g.beginPath(); g.moveTo(-10, 690); g.lineTo(120, 690); g.lineTo(270, G.BOT + 40); g.lineTo(270, 1130); g.lineTo(-10, 1130); g.closePath(); g.fill();
     g.fillStyle = g.createPattern(tex.noise, 'repeat'); g.fill();
@@ -446,7 +446,9 @@ const Render = (() => {
     { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] },
     { s: 0.44, decal: [560, 296, 150], plate: [560, 304], box: [632, 304] }   // PE-1500×2000 (econ 6)
   ];
-  const platesOf = (T) => PLATES[T.id] || PLATES[0];
+  const PLATE1N = Object.assign({}, PLATES[1], { plate: [615, 288] });   // (New: the feeder's beam is deeper and hid the top of the type plate)
+  const PLATE4N = { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] };   // (and half of the company's name on the PE-1500)
+  const platesOf = (T) => Look.on && T.id === 1 ? PLATE1N : Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
   // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
   function plateRects(sim) {
     const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
@@ -489,12 +491,12 @@ const Render = (() => {
     // hopper side plates
     const hopL = [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]];
     const hopR = [[720, 170], [760, 170], [760, 330], [G.FX + 30, 330], [G.FX - 4, 296]];
-    if (Look.on) LookM.lip(g, hopL); else painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
+    if (!Look.on) painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
     // wear liners (bolted plates) on the hopper
     if (!Look.on) for (const [x, y] of [[30, 205], [70, 250]]) bolt(g, x, y, 5);   // (the right-hand plate is not drawn, so it has no bolts)
     // hazard stripes on the lips
     const stripe = (x, y, w, h) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let i = -4; i < w / 10 + 4; i++) { g.fillStyle = (i & 1) ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(x + i * 10, y); g.lineTo(x + i * 10 + 10, y); g.lineTo(x + i * 10, y + h); g.lineTo(x + i * 10 - 10, y + h); g.fill(); } g.restore(); };
-    stripe(-40, 142, 44, 10);
+    if (!Look.on) stripe(-40, 142, 44, 10);
     // skirt boards at the loading point of the belt
     g.fillStyle = '#2b2b2b'; g.fillRect(G.BELT_X1, G.BELT_Y - 64, 16, 66);
     // control box with emergency stop
@@ -1032,17 +1034,19 @@ const Render = (() => {
     // supports of the operator platform on the left
     if (Look.on) LookM.legs(g, [-700, -380, -90], G.PLAT_L + 24, 690); else for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
     // motor plinth and foundation continue to the left
-    if (Look.on) { Look.concrete(g, -700, 2, 690, 1130); LookM.motor(g); } else {
+    if (Look.on) { Look.concrete(g, -700, 290, 690, 1130, () => g.rect(-700, 690, 702, 440)); LookM.motor(g); } else {
     g.fillStyle = '#6c6860'; g.fillRect(-700, 690, 690, 440); g.fillStyle = pat('noise'); g.fillRect(-700, 690, 690, 440);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
     }
     // the crusher's own frame continues right of the view
+    if (Look.on) { if (sim.up.lights) { const l = lampPos(sim, 1); LookM.lamp(g, l.x, l.y, 1130); }   // (this mast stands behind the frame)
+      const F = G.FEED; for (const x of F.x1 > 2000 ? [F.x1 - 110, (F.x1 + 1100) / 2] : [F.x1 - 110]) if (x > 1130) LookM.legs(g, [x], F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) + 20, 1130); }   // legs under the free end of the feeder
     g.drawImage(layers.ext, 690, 252, 420, G.BOT + 50 - 242);
     const rh = 1000 / mm;
     drawRefs(g, sim);
     if (sim.up.lights) for (let i = 0; i < LAMPS.length; i++) {
       const l = lampPos(sim, i), base = i === 0 ? G.PLAT_L : 1130;
-      if (Look.on) { LookM.lamp(g, l.x, l.y, base); continue; }
+      if (Look.on) { if (i === 0) LookM.lamp(g, l.x, l.y, base); continue; }
       g.fillStyle = '#4b4f54'; g.fillRect(l.x - 9, l.y, 18, base - l.y);
       g.fillStyle = '#2f3236'; g.fillRect(l.x - 40, l.y - 26, 80, 30);
       g.fillStyle = '#e9e3d2'; g.fillRect(l.x - 34, l.y - 20, 30, 18); g.fillRect(l.x + 4, l.y - 20, 30, 18);
@@ -1686,6 +1690,10 @@ const Render = (() => {
     // on a slow phone each time a truck arrived.
     { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb), hid = [];
       loadMs = 0;
+      // New: smaller rock fills the heap between the stones (they are laid out with air around them, and the sky showed through)
+      if (Look.on && !off_) { const n = 26, bw = Lb / mm / n, top = new Float32Array(n); for (const it of Lo.items) if (!it.out) { const x = it.lx - (it.sl || 0), r = it.rad * 0.6; for (let i = Math.max(0, Math.floor((x - r) / bw)); i <= Math.min(n - 1, Math.floor((x + r) / bw)); i++) top[i] = Math.min(top[i], it.ly - r * 0.5); }
+        for (let i = 1; i < n; i++) top[i] = Math.min(top[i], top[i - 1] + bw * 1.1); for (let i = n - 2; i >= 0; i--) top[i] = Math.min(top[i], top[i + 1] + bw * 1.1);   // it lies at its own slope at both ends
+        const m = (Lo.rockMat || MATS.gneis).base, at2 = (x, y) => ctx.lineTo(H.x + x * c2 - y * s2, H.y + x * s2 + y * c2); ctx.fillStyle = rgb([m[0] * 0.7, m[1] * 0.69, m[2] * 0.68]); ctx.beginPath(); at2(0, 0); for (let i = 0; i < n; i++) at2((i + 0.5) * bw, top[i]); at2(n * bw, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = pat('rockgrain'); ctx.fill(); }
       for (const it of Lo.items) if (!it.out) {
         const lx = it.lx - (it.sl || 0);
         if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) hid.push(it); continue; }
@@ -1909,7 +1917,7 @@ const Render = (() => {
     // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
     const faceK = faceKeyOf(save, weather);
     const gravK = gravKeyOf(weather);
-    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', I18N.paint, Look.tag].join('|');   // paint and decal: Equipment · Looks
+    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', I18N.paint, Look.tag, Look.on && sim.up.mobile ? 'm' : ''].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (key === lastKey) return;
     lastKey = key; layerGen++;
@@ -1930,7 +1938,7 @@ const Render = (() => {
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
       layers.k = k; layers.back = buildMachineBack(sim, k); layers.front = buildMachineFront(sim, k);
       { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); if (Look.on) LookM.frame(g, sim); else painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
-      if (Look.on) Look.finish(layers.back, k, { light: 0, rimA: 0.3 });
+      if (Look.on) Look.finish(layers.back, k, { light: 0, rimA: 0.3, cut: true });
       layers.machKey = machK;
     }
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
@@ -1982,6 +1990,7 @@ const Render = (() => {
     LT();
     ctx.drawImage(layers.front, 0, 0);
     WT();
+    if (Look.on && seen.x0 < 130) sprite('lip', QK, -44, 146, 128, 316, () => LookM.lip(ctx, [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]]));   // (the cached layer starts at x 0 and cut it off)
     drawFeeder(sim, opt.time || 0, true);
     drawMagnet(sim, opt.time || 0);
     drawFxBack(L);
@@ -2083,7 +2092,7 @@ const Render = (() => {
   function drawFlywheel(sim) {
     const M = sim.m, G = Machine.G, R = clamp(500 / sim.mmpx, 260, 470);
     const cx = G.E0.x, cy = G.E0.y;
-    if (Look.on) Look.flywheel(ctx, sim, R, cx, cy, Math.min(QK, 1.5)); else {
+    if (Look.on) { const low = cy + R > 690; if (low) { ctx.save(); ctx.beginPath(); ctx.rect(cx - R - 5, cy - R - 5, R * 2 + 10, 695 - cy + R); ctx.clip(); } Look.flywheel(ctx, sim, R, cx, cy, Math.min(QK, 1.5)); if (low) ctx.restore(); } else {   // (a big wheel runs down behind the foundation)
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(M.theta);
     const paint = sim.tier.paint[0];
     ctx.fillStyle = rgb(mixc(paint, [0, 0, 0], 0.15)); ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.arc(0, 0, R * 0.84, 0, TAU, true); ctx.fill();
@@ -2124,7 +2133,7 @@ const Render = (() => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of p.shapes) for (const q of s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     x0 = Math.min(x0, -50) - 12; y0 = Math.min(y0, -50) - 12; x1 = Math.max(x1, 50) + 12; y1 = Math.max(y1, 50) + 12;
-    const key = QK + '|' + sim.tier.id + '|' + M.teethM.map(t => t._k).join(',');
+    const key = QK + '|' + sim.tier.id + (Look.on ? sim.tier.paint[0] : '') + '|' + M.teethM.map(t => t._k).join(',');
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
     sprite('pit', key, x0, y0, x1, y1, () => drawPitmanArt(sim, L));
     ctx.restore();
