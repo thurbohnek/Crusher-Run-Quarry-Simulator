@@ -33,7 +33,7 @@ function play(seed) {
       const id = PRIO.find(id => id[0] === 'T' ? s.tier < +id[1] : id === 'line1' ? s.up.lines < 1 : id === 'line2' ? s.up.lines < 2 : id === 'kjegle' ? !s.up.kjegle : id === 'hydro' ? s.tier >= 1 && !s.up.hydro : !Career.owned(s, id));
       const keep = Math.max(60000, (s.prodAvg || 0) * 60);
       const want = s.quarry ? null : ORDER.find(x => { const o = Career.offer(s, x.replace(/^line\d/, 'line')); return o.state === 'buy' && !(x === 'line1' && s.up.lines); });
-      if (want) { const k = want.replace(/^line\d/, 'line'), need = Career.offer(s, k).price + keep - s.money; if (need > 0 && (need > Career.loanLimit(s) - s.loan - 1e4 || Career.takeLoan(s, need * 1.03) !== 'ok')) break; if ((k[0] === 'T' ? Career.buyTier(s, +k[1]) : Career.buyUpgrade(s, k)) !== 'ok') throw new Error(want); mark(want); continue; }
+      if (want) { const k = want.replace(/^line\d/, 'line'), need = Career.offer(s, k).price + keep - s.money; if (need > 0 && (need * 1.05 > Career.loanLimit(s) - s.loan - 1e4 || Career.takeLoan(s, need * 1.03) !== 'ok')) break; if ((k[0] === 'T' ? Career.buyTier(s, +k[1]) : Career.buyUpgrade(s, k)) !== 'ok') throw new Error(want); mark(want); continue; }
       if (id) {
         const u = id[0] === 'T' ? null : UPGRADES.find(u => u.id === (/^line/.test(id) ? 'line' : id)); if (u && !u.req(s)) { PRIO.push(PRIO.splice(PRIO.indexOf(id), 1)[0]); break; }
         const p = u ? Career.priceOf(s, u) : Career.tierOffer(s).price; const need = p + keep - s.money; if (need > 0) { if (need > Career.loanLimit(s) - s.loan - 1e4 || Career.takeLoan(s, need * 1.03) !== 'ok') break; }
