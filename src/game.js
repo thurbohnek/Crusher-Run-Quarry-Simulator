@@ -1821,7 +1821,7 @@
   // a short fade hides the change: the new picture is painted once behind it
   function staGo(id) {
     if (stBusy || mode !== 'shift' || id === (st ? st.id : 'jaw')) return;
-    stBusy = true; $('stFade').classList.add('on');
+    stBusy = true; $('stFade').textContent = id === 'jaw' ? 'Jaw crusher' : (Stations.get(id) || {}).name || ''; $('stFade').classList.add('on');   // (the first picture of a machine takes a moment on a slow phone)
     setTimeout(() => {
       try { if (mode === 'shift') { if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); } } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'station ' + id }); if (st) staClose(); else staHome(); }
       stBusy = false; requestAnimationFrame(() => requestAnimationFrame(() => $('stFade').classList.remove('on')));
