@@ -1969,7 +1969,7 @@
     if (!more) staHome();
   }
   function staHome() {
-    sim.rateEnd(); sim.fx.length = 0; wrap.classList.remove('sta', 'far'); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
+    sim.rateEnd(); sim.fx.length = 0; Render.resetView(); wrap.classList.remove('sta', 'far'); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
     if (mode === 'shift') { goalCard(); staPlace(); updateTools(); }
   }
   // ---------- panels and tools, from the machine's own description, in the jaw's style ----------
