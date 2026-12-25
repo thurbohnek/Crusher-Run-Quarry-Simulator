@@ -10,7 +10,7 @@
    a finish on every picture, Classic the flat paint.
    What does not move is baked into pictures (plantSpr); a picture is painted again when the zoom has come to rest, one a frame.
    ============================================================ */
-  let plantZ = 0, plantHold = 0, plantFresh = 0;
+  let plantZ = 0, plantHold = 0, plantFresh = 0, plantLast = -9, plantLastO = '';
   function plantLayers(sim, weather, dt, C) {
     // while the view zooms, the pictures are stretched; the sharp ones are painted when it has been still for a moment
     if (Math.abs(C.Z / (plantZ || C.Z) - 1) > 1e-4) plantHold = 0.22; else plantHold = Math.max(0, plantHold - dt); if (!plantZ || !cam.zSettled) cam.zSettled = C.Z; plantZ = C.Z; if (cam.zT > 0) cam.zT -= dt; if (plantHold <= 0) cam.zSettled = C.Z;
@@ -29,7 +29,10 @@
     const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || 0) * RS, sy = (Math.random() - .5) * (opt.shake || 0) * RS;
     if (frameNo % 60 === 0) sweepPiles();
     ctx.setTransform(1, 0, 0, 1, 0, 0); QK = RS * clamp(Math.ceil(cam.zSettled * 4) / 4, 0.5, 1.5);
-    plantOwn(sim.isPlant + (sim.tier.id ?? '')); drawSceneCached(sim, weather, C, sx, sy, L, dt);
+    plantOwn(sim.isPlant + (sim.tier.id ?? ''));
+    // something else was on the screen last: its picture must not be pushed about under this machine (the help may pause the very first picture)
+    if (plantLast !== frameNo - 1 || plantLastO !== plantOwner) { sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } } plantLast = frameNo; plantLastO = plantOwner;
+    drawSceneCached(sim, weather, C, sx, sy, L, dt);
     // a machine in its own units: at (x, y) of the plant, s plant units per unit of the machine
     const at = (x, y, s, f) => {
       const Z = C.Z * s, ox = C.ox + x * C.Z, oy = C.oy + y * C.Z, m = 24 / Z, q0 = QK, z0 = view.camZ;

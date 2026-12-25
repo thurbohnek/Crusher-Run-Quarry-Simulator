@@ -42,7 +42,7 @@ class GyrSim {
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
     this.pocket = { q: [], kg: 0, lvl: 0, n: 0 }; this.apron = 0; this.apronX = 0; this.due = 0; this.beltV = 1900 / this.mmpx;
     this.truck = null; this.wait = 0.4; this.sinceSteel = 0; this.brk = { on: 0, x: 420, y: -760, tx: 420, ty: -760, b: null, hit: 0, auto: 0 }; this.stuck = null; this.stuckT = 0;
-    this.build(); this.drive0(); this.prefill();
+    this.build(); this.drive0(); this.prefill(); for (let i = 0; i < 4; i++) this.meters(1);   // (the gauges are right from the first picture)
   }
   // ---------- geometry ----------
   // the concaves, right side: from the lower edge up. Its lower part follows the mantle, further up it curves away from it
@@ -171,7 +171,9 @@ class GyrSim {
     if (this.tramp && this.tramp.b.dead) this.tramp = null;
     // a piece that lies across the chamber is worked round by the strokes until it stands along it and slides down
     if (this.tramp && this.time - this.tramp.last > 2.5) this.tramp = null;
-    if (this.tramp && (this.tramp.t += dt) > 0.8) { const b = this.tramp.b, a = Math.atan2(1, b.x > 0 ? 0.25 : -0.25), d = Math.atan2(Math.sin(2 * (a - b.a)), Math.cos(2 * (a - b.a))) / 2; b.w = clamp(b.w + d * dt * 34, -3, 3); b.vy += 900 * dt; this.tramp.up = Math.min(this.dropMax, this.tramp.up + 200 / this.mmpx * dt); if (this.tramp.t > 7) { this.tramp.t = 0.9; for (const q of this.rocks.slice()) if (!q.rock.steel && q.y > b.y && (q.x > 0) === (b.x > 0) && q.y < b.y + 260 && Math.abs(q.x - b.x) < 130) this.crush(q, { ang: 0, cm: { x: q.x - 9, y: q.y }, cf: { x: q.x + 9, y: q.y }, n: 2, s: b.x > 0 ? 1 : 0 }); } }
+    if (this.tramp && (this.tramp.t += dt) > 0.8) { const b = this.tramp.b, a = Math.atan2(1, b.x > 0 ? 0.25 : -0.25), d = Math.atan2(Math.sin(2 * (a - b.a)), Math.cos(2 * (a - b.a))) / 2; b.w = clamp(b.w + d * dt * 34, -3, 3); b.vy += 900 * dt; this.tramp.up = Math.min(this.dropMax, this.tramp.up + 200 / this.mmpx * dt); b.rock.metT = (b.rock.metT || 0) + dt;
+      if (b.rock.metT > 11) { const k = Math.min(1, dt * 3); b.a += d * k; b.x += ((b.x > 0 ? 1 : -1) * (this.faceX(b.y) + this.wallX(b.y)) / 2 - b.x) * k; b.y += 70 * dt; b.dirty = true; }   // it has been wedged for long: the piston works it down
+      if (this.tramp.t > (b.rock.metT > 11 ? 2 : 7)) { this.tramp.t = 0.9; for (const q of this.rocks.slice()) if (!q.rock.steel && q.y > b.y && (q.x > 0) === (b.x > 0) && q.y < b.y + 260 && Math.abs(q.x - b.x) < 130) this.crush(q, { ang: 0, cm: { x: q.x - 9, y: q.y }, cf: { x: q.x + 9, y: q.y }, n: 2, s: b.x > 0 ? 1 : 0 }); } }
     // the packed bed: a tight setting, a full chamber and wet or hard stone make it hard to squeeze (EST)
     const comp = T.stroke / this.gapOpen(), hard = Math.pow(this.mat.is50 / 7.4, 0.6), wet = this.weather.wet > 0.5 ? 1.12 : 1;
     for (const s of [0, 1]) { const cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, bed = Math.pow(clamp(this.fill[s], 0, 1.25), 1.5) * Math.exp(9 * (comp - 0.246)) * hard * wet * cl; want[s] += T.Fc * 0.5 * bed; M.pendingJ += T.kw * 1000 * 0.42 * bed * ease * dt / this.K; this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.05); }
