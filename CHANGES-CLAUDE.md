@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – rammeverk for knusere spilleren kjører selv (gren `st-frame`, ikke på beta ennå)
+- Knapp ⇄ oppe til venstre i skiftet for dem som eier noe mer enn kjeften. Panel med målere, glidebrytere, knapper, tips, utsnitt, knip og dra. Kjeften går videre som en mengde per time mens man er borte. Kjegleknuseren er den første maskinen.
+- Penger: `Career.stationPay`. Den som aldri åpner en maskin, får nøyaktig samme rapport som før (`test/station_pay_test.js`, mot 353a970). Nye kjøp under «Machines you run» vises først når maskinen finnes i bygget.
+- Lagring: valgfritt felt `s.sta`, versjon 5 uendret. Tester: `station_pay_test`, `station_rate_test`, `station_ui_test`.
+
 ## 2026-12-25 – overlevering av kjegleknuseren: les `docs/KJEGLEKNUSER.md`
 - Forklarer kjøpet i spillet mot den spillbare på grenen `playable`, testsidene, planen, fellene og hva Ørjan må svare på. Bare dokumentasjon, ingen kode endret.
 

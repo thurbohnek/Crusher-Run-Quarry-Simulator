@@ -13,6 +13,9 @@
    - on() of a button and tog() of an AUTO may return a message: 'text' or ['text', 'warn' | 'bad']. It is shown on the tip line
      for a few seconds.
    - a row may have big: the step of its − and + (step is the slider's); with auto, the − button is the AUTO button.
+   - optional: timeK, how fast time runs in its picture (1 = real time; without it, slower the closer the picture is, as at the jaw).
+   - the state chip says Clearing while sim.clearing > 0. sim events that shake the picture: trip, tramp, bounce, relief.
+   - isPlant machines are heard with x = 0 in the middle. tier.rpm over 420 hums instead of thumping (audio.js).
    - gauges: get() 0..max. Over hot it turns red; under band[0] amber.
    ============================================================ */
 const Stations = (() => {
