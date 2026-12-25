@@ -30,11 +30,11 @@
       const stack = (list, x, w) => { let y = 0; const c = { x, w, items: [] }; for (const id of list) { const k = id === 'gyr' ? 1 : BIG * (id === 'cone' ? CONE_K[clamp(up.cone || 0, 0, 2)] : 1), H = (id === 'cone' ? 2750 : HGT[id]) * k; const it = L.m[id] = { id, x, w, f: y, y: y + FAS, H, k }; c.items.push(it); y += FAS + H; } c.top = y; L.top = Math.max(L.top, y); L.cols.push(c); return c; };
       const belt = (id, x0, y0, xb, yb, o = {}) => L.belts.push(Object.assign({ id, x0, y0, x1: xb, y1: yb }, o));
       if (G.length) { const c = L.g = stack(G, Math.max(A, head - 40000) + 10300, HW), x = c.x + HW; L.top = Math.max(L.top, c.top + 4300); belt(G[0], x - 700, 500, x + 2900, 2900, { legs: 2 }); L.piles.push({ x: x + 3300, h: 2050, big: 1 }); L.dust.push({ id: G[0], x: x + 3300, y: 2300 }); L.dust.push({ id: G[G.length - 1], x: c.x, y: c.top + 200 }); }
-      if (T.length) { const c = L.t = stack(T, clamp(B - (R.length ? 13600 : 6200), 3600, 6200), TW), x = c.x - TW, two = T.length > 1; L.feed = { x0: head - 7600, y0: 900 - h, x1: x + 1500, y1: c.top + 650 };
+      if (T.length) { const c = L.t = stack(T, clamp(B - (R.length ? 13900 : 6200), 3600, 6200), TW), x = c.x - TW, two = T.length > 1; L.feed = { x0: head - 7600, y0: 900 - h, x1: x + 1500, y1: c.top + 650 };
         belt(T[T.length - 1], L.feed.x0, L.feed.y0, L.feed.x1, L.feed.y1, { gallery: 1 });
         if (two) { belt('vsi', x + 500, 420, x - 7200, 3000, { legs: 3 }); L.piles.push({ x: x - 7500, h: 1900, sand: 1 }); }
         belt(T[T.length - 1], x + 700, two ? 700 : 500, x - 2500, 3000, { legs: 2 }); L.piles.push({ x: x - 2900, h: 1950, sand: T[T.length - 1] === 'vsi' }); L.dust.push({ id: T[0], x: x - 2900, y: 2300 }); L.dust.push({ id: T[T.length - 1], x: c.x, y: c.top + 300 }); }
-      if (R.length) { const c = L.r = stack(R, B - 4300, TW), x = c.x - TW; belt(R[0], x + 700, 500, x - 1800, 2500, { legs: 1 }); L.piles.push({ x: x - 2100, h: 1550 }); belt(R[R.length - 1], c.x + 13000, c.top - 5200, c.x + 900, c.top + 550, { legs: 5, solid: 1 }); L.dust.push({ id: R[0], x: x - 2100, y: 1900 }); L.dust.push({ id: R[R.length - 1], x: c.x, y: c.top + 300 }); }
+      if (R.length) { const c = L.r = stack(R, B - 4300, TW), x = c.x - TW; belt(R[0], x + 700, 500, x - 1800, 2500, { legs: 1 }); L.piles.push({ x: x - 2000, h: 1400 }); belt(R[R.length - 1], c.x + 13000, c.top - 5200, c.x + 900, c.top + 550, { legs: 5, solid: 1 }); L.dust.push({ id: R[0], x: x - 2100, y: 1900 }); L.dust.push({ id: R[R.length - 1], x: c.x, y: c.top + 300 }); }
       for (const id of ids) { const m = L.m[id]; for (const [x, y, r, dir, kind] of ROT[id] || []) L.rot.push({ id, x: m.x + x * m.k, y: m.y + y * m.k, k: m.k, dir, kind }); }
       layKey = key; return lay = L;
     }
