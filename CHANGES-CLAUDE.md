@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+
+## 26.12.2026 – the yard (branch st-yard, not merged)
+- Show all: every owned machine beyond the jaw stands on a bench of rock behind the jaw plant, in the order of the plant map (src/yard_draw.js): name board, lamp with its state, belts, piles, dust. Both looks. The old cone/impactor/VSI pictures give way to it.
+- `Render.yardHit(x, y)` (same units as `zoomAt`) → id, 'jaw' or null. Tests: `node test/yard_test.js`, `test/yard_shot.js`.
+
 ## 2026-12-25 – nye maskiner som vanlige kjøp, lyd og raskere åpning (gren `st-frame`, ikke på beta ennå)
 - Hammermølle fra PE-900, tannvalse og firevalse fra PE-1200, gyrator fra PE-1500. Bare pris og størrelse avgjør. Tidlig spill er uendret. Priser og inntekt er satt så sluttspillet blir like langt som før.
 - Hver maskin har sin egen lyd. Den maskinen man kjørte sist, gjøres klar på forhånd, og en maskin man går fra, står slik man forlot den.
