@@ -37,6 +37,9 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
 ## Money (career.js, owner: framework)
 - `D.sta = { id: { t: playedSec, g: goodSec, kg } }` in the shift's tallies; plain JSON. `Career.stationPay(s, D)`.
 - secondary: bonus = up to +8 % of the value of the products of the secondary, by goodSec. line: a daily income unattended, up to +40 % when run well.
+- The line machines are ordinary purchases: hammer mill from the PE-900, twin-shaft sizer and four-roll from the PE-1200, gyratory from the PE-1500. Prices in
+  UPGRADES, income in `Career.LINES` (paid back in 50 shifts down to 45, faster when run). They are balanced so the late game keeps the length it had on
+  353a970: after a change of either, run `node test/late_game.js 450 2 1` with and without `NOMACH=1` and compare the day of `cone2`.
 - Missing data = today's numbers.
 
 ## Files and owners (do not edit the others' files; ask by leaving a note in your report)
@@ -48,3 +51,9 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
 | `st-mill` | mill.js + mill_draw.js (hammer mill, early cheap machine), vsi.js + vsi_draw.js (rock on rock) |
 | `perf` | phys.js, rocks.js, render.js, look.js, look_machine.js, qualityTick/frame loop in game.js |
 New source files: add the name to `order` (before 'audio') or `DRAW` in build.js, on a line of your own; the lead merges.
+
+## Made ready beforehand, and sound
+- One machine (the one run last) is built and its pictures painted before it is opened: in the office in idle time, the rest at the jaw a picture now and then
+  (game.js `staPrep`, `Render.stationPrep`). A frame of the machine is drawn on a hidden canvas and left at the first new picture, so every cache of finished
+  pictures must call `made()` right after it has stored one. A machine left for the jaw is kept as it stands; it is disposed of when another one is opened or the shift ends.
+- `voice()` -> { g, f, l, o, og }: the machine's own running sound (see VOICES in audio.js, where cone, gyr, mill and vsi have theirs). Events are pitched per machine (PITCH).

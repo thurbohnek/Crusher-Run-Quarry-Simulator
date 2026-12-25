@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – nye maskiner som vanlige kjøp, lyd og raskere åpning (gren `st-frame`, ikke på beta ennå)
+- Hammermølle fra PE-900, tannvalse og firevalse fra PE-1200, gyrator fra PE-1500. Bare pris og størrelse avgjør. Tidlig spill er uendret. Priser og inntekt er satt så sluttspillet blir like langt som før.
+- Hver maskin har sin egen lyd. Den maskinen man kjørte sist, gjøres klar på forhånd, og en maskin man går fra, står slik man forlot den.
+- En finger på maskinen går først til maskinens egen `tap(x, y, phase)`; to fingre zoomer alltid.
+
 ## 2026-12-25 kveld – nye maskiner man kjører selv, og jevnere bilde (gren `machines`, ikke på main/live)
 - **Sju maskiner ved siden av kjeften:** kjegle (800/1200/1800), slagknuser, VSI, hammermølle, sizer, firevalser og gyratorisk. ⇄-knappen i skiftet bytter. Bare maskinen man ser på er full fysikk; kjeften går videre som snitt. Kontrakt: `docs/STATIONS.md`.
 - **Penger:** kjegle, slagknuser og VSI gir opptil +8 %, de nye maskinene har egen inntekt og opptil +40 %. AUTO gir 60 % av bonusen. Rapporter for dem som ikke bruker maskinene er like `353a970` (`station_pay_test`).

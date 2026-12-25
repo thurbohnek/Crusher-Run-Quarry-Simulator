@@ -2109,7 +2109,7 @@
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
   // the machine that is run instead of the jaw, for tests: { id, def, sim, C, go(id), step(n), view(name) } · go('jaw') goes back
-  window.__rcSta = () => DEV() ? { id: st ? st.id : 'jaw', busy: stBusy, def: st && st.def, sim: st && st.sim, C: st && st.C, jaw: sim, go: staGo, view: staView, step: (n) => { for (let i = 0; i < n && st; i++) st.sim.step(STEP); } } : undefined;
+  window.__rcSta = () => DEV() ? { id: st ? st.id : 'jaw', busy: stBusy, prep: prep && { id: prep.id, done: prep.done, left: !!prep.heard }, def: st && st.def, sim: st && st.sim, C: st && st.C, jaw: sim, go: staGo, view: staView, step: (n) => { for (let i = 0; i < n && st; i++) st.sim.step(STEP); } } : undefined;
   window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)
   // for automated tests (developer mode only): run the shift clock on by some hours, e.g. __rcSkip(8) → 15:00 and the overtime
   // question on the next frame. Returns the new clock hour, or undefined outside developer mode or a shift.
