@@ -698,9 +698,11 @@ const Render = (() => {
   let sceneTag = null;
   // Leaving the jaw for another machine, or back: the finished surroundings are kept, so the way back is one copy. A machine that is
   // made ready beforehand gets its own painted too, a band at a time
-  const kept = new Map(), KEEP = 3; let sceneAt = '', sceneWas = '', prepS = null;
+  const kept = new Map(), KEEP = typeof navigator !== 'undefined' && navigator.deviceMemory < 4 ? 3 : 7; let sceneAt = '', sceneWas = '', prepS = null;
   function placeKey(sim, camK, base) { const b = base.split('|'), g = String(layerGen), i = b.lastIndexOf(g); if (i >= 0) b.splice(i, 1); return [sim.isPlant ? 'm' + (sim.isPlant === 'bench' ? 'b' + sim.tier.id : sim.isPlant + (sim.tier.id ?? '')) : 'jaw|' + layerFor, camK, ...b].join('|'); }
-  function keepScene(k, S) { const o = kept.get(k); if (o === S) return; if (o) freeScene(o); kept.delete(k); kept.set(k, S); for (const [k0, S0] of kept) { if (kept.size <= KEEP) break; kept.delete(k0); freeScene(S0); } }
+  function keepScene(k, S) {
+    if (S.B) { for (const c of [...S.A, ...S.B]) if (!S.M.includes(c)) giveBands([c]); S.h += (S.hb - S.h) * S.t; S.A = S.M.slice(); S.B = null; S.hb = S.t = 0; }   // (as it looks now, without the two hours it was mixed from)
+    const o = kept.get(k); if (o === S) return; if (o) freeScene(o); kept.delete(k); kept.set(k, S); for (const [k0, S0] of kept) { if (kept.size <= KEEP) break; if (k0 === sceneAt || k0 === k || k0.startsWith('jaw')) continue; kept.delete(k0); freeScene(S0); } }
   function scenePrep(sim, weather, C, camK, base) {
     const at = placeKey(sim, camK, base); if (kept.has(at)) return; const bench = sim.isPlant === 'bench', old = { bgA: layers.bgA, bgB: layers.bgB, range: layers.range, face: layers.face, gravel: layers.gravel };
     // the far scene it will stand in: the machines' own (stationPrep has it ready), or the jaw's
@@ -746,7 +748,14 @@ const Render = (() => {
   function nextKnot(h) { const K = [11, 15, 19.2], m = view.month; if (m != null) K.push(SUNRISE[m] + 0.5, SUNSET[m] - 0.5, SUNSET[m] + 0.8); let b = 99; for (const k of K) if (k > h + 0.25 && k < b && k <= 19.2) b = k; return b < 99 ? b : 0; }
   function dropSJob() { if (!sJob) return; sJob.gen && sJob.gen.return(); giveBands(sJob.S); sJob = null; Look.bandY = 0; Look.bandH = 0; }
   // works on the job for about ms; true when it is finished
+  // a plant that came back with its finished surroundings may lack the pictures they are put together from: one of them a picture
+  let nearG = null;
+  function nearReady(J) {
+    if (J.near || !J.sim.isPlant || J.sim.isPlant === 'bench' || !J.sim.near) return true; if (!nearG) nearG = off(8, 8).getContext('2d');
+    PREP = { until: 0 }; try { swapCtx(nearG, () => J.sim.near(nearG, J.C)); J.near = true; } catch (e) { if (e !== STOP) throw e; } finally { PREP = null; } return !!J.near;
+  }
   function sceneWork(ms, J = sJob) {
+    if (ms < 1e5 && !nearReady(J)) return false;
     const px = J.q.w * J.q.bh * (Look.on ? 3.4 : 1.3); if (ms < 1e5) { if (!room(px)) return false; spend(px); } const t0 = performance.now(), h0 = view.hour; view.hour = J.hour;
     try { for (;;) {
       if (!J.gen) { const c = bandC(J.q.w, J.q.bh + TOPM + BOTM); J.S.push(c); J.gen = bandGen(J.sim, J.weather, J.C, J.L, J.u, J.q, J.S.length - 1, c); }
@@ -1231,7 +1240,7 @@ const Render = (() => {
   // (painted once; its shaking moves the whole pan)
   function feederPan(sim, time, front) {
     const F = Machine.G.FEED, mm = sim.mmpx, amp = (sim.m.feedV || 0) > 0 ? 1.6 : 0, t = time * TAU * 16, up = 300 / mm + 14; if (F.x0 - 60 > seen.x1) return;
-    bake((front ? 'feedF' : 'feedB') + (atStation ? 'm' : ''), [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
+    bake((front ? 'feedF' : 'feedB') + (atStation || PREP ? 'm' : ''), [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
   }
   function feederArt(sim, time, front) {
     if (Look.on) { LookM.feeder(ctx, sim, time, front); return; }
