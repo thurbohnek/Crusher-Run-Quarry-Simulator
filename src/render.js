@@ -563,7 +563,7 @@ const Render = (() => {
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
     const { x0, x1, y0 } = plantBox(sim), y1 = 1260;
     const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
-    cam.uz = clamp(Z / Z0, 0.012 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
+    cam.uz = clamp(Z / Z0, (Yard.on(sim) ? 0.012 : 0.02) / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
     // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
     // over the tool bar in this view (shell.html .far) instead of covering the crusher
     const oy = Look.on ? Look.frameAll(sim, Zr, 250 + FT, y0) - 1130 * Zr : 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;

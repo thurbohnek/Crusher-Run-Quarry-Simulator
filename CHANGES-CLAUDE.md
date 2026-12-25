@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – jevnere bilde med hele verket i gang (gren `perf`, ikke pushet, ikke prøvd på telefon)
+- Omgivelsene males i striper for noen få klokkeslett og blandes. Med alle maskinene kjøpt males høyst 0,34 Mpx på nytt i ett bilde gjennom tre skift (før: opptil 2,4 med PE-600).
+- Slitte kjever og hauger males litt om gangen. Vignett og nattslør er i kvart størrelse.
+- Fra maskin til maskin: hvert sted beholder omgivelsene sine, og kjegle, mølle og VSI kaster ikke lenger bildene til hverandre. Tilbake til kjeften koster det mindre enn en tidel av før. Sklia starter ett bilde senere.
+- MÅL-knappen på testsiden virker ved alle maskiner, viser hva som skjedde i de fem lengste bildene, og gir begge grafikkene like lang ro før måling.
+- Nye tester: `scene_test`, `station_smooth_test`, `slide_test`. Oppskrift for å tegne billig i gården: `docs/STATIONS.md`.
+- Gjenstår: bytte mellom slagknuser, firevalse og tannvalse (og kjegle/gyrator) maler 12–20 Mpx før sklia starter.
 ## 2026-12-25 natt – hele verket samtidig (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
 - Lite kart under toppfeltet viser maskinene man eier, med lampe. Trykk, eller sveip mot naboen, og bildet glir dit. ⇄-knappen og det gamle panelet er borte: hver maskin har samme skjerm som kjeften (målere til høyre, fem knapper nederst, Show all).
 - Maskinene man ikke ser på, kan få problemer: melding, rød lampe, trykk for å gå dit. Mannskapet ordner det etter 45 sekunder. Å la være koster ingenting, å ordne det gir litt av bonusen. Kjeften kan ha en blokk på tvers når man kommer tilbake.
