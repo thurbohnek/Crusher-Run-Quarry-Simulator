@@ -174,8 +174,8 @@ if (typeof Stations !== 'undefined') Stations.add({
     rows: (s) => [MillBase.feedRow(s, 5),
       { id: 'tip', lab: 'Rotor speed', min: s.tier.tipR[0], max: s.tier.tipR[1], step: 1, get: () => s.set.tip, set: (v) => { s.set.tip = clamp(v, ...s.tier.tipR); }, show: (v) => `${Math.round(v)}<small> m/s</small>` },
       { id: 'cas', lab: 'Cascade', min: s.tier.casR[0], max: s.tier.casR[1], step: 1, get: () => s.set.cas, set: (v) => { s.set.cas = clamp(v, ...s.tier.casR); }, show: (v) => `${Math.round(v)}<small> %</small>` }],
-    btns: (s) => [MillBase.startBtn(s), { t: 'Tips', small: 'new set', cls: () => s.svc && s.svc.kind === 'tips' ? 'green' : s.broken.some(Boolean) || Math.max(...s.wear) > 0.85 ? 'call' : '', on: () => { s.newTips(); return ''; } }, MillBase.slowBtn(s)],
-    gauges: (s) => [{ lab: 'Motor', sub: 'load', get: () => s.load, max: 1.5, band: [0.6, 1], hot: 1.05 }, { lab: 'Hopper', sub: 'level', get: () => s.level, max: 1.2, band: [0.12, 0.85], hot: 1 }, { lab: 'Rotor', sub: 'vibration', get: () => s.vib, max: 1, band: null, hot: 0.3 }, { lab: 'Tips', sub: 'worn', get: () => Math.min(1, Math.max(...s.wear)), max: 1, band: null, hot: 0.85 }],
+    btns: (s) => [MillBase.startBtn(s), { t: 'Tips', small: 'new set', cls: () => s.svc && s.svc.kind === 'tips' ? 'green' : s.broken.some(Boolean) || Math.max(...s.wear) > 0.85 ? 'call' : '', on: () => { return s.newTips() ? 'The rotor stops for new tips.' : ''; } }, MillBase.slowBtn(s)],
+    gauges: (s) => [{ lab: 'Motor', sub: 'load', get: () => s.load, max: 1.5, band: [0.6, 1], hot: 1.05 }, { lab: 'Hopper', sub: 'level', get: () => s.level, max: 1.2, band: [0.12, 0.85], hot: 1 }, { lab: 'Shaking', sub: 'rotor', get: () => s.vib, max: 1, band: null, hot: 0.3 }, { lab: 'Wear', sub: 'tips', get: () => Math.min(1, Math.max(...s.wear)), max: 1, band: null, hot: 0.85 }],
     tip: (s) => s.tip(),
     help: ['The rotor throws small stones against a bed of stone, so stone breaks stone.', 'More speed makes more sand; the cascade sends extra stone past the rotor for more tonnes.', 'Worn or broken tips put the rotor out of balance: change them before it shakes itself to a stop.']
   }
