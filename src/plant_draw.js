@@ -4,13 +4,16 @@
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
 /* ============================================================
-   plant_draw.js — drawing for machines that are not the jaw (cone.js, tower.js), in the "New" look.
-   This file is a piece of render.js: the build of the test page puts it inside the Render closure, so it uses the
-   same stones, grains, dust, sprites, sky and ground as the game (drawRock, drawParts, puff, sprite, painted, Look).
-   Not in the game's own bundle yet.
+   plant_draw.js — drawing for machines that are not the jaw: the frame around them, and the cone crusher (cone.js).
+   This file is a piece of render.js: build.js puts it inside the Render closure at the mark for the plants, so it uses the
+   same stones, dust, sky and ground as the game (drawRock, tintedPuff, painted, Look). Both looks: New has lit castings and
+   a finish on every picture, Classic the flat paint.
+   What does not move is baked into pictures (plantSpr); a picture is painted again when the zoom has come to rest, one a frame.
    ============================================================ */
+  let plantZ = 0, plantHold = 0, plantFresh = 0;
   function plantLayers(sim, weather, dt, C) {
-    if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = C.Z;
+    // while the view zooms, the pictures are stretched; the sharp ones are painted when it has been still for a moment
+    if (Math.abs(C.Z / (plantZ || C.Z) - 1) > 1e-4) plantHold = 0.22; else plantHold = Math.max(0, plantHold - dt); if (!plantZ || !cam.zSettled) cam.zSettled = C.Z; plantZ = C.Z; if (cam.zT > 0) cam.zT -= dt; if (plantHold <= 0) cam.zSettled = C.Z;
     const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
     if (key === lastKey) return; lastKey = key; layerGen++;
     drop(layers.bgA); drop(layers.bgB); drop(layers.range);
@@ -21,7 +24,7 @@
   // sim: a plant (sim.paint(P, L, t) draws it, sim.near(g, C) its fixed surroundings), C: camera { Z, ox, oy }
   function plantFrame(sim, C, weather, opt) {
     const dt = opt.dt || 0.016; view.hour = opt.hour ?? 10; view.month = null; view.camZ = C.Z; frameNo++;
-    plantLayers(sim, weather, dt, C); spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
+    plantLayers(sim, weather, dt, C); spriteBudget = 4; litBudget = 5; plantFresh = 0; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || 0) * RS, sy = (Math.random() - .5) * (opt.shake || 0) * RS;
     if (frameNo % 60 === 0) sweepPiles();
     ctx.setTransform(1, 0, 0, 1, 0, 0); QK = RS * clamp(Math.ceil(cam.zSettled * 4) / 4, 0.5, 1.5);
@@ -33,6 +36,7 @@
       QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); f(); QK = q0; view.camZ = z0;
     };
     sim.paint({ at, L, dt, t: opt.time || 0, weather });
+    ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const vk = cv.width + 'x' + cv.height;
     if (!layers.vig || layers.vigK !== vk) { drop(layers.vig); const v = off(cv.width, cv.height), g = v.getContext('2d'), rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, v.width, v.height); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(10,12,24,0.32)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height); layers.vig = v; layers.vigK = vk; }
@@ -40,6 +44,28 @@
   }
 
   // ---------- small helpers ----------
+  const plin = (g, x0, y0, x1, y1, ...s) => { const l = g.createLinearGradient(x0, y0, x1, y1); for (const [t, c] of s) l.addColorStop(t, c); return l; };
+  // a baked picture, kept for the machine that is shown. Another zoom step: at most one is painted anew each frame, the others are stretched until then
+  const plantPics = {}, PIC_PX = 3.2e6; let plantOwner = '';
+  function plantSpr(id, x0, y0, x1, y1, f, o) {
+    const A = (x1 - x0) * (y1 - y0), k = Math.min(Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
+    if (s && s.key !== key && s.tag === Look.tag && !(o && o.must) && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
+    if (!s || s.key !== key) {
+      const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(c.width / (x1 - x0), 0, 0, c.height / (y1 - y0), -x0 * c.width / (x1 - x0), -y0 * c.height / (y1 - y0)); const keep = ctx; ctx = g; try { f(); } finally { ctx = keep; }
+      if (Look.on) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); if (s) drop(s.c); s = plantPics[id] = { key, c, tag: Look.tag }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
+    }
+    ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
+  }
+  // another machine: the pictures of the last one go (each is a few megabytes)
+  function plantOwn(id) { if (plantOwner === id) return; plantOwner = id; for (const k in plantPics) { drop(plantPics[k].c); delete plantPics[k]; } plantDust.length = 0; }
+  // dust: thin torn tufts that drift with the wind, never a cloud. A list of its own, so the size follows the machine's scale
+  const plantDust = [];
+  function dustAt(x, y, n, spd, size, col, up = 30) { for (let i = 0; i < n; i++) { if (plantDust.length > 46) plantDust.shift(); const a = Math.random() * TAU, v = spd * (0.3 + Math.random() * 0.8); plantDust.push({ x: x + Math.cos(a) * size * 0.3, y: y + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - up, r: size * (0.6 + Math.random() * 0.8), t: 0, max: 1.1 + Math.random() * 1.7, col, u: Math.random() * 4 | 0, f: Math.random() < 0.5 ? -1 : 1 }); } }
+  function drawDust(L, dt, wind = 14) {
+    const dim = Math.min(1, 26 / Math.max(1, plantDust.length)); let w = 0;
+    for (const d of plantDust) { d.t += dt; if (d.t > d.max) continue; plantDust[w++] = d; const k = d.t / d.max; d.vx += (wind - d.vx) * dt * 1.6; d.vy += (-16 - d.vy) * dt * 1.8; d.x += d.vx * dt; d.y += d.vy * dt; const q = d.r * (1 + k * 1.5); if (hid(d.x, d.y, q)) continue; ctx.globalAlpha = (0.2 + 0.14 * dim) * (1 - k) * (k < 0.14 ? k / 0.14 : 1); ctx.drawImage(tintedPuff(d.col, L, Look.on ? d.u : undefined), d.x - q * d.f, d.y - q * 0.62, q * 2 * d.f, q * 1.24); }
+    plantDust.length = w; ctx.globalAlpha = 1;
+  }
   const pathOf = (g, P) => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
   const mir = (P, s) => s > 0 ? P : P.map(([x, y]) => [-x, y]).reverse();
   function cyl(g, x0, y0, w, h, col, upright = true) {   // a round bar or tube
@@ -49,17 +75,29 @@
   // a casting cut through: hatched face in the paint of the machine, a light edge where the sun reaches
   function cutFace(g, P, col, step = 15) {
     const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    pathOf(g, P); const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, rgb(mixc(col, [255, 246, 226], 0.2))); c.addColorStop(1, rgb(mixc(col, [10, 14, 30], 0.28))); g.fillStyle = c; g.fill(); g.save(); g.clip();
-    g.fillStyle = pat('noise'); g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(8,10,18,.26)'; g.lineWidth = 2.2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += step) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore();
-    pathOf(g, P); g.strokeStyle = 'rgba(8,8,12,.62)'; g.lineWidth = 2; g.stroke();
+    if (Look.on) LookM.slab(g, P, mixc(LookM.rich(col), [30, 30, 40], 0.06), { w: 11 }); else { pathOf(g, P); g.fillStyle = plin(g, x0, y0, x1, y1, [0, rgb(mixc(col, [255, 246, 226], 0.12))], [1, rgb(mixc(col, [10, 14, 30], 0.2))]); g.fill(); }
+    pathOf(g, P); g.save(); g.clip(); if (!Look.on) { g.fillStyle = pat('noise'); g.fillRect(x0, y0, x1 - x0, y1 - y0); }
+    const hatch = (o, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += step) { g.moveTo(x0 + d + o, y1); g.lineTo(x0 + d + (y1 - y0) + o, y0); } g.stroke(); };
+    hatch(0, 'rgba(8,10,18,.2)', 1.8); if (Look.on) { hatch(2, 'rgba(255,240,214,.13)', 1.2);
+      // sawn, not painted: faint marks of the blade, a little oil and dust low down
+      const N = makeNoise(17 + (x0 | 0)); for (let i = 0; i < (x1 - x0) * (y1 - y0) / 5200; i++) { const x = x0 + N.r() * (x1 - x0), y = y0 + N.r() * (y1 - y0), l = 14 + N.r() * 46; g.strokeStyle = N.r() < 0.5 ? 'rgba(255,246,226,.13)' : 'rgba(10,12,24,.14)'; g.lineWidth = 0.8 + N.r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * 0.16); g.stroke(); }
+      g.fillStyle = plin(g, 0, y1 - (y1 - y0) * 0.35, 0, y1, [0, 'rgba(150,124,88,0)'], [1, 'rgba(150,124,88,.26)']); g.fillRect(x0, y0, x1 - x0, y1 - y0); }
+    g.restore(); pathOf(g, P); g.strokeStyle = 'rgba(8,8,12,.7)'; g.lineWidth = 2; g.stroke();
   }
+  // a bolt in the style of the look
+  const plantBolt = (g, x, y, q, rust = 0.03) => { if (!Look.on) { bolt(g, x, y, q); return; }
+    if (rust > 0.04) { const l = q * 6; g.fillStyle = plin(g, 0, y, 0, y + l, [0, 'rgba(122,58,22,.4)'], [1, 'rgba(122,58,22,0)']); g.fillRect(x - q * 0.6, y, q * 1.2, l); }
+    g.fillStyle = 'rgba(4,7,18,.5)'; g.beginPath(); g.ellipse(x + q * 0.45, y + q * 0.6, q * 1.45, q * 1.35, 0, 0, TAU); g.fill(); g.fillStyle = plin(g, x - q, y - q, x + q, y + q, [0, '#b9bdc2'], [1, '#565b63']); g.beginPath(); g.arc(x, y, q * 1.35, 0, TAU); g.fill();
+    g.fillStyle = plin(g, x - q, y - q, x + q, y + q, [0, '#eceae2'], [0.45, '#8d929a'], [1, '#30343c']); g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.strokeStyle = 'rgba(10,12,20,.7)'; g.lineWidth = Math.max(0.8, q * 0.12); g.stroke(); };
   // manganese liner cut through: dark steel, polished bright along the working face (face: points along it)
-  function liner(g, P, face) {
+  function liner(g, P, face, wear = 0) {
     pathOf(g, P); const a = face[0], b = face[face.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = g.createLinearGradient(a[0], a[1], b[0], b[1]); c.addColorStop(0, '#6a6a68'); c.addColorStop(0.5, '#565654'); c.addColorStop(1, '#4a4a4a'); g.fillStyle = c; g.fill();
     g.save(); g.clip(); g.fillStyle = pat('noise'); g.fill(); g.lineJoin = 'round';
     for (const [w, s] of [[30, 'rgba(178,176,168,.2)'], [15, 'rgba(206,204,196,.32)'], [5, 'rgba(236,234,226,.75)']]) { g.strokeStyle = s; g.lineWidth = w; g.beginPath(); face.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
     // scoring down the face
-    const N = makeNoise(41); g.strokeStyle = 'rgba(20,20,22,.4)'; g.lineWidth = 1.6; for (let i = 0; i < l / 9; i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = N.r(), x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, d = 3 + N.r() * 10; g.beginPath(); g.moveTo(x - d, y + (N.r() - 0.5) * 5); g.lineTo(x + d, y + (N.r() - 0.5) * 5); g.stroke(); }
+    const N = makeNoise(41); g.strokeStyle = 'rgba(20,20,22,.4)'; g.lineWidth = 1.6; for (let i = 0; i < l / 9 * (1 + wear); i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = N.r(), x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, d = 3 + N.r() * 10; g.beginPath(); g.moveTo(x - d, y + (N.r() - 0.5) * 5); g.lineTo(x + d, y + (N.r() - 0.5) * 5); g.stroke(); }
+    // worn: hollows ground into the face, brighter than the rest
+    if (wear > 0.1) for (let i = 0; i < 26 * wear; i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = 0.1 + N.r() * 0.8, x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, a = Math.atan2(q[1] - p[1], q[0] - p[0]), w = 12 + N.r() * 26; g.fillStyle = 'rgba(24,24,28,.34)'; g.beginPath(); g.ellipse(x, y, w, 5 + 8 * wear, a, 0, TAU); g.fill(); g.strokeStyle = 'rgba(248,246,238,.6)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, w, 5 + 8 * wear, a, 0.2, 2.9); g.stroke(); }
     g.restore(); pathOf(g, P); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 2; g.stroke();
   }
   function hazard(g, x, y, w, h, st = 16) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#e9b11c'; g.fillRect(x, y, w, h); g.fillStyle = '#1b1b1b'; for (let i = -h; i < w + h; i += st * 2) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + st, y + h); g.lineTo(x + i + st + h, y); g.lineTo(x + i + h, y); g.fill(); } g.restore(); }
@@ -79,7 +117,11 @@
     g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = 'rgba(6,8,16,.35)'; g.lineWidth = w * 0.42; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
   }
   function railing(g, x0, x1, y, h) { g.lineCap = 'round'; for (const [c, w, o] of [['#1c1d20', 9, 2], ['#e2ac22', 6.5, 0]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const k of [1, 0.52]) { g.moveTo(x0, y - h * k + o); g.lineTo(x1, y - h * k + o); } const n = Math.max(1, Math.round((x1 - x0) / (h * 1.1))); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; g.moveTo(x + o, y); g.lineTo(x + o, y - h); } g.stroke(); } g.lineCap = 'butt'; }
-  function idlers(g, x0, x1, y, step, spin) { for (let x = x0; x <= x1; x += step) { g.fillStyle = '#54585d'; g.beginPath(); g.arc(x, y, 11, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,248,230,.25)'; g.beginPath(); g.arc(x - 3, y - 3.5, 4.5, 0, TAU); g.fill(); g.strokeStyle = '#26282b'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(spin) * 9, y + Math.sin(spin) * 9); g.stroke(); } }
+  function idlers(g, x0, x1, y, step, spin) { idlersAt(g, Array.from({ length: Math.max(1, Math.floor((x1 - x0) / step) + 1) }, (_, i) => [x0 + i * step, y]), spin); }
+  function idlersAt(g, P, spin, r = 11) {   // all of them in three paths
+    P = P.filter(([x, y]) => !hid(x, y, 14)); if (!P.length) return; const c = Math.cos(spin) * r * 0.82, s = Math.sin(spin) * r * 0.82;
+    g.fillStyle = '#54585d'; g.beginPath(); for (const [x, y] of P) { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } g.fill(); g.fillStyle = 'rgba(255,248,230,.25)'; for (const [x, y] of P) g.fillRect(x - r * 0.62, y - r * 0.62, r * 0.7, r * 0.6); g.strokeStyle = '#26282b'; g.lineWidth = r * 0.23; g.beginPath(); for (const [x, y] of P) { g.moveTo(x, y); g.lineTo(x + c, y + s); } g.stroke();
+  }
   // a rubber belt from (x0,y0) to (x1,y1), t: how far it has run
   function rubber(g, x0, y0, x1, y1, run) {
     const l = Math.hypot(x1 - x0, y1 - y0); g.lineCap = 'butt'; g.strokeStyle = '#17181a'; g.lineWidth = 16; g.beginPath(); g.moveTo(x0, y0 + 8); g.lineTo(x1, y1 + 8); g.stroke();
@@ -101,17 +143,12 @@
         g.fillStyle = '#cfc7b6'; g.fillRect(700, 1030, 240, 9);
       }
       motor(g, sim);
-      sprite2(g, 'coneBack' + T.id, -720, -20, 720, 870, () => back(sim), { light: 0.5 });
+      sprite2(g, 'coneBack' + T.id, -720, -20, 720, 870, () => back(sim), { light: 0.5, must: 1 });   // (part of the cached scene: never a stretched one)
       void p;
     }
     // sprite() of the game draws on ctx; here on any canvas
     function sprite2(g, id, x0, y0, x1, y1, f, o) { swapCtx(g, () => spr(id, x0, y0, x1, y1, f, o)); }
-    const S = {};
-    function spr(id, x0, y0, x1, y1, f, o) {
-      const k = Math.max(QK, RS * 0.5), key = k.toFixed(3); let s = S[id];
-      if (!s || s.key !== key) { if (s) drop(s.c); const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, f); Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); s = S[id] = { key, c }; window.__sprN = (window.__sprN || 0) + 1; }
-      ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
-    }
+    const spr = plantSpr;
     function motor(g, sim) {
       const p = sim.tier.paint[0], x = 770, y = 905; g.fillStyle = 'rgba(12,10,16,.5)'; g.beginPath(); g.ellipse(x + 90, 1032, 150, 9, 0, 0, TAU); g.fill();
       g.fillStyle = '#33363a'; g.fillRect(x - 8, 1010, 200, 22); cyl(g, x, y, 176, 108, [84, 116, 142], false); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 0; i < 9; i++) g.fillRect(x + 26 + i * 15, y + 4, 5, 100);
@@ -136,7 +173,7 @@
       for (const s of [-1, 1]) { cutFace(g, mir([[118, 520], [196, 520], [216, 600], [226, 812], [118, 812]], s), p, 13); g.fillStyle = '#b98a3e'; const x = s > 0 ? 108 : -120; g.fillRect(x, 516, 12, 250); g.fillStyle = 'rgba(255,236,190,.4)'; g.fillRect(x, 516, 3, 250); }
       g.fillStyle = '#0d0e12'; g.fillRect(-108, 520, 216, 292);
       // step bearing and foot cover
-      painted(g, [[-190, 806], [190, 806], [150, 850], [-150, 850]], mixc(p, [20, 22, 30], 0.35), 0.8, 0.1); for (const x of [-150, -70, 70, 150]) bolt(g, x, 816, 6);
+      painted(g, [[-190, 806], [190, 806], [150, 850], [-150, 850]], mixc(p, [20, 22, 30], 0.35), 0.8, 0.1); for (const x of [-150, -70, 70, 150]) plantBolt(g, x, 816, 6);
     }
     // the parts that turn, seen through the cut hub: eccentric sleeve, main shaft end, bevel gear and pinion
     function gears(sim) {
@@ -174,7 +211,7 @@
         liner(g, mir([M[1], M[2], M[3], [500, 440], [450, 440], [456, 400], [302, 208], [170, -8], [150, -24]], s), mir([[186, -24], M[2], M[3], [500, 440]], s)); }
       // head nut and feed plate
       liner(g, [[-190, -20], [-62, -160], [0, -184], [62, -160], [190, -20], [150, -14], [0, -14], [-150, -14]], [[-190, -20], [-62, -160], [0, -184], [62, -160], [190, -20]]);
-      for (const x of [-96, 0, 96]) bolt(g, x, -50, 8);
+      for (const x of [-96, 0, 96]) plantBolt(g, x, -50, 8);
     }
     // the bowl: rear half (behind the stones) and the two cut sides (in front of them)
     function withBowl(sim, f) { const b = sim.bowlB; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); f(); ctx.restore(); }
@@ -190,31 +227,36 @@
         pathOf(g, [[-R[0], R[1]], [R[0], R[1]], [tx, CG.THROAT], [-tx, CG.THROAT]]); const h = g.createLinearGradient(-R[0], 0, R[0], 0); h.addColorStop(0, '#34373c'); h.addColorStop(0.42, '#7b7e80'); h.addColorStop(1, '#2b2e34'); g.fillStyle = h; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-520, -520, 1040, 200); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 3; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(Math.sin(i * 0.45) * R[0], R[1]); g.lineTo(Math.sin(i * 0.45) * tx, CG.THROAT); g.stroke(); bolt(g, Math.sin(i * 0.45) * (tx + 50), -420, 6); } g.restore();
       }, { light: 0.4, rimA: 0.35 }));
     }
+    // the casting stays where the ring holds it; the liner in it gets thinner from the front as it wears, so its face stands further up and out
+    const wearOff = (sim) => sim.wearMm / sim.mmpx / -sim.n.y;
     function bowlFront(sim) {
-      withBowl(sim, () => { for (const s of [-1, 1]) spr('coneBowlF' + s + sim.tier.id, s > 0 ? 300 : -600, -520, s > 0 ? 600 : -300, 410, () => {
-        const g = ctx, p = sim.tier.paint[0], [b0, b1, b2] = sim.bowlP, R = CG.RIM, tx = b2[0] + 4, k = 40;
-        // the hopper plate
-        painted(g, mir([[tx, CG.THROAT + 10], R, [R[0] + 26, R[1]], [tx + 34, CG.THROAT + 10]], s), [104, 106, 106], 1, 0.2); hazard(g, s > 0 ? R[0] - 4 : -R[0] - 44, R[1] - 12, 48, 13, 10);
-        // the casting with its thread
-        cutFace(g, mir([[b0[0] + 34, b0[1] - 8], [b1[0] + k + 8, b1[1] - 6], [b2[0] + k + 4, b2[1]], [tx + 30, CG.THROAT + 6], [outer[5][0], outer[5][1]], outer[4], outer[3], outer[2], outer[1], outer[0]], s), p);
-        g.fillStyle = 'rgba(10,12,20,.55)'; g.beginPath(); for (let y = 158; y < 366; y += 20) { const x = s * 577; g.moveTo(x, y); g.lineTo(x - s * 13, y + 10); g.lineTo(x, y + 20); } g.fill();
-        // backing and liner
-        pathOf(g, mir([[b1[0] + k, b1[1] - 6], [b2[0] + k - 4, b2[1]], [b2[0] + k + 6, b2[1]], [b1[0] + k + 10, b1[1] - 8], [b0[0] + 38, b0[1] - 14], [b0[0] + 28, b0[1] - 8]], s)); g.fillStyle = '#4f86a6'; g.fill();
-        liner(g, mir([[tx, CG.THROAT + 8], b2, b1, b0, [b0[0] + 34, b0[1] - 12], [b1[0] + k, b1[1] - 8], [b2[0] + k - 4, b2[1]], [tx + 32, CG.THROAT + 8]], s), mir([[tx, CG.THROAT + 8], b2, b1, b0], s));
-        for (const [x, y] of [[522, -250], [522, -160]]) bolt(g, s * (x - 34), y, 8);
-      }, { light: 0.8, rimA: 0.5 }); });
+      const wo = wearOff(sim), step = Math.round(sim.wear * 8), id = sim.tier.id; withBowl(sim, () => { for (const s of [-1, 1]) {
+        const box = s > 0 ? [300, -520, 600, 410] : [-600, -520, -300, 410]; ctx.save(); ctx.translate(0, wo);
+        spr('coneBowlF' + s + id, ...box, () => {
+          const g = ctx, p = sim.tier.paint[0], [b0, b1, b2] = sim.bowlP, R = CG.RIM, tx = b2[0] + 4, k = 14;
+          painted(g, mir([[tx, CG.THROAT + 10], R, [R[0] + 26, R[1]], [tx + 34, CG.THROAT + 10]], s), [104, 106, 106], 1, 0.2); hazard(g, s > 0 ? R[0] - 4 : -R[0] - 44, R[1] - 12, 48, 13, 10);
+          cutFace(g, mir([[b0[0] + 34, b0[1] - 8], [b1[0] + k + 8, b1[1] - 6], [b2[0] + k + 4, b2[1]], [tx + 12, CG.THROAT + 6], [outer[5][0], outer[5][1]], outer[4], outer[3], outer[2], outer[1], outer[0]], s), p);
+          g.fillStyle = 'rgba(10,12,20,.55)'; g.beginPath(); for (let y = 158; y < 366; y += 20) { const x = s * 577; g.moveTo(x, y); g.lineTo(x - s * 13, y + 10); g.lineTo(x, y + 20); } g.fill();
+          for (const [x, y] of [[488, -272], [488, -150], [512, 20]]) plantBolt(g, s * x, y, 9);
+        }, { light: 0.8, rimA: 0.5 }); ctx.restore();
+        spr('coneLiner' + s + id, ...box, () => {
+          const g = ctx, [b0, b1, b2] = sim.bowlP, tx = b2[0] + 4, k = 40, o = sim.tier.cssStd * 0.38 * step / 8 / sim.mmpx / -sim.n.y;
+          pathOf(g, mir([[b1[0] + k - 4, b1[1] - 6 + o], [b2[0] + k - 8, b2[1] + o], [b2[0] + k + 7, b2[1] + o], [b1[0] + k + 11, b1[1] - 8 + o], [b0[0] + 39, b0[1] - 14 + o], [b0[0] + 26, b0[1] - 8 + o]], s)); g.fillStyle = '#4f86a6'; g.fill();
+          liner(g, mir([[tx, CG.THROAT + 8], b2, b1, b0, [b0[0] + 34, b0[1] - 12 + o], [b1[0] + k, b1[1] - 8 + o], [b2[0] + k - 4, b2[1] + o], [tx + 32, CG.THROAT + 8 + o]], s), mir([[tx, CG.THROAT + 8], b2, b1, b0], s), step / 8);
+        }, { light: 0.6, rimA: 0.5, key: step });
+      } });
     }
     // the frame's cut sides, the ring the bowl screws into, and the cylinders that hold the ring down
     function frameFront(sim) {
       const g = ctx, p = sim.tier.paint[0], hot = sim.tramp || sim.clearing > 0 || sim.bounceT > 0;
       spr('coneFrame' + sim.tier.id, -760, 300, 760, 880, () => { const g = ctx; for (const s of [-1, 1]) {
         cutFace(g, mir([[566, 384], [600, 352], [690, 352], [690, 392], [650, 410], [642, 790], [720, 806], [720, 838], [560, 838], [560, 800], [586, 770], [586, 420]], s), p);
-        g.save(); g.fillStyle = 'rgba(12,14,24,.3)'; pathOf(g, mir([[650, 410], [642, 790], [652, 790], [662, 410]], s)); g.fill(); g.restore(); for (const x of [665, 700]) bolt(g, s * x, 822, 8); }
-        cyl(g, 640, 672, 58, 84, mixc(p, [255, 255, 255], 0.06), false); for (const y of [684, 744]) bolt(g, 688, y, 6);
+        g.save(); g.fillStyle = 'rgba(12,14,24,.3)'; pathOf(g, mir([[650, 410], [642, 790], [652, 790], [662, 410]], s)); g.fill(); g.restore(); for (const x of [665, 700]) plantBolt(g, s * x, 822, 8); }
+        cyl(g, 640, 672, 58, 84, mixc(p, [255, 255, 255], 0.06), false); for (const y of [684, 744]) plantBolt(g, 688, y, 6);
       }, { light: 0.8, rimA: 0.5 });
       for (const i of [0, 1]) {
         const s = i ? 1 : -1, up = sim.lift[i]; ctx.save(); ctx.translate(0, -up);
-        spr('coneRing' + s + sim.tier.id, s > 0 ? 560 : -760, 100, s > 0 ? 760 : -560, 360, () => { cutFace(ctx, mir([[580, 128], [660, 128], [672, 190], [740, 196], [740, 240], [690, 250], [690, 350], [604, 350], [580, 330]], s), mixc(p, [255, 255, 255], 0.05)); ctx.fillStyle = 'rgba(10,12,20,.5)'; ctx.beginPath(); for (let y = 158; y < 326; y += 20) { const x = s * 579; ctx.moveTo(x, y); ctx.lineTo(x + s * 11, y + 10); ctx.lineTo(x, y + 20); } ctx.fill(); bolt(ctx, s * 638, 158, 8); }, { light: 0.8, rimA: 0.55 });
+        spr('coneRing' + s + sim.tier.id, s > 0 ? 560 : -760, 100, s > 0 ? 760 : -560, 360, () => { cutFace(ctx, mir([[580, 128], [660, 128], [672, 190], [740, 196], [740, 240], [690, 250], [690, 350], [604, 350], [580, 330]], s), mixc(p, [255, 255, 255], 0.05)); ctx.fillStyle = 'rgba(10,12,20,.5)'; ctx.beginPath(); for (let y = 158; y < 326; y += 20) { const x = s * 579; ctx.moveTo(x, y); ctx.lineTo(x + s * 11, y + 10); ctx.lineTo(x, y + 20); } ctx.fill(); plantBolt(ctx, s * 638, 158, 8); }, { light: 0.8, rimA: 0.55 });
         ctx.restore();
         // cylinder: the bright rod comes out when the ring lifts
         const x = s * 716, y0 = 470, y1 = 700; cyl(g, x - 11, 240 - up, 22, y0 - 240 + up + 6, [198, 203, 208]); g.fillStyle = '#25272b'; g.fillRect(x - 17, 244 - up, 34, 16); cyl(g, x - 27, y0, 54, y1 - y0, hot && up > 1 ? [206, 70, 42] : [74, 82, 92]); g.fillStyle = '#1c1e22'; g.fillRect(x - 31, y0 - 4, 62, 16); g.fillRect(x - 31, y1 - 10, 62, 14); g.fillStyle = '#2c2f34'; pathOf(g, [[x - 20, y1], [x + 20, y1], [x + (s > 0 ? 4 : 20), 806], [x - (s > 0 ? 20 : 4), 806]]); g.fill();
@@ -241,7 +283,7 @@
       const c = g.createLinearGradient(0, y + 24, 0, y + 46); c.addColorStop(0, '#8a9097'); c.addColorStop(1, '#2f3236'); g.fillStyle = c; g.fillRect(CG.INC, y + 26, CG.BELT_X0 - CG.INC + 40, 18); beam(g, CG.INC + 4, y + 36, hx, hy + 36, 20, [104, 110, 116]);
     }
     function product(sim, run) {
-      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, spin = -run / 11; idlers(g, CG.INC + 40, CG.BELT_X0 + 10, y + 26, 118, spin); if (seen.x0 < CG.INC) for (let k = 0.06; k < 1; k += 0.13) idlers(g, lerp(CG.INC, hx, k), lerp(CG.INC, hx, k), lerp(y, hy, k) + 26, 999, spin);
+      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, spin = -run / 11; idlers(g, CG.INC + 40, CG.BELT_X0 + 10, y + 26, 118, spin); if (seen.x0 < CG.INC) idlersAt(g, [0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84, 0.97].map(k => [lerp(CG.INC, hx, k), lerp(y, hy, k) + 26]), spin);
       rubber(g, CG.INC, y, CG.BELT_X0 + 30, y, -run); rubber(g, hx, hy, CG.INC + 3, y, -run);
       for (const [x, yy, r] of [[CG.BELT_X0 + 30, y + 18, 19], [hx, hy + 18, 22]]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - Math.cos(spin) * r * 0.8, yy - Math.sin(spin) * r * 0.8); g.lineTo(x + Math.cos(spin) * r * 0.8, yy + Math.sin(spin) * r * 0.8); g.stroke(); }
     }
@@ -264,7 +306,8 @@
       const g = ctx, x = 236, y = -640; g.strokeStyle = '#5b6067'; g.lineWidth = 10; g.beginPath(); g.moveTo(118, -780); g.lineTo(x, -780); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e2ac22'; g.fillRect(x - 18, y, 36, 34); g.fillStyle = sim.set.auto ? '#8ff07a' : '#50564c'; g.beginPath(); g.arc(x, y + 14, 6, 0, TAU); g.fill();
     }
     function plate(sim) {
-      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 583, 953); g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 }); void g;
+      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 583, 953); g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 });
+      const n = Math.ceil((1 - sim.wear) * 5 - 0.001); for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? n > 2 ? '#5f9e3e' : n > 1 ? '#d99a1c' : '#c93a22' : '#a29c8e'; g.fillRect(648 + i * 15, 962, 12, 11); }   // what is left of the liners
     }
     // steel in the feed must be seen at once: drawn over the dust, with an orange edge
     function steelMark(sim, b, L, P) {
@@ -276,27 +319,44 @@
       gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
-      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim, L); if (o.fx) o.fx();
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
       head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
     }
     return { near, dyn, productBack, feedBack, spr, motor };
   })();
-  // grains with their own shape (six-sided chips of several cuts), lit from above
-  function drawGrains(sim, L) {
-    const hi = rgb(L.col, 0.24);
-    for (const p of sim.parts) {
-      const r = p.r; if (hid(p.x, p.y, r * 2)) continue; ctx.fillStyle = p.c; if (r * view.camZ * RS < 1.3) { ctx.fillRect(p.x - r, p.y - r * 0.85, r * 2, r * 1.7); continue; }
-      const q = p.id % 7, a = p.rot, c = Math.cos(a) * r, s = Math.sin(a) * r, e = p.flat > 0.3 ? 0.55 : 0.86, w = 0.72 + q * 0.05; ctx.beginPath(); ctx.moveTo(p.x + c, p.y + s * e); ctx.lineTo(p.x + c * 0.42 - s * w, p.y + (s * 0.42 + c * w) * e); ctx.lineTo(p.x - c * 0.62 - s * 0.6, p.y + (-s * 0.62 + c * 0.6) * e); ctx.lineTo(p.x - c, p.y - s * e); ctx.lineTo(p.x - c * 0.3 + s * w, p.y - (s * 0.3 + c * w) * e); ctx.lineTo(p.x + c * 0.7 + s * 0.5, p.y + (s * 0.7 - c * 0.5) * e); ctx.closePath(); ctx.fill();
-      if (r > 3) { ctx.fillStyle = 'rgba(12,10,8,.28)'; ctx.fillRect(p.x - r * 0.6, p.y + r * 0.3 * e, r * 1.3, r * 0.4 * e); ctx.fillStyle = hi; ctx.fillRect(p.x - r * 0.62, p.y - r * 0.62 * e, r * 0.95, r * 0.5 * e); }
+  // grains with their own shape (six-sided chips of several cuts), lit from above. All of one colour go in one path: a dozen fills for a thousand grains
+  const grainBy = new Map();
+  function drawGrains(list, L) {
+    const by = grainBy, shade = [], z = view.camZ * RS; for (const l of by.values()) l.length = 0;
+    for (const p of list) { if (hid(p.x, p.y, p.r * 2)) continue; let l = by.get(p.c); if (!l) by.set(p.c, l = []); l.push(p); if (p.r * z > 3) shade.push(p); }
+    for (const [c, l] of by) {
+      if (!l.length) { by.delete(c); continue; } ctx.fillStyle = c; ctx.beginPath(); let any = false;
+      for (const p of l) {
+        const r = p.r; if (r * z < 1.6) { ctx.fillRect(p.x - r, p.y - r * 0.85, r * 2, r * 1.7); continue; } any = true;
+        const q = p.id % 7, a = p.rot, C = Math.cos(a) * r, s = Math.sin(a) * r, e = p.flat > 0.3 ? 0.55 : 0.86, w = 0.72 + q * 0.05; ctx.moveTo(p.x + C, p.y + s * e); ctx.lineTo(p.x + C * 0.42 - s * w, p.y + (s * 0.42 + C * w) * e); ctx.lineTo(p.x - C * 0.62 - s * 0.6, p.y + (-s * 0.62 + C * 0.6) * e); ctx.lineTo(p.x - C, p.y - s * e); ctx.lineTo(p.x - C * 0.3 + s * w, p.y - (s * 0.3 + C * w) * e); ctx.lineTo(p.x + C * 0.7 + s * 0.5, p.y + (s * 0.7 - C * 0.5) * e); ctx.closePath();
+      }
+      if (any) ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(12,10,8,.28)'; for (const p of shade) { const r = p.r, e = p.flat > 0.3 ? 0.55 : 0.86; ctx.fillRect(p.x - r * 0.6, p.y + r * 0.3 * e, r * 1.3, r * 0.4 * e); }
+    ctx.fillStyle = rgb(L.col, 0.24); for (const p of shade) { const r = p.r, e = p.flat > 0.3 ? 0.55 : 0.86; ctx.fillRect(p.x - r * 0.62, p.y - r * 0.62 * e, r * 0.95, r * 0.5 * e); }
+  }
+  // what the machine tells (sim.fx) becomes dust, chips and sparks. s: how big a stone of 100 mm is drawn against the cone 1200
+  const DUSTY = [186, 172, 148];
+  function plantFx(sim, s = 1) {
+    let n = 0; const wet = sim.weather && sim.weather.wet > 0.5 ? 0.35 : 1;
+    for (const e of sim.fx) {
+      if (e._r) continue; e._r = 1; if (e.x !== undefined && hid(e.x, e.y, 60)) continue; const m = e.mat ? MATS[e.mat] : null, col = m && !m.steel ? mixc(m.base, DUSTY, 0.62) : DUSTY;
+      if (e.t === 'dust') { if (n++ < 3 && Math.random() < wet) dustAt(e.x, e.y, e.amount > 1 ? 3 : 1, 46 * s, (16 + Math.min(20, e.amount * 9)) * s, col, 26 * s); }
+      else if (e.t === 'crush' || e.t === 'chip' || e.t === 'split' || e.t === 'spall') { if (fxp.chips.length < 44) for (let i = e.t === 'chip' ? 1 : 4; i > 0; i--) chip(e.x, e.y, col); if (e.t !== 'chip' && Math.random() < wet) dustAt(e.x, e.y, 1, 60 * s, 26 * s, col, 30 * s); }
+      else if (e.t === 'breaker') { chip(e.x, e.y, col); chip(e.x, e.y, col); if (Math.random() < 0.5 * wet) dustAt(e.x, e.y, 1, 50 * s, 18 * s, col); }
+      else if (e.t === 'sparks') spark(e.x, e.y, 8);
+      else if (e.t === 'thud' && Math.random() < wet) dustAt(e.x, e.y, 2, 70 * s, 24 * s, col, 20 * s);
     }
   }
-  // the dust and sparks of one machine at a time share the game's pools; e.x, e.y are moved to plant units first
-  function plantFx(sim, L, ox = 0, oy = 0, s = 1) { for (const e of sim.fx) { if (e._r || e._m) continue; e._m = 1; if (fxp.dust.length > 70 && (e.t === 'dust' || e.t === 'crush' || e.t === 'chip' || e.t === 'impact')) { e._r = 1; continue; }   // a cone breaks ~100 stones a second: enough dust is enough
-     if (e.x !== undefined) { e.rx = e.x; e.ry = e.y; } } const l = sim.fx.filter(e => !e._r), keep2 = l.map(e => [e, e.x, e.y]); for (const e of l) if (e.x !== undefined) { e.x = ox + e.x * s; e.y = oy + e.y * s; } consumeFx({ fx: l, up: sim.up, mmpx: sim.mmpx / s }, L); for (const [e, x, y] of keep2) { e.x = x; e.y = y; } }
   ConeSim.prototype.near = function (g, C) { void C; ConeArt.near(g, this); ConeArt.feedBack(g, this); ConeArt.productBack(g, this); };
   ConeSim.prototype.paint = function (P) {
-    sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
-    P.at(0, 0, 1, () => { plantFx(this, P.L); ConeArt.dyn(this, P, { fx() { drawFxBack(P.L); drawFxFront(P.L, P.dt); } }); });
+    plantOwn('cone' + this.tier.id); sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
+    P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });
   };
   PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };
