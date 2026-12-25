@@ -407,7 +407,7 @@ const Render = (() => {
     drawPlinthKit(g, sim);
     // cheek plate behind the chamber (the near one is cut away)
     const cp = [[60, 270], [G.FX + 60, 270], [G.FX + 60, G.BOT + 40], [250, G.BOT + 40]];
-    if (Look.on) { yield; LookM.cheek(g, sim); yield; Look.pit(g); return c; }
+    if (Look.on) { yield; LookM.cheek(g, sim); yield; Look.pit(g); yield; Look.finish(c, k, { light: 0, rimA: 0.3, cut: true }); return c; }
     painted(g, cp, [52, 56, 60], 0.6, 0.15);
     // liners on the cheek plate
     g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 330; y < G.BOT; y += 120) g.fillRect(120, y, G.FX - 60, 3);
@@ -740,11 +740,15 @@ const Render = (() => {
     } else if (nextS) { nextS.gen.return(); drop(nextS.c); nextS = null; }
     if (sceneCk === camK) { show(); return; }
     planeIdle = 0;
-    // are the planes there? until then the last picture is pushed along, over a still copy of itself (it shows at the edges)
+    // are the planes there? until then the last picture is pushed along, its edges drawn out
     let todo = null; for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) { todo = n; break; }
     if (todo) {
       if (moveN++ > 0) { paintPlane(todo, sim, weather, C, L, baseK); planes[todo].fam = layerGen; }
-      const k = C.Z / sceneCam.Z; show(); ctx.setTransform(k, 0, 0, k, (C.ox - sceneCam.ox * k) * RS + sx * 0.5, (C.oy - sceneCam.oy * k) * RS + sy * 0.5); ctx.drawImage(sceneC, 0, 0); return;
+      const k = C.Z / sceneCam.Z, w = cv.width, h = cv.height, x = (C.ox - sceneCam.ox * k) * RS + sx * 0.5, y = (C.oy - sceneCam.oy * k) * RS + sy * 0.5, xr = x + w * k, yb = y + h * k;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sceneC, x, y, w * k, h * k);
+      // what the pushed picture does not reach is filled with its own edge, drawn out
+      if (y > 0) ctx.drawImage(sceneC, 0, 0, w, 2, x, 0, w * k, y + 1); if (yb < h) ctx.drawImage(sceneC, 0, h - 2, w, 2, x, yb - 1, w * k, h - yb + 1);
+      if (x > 0) ctx.drawImage(sceneC, 0, 0, 2, h, 0, y, x + 1, h * k); if (xr < w) ctx.drawImage(sceneC, w - 2, 0, 2, h, xr - 1, y, w - xr + 1, h * k); return;
     }
     drawPlanes(sim, weather, C, sx, sy, L, baseK);
   }
@@ -1974,7 +1978,7 @@ const Render = (() => {
     drop(layers.back); drop(layers.front); drop(layers.ext); Object.assign(layers, mq.o); layers.k = k; layers.machKey = [k, b].join('|'); mq = null; return false;
   }
   function* machGen(sim, k, o) {
-    let ok = false; try { o.back = yield* machineBack(sim, k); yield; o.front = buildMachineFront(sim, k); yield; o.ext = buildExt(sim, k); yield; ok = true; } finally { if (!ok) { drop(o.back); drop(o.front); drop(o.ext); } }
+    let ok = false; try { o.back = yield* machineBack(sim, k); flush(o.back); yield; o.front = buildMachineFront(sim, k); yield; o.ext = buildExt(sim, k); yield; ok = true; } finally { if (!ok) { drop(o.back); drop(o.front); drop(o.ext); } }
   }
   function buildExt(sim, k) { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); if (Look.on) LookM.frame(g, sim); else painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); return c; }
   function ensureLayers(sim, save, weather, dt) {
