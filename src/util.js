@@ -28,6 +28,7 @@ function makeRng(seed) {
   f.pick = (arr) => arr[Math.floor(f() * arr.length)];
   f.gauss = () => { let u = 0, v = 0; while (u === 0) u = f(); while (v === 0) v = f(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
   f.seed = () => s;
+  f.skip = (n) => { s = (s + Math.imul(n, 0x6D2B79F5)) >>> 0; };   // as if n numbers had been drawn
   return f;
 }
 

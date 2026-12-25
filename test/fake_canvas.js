@@ -20,13 +20,13 @@ const stops = () => ({ addColorStop() {}, setTransform() {} });
 for (const n of ['createLinearGradient', 'createRadialGradient', 'createPattern', 'createConicGradient']) CanvasRenderingContext2D.prototype[n] = function () { return stops(); };
 for (const n of ['beginPath', 'closePath', 'moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'fill', 'stroke', 'clip', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText', 'drawImage', 'putImageData', 'setLineDash']) CanvasRenderingContext2D.prototype[n] = function () {};
 class Canvas { constructor() { this._w = 300; this._h = 150; this.style = {}; } get width() { return this._w; } set width(v) { this._w = v | 0; if (this.g) this.g.resetTransform(); } get height() { return this._h; } set height(v) { this._h = v | 0; if (this.g) this.g.resetTransform(); } getContext() { return this.g || (this.g = new CanvasRenderingContext2D(this)); } toDataURL() { return ''; } }
+// (one page in a process: it takes over this one's global names. A context of its own from vm would make our code several times slower)
 function load(ref = null) {
   const cv = new Canvas(), el = (t) => t === 'canvas' ? new Canvas() : { style: {}, classList: { add() {}, remove() {}, toggle() {} }, appendChild() {}, setAttribute() {}, getContext() { return null; } };
   class DOMMatrix { constructor(m) { [this.a, this.b, this.c, this.d, this.e, this.f] = m || [1, 0, 0, 1, 0, 0]; } }
-  const M = Object.create(Math); for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k];
-  const w = { console, performance: { now: () => performance.now() }, document: { createElement: el, getElementById: () => cv, addEventListener() {}, body: el('div'), documentElement: el('html') }, location: { protocol: 'file:', hostname: '' }, navigator: { userAgent: 'node', language: 'en' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, CanvasRenderingContext2D, DOMMatrix, Path2D: class { }, Image: class { }, addEventListener() {}, devicePixelRatio: 2, setTimeout, clearTimeout, btoa: (s) => s, matchMedia: () => ({ matches: false, addEventListener() {} }) };
-  w.window = w; vm.createContext(w); vm.runInContext('Math.random;', w);
-  // look_page's scripts and ours, as one, so they see each other's names
-  const js = [...html(ref).matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1].replace(/<\\\/script/g, '</script')); vm.runInContext(js.join('\n').replace(/'use strict';/g, '') + '\n' + inPage, w, { filename: 'page.js' }); return w;
+  const real = performance.now.bind(performance);
+  const w = { window: globalThis, performance: { now: () => real() }, document: { createElement: el, getElementById: () => cv, addEventListener() {}, body: el('div'), documentElement: el('html') }, location: { protocol: 'file:', hostname: '' }, navigator: { userAgent: 'node', language: 'en' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, CanvasRenderingContext2D, DOMMatrix, Path2D: class { }, Image: class { }, addEventListener() {}, devicePixelRatio: 2, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  for (const k in w) Object.defineProperty(globalThis, k, { value: w[k], writable: true, configurable: true });
+  const js = [...html(ref).matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1].replace(/<\\\/script/g, '</script')); vm.runInThisContext(js.join('\n').replace(/'use strict';/g, '') + '\n' + inPage, { filename: 'page.js' }); return globalThis;
 }
 module.exports = { load };

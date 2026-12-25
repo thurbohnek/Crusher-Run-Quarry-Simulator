@@ -1191,13 +1191,14 @@ class Sim {
     if (L.t > L.dumpAt && !L.dumped) { L.dumped = true; this.D.dumps++; this.emit('dump', { mass: L.estMass }); }
     if (L.dumped) {
       // stones slide out over the tail as the bed rises; the ones nearest the tail go first
-      const c = Math.cos(-p1.tilt), sn = Math.sin(-p1.tilt);
+      const c = Math.cos(-p1.tilt), sn = Math.sin(-p1.tilt); let outN = 0;
       for (const it of L.items) {
         if (it.out) continue;
         // once the bed is steep enough the stone slides down the floor towards the tail
         if (p1.tilt > it.thr) it.sl = (it.sl || 0) + dt * (500 / this.mmpx) * (0.4 + 2 * (p1.tilt - it.thr));
         const lx = it.lx - (it.sl || 0);
         if (lx > it.rad * 0.9 && L.t < p1.g.T2) continue;   // by full tilt everything has slid out
+        if (++outN > Sim.TIP) continue;   // they leave over the tail a few at a time (all the rest in one step gave a hitch, and a heap of stones inside each other)
         it.out = true;
         const ly = Math.min(it.ly, -it.rad * 0.9);
         const rx = it.rad * 0.6 * c - ly * sn, ry = it.rad * 0.6 * sn + ly * c;
@@ -1298,6 +1299,7 @@ class Sim {
 
 
 }
+Sim.TIP = 3;           // stones a tipping bed lets go in one step, at most
 Sim.GROUND = 1130;   // y of the yard in world px (as drawn)
 Sim.CHAMBER_MU = 0.3;   // friction between stones in the working chamber (the strokes keep the pack loose)
 Sim.QUARRY = 400;
