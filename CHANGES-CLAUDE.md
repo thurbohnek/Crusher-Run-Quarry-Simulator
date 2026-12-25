@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – overlevering av kjegleknuseren: les `docs/KJEGLEKNUSER.md`
+- Forklarer kjøpet i spillet mot den spillbare på grenen `playable`, testsidene, planen, fellene og hva Ørjan må svare på. Bare dokumentasjon, ingen kode endret.
+
 ## 2026-12-25 – OVERLEVERING: les prosjektdokumentet `claude/CRUSHER-24-DES.md` først
 - Den felles chatten har samlet alt på `main` (beta). En egen Crusher-chat tar over spillet. **`live` er fortsatt `457f199`; ikke push `live` før Ørjan har sagt ja.**
 - Ny grafikk: ingen store rykk ved lysskifte og zoom, lettere stein og grus, glippen bak tennene og ti lignende feil rettet.
