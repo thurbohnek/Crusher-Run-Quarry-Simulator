@@ -1,5 +1,5 @@
 // The shop, the quarries tab and the two looks in the browser, on a phone, a bigger phone and a tablet. node test/shop_ui_test.js [folder for pictures]
-// (node build.js first; flock /tmp/pw.lock when others use the browser)
+// W=360 only that width (all take several minutes). (node build.js first; flock /tmp/pw.lock when others use the browser)
 const { chromium } = require('playwright'), fs = require('fs'); const load = require('./load'), { Career } = load(load.all()), OUT = process.argv[2]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
 const co = (o, up) => { const s = Career.newGame('Granite & Co'); Object.assign(s, { seed: 7, lastSeen: Date.now(), tut: { coachOffice: 1, coachShift: 1 }, whatsNew6: 'kept' }, o); Object.assign(s.up, up); s.stats.days = s.day - 1; if (s.day > 1) s.hist = [{ day: s.day - 1, t: 500, net: 9000, money: s.money }]; Career.genOffers(s); return s; };
@@ -7,7 +7,7 @@ const KIT = { breaker: 2, hydro: true, sikt: true, kjegle: true, cone: 1, vsi: t
 const S = { day1: co({ day: 1 }), mid: co({ day: 60, tier: 2, css: 150, money: 12e6, rep: 70, prodAvg: 2000 }, { breaker: 1, loader: 1, sikt: true, hsi: true }), rich: co({ day: 150, tier: 4, css: 225, money: 500e6, rep: 90, prodAvg: 6000 }, KIT), old: co({ day: 40, econ: 1, tier: 1, css: 110, money: 3e6 }, { breaker: 1 }) };
 (async () => {
   const b = await chromium.launch(), html = fs.readFileSync('index.html', 'utf8');
-  for (const [w, h] of [[360, 640], [390, 844], [800, 1280]]) for (const k in S) {
+  for (const [w, h] of [[360, 640], [390, 844], [800, 1280]].filter(x => !process.env.W || x[0] === +process.env.W)) for (const k in S) {
     const T = `${w}×${h} ${k}: `, c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: OUT ? 2 : 1, hasTouch: true }), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
     await c.addInitScript(([s, look]) => { localStorage.setItem('rc_kit.dev', '1'); if (!localStorage.getItem('rc_save_v5')) { localStorage.setItem('rc_save_v5', s); if (look) localStorage.setItem('rc_look', look); } }, [JSON.stringify(S[k]), k === 'mid' ? 'new' : k === 'rich' ? 'new' : '']);
     await c.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: html })); await c.route(/fonts\./, r => r.abort());
