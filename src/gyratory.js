@@ -285,7 +285,7 @@ class GyrSim {
     this.world.events.length = 0; const out = GG.OUT + this.my;
     for (let i = this.rocks.length - 1; i >= 0; i--) {
       const b = this.rocks[i], r = b.rock; if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.15); if (b.y < out - 60 || Math.abs(b.x) > 640) continue;
-      this.removeRock(b); if (this.tramp && this.tramp.b === b) this.tramp = null; this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: clamp(b.w, -5, 5), vx: clamp(b.vx, -150, 150), vy: Math.min(b.vy, 900), kg: r.mass, mat: r.mat, size: ConeSim.sieve(r.minW, r.De, r.th * this.mmpx), flat: r.minW / Math.max(1, r.De) < 0.6 ? 1 : 0, id: r.id, st: 1 });
+      this.removeRock(b); if (this.tramp && this.tramp.b === b) this.tramp = null; this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: clamp(b.w, -5, 5), w: clamp(b.w, -5, 5), vx: clamp(b.vx, -150, 150), vy: Math.min(b.vy, 900), kg: r.mass, mat: r.mat, size: ConeSim.sieve(r.minW, r.De, r.th * this.mmpx), flat: r.minW / Math.max(1, r.De) < 0.6 ? 1 : 0, id: r.id, st: 1 });
     }
     const F = this.fly; let w = 0; for (const p of F) { if (p.st === 1) p.a += p.va * dt; this.fall(p, p.rock ? p.rock.minW / this.mmpx * 0.5 : p.r, dt); if (!p.gone) F[w++] = p; } F.length = w; this.apronStep(dt);
     if (this.stepN % 2 === 0) this.partStep(dt * 2); if (this.stepN % 6 === 0) { this.meters(dt * 6); this.bridge(dt * 6); this.rate(dt * 6); } if (this.stepN % 30 === 0) this.watch(dt * 30);

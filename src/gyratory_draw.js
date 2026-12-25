@@ -12,10 +12,12 @@
     // ---------- materials in both looks ----------
     const cast = (g, P, col, w = 10) => { if (Look.on) LookM.slab(g, P, LookM.rich(col), { w }); else painted(g, P, col, 1, 0.05); };
     const box = (g, x, y, w, h, col, k) => cast(g, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], col, k);
+    // many small ellipses of one colour in one path
+    const blobs = (g, n, f) => { g.beginPath(); for (let i = 0; i < n; i++) { const [x, y, a, b, t] = f(i); g.moveTo(x + Math.cos(t) * a, y + Math.sin(t) * a); g.ellipse(x, y, a, b, t, 0, TAU); } g.fill(); };
     // concrete cut through: aggregate in it, reinforcement bars seen from the end
     function conCut(g, P, sd = 1) {
       const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), N = makeNoise(61 + sd); pathOf(g, P); g.fillStyle = lin(g, x0, y0, x0 + (x1 - x0) * 0.4, y1, [0, '#bdb5a6'], [0.4, '#9a9388'], [1, '#6d6964']); g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(x0, y0, x1 - x0, y1 - y0);
-      const n = Math.min(900, (x1 - x0) * (y1 - y0) / 420); for (let i = 0; i < n; i++) { const x = x0 + N.r() * (x1 - x0), y = y0 + N.r() * (y1 - y0), r = 2 + N.r() * N.r() * 9; g.fillStyle = ['rgba(70,66,64,.4)', 'rgba(226,220,208,.4)', 'rgba(120,110,100,.45)'][i % 3]; g.beginPath(); g.ellipse(x, y, r, r * 0.72, N.r() * 3, 0, TAU); g.fill(); }
+      const n = Math.min(260, (x1 - x0) * (y1 - y0) / 1200); for (const c of ['rgba(70,66,64,.4)', 'rgba(226,220,208,.4)', 'rgba(120,110,100,.45)']) { g.fillStyle = c; blobs(g, n, () => { const r = 2 + N.r() * N.r() * 9; return [x0 + N.r() * (x1 - x0), y0 + N.r() * (y1 - y0), r, r * 0.72, N.r() * 3]; }); }
       g.restore(); g.save(); pathOf(g, P); g.clip(); g.strokeStyle = 'rgba(20,18,22,.35)'; g.lineWidth = 14; pathOf(g, P); g.stroke(); g.restore(); pathOf(g, P); g.strokeStyle = 'rgba(24,22,26,.8)'; g.lineWidth = 2.5; g.stroke();
     }
     const rebar = (g, x0, y0, x1, y1, step) => { const l = Math.hypot(x1 - x0, y1 - y0), n = Math.floor(l / step); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; g.fillStyle = '#2b2422'; g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill(); g.fillStyle = '#a5684a'; g.beginPath(); g.arc(x - 0.8, y - 1, 4, 0, TAU); g.fill(); } };
@@ -35,7 +37,7 @@
     // the ground cut open: soil on top, then rock with its layers and cracks
     function groundArt() {
       const g = ctx, gy = GY0, N = makeNoise(23), H = 1830; g.fillStyle = lin(g, 0, gy, 0, BOT + 500, [0, '#77654e'], [0.08, '#5f5040'], [0.2, '#565049'], [0.6, '#403e3f'], [1, '#2a292d']); g.fillRect(-2760, gy, 4720, H); g.fillStyle = pat('noise'); g.fillRect(-2760, gy, 4720, H);
-      for (let i = 0; i < 700; i++) { const x = -2760 + N.r() * 4720, d = N.r(), y = gy + 24 + d * H, q = d < 0.07 ? 5 + N.r() * 16 : 14 + N.r() * 52; g.fillStyle = d < 0.07 ? 'rgba(168,150,124,.5)' : N.r() < 0.5 ? 'rgba(170,164,158,.1)' : 'rgba(10,10,16,.2)'; g.beginPath(); g.ellipse(x, y, q, q * (d < 0.07 ? 0.7 : 0.32), (N.r() - 0.5) * 0.5, 0, TAU); g.fill(); }
+      for (const [n, c, a, b, q0, q1, k] of [[60, 'rgba(168,150,124,.5)', 0, 0.07, 5, 16, 0.7], [330, 'rgba(170,164,158,.1)', 0.07, 1, 14, 52, 0.32], [330, 'rgba(10,10,16,.2)', 0.07, 1, 14, 52, 0.32]]) { g.fillStyle = c; blobs(g, n, () => { const q = q0 + N.r() * q1; return [-2760 + N.r() * 4720, gy + 24 + lerp(a, b, N.r()) * H, q, q * k, (N.r() - 0.5) * 0.5]; }); }
       for (let r = 0; r < 7; r++) { let x = -2760, y = gy + 260 + r * 230 + N.r() * 60; g.strokeStyle = r % 2 ? 'rgba(190,180,168,.09)' : 'rgba(8,8,14,.24)'; g.lineWidth = 10 + N.r() * 26; g.beginPath(); g.moveTo(x, y); while (x < 1960) { x += 130; y += (N.r() - 0.47) * 40; g.lineTo(x, y); } g.stroke(); }
       g.strokeStyle = 'rgba(8,8,14,.4)'; for (let i = 0; i < 26; i++) { let x = -2760 + N.r() * 4700, y = gy + 190 + N.r() * 1500; g.lineWidth = 2.5 + N.r() * 4; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += 40 + N.r() * 80; y += (N.r() - 0.4) * 70; g.lineTo(x, y); } g.stroke(); }
       g.fillStyle = lin(g, 0, gy + H - 420, 0, gy + H - 4, [0, 'rgba(42,41,45,0)'], [1, 'rgb(42,41,45)']); g.fillRect(-2760, gy + H - 420, 4720, 420);
@@ -235,7 +237,7 @@
       if (t.bed > 0.03) { const ax = X - 560, ay = Y + 70, bx = X - 760 * c + 40 * s, by = Y - 760 * s; for (const [k0, k1, w, q] of [[0, 1, 34, '#c9ced3'], [0, 0.62, 58, '#6f757e'], [0, 0.4, 74, '#444952']]) { g.strokeStyle = 'rgba(8,10,18,.8)'; g.lineWidth = w + 6; g.lineCap = 'butt'; g.beginPath(); g.moveTo(lerp(ax, bx, k0), lerp(ay, by, k0)); g.lineTo(lerp(ax, bx, k1), lerp(ay, by, k1)); g.stroke(); g.strokeStyle = q; g.lineWidth = w; g.stroke(); } }
       g.save(); g.translate(X, Y + sh); plantSpr('gyrTruck', -1690, -730, 200, 480, truckArt, { light: 0.6, rimA: 0.5 }); g.restore();
       // the load lies between the far side and the near side of the body
-      for (const it of t.load) { const u = HI[2] - it.s, v = -26 - it.h; it.x = X + u * c - v * s; it.y = Y + sh + u * s + v * c; drawRock({ x: it.x, y: it.y, a: it.a + t.bed, rock: it.rock }, L, weather); if (it.steel) steelMark(sim, it); }
+      for (const it of t.load) { const u = HI[2] - it.s, v = -26 - it.h; it.x = X + u * c - v * s; it.y = Y + sh + u * s + v * c; drawRock({ x: it.x, y: it.y, a: it.a + t.bed, vx: 0, vy: 0, w: 0, rock: it.rock }, L, weather); if (it.steel) steelMark(sim, it); }
       g.save(); g.translate(X, Y + sh); g.rotate(t.bed); plantSpr('gyrBed', -1730, -800, 240, 44, () => bedArt(sim), { light: 0.6, rimA: 0.6 }); g.restore(); wheel(-150); wheel(-1130);
       if (t.ph === 'dump' || t.ph === 'in') { const on = Math.sin(sim.time * 9) > 0; g.fillStyle = on ? '#ffb01f' : '#7a4a08'; g.fillRect(X - 1420, Y - 742, 60, 40); }
     }

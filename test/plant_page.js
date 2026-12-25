@@ -22,6 +22,7 @@ window.scene = (o) => {
   const W = o.w || 390, h = o.h || 844; Render.resize(W, h, o.dpr || 2); cv.style.width = W + 'px'; H = Math.max(1280, Math.round(720 * h / W));
   S = { s, w, o, C: fit(typeof o.view === 'object' ? o.view : viewsOf(s)[o.view || Object.keys(viewsOf(s))[0]]) }; for (let i = 0; i < (o.frames || 40); i++) window.draw(); return Object.keys(viewsOf(s));
 };
+window.st = () => S;
 window.draw = (C) => { __t += 16; const s = S.s; if (S.o.live !== 0) { s.step(1 / 120); s.step(1 / 120); } cnt = 0; Render.plant.frame(s, C || S.C, S.w, { dt: 0.016, hour: S.o.hour || 9.5, time: __t / 1000, shake: 0 }); if (s.fx.length > 60) s.fx.splice(0, s.fx.length - 60); return cnt; };
 // CPU ms per picture for the drawing alone (the simulation runs in between), median, 95 % and worst; path fills and strokes on the screen
 window.timeIt = (n) => { const a = [], c = [], s = S.s; S.o.live = 0; for (let i = 0; i < n; i++) { s.step(1 / 120); s.step(1 / 120); const t = __now(); c.push(window.draw()); a.push(__now() - t); } S.o.live = 1; a.sort((x, y) => x - y); c.sort((x, y) => x - y); return { ms: a[n >> 1], p95: a[Math.floor(n * 0.95)], max: a[n - 1], paths: c[n >> 1], pathsMax: c[n - 1] }; };

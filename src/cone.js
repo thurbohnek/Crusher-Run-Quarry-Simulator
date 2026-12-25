@@ -378,7 +378,7 @@ class ConeSim {
     for (let i = this.rocks.length - 1; i >= 0; i--) {
       const b = this.rocks[i], r = b.rock; if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.5);
       if (b.y > CG.OUT + Math.min(10, r.rad * 0.4) && Math.abs(b.x) < 640) {   // through: from here on it only falls and rides, so it leaves the physics
-        const min = r.minW, sz = ConeSim.sieve(min, r.De, r.th * this.mmpx); this.removeRock(b); this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: b.w, vx: clamp(b.vx, -150, 150), vy: b.vy, kg: r.mass, mat: r.mat, size: sz, flat: min / Math.max(1, r.De) < 0.62 ? 1 : 0, st: 1 }); if (this.tramp && this.tramp.b === b) this.tramp = null; continue;
+        const min = r.minW, sz = ConeSim.sieve(min, r.De, r.th * this.mmpx); this.removeRock(b); this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: b.w, w: b.w, vx: clamp(b.vx, -150, 150), vy: b.vy, kg: r.mass, mat: r.mat, size: sz, flat: min / Math.max(1, r.De) < 0.62 ? 1 : 0, st: 1 }); if (this.tramp && this.tramp.b === b) this.tramp = null; continue;
       }
       if (Math.abs(b.x) > 1450 || b.y > 700 || (b.y > 0 && Math.abs(b.x) > 690)) { b.x = (this.rng() - 0.5) * 200; b.y = CG.THROAT - 100; b.vx = b.vy = 0; b.dirty = true; this.D.spill++; }   // over the rim: put back
     }

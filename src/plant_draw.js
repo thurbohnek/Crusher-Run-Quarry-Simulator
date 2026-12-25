@@ -23,6 +23,7 @@
   }
   // sim: a plant (sim.paint(P, L, t) draws it, sim.near(g, C) its fixed surroundings), C: camera { Z, ox, oy }
   function plantFrame(sim, C, weather, opt) {
+    if (C.cx === undefined) C = Object.assign({ cx: (360 - C.ox) / C.Z, cy: (CY - C.oy) / C.Z }, C);   // (the far hills ask for the middle of the view)
     const dt = opt.dt || 0.016; view.hour = opt.hour ?? 10; view.month = null; view.camZ = C.Z; frameNo++;
     plantLayers(sim, weather, dt, C); spriteBudget = 4; litBudget = 5; plantFresh = 0; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
     const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || 0) * RS, sy = (Math.random() - .5) * (opt.shake || 0) * RS;
