@@ -1,0 +1,27 @@
+// What a player can do to the three machines: steel, trips, starting again, reverse, new wear parts, extreme sliders, damaged saves, the jaw before and after.
+const B = require('./bench_lib'); let bad = 0; const val = (v) => typeof v === 'function' ? v() : v; const ok = (c, t) => { if (!c) bad++; console.log((c ? '  ok  ' : ' FAIL ') + t); };
+const save = (q) => { const s = B.Career.newGame('T'); s.seed = 9; if (q) s.quarry = q; return s; }, go = (m, sec, f) => { for (let i = 0; i < sec * 120; i++) { m.step(1 / 120); m.fx.length = 0; if (f && f(i / 120)) return i / 120; } return sec; };
+const fine = (m, t) => { const b = m.balance(); ok(!m.leaks && Math.abs(b.err) < 0.002 * Math.max(1, b.fed) && m.rocks.every(r => isFinite(r.x + r.y + r.vx + r.vy)), `${t}: no leak, mass balance (${(b.err).toFixed(3)} of ${b.fed.toFixed(0)} kg)`); };
+const jaw = (n) => { const s = save(); s.tier = 1; const j = new B.Sim(s, { seed: 5 }); j.start(); let h = 0; const M = [B.MATS.gneis], it = []; for (let i = 0; i < 20; i++) it.push(...j.makeLoad(() => M[0], 0.22)); j.callLoader(it, false); for (let i = 0; i < n * 120; i++) j.step(1 / 120); for (const b of j.rocks) h += b.x * 3 + b.y; return h + '|' + JSON.stringify(j.D); };
+const j0 = jaw(12);
+for (const D of B.Stations.all) {
+  console.log(D.id); const G0 = JSON.stringify(B.Machine.G);
+  let m = D.make(save(), { seed: 11 }); const ui = D.ui, ev = {}; m.on((e, o) => { (ev[e] = ev[e] || []).push(o); }); go(m, 25);
+  ok(ui.rows(m).length <= 3 && ui.btns(m).length <= 4 && ui.gauges(m).length <= 4 && ui.help.length === 3 && val(ui.btns(m)[0].t) === 'Stop', 'panel within the contract'); for (const r of ui.rows(m)) { const v = r.get(); ok(v >= r.min && v <= r.max && typeof r.show(v) === 'string', `${r.lab}: ${r.show(v)}`); } for (const g of ui.gauges(m)) ok(isFinite(g.get()), `${g.lab} ${g.get().toFixed(2)}`);
+  ok(m.isPlant === undefined || m.isPlant === false, 'isPlant is not set'); ok(m.tphNow > 40, `runs by itself after 25 s: ${m.tphNow.toFixed(0)} t/h`);
+  m.stop(); go(m, 25); ok(m.m.w < 0.5 && val(ui.btns(m)[0].t) === 'Start' && ui.tip(m)[0].startsWith('Press Start'), 'stops: ' + ui.tip(m)[0]); ok(m.start() === true, 'starts'); go(m, 14); ok(m.m.state === 'run' && !m.m.starting, 'is up to speed again with stone in it');
+  for (const r of ui.rows(m)) if (r.auto) { const a = r.auto.tog(), b = r.auto.tog(); ok(typeof a === 'string' && typeof b === 'string', 'AUTO says: ' + a); }
+  const tips = new Set(); m.set.auto = false; for (let i = 0; i < 4; i++) { m.steel(); go(m, 18, () => { tips.add(ui.tip(m)[0]); }); }
+  console.log('      with steel:', Object.keys(ev).map(k => k + ' ' + ev[k].length).join(', '), '| steel out', m.D.steelOut, '| state', m.m.state, m.m.tripWhy || ''); for (const t of tips) console.log('      tip: ' + t);
+  if (D.id === 'sizer') { ok((ev.trip || []).some(o => o.why === 'steel'), 'steel trips it'); let n = 0; while (m.m.state === 'trip' && n++ < 6) { go(m, 3); B.Sizer.reverse(m); go(m, 12); } ok(m.m.state === 'run', `runs again after ${n} × Reverse`); ok(m.rocks.some(b => b.rock.steel && b.rock.scroll === 3) || n === 1, 'the steel lies in the skip'); }
+  if (D.id === 'hsi') { m.m.broken[1] = 1; const t = go(m, 30, () => m.m.state === 'trip'); ok(m.m.tripWhy === 'vibration', `a broken bar shakes it to a stop after ${t.toFixed(1)} s`); }
+  for (const b of m.rocks.slice()) if (b.rock.steel) m.removeRock(b);
+  const nb = ui.btns(m).find(b => /^New/.test(val(b.t))); if (Array.isArray(m.m.wear)) m.m.wear = [0.9, 0.9, 0.9, 0.9]; { const a = nb.on(), b = nb.on(); ok(typeof a === 'string' && Array.isArray(b), nb.t + ' says: ' + a); } go(m, 45); ok(m.mod.worn(m) < 0.1 && m.m.state === 'run', nb.t + `: fitted, and it runs again (${m.m.state} ${m.m.tripWhy} worn ${m.mod.worn(m).toFixed(2)} fit ${m.fitT} w ${m.m.w.toFixed(1)} timer ${m.m.timer})`); fine(m, 'after all that');
+  for (const end of ['max', 'min']) { for (const r of ui.rows(m)) r.set(r[end]); go(m, 40); fine(m, 'all sliders at ' + end + ` (${m.tphNow.toFixed(0)} t/h, trips ${m.D.trips}, stones ${m.rocks.length})`); } for (const r of ui.rows(m)) r.set(r.max * 0.6); if (!m.set.auto) ui.rows(m)[0].auto.tog(); ok(m.set.auto, 'AUTO on again'); go(m, 60); ok(m.m.state === 'run' && m.good > 0.4, `AUTO brings it back: good ${m.good.toFixed(2)}`);
+  m.dispose(); ok(JSON.stringify(B.Machine.G) === G0, 'Machine.G as it was');
+  for (const set of [null, 5, 'x', { feed: NaN, wear: 'no', gap: 1e9, auto: 3 }, { wear: [1, 2], broken: [NaN, 1, 1, 1], feed: -5 }, { wear: [null, 5, {}, -1] }]) { const q = D.make(save(), { seed: 3, set }); go(q, 1); ok(q.rocks.length > 0 && isFinite(q.m.w) && isFinite(q.set.feed), 'a damaged setting is ignored: ' + JSON.stringify(set)); q.dispose(); }
+  const h = D.make(save(3), { seed: 5 }); go(h, 90); fine(h, `hard dark rock, quarry 4: ${h.tphNow.toFixed(0)} t/h, good ${h.good.toFixed(2)}, trips ${h.D.trips}`); ok(h.good > 0.4, 'good enough on hard rock'); h.dispose();
+}
+{ const a = B.Stations.get('hsi').make(save(), { seed: 1 }), G = JSON.stringify(B.Machine.G), b = B.Stations.get('rolls').make(save(), { seed: 1 }); ok(a.gone, 'a new machine takes the old one down'); a.dispose(); ok(JSON.stringify(B.Machine.G.FEED) !== JSON.stringify(JSON.parse(G).FEED), 'and the old one cannot spoil the new'); b.dispose(); }
+ok(!('kalk' in B.MATS), 'no limestone in the game'); ok(jaw(12) === j0, 'the jaw runs exactly as before, to the last number');
+console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);

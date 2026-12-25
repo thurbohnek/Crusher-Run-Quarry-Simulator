@@ -18,21 +18,21 @@
    ============================================================ */
 const Rolls = (() => {
   const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', mmpx: 2.2, slices: 1.6, kw: 150, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
-    feeder: 3600, feedMm: [60, 300, 150], loadA: 0.78e6, maxCurrent: 1.72, cap: 250 };
+    feeder: 3600, feedMm: [60, 300, 150], loadA: 0.78e6, maxCurrent: 1.72, cap: 250, goodTph: 210, rpm: 60 };
   const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
   // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
   const PAIR = [{ y: 430, R: 150, h: 24, n: 10, nip: 33, F: 150e3, life: 26000 }, { y: 830, R: 150, h: 9, n: 26, nip: 27, F: 52e3, life: 22000 }];
   const HOUSE = [[-70, -80], [-70, 150], [-95, 292], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 292], [730, 190], [766, 140], [766, -80]], OUT_Y = 1072;
   const v2 = (p) => p.map(([x, y]) => ({ x, y }));
   function layout(G) { G.FEED.x0 = 772; G.FEED.y0 = 134; G.BELT_X0 = 110; G.BELT_X1 = 566; }
-  function inside(sim, x, y) { if (y > 292 && y < 960 && x > -125 && x < 785) return true; let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 755 && x < 800 && y < 160 && y > -500) || (x > -90 && y <= -80 && y > -500 && x < 800); }
+  function inside(sim, x, y) { if (y > 292 && y < 960 && x > -125 && x < 785) return true; let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 755 && x < 800 && y < 160 && y > -1400) || (x > -90 && y <= -80 && y > -1400 && x < 800); }
   const half = (P, gapPx) => (2 * P.R + P.h + gapPx) / 2;    // the gap is from the tips of one roll to the body of the other
   function toothPoly(P, i, off, w) { const a = (i + off) / P.n * TAU, H = P.R + P.h * (1 - 0.8 * w), da = TAU / P.n, b = [[-0.3, P.R - 6], [-0.1 - 0.05 * w, H], [0.08 + 0.09 * w, H], [0.3, P.R - 6]]; return b.map(([t, r]) => ({ x: r * Math.cos(a + t * da), y: r * Math.sin(a + t * da) })); }
-  function build(sim) {
+  function build(sim, o0 = {}) {
     const M = sim.m, W = sim.world, mm = T.mmpx;
     M.wR = V0 * 1000 / (150 * mm); M.T0 = T.kw * 1000 / (VR * 1000 / (150 * mm)); M.I = 2600; M.vib = 0; M.cnt = { nip: 0, ride: 0, spring: 0 };
     M.pairs = PAIR.map((P, k) => {
-      const p = { P, k, open: 0, ov: 0, wear: 0, cake: 0, ride: 0, gap: 0, a: 0, rolls: [] };
+      const p = { P, k, open: 0, ov: 0, wear: clamp(+(Array.isArray(o0.wear) && o0.wear[k]) || 0, 0, 1.1), cake: 0, ride: 0, gap: 0, a: 0, rolls: [] };
       for (const sg of [-1, 1]) { const b = new Phys.Body(Phys.KINEMATIC, CX + sg * half(P, 40), P.y, 0); b.tag = 'roll'; const u = { roll: sg, pair: k }, o = { friction: 0.62, restitution: 0.05, tag: 'roll', user: u }, big = P.h > 15, n = big ? 26 : 32, r = big ? P.R : P.R + P.h * 0.6;
         b.addShape(Array.from({ length: n }, (_, i) => ({ x: r * Math.cos(i / n * TAU), y: r * Math.sin(i / n * TAU) })), o); if (big) for (let i = 0; i < P.n; i++) b.addShape(toothPoly(P, i, sg > 0 ? 0.5 : 0, 0), o); W.add(b); p.rolls.push(b); }
       return p; });
@@ -43,7 +43,7 @@ const Rolls = (() => {
       [[-95, 960], [60, 1075], [40, 1090], [-170, 1090]], [[755, 960], [602, 1075], [622, 1100], [830, 1090]], [[566, 1075], [640, 1075], [640, 1200], [566, 1200]] ]) hs.addShape(v2(p), o);
     W.add(hs); setGaps(sim, true);
   }
-  function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = sim.set[i ? 'gap2' : 'gap1'] / T.mmpx; if (snap) p.gap = p.want; }); }
+  function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = (i ? sim.set.gap2 : clamp(sim.set.gap2 * 1.6 + 44, 76, 130)) / T.mmpx; if (snap) p.gap = p.want; }); }
   function drive(sim, dt) {
     const M = sim.m, S = sim.set, set = S.v * 1000 / (150 * T.mmpx) * (M.back > 0 ? 0.5 : 1);
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, 1.9); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
@@ -103,85 +103,72 @@ const Rolls = (() => {
   const nipMax = (k, gapMm) => { const P = PAIR[k], R = (P.R + P.h / 2) * T.mmpx; return 2 * ((R + gapMm / 2) / Math.cos(P.nip * Math.PI / 180) - R); };   // the biggest stone a pair can grip
   const sound = (sim) => { const M = sim.m, u = clamp((M.vRoll || 0) / V0, 0, 1.6), l = clamp(M.power / (T.kw * 1000), 0, 1.5); return { g: 0.02 * u + 0.05 * l, f: 240 + 120 * u, l: Math.max(1, 10 * M.w / TAU), o: 58 + 34 * u, og: 0.03 * u }; };
 
-  // ============ the picture (called only with a screen; X: what render.js lends out) ============
+  // ============ the picture (called only with a screen; X: what bench_draw.js lends out) ============
   function art(X) {
-    const { off, painted, bolt, tex, rgb, mixc } = X, BX = { x: -300, y: -210, w: 1400, h: 1480 }, spr = {};
-    const poly = (g, p) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); }, noise = (g) => g.createPattern(tex.noise, 'repeat');
-    const shade = (g, x0, y0, x1, y1, a0, a1) => { const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, `rgba(8,10,18,${a0})`); c.addColorStop(1, `rgba(8,10,18,${a1})`); return c; };
-    function plate(g, ax, ay, bx, by, th, n) {
-      const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy), k = n || Math.max(1, Math.round(L / 110)); g.save(); g.translate(ax, ay); g.rotate(Math.atan2(dy, dx));
-      for (let i = 0; i < k; i++) { const x = i * L / k, w = L / k - 3, c = g.createLinearGradient(0, 0, 0, -th); c.addColorStop(0, '#a9a69e'); c.addColorStop(0.22, '#7f7e7a'); c.addColorStop(1, '#4a4a4a'); g.fillStyle = c; g.fillRect(x + 1, -th, w, th); g.fillStyle = noise(g); g.fillRect(x + 1, -th, w, th); g.fillStyle = 'rgba(255,250,236,.4)'; g.fillRect(x + 2, -1.8, w - 2, 1.8); g.fillStyle = 'rgba(20,16,14,.6)'; g.fillRect(x + w, -th, 3, th); bolt(g, x + w / 2, -th / 2, Math.min(4.6, th * 0.3)); } g.restore();
+    const { rgb, mixc, lin, poly, nut, slab, pocketBox, cut, plates, bar } = X, BX = { x: -300, y: -210, w: 1400, h: 1480 };
+    const IN = [[-70, -80], [-70, 150], [40, 296], [-95, 296], [-95, 960], [60, 1075], [60, 1092], [602, 1092], [602, 1075], [755, 960], [755, 292], [622, 292], [766, 140], [766, -80]];
+    function back(g) {
+      const G = Machine.G; if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
+      X.wall(g, IN, -80, 1092, { more: (q) => {
+        // slots in the far wall where the shafts of the right rolls slide
+        for (const P of PAIR) { const x = CX + half(P, 40); q.fillStyle = '#0b0d11'; q.beginPath(); q.roundRect(x - 60, P.y - 46, 190, 92, 14); q.fill(); q.strokeStyle = 'rgba(255,250,236,.2)'; q.lineWidth = 3; q.stroke(); }
+        q.fillStyle = lin(q, CX - 170, 0, CX + 170, 0, [0, 'rgba(226,218,200,0)'], [0.5, 'rgba(226,218,200,.22)'], [1, 'rgba(226,218,200,0)']); q.fillRect(CX - 170, 160, 340, 930);
+        for (const P of PAIR) for (const s of [-1, 1]) X.shadow(q, CX + s * half(P, 40) + 14, P.y + 24, P.R * 0.8, P.R * 1.38, 0.72); } });
+      if (X.on) X.Look.pit(g); else { g.fillStyle = '#26282b'; g.fillRect(G.BELT_X0 - 60, 1080, G.BELT_X1 - G.BELT_X0 + 140, 190); }
     }
-    function back(sim, k) {
-      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k);
-      X.Look.concrete(g, -230, 60, 1086, 1130);
-      const IN = [[-70, -80], [-70, 150], [-95, 292], [-95, 960], [60, 1075], [60, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [766, 140], [766, -80]];
-      painted(g, IN.map(p => p.slice()), [68, 72, 76], 0.8, 0.12); g.save(); poly(g, IN); g.clip();
-      for (let y = -60, j = 0; y < 1090; y += 128, j++) { g.fillStyle = 'rgba(6,8,12,.42)'; g.fillRect(-100, y, 880, 3); g.fillStyle = 'rgba(255,250,236,.08)'; g.fillRect(-100, y + 3, 880, 2); for (let x = -90 + (j % 2) * 74; x < 760; x += 148) { g.fillStyle = 'rgba(6,8,12,.36)'; g.fillRect(x, y, 3, 128); for (const [a, b] of [[22, 26], [126, 26], [22, 104], [126, 104]]) bolt(g, x + a, y + b, 4); } }
-      // slots in the far wall where the shafts of the right rolls slide
-      for (const P of PAIR) { const x = CX + half(P, 40); g.fillStyle = '#0c0e12'; g.beginPath(); g.roundRect(x - 60, P.y - 46, 190, 92, 14); g.fill(); g.strokeStyle = 'rgba(255,250,236,.14)'; g.lineWidth = 3; g.stroke(); }
-      const s = g.createLinearGradient(CX - 170, 0, CX + 170, 0); s.addColorStop(0, 'rgba(214,204,184,0)'); s.addColorStop(0.5, 'rgba(214,204,184,.2)'); s.addColorStop(1, 'rgba(214,204,184,0)'); g.fillStyle = s; g.fillRect(CX - 170, 160, 340, 930);
-      g.fillStyle = shade(g, 0, -40, 0, 1090, 0, 0.6); g.fillRect(-110, -90, 900, 1200); g.fillStyle = shade(g, -95, 0, 50, 0, 0.5, 0); g.fillRect(-95, 292, 150, 800);
-      for (const P of PAIR) for (const sg of [-1, 1]) { const x = CX + sg * half(P, 40) + 14, y = P.y + 24, r = g.createRadialGradient(x, y, P.R * 0.8, x, y, P.R * 1.35); r.addColorStop(0, 'rgba(6,8,14,.7)'); r.addColorStop(1, 'rgba(6,8,14,0)'); g.fillStyle = r; g.beginPath(); g.arc(x, y, P.R * 1.35, 0, TAU); g.fill(); }
-      g.restore(); X.Look.pit(g); X.Look.finish(c, k, { light: 0, rimA: 0.35 }); return c;
-    }
-    function front(sim, k) {
-      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k); const P = T.paint[0], D = T.paint[1];
-      const ribs = (poly2, x0, x1, ys) => { g.save(); poly(g, poly2); g.clip(); for (const y of ys) { const s = g.createLinearGradient(0, y + 14, 0, y + 46); s.addColorStop(0, 'rgba(12,14,24,.42)'); s.addColorStop(1, 'rgba(12,14,24,0)'); g.fillStyle = s; g.fillRect(x0, y + 14, x1 - x0, 32); g.fillStyle = 'rgba(12,14,24,.16)'; g.fillRect(x0, y, x1 - x0, 14); g.fillStyle = 'rgba(255,244,218,.4)'; g.fillRect(x0, y - 3, x1 - x0, 4); } g.restore(); };
-      // right: the welded body under the feeder, with the hydraulic springs in it
-      const body = [[772, 156], [1100, 156], [1100, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [622, 292], [766, 140]]; painted(g, body, P, 1, T.rust); ribs(body, 600, 1100, [330, 560, 720, 960]);
-      // left side wall and the hopper's side
-      const left = [[-70, -80], [-70, 150], [40, 296], [-95, 296], [-95, 960], [60, 1075], [60, 1090], [-60, 1090], [-172, 990], [-172, 210], [-128, 150], [-128, -80]]; painted(g, left, P, 1, T.rust); ribs(left, -180, -95, [330, 560, 720, 940]);
-      // the pocket over the left roll and the plates between the pairs are cut: their steel shows
-      painted(g, [[-95, 590], [72, 706], [60, 726], [-95, 668]], D, 0.8, 0.2); painted(g, [[755, 590], [592, 706], [604, 726], [755, 668]], D, 0.8, 0.2);
-      for (let y = 250; y < 960; y += 110) bolt(g, -134, y, 8); for (let y = -40; y < 150; y += 80) bolt(g, -99, y, 6.5); for (let y = 340; y < 960; y += 110) bolt(g, 780, y, 8);
-      plate(g, -70, 150, -70, -80, 14); plate(g, 40, 296, -70, 150, 16, 2); plate(g, 766, 140, 622, 292, 16, 2); plate(g, -95, 960, -95, 296, 12); plate(g, 755, 296, 755, 960, 12); plate(g, 72, 706, -95, 590, 13, 2); plate(g, 755, 590, 592, 706, 13, 2); plate(g, 60, 1075, -95, 960, 14); plate(g, 755, 960, 602, 1075, 14);
-      g.save(); g.translate(660, 996); g.scale(0.62, 0.62); g.fillStyle = '#d6cfbe'; g.fillRect(0, 0, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(3, 3, 144, 86); g.fillStyle = '#2a2721'; g.font = '700 23px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 12, 28); g.font = '600 16px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · 4 rolls`, 12, 48); g.fillText('For soft rock', 12, 66); g.fillText(`${T.weight} t · built ${T.year}`, 12, 83); g.restore();
-      g.save(); g.beginPath(); g.rect(772, 156, 330, 12); g.clip(); for (let i = -2; i < 34; i++) { g.fillStyle = i & 1 ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(772 + i * 12, 156); g.lineTo(784 + i * 12, 156); g.lineTo(772 + i * 12, 168); g.lineTo(760 + i * 12, 168); g.fill(); } g.restore();
-      X.Look.finish(c, k, { light: 0.7, box: [(-180 - BX.x) * k, (-90 - BX.y) * k, 1150 * k, 1180 * k] }); return c;
+    function front(g) {
+      const P = X.paint(T), ru = T.rust;
+      const body = [[772, 156], [1100, 156], [1100, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [622, 292], [766, 140]]; slab(g, body, P, { w: 12 });
+      for (const [y0, y1] of [[214, 340], [374, 520], [554, 700], [734, 880], [914, 1036]]) for (const [a, b] of [[y0 > 900 ? 800 : 830, 942], [972, 1078]]) pocketBox(g, a, y0, b, y1, P);
+      const left = [[-70, -80], [-70, 150], [40, 296], [-95, 296], [-95, 960], [60, 1075], [60, 1090], [-60, 1090], [-172, 990], [-172, 210], [-128, 150], [-128, -80]]; slab(g, left, P, { w: 11 }); for (const [y0, y1] of [[330, 470], [500, 640], [670, 810], [840, 960]]) pocketBox(g, -163, y0, -131, y1, P, 7);
+      // the pocket over the rolls and the plates between the pairs are cut: their steel shows
+      cut(g, [[766, 140], [622, 292], [755, 292], [755, 590]], 28); cut(g, [[755, 660], [755, 960], [602, 1075]], 28); cut(g, [[60, 1075], [-95, 960], [-95, 660]], 28); cut(g, [[-95, 590], [-95, 296], [40, 296], [-70, 150]], 28);
+      slab(g, [[-95, 590], [72, 706], [60, 726], [-95, 668]], mixc(P, [40, 44, 52], 0.4), { w: 5 }); slab(g, [[755, 590], [592, 706], [604, 726], [755, 668]], mixc(P, [40, 44, 52], 0.4), { w: 5 });
+      plates(g, [-70, 150], [-70, -80], 15); plates(g, [40, 296], [-70, 150], 16, 2); plates(g, [766, 140], [622, 292], 16, 2); plates(g, [-95, 960], [-95, 296], 13); plates(g, [755, 296], [755, 960], 13); plates(g, [72, 706], [-95, 590], 13, 2); plates(g, [755, 590], [592, 706], 13, 2); plates(g, [60, 1075], [-95, 960], 15); plates(g, [755, 960], [602, 1075], 15);
+      for (let y = -46; y < 150; y += 80) nut(g, -102, y, 7, ru); for (let y = 240; y < 300; y += 60) nut(g, -140, y, 7, ru); for (const y of [357, 537, 717, 897]) { nut(g, 808, y, 7.5, ru); nut(g, 957, y, 7.5, ru); } for (const x of [700, 800, 900, 1000, 1070]) nut(g, x, 1062, 8, ru);
+      X.plate(g, 846, 578, 0.8, [T.name, `${T.kw} kW · 4 rolls`, 'For softer rock', `${T.weight} t · built ${T.year}`]); X.button(g, 1000, 582, 0.72); X.stripes(g, 772, 156, 1100, 170);
     }
     function rollArt(g, p, sg) {
-      const P = p.P, w = p.wear, big = P.h > 15, off2 = sg > 0 ? 0.5 : 0;
-      const steel = (r) => { const b = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r); b.addColorStop(0, '#555a61'); b.addColorStop(0.8, '#6d7278'); b.addColorStop(1, '#43474d'); return b; };
-      // teeth: cast manganese, bright where they bite
-      for (let i = 0; i < P.n; i++) { const q = toothPoly(P, i, off2, clamp(w, 0, 1)).map(v => [v.x, v.y]); poly(g, q); const a = (i + off2) / P.n * TAU, m = g.createLinearGradient(Math.cos(a) * (P.R - 8), Math.sin(a) * (P.R - 8), Math.cos(a) * (P.R + P.h), Math.sin(a) * (P.R + P.h)); m.addColorStop(0, '#5a5b5b'); m.addColorStop(0.55, '#9b9891'); m.addColorStop(1, '#e6e2d7'); g.fillStyle = m; g.fill(); g.strokeStyle = '#1d1e20'; g.lineWidth = big ? 2 : 1.2; g.stroke(); }
-      g.fillStyle = steel(P.R); g.beginPath(); g.arc(0, 0, P.R - 2, 0, TAU); g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = 'rgba(14,16,20,.75)'; g.lineWidth = 2.5; g.stroke();
+      const P = p.P, w = clamp(p.wear, 0, 1), big = P.h > 15, off2 = sg > 0 ? 0.5 : 0;
+      // teeth: cast manganese, bright where they bite. The coarse roll has another row further in
+      if (big) for (let i = 0; i < P.n; i++) { poly(g, toothPoly(P, i, off2 + 0.5, w).map(v => [v.x, v.y])); g.fillStyle = '#3a3e45'; g.fill(); g.strokeStyle = '#0e1014'; g.lineWidth = 2; g.stroke(); }
+      for (let i = 0; i < P.n; i++) { const q = toothPoly(P, i, off2, w).map(v => [v.x, v.y]), a = (i + off2) / P.n * TAU; poly(g, q); g.fillStyle = lin(g, Math.cos(a) * (P.R - 8), Math.sin(a) * (P.R - 8), Math.cos(a) * (P.R + P.h), Math.sin(a) * (P.R + P.h), [0, '#565a5f'], [0.5, '#a2a19c'], [1, '#f6f4ec']); g.fill(); g.strokeStyle = '#14161a'; g.lineWidth = big ? 2 : 1.2; g.stroke(); g.strokeStyle = 'rgba(255,255,248,.9)'; g.lineWidth = big ? 2.6 : 1.6; g.beginPath(); g.moveTo(...q[1]); g.lineTo(...q[2]); g.stroke(); }
+      const s = g.createRadialGradient(0, 0, P.R * 0.5, 0, 0, P.R); s.addColorStop(0, '#5a6068'); s.addColorStop(0.75, '#646a73'); s.addColorStop(0.93, '#959ba2'); s.addColorStop(1, '#33373e'); g.fillStyle = s; g.beginPath(); g.arc(0, 0, P.R - 2, 0, TAU); g.fill(); g.save(); g.clip(); X.noise(g, -P.R, -P.R, P.R, P.R); g.restore(); g.strokeStyle = 'rgba(10,12,18,.85)'; g.lineWidth = 2.5; g.stroke();
       // the shell is made of segments bolted to the drum
-      const n = big ? 5 : 6; for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.2; g.strokeStyle = 'rgba(10,12,16,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(Math.cos(a) * P.R * 0.76, Math.sin(a) * P.R * 0.76); g.lineTo(Math.cos(a) * P.R, Math.sin(a) * P.R); g.stroke(); for (const d of [-0.18, 0.18]) bolt(g, Math.cos(a + d) * P.R * 0.86, Math.sin(a + d) * P.R * 0.86, 5); }
-      g.fillStyle = '#2b2e33'; g.beginPath(); g.arc(0, 0, P.R * 0.74, 0, TAU); g.fill(); const d = g.createRadialGradient(-20, -24, 10, 0, 0, P.R * 0.7); d.addColorStop(0, rgb(mixc(T.paint[0], [255, 244, 220], 0.2))); d.addColorStop(1, rgb(T.paint[1])); g.fillStyle = d; g.beginPath(); g.arc(0, 0, P.R * 0.7, 0, TAU); g.fill(); g.fillStyle = noise(g); g.fill();
-      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, h = P.R * 0.47; g.fillStyle = '#15171b'; g.beginPath(); g.arc(Math.cos(a) * h, Math.sin(a) * h, P.R * 0.125, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,244,220,.25)'; g.lineWidth = 2; g.stroke(); }
-      if (p.cake > 0.04) { const N = 46; g.fillStyle = 'rgba(96,72,44,.95)'; for (let i = 0; i < N; i++) { const a = i / N * TAU + Math.sin(i * 7.3) * 0.05, u = 0.5 + 0.5 * Math.sin(i * 12.9); if (u > p.cake * 1.4) continue; g.beginPath(); g.ellipse(Math.cos(a) * (P.R + P.h * 0.3), Math.sin(a) * (P.R + P.h * 0.3), 13 + u * 8, 5 + P.h * 0.3 * p.cake + u * 4, a + Math.PI / 2, 0, TAU); g.fill(); } }
+      const n = big ? 5 : 6; for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.2; for (const [c, o, l] of [['rgba(8,10,16,.75)', 0, 3.4], ['rgba(255,250,236,.3)', 0.018, 1.6]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(Math.cos(a + o) * P.R * 0.76, Math.sin(a + o) * P.R * 0.76); g.lineTo(Math.cos(a + o) * P.R * 0.97, Math.sin(a + o) * P.R * 0.97); g.stroke(); } for (const d of [-0.18, 0.18]) nut(g, Math.cos(a + d) * P.R * 0.86, Math.sin(a + d) * P.R * 0.86, 5.4); }
+      const c = X.paint(T); g.fillStyle = '#15171c'; g.beginPath(); g.arc(0, 0, P.R * 0.74, 0, TAU); g.fill(); const d = g.createRadialGradient(-20, -24, 10, 0, 0, P.R * 0.7); d.addColorStop(0, rgb(mixc(c, [255, 244, 220], X.on ? 0.4 : 0.15))); d.addColorStop(0.6, rgb(c)); d.addColorStop(1, rgb(mixc(c, [10, 12, 24], 0.5))); g.fillStyle = d; g.beginPath(); g.arc(0, 0, P.R * 0.7, 0, TAU); g.fill();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, h = P.R * 0.47, x = Math.cos(a) * h, y = Math.sin(a) * h; g.fillStyle = '#0d0f13'; g.beginPath(); g.arc(x, y, P.R * 0.125, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,244,220,.4)'; g.lineWidth = 2; g.stroke(); }
+      if (p.cake > 0.04) { g.fillStyle = 'rgba(96,72,44,.95)'; for (let i = 0; i < 46; i++) { const a = i / 46 * TAU + Math.sin(i * 7.3) * 0.05, u = 0.5 + 0.5 * Math.sin(i * 12.9); if (u > p.cake * 1.4) continue; g.beginPath(); g.ellipse(Math.cos(a) * (P.R + P.h * 0.3), Math.sin(a) * (P.R + P.h * 0.3), 13 + u * 8, 5 + P.h * 0.3 * p.cake + u * 4, a + Math.PI / 2, 0, TAU); g.fill(); } }
     }
-    let sheen = null;
-    function roll(g, p, i, k) {
-      const b = p.rolls[i], P = p.P, key = [k.toFixed(2), Math.round(p.wear * 12), Math.round(p.cake * 8)].join('|'), id = p.k + '' + i; let S = spr[id]; const n = (P.R + P.h + 8) * 2;
-      if (!S || S.key !== key) { const c = off(n * k, n * k), q = c.getContext('2d'); q.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); rollArt(q, p, i ? 1 : -1); if (S) X.drop(S.c); S = spr[id] = { key, c }; }
-      if (!sheen) { sheen = off(200, 200); const s = sheen.getContext('2d'); s.setTransform(100, 0, 0, 100, 100, 100); const l = s.createLinearGradient(-0.7, -0.75, 0.7, 0.75); l.addColorStop(0, 'rgba(255,240,206,.36)'); l.addColorStop(0.42, 'rgba(255,240,206,0)'); l.addColorStop(0.55, 'rgba(8,12,26,0)'); l.addColorStop(1, 'rgba(8,12,26,.6)'); s.fillStyle = l; s.beginPath(); s.arc(0, 0, 0.99, 0, TAU); s.fill(); }
-      g.save(); g.translate(b.x, b.y); g.save(); g.rotate(b.a); g.drawImage(S.c, -n / 2, -n / 2, n, n); g.restore(); g.drawImage(sheen, -P.R, -P.R, P.R * 2, P.R * 2); g.restore();
-    }
-    // the bearing blocks in front of the shafts; the right ones slide, held by a hydraulic spring
-    function block(g, x, y, sg) {
-      g.fillStyle = 'rgba(6,8,14,.35)'; g.beginPath(); g.roundRect(x - 40 + 8, y - 40 + 10, 80, 80, 12); g.fill(); const c = g.createLinearGradient(x - 40, y - 40, x + 40, y + 40); c.addColorStop(0, rgb(mixc(T.paint[0], [255, 244, 220], 0.34))); c.addColorStop(1, rgb(T.paint[1])); g.fillStyle = c; g.beginPath(); g.roundRect(x - 40, y - 40, 80, 80, 12); g.fill(); g.strokeStyle = 'rgba(10,12,18,.65)'; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = 'rgba(255,244,220,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 38, y + 28); g.lineTo(x - 38, y - 30); g.quadraticCurveTo(x - 38, y - 38, x - 30, y - 38); g.lineTo(x + 28, y - 38); g.stroke();
-      for (const [a, b] of [[-28, -28], [28, -28], [-28, 28], [28, 28]]) bolt(g, x + a, y + b, 5); g.fillStyle = '#24272c'; g.beginPath(); g.arc(x, y, 24, 0, TAU); g.fill(); void sg;
+    function blockArt(g) {
+      const P = X.paint(T); if (X.on) { g.fillStyle = 'rgba(4,7,18,.4)'; g.beginPath(); g.roundRect(-34, -30, 82, 82, 12); g.fill(); } const q = [[-32, -40], [32, -40], [40, -32], [40, 32], [32, 40], [-32, 40], [-40, 32], [-40, -32]]; slab(g, q, P, { w: 6 }); for (const [a, b] of [[-27, -27], [27, -27], [-27, 27], [27, 27]]) nut(g, a, b, 5); g.fillStyle = '#14161b'; g.beginPath(); g.arc(0, 0, 25, 0, TAU); g.fill();
     }
     function blocks(g, sim) {
-      for (const p of sim.m.pairs) { const [L, Rr] = p.rolls, y = p.P.y;
+      for (const p of sim.m.pairs) { const [L, Rr] = p.rolls, y = p.P.y, x1 = 764, x0 = Rr.x + 40, w = Math.max(10, x1 - x0), hot = clamp(p.open / 30, 0, 1);
         // rail, spring pack and cylinder between the right block and the wall
-        const x1 = 764, x0 = Rr.x + 40; g.fillStyle = '#23262b'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 12); g.fillStyle = 'rgba(255,250,236,.25)'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 2.5);
-        const w = Math.max(10, x1 - x0), hot = clamp(p.open / 30, 0, 1); { const c = g.createLinearGradient(0, y - 9, 0, y + 9); c.addColorStop(0, '#f4f4ee'); c.addColorStop(0.5, '#b9bab6'); c.addColorStop(1, '#5b5e61'); g.fillStyle = c; g.fillRect(x0, y - 9, w, 18); }
-        g.strokeStyle = '#17181b'; g.lineWidth = 11; const N = 6; const coil = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(x0 + 4 + (w - 8) * i / N, y + (i % 2 ? 24 : -24)); g.stroke(); }; g.lineJoin = 'round'; coil(); g.strokeStyle = rgb(mixc([214, 160, 34], [232, 66, 36], hot)); g.lineWidth = 7; coil(); g.lineJoin = 'miter';
-        for (const [b, sg] of [[L, -1], [Rr, 1]]) { block(g, b.x, y, sg); g.save(); g.translate(b.x, y); g.rotate(b.a); const h = g.createRadialGradient(-5, -6, 2, 0, 0, 20); h.addColorStop(0, '#c9c6bd'); h.addColorStop(1, '#565a60'); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 18, 0, TAU); g.fill(); g.fillStyle = '#1a1c1f'; g.fillRect(-4, -18, 8, 9); g.fillStyle = '#ffc23a'; g.fillRect(-2.5, 6, 5, 9); g.restore(); }
-      }
+        g.fillStyle = '#1d2025'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 12); g.fillStyle = 'rgba(255,250,236,.35)'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 2.5); bar(g, x0, y - 9, w, 18, [186, 190, 194]);
+        g.lineJoin = 'round'; for (const [c, l, o] of [['#101216', 17, 0], [rgb(mixc([226, 166, 30], [236, 62, 34], hot)), 12, 0], ['rgba(255,250,224,.55)', 3, -3]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); for (let i = 0; i <= 7; i++) g.lineTo(x0 + 8 + (w - 16) * i / 7 + o, y + (i % 2 ? 26 : -26) + o); g.stroke(); } g.lineJoin = 'miter';
+        for (const b of [L, Rr]) { g.save(); g.translate(b.x, y); X.part('block', '', -44, -44, 96, 100, blockArt); g.rotate(b.a); X.part('axle', '', -20, -20, 40, 40, (c) => { for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, v = Math.pow(Math.abs(Math.cos(a - 0.93)), 5); c.fillStyle = rgb(mixc([92, 98, 106], [240, 240, 234], v)); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 19, a, a + TAU / 24 + 0.02); c.fill(); } c.fillStyle = '#14161b'; c.fillRect(-4, -19, 8, 10); c.fillStyle = '#ffc52e'; c.fillRect(-2.5, 6, 5, 9); }, { finish: false }); g.restore(); } }
     }
-    return { BX, view: { x0: -196, x1: 852, y0: -96, y1: 1222 }, back, front, behind(g, sim, k) { for (const p of sim.m.pairs) for (const i of [0, 1]) roll(g, p, i, k); }, before() {}, over(g, sim) { blocks(g, sim); } };
+    return { BX, lit: [120, 120, 1150, 1180], back, front, before() {}, over: blocks,
+      behind(g, sim) { for (const p of sim.m.pairs) for (const i of [0, 1]) { const b = p.rolls[i], n = p.P.R + p.P.h + 8; g.save(); g.translate(b.x, b.y); g.rotate(b.a); X.part('roll' + p.k + i, Math.round(p.wear * 10) + '|' + Math.round(p.cake * 6), -n, -n, n * 2, n * 2, (c) => rollArt(c, p, i ? 1 : -1), { finish: false }); g.restore(); X.sheen(b.x, b.y, p.P.R); } } };
   }
-  // what the test page shows for it
-  const page = (mm) => ({ mod: api, tab: 'Four-roll crusher', fix: 'New teeth', need: 'Stop the rolls first.', rocks: [['kalk', 'Limestone'], ['granitt', 'Granite'], ['dirt', 'With clay']], rockSay: { dirt: 'Dirty limestone. Clay packs between the teeth.', granitt: 'Granite: too hard for rolls. Watch the springs.' },
-    ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['v', 'Roll speed', 0.6, 2.6, 0.1, (v) => v.toFixed(1) + ' m/s'], ['gap1', 'Upper gap', 50, 130, 5, mm], ['gap2', 'Lower gap', 20, 80, 5, mm]], gauges: ['Motor A', 'Rolls m/s', 'Output t/h', 'Teeth left'],
-    hello: 'Press Start. It cracks the stone twice, top and below.', fixIt(s) { newTeeth(s); return 'New teeth on all four rolls.'; },
-    advice(s, I) { const M = s.m; if (I.wear > 0.95) return ['The teeth are worn off. Stop and fit new teeth.', 'bad']; if (M.state !== 'run' || M.starting) return null;
-      if (I.cake > 0.55) return ['Clay between the teeth: the rolls lose their grip.', 'bad']; const sp = M.pairs.find(p => p.open > 18); if (sp) return [`Too hard: the ${sp.k ? 'lower' : 'upper'} roll is pushed back.`, 'bad'];
-      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less.', 'bad']; if (I.ride[1] > 1) return ['Too big for the lower pair. Close the upper gap.', 'bad']; if (M.held && M.mid > 0.6) return ['The lower pair cannot keep up. The feeder waits.', 'bad']; if (M.held) return ['The hopper is full. The feeder waits.', '']; if (I.ride[0] > 0) return [`Over ${Math.round(nipMax(0, s.set.gap1) / 10) * 10} mm is too big to grip. It rides on top.`, '']; return null; } });
-  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, page, toothPoly, defaults: { feed: 340, v: 1.5, gap1: 100, gap2: 35 } };
+  // sized stone: under the lower gap and a bit, with little dust
+  function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.4) / 0.4, 0, 1) * (1 - 0.5 * Math.max(...sim.m.pairs.map(p => p.cake))) * (sim.m.pairs.some(p => p.open > 18) ? 0.6 : 1); }
+  // AUTO: keeps the hopper about half full
+  function auto(sim) { const M = sim.m; return sim.avgLoad > 0.95 ? -60 : clamp((0.55 - sim.lv) * 60, -30, 12); }
+  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, toothPoly, defaults: { feed: 300, v: 1.5, gap1: 100, gap2: 35 }, sliders: [['feed', 0, 420], ['v', 0.6, 2.6], ['gap2', 20, 80]], feedMin: 60,
+    soft: true, keep: (sim) => ({ wear: sim.m.pairs.map(p => +p.wear.toFixed(3)) }), worn: (sim) => Math.max(...sim.m.pairs.map(p => p.wear)), level: (sim) => sim.m.hop || 0, quality, auto };
   return api;
 })();
+if (typeof Stations !== 'undefined') Stations.add({ id: 'rolls', name: 'Four-roll crusher', short: 'Rolls', kind: 'line', blurb: 'Two pairs of toothed rolls crack softer rock twice, with little dust.',
+  owned: (s) => !!(s.up && s.up.rolls), make: (s, o = {}) => new MachineSim(s, { machine: Rolls, seed: o.seed, weather: o.weather, set: o.set }),
+  ui: { views: { Machine: [-196, -110, 852, 1222], 'Upper pair': [-100, 90, 780, 720], 'Lower pair': [-100, 560, 780, 1200], Plant: [-1800, -900, 2300, 1330] },
+    rows: (m) => [m.feedRow('Feeder', 20), { id: 'v', lab: 'Roll speed', min: 0.6, max: 2.6, step: 0.1, get: () => m.set.v, set: (v) => { m.set.v = clamp(v, 0.6, 2.6); }, show: (v) => `${v.toFixed(1)} m/s` },
+      { id: 'gap2', lab: 'Lower gap', min: 20, max: 80, step: 5, get: () => m.set.gap2, set: (v) => { m.set.gap2 = clamp(v, 20, 80); }, show: (v) => `${Math.round(v)} mm` }],
+    btns: (m) => [m.goBtn(), { t: 'New teeth', small: 'all four rolls', on: () => m.change(() => Rolls.newTeeth(m), 'New teeth on all four rolls.') }, m.steelBtn('test the springs')],
+    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.45, 1], hot: 1.08 }, { lab: 'Hopper', get: () => m.level, max: 1.2, band: [0.2, 0.9], hot: 0.98 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 300, max: 1 }, { lab: 'Teeth', get: () => clamp(1 - Rolls.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }],
+    tip: (m) => { const M = m.m, I = Rolls.info(m); if (M.state === 'trip') return ['The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. It cracks the stone twice.', '']; if (I.wear > 0.95) return ['The teeth are worn off. Fit new teeth.', 'bad'];
+      if (I.cake > 0.55) return ['Clay between the teeth. Feed less until the scrapers have cleaned them.', 'warn']; const sp = M.pairs.find(p => p.open > 18); if (sp) return [sp.k ? 'Too hard: the lower roll is pushed back.' : 'Too hard: the upper roll is pushed back.', 'warn'];
+      if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (M.held && M.mid > 0.6) return ['The lower pair cannot keep up. Open the lower gap.', 'warn']; if (M.held) return ['The hopper is full. The feeder waits.', '']; if (I.ride[0] > 1) return ['Big stones ride on top until the teeth have worn them down.', '']; if (m.lv < 0.15) return ['The rolls could take more stone. Feed more.', '']; return ['It runs well.', '']; },
+    help: ['The upper pair cracks the stone, and the lower pair cracks it again.', 'The rolls only take stone they can grip. Steel pushes the sprung roll back and goes through.', 'AUTO keeps the hopper about half full. Fit new teeth when they are worn.'] } });
