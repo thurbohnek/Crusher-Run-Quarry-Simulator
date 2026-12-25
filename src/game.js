@@ -1800,7 +1800,7 @@
   function staPick(on) {
     const el = $('stPick'); if (!on) { el.classList.add('hidden'); return; }
     const chip = ([t, c]) => `<span class="chip ${c}">${t}</span>`, here = st ? st.id : 'jaw';
-    const rows = [['jaw', TIERS[save.tier].name, staState(sim.m)], ...mine().map(d => [d.id, d.name, st && st.id === d.id ? staState(st.sim.m, st.sim.clearing > 0) : d.kind === 'line' || jawLive() ? ['Running', 'run'] : ['Idle', 'stop']])];
+    const rows = [['jaw', 'Jaw crusher · ' + TIERS[save.tier].name, staState(sim.m)], ...mine().map(d => [d.id, d.name, st && st.id === d.id ? staState(st.sim.m, st.sim.clearing > 0) : d.kind === 'line' || jawLive() ? ['Running', 'run'] : ['Idle', 'stop']])];
     el.innerHTML = rows.map(([id, n, s]) => `<button role="menuitem" data-go="${id}" class="${id === here ? 'on' : ''}"><span>${n}</span>${chip(s)}</button>`).join('');
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { staPick(false); staGo(b.dataset.go); });
     const w = wrap.getBoundingClientRect(), a = (st ? $('stTop') : $('bSta')).getBoundingClientRect(); el.style.top = (a.bottom - w.top + 6) + 'px'; el.classList.remove('hidden');
@@ -1892,7 +1892,7 @@
     if (!st) return; stMsgT -= 0.1; staUi();
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c); klass($('stJawI'), jawLive() ? '' : 'no');
     if ((stPayT -= 0.1) <= 0) {   // what running it has brought so far
-      stPayT = 1; const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x ? x.bonus : 0; put('stPay', b > 0 ? '+' + kr(b) + ' for running it well' : 'Run it well for a bonus'); $('stPay').classList.toggle('on', b > 0);
+      stPayT = 1; const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('stPay', b > 0 ? '+' + kr(b) + ' for running it well' : 'Run it well for a bonus'); $('stPay').classList.toggle('on', b > 0);
     }
   }
   // ---------- its picture ----------
