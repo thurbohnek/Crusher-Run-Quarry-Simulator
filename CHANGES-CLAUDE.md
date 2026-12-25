@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – tre maskiner spilleren kan kjøre selv: slagknuser, firevalseknuser og tannvalseknuser (gren `st-hsi`, ikke pushet)
+- `src/msim.js`, `impactor.js`, `rolls.js` følger `docs/STATIONS.md`. Kalkstein er ute av `MATS`: maskinene bruker bruddets egen stein (de to linjemaskinene en mykere, forvitret variant av den). `dispose()` setter `Machine.G` tilbake.
+- Ny: `src/sizer.js`, to trege aksler med store tenner. Stål stopper den, Reverse løfter det ut, og det den ikke kan bryte går til en container på siden.
+- Ny: `src/bench_draw.js` (`Render.bench.frame`), bildet av disse maskinene i New og Classic. Det faste males én gang og males ikke på nytt ved zoom.
+- Tester: `test/bench_soak.js` (10 min på AUTO), `test/bench_player.js` (alt spilleren kan gjøre), `test/bench_shot.js` (bilder).
+
 ## 2026-12-25 – overlevering av kjegleknuseren: les `docs/KJEGLEKNUSER.md`
 - Forklarer kjøpet i spillet mot den spillbare på grenen `playable`, testsidene, planen, fellene og hva Ørjan må svare på. Bare dokumentasjon, ingen kode endret.
 
