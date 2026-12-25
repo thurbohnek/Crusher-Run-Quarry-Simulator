@@ -62,7 +62,7 @@ class VsiSim extends MillBase {
     if (this.jamN % 2 === 0) {
       const P = [[-112, -40], [-60, -96], [40, -104], [106, -52], [96, 24], [58, 84], [-34, 92], [-92, 34]].map(([x, y]) => ({ x: x * (0.95 + this.rng() * 0.08), y: y * (0.9 + this.rng() * 0.15), f: false })), b = this.addRock(P, -1040, VG.FEED_Y - 92, 0.2, this.pickMat(), {}); if (!b) return false; this.jamKg = this.tier.BIN * 0.22; b.rock.mass = this.jamKg; this.take(this.jamKg); this.jam = { kind: 'plug', b, x: b.x, y: b.y, r: 105, hp: 4, hp0: 4, t: 0, hit: 0 }; return true;
     }
-    this.crust = 1; this.jam = { kind: 'crust', x: 0, y: VG.RT, r: 120, hp: 5, hp0: 5, t: 0, hit: 0, set: 1, kg: 0 }; return true;
+    this.crust = 1; this.jam = { kind: 'crust', mx: 262, my: VG.RT + 90, x: 0, y: VG.RT, r: 120, hp: 5, hp0: 5, t: 0, hit: 0, set: 1, kg: 0 }; return true;
   }
   jamHold(dt) {
     const J = this.jam; if (!J) return; if (J.kind === 'crust') { J.x = Math.sin(this.vis + 0.5) * 285; J.y = VG.RT - 34; J.front = Math.cos(this.vis + 0.5); return; }
