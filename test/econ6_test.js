@@ -50,7 +50,7 @@ if (OLD) {
     if (!('econ' in s)) s.econ = 1;
     for (let d = 0; d < 45; d++) {
       if (d % 4 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id);
-      if (d === 10) for (const u of X.UPGRADES) if (u.id !== 'detector' && u.req(s) && !C.owned(s, u.id)) out.push(u.id + ':' + C.priceOf(s, u) + ':' + C.buyUpgrade(s, u.id));
+      if (d === 10) for (const u of OLD.UPGRADES) if (u.id !== 'detector' && u.req(s) && !C.owned(s, u.id)) out.push(u.id + ':' + C.priceOf(s, u) + ':' + C.buyUpgrade(s, u.id));
       if (d === 20) { s.money += 30e6; out.push('tier:' + JSON.stringify(C.tierOffer(s) && { n: C.tierOffer(s).next.name, p: C.tierOffer(s).price })); C.buyTier(s); }
       if (d === 30) { s.stats.totalT = 260000; }
       const rep = C.endDay(s, fakeD(s.prodAvg * (0.8 + (d % 5) * 0.1)), null);

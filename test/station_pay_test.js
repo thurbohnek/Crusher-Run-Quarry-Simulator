@@ -23,7 +23,7 @@ function days(X, econ, tier, kit, n = 12) {
   for (let d = 0; d < n; d++) { for (const o of s.offers.slice(0, 2)) X.Career.acceptOffer(s, o.id); X.Career.grease(s); const t = s.prodAvg * (0.8 + 0.1 * (d % 5)); out.push(X.Career.forecast(s)); const D = fakeD(t); D.dayF = d % 3 ? 1 : 0.4; const r = X.Career.endDay(s, D, null); X.Career.goalsAfterShift(s, r); out.push(JSON.stringify(r), X.Career.advice(s, r, fakeD(t))); }
   out.push(JSON.stringify(s), X.Career.loanLimit(s), JSON.stringify(X.Career.rescueTerms(s))); return out.join('\n');
 }
-{ let n = 0, bad = 0; for (const econ of [1, 6]) for (let tier = 0; tier < (econ > 1 ? 5 : 4); tier++) for (const kit of KITS) { n++; if (days(NEW, econ, tier, kit) !== days(OLD, econ, tier, kit)) bad++; } ok(!bad, `${n} companies, 12 shifts each, no machine opened: reports, saves, forecasts and tips byte-identical with ${BASE}`); }
+{ let n = 0, bad = 0; for (const econ of [1, 6]) for (let tier = 0; tier < (econ > 1 ? 5 : 4); tier++) for (let kit of KITS) { n++; if (tier < 2) { kit = Object.assign({}, kit); delete kit.grapple; }   /* no grapple before the PE-900 then */ if (days(NEW, econ, tier, kit) !== days(OLD, econ, tier, kit)) bad++; } ok(!bad, `${n} companies, 12 shifts each, no machine opened: reports, saves, forecasts and tips byte-identical with ${BASE}`); }
 { // opened, but hardly run: the same money
   const a = company(Career, 6, 2, KITS[2]), b = company(Career, 6, 2, KITS[2]); NEW.reseed(5); const ra = Career.endDay(a, fakeD(2000), null); NEW.reseed(5); const rb = Career.endDay(b, fakeD(2000, { sta: { cone: { t: 30, g: 0, kg: 10 } } }), null);
   ok(JSON.stringify(ra) === JSON.stringify(rb), 'a cone that was opened but not run well costs nothing');
@@ -43,11 +43,11 @@ function days(X, econ, tier, kit, n = 12) {
 }
 // ---------- lines ----------
 const IDS = Object.keys(Career.LINES);
-ok(IDS.every(id => Stations.get(id) || !UPGRADES.find(u => u.id === id).req(company(Career, 6, 4, KITS[5]))), 'machines that are not in this build are not for sale: ' + (IDS.filter(id => !Stations.get(id)).join(', ') || 'all are in'));
+ok(IDS.every(id => Stations.get(id) || Career.offer(company(Career, 6, 4, KITS[5]), id).state === 'no'), 'machines that are not in this build are not for sale: ' + (IDS.filter(id => !Stations.get(id)).join(', ') || 'all are in'));
 for (const id of IDS) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 {
   const buyable = (e, t) => { const s = company(Career, e, t, {}); return IDS.filter(id => UPGRADES.find(u => u.id === id).req(s)).join(' '); };
-  ok(buyable(6, 0) + buyable(6, 1) + buyable(1, 1) === '' && buyable(6, 2) === 'mill' && buyable(6, 3) === 'mill sizer rolls' && buyable(6, 4) === 'mill sizer rolls gyr' && buyable(1, 3) === 'mill', 'for sale: nothing before the PE-900; then the mill, from the PE-1200 the sizer and the four-roll, from the PE-1500 the gyratory; the original economy only the mill'); let last = 99;
+  ok([0, 1, 2, 3, 4].every(t => buyable(6, t) === 'mill sizer rolls gyr') && [0, 1, 2, 3].every(t => buyable(1, t) === 'mill'), 'for sale: all four with any jaw, from the first day; on the original economy only the mill'); let last = 99;
   for (const [id, tier, econ] of [['mill', 2, 1], ['mill', 2, 6], ['sizer', 3, 6], ['rolls', 3, 6], ['gyr', 4, 6]]) {
     const s = company(Career, econ, tier, {}), u = UPGRADES.find(x => x.id === id), p = Career.priceOf(s, u); s.money = p - 1; ok(Career.buyUpgrade(s, id) === 'money' && !s.up[id], `${id}: ${p} (econ ${econ})`);
     s.money = p + 5; const v0 = Career.machineValue(s); ok(Career.buyUpgrade(s, id) === 'ok' && s.money === 5 && Career.owned(s, id) && Career.buyUpgrade(s, id) === 'no' && Career.machineValue(s) > v0, '   bought once, and worth something to the bank');
