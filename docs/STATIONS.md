@@ -57,3 +57,24 @@ New source files: add the name to `order` (before 'audio') or `DRAW` in build.js
   (game.js `staPrep`, `Render.stationPrep`). A frame of the machine is drawn on a hidden canvas and left at the first new picture, so every cache of finished
   pictures must call `made()` right after it has stored one. A machine left for the jaw is kept as it stands; it is disposed of when another one is opened or the shift ends.
 - `voice()` -> { g, f, l, o, og }: the machine's own running sound (see VOICES in audio.js, where cone, gyr, mill and vsi have theirs). Events are pitched per machine (PITCH).
+
+## How to put something in the yard cheaply (owner of the frame: `perf`; for `st-yard` and everybody who draws behind the machine)
+The surroundings are **finished pictures** (`sceneShow` in render.js): painted for a few hours of the day only, in 9–22 bands across the screen, one band a
+picture at most, long before they are needed, and then only copied. So anything that stands still costs nothing per picture. Fill in the hooks from your own
+file in `DRAW` (`YARD` is in the Render closure):
+```
+YARD.key   = (sim) => text;                          // everything the still part depends on: owned machines, size, paint. Another text = painted anew (in bands, unseen)
+YARD.still = function* (g, sim, C, weather, L) {}     // the still machines. g is in world units (x, y as drawPile, the ground at y 1130). `yield` after each machine
+YARD.live  = (sim, C, L, time) => {}                  // every picture, on ctx, world units, after the heaps and before the jaw
+```
+- **`still` is called once for each band** with the same g transform (moved), clipped by the canvas. It must draw exactly the same every time: no `Math.random()`, no
+  clock, no state of a running machine. Light only from L (or `lightAt(view.hour, weather)`), never from what the last picture had. Keep it under ~1 ms of
+  script a call: bake each machine once into a sprite (`bake`-style canvas at the size it is seen, at most ~0.3 Mpx, `made()` after storing) and copy that.
+  Skip what is outside the band: `const M = g.getTransform(), y = Y * M.d + M.f` against 0 and `g.canvas.height`.
+- Never `getImageData`, never copy a picture to a tiny canvas to force it out (that fetches it back from the graphics chip): use `flush(c)`, and only before the surroundings are shown.
+- **`live` budget for the whole yard: 60 copies, 5 path fills, no gradients, no new canvases, from ONE sheet** (one canvas with all belts' marks, wheels, lamps in
+  their three colours, glow, sieve frames side by side). A lamp is one `drawImage` from it; a running belt a row of marks from it; a shaking screen its sprite moved by a pixel.
+  Dust: `puff(x, y, 1, ...)` now and then, never a loop of its own. Nothing when the view is close (`view.camZ`: test `hid(x, y, r)` first).
+- A state that changes seldom (a machine stops, a lamp goes red) belongs in `live`, not in `key`.
+- Canvases that change while they are shown: repaint at most ~0.1 Mpx a picture and ask first: `if (room(px)) { spend(px); ... }`; big ones in parts with `tileStep`.
+- Check: `node test/scene_test.js 4 new all 1` (no picture repaints more than 0.3 Mpx) and `node test/draw_calls_test.js 4 classic,new kit`.

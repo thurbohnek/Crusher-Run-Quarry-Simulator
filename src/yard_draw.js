@@ -8,7 +8,8 @@
    They stand on a bench of rock behind the jaw plant, in the order of the plant map: the gyratory over the sizer, (the jaw,
    down on the floor), the tower with the cone or the impact crusher over the VSI, the hammer mill over the four-roll.
    Units here: mm, x as in the world (0 = the jaw's mouth), y up from the top of the bench.
-   Yard.still() is painted into the cached scene; Yard.live() and Yard.lamps() are a few copies from one small sheet each picture. */
+   The still part is copied into the finished pictures of the surroundings (YARD.still); each picture only takes a few copies from one
+   small sheet (YARD.live, YARD.lamps). The state of a machine (opt.plant) is only in its lamp, belts, wheels and dust. */
   const Yard = (() => {
     const COL = { gyr: [0, 1], sizer: [0, 0], cone: [2, 1], hsi: [2, 1], vsi: [2, 0], mill: [3, 1], rolls: [3, 0] };          // column, row (1 = upper): used where Stations.MAP says nothing
     const NAME = { gyr: 'GYRATORY', sizer: 'SIZER', cone: 'CONE', hsi: 'IMPACTOR', vsi: 'VSI SAND', mill: 'HAMMER MILL', rolls: 'FOUR-ROLL' };
@@ -174,23 +175,44 @@
       const a = Look.on ? 0.26 : 0.18, s = Look.on ? 0.55 : 0; g.fillStyle = `rgba(28,22,34,${a})`; const box = (x0, x1, h) => { g.beginPath(); g.moveTo(x0, 30); g.lineTo(x1, -260); g.lineTo(x1 + h * s, 60); g.lineTo(x1 + h * s - 300, 360); g.lineTo(x0 + 300, 330); g.closePath(); g.fill(); };
       for (const c of L.cols) box(c.x - c.w - 200, c.x + c.w + 200, Math.min(6500, c.top)); for (const p of L.piles) box(p.x - p.h * 1.3, p.x + p.h * 1.3, p.h * 0.8);
     }
-    // ---------- into the cached scene, behind the jaw plant ----------
-    function* still(g, sim, weather, C, k) {
-      const L = sim.isPlant ? null : layout(sim); if (!L) return; const al = alpha(sim, C.Z); if (al < 0.01) return;
-      const mm = sim.mmpx, M = g.getTransform(), frame_ = (q) => { q.translate(0, 1130 - L.h / mm); q.scale(1 / mm, 1 / mm); };
-      if (M.f + M.d * (1130 - (L.h + L.top + 4000) / mm) > g.canvas.height || M.f + M.d * 1200 < 0) return;
-      g.save(); g.globalAlpha = al; frame_(g); bench(g, L, weather); shadows(g, L); g.restore(); yield;
-      // the machines on a layer of their own: it gets the rim of sunlight the crusher has
-      const y0 = Math.max(0, Math.floor(M.f + M.d * (1130 - (L.h + L.top + 4500) / mm))), y1 = Math.min(g.canvas.height, Math.ceil(M.f + M.d * 1135)); if (y1 - y0 < 2) return;
-      const own = al < 1 || Look.on && !Look.quick, c = own ? off(g.canvas.width, y1 - y0) : null, t = own ? c.getContext('2d') : g; t.save(); if (own) t.setTransform(M.a, 0, 0, M.d, M.e, M.f - y0); frame_(t);
-      try {
-        const part = (f) => swapCtx(t, () => { const K = kitPen(sim); K.g = t; K.up = sim.up; f(K); }), col = pileColor(sim).map(v => Math.round(v / 20) * 20), gnd = (x, y) => y < 200 ? -L.h : 0;
-        part((K) => { if (sim.up.power) pylon(K, L.t ? L.t.x - 13200 : L.g ? L.g.x + 9500 : -6000); for (const b of L.belts) if (b.gallery) { K.rect(b.x0 - 700, b.y0 - 900, 1500, 500, '#3b3f44'); K.poly('#55595e', [b.x0 - 1000, b.y0 + 900], [b.x0 + 900, b.y0 + 900], [b.x0 + 450, b.y0 + 100], [b.x0 - 550, b.y0 + 100]); conv(K, b, gnd); } else if (b.solid) conv(K, b, gnd); });
-        if (own) flush(c); yield;
-        for (const p of L.piles) part((K) => heap(K, p, col)); for (const b of L.belts) if (!b.gallery && !b.solid) part((K) => conv(K, b, () => 0)); if (own) flush(c); yield;
-        for (const c2 of L.cols) { part((K) => { if (c2 === L.g) house(K, c2); tower(K, c2); }); if (own) flush(c); yield; }
-      } finally { t.restore(); if (own) { if (Look.on && !Look.quick) Look.finish(c, k, { light: 0, rim: 1.1, rimA: 0.4 }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = al; g.drawImage(c, 0, y0); g.restore(); drop(c); } }
+    // ---------- into the finished pictures of the surroundings, behind the jaw plant ----------
+    // It is painted once for each size it is seen in, in upright strips (T) on canvases of their own, a part of a strip at a time;
+    // the bands of the surroundings only copy from them. Two sizes are kept: the still view and the one that moves
+    const kept = [], STRIP = 1.0e5, EDGE = 5; let stoneK = '', stoneC = null;
+    // the colour of this quarry's stone
+    function stone(sim) {
+      const dep = sim.save ? Career.deposit(sim.save) : null, k = JSON.stringify(dep); if (k === stoneK && stoneC) return stoneC; let t = 0, c = [0, 0, 0];
+      for (const id in dep || {}) { const m = MATS[id]; if (!m || m.steel || m.soil) continue; const w = dep[id]; c = c.map((v, i) => v + mixc(m.base, m.fresh, 0.45)[i] * w); t += w; } stoneK = k; return stoneC = t > 0 ? c.map(v => v / t) : [160, 156, 148];
     }
+    function* paint(E, sim, L, weather) {
+      const mm = sim.mmpx, col = stone(sim), set = (t, i) => { t.setTransform(E.a, 0, 0, E.a, E.e - E.X + EDGE - i * E.w, E.fy - E.top + EDGE); t.translate(0, 1130 - L.h / mm); t.scale(1 / mm, 1 / mm); };
+      while (E.T.length < E.n) {
+        const i = E.T.length, cw = E.w + 2 * EDGE, ch = E.h + 2 * EDGE, c = off(cw, ch), g = c.getContext('2d'), m = off(cw, ch), t = m.getContext('2d'), X0 = (E.X + i * E.w - E.e) / E.a * mm - 200, X1 = X0 + E.w / E.a * mm + 400, sees = (a, b) => b > X0 && a < X1;
+        try {
+          set(g, i); bench(g, L, weather); shadows(g, L); note('gård', cw * ch / 1e6); flush(c); yield; set(t, i);
+          const part = (f) => swapCtx(t, () => { const K = kitPen(sim); K.g = t; K.up = sim.up; t.save(); f(K); t.restore(); }), gnd = (x, y) => y < 200 ? -L.h : 0, px = L.t ? L.t.x - 13200 : L.g ? L.g.x + 9500 : -6000, over = (b) => sees(Math.min(b.x0, b.x1) - 1300, Math.max(b.x0, b.x1) + 1300);
+          part((K) => { if (sim.up.power) pylon(K, px); for (const b of L.belts) if (over(b)) { if (b.gallery) { K.rect(b.x0 - 700, b.y0 - 900, 1500, 500, '#3b3f44'); K.poly('#55595e', [b.x0 - 1000, b.y0 + 900], [b.x0 + 900, b.y0 + 900], [b.x0 + 450, b.y0 + 100], [b.x0 - 550, b.y0 + 100]); conv(K, b, gnd); } else if (b.solid) conv(K, b, gnd); } });
+          for (const p of L.piles) if (sees(p.x - p.h * 1.6, p.x + p.h * 1.6)) part((K) => heap(K, p, col)); for (const b of L.belts) if (!b.gallery && !b.solid && over(b)) part((K) => conv(K, b, () => 0)); flush(m); yield;
+          for (const c2 of L.cols) if (sees(c2 === L.g ? -1e9 : c2.x - c2.w - 700, c2.x + c2.w + 1700)) { part((K) => { if (c2 === L.g) house(K, c2); tower(K, c2); }); flush(m); yield; }
+          if (Look.on) Look.finish(m, E.a, { light: 0, rim: 1.1 * Math.min(1, 0.06 / (E.a / mm)), rimA: 0.4, cut: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); flush(c);
+        } finally { drop(m); }
+        E.T.push(c); yield;
+      }
+    }
+    function* still(g, sim, C, weather) {
+      const L = sim.isPlant ? null : layout(sim); if (!L) return; const al = alpha(sim, C.Z); if (al < 0.01) return;
+      const mm = sim.mmpx, M = g.getTransform(), k = M.a / C.Z, m = Math.max(0, Math.round(M.e / k - C.ox)), f0 = Math.floor(M.f), fy = M.f - f0, up = (y) => M.d * (1130 - y / mm);
+      if (M.f + up(L.h + L.top + 1500) > g.canvas.height || M.f + up(-500) < 0) return;
+      // the part of it that is on the screen (or in the plane, m wider all round), in pixels from the ground line's zero
+      const base = C.oy * k, top = Math.floor(Math.max(up(L.h + L.top + 1500), -m * k - base - 2)), bot = Math.ceil(Math.min(up(-500), (H + m) * k - base + 2)), W0 = g.canvas.width; if (bot - top < 2) return;
+      const id = [layKey, M.a.toFixed(5), M.e.toFixed(2), fy.toFixed(2), top, bot, W0, weather && weather.kind, weather && weather.wet > 0.5 ? 1 : 0, Look.tag, layerGen, stone(sim).map(v => v | 0)].join('|');
+      let E = kept.find(q => q.id === id);
+      if (!E) { const h = bot - top, n = Math.max(1, Math.ceil(W0 * h / STRIP)); E = { id, a: M.a, e: M.e, fy, top, h, n, w: Math.ceil(W0 / n), X: 0, T: [], m, gen: null }; const old = kept.findIndex(q => !q.m === !m); if (old >= 0) free(kept.splice(old, 1)[0]); kept.push(E); }
+      while (E.T.length < E.n) { if (!E.gen) E.gen = paint(E, sim, L, weather); const r = E.gen.next(); if (r.done) break; yield; if (!kept.includes(E)) return; }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = al; for (let i = 0; i < E.n; i++) g.drawImage(E.T[i], EDGE, EDGE, E.w, E.h, i * E.w, f0 + E.top, E.w, E.h); g.restore();
+    }
+    function free(E) { if (E.gen) E.gen.return(); for (const c of E.T) drop(c); }
+    function sweep(sim) { for (let i = kept.length - 1; i >= 0; i--) if (!on(sim) || alpha(sim, view.camZ) < 0.01 && !planeJob) free(kept.splice(i, 1)[0]); }
 
     // ============================================================ each picture: copies from one small sheet
     let sheet = null, shK = '', cell = {}, last = null; const LEN = 27000, STEP = 3000;
@@ -218,7 +240,8 @@
       ctx.save(); ctx.globalAlpha = al; ctx.translate(0, 1130 - L.h / mm); ctx.scale(1 / mm, 1 / mm); L.al = al; return L;
     }
     const copy = (id, x, y, r) => { const c = cell[id]; ctx.drawImage(sheet, c.x, c.y, c.n, c.n, x - r, y - r, r * 2, r * 2); };
-    function live(sim, opt) {
+    function live(sim, C, light, time, opt) {
+      if (frameNo % 60 === 0) sweep(sim);
       clock = (clock + (opt.dt || 0.016)) % T0; const L = enter(sim, opt); if (!L) return; const s = cell.s, t = clock, X0 = seen.x0 * sim.mmpx, X1 = seen.x1 * sim.mmpx;
       for (const b of L.belts) { const st = state(opt, b.id), dx = b.x1 - b.x0, dy = -(b.y1 - b.y0), l = Math.min(LEN, Math.hypot(dx, dy)), o = st === 'stop' ? 700 : STEP - (t * (b.gallery ? 1900 : 1600)) % STEP; if (Math.max(b.x0, b.x1) < X0 || Math.min(b.x0, b.x1) > X1) continue;
         ctx.save(); ctx.translate(b.x0, -b.y0 - 110); if (dx < 0) { ctx.scale(-1, 1); ctx.rotate(Math.atan2(dy, -dx)); } else ctx.rotate(Math.atan2(dy, dx)); ctx.drawImage(sheet, o * s, cell.belt.y, l * s, cell.belt.h, 0, -400, l, cell.belt.h / s); ctx.restore(); }
@@ -240,5 +263,5 @@
       const box = (id, x0, y0, x1, y1) => { const a = X(x0), b = X(x1), t = Y(y1), u = Y(y0), px = Math.max(6, (min - (b - a)) / 2), py = Math.max(6, (min - (u - t)) / 2); if (x < a - px || x > b + px || y < t - py || y > u + py) return; const d = Math.hypot(Math.max(0, a - x, x - b), Math.max(0, t - y, y - u)) + Math.hypot(x - (a + b) / 2, y - (t + u) / 2) * 0.01; if (d < bd) { bd = d; best = id; } };
       for (const id of L.ids) { const m = L.m[id]; box(id, m.x - m.w, L.h + m.f, m.x + m.w, L.h + m.y + m.H); } box('jaw', -900, 0, F.x1 * mm, (1130 - Math.min(F.y1, 150)) * mm); return best;
     }
-    return { on, box, key, still, live, lamps, hit, layout };
+    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, layout };
   })();
