@@ -16,8 +16,8 @@ window.shopPic = (o) => {
   Look.set(o.look); if (!window.__init) { Render.init(cv); window.__init = 1; }
   const w = { kind: 'sun', wet: 0, wind: 0.3, temp: 14 }, c = document.createElement('canvas'); c.width = ${PW}; c.height = ${PH}; let R;
   if (o.tier !== undefined) {
-    const V = o.box || [330, 520, 1]; __seed(7); scene({ tier: o.tier, look: o.look, weather: 'sun', secs: 5, day: 60, hour: 9.5, up: { hydro: o.tier > 0, loader: 0 }, w: 390, h: 844, frames: 1 });
-    const s = window.S(), Z = V[2]; Render.lookAt(s.sim, V[0], V[1], Z); for (let i = 0; i < 150; i++) { __t += 16; Render.frame(s.sim, s.s, s.w, { dt: 0.016, hour: 9.5, time: __t / 1000, shake: 0 }); }
+    const V = o.box || [330, 600, 0.52]; __seed(7); scene({ tier: o.tier, look: o.look, weather: 'sun', secs: 11, day: 60, hour: 9.5, up: { hydro: o.tier > 0, loader: 0 }, w: 390, h: 844, frames: 1 });
+    const s = window.S(), Z = V[2]; Render.lookAt(s.sim, V[0], V[1], Z); for (let i = 0; i < 120; i++) { __t += 16; Render.frame(s.sim, s.s, s.w, { dt: 0.016, hour: 9.5, time: __t / 1000, shake: 0 }); }
     const f = cv.width / 720; R = [0, 640 * f - cv.width * ${PH / PW} / 2, cv.width, cv.width * ${PH / PW}]; const C = Render.camFor(s.sim); window.last = [C.Z, C.ox, C.oy, cv.width, cv.height];
   } else {
     const s = Career.newGame('Rockside'); s.seed = 9; s.day = 60; s.tier = 3; Object.assign(s.up, { sikt: true, kjegle: true, vsi: true }, o.up || {});

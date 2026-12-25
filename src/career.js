@@ -848,9 +848,13 @@ const Career = (() => {
   // SECOND: works on the coarse stone of the jaw; its output is in the accounts already (classify), running it well adds a bonus.
   // D.sta (the shift's tallies): { id: { t: seconds at it, g: seconds × how well it ran (0..1), kg } }. Missing or damaged = 0
   const LINES = { mill: { name: 'Hammer mill', day: 5000 }, sizer: { name: 'Twin-shaft sizer', day: 37000 }, rolls: { name: 'Four-roll crusher', day: 85000 }, gyr: { name: 'Gyratory crusher', day: 245000 } };
+  // The whole income needs a quarry that is opened up: from the jaw in FULL on. With a smaller one there is less rock for the crew, so buying it
+  // that early is no short way to the grand project (test/late_game.js, ORDER=T1,mill,sizer,T3 and the like)
+  const FULL = { mill: 2, sizer: 3, rolls: 3, gyr: 4 }, SMALL = [1, 0.5, 0.35, 0.28, 0.22];
+  function lineShare(s, id) { return SMALL[Math.max(0, FULL[id] - s.tier)]; }
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
-  function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
+  function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function ranWell(D, id) { const x = obj(D.sta) && D.sta[id]; if (!obj(x)) return 0; const w = Math.min(+x.g, +x.t) / RUN.full; return w > 0 ? Math.min(1, w) : 0; }
   // [{ id, name, line, base, bonus, well }]: only machines with something to pay
   function stationPay(s, D, prod) {
@@ -1407,7 +1411,7 @@ const Career = (() => {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
-    endDay, stationPay, lineDay, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
     lineK, priceK, CONE_CAP, SCREENED, big, developed, parked, ownCount, managed, MANAGERS, managerPrice, hireManager, siteLook, buyPrice, quarriesForSale, estateOf, buyQuarry, switchQuarry, needsForQuarry, netAvg,

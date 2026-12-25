@@ -452,7 +452,7 @@
     renderOffice();
     Render.prewarm(save, Career.weather(save, save.day));   // the next shift's sky, quarry face and tiles, in idle time
     setTimeout(officeCoach, 350); setTimeout(() => idleDo(prepIdle), 1500);
-    setTimeout(whatsNewCheck, 700);
+    setTimeout(lookCheck, 500); setTimeout(whatsNewCheck, 700);
   }
   // A redraw after a purchase or a setting keeps the place you were at; only a new tab starts at the top.
   // (Setting innerHTML empties the scroller for a moment, and the browser snaps it back to the top.)
@@ -487,11 +487,6 @@
     if ($('bReq')) $('bReq').onclick = () => { if (tapOk()) goRequests(); };
     const body = $('tabBody');
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, quarries: tabQuarries, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
-    if (Look.asked && tab === 'overview') {   // once, for a company from before the New graphics
-      const n = document.createElement('div'); n.className = 'card'; n.id = 'lookTip'; n.style.cssText = 'flex-direction:row;align-items:center;gap:calc(var(--u)*12);border-color:#ffd000';
-      n.innerHTML = '<button class="btn sm" id="lookGo" style="flex:1;text-align:left">New graphics: try them in Settings</button><button class="btn sm" id="lookX" aria-label="Close">×</button>'; body.prepend(n);
-      $('lookGo').onclick = () => { Look.told(); tab = 'set'; renderOffice(); }; $('lookX').onclick = () => { Look.told(); n.remove(); };
-    }
     I18N.flush(); ov.scrollTop = keep; roTab = tab;
   }
   // no order in the book that can be finished: said at the Start button, with what an ordinary shift would leave
@@ -565,7 +560,7 @@
       ${lost && !n ? `<p class="muted">Moving ends ${esc(lost)}.</p>` : ''}`;
   }
   // ---------- the company's quarries: the one you run, the ones under a manager, and the ones for sale (econ 6) ----------
-  function quarriesOn() { return !!save && Career.ek(save) > 1 && (save.tier >= 2 || Career.ownCount(save) > 1); }
+  function quarriesOn() { return !!save && Career.ek(save) > 1; }   // from the first day: what is missing is listed there
   // a small picture of each quarry: the benches in the colour of its rock, and what stands around it
   function quarryArt(i, s, dim) {
     const dep = Career.deposit(s); let t = 0, c = [0, 0, 0]; for (const k in dep) { const m = MATS[k]; if (!m || m.soil || m.steel) continue; c = c.map((v, j) => v + (m.base[j] * 0.6 + m.fresh[j] * 0.4) * dep[k]); t += dep[k]; }
@@ -590,7 +585,7 @@
     const up = s.up, o = [TIERS[s.tier].name]; if (up.kjegle) o.push(up.cone ? ['', '250 kW cone', '600 kW cone'][up.cone] : 'cone crusher'); else if (up.hsi) o.push('impact crusher'); else if (up.sikt) o.push('screening plant'); if (up.lines) o.push(up.lines + 1 + ' lines'); return o.join(', ');
   }
   function tabQuarries(el) {
-    const here = save.quarry || 0, M = Career.MANAGERS, mine = Career.managed(save), sale = Career.quarriesForSale(save), pay = mine.reduce((a, x) => a + x.pay, 0), needs = Career.needsForQuarry(save), can = Career.developed(save) || mine.some(x => x.site.dev), myPay = Career.netAvg(Career.estateOf(save).net);
+    const here = save.quarry || 0, M = Career.MANAGERS, mine = Career.managed(save), sale = Career.quarriesForSale(save), pay = mine.reduce((a, x) => a + x.pay, 0), needs = Career.needsForQuarry(save), can = Career.developed(save) || mine.some(x => x.site.dev), myPay = Career.netAvg(Career.estateOf(Object.assign({}, save)).net);   // (a copy: looking changes nothing)
     const crew = (i, lv) => { const n = M[lv + 1], p = n && Career.managerPrice(save, i); return n ? `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-mgr="${i}" ${save.money >= p ? '' : 'disabled'}>${n.name} (${Math.round(n.share * 100)}%) · ${kr(p)}</button>` : ''; };
     const lvH = save.estate ? save.estate.mgr || 0 : 0;
     el.innerHTML = `
@@ -814,37 +809,71 @@
     g += `<line x1="4" y1="${base}" x2="636" y2="${base}" stroke="#6b6457" stroke-width="2"/>`;
     return `<svg viewBox="0 0 640 250" role="img" aria-label="The crushers drawn to the same scale next to a 1.8 m person" style="width:100%;height:auto;font-family:Barlow Condensed, Arial Narrow, sans-serif">${g}</svg>`;
   }
+  // ---------- the crushers in one line-up, from the first day: picture, two numbers, one line, the price on a button (docs/PLANT.md 1) ----------
+  // [id, kind, name, two key numbers, one line]. The rules are in Career.offer, the pictures in shop_pics.js (tools/shop_pics.cjs)
+  const jawRow = (i, line) => [`T${i}`, 'Jaw', TIERS[i].name, `${TIERS[i].kw} kW`, `${fmt.n(TIERS[i].cap[1])} t/h`, line];
+  const CRUSHERS = [jawRow(0, 'The one you start with.'), jawRow(1, 'More than double the work.'), jawRow(2, 'For a proper quarry.'), jawRow(3, 'Eats metre-sized blocks.'), jawRow(4, 'The biggest jaw there is.'),
+    ['kjegle', 'Cone', 'Cone 90 kW', '90 kW', '170 t/h', 'Makes chippings: the good prices.'], ['cone1', 'Cone', 'Cone 250 kW', '250 kW', '440 t/h', 'More chippings, and rounder.'], ['cone2', 'Cone', 'Cone 600 kW', '600 kW', '1,150 t/h', 'The biggest cone there is.'],
+    ['hsi', 'Impact', 'Impact crusher', '315 kW', '220 t/h', 'Throws stone to bits. Cubical chippings.'], ['vsi', 'Impact', 'VSI sand crusher', '160 kW', '180 t/h', 'Stone against stone: makes sand.'],
+    ['mill', 'Hammers', 'Hammer mill', '250 kW', '190 t/h', 'Soft stone to garden gravel and lime.'], ['sizer', 'Rolls', 'Twin-shaft sizer', '300 kW', '420 t/h', 'Big teeth snap the rock. Little dust.'], ['rolls', 'Rolls', 'Four-roll crusher', '220 kW', '160 t/h', 'Two pairs of rolls: an even grain.'],
+    ['gyr', 'Gyratory', 'Gyratory crusher', '450 kW', '3,200 t/h', 'The giant. Trucks tip right into it.']];
+  const PART = { sikt: 'the screening plant', kjegle: 'a cone crusher', power: 'the transformer station', screen2: 'the large screen', stockloader: 'the wheel loader', T1: 'a PE-600×900' };
+  const listed = (L) => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
+  // what comes along or goes away with a purchase, in plain words
+  function offerNote(o) {
+    const p = o.parts.slice(0, -1).map(x => PART[x.id]), T = o.trade && !/^T/.test(o.trade.id);
+    return (p.length ? `<div class="with">Needs ${listed(p)}. It is in the price.</div>` : '') + (T ? `<div class="with">Your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'} goes in part exchange.</div>` : '');
+  }
+  function offerBtn(o, wide) {
+    const c = wide ? ' wide' : '';
+    if (o.state === 'econ') return `<button class="btn sm${c}" data-econ="1">Longer economy ›</button>`;
+    return `<button class="btn sm buy${c} ${save.money >= o.price ? 'pri' : 'short'}" ${/^T/.test(o.id) ? `data-tier="${o.id[1]}"` : `data-buy="${o.id}"`}>${kr(o.price)}</button>`;
+  }
+  let shopOpen = '';   // the machine whose details are open
+  function crusherMore(id, o) {
+    const u = UPGRADES.find(x => x.id === id), T = !u && TIERS[+id[1]], buys = o.state === 'buy';
+    const sum = buys && (o.parts.length > 1 || o.trade) ? `<div class="sum">${o.parts.map(p => { const v = UPGRADES.find(x => x.id === p.id), last = p === o.parts[o.parts.length - 1], back = last && o.trade ? o.trade.kr : 0; return `<span>${v ? v.name : TIERS[+p.id[1]].name}</span><b>${kr(p.price + back)}</b>${back ? `<span>Part exchange</span><b>−${kr(back)}</b>` : ''}`; }).join('')}<span>Price</span><b>${kr(o.price)}</b></div>` : '';
+    return `<div class="card mcmore"><div class="t">${u ? u.name : T.name}</div><div class="d">${u ? u.desc : T.note}</div>${T ? `<div class="spec">Feed opening ${fmt.n(T.gape)} mm · max block ${fmt.n(T.feed)} mm · CSS ${T.css[0]}–${T.css[1]} mm · ${fmt.n(T.cap[0])}–${fmt.n(T.cap[1])} t/h · ${T.kw} kW · ${T.rpm} rpm · ${T.weight} t</div>` : staSpec(id)}${sum}</div>`;
+  }
+  function crushersHTML() {
+    const look = Look.on ? 'new' : 'classic';
+    return `<h3 id="hCr">Crushers</h3><div class="mcs">${CRUSHERS.map(([id, kind, name, n1, n2, line]) => {
+      const o = Career.offer(save, id); if (o.state === 'no') return '';
+      const own = o.state === 'own', pic = typeof SHOP_PICS !== 'undefined' && SHOP_PICS[id], open = shopOpen === id;
+      return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${pic ? `<img src="${pic[look]}" alt="" decoding="async">` : ''}<em>${kind}</em>${own ? '<span class="chip run">Yours</span>' : ''}</button>
+        <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${o.state === 'buy' ? offerNote(o) : ''}
+        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : offerBtn(o, true)}</div></div>${open ? crusherMore(id, o) : ''}`; }).join('')}</div>`;
+  }
   function tabUpgrades(el) {
-    const to = Career.tierOffer(save);
-    let html = `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}<div class="spec">All ${Career.ek(save) > 1 ? 'five' : 'four'} drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
-    const crusherCard = (o, id) => `<div class="card"><div class="hd"><div><div class="t">${o.next.name}</div><div class="d">${o.next.note}</div></div><button class="btn sm ${save.money >= o.price ? 'pri' : ''}" ${id} data-tier="${o.next.id}" ${save.money >= o.price ? '' : 'disabled'}>${kr(o.price)}</button></div>
-      <div class="spec">Feed opening ${fmt.n(o.next.gape)} mm · max block ${fmt.n(o.next.feed)} mm · CSS ${o.next.css[0]}–${o.next.css[1]} mm · ${fmt.n(o.next.cap[0])}–${fmt.n(o.next.cap[1])} t/h · ${o.next.kw} kW · ${o.next.rpm} rpm · ${o.next.weight} t · trade-in −${kr(o.trade)}</div></div>`;
-    const more = Career.tierOffers(save).slice(1);
-    if (to) html += `<h3>New crusher</h3>${crusherCard(to, 'id="bTier"')}`;
-    if (more.length) html += `<h3>Or save up for a bigger one</h3><p class="muted">You do not have to buy every size. Skip one and put the money towards the next.</p>${more.map(o => crusherCard(o, '')).join('')}`;
+    let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}<div class="spec">All ${Career.ek(save) > 1 ? 'five' : 'four'} jaws drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
     const C = Career.cos(save);
     html += `<h3>Looks</h3><div class="card"><div class="d">Paint the crusher and the plant in your own colours. Paid with what you earn; it changes nothing but the look.</div>
       <div class="row" style="flex-wrap:wrap">${Career.PAINTS.filter(p => !p.veteran || save.veteran).map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
         return `<button class="btn sm ${on ? 'pri' : ''}" data-paint="${p.id}" ${!own && save.money < p.price ? 'disabled' : ''}><span style="display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.15em;margin-right:.4em;background:rgb(${col.join(',')});border:1px solid rgba(255,255,255,.4)"></span>${p.name}${own ? '' : ' · ' + kr(p.price)}</button>`; }).join('')}</div>
       <div class="row"><button class="btn sm ${C.decalOn ? 'pri' : ''}" id="bDecal" ${!C.decal && save.money < Career.DECAL_PRICE ? 'disabled' : ''}>${C.decal ? (C.decalOn ? 'Company name on the crusher: on' : 'Company name on the crusher: off') : 'Company name on the crusher · ' + kr(Career.DECAL_PRICE)}</button></div></div>`;
-    const groups = {};
-    for (const u of UPGRADES) { if (!u.req(save) && !Career.owned(save, u.id)) continue; (groups[u.group] = groups[u.group] || []).push(u); }
+    const groups = {}, isCr = new Set(CRUSHERS.map(x => x[0]));
+    for (const u of UPGRADES) if (!isCr.has(u.id)) (groups[u.group] = groups[u.group] || []).push(u);
     for (const g in groups) {
       html += `<h3>${g}</h3>`;
       for (const u of groups[g]) {
-        const own = Career.owned(save, u.id), p = Career.priceOf(save, u);
-        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div>${u.note && u.note(save) ? `<div class="d" style="margin-top:4px;color:var(--amber)">${u.note(save)}</div>` : ''}${staSpec(u.id)}</div>
-          ${own ? '<span class="chip run">Owned</span>' : `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-buy="${u.id}" ${save.money >= p ? '' : 'disabled'}>${kr(p)}</button>`}</div></div>`;
+        const o = Career.offer(save, u.id), own = o.state === 'own' || o.state === 'small';
+        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div>${u.note && u.note(save) ? `<div class="d" style="margin-top:4px;color:var(--amber)">${u.note(save)}</div>` : ''}${o.state === 'buy' ? offerNote(o) : ''}</div>
+          ${own ? `<span class="chip run">${o.state === 'small' && !Career.bought(save, u.id) ? 'Bigger one owned' : 'Owned'}</span>` : o.state === 'no' ? '<span class="chip off">Too heavy a jaw</span>' : offerBtn(o)}</div></div>`;
       }
     }
-    if (Career.ek(save) === 1 && save.tier >= 3 && !save.over) html += `<h3>More to build</h3><div class="card"><div class="d">A bigger jaw, bigger cones, a washing plant, a rail siding and more quarries are in the longer economy.</div><div class="row"><button class="btn sm" id="bMoreEcon">See the upgrade</button></div></div>`;
+    if (Career.ek(save) === 1 && !save.over) html += `<h3>More to build</h3><div class="card"><div class="d">A bigger jaw, bigger cones, a washing plant, a rail siding and more quarries are in the longer economy.</div><div class="row"><button class="btn sm" id="bMoreEcon">See the upgrade</button></div></div>`;
     html += `<p class="muted">Short of money? Borrow from the bank with the machines as security.</p>`;
     el.innerHTML = html;
     if ($('bMoreEcon')) $('bMoreEcon').onclick = () => upgradeDialog('equipment');
-    el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (Career.buyTier(save, +b.dataset.tier) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
+    el.querySelectorAll('[data-econ]').forEach(b => b.onclick = () => { if (tapOk()) upgradeDialog('equipment'); });
+    el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { shopOpen = shopOpen === b.dataset.more ? '' : b.dataset.more; Sound.ui('click'); renderOffice(); });
+    // too dear: say how much is missing. A machine that takes the place of another asks once more
+    const short = (o) => { if (save.money >= o.price) return false; const lend = Math.max(0, Career.loanLimit(save) - save.loan); toast(`${kr(Math.ceil(o.price - save.money))} short.${lend > 0 ? ` The bank lends you up to ${kr(lend)}.` : ''}`, 2800); return true; };
+    const sure = (b, o) => { if (!o.trade || /^T/.test(o.trade.id) || b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'Yes, swap'; toast(`It takes the place of your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'}. Tap again to swap.`, 3600); return false; };
+    el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { if (!tapOk() || short(Career.offer(save, 'T' + b.dataset.tier))) return; if (Career.buyTier(save, +b.dataset.tier) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const o = Career.offer(save, b.dataset.buy); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -947,11 +976,29 @@
   function soundOn() { if (save) return save.sound !== false; try { return localStorage.getItem(SND_KEY) !== '0'; } catch (e) { return true; } }
   function setSound(v) { if (save) { save.sound = v; Career.store(save); } try { localStorage.setItem(SND_KEY, v ? '1' : '0'); } catch (e) {} Sound.init(); Sound.setOn(v); }
   const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off';
+  // the two looks side by side, and switching between them: in Settings, on the one-time card and in the pause menu, any time
+  const lookRow = () => `<div class="row lookrow">${['new', 'classic'].map(k => { const on = Look.on === (k === 'new'); return `<button class="btn sm look ${on ? 'pri' : ''}" data-look="${k}" aria-pressed="${on}"><i style="background-image:url(${Look.thumb[k]})"></i><span>${on ? '✓ ' : ''}${k === 'new' ? 'New' : 'Classic'}</span></button>`; }).join('')}</div>`;
+  function setLook(v) {
+    Look.told(); Look.set(v); try { localStorage.setItem('rc_look', v); } catch (e) {} stillT = 0; studioEv('look', { k: v });
+    if (mode === 'office' && save) Render.prewarm(save, Career.weather(save, save.day));
+  }
+  let lookSeen = false;
+  function lookCheck() {   // once for everybody who played before: there are two looks, and one can switch any time
+    let seen = lookSeen; try { seen = seen || localStorage.getItem('rc_look_card') === '1'; } catch (e) {}
+    if (seen || !save || mode !== 'office' || fin || !(save.stats.days >= 1) || (window.RC_NOTOUR && DEV())) return;
+    if ($('adCard') || $('wnCard') || $('lookCard') || !$('coach').classList.contains('hidden')) { setTimeout(lookCheck, 1000); return; }
+    lookSeen = true; try { localStorage.setItem('rc_look_card', '1'); } catch (e) {}
+    const d = document.createElement('div'); d.id = 'lookCard'; $('ovMain').parentNode.appendChild(d);
+    const draw = () => {
+      d.innerHTML = `<div class="pad"><h2>Two looks</h2><p class="lead">Choose how the quarry looks. Tap a picture to switch.</p>${lookRow()}<p class="muted">You can switch any time: in Settings, or in the pause menu in the middle of a shift.</p><button class="btn pri" id="lookOk">Continue</button></div>`;
+      d.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); draw(); });
+      $('lookOk').onclick = () => { Look.told(); d.remove(); if (mode === 'office') renderOffice(); }; I18N.flush();
+    }; draw();
+  }
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
-    return `<h3>🌐 Language</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
-      <h3>Graphics</h3>
-      <div class="row lookrow">${['classic', 'new'].map(k => { const on = Look.on === (k === 'new'); return `<button class="btn sm look ${on ? 'pri' : ''}" data-look="${k}" aria-pressed="${on}"><i style="background-image:url(${Look.thumb[k]})"></i><span>${k === 'new' ? 'New' : 'Classic'}</span></button>`; }).join('')}</div><p class="muted">Only the picture changes: New has daylight, shadows and more depth. The machine, the stones and the money are the same. You can switch back any time.</p>
+    return `<h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p></div>
+      <h3>🌐 Language</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>
@@ -981,7 +1028,7 @@
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qStart(Math.max(qRatio, 1.5)); resize(); redraw(); };
-    document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { Look.told(); Look.set(b.dataset.look); try { localStorage.setItem('rc_look', b.dataset.look); } catch (e) {} stillT = 0; if (mode === 'office' && save) Render.prewarm(save, Career.weather(save, save.day)); redraw(); });
+    document.querySelectorAll('#ovMain [data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); redraw(); });
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
@@ -1023,7 +1070,6 @@
   // ---------- shift ----------
   function startShift() {
     qWait = 2500;
-    if (Look.asked && $('lookTip')) Look.told();
     armBack();
     Sound.init(); Sound.setOn(save.sound);
     weather = Career.weather(save, save.day);
@@ -1226,7 +1272,7 @@
   function whatsNewCheck() {
     if (!save || !Career.whatsNewDue(save)) return;
     if (mode !== 'office' || fin) return;   // never in a shift, on the report or in the finale
-    if ($('adCard') || $('wnCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
+    if ($('adCard') || $('wnCard') || $('lookCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
     save.whatsNew6 = 'seen'; Career.store(save); studioEv('whatsnew', { day: save.day });
     upgradeDialog('new');
   }
@@ -1379,6 +1425,8 @@
     ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Pause</h2>
       <span class="lab" id="pDate">${cap(Career.dateStr(save.day))} · ${wName}${wName ? ', ' : ''}${weather.temp} °C</span>
       <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${sndLabel(soundOn())}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
+      <span class="lab">Graphics</span>
+      <div class="row" id="pLook">${['new', 'classic'].map(k => `<button class="btn sm ${Look.on === (k === 'new') ? 'pri' : ''}" data-lookp="${k}">${k === 'new' ? 'New' : 'Classic'}</button>`).join('')}</div>
       <span class="lab">Speed</span>
       <div class="row">${SPEEDS.map(([v, n]) => `<button class="btn sm ${(save.speed === 2 ? 2 : 1) === v ? 'pri' : ''}" data-spd="${v}">${n}</button>`).join('')}</div>
       <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;
@@ -1386,6 +1434,7 @@
     { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(shiftT < DAY_LEN); }; }   // after 15:00 (overtime) it did not end early
     $('bHB').onclick = () => handbook(() => pauseMenu());
     $('bSetP').onclick = () => settings(() => pauseMenu());
+    ov.querySelectorAll('[data-lookp]').forEach(x => x.onclick = () => { setLook(x.dataset.lookp); ov.querySelectorAll('[data-lookp]').forEach(y => y.classList.toggle('pri', y === x)); });   // the picture behind the menu changes at once
     ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
     $('bSndT').onclick = () => { Sound.test(); setTimeout(() => { const st = Sound.state; const el = $('sndSt'); if (el) el.textContent = st === 'running' ? 'You should hear two short notes. If not, turn up the media volume on your phone.' : 'Sound is blocked by the browser (' + st + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     $('bSnd2').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd2').textContent = sndLabel(v); };
@@ -1408,6 +1457,7 @@
   }
   function backStep() {   // true = back was used on this screen; false = a root screen (the app may go to the background)
     if (kitDlg()) return true;   // a studio kit dialog is open: leave the game as it is
+    if ($('lookOk')) { $('lookOk').click(); return true; }
     if ($('wnLater')) { $('wnLater').click(); return true; }
     if ($('adCardOk')) { $('adCardOk').click(); return true; }
     if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
@@ -1788,7 +1838,7 @@
   const staName = (id) => id === 'jaw' ? 'Jaw crusher' : (Stations.get(id) || {}).name || '';
   function staSpec(buy) {
     const d = staOf(buy); if (!d) return '';
-    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.lineDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.</div>`
+    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.lineDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
       : Career.owned(save, buy) ? `<div class="spec">You can run it yourself in a shift: up to ${Math.round(Career.RUN.second * 100)}% more for what it makes.</div>` : '';
   }
   const jawLive = () => sim.m.state === 'run' || sim.m.state === 'relief';
