@@ -212,12 +212,13 @@ class MachineSim extends Sim {
   steel() { return this.dropSteel(); }
   soundSim() { return this; }
   // pieces of the panel that are the same on every machine
-  feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, set: (v) => { S.feed = clamp(v, lo, hi); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { S.auto = !S.auto; return S.auto; } } }; }
-  goBtn() { const m = this; return { get t() { return m.m.state === 'run' ? 'Stop' : 'Start'; }, get small() { return m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped'; }, get cls() { return m.m.state === 'run' ? 'stop' : 'go'; }, on: () => m.m.state === 'run' ? m.stop() : m.start() }; }
+  feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, set: (v) => { S.feed = clamp(v, lo, hi); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { S.auto = !S.auto; return S.auto ? 'AUTO sets the feeder.' : 'You set the feeder yourself.'; } } }; }
+  goBtn() { const m = this; return { t: () => m.m.state === 'run' ? 'Stop' : 'Start', small: () => m.fitT > 0 ? 'being fitted' : m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped', cls: () => m.m.state === 'run' || m.fitT > 0 ? '' : 'green', on: () => { if (m.fitT > 0) return ['The fitters are still at work.', 'warn']; if (m.m.state === 'run') m.stop(); else if (!m.start()) return ['Give it a moment to cool down.', 'warn']; } }; }
+  steelBtn(small) { return { t: 'Drop steel', small, on: () => { this.steel(); return 'A steel tooth lies on the feeder.'; } }; }
   // new wear parts: the fitters stop the machine, change them and start it again
-  change(f, say) { const M = this.m; if (this.fitT > 0) return false; this.fitT = 4; this.fitRun = M.state !== 'stop'; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; if (M.state === 'run') this.stop(); return true; }
+  change(f, say) { const M = this.m; if (this.fitT > 0) return ['The fitters are still at work.', 'warn']; this.fitT = 4; this.fitRun = M.state !== 'stop'; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; if (M.state === 'run') this.stop(); return 'The fitters wait until it stands still.'; }
   voice() { return this.mod.sound(this); }
-  settings() { const o = { auto: !!this.set.auto, on: this.m.state !== 'stop' }; for (const [id] of this.mod.sliders) o[id] = +this.set[id].toFixed(2); return Object.assign(o, this.mod.keep(this)); }
+  settings() { const o = { auto: !!this.set.auto, on: this.m.state !== 'stop' || this.fitT > 0 && !!this.fitRun }; for (const [id] of this.mod.sliders) o[id] = +this.set[id].toFixed(2); return Object.assign(o, this.mod.keep(this)); }
   // how well it is run just now, how full it is, the feeder on AUTO, and a machine nobody is watching started again
   run(dt) {
     const M = this.m, mod = this.mod, S = this.set, T = this.tier; this.lv = (this.lv || 0) + (mod.level(this) - (this.lv || 0)) * Math.min(1, dt * 24 * 1.5);

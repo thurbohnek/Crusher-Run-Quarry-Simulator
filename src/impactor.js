@@ -187,6 +187,7 @@ const Impactor = (() => {
   function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.35) / 0.4, 0, 1) * clamp(1.6 - sim.under(4) * 2.4, 0.3, 1); }
   // AUTO: feeds up to about 80 % of the motor, and at once less when the rotor slows down
   function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.8 - sim.avgLoad) * 60, -30, 9); }
+  const restart = (sim) => { if (!sim.m.broken.some(b => b)) sim.start(); };   // (nobody starts it again with a broken bar)
   function newBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; }
   const OUT_Y = 1072;
   function info(sim) {
@@ -295,7 +296,7 @@ const Impactor = (() => {
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], feedMin: 60,
+    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], feedMin: 60, free: restart,
     keep: (sim) => ({ wear: sim.m.wear.map(w => +w.toFixed(3)), broken: sim.m.broken.slice() }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
     level: (sim) => info(sim).load, quality, auto };
 })();
@@ -304,8 +305,8 @@ if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact cru
   ui: { views: { Machine: [-236, -100, 772, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 20, max: 45, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 20, 45); }, show: (v) => `${Math.round(v)} m/s` },
       { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.set.gap, set: (v) => { m.set.gap = clamp(v, 25, 120); }, show: (v) => `${Math.round(v)} mm` }],
-    btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, { t: 'Drop steel', small: 'test the aprons', on: () => m.steel() }],
-    gauges: (m) => [{ lab: 'Motor', sub: 'of rated', get: () => m.load, max: 1.5, band: [0.6, 1], hot: true }, { lab: 'Rotor', sub: 'm/s', get: () => m.m.tipV || 0, max: 45, band: null, hot: false }, { lab: 'Output', sub: 't/h', get: () => m.tphNow, max: 300, band: [120, 300], hot: false }, { lab: 'Bars left', sub: '%', get: () => 100 * clamp(1 - Impactor.info(m).wear, 0, 1), max: 100, band: [20, 100], hot: false }],
+    btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, m.steelBtn('test the aprons')],
+    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 45, max: 1 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 300, max: 1 }, { lab: 'Blow bars', get: () => clamp(1 - Impactor.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }],
     tip: (m) => { const M = m.m, w = Impactor.info(m).wear, S = m.set;
       if (M.vib > 0.3) return ['A bar is broken and the rotor shakes. Fit new bars.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Fit new bars.' : 'The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', '']; if (w > 0.95) return ['The blow bars are worn out. Fit new bars.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
       if (M.tipV < S.tip * 0.88) return ['The rotor is losing speed. Feed less.', 'bad']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.4) return ['A lot of dust. Slow the rotor or open the gap.', 'warn']; if (m.winKg > 60 && m.under(63) < 0.55) return ['Coarse stone. Close the gap or speed up the rotor.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return ['It runs well.', '']; },

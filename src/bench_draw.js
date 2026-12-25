@@ -101,7 +101,11 @@
       const k = detail(w, h, o.cap), c = off(w * k, h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x * k, -y * k); draw(g); if (Look.on && o.finish !== false) Look.finish(c, k, o.finish || { light: 0.5, rimA: 0.45 });
       const S = { c: [c], k, x, y, w, h }; for (let i = 0; i < 2 && !o.flat; i++) { const p = S.c[i], q = off(p.width / 2, p.height / 2), f = q.getContext('2d'); f.imageSmoothingQuality = 'high'; f.drawImage(p, 0, 0, q.width, q.height); S.c.push(q); } return S;
     }
-    function put(S) { const u = view.camZ * RS / S.k; ctx.drawImage(S.c[Math.min(S.c.length - 1, u < 0.27 ? 2 : u < 0.54 ? 1 : 0)], S.x, S.y, S.w, S.h); }
+    function put(S, world) {
+      const u = view.camZ * RS / S.k, c = S.c[Math.min(S.c.length - 1, u < 0.27 ? 2 : u < 0.54 ? 1 : 0)]; if (!world) { ctx.drawImage(c, S.x, S.y, S.w, S.h); return; }
+      // only the piece that is on the screen: close up most of a big picture is outside it
+      const q = c.width / S.w, x0 = Math.max(0, Math.floor((seen.x0 - S.x) * q)), y0 = Math.max(0, Math.floor((seen.y0 - S.y) * q)), x1 = Math.min(c.width, Math.ceil((seen.x1 - S.x) * q)), y1 = Math.min(c.height, Math.ceil((seen.y1 - S.y) * q)); if (x1 > x0 && y1 > y0) ctx.drawImage(c, x0, y0, x1 - x0, y1 - y0, S.x + x0 / q, S.y + y0 / q, (x1 - x0) / q, (y1 - y0) / q);
+    }
     const free = (S) => { if (S) S.c.forEach(drop); };
     // sprites of moving parts by name; painted again when the key changes (worn, clogged), one a picture
     let spr = {}, sprF = -1;
@@ -164,9 +168,9 @@
       seen.x0 = -C.ox / C.Z - m; seen.x1 = (W - C.ox) / C.Z + m; seen.y0 = -C.oy / C.Z - m; seen.y1 = (H - C.oy) / C.Z + m;
       fx(sim, L); sweepSprites(sim, dt); ctx.setTransform(1, 0, 0, 1, 0, 0); drawSceneCached(sur, weather, C, sx, sy, L, dt);
       ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS + sx, C.oy * RS + sy);
-      drawStacker(sim, L); put(lay.back); drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
+      drawStacker(sim, L); put(lay.back, true); drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
-      art.before(ctx, sim, dt); put(lay.front); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt);
+      art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt);
       ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt); ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (L.dark > 0.01) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, C, L.dark); }
       const vk = cv.width + 'x' + cv.height + Look.tag; if (vk !== vigK) { vigK = vk; drop(vig); vig = off(cv.width, cv.height); const g = vig.getContext('2d'), w = cv.width, h = cv.height, r = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, Look.on ? 'rgba(10,12,24,.32)' : 'rgba(0,0,0,.42)'); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, w, h); g.fillStyle = r; g.fillRect(0, 0, w, h); }
