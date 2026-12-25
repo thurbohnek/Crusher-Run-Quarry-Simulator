@@ -4,6 +4,10 @@
 - Hammermølle fra PE-900, tannvalse og firevalse fra PE-1200, gyrator fra PE-1500. Bare pris og størrelse avgjør. Tidlig spill er uendret. Priser og inntekt er satt så sluttspillet blir like langt som før.
 - Hver maskin har sin egen lyd. Den maskinen man kjørte sist, gjøres klar på forhånd, og en maskin man går fra, står slik man forlot den.
 - En finger på maskinen går først til maskinens egen `tap(x, y, phase)`; to fingre zoomer alltid.
+## 2026-12-25 – slagknuser, firevalseknuser og tannvalseknuser finjustert (gren `st-hsi`, ikke pushet)
+- Stein setter seg fast på hver sin måte: blokk i innløpet, klump under prallplata, klump oppå valsene, blokk som stopper tennene. Spilleren løsner den med fingeren (`tap(x, y, phase)` på sim-objektet). Gjør han ikke noe, løser mannskapet det på omtrent 10 sekunder.
+- Stål kommer av seg selv nå og da. Detektoren holder materen i 7 sekunder. Trykk på stålet for å løfte det av; på AUTO gjør mannskapet det.
+- Fullere trakt og kammer, tydeligere utslag på `good`, kort sakte film når spilleren løsner stein. «Drop steel» er byttet med «Big load», og to av maskinene har «Slow motion».
 
 ## 2026-12-25 kveld – nye maskiner man kjører selv, og jevnere bilde (gren `machines`, ikke på main/live)
 - **Sju maskiner ved siden av kjeften:** kjegle (800/1200/1800), slagknuser, VSI, hammermølle, sizer, firevalser og gyratorisk. ⇄-knappen i skiftet bytter. Bare maskinen man ser på er full fysikk; kjeften går videre som snitt. Kontrakt: `docs/STATIONS.md`.

@@ -16,8 +16,8 @@
    carried off to the side and drops in a skip.
    ============================================================ */
 const Sizer = (() => {
-  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 1.5, kw: 220, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
-    feeder: 4200, feedMm: [110, 640, 330], loadA: 1.5e6, maxCurrent: 1.72, cap: 700, goodTph: 560, rpm: 16 };
+  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 1.5, kw: 300, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
+    feeder: 4200, feedMm: [110, 640, 330], loadA: 1.5e6, maxCurrent: 1.72, cap: 700, goodTph: 420, rpm: 16 };
   const CX = 330, SY = 560, RB = 104, RT = 196, NT = 4, STEP = TAU / NT, V0 = 0.8, VMAX = 1.4, LOSS = 26, LIFE = 42000, FAV = 420e3;   // LOSS: how much of a tooth is gone when it is worn out
   const HOUSE = [[-70, -80], [-70, 130], [25, 403], [-52, 560], [-95, 640], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 640], [712, 560], [638, 398], [790, 146], [790, -80]], OUT_Y = 1072;
   const SKIP = { x0: -352, x1: -204, y0: 640, y1: 812 }, v2 = (p) => p.map(([x, y]) => ({ x, y }));
@@ -44,44 +44,51 @@ const Sizer = (() => {
     // the needle: what the motor gives, and the peak of each bite on top of it
     M.peak *= Math.exp(-dt * 5); M.vTip = M.w * RT * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.22 + 0.62 * M.ir + 0.75 * M.peak) * T.kw * T.maxCurrent : 0;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.6)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
-    let hop = 0; for (const b of sim.rocks) if (b.x < 780 && b.x > 0 && b.y < SY - 60 && !b.rock.scroll) hop += b.rock.A; M.hop = hop / 150000; S.hold = M.hop > (M.held ? 0.7 : 0.95); M.held = S.hold; M.feedOk = M.w > 0.6 * set && !(M.back > 0);
+    let hop = 0; for (const b of sim.rocks) if (b.x < 780 && b.x > 0 && b.y < SY - 60 && !b.rock.scroll) hop += b.rock.A; M.hop = hop / 120000; S.hold = M.hop > (M.held ? 0.7 : 0.95); M.held = S.hold; M.feedOk = (sim.jam || M.w > 0.6 * set) && !(M.back > 0);
     M.gap += clamp(S.gap / T.mmpx - M.gap, -16 * dt, 16 * dt); const k = Math.round(M.wear * 12);
     if (k !== M.wk) { M.wk = k; for (const b of M.rolls) { const sg = b.th[0].user.roll; for (let i = 0; i < NT; i++) hulls(i, sg, M.wear).forEach((h, j) => b.th[i * 2 + j].setVerts(h)); } }
-    const sp = M.w * (M.back > 0 ? -1 : 1), h = half(M.gap); M.a += sp * dt;
+    const J = sim.jam; if (J && M.state === 'run') { M.w = 0; M.peak = 0.9 + 0.25 * Math.sin(sim.time * 31); M.heat = Math.min(M.heat, 0.5); M.stallT = 0; }
+    const trn = J ? J.p * 0.62 + (1 - J.p) * 0.012 * Math.sin(sim.time * 44) : 0, back = J ? (trn - (J.trn || 0)) / dt : 0; if (J) J.trn = trn;
+    const sp = M.w * (M.back > 0 ? -1 : 1) - back, h = half(M.gap); M.a += sp * dt;
     for (const [i, b] of M.rolls.entries()) { const sg = i ? 1 : -1; b.vx = (CX + sg * h - b.x) / dt; b.vy = 0; b.w = -sg * sp; }
   }
   // Reverse: the shafts turn outwards for a moment, lift what sits between the teeth, and what they could not break is screwed away
   function reverse(sim) {
-    const M = sim.m; if (M.back > 0 || sim.fitT > 0) return false; if (M.state === 'trip' && M.timer > 1.5) return false; M.state = 'run'; M.tripWhy = null; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = false; M.w = 0; M.back = 1.5; sim.emit('start');
+    const M = sim.m; if (sim.jam && M.state === 'run') { sim.jam.p = 1; sim.jam.hand = true; return true; } if (M.back > 0 || sim.fitT > 0) return false; if (M.state === 'trip' && M.timer > 1.5) return false; M.state = 'run'; M.tripWhy = null; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = false; M.w = 0; M.back = 1.5; sim.emit('start');
     for (const b of sim.rocks) if (b.x < 760 && b.y > SY - RT - 160 && b.y < SY + 150 && !b.rock.passed && (b.rock.steel || (b.rock.tries = (b.rock.tries || 0) + (b.rock.jamT > 0 ? 1 : 0)) > 1)) scroll(sim, b);
     return true;
   }
   function scroll(sim, b) { const r = b.rock; if (r.scroll) return; r.scroll = 1; r.sv = 60; b.mask = 0; b.cat = 0; b.gravityScale = 0; b.canSleep = false; sim.m.cnt.scroll++; sim.tell('scroll', { steel: r.steel }); }
   function after(sim, dt) {
     const M = sim.m, run01 = clamp(M.w / M.wR, 0, 1.6), [L, Rr] = M.rolls, tl = new Map(), tr = new Map(); M.ride = 0;
-    for (const b of sim.rocks) { const r = b.rock; if (r.scroll) { carry(sim, b, dt); continue; } if (r.passed) continue;
+    for (const b of sim.rocks) { const r = b.rock; if (r.scroll) { carry(sim, b, dt); continue; } if (r.passed || r.up || r.held) continue;
       if (b.x < 5 && b.y > 200 && b.y < 640) { scroll(sim, b); continue; }        // rolled over the sill by itself
       if (Math.abs(b.y - SY) > RT + r.rad || b.x > 760) continue; for (const arb of b.touch) { const o = arb.A.body === b ? arb.B : arb.A; if (o.body !== L && o.body !== Rr) continue; const q = arb.pts[0], m = o.body === L ? tl : tr, e = m.get(b), tt = o.user.tooth; if (!e || (tt !== undefined) > (e.tooth !== undefined) || q.y > e.y) m.set(b, { x: q.x, y: q.y, tooth: tt }); } }
-    if (M.w > 0.12 && !(M.back > 0) && M.state === 'run') {
+    if (M.w > 0.12 && !(M.back > 0) && M.state === 'run' && !sim.jam) {
       const done = new Set(); let jam = false;
       for (const [b0, cl] of tl) {
         if (b0.dead || done.has(b0)) continue; const prev = new Map([[b0, null]]); let q = [b0], end = null;
-        for (let d = 0; d < 3 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tr.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o) || o.rock.scroll) continue; prev.set(o, b); nq.push(o); } } q = nq; }
-        if (!end) continue; const ch = []; for (let b = end; b; b = prev.get(b)) { ch.push(b); done.add(b); } const cr = tr.get(end), ang = Math.atan2(cr.y - cl.y, cr.x - cl.x), low = Math.max(cl.y, cr.y), st = ch.find(b => b.rock.steel);
+        for (let d = 0; d < 3 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tr.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o) || o.rock.scroll || o.rock.held) continue; prev.set(o, b); nq.push(o); } } q = nq; }
+        if (!end) continue; if (sim.jamDue <= 0 && b0 === end && b0.rock.De > 330 * clamp(1 + sim.jamDue * 0.03, 0.6, 1) && !b0.rock.steel && !b0.rock.mat.soil) { sim.stick(b0, 'block', 'part', SAY); return; } const ch = []; for (let b = end; b; b = prev.get(b)) { ch.push(b); done.add(b); } const cr = tr.get(end), ang = Math.atan2(cr.y - cl.y, cr.x - cl.x), low = Math.max(cl.y, cr.y), st = ch.find(b => b.rock.steel);
         // it lies across the tips: the teeth cannot get hold of it. They scratch at it, and in the end it goes to the side
-        if (low < SY - tipR(M.wear) * 0.86 && !st) { for (const b of ch) { const r = b.rock; if (r.steel) continue; M.ride++; r.riding = 0.3; r.rideT = (r.rideT || 0) + dt; r.rub = (r.rub || 0) + dt * run01 * 3; if (r.rub > 1) { r.rub = 0; sim.grindRock(b, tl.get(b) || cl, tr.get(b) || cr); break; } if (r.rideT > 5) scroll(sim, b); } continue; }
+        if (low < SY - tipR(M.wear) * 0.86 && !st) { for (const b of ch) { const r = b.rock; if (r.steel) continue; M.ride++; r.riding = 0.3; r.rideT = (r.rideT || 0) + dt; r.rub = (r.rub || 0) + dt * run01 * 3; if (r.rub > 1) { r.rub = 0; sim.grindRock(b, tl.get(b) || cl, tr.get(b) || cr); break; } if (r.rideT > 11) scroll(sim, b); } continue; }
         if (st) { sim.emit('toggle', { x: st.x, y: st.y }); sim.emit('sparks', { x: cl.x, y: cl.y }); M.w = 0; M.peak = 1.4; M.wear = Math.min(1.1, M.wear + 0.02); sim.shake = 9; st.rock.jamT = 1; sim.trip('steel'); return; }
         let w = null, wF = Infinity; for (const b of ch) { if (sim.time - b.rock.born < 0.05) continue; const F = b.rock.mat.soil ? 1 : Rocks.Fcrit(b.rock, ang) * 0.42 * (1 + 0.45 * M.wear); if (F < wF) { wF = F; w = b; } } if (!w) continue; const r = w.rock; r.nipped = 2;
         if (r.mat.soil) { sim.crumble(w, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, 1, 40); continue; }
-        const u = wF / FAV; if (u > 1) { jam = true; r.jamT = (r.jamT || 0) + dt; M.w *= Math.exp(-dt * 30); M.peak = Math.max(M.peak, 1); if (sim.rng() < dt * 4) sim.emit('sparks', { x: cl.x, y: cl.y }); continue; }
+        const u = wF / FAV; if (u > 1) { jam = true; M.jamB = w; r.jamT = (r.jamT || 0) + dt; M.w *= Math.exp(-dt * 30); M.peak = Math.max(M.peak, 1); if (sim.rng() < dt * 4) sim.emit('sparks', { x: cl.x, y: cl.y }); continue; }
         M.peak = Math.max(M.peak, 0.75 * u); r.crushT += dt * clamp((1 / u - 1) * 8 + 9, 9, 40) * (0.5 + 0.5 * run01); if (r.crushT > 0.3 && r.stage === 0 && r.De > 120) { r.stage = 1; sim.crackRock(w, ang); } if (r.crushT < 1) continue;
         snap(sim, w, cl.tooth !== undefined ? cl : cr, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, u);
       }
       M.jam = jam ? M.jam + dt : Math.max(0, M.jam - dt * 2);
-      if (M.jam > 0.7) { M.jam = 0; M.cnt.jam++; if (sim.set.auto) { sim.tell('jam', {}); reverse(sim); } else sim.trip('jam'); }
+      if (M.jam > 0.7) { M.jam = 0; M.cnt.jam++; if (M.jamB && !M.jamB.dead) sim.stick(M.jamB, 'block', 'part', SAY); }
     }
-    for (const b of sim.rocks) { const r = b.rock; if (b.x > 780 || r.passed || r.scroll) continue; const v = Math.abs(b.vx) + Math.abs(b.vy); r.lazy = v < 40 ? (r.lazy || 0) + dt : 0; if (r.lazy > 0.9 && M.w > 0.1) { r.lazy = 0.3; b.vx += (CX - b.x) * 0.3 + (sim.rng() - 0.5) * 90; b.vy -= 40 + sim.rng() * 70; } }
+    for (const b of sim.rocks) { const r = b.rock; if (b.x > 780 || r.passed || r.scroll || r.held || r.up) continue; const v = Math.abs(b.vx) + Math.abs(b.vy); r.lazy = v < 40 ? (r.lazy || 0) + dt : 0; if (r.lazy > 0.9 && M.w > 0.1) { r.lazy = 0.3; b.vx += (CX - b.x) * 0.3 + (sim.rng() - 0.5) * 90; b.vy -= 40 + sim.rng() * 70; } }
   }
+  const SAY = 'A block has stopped the teeth. Drag the teeth back.';
+  // a block that stands in the teeth and stops them: turned back a little it tips over, and then it is bitten
+  function jamPose(sim, J) { J.dx = J.dy = 0; const q = Math.sin(sim.time * 44) * (1 - J.p); J.ox = q * 1.5; J.oy = -J.p * 40 + q; J.oa = J.p * 1.05 + q * 0.01; if (sim.rng() < 0.02) sim.emit('grind', { x: J.b.x, y: J.b.y, mass: 0.5 }); }
+  function jamFree(sim, J) { const b = J.b, x = b.x, y = b.y + b.rock.rad * 0.4; sim.m.w = sim.m.wR * 0.8; sim.m.jam = 0; sim.m.peak = 1.2; sim.emit('snap', { x, y, mass: b.rock.mass, mat: b.rock.mat.key }); sim.emit('split', { x, y, mass: 60, mat: b.rock.mat.key }); sim.shatter(b, 4, x, y, { fines: 0.02, kick: 150, spin: 3, lift: 0 }); }
+  const grab = (sim, J, x, y, near) => sim.m.rolls.some(b => Math.hypot(x - b.x, y - b.y) < RT + near * 0.5);
   // the bite: the stone cracks where the tooth stands in it, in two, or three when it is long
   function snap(sim, b, at, x, y, u) {
     const M = sim.m, r = b.rock, g = M.gap * T.mmpx, big = r.De > 210, m = r.mass, K = clamp(Math.round(r.De / (g + 110)) + 1, 2, 4), mat = r.mat.key, sz = r.De; M.cnt.snap++;
@@ -102,7 +109,7 @@ const Sizer = (() => {
   function info(sim) { const M = sim.m; return { amps: M.amps, speed: M.vTip || 0, wear: M.wear, hop: M.hop, ride: M.ride || 0 }; }
   function newTeeth(sim) { sim.m.wear = 0; }
   function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(250) - 0.5) / 0.4, 0, 1); }
-  function auto(sim) { const M = sim.m; return Math.min(clamp((0.55 - sim.lv) * 70, -40, 14), clamp((0.8 - sim.avgLoad) * 90, -60, 14)) - (M.heat > 0.4 ? 60 : 0); }
+  function auto(sim) { const M = sim.m; return Math.min(clamp((0.8 - sim.lv) * 70, -40, 16), clamp((0.95 - sim.avgLoad) * 90, -60, 16)) - (M.heat > 0.4 ? 60 : 0); }
   const sound = (sim) => { const M = sim.m, u = clamp((M.vTip || 0) / V0, 0, 1.6), l = clamp(M.peak || 0, 0, 1.2); return { g: 0.025 * u + 0.08 * l, f: 170 + 90 * u + 120 * l, l: Math.max(1, NT * 2 * M.w / TAU), o: 46 + 22 * u - 10 * l, og: 0.035 * u + 0.03 * l }; };
 
   // ============ the picture (called only with a screen; X: what bench_draw.js lends out) ============
@@ -110,12 +117,12 @@ const Sizer = (() => {
     const { rgb, mixc, lin, poly, nut, slab, pocketBox, cut, plates, bar } = X, BX = { x: -380, y: -210, w: 1480, h: 1480 };
     const IN = [[-70, -80], [-70, 130], [-95, 300], [-95, 960], [60, 1075], [60, 1092], [602, 1092], [602, 1075], [755, 960], [755, 640], [712, 560], [690, 470], [638, 398], [790, 146], [790, -80]];
     function back(g) {
-      const G = Machine.G; if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
+      if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
       X.wall(g, IN, -80, 1092, { more: (q) => { q.fillStyle = lin(q, CX - 200, 0, CX + 200, 0, [0, 'rgba(226,218,200,0)'], [0.5, 'rgba(226,218,200,.2)'], [1, 'rgba(226,218,200,0)']); q.fillRect(CX - 200, 60, 400, 1030); for (const s of [-1, 1]) X.shadow(q, CX + s * half(46) + 18, SY + 30, RB * 0.9, RT * 1.16, 0.72); } });
       // the chute to the skip: its far side
       const P = mixc(X.paint(T), [30, 34, 44], 0.3), ch = [[-128, 96], [-60, 96], [25, 403], [-215, 537], [-215, 300]]; slab(g, ch, P, { w: 8 });
       X.pocket(g, [[-112, 128], [-74, 128], [-8, 384], [-104, 440]], [70, 76, 86], 22); X.pocket(g, [[-202, 310], [-142, 214], [-126, 450], [-202, 494]], [70, 76, 86], 22); for (const y of [340, 400, 460]) nut(g, -122 + (y - 340) * 0.09, y, 5.5);
-      if (X.on) X.Look.pit(g); else { g.fillStyle = '#26282b'; g.fillRect(G.BELT_X0 - 60, 1080, G.BELT_X1 - G.BELT_X0 + 140, 190); }
+      X.pit(g);
       // skip: legs and the inside
       for (const x of [SKIP.x0 + 16, SKIP.x1 - 30]) bar(g, x, SKIP.y1, 16, 1130 - SKIP.y1, [92, 98, 108], true);
       g.fillStyle = X.on ? lin(g, 0, SKIP.y0, 0, SKIP.y1, [0, '#4a5058'], [1, '#181a20']) : '#3b3e42'; g.fillRect(SKIP.x0 - 4, SKIP.y0 + 48, SKIP.x1 - SKIP.x0 + 8, 60); bar(g, SKIP.x0 - 10, SKIP.y0 + 42, SKIP.x1 - SKIP.x0 + 20, 9, [150, 112, 30]);
@@ -123,7 +130,7 @@ const Sizer = (() => {
     function front(g) {
       const P = X.paint(T), ru = T.rust;
       const body = [[800, 156], [1100, 156], [1100, 1090], [602, 1090], [602, 1075], [755, 960], [755, 640], [712, 560], [690, 470], [638, 398], [786, 156]]; slab(g, body, P, { w: 12 });
-      for (const [y0, y1, x0] of [[214, 350, 860], [386, 526, 800], [562, 702, 872], [738, 878, 872], [914, 1036, 800]]) for (const [a, b] of [[x0, 936], [966, 1078]]) if (b - a > 50) pocketBox(g, a, y0, b, y1, P);
+      for (const [y0, y1, x0] of [[214, 350, 860], [386, 526, 800], [562, 702, 850], [738, 878, 850], [914, 1036, 800]]) for (const [a, b] of [[x0, 936], [966, 1078]]) if (a !== 966 || y0 !== 562 && y0 !== 738) pocketBox(g, a, y0, b, y1, P);
       const left = [[-70, -80], [-70, 130], [-128, 130], [-128, -80]]; slab(g, left, P, { w: 8 });
       const low = [[25, 403], [-30, 474], [-52, 560], [-95, 640], [-95, 960], [60, 1075], [60, 1090], [-60, 1090], [-172, 990], [-172, 518]]; slab(g, low, P, { w: 11 }); for (const [y0, y1] of [[660, 790], [822, 952]]) pocketBox(g, -162, y0, -132, y1, P, 7);
       cut(g, [[790, 146], [638, 398], [690, 470], [712, 560], [755, 640], [755, 960], [602, 1075]], 30); cut(g, [[60, 1075], [-95, 960], [-95, 640], [-52, 560], [-30, 474], [25, 403]], 30);
@@ -131,7 +138,7 @@ const Sizer = (() => {
       poly(g, [[30, 396], [36, 412], [-212, 550], [-220, 534]]); g.fillStyle = X.on ? lin(g, 0, 396, 10, 420, [0, '#e6e4dc'], [0.4, '#8b8f94'], [1, '#3b3f46']) : '#8d908f'; g.fill(); g.strokeStyle = 'rgba(8,10,18,.7)'; g.lineWidth = 2; g.stroke();
       plates(g, [-70, 130], [-70, -80], 15); plates(g, [790, 146], [638, 398], 17, 3); plates(g, [638, 398], [690, 470], 13, 1); plates(g, [690, 470], [712, 560], 13, 1); plates(g, [712, 560], [755, 640], 13, 1); plates(g, [-95, 640], [-52, 560], 13, 1); plates(g, [-52, 560], [-30, 474], 13, 1); plates(g, [-95, 960], [-95, 640], 13); plates(g, [755, 640], [755, 960], 13); plates(g, [60, 1075], [-95, 960], 15); plates(g, [755, 960], [602, 1075], 15);
       for (let y = -50; y < 110; y += 74) nut(g, -106, y, 7, ru); for (const [x, y] of [[800, 552], [820, 652], [820, 726], [820, 802], [820, 892], [780, 1060], [900, 1060], [1020, 1060]]) nut(g, x, y, 8, ru); for (let y = 550; y < 640; y += 60) nut(g, -147, y, 6.5, ru);
-      X.plate(g, 884, 584, 0.82, [T.name, `${T.kw} kW · 2 shafts`, 'Feed 640 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 890, 762, 0.82); X.stripes(g, 800, 156, 1100, 170);
+      X.plate(g, 962, 584, 0.78, [T.name, `${T.kw} kW · 2 shafts`, 'Feed 640 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 985, 762, 0.76); X.stripes(g, 800, 156, 1100, 170);
     }
     function skipFront(g) { const S = SKIP, c = X.on ? [222, 168, 34] : [190, 146, 40]; slab(g, [[S.x0 - 6, S.y0 + 74], [S.x1 + 6, S.y0 + 74], [S.x1 - 8, S.y1 + 8], [S.x0 + 8, S.y1 + 8]], c, { w: 8 }); bar(g, S.x0 - 12, S.y0 + 64, S.x1 - S.x0 + 24, 14, c); for (const x of [S.x0 + 34, (S.x0 + S.x1) / 2, S.x1 - 34]) bar(g, x - 5, S.y0 + 80, 10, S.y1 - S.y0 - 78, c, true); }
     // a shaft: a ring of teeth further in, the drum, and the ring in front of it
@@ -155,16 +162,16 @@ const Sizer = (() => {
         // a lamp on the wall: green forwards, amber in reverse, red when it has tripped
         const c = M.state === 'trip' ? '#ff4a30' : M.back > 0 ? '#ffb52e' : M.state === 'run' ? '#7dea62' : '#5a5f66', on = M.state !== 'trip' && !(M.back > 0) || sim.time * 3 % 1 < 0.6; g.fillStyle = '#1b1d22'; g.beginPath(); g.arc(-99, -112, 19, 0, TAU); g.fill(); g.fillStyle = on ? c : '#3a3d43'; g.beginPath(); g.arc(-99, -112, 14, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(-103, -117, 4, 0, TAU); g.fill(); } };
   }
-  return { art, sound, T, HOUSE, OUT_Y, SKIP, home: { x: 330, y: 200 }, layout, inside, build, drive, after, grain, info, reverse, newTeeth, quality, auto, tooth, free: reverse, soft: true, defaults: { feed: 220, v: 0.8, gap: 100 }, sliders: [['feed', 0, 420], ['v', 0.4, 1.4], ['gap', 60, 160]], feedMin: 40,
+  return { art, sound, T, HOUSE, OUT_Y, SKIP, home: { x: 330, y: 200 }, layout, inside, build, drive, after, grain, info, reverse, newTeeth, quality, auto, tooth, free: reverse, soft: true, defaults: { feed: 260, v: 0.7, gap: 100 }, sliders: [['feed', 0, 420], ['v', 0.4, 1.4], ['gap', 60, 160]], jamFind() {}, jamPose, jamFree, grab, feedMin: 40,
     keep: (sim) => ({ wear: +sim.m.wear.toFixed(3) }), worn: (sim) => sim.m.wear, level: (sim) => sim.m.hop || 0 };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'sizer', name: 'Twin-shaft sizer', short: 'Sizer', kind: 'line', blurb: 'Two slow shafts with huge teeth bite big blocks in half. Little dust, great force.',
   owned: (s) => !!(s.up && s.up.sizer), make: (s, o = {}) => new MachineSim(s, { machine: Sizer, seed: o.seed, weather: o.weather, set: o.set }),
-  ui: { views: { Machine: [-380, -150, 860, 1222], Teeth: [-90, 130, 760, 860], Plant: [-1700, -900, 2300, 1330] },
+  ui: { views: { Machine: [-370, -150, 890, 1222], Teeth: [-90, 130, 760, 860], Plant: [-1700, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'v', lab: 'Shaft speed', min: 0.4, max: 1.4, step: 0.1, get: () => m.set.v, set: (v) => { m.set.v = clamp(v, 0.4, 1.4); }, show: (v) => `${v.toFixed(1)} m/s` },
       { id: 'gap', lab: 'Tooth gap', min: 60, max: 160, step: 10, get: () => m.set.gap, set: (v) => { m.set.gap = clamp(v, 60, 160); }, show: (v) => `${Math.round(v)} mm` }],
-    btns: (m) => [m.goBtn(), { t: 'Reverse', small: 'clear a jam', cls: () => m.m.state === 'trip' ? 'call' : '', on: () => Sizer.reverse(m) ? 'The shafts turn back and let go.' : ['Give it a moment first.', 'warn'] }, { t: 'New teeth', small: 'both shafts', on: () => m.change(() => Sizer.newTeeth(m), 'New teeth on both shafts.') }, m.steelBtn('test the teeth')],
+    btns: (m) => [m.goBtn(), { t: 'Reverse', small: 'clear a jam', cls: () => m.m.state === 'trip' ? 'call' : '', on: () => Sizer.reverse(m) ? 'The shafts turn back and let go.' : ['Give it a moment first.', 'warn'] }, { t: 'New teeth', small: 'both shafts', on: () => m.change(() => Sizer.newTeeth(m), 'New teeth on both shafts.') }, m.loadBtn()],
     gauges: (m) => [{ lab: 'Torque', get: () => m.load, max: 1.6, hot: 1.15 }, { lab: 'Hopper', get: () => m.level, max: 1.2, band: [0.25, 0.9], hot: 0.98 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 800, max: 1 }, { lab: 'Teeth', get: () => clamp(1 - m.m.wear, 0, 1), max: 1, band: [0.15, 1] }],
-    tip: (m) => { const M = m.m; if (M.state === 'trip') return [M.tripWhy === 'steel' ? 'Steel between the teeth! Press Reverse to lift it out.' : 'A stone too strong for the teeth. Press Reverse to let it go.', 'bad']; if (M.back > 0) return ['The shafts turn back and let go. What they cannot break goes to the skip.', 'warn']; if (M.state === 'stop') return ['Press Start and watch the teeth bite.', '']; if (M.wear > 0.95) return ['The teeth are worn down. Fit new teeth.', 'bad']; if (M.jam > 0.15) return ['The teeth are stuck in a hard stone.', 'bad'];
-      if (M.held) return ['The hopper is full. The feeder waits.', '']; if (m.rocks.some(b => b.rock.scroll === 1)) return ['Too big or too strong: the teeth carry it to the skip.', '']; if (m.lv < 0.2) return ['The teeth are waiting for stone. Feed more.', '']; if (M.wear > 0.7) return ['Blunt teeth grip badly. Think about a new set.', 'warn']; return ['It bites well.', '']; },
-    help: ['Two slow shafts bite big blocks and snap them. Small stone falls straight through.', 'Watch the torque: a stone that is too strong stops the shafts. Press Reverse to let go of it.', 'Steel and oversize are carried to the skip on the left. AUTO feeds and clears jams by itself.'] } });
+    tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m; if (M.state === 'trip') return [M.tripWhy === 'steel' ? 'Steel between the teeth! Press Reverse to lift it out.' : 'A stone too strong for the teeth. Press Reverse to let it go.', 'bad']; if (M.back > 0) return ['The shafts turn back and let go. What they cannot break goes to the skip.', 'warn']; if (M.state === 'stop') return ['Press Start and watch the teeth bite.', '']; if (M.wear > 0.95) return ['The teeth are worn down. Fit new teeth.', 'bad']; 
+      if (M.held) return ['The hopper is full. The feeder waits.', '']; if (m.rocks.some(b => b.rock.scroll === 1)) return ['Too big or too strong: the teeth carry it to the skip.', '']; if (m.lv < 0.2) return ['The teeth are waiting for stone. Feed more.', '']; if (M.wear > 0.7) return ['Blunt teeth grip badly. Think about a new set.', 'warn']; return m.zone > 0.6 ? ['Well fed! This pays best.', ''] : ['It bites well.', '']; },
+    help: ['Two slow shafts bite big blocks and snap them. Small stone falls straight through.', 'A block can stop the teeth. Drag the teeth back with your finger, or press Reverse. The crew is slower.', 'A full hopper pays best. Steel and stone it cannot break go to the skip on the left.'] } });
