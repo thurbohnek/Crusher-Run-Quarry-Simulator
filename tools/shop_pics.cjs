@@ -6,9 +6,9 @@ process.chdir(require('path').join(__dirname, '..'));
 const { chromium } = require('playwright'), fs = require('fs'), { html } = require('../test/look_page'), OUT = 'src/shop_pics.js';
 const PW = 340, PH = 255, Q = 0.72;
 // jaws: [x, y, zoom] of the middle of the picture (Render.lookAt); machines: the part of it in its own units
-const PICS = {
+const CONE = [-820, -600, 820, 630], PICS = {
   T0: { tier: 0 }, T1: { tier: 1 }, T2: { tier: 2 }, T3: { tier: 3 }, T4: { tier: 4 },
-  kjegle: { st: 'cone', up: { kjegle: true, cone: 0 } }, cone1: { st: 'cone', up: { kjegle: true, cone: 1 } }, cone2: { st: 'cone', up: { kjegle: true, cone: 2 } },
+  kjegle: { st: 'cone', box: CONE, up: { kjegle: true, cone: 0 } }, cone1: { st: 'cone', box: CONE, up: { kjegle: true, cone: 1 } }, cone2: { st: 'cone', box: CONE, up: { kjegle: true, cone: 2 } },
   hsi: { st: 'hsi' }, vsi: { st: 'vsi' }, mill: { st: 'mill' }, sizer: { st: 'sizer' }, rolls: { st: 'rolls' }, gyr: { st: 'gyr' } };
 const BOX = JSON.parse(process.env.BOX || 'null') || {};
 const extra = `<script>

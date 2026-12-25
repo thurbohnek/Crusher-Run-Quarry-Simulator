@@ -37,7 +37,8 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
 ## Money (career.js, owner: framework)
 - `D.sta = { id: { t: playedSec, g: goodSec, kg } }` in the shift's tallies; plain JSON. `Career.stationPay(s, D)`.
 - secondary: bonus = up to +8 % of the value of the products of the secondary, by goodSec. line: a daily income unattended, up to +40 % when run well.
-- The line machines are ordinary purchases: hammer mill from the PE-900, twin-shaft sizer and four-roll from the PE-1200, gyratory from the PE-1500. Prices in
+- The line machines are ordinary purchases, for sale from day one (`Career.offer`). Beside a jaw smaller than the one they belong to (mill PE-900, sizer and
+  four-roll PE-1200, gyratory PE-1500) they earn a part of their income only (`Career.lineShare`). Prices in
   UPGRADES, income in `Career.LINES` (paid back in 50 shifts down to 45, faster when run). They are balanced so the late game keeps the length it had on
   353a970: after a change of either, run `node test/late_game.js 450 2 1` with and without `NOMACH=1` and compare the day of `cone2`.
 - Missing data = today's numbers.

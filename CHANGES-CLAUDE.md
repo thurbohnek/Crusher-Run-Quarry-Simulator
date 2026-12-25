@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – butikken (gren `st-shop`, ikke pushet, ikke prøvd på telefon)
+- Equipment starter med alle 14 knusere side om side fra dag 1: bilde, to tall, én linje og pris på knappen. Trykk på bildet for mer.
+- Prisen er eneste lås (`Career.offer`). Det en maskin ikke klarer seg uten, følger med i prisen. Størrelser kan hoppes over; det man ikke har kjøpt, teller ikke hos banken eller i en redningsaksjon (`up.skip`). Kjegle og slagknuser kan byttes i hverandre.
+- Hammermølle, sizer, firevalse og gyratory gir bare en del av inntekten ved en liten kjeft (`Career.lineShare`), så tidlig kjøp ikke blir en snarvei. Kortet sier hvor mye.
+- Quarries vises fra dag 1 med det som mangler. Gammel økonomi har samme priser og varer som før.
+- Grafikkvalg: øverst i Settings, ett engangskort, og knapper i pausemenyen.
+- Bildene lages med `node tools/shop_pics.cjs` (kjør på nytt når tegningen av en maskin er endret). Tester: `test/shop_test.js`, `test/shop_ui_test.js`.
+
 ## 2026-12-25 natt – hele verket samtidig (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
 - Lite kart under toppfeltet viser maskinene man eier, med lampe. Trykk, eller sveip mot naboen, og bildet glir dit. ⇄-knappen og det gamle panelet er borte: hver maskin har samme skjerm som kjeften (målere til høyre, fem knapper nederst, Show all).
 - Maskinene man ikke ser på, kan få problemer: melding, rød lampe, trykk for å gå dit. Mannskapet ordner det etter 45 sekunder. Å la være koster ingenting, å ordne det gir litt av bonusen. Kjeften kan ha en blokk på tvers når man kommer tilbake.

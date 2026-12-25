@@ -590,7 +590,7 @@
     const lvH = save.estate ? save.estate.mgr || 0 : 0;
     el.innerHTML = `
       ${mine.length ? `<div class="card goalbox"><span class="lab">Your quarries: ${mine.length + 1} of ${Career.QUARRIES.length}</span><div class="t">Your managers earn ${kr(pay)} a day</div><div class="d">It is paid with every shift you work, wherever you work it.</div></div>`
-        : `<div class="card goalbox"><span class="lab">Your quarries: 1 of ${Career.QUARRIES.length}</span><div class="t">${can ? 'Ready for a second quarry' : 'A second quarry'}</div><div class="d">Buy one and build it up. A manager keeps this one running and pays you a share of what you earn here yourself. You can change place any day.</div>${can ? '' : `<div class="needs">${needs.map(([n, d]) => `<div class="${d ? 'y' : ''}">${d ? '✓' : '○'} ${cap(n)}</div>`).join('')}</div>`}</div>`}
+        : `<div class="card goalbox"><span class="lab">Your quarries: 1 of ${Career.QUARRIES.length}</span><div class="t">${can ? 'Ready for a second quarry' : 'A second quarry'}</div><div class="d">Buy one and build it up. A manager keeps this one running and pays you a share of what you earn here yourself. You can change place any day.</div>${can ? '' : `<div class="lab">What it takes first</div><div class="needs">${needs.map(([n, d]) => `<div class="${d ? 'y' : ''}">${d ? '✓' : '○'} ${cap(n)}</div>`).join('')}</div>`}</div>`}
       <h3>You run this one</h3>
       <div class="card qc on">${quarryArt(here, save)}<div class="hd"><div><div class="t">${Career.QUARRIES[here].name}</div><div class="d">${plantText(save)}</div></div><span class="chip run">You are here</span></div>
         <div class="spec">Mostly ${Career.depositName(save)}${myPay > 0 ? ` · you earn about ${kr(myPay)} a day here` : ''}${Career.QUARRIES[here].known ? `<br>${Career.QUARRIES[here].known}` : ''}</div>
@@ -822,7 +822,7 @@
   // what comes along or goes away with a purchase, in plain words
   function offerNote(o) {
     const p = o.parts.slice(0, -1).map(x => PART[x.id]), T = o.trade && !/^T/.test(o.trade.id);
-    return (p.length ? `<div class="with">Needs ${listed(p)}. It is in the price.</div>` : '') + (T ? `<div class="with">Your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'} goes in part exchange.</div>` : '');
+    return (p.length ? `<div class="with">Needs ${listed(p)}: included.</div>` : '') + (T ? `<div class="with">Your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'} goes in part exchange.</div>` : '');
   }
   function offerBtn(o, wide) {
     const c = wide ? ' wide' : '';
@@ -1434,7 +1434,7 @@
     { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(shiftT < DAY_LEN); }; }   // after 15:00 (overtime) it did not end early
     $('bHB').onclick = () => handbook(() => pauseMenu());
     $('bSetP').onclick = () => settings(() => pauseMenu());
-    ov.querySelectorAll('[data-lookp]').forEach(x => x.onclick = () => { setLook(x.dataset.lookp); ov.querySelectorAll('[data-lookp]').forEach(y => y.classList.toggle('pri', y === x)); });   // the picture behind the menu changes at once
+    ov.querySelectorAll('[data-lookp]').forEach(x => x.onclick = () => { ov.querySelectorAll('[data-lookp]').forEach(y => y.classList.toggle('pri', y === x)); setTimeout(() => setLook(x.dataset.lookp), 30); });   // the button answers first: the picture behind the menu is painted anew
     ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
     $('bSndT').onclick = () => { Sound.test(); setTimeout(() => { const st = Sound.state; const el = $('sndSt'); if (el) el.textContent = st === 'running' ? 'You should hear two short notes. If not, turn up the media volume on your phone.' : 'Sound is blocked by the browser (' + st + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     $('bSnd2').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd2').textContent = sndLabel(v); };
