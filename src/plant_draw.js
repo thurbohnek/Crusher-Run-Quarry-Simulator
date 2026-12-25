@@ -61,9 +61,16 @@
   // dust: thin torn tufts that drift with the wind, never a cloud. A list of its own, so the size follows the machine's scale
   const plantDust = [];
   function dustAt(x, y, n, spd, size, col, up = 30) { for (let i = 0; i < n; i++) { if (plantDust.length > 46) plantDust.shift(); const a = Math.random() * TAU, v = spd * (0.3 + Math.random() * 0.8); plantDust.push({ x: x + Math.cos(a) * size * 0.3, y: y + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - up, r: size * (0.6 + Math.random() * 0.8), t: 0, max: 1.1 + Math.random() * 1.7, col, u: Math.random() * 4 | 0, f: Math.random() < 0.5 ? -1 : 1 }); } }
+  // a tuft in the colour of the stone and the light; a few colours, so a few small pictures (the oldest goes)
+  const tuftC = new Map();
+  function tuft(col, L, u) {
+    const c0 = mixc(col, L.col, 0.3).map(v => Math.round(v / 10) * 10), key = c0.join() + u + Look.tag; let c = tuftC.get(key); if (c) return c; c = off(96, 96); const g = c.getContext('2d');
+    if (Look.on) g.drawImage(LookM.puff(u), 0, 0, 96, 96); else { const q = g.createRadialGradient(48, 48, 2, 48, 48, 47); q.addColorStop(0, 'rgba(255,255,255,.62)'); q.addColorStop(0.5, 'rgba(255,255,255,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 96); }
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(c0); g.fillRect(0, 0, 96, 96); tuftC.set(key, c); if (tuftC.size > 24) { const k = tuftC.keys().next().value; drop(tuftC.get(k)); tuftC.delete(k); } return c;
+  }
   function drawDust(L, dt, wind = 14) {
     const dim = Math.min(1, 26 / Math.max(1, plantDust.length)); let w = 0;
-    for (const d of plantDust) { d.t += dt; if (d.t > d.max) continue; plantDust[w++] = d; const k = d.t / d.max; d.vx += (wind - d.vx) * dt * 1.6; d.vy += (-16 - d.vy) * dt * 1.8; d.x += d.vx * dt; d.y += d.vy * dt; const q = d.r * (1 + k * 1.5); if (hid(d.x, d.y, q)) continue; ctx.globalAlpha = (0.2 + 0.14 * dim) * (1 - k) * (k < 0.14 ? k / 0.14 : 1); ctx.drawImage(tintedPuff(d.col, L, Look.on ? d.u : undefined), d.x - q * d.f, d.y - q * 0.62, q * 2 * d.f, q * 1.24); }
+    for (const d of plantDust) { d.t += dt; if (d.t > d.max) continue; plantDust[w++] = d; const k = d.t / d.max; d.vx += (wind - d.vx) * dt * 1.6; d.vy += (-16 - d.vy) * dt * 1.8; d.x += d.vx * dt; d.y += d.vy * dt; const q = d.r * (1 + k * 1.5); if (hid(d.x, d.y, q)) continue; ctx.globalAlpha = (0.2 + 0.14 * dim) * (1 - k) * (k < 0.14 ? k / 0.14 : 1); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.f, 1); ctx.drawImage(tuft(d.col, L, Look.on ? d.u : 0), -q, -q * 0.62, q * 2, q * 1.24); ctx.restore(); }
     plantDust.length = w; ctx.globalAlpha = 1;
   }
   const pathOf = (g, P) => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
@@ -97,7 +104,7 @@
     // scoring down the face
     const N = makeNoise(41); g.strokeStyle = 'rgba(20,20,22,.4)'; g.lineWidth = 1.6; for (let i = 0; i < l / 9 * (1 + wear); i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = N.r(), x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, d = 3 + N.r() * 10; g.beginPath(); g.moveTo(x - d, y + (N.r() - 0.5) * 5); g.lineTo(x + d, y + (N.r() - 0.5) * 5); g.stroke(); }
     // worn: hollows ground into the face, brighter than the rest
-    if (wear > 0.1) for (let i = 0; i < 26 * wear; i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = 0.1 + N.r() * 0.8, x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, a = Math.atan2(q[1] - p[1], q[0] - p[0]), w = 12 + N.r() * 26; g.fillStyle = 'rgba(24,24,28,.34)'; g.beginPath(); g.ellipse(x, y, w, 5 + 8 * wear, a, 0, TAU); g.fill(); g.strokeStyle = 'rgba(248,246,238,.6)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, w, 5 + 8 * wear, a, 0.2, 2.9); g.stroke(); }
+    if (wear > 0.1) for (let i = 0; i < 26 * wear; i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = 0.1 + N.r() * 0.8, x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, a = Math.atan2(q[1] - p[1], q[0] - p[0]), w = 12 + N.r() * 26; g.fillStyle = 'rgba(232,230,222,.3)'; g.beginPath(); g.ellipse(x, y, w, 4 + 9 * wear, a, 0, TAU); g.fill(); g.strokeStyle = 'rgba(20,20,26,.4)'; g.lineWidth = 1.4; g.stroke(); }
     g.restore(); pathOf(g, P); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 2; g.stroke();
   }
   function hazard(g, x, y, w, h, st = 16) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#e9b11c'; g.fillRect(x, y, w, h); g.fillStyle = '#1b1b1b'; for (let i = -h; i < w + h; i += st * 2) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + st, y + h); g.lineTo(x + i + st + h, y); g.lineTo(x + i + h, y); g.fill(); } g.restore(); }
@@ -306,7 +313,7 @@
       const g = ctx, x = 236, y = -640; g.strokeStyle = '#5b6067'; g.lineWidth = 10; g.beginPath(); g.moveTo(118, -780); g.lineTo(x, -780); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e2ac22'; g.fillRect(x - 18, y, 36, 34); g.fillStyle = sim.set.auto ? '#8ff07a' : '#50564c'; g.beginPath(); g.arc(x, y + 14, 6, 0, TAU); g.fill();
     }
     function plate(sim) {
-      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 583, 953); g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 });
+      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); { const t = `${I18N.t('Setting')} ${T.css[0]}–${T.css[1]} mm`; g.font = `600 ${Math.min(18, 18 * 138 / g.measureText(t).width)}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.fillText(t, 583, 953); } g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 });
       const n = Math.ceil((1 - sim.wear) * 5 - 0.001); for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? n > 2 ? '#5f9e3e' : n > 1 ? '#d99a1c' : '#c93a22' : '#a29c8e'; g.fillRect(648 + i * 15, 962, 12, 11); }   // what is left of the liners
     }
     // steel in the feed must be seen at once: drawn over the dust, with an orange edge
@@ -354,6 +361,10 @@
       else if (e.t === 'thud' && Math.random() < wet) dustAt(e.x, e.y, 2, 70 * s, 24 * s, col, 20 * s);
     }
   }
+  // the yard behind (look.js, drawFar) asks how much ground the plant takes up: the machine and a lorry's length on each side
+  for (const C of [ConeSim, typeof GyrSim === 'undefined' ? null : GyrSim]) if (C) Object.assign(C.prototype, {
+    stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0 } }; }, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
+  });
   ConeSim.prototype.near = function (g, C) { void C; ConeArt.near(g, this); ConeArt.feedBack(g, this); ConeArt.productBack(g, this); };
   ConeSim.prototype.paint = function (P) {
     plantOwn('cone' + this.tier.id); sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);

@@ -19,7 +19,7 @@ const say = (n, r) => console.log(`     ${n}: ${r.tph.toFixed(0)} t/h, level ${r
 const base = (n, r) => { say(n, r); ok(r.bal < 1e-6, n + ': mass balance, worst error ' + r.bal.toExponential(1) + ' of what went in'); ok(!r.inSteel, n + ': no stone in the steel (' + r.inSteel + ')'); ok(!r.away, n + ': no stone out of the machine (' + r.away + ')'); ok(!r.hang, n + ': no stone hangs over 14 s (' + r.hang + ')'); ok(r.p50 < 2.5, n + ': median step under 2.5 ms'); };
 // overfed and far too tight until it trips, then cleared and started; and once more
 const abuse = (n, s) => {
-  let st = 0, t0 = 0, ups = 0; const r = run(s, full ? 260 : 150, (s, t) => {
+  let st = 0, t0 = 0, ups = 0; const r = run(s, full ? 260 : 220, (s, t) => {
     const M = s.m; if (st === 0) { s.set.auto = false; s.set.tph = s.tier.tph[1]; s.setCss(s.tier.css[0]); if (s.isPlant === 'cone') s.level = Math.min(s.level, 1); if (M.state === 'trip') { st = 1; t0 = t; } else if (t - t0 > 40) { M.heat = 1.1; } }
     else if (st === 1 && t > t0 + 1) { s.clear(); s.setCss(s.tier.cssStd); s.set.auto = true; st = 2; t0 = t; }
     else if (st === 2) { if (M.state === 'trip') { st = 1; t0 = t; } else if (M.state === 'stop' && !(s.clearing > 0)) s.start(); else if (M.state === 'run' && t > t0 + 45) { ups++; st = ups < 2 ? 0 : 3; t0 = t; } }
