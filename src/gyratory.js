@@ -33,7 +33,7 @@ class GyrSim {
     this.world = new Phys.World({ gy: this.g, velIters: 7, posIters: 2 }); this.world.sleepLin = 12 / this.mmpx;
     this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false };
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
-    this.K = 3.6;                                           // EST: the picture is a slice; the whole ring is about this many slices
+    this.minMw = 15; this.K = 3.6;                                           // EST: the picture is a slice; the whole ring is about this many slices
     this.SZ = GyrSim.SZ; this.mat = MATS[o.mat || 'gneis'];
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, 95, 170, T.rpm), tph: num(q.tph, 0, T.tph[1], o.tph ?? 1600), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.F = [0, 0]; this.fill = [0, 0]; this.high = [0, 0]; this.level = 0; this.drop = 0; this.clearing = 0; this.tramp = null; this.sumJ = 0; this.good = 0; this.calmT = 0; this.load = 0; this.ease = 0;
@@ -117,7 +117,8 @@ class GyrSim {
   callTruck() { if (this.truck) return false; this.wait = 0.2; this.called = 1; this.emit('horn', { x: -900, y: -900 }); return true; }
   // auto: a new truck backs in when there is room in the hopper; by hand: so many tonnes an hour, whatever the level
   truckStep(dt) {
-    const S = this.set, M = this.m; let t = this.truck; this.feedNow = S.auto ? this.tphIn : S.tph;
+    const S = this.set, M = this.m, L = this.loader; let t = this.truck; L.busy = !!t; L.t = !t ? 0 : t.ph === 'in' ? 0.5 : t.ph === 'dump' ? 1.5 : t.bed > 0 ? 2.5 : 3 + clamp(t.t / 3.1, 0, 1);   // (loader: what audio.js listens to)
+    this.feedNow = S.auto ? this.tphIn : S.tph;
     if (!t) {
       const stop = M.state !== 'run' || this.clearing > 0; this.wait -= dt;
       if (this.wait > 0 || stop && !this.called) return;
@@ -140,7 +141,7 @@ class GyrSim {
   room(it) { const y = GG.TAIL[1] + 40, x = GG.TAIL[0] + 90 + it.r * 0.6; for (const b of this.rocks) if (b.y < -300 && Math.hypot(b.x - x, b.y - y) < b.rock.rad + it.r + 14) return false; return this.level < 1.12 || it.r < 40 && this.level < 1.18; }
   tip(t, it) {
     const x = GG.TAIL[0] + 90 + it.r * 0.6, y = GG.TAIL[1] + 40, far = this.fill[1] + this.high[1] < this.fill[0] + this.high[0], b = this.addRock(it.poly, x, y, it.a, it.mat, { tex: it.rock.tex }); if (!b) return; for (const k of ['id', 'vpoly', 'cv', 'cvk', 'cvn', 'cvWet', 'cvLook', 'dirty', 'lc', 'lcn', 'lspx', 'lk', 'la', 'lx', 'ly', 'lcon', 'still', 'pa']) if (it.rock[k] !== undefined) b.rock[k] = it.rock[k]; if (b.rock.cv) b.rock.fromLoad = true; if (it.rock.cell) { b.rock.cell = it.rock.cell; if (it.rock.cell.own === it.rock) it.rock.cell.own = b.rock; } it.rock.cv = it.rock.lc = it.rock.cell = null; b.vx = far ? 620 + this.rng() * 720 : 160 + this.rng() * 460; b.vy = 170; b.w = 0.8 + this.rng();
-    if (it.steel) { this.bal.steelIn++; this.emit('steelIn'); this.event('steelIn'); } else { this.take(b.rock.mass); b.rock.big = it.big || 0; this.emit('dust', { x: x + 40, y: y + 70, amount: 1.4, mat: this.mat.key }); }
+    if (it.steel) { this.bal.steelIn++; this.emit('steelIn'); this.event('steelIn'); } else { this.take(b.rock.mass); b.rock.big = it.big || 0; if (b.rock.mass > 150 && this.time - (this.dumpT || -1) > 0.7) { this.dumpT = this.time; this.emit('dump', { x, y, mass: Math.min(90, b.rock.mass * 0.2) }); } this.emit('dust', { x: x + 40, y: y + 70, amount: 1.4, mat: this.mat.key }); }
   }
   offer(d, x, y, vx, vy, mat = this.mat) { const fol = this.rng() * Math.PI, b = this.addRock(Rocks.genBlockPoly(d / 2 / this.mmpx / 0.88, mat, this.rng, fol), x, y, this.rng() * TAU, mat, { fol }); if (b) { b.vx = vx; b.vy = vy; this.take(b.rock.mass); } return b; }
   // ---------- crushing ----------

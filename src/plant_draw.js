@@ -28,14 +28,14 @@
     const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || 0) * RS, sy = (Math.random() - .5) * (opt.shake || 0) * RS;
     if (frameNo % 60 === 0) sweepPiles();
     ctx.setTransform(1, 0, 0, 1, 0, 0); QK = RS * clamp(Math.ceil(cam.zSettled * 4) / 4, 0.5, 1.5);
-    drawSceneCached(sim, weather, C, sx, sy, L, dt);
+    plantOwn(sim.isPlant + (sim.tier.id ?? '')); drawSceneCached(sim, weather, C, sx, sy, L, dt);
     // a machine in its own units: at (x, y) of the plant, s plant units per unit of the machine
     const at = (x, y, s, f) => {
       const Z = C.Z * s, ox = C.ox + x * C.Z, oy = C.oy + y * C.Z, m = 24 / Z, q0 = QK, z0 = view.camZ;
       seen.x0 = -ox / Z - m; seen.x1 = (W - ox) / Z + m; seen.y0 = -oy / Z - m; seen.y1 = (H - oy) / Z + m; view.camZ = Z;
       QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); f(); QK = q0; view.camZ = z0;
     };
-    sim.paint({ at, L, dt, t: opt.time || 0, weather });
+    plantFresh = 0; sim.paint({ at, L, dt, t: opt.time || 0, weather }); nearWork();
     ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const vk = cv.width + 'x' + cv.height;
@@ -49,15 +49,25 @@
   const plantPics = {}, PIC_PX = 3.2e6; let plantOwner = '';
   function plantSpr(id, x0, y0, x1, y1, f, o) {
     const A = (x1 - x0) * (y1 - y0), k = Math.min(Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
-    if (s && s.key !== key && s.tag === Look.tag && !(o && o.must) && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
+    if (s && s.key !== key && s.tag === Look.tag && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
     if (!s || s.key !== key) {
       const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(c.width / (x1 - x0), 0, 0, c.height / (y1 - y0), -x0 * c.width / (x1 - x0), -y0 * c.height / (y1 - y0)); const keep = ctx; ctx = g; try { f(); } finally { ctx = keep; }
       if (Look.on) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); if (s) drop(s.c); s = plantPics[id] = { key, c, tag: Look.tag }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
   }
+  // the same for what stands still behind (near): it is painted into the cached scene, so it changes only when the zoom crosses a
+  // doubling. Then the old picture is stretched, new ones are painted one a frame, and when all are ready the scene is painted again
+  const nearJobs = new Map(); let nearDid = false;
+  function plantNear(id, x0, y0, x1, y1, f, o) {
+    const g = ctx, k = Math.min(RS * Math.pow(2, clamp(Math.ceil(Math.log2(cam.zSettled || 0.5) - 0.12), -2, 1)), Math.sqrt(PIC_PX / ((x1 - x0) * (y1 - y0)))), key = k.toFixed(3) + Look.tag, s = plantPics[id];
+    const paint = () => { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), c = off(w, h), q = c.getContext('2d'); q.setTransform(w / (x1 - x0), 0, 0, h / (y1 - y0), -x0 * w / (x1 - x0), -y0 * h / (y1 - y0)); swapCtx(q, f); if (Look.on && o) Look.finish(c, k, o); if (plantPics[id]) drop(plantPics[id].c); plantPics[id] = { key, c, tag: Look.tag }; };
+    if (!s || s.tag !== Look.tag) paint(); else if (s.key !== key) nearJobs.set(id, paint); else nearJobs.delete(id);
+    g.drawImage(plantPics[id].c, x0, y0, x1 - x0, y1 - y0);
+  }
+  function nearWork() { if (plantHold > 0 || !nearJobs.size) { if (nearDid && !nearJobs.size) { nearDid = false; layerGen++; } return; } const [id, f] = nearJobs.entries().next().value; nearJobs.delete(id); f(); nearDid = true; if (!nearJobs.size) { nearDid = false; layerGen++; } }
   // another machine: the pictures of the last one go (each is a few megabytes)
-  function plantOwn(id) { if (plantOwner === id) return; plantOwner = id; for (const k in plantPics) { drop(plantPics[k].c); delete plantPics[k]; } plantDust.length = 0; }
+  function plantOwn(id) { if (plantOwner === id) return; plantOwner = id; for (const k in plantPics) { drop(plantPics[k].c); delete plantPics[k]; } nearJobs.clear(); plantDust.length = 0; }
   // dust: thin torn tufts that drift with the wind, never a cloud. A list of its own, so the size follows the machine's scale
   const plantDust = [];
   function dustAt(x, y, n, spd, size, col, up = 30) { for (let i = 0; i < n; i++) { if (plantDust.length > 46) plantDust.shift(); const a = Math.random() * TAU, v = spd * (0.3 + Math.random() * 0.8); plantDust.push({ x: x + Math.cos(a) * size * 0.3, y: y + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - up, r: size * (0.6 + Math.random() * 0.8), t: 0, max: 1.1 + Math.random() * 1.7, col, u: Math.random() * 4 | 0, f: Math.random() < 0.5 ? -1 : 1 }); } }
@@ -70,7 +80,7 @@
   }
   function drawDust(L, dt, wind = 14) {
     const dim = Math.min(1, 26 / Math.max(1, plantDust.length)); let w = 0;
-    for (const d of plantDust) { d.t += dt; if (d.t > d.max) continue; plantDust[w++] = d; const k = d.t / d.max; d.vx += (wind - d.vx) * dt * 1.6; d.vy += (-16 - d.vy) * dt * 1.8; d.x += d.vx * dt; d.y += d.vy * dt; const q = d.r * (1 + k * 1.5); if (hid(d.x, d.y, q)) continue; ctx.globalAlpha = (0.2 + 0.14 * dim) * (1 - k) * (k < 0.14 ? k / 0.14 : 1); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.f, 1); ctx.drawImage(tuft(d.col, L, Look.on ? d.u : 0), -q, -q * 0.62, q * 2, q * 1.24); ctx.restore(); }
+    for (const d of plantDust) { d.t += dt; if (d.t > d.max) continue; plantDust[w++] = d; const k = d.t / d.max; d.vx += (wind - d.vx) * dt * 1.6; d.vy += (-16 - d.vy) * dt * 1.8; d.x += d.vx * dt; d.y += d.vy * dt; const q = d.r * (1 + k * 1.5); if (hid(d.x, d.y, q)) continue; ctx.globalAlpha = (0.24 + 0.16 * dim) * (1 - k) * (k < 0.14 ? k / 0.14 : 1); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.f, 1); ctx.drawImage(tuft(d.col, L, Look.on ? d.u : 0), -q, -q * 0.62, q * 2, q * 1.24); ctx.restore(); }
     plantDust.length = w; ctx.globalAlpha = 1;
   }
   const pathOf = (g, P) => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
@@ -150,11 +160,9 @@
         g.fillStyle = '#cfc7b6'; g.fillRect(700, 1030, 240, 9);
       }
       motor(g, sim);
-      sprite2(g, 'coneBack' + T.id, -720, -20, 720, 870, () => back(sim), { light: 0.5, must: 1 });   // (part of the cached scene: never a stretched one)
-      void p;
+      void p; void T;
     }
-    // sprite() of the game draws on ctx; here on any canvas
-    function sprite2(g, id, x0, y0, x1, y1, f, o) { swapCtx(g, () => spr(id, x0, y0, x1, y1, f, o)); }
+    const backPic = (sim) => plantNear('coneBack', -720, -20, 720, 870, () => back(sim), { light: 0.5 });
     const spr = plantSpr;
     function motor(g, sim) {
       const p = sim.tier.paint[0], x = 770, y = 905; g.fillStyle = 'rgba(12,10,16,.5)'; g.beginPath(); g.ellipse(x + 90, 1032, 150, 9, 0, 0, TAU); g.fill();
@@ -330,7 +338,7 @@
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
       head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
     }
-    return { near, dyn, productBack, feedBack, spr, motor };
+    return { near, backPic, dyn, productBack, feedBack, spr, motor };
   })();
   // grains with their own shape (six-sided chips of several cuts), lit from above. All of one colour go in one path: a dozen fills for a thousand grains
   const grainBy = new Map();
@@ -361,13 +369,13 @@
       else if (e.t === 'thud' && Math.random() < wet) dustAt(e.x, e.y, 2, 70 * s, 24 * s, col, 20 * s);
     }
   }
-  // the yard behind (look.js, drawFar) asks how much ground the plant takes up: the machine and a lorry's length on each side
+  // the yard behind (look.js, drawFar) asks how much ground the plant takes up, and audio.js where a truck is in its visit: the machine and a lorry's length on each side
   for (const C of [ConeSim, typeof GyrSim === 'undefined' ? null : GyrSim]) if (C) Object.assign(C.prototype, {
-    stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0 } }; }, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
+    stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0, kind: 'dumper' }, T1: 1, T2: 2, T3: 3, T4: 4 }; }   /* (T1..T4: the parts of a truck's visit, for the sound of it) */, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
   });
-  ConeSim.prototype.near = function (g, C) { void C; ConeArt.near(g, this); ConeArt.feedBack(g, this); ConeArt.productBack(g, this); };
+  ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => { plantNear('coneNear', -1720, -900, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneNear2', -1720, -900, 520, 1200, () => { ConeArt.feedBack(ctx, this); ConeArt.productBack(ctx, this); }); }); };
   ConeSim.prototype.paint = function (P) {
-    plantOwn('cone' + this.tier.id); sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
+    sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
     P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });
   };
   PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };

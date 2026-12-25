@@ -262,7 +262,7 @@ class ConeSim {
       const kg = k === cells.length - 1 ? left - given : left * Math.pow(o.A, 1.12) / geo; given += kg;
       const cen = Poly.centroid(o.q), loc = o.q.map(q => ({ x: q.x - cen.x, y: q.y - cen.y, f: q.f })), rx = cen.x * c - cen.y * s, ry = cen.x * s + cen.y * c, x = b.x + rx, y = b.y + ry;
       const vx = b.vx - b.w * ry + (this.rng() - 0.5) * 60, vy = b.vy + b.w * rx + (this.rng() - 0.3) * 50, th = Math.min(r.th, 2.2 * Math.sqrt(o.A)), mw = Poly.minWidth(loc);
-      if (o.A >= minA && mw >= 9) {
+      if (o.A >= minA && mw >= (this.minMw || 9)) {
         const nb = this.addRock(loc, x, y, b.a, r.mat, { tex: r.tex, tox: r.tox + cen.x, toy: r.toy + cen.y, thick: th });
         if (nb) { nb.setMass(kg, kg * Poly.inertia(nb.rock.poly)); nb.rock.mass = kg; nb.vx = vx; nb.vy = vy; nb.w = b.w + (this.rng() - 0.5) * 2; if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; } else if (r.pcv) { nb.rock.pcv = r.pcv; nb.rock.pcvk = r.pcvk; nb.rock.pox = r.pox + cen.x; nb.rock.poy = r.poy + cen.y; } out.push(nb); return; }
       }
