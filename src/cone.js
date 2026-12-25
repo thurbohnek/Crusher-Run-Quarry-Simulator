@@ -9,14 +9,16 @@
    The head hangs from a pivot above and is swung by an eccentric below: when the left side closes, the right side opens.
    The bowl (outer liner) screws up and down to change the setting; hydraulic cylinders hold it down. Too much force
    lifts it (ring bounce), and steel lifts it all the way until the piece has passed.
-   Not part of the game bundle yet: only the test page (playable/) uses it. Stones are the game's own (rocks.js, sim.js).
+   Stones, cracks and the grid are the game's own (rocks.js, sim.js). The contract for the game is in docs/STATIONS.md.
 
    Real numbers (makers' brochures, see RESEARCH-MECH): size, weight, motor power, setting range, tonnes per hour.
-   Estimates (marked EST): throw, eccentric speed, clamp force, how force grows with a tight setting, share of flat stone.
+   Estimates (marked EST): throw, eccentric speed, clamp force, how force grows with a tight setting, share of flat stone,
+   how fast the liners wear, and for Cone 1800 the setting and feed ranges at the coarse end.
    ============================================================ */
 const CONES = [
   { id: 0, name: 'Cone 800', head: 800, mmpx: 0.8, kw: 90, kg: 5400, css: [10, 32], cssStd: 20, feedMm: [25, 96], tph: [40, 170], rpm: 340, stroke: 24, Fc: 1150e3, ring: 7.2, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.16 },
-  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 200, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 }
+  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 250, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 },
+  { id: 2, name: 'Cone 1800', head: 1800, mmpx: 1.8, kw: 600, kg: 68700, css: [19, 64], cssStd: 44, feedMm: [57, 216], tph: [175, 1150], rpm: 240, stroke: 53, Fc: 5300e3, ring: 7.2, paint: [[178, 58, 40], [122, 34, 24]], rust: 0.03 }
 ];
 // all in world units (1 unit = mmpx mm); 0,0 = the machine's axis at the top of the crushing face; y down
 const CG = {
@@ -31,7 +33,7 @@ const CG = {
 
 class ConeSim {
   constructor(o = {}) {
-    const T = this.tier = CONES[o.size ?? 1];
+    const T = this.tier = CONES[o.size ?? 1] || CONES[1], q = o.set && typeof o.set === 'object' ? o.set : {}, num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;   // (q: what settings() gave last time; may be missing or damaged)
     this.isPlant = 'cone'; this.mmpx = T.mmpx; this.rng = makeRng(o.seed ?? (Date.now() & 0xffffff));
     this.g = 9810 / this.mmpx; this.beltV = 1250 / this.mmpx; this.feedV = 1150 / this.mmpx;
     this.world = new Phys.World({ gy: this.g, velIters: 6, posIters: 2 }); this.world.sleepLin = 12 / this.mmpx;
@@ -39,12 +41,14 @@ class ConeSim {
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
     this.K = 4.2;                                         // EST: the picture is a slice; the whole ring is about this many slices
     this.mat = MATS[o.mat || 'gneis'];
-    this.set = { css: o.css ?? T.cssStd, rpm: T.rpm, tph: o.tph ?? 0, auto: o.auto ?? true };
+    this.SZ = ConeSim.SZ;
+    this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, T.tph[1] * 1.15, o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
+    this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
     this.source = o.source || 'belt';                     // 'belt': its own feed belt; 'ext': something above drops stones in (offer)
     this.debt = 0; this.pileT = 0; this.lift = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
     this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0 };
     this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 };
-    this.hist = new Float64Array(ConeSim.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
+    this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
     this.build(); this.drive0();
   }
   // ---------- geometry ----------
@@ -86,7 +90,15 @@ class ConeSim {
     this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
   }
   // how far the bowl is screwed up for a setting (mm)
-  cssLift(css) { return css / this.mmpx / -this.n.y; }
+  cssLift(css) { return (css + this.wearMm) / this.mmpx / -this.n.y; }
+  // worn liners leave a wider gap than the ring is set to: the operator has to screw the bowl down after them
+  get wearMm() { return this.wear * this.tier.cssStd * 0.38; }
+  get cssTrue() { return this.set.css + this.wearMm; }
+  // new manganese in bowl and head. The game decides what it costs
+  reline() { this.wear = 0; this.emit('reline'); this.event('reline'); return true; }
+  settings() { const s = this.set; return { css: +s.css.toFixed(1), rpm: Math.round(s.rpm), tph: Math.round(s.tph), auto: !!s.auto, wear: +this.wear.toFixed(5) }; }
+  dispose() { for (const b of this.rocks.slice()) this.removeRock(b); this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; this.grid.clear(); }
+  get tphNow() { return this.tphOut; }
   // gap across the parallel zone now (mm), side 0 = left, 1 = right
   gapNow(side) { return Math.max(1, ((this.liftOf(side)) * -this.n.y + this.strokePx / 2 - this.swing(side)) * this.mmpx); }
   liftOf(side) { return this.lift0 + this.lift[side]; }
@@ -107,7 +119,7 @@ class ConeSim {
     const T = this.tier, M = this.m = { theta: 0, state: 'run', pendingJ: 0, block: 0, beltSlip: 0, heat: 0, stallT: 0, amps: 0, power: 0, energyJ: 0, runup: 0, timer: 0, feedV: 0, feedDeck: this.feedShape };
     M.Prated = T.kw * 1000; M.slip = 0.03; this.setRpm(this.set.rpm); M.w = M.w0;
   }
-  setRpm(r) { const M = this.m; this.set.rpm = r; M.w0 = r / 60 * TAU; M.T0 = M.Prated / (this.tier.rpm / 60 * TAU); M.wSync = M.w0 / (1 - M.slip); M.I = 2 * M.Prated * 0.9 / Math.pow(this.tier.rpm / 60 * TAU, 2); }
+  setRpm(r) { const M = this.m; this.set.rpm = r; M.w0 = r / 60 * TAU; M.T0 = M.Prated / (this.tier.rpm / 60 * TAU); M.wSync = M.w0 / (1 - M.slip); M.I = 2 * M.Prated * (this.tier.runT || 0.9) / Math.pow(this.tier.rpm / 60 * TAU, 2); }
   setCss(v) { this.set.css = clamp(v, this.tier.css[0], this.tier.css[1]); }
   start() { const M = this.m; if (M.state !== 'stop') return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
   stop() { const M = this.m; if (M.state !== 'run') return false; M.state = 'stop'; this.emit('stop'); return true; }
@@ -129,7 +141,7 @@ class ConeSim {
     const ir = on ? Math.abs(Tm) / M.T0 : 0; M.amps += ((on ? (0.3 + 0.7 * ir) * this.tier.kw * 1.72 : 0) - M.amps) * Math.min(1, dt * 6);
     this.load = (this.load || 0) + (ir - (this.load || 0)) * Math.min(1, dt * 2.5);
     if (M.runup > 0) M.runup = on && M.w < 0.95 * M.w0 ? M.runup - dt : 0;
-    const dH = (ir * ir - 1.05) * dt / 7; M.heat = Math.max(0, M.heat + (M.runup > 0 ? Math.min(0, dH) : dH));
+    const dH = (ir * ir - 1.05) * dt / (this.tier.heatT || 7); M.heat = Math.max(0, M.heat + (M.runup > 0 ? Math.min(0, dH) : dH));
     if (on && M.w < 0.3 * M.w0) M.stallT += dt; else M.stallT = Math.max(0, M.stallT - dt);
     if (on && (M.heat > 1 || M.stallT > (M.runup > 0 ? 5 : 1.4))) { M.state = 'trip'; M.why = M.heat > 1 ? 'heat' : 'stall'; this.D.trips++; this.emit('trip'); this.event('trip', { why: M.why }); }
     M.theta += M.w * dt; M.block = 0;
@@ -243,7 +255,7 @@ class ConeSim {
   }
   // the stone is replaced by its pieces; small ones become grains. The mass is always shared out exactly
   pieces(b, cells, fz, finesKg, alone) {
-    const r = b.rock, c = Math.cos(b.a), s = Math.sin(b.a), nR = this.rocks.length, minA = nR < 38 ? 340 : nR < 52 ? 430 : 620, out = []; let geo = 0;
+    const r = b.rock, c = Math.cos(b.a), s = Math.sin(b.a), nR = this.rocks.length, minA = this.minBody(nR), out = []; let geo = 0;
     this.removeRock(b); cells = cells.map(q => ({ q, A: Math.abs(Poly.area(q)) })).filter(o => o.A > 2).sort((p, q) => q.A - p.A); for (const o of cells) geo += Math.pow(o.A, 1.12);   // (small pieces are thinner too)
     const left = r.mass - finesKg; let given = 0;
     cells.forEach((o, k) => {
@@ -260,6 +272,7 @@ class ConeSim {
     for (let i = 0; i < 2; i++) this.grain(fz.x + (this.rng() - 0.5) * 16, fz.y + (this.rng() - 0.5) * 16, (this.rng() - 0.5) * 220, -this.rng() * 120, finesKg / 2, this.rng.range(0.4, 6), r.mat, 0.1);
     return out;
   }
+  minBody(n) { return n < 38 ? 340 : n < 52 ? 430 : 620; }   // the smallest piece (area) that stays a body when there are n of them
   static sieve(minW, De, th) { return [minW, De * 1.1, th].sort((p, q) => p - q)[1]; }
   grain(x, y, vx, vy, kg, size, mat, flat) { if (kg <= 0) return; this.parts.push({ x, y, vx, vy, r: clamp(size / this.mmpx * 0.5, 1.1, 13), kg, size, mat, c: mat.grav[(this.rng() * 4) | 0], st: 0, rot: this.rng() * 6.28, flat, id: (this.rng() * 1e6) | 0 }); }
   // ---------- grains ----------
@@ -315,7 +328,8 @@ class ConeSim {
   weigh(p) {
     if (p.mat.steel) { this.bal.steelOut++; this.emit('steelOut'); this.event('steelOut'); return; }
     this.bal.out += p.kg; this.pileT += p.kg * this.K / 1000; this.outKg.push([this.time, p.kg]);
-    let i = 0; while (i < ConeSim.SZ.length && p.size > ConeSim.SZ[i]) i++; this.hist[i] += p.kg; this.flatKg += p.kg * p.flat; this.shapeKg += p.kg;
+    let i = 0; while (i < this.SZ.length && p.size > this.SZ[i]) i++; this.hist[i] += p.kg; this.flatKg += p.kg * p.flat; this.shapeKg += p.kg;
+    this.wear = Math.min(1, this.wear + p.kg / this.tier.kg * p.mat.ai * ConeSim.WEAR);
   }
   // ---------- meters ----------
   meters(dt) {
@@ -329,9 +343,30 @@ class ConeSim {
   }
   get cubic() { return this.shapeKg > 0.5 ? 1 - this.flatKg / this.shapeKg : null; }
   // share by weight that passes a sieve of x mm; and the sieve that a share passes
-  passing(x) { const S = ConeSim.SZ; let t = 0, a = 0; for (let i = 0; i < this.hist.length; i++) t += this.hist[i]; if (t < 0.5) return null; for (let i = 0; i < S.length; i++) { const lo = i ? S[i - 1] : 0; if (x >= S[i]) a += this.hist[i]; else { a += this.hist[i] * clamp((x - lo) / (S[i] - lo), 0, 1); break; } } return a / t; }
+  passing(x) { const S = this.SZ; let t = 0, a = 0; for (let i = 0; i < this.hist.length; i++) t += this.hist[i]; if (t < 0.5) return null; for (let i = 0; i < S.length; i++) { const lo = i ? S[i - 1] : 0; if (x >= S[i]) a += this.hist[i]; else { a += this.hist[i] * clamp((x - lo) / (S[i] - lo), 0, 1); break; } } return a / t; }
   sizeAt(q) { if (this.passing(1) == null) return null; let lo = 0, hi = 300; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (this.passing(m) < q) lo = m; else hi = m; } return hi; }
   inside() { let k = 0; for (const b of this.rocks) if (!b.rock.steel) k += b.rock.mass; for (const p of this.parts) if (!p.counted) k += p.kg; for (const p of this.fly) if (!p.counted && !p.mat.steel) k += p.kg; return k; }
+  // ---------- the watchman ----------
+  // nothing may hang: a stone that has not come further down for some seconds while the head swings is broken where it sits, and one
+  // whose middle is inside the steel is put back in the chamber (seen only when the clearing stroke ends on a packed chamber)
+  watch(dt) {
+    const M = this.m, on = M.state === 'run' && M.w > 0.8 * M.w0 && this.clearing <= 0 && !this.tramp;
+    for (const b of this.rocks.slice()) {
+      const r = b.rock; if (b.dead) continue;
+      if (b.y > CG.THROAT && this.world.pointQuery(b.x, b.y, q => q.body === this.headB || q.body === this.bowlB).length) { if ((r.inT = (r.inT || 0) + dt) > 0.4) { r.inT = 0; const s = b.x > 0 ? 1 : -1; b.x = s * 200; b.y = -190; b.vx = b.vy = b.w = 0; b.dirty = true; this.D.back = (this.D.back || 0) + 1; } } else r.inT = 0;
+      if (!on || b.y < -150) { r.lowY = b.y; r.hangT = 0; continue; }
+      if (r.lowY === undefined || b.y > r.lowY + 9) { r.lowY = b.y; r.hangT = 0; } else if ((r.hangT = (r.hangT || 0) + dt) > (r.steel ? 6 : 7)) {
+        r.hangT = 0; this.D.freed = (this.D.freed || 0) + 1; const s = b.x > 0 ? 1 : 0;
+        if (r.steel) { this.tramp = { b, s, up: 40, t: 0 }; b.vy += 200; } else this.crush(b, { ang: 0, cm: { x: b.x - r.rad * 0.5, y: b.y }, cf: { x: b.x + r.rad * 0.5, y: b.y }, n: 2, s, ratio: 2 });
+      }
+    }
+  }
+  // 0..1: a full chamber (the green on the gauge), a motor under its limit, the ring at rest, cubical stone, a gap that is not worn wide, and nothing tripped lately
+  rate(dt) {
+    const M = this.m, run = M.state === 'run' && this.clearing <= 0, up = (v, a, b) => clamp((v - a) / (b - a), 0, 1); if (!run) this.calmT = M.state === 'trip' ? -12 : Math.min(this.calmT, 0); else this.calmT += dt;
+    const c = this.cubic, g = !run ? 0 : up(this.level, 0.3, 0.6) * (1 - up(this.level, 1, 1.12)) * (1 - 0.7 * up(this.load, 1.02, 1.25)) * (1 - 0.6 * up(this.bounceRate || 0, 1, 4)) * (0.65 + 0.35 * up(c ?? 0.6, 0.6, 0.85)) * (1 - 0.5 * up(this.cssTrue / this.tier.cssStd, 1.12, 1.6)) * up(this.calmT, 0, 4) * (this.tramp ? 0.5 : 1);
+    this.good += (g - this.good) * Math.min(1, dt / 1.5);
+  }
   // ---------- one step ----------
   step(dt) {
     this.time += dt; this.stepN++;
@@ -349,9 +384,11 @@ class ConeSim {
     }
     const F = this.fly; let w = 0; for (const p of F) { if (p.st !== 2) p.a += p.va * dt; this.outStep(p, p.rock.minW / this.mmpx * 0.5, dt); if (!p.gone) F[w++] = p; else if (this.onGone) this.onGone(p.rock); } F.length = w;
     if (this.stepN % 2 === 0) this.partStep(dt * 2);
-    if (this.stepN % 6 === 0) this.meters(dt * 6);
+    if (this.stepN % 6 === 0) { this.meters(dt * 6); this.rate(dt * 6); }
+    if (this.stepN % 30 === 0) this.watch(dt * 30);
   }
 }
+ConeSim.WEAR = 0.75;   // EST: gneiss at the usual rate wears a set of liners out in about an hour of play (marble 25 times slower)
 ConeSim.SZ = [2, 4, 6, 8, 11, 16, 22, 32, 45, 63, 90, 125, 180];
 // the stones, their cracks and the grid are the game's own code
 for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) ConeSim.prototype[k] = Sim.prototype[k];
