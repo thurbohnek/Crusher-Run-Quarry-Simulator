@@ -56,7 +56,7 @@ const Stations = (() => {
 // It never costs anything against the report of a player who ignores it: what the crew can do is in the ordinary income. Fixing adds.
 const Plant = (() => {
   const GAP = 20, QUIET = 15, CREW = 45, RATE = { stuck: 0.28, trip: 0.07 }, JAW = { wedge: 0.32 };
-  const SAY = { wedge: 'A block lies across the opening.', stuck: 'Stone is stuck in the feed.', bridge: 'Blocks hold each other up in the mouth.', slab: 'A slab lies across the feed.', jam: 'A stone is jammed.', trip: 'The motor has tripped.',
+  const SAY = { wedge: 'A block lies across the opening.', stuck: 'Stone is stuck in the feed.', bridge: 'Blocks hold each other up in the mouth.', slab: 'A slab lies across the feed.', jam: 'A stone is jammed.', lump: 'A lump of clay sits in the feed.', trip: 'The motor has tripped.',
     steel: 'Steel in the machine.', clog: 'Wet soil blocks the grate.', worn: 'Worn parts need changing.', stop: 'It stands still.' };
   const def = (id) => id === 'jaw' ? null : Stations.get(id);
   const rates = (id) => { const d = def(id), r = id === 'jaw' ? JAW : d && d.RATE && typeof d.RATE === 'object' ? d.RATE : RATE; return r; };
@@ -75,9 +75,9 @@ const Plant = (() => {
       for (const id of o.ids) {
         if (id === o.at) continue; const x = this.of(P, id);
         if (x.prob) { x.prob.t += dt; if (x.prob.t >= CREW) { out.push({ id, kind: x.prob.kind, what: 'crew' }); x.prob = null; x.crewed = true; } continue; }
-        if (P.wait > 0 || o.busy || any || (id === 'jaw' && !o.jaw)) continue;
+        if (P.wait > 0 || o.busy || any || (id === 'jaw' && !o.jaw)) continue; if (P.next && P.next.id !== id) continue;   // next: { id, kind }, ordered by a test
         const R = rates(id), k = calm(id, o.save);
-        for (const kind in R) if (!any && P.rng() < R[kind] * k * dt / 60) { x.prob = { kind, t: 0 }; x.crewed = false; P.wait = GAP; any = true; out.push({ id, kind, what: 'new' }); }
+        for (const kind in R) if (!any && (P.next ? P.next.kind === kind : P.rng() < R[kind] * k * dt / 60)) { P.next = null; x.prob = { kind, t: 0 }; x.crewed = false; P.wait = GAP; any = true; out.push({ id, kind, what: 'new' }); }
       }
       return out;
     },
