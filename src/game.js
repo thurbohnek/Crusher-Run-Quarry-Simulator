@@ -1836,7 +1836,8 @@
     sl = null; br = null; sim.pry = null; pid = null; panP = null; pinching = false; touches.clear(); callTool(''); help = null; helpT = 0; staPick(false);
     if (!sim.rate) sim.rateBegin(save.prodAvg > 0 && save.lastHist ? { tps: save.prodAvg * 0.85 / DAY_LEN, hist: save.lastHist, byMat: (() => { const d = Career.deposit(save), t = Object.values(d).reduce((a, b) => a + b, 0) || 1, o = {}; for (const k in d) o[k] = d[k] / t; return o; })() } : null);
     const G = JSON.parse(JSON.stringify(Machine.G)); let s2 = null;
-    try { s2 = def.make(save, { seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather, set: save.sta && save.sta.set[id] }); }
+    try { s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
+      seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather, set: save.sta && save.sta.set[id] }); }
     catch (e) { putBack(Machine.G, G); toast('This machine is being serviced today. Try again tomorrow.', 3200, 'bad'); throw e; }
     st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], bars: [], tipK: '', left: false };
     if (s2.on) s2.on((t) => { const k = { trip: 6, tramp: 7, bounce: 5, relief: 5 }[t]; if (k) shake = Math.max(shake, k); if (t === 'trip') buzz(160); });
@@ -1880,7 +1881,7 @@
     stMsgT = 0; staUi();
   }
   const write = (e, t) => { if (I18N.srcOf(e) !== t) e.textContent = t; }, klass = (e, c) => { if (e.className !== c) e.className = c; };
-  function staSay(m) { if (!m) return; const [t, c] = Array.isArray(m) ? m : [m, '']; stMsgT = 3.4; staTip(t, c); }
+  function staSay(m) { const [t, c] = Array.isArray(m) ? m : [m, '']; if (typeof t !== 'string' || !t || !st) return; stMsgT = 3.4; staTip(t, c); }
   function staTip(t, c) { const k = c + t; if (k === st.tipK) return; st.tipK = k; $('stTip').textContent = t; klass($('stTip'), 'sttip ' + (c || '')); }
   function staUi() {
     const s = st.sim; if (stMsgT <= 0) { const [t, c] = st.def.ui.tip ? st.def.ui.tip(s) : ['', '']; staTip(t, c); }
