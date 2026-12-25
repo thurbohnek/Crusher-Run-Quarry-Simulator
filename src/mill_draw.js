@@ -8,28 +8,31 @@
    A piece of render.js, put in after plant_draw.js. Everything that stands still or only turns is painted once and copied.
    ============================================================ */
   const MK = (() => {
-    // ---------- sprites: painted once for each sharpness. When the zoom settles on a new one they are painted again, one a frame ----------
-    const S = {}; let turnF = -1; const stale = (s, k) => s.look !== Look.tag || k > s.k * 1.15 || k < s.k * 0.55;   // (a sharper picture than needed is kept: zooming back and forth paints nothing)
+    // ---------- sprites: painted once for each of four distances, and kept (three at most): zooming back and forth paints nothing.
+    // When a sharper one is needed the old one stands in, and one new picture is painted a frame. (A picture much bigger than it is
+    // shown is slow to copy, so the far view does not use the sharp ones) ----------
+    const S = {}; let turnF = -1;
+    const level = (cap) => { const q = QK / RS; return Math.min(cap, q <= 0.55 ? 0.5 : q <= 0.8 ? 0.75 : q <= 1.05 ? 1 : 1.5) * RS; };
+    function pic(id, k, now, make) {
+      let s = S[id]; if (!s || s.look !== Look.tag || s.rs !== RS) { if (s) for (const v of s.v) drop(v.c); s = S[id] = { look: Look.tag, rs: RS, v: [] }; }
+      let v = s.v.find(x => x.k === k); if (v) return v; if (s.v.length && !now && turnF === frameNo) return s.v.reduce((a, b) => Math.abs(a.k - k) < Math.abs(b.k - k) ? a : b);
+      if (!now) turnF = frameNo; v = { k, c: make() }; s.v.push(v); if (s.v.length > 3) drop(s.v.shift().c); return v;
+    }
     function spr(id, x0, y0, x1, y1, f, o, cap = 1.5, now) {
-      const k = Math.min(Math.max(QK, RS * 0.9), RS * cap); let s = S[id];
-      if (!s || stale(s, k) && (now || s.look !== Look.tag || turnF !== frameNo)) {
-        if (!now) turnF = frameNo; if (s) drop(s.c); const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, () => f(g)); if (Look.on && o !== 0) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); s = S[id] = { c, k, look: Look.tag };
-      }
-      ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
+      const k = level(cap), v = pic(id, k, now, () => { const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, () => f(g)); if (Look.on && o !== 0) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); return c; }); ctx.drawImage(v.c, x0, y0, x1 - x0, y1 - y0);
     }
     // a big picture in pieces that leave out its empty middle: less to copy, and painting it again never takes a whole frame's time
     // box: the whole picture (for its light); m: overlap, so the lit rim does not stop at the seams
     function tiles(id, [x0, y0, x1, y1], R, f, o = {}, cap = 1.25) {
-      const m = 6, k = Math.min(Math.max(QK, RS * 0.9), RS * cap);
+      const m = 6, k = level(cap);
       for (let i = 0; i < R.length; i++) {
-        const q = id + i, [X, Y, X1, Y1] = R[i], w = X1 - X, h = Y1 - Y; let s = S[q];
-        if (!s || stale(s, k) && (s.look !== Look.tag || turnF !== frameNo)) { turnF = frameNo; if (s) drop(s.c); const c = off((w + 2 * m) * k, (h + 2 * m) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, (m - X) * k, (m - Y) * k); g.beginPath(); g.rect(X - m, Y - m, w + 2 * m, h + 2 * m); g.clip(); swapCtx(g, () => f(g)); if (Look.on) Look.finish(c, k, { ...o, box: [(x0 - X + m) * k, (y0 - Y + m) * k, (x1 - x0) * k, (y1 - y0) * k] }); s = S[q] = { c, k, look: Look.tag }; }
-        if (X > seen.x1 || X + w < seen.x0 || Y > seen.y1 || Y + h < seen.y0) continue; const t = s.k, e = 0.6 / t; ctx.drawImage(s.c, m * t, m * t, (w + e) * t, (h + e) * t, X, Y, w + e, h + e);
+        const [X, Y, X1, Y1] = R[i], w = X1 - X, h = Y1 - Y, v = pic(id + i, k, false, () => { const c = off((w + 2 * m) * k, (h + 2 * m) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, (m - X) * k, (m - Y) * k); g.beginPath(); g.rect(X - m, Y - m, w + 2 * m, h + 2 * m); g.clip(); swapCtx(g, () => f(g)); if (Look.on) Look.finish(c, k, { ...o, box: [(x0 - X + m) * k, (y0 - Y + m) * k, (x1 - x0) * k, (y1 - y0) * k] }); return c; });
+        if (X > seen.x1 || X + w < seen.x0 || Y > seen.y1 || Y + h < seen.y0) continue; const t = v.k, e = 0.6 / t; ctx.drawImage(v.c, m * t, m * t, (w + e) * t, (h + e) * t, X, Y, w + e, h + e);
       }
     }
     const spin = (x, y, a, f) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); f(); ctx.restore(); };
     // the pictures are let go when the player leaves the machine
-    function free() { for (const id in S) { drop(S[id].c); delete S[id]; } if (sheet) { wipe(); drop(sheet); sheet = null; } tag = ''; }
+    function free() { for (const id in S) { for (const v of S[id].v) drop(v.c); delete S[id]; } if (sheet) { wipe(); drop(sheet); sheet = null; } tag = ''; }
     // ---------- surfaces, in both looks ----------
     function flat(g, P, c, w = 2) { pathOf(g, P); g.fillStyle = c; g.fill(); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = w; g.stroke(); }
     function cut(g, P, col, step) { if (Look.on) { cutFace(g, P, col, step); return; } flat(g, P, rgb(mixc(col, [255, 255, 255], 0.06))); g.save(); g.clip(); const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += 18) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore(); }
