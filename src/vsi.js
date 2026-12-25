@@ -74,7 +74,7 @@ class VsiSim extends MillBase {
     this.blow(p, v, bare ? 0.36 : 0.62, s); p.vx = -s * (120 + 420 * this.rng()); p.vy = -260 * this.rng() + 160 * this.rng(); p.vr = (this.rng() - 0.5) * 30;
     // some of it stays in the bed until the bed is as thick as it can lie
     if (!p.mat.steel && p.size < 30 && this.rng() < 0.5) { const i = this.bedRoom(b); if (i >= 0) { b[i] += p.kg / VsiSim.KGA; p.gone = 1; } }
-    if (d > 24 && d > this.bedM[j] * 0.85 && this.rng() < 0.4) { const t = Math.min(6, d * 0.1); b[j] -= t; const q = this.grain(p.x, p.y, -s * (60 + 200 * this.rng()), -120 * this.rng(), t * VsiSim.KGA, 2 + 8 * this.rng(), p.mat, 0.1); if (q) q.hitT = this.time; }
+    if (d > 24 && d > this.bedM[j] * 0.85 && this.rng() < 0.4) { const t = Math.min(6, d * 0.1); b[j] -= t; const q = this.grain(p.x, p.y, -s * (60 + 200 * this.rng()), -120 * this.rng(), t * VsiSim.KGA, 2 + 8 * this.rng(), p.mat.steel ? this.pickMat() : p.mat, 0.1); if (q) q.hitT = this.time; }
   }
   // where a stone comes to rest: the bed grows as a heap from the shelf up the wall, never steeper than it can lie
   bedRoom(b) { const M = this.bedM, n = VG.NB - 1; for (let j = n; j >= 0; j--) if (Math.min(M[j], j ? b[j - 1] + 16 : 99, j === n || b[j + 1] > M[j + 1] - 6 ? 999 : b[j + 1] - 5) - b[j] > 1.5) return j; return -1; }
