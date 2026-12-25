@@ -1438,5 +1438,12 @@ texts: {
 "Video bonus": "Bonus vidéo",
 "Bonus added": "Bonus ajouté",
 "▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Regarder une vidéo : deux fois plus de tonnes (+{n0} t)",
-"Tonnes doubled": "Tonnes doublées"
+"Tonnes doubled": "Tonnes doublées",
+"Metal detector on the feeder": "Détecteur de métaux sur l’alimentateur",
+"A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.": "Une bobine autour de l’alimentateur, avant les mâchoires. Quand de l’acier arrive, elle arrête l’alimentateur et une lampe clignote : sors l’acier avec la chaîne et l’alimentateur repart tout seul. C’est ce qui sauve la genouillère. Appuie sur + à l’alimentateur si tu veux laisser passer l’acier.",
+"METAL DETECTOR": "DÉTECTEUR MÉTAL",
+"Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.": "Détecteur de métaux : de l’acier sur l’alimentateur. Sors-le avec la chaîne et l’alimentateur repart.",
+"The steel is out. The feeder is running again.": "L’acier est sorti. L’alimentateur tourne à nouveau.",
+"Or save up for a bigger one": "Ou économise pour un plus gros",
+"You do not have to buy every size. Skip one and put the money towards the next.": "Tu n’es pas obligé d’acheter chaque taille. Sautes-en une et garde l’argent pour la suivante."
 } });

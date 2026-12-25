@@ -109,18 +109,26 @@
     const free = (S) => { if (S) S.c.forEach(drop); };
     // sprites of moving parts by name; painted again when the key changes (worn, clogged), one a picture
     let spr = {}, sprF = -1;
-    function part(id, key, x, y, w, h, draw, o) { let S = spr[id]; if (!S || S.key !== key && (sprF !== frameNo || !S)) { sprF = frameNo; free(S); S = spr[id] = bake(x, y, w, h, draw, o); S.key = key; } put(S); }
+    function part(id, key, x, y, w, h, draw, o) { let S = spr[id]; if (!S || S.key !== key && (sprF !== frameNo || !S)) { sprF = frameNo; free(S); S = spr[id] = bake(x, y, w, h, draw, o); S.key = key; made(); } put(S); }
 
-    const X = { off, drop, tex, rgb, mixc, lin, poly, box, nut, slab, pocket, pocketBox, cut, plates, wall, shadow, bar, motor, plate, button, stripes, sheen, bake, put, free, part, band, noise, paint, makeNoise, spark, puff, chip, clear() { for (const k in spr) free(spr[k]); spr = {}; }, get g() { return ctx; }, Look, get on() { return Look.on; }, get k() { return RS * 1.4; }, slow: false, seen, drawRock, get L() { return light; } };
+    // the pit under the machine. Classic: flat, but with its walls, a floor, a curb and the legs of the belt
+    function pit(g) {
+      if (Look.on) { Look.pit(g); return; } const G = Machine.G, a = G.BELT_X0 - 60, b = G.BELT_X1 + 80, y0 = 1080, y1 = G.BELT_Y + 70, q = (P, c) => { poly(g, P); g.fillStyle = c; g.fill(); };
+      g.fillStyle = lin(g, 0, y0, 0, y1, [0, '#17181b'], [1, '#34363a']); g.fillRect(a, y0, b - a, y1 - y0); q([[a, y0], [a + 24, 1124], [a + 24, y1 - 22], [a, y1]], '#1d1e21'); q([[b, y0], [b - 24, 1124], [b - 24, y1 - 22], [b, y1]], '#6f6b64'); q([[a + 24, y1 - 22], [b - 24, y1 - 22], [b, y1], [a, y1]], '#54514c');
+      for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { g.fillStyle = '#5b5f64'; g.fillRect(x, G.BELT_Y + 40, 12, y1 - G.BELT_Y - 48); } g.fillStyle = '#474b50'; g.fillRect(G.BELT_X0 - 30, G.BELT_Y + 32, G.BELT_X1 - G.BELT_X0 + 70, 14);
+      g.fillStyle = '#9a958b'; g.fillRect(a - 26, y1, b - a + 52, 14); g.fillStyle = '#6b675f'; g.fillRect(a - 26, y1 + 14, b - a + 52, 12);
+    }
+    const X = { pit, off, drop, tex, rgb, mixc, lin, poly, box, nut, slab, pocket, pocketBox, cut, plates, wall, shadow, bar, motor, plate, button, stripes, sheen, bake, put, free, part, band, noise, paint, makeNoise, spark, puff, chip, clear() { for (const k in spr) free(spr[k]); spr = {}; }, get g() { return ctx; }, Look, get on() { return Look.on; }, get k() { return RS * 1.4; }, slow: false, seen, drawRock, get L() { return light; } };
     let art = null, artOf = null, lay = null, layK = '', light = null, vig = null, vigK = '', sur = null, surOf = null;
 
     // ---------- the quarry round it: the jaw's own, without the jaw ----------
     function layersFor(save, weather, sim, dt, C) {
+      if (PREP) { cam.zSettled = C.Z; return; }
       if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = C.Z;
       const sk = skyKeyOf(save, weather), fk = faceKeyOf(save, weather), gk = gravKeyOf(weather), key = ['bench', sim.tier.id, sk, fk, gk].join('|'); if (key === lastKey) return;
-      if (/\|plant/.test(lastKey)) layers.skyKey = layers.faceKey = layers.gravKey = null;   // (a plant paints its own sky in the same places)
+      if (/\|plant/.test(lastKey)) layers.faceKey = layers.gravKey = null;   // (a plant paints its own sky in the same places)
       lastKey = key; layerFor = ''; layerGen++; sceneCam = null;
-      if (layers.skyKey !== sk || !layers.bgA) { drop(layers.bgA); drop(layers.bgB); drop(layers.range); layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2); layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6); layers.skyKey = sk; }
+      if (layers.skyKey !== sk || !layers.bgA) { stashSky(); if (!(preSky && preSky.key === sk)) { dropSky(preSky); preSky = Object.assign({ key: sk }, drain(skyGen(save, weather, RS))); } layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; layers.skyKey = sk; }
       if (layers.faceKey !== fk) { finishJob('face|' + fk); layers.face = keep(faceC, fk, () => buildFace(save, weather), layers.face); layers.faceKey = fk; }
       if (layers.gravKey !== gk) { finishJob('grav|' + gk); layers.gravel = keep(gravC, gk, () => buildGravel(weather), layers.gravel); layers.gravKey = gk; }
     }
@@ -144,17 +152,34 @@
         if (e._r) continue; e._r = 1; const m = e.mat ? MATS[e.mat] : null, col = m ? mixc(mixc(m.base, m.rind, 0.35), [176, 160, 134], 0.45) : [168, 156, 136], room = 1 - fxp.dust.length / 48, wet = sim.up.dust ? 0.4 : 1;
         const tuft = (n, v, r) => { n *= room * wet; for (n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); n > 0; n--) puff(e.x + (Math.random() - 0.5) * 30, e.y + (Math.random() - 0.5) * 20, 1, v, r, col); }, bits = (n) => { for (; n > 0 && fxp.chips.length < 90; n--) chip(e.x, e.y, m ? mixc(m.fresh, m.base, Math.random()) : [150, 146, 140]); };
         if (e.t === 'dust') tuft(0.35 + e.amount * 1.1, 50, 9 + Math.min(9, e.amount * 5)); else if (e.t === 'crush') { tuft(0.5 + Math.min(1.5, e.mass * 0.04), 60, 12); bits(Math.min(5, 1 + e.mass * 0.2)); }
-        else if (e.t === 'snap') { tuft(2.5 + Math.min(4, e.mass * 0.03), 90, 16); bits(9); } else if (e.t === 'sparks') spark(e.x, e.y, 9); else if (e.t === 'toggle') { spark(e.x, e.y, 16); tuft(3, 120, 18); }
+        else if (e.t === 'snap') { tuft(2.5 + Math.min(4, e.mass * 0.03), 90, 16); bits(9); } else if (e.t === 'sparks') spark(e.x, e.y, 9); else if (e.t === 'sledge') { bits(6); tuft(1.2, 60, 11); spark(e.x, e.y, 3); } else if (e.t === 'toggle') { spark(e.x, e.y, 16); tuft(3, 120, 18); }
         else if (e.t === 'chip' || e.t === 'spall' || e.t === 'split') { bits(3); tuft(0.7, 50, 10); } else if (e.t === 'impact' && e.v > 3 && e.m > 4 && !e.belt) tuft(0.3, 30, 9);
       } void L;
     }
     const streams = (sim, L) => { for (const b of sim.rocks) if (b.rock.steel) { drawRock(b, L, sim.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); poly(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); } };
 
+    // ---------- where to put your finger: a ring round the stuck stone that fills up, and a hand that shows the move ----------
+    function handArt(g) {
+      const P = [[0, 0], [9, 0], [12, 4], [12, 34], [16, 30], [23, 30], [26, 34], [30, 32], [36, 33], [39, 38], [44, 38], [48, 43], [48, 66], [42, 82], [40, 92], [8, 92], [5, 80], [-12, 58], [-14, 50], [-8, 46], [-3, 50], [-3, 4]];
+      g.save(); g.translate(22, 10); g.lineJoin = 'round'; poly(g, P.map(([x, y]) => [x + 3, y + 4])); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill(); poly(g, P); g.strokeStyle = '#14161b'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#fff6e2'; g.fill(); g.strokeStyle = 'rgba(20,22,28,.35)'; g.lineWidth = 2; g.beginPath(); for (const x of [13, 25, 37]) { g.moveTo(x, 40); g.lineTo(x, 56); } g.stroke(); g.restore();
+    }
+    const MOVE = { slab: [-0.75, 0.66], lump: [-1, -0.05], rider: [0, 1], block: [-0.8, -0.6] };
+    function help(sim, Z) {
+      const J = sim.jam, s = sim.scrap, t = performance.now() / 1000, ring = (x, y, r, p, col) => { const w = Math.min(9, 5 / Z), q = r + 5 * Math.sin(t * 6); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(12,13,18,.75)'; ctx.lineWidth = w * 1.9; ctx.beginPath(); ctx.arc(x, y, q, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; if (p === null) ctx.setLineDash([r * 0.42, r * 0.32]); ctx.globalAlpha = p === null ? 1 : 0.55 + 0.4 * Math.sin(t * 6); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; if (p > 0.01) { ctx.strokeStyle = '#8ff07a'; ctx.lineWidth = w * 1.5; ctx.beginPath(); ctx.arc(x, y, q, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, p)); ctx.stroke(); } ctx.lineCap = 'butt'; };
+      const hand = (x, y) => { const k = 0.62 / Z; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); part('hand', '', 0, 0, 82, 116, handArt, { finish: false }); ctx.restore(); };
+      if (s && s.seen && !s.up) { const b = s.b, r = Math.max(34 / Z, b.rock.rad + 10), u = t * 1.4 % 1; ring(b.x, b.y, r, null, '#ff7a3a'); hand(b.x - 22 / Z * 0.62, b.y + (u < 0.35 ? 14 * u / 0.35 : 14) / Z - 14 / Z); }
+      if (!J) return; const b = J.b; if (J.kind === 'lump') drawRock(b, light, sim.weather); const d = MOVE[J.kind], r = b.rock.rad + 10 / Z; ring(b.x, b.y, r, J.p, '#ffc52e'); if (sim.fin && sim.fin.on === 'jam') return;
+      const u = Math.min(1, (t * 0.8 % 1) * 1.5), l = 80 / Z, x = b.x + d[0] * l * (J.mode === 'press' ? 0 : u), y = b.y + d[1] * l * (J.mode === 'press' ? 0.25 : u);
+      if (J.mode !== 'press') { ctx.strokeStyle = 'rgba(255,246,226,.9)'; ctx.fillStyle = 'rgba(255,246,226,.95)'; ctx.lineWidth = 5 / Z; const a = r * 0.7, e = l + r * 0.5, h = 17 / Z, ex = b.x + d[0] * e, ey = b.y + d[1] * e; ctx.beginPath(); ctx.moveTo(b.x + d[0] * a, b.y + d[1] * a); ctx.lineTo(ex, ey); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ex + d[0] * h, ey + d[1] * h); ctx.lineTo(ex - d[1] * h * 0.7, ey + d[0] * h * 0.7); ctx.lineTo(ex + d[1] * h * 0.7, ey - d[0] * h * 0.7); ctx.fill(); }
+      hand(x - 14 / Z, y - 6 / Z);
+    }
     function build(sim) {
-      const key = [sim.tier.id, Look.tag, RS, I18N.paint].join('|'); if (key === layK && lay) return; if (lay) { free(lay.back); free(lay.front); } X.clear(); layK = key;
+      const key = [sim.tier.id, Look.tag, RS, I18N.paint].join('|'); if (key === layK && lay && lay.front) return;
+      if (key !== layK || !lay) { if (lay) { free(lay.back); free(lay.front); } X.clear(); layK = key; lay = {}; }
       if (artOf !== sim.mod) { artOf = sim.mod; art = sim.mod.art(X); } if (art.reset) art.reset(); const B = art.BX, ls = art.lit || [0, 0, B.w, B.h];
       const box2 = (k) => ({ light: 0.7, rimA: 0.5, box: ls.map(v => v * k) }), k = detail(B.w, B.h);
-      lay = { back: bake(B.x, B.y, B.w, B.h, (g) => art.back(g, sim), { finish: { light: 0, rimA: 0.3 } }), front: bake(B.x, B.y, B.w, B.h, (g) => art.front(g, sim), { finish: box2(k) }) };
+      if (!lay.back) { lay.back = bake(B.x, B.y, B.w, B.h, (g) => art.back(g, sim), { finish: { light: 0, rimA: 0.3 } }); made(); }   // (one at a time when it is made ready beforehand)
+      lay.front = bake(B.x, B.y, B.w, B.h, (g) => art.front(g, sim), { finish: box2(k) }); made();
     }
     // sim: a MachineSim, C: camera { Z, ox, oy }, opt: { dt, hour, time, shake, slow } — the same as Render.plant.frame
     function frame(sim, C, weather, opt = {}) {
@@ -163,7 +188,7 @@
       layersFor(save, weather, sim, dt, C); spriteBudget = lookNew ? 1e4 : 4; lookNew = false; litBudget = 8; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01; if (frameNo % 60 === 0) sweepPiles();
       QK = RS * clamp(Math.ceil(cam.zSettled * 2) / 2, 0.5, 1.5);
       if (surOf !== sim) { surOf = sim; sur = surround(sim, weather); X.sim = sim; if (art && art.reset) art.reset(); fxp.dust.length = fxp.chips.length = fxp.sparks.length = 0; sim.onGone = () => { if (surOf === sim) surOf = sur = null; sceneCam = null; lastKey = ''; }; }
-      build(sim); X.slow = !!opt.slow;
+      build(sim); sim.camZ = C.Z; const sk = sim.slowT > 0 ? sim.slowK : 1; X.slow = !!opt.slow || sk < 1;
       const L = light = lightNow = lightAt(view.hour, weather), sh = (opt.shake || 0) + (sim.shake || 0), sx = (Math.random() - 0.5) * sh * RS, sy = (Math.random() - 0.5) * sh * RS, m = 24 / C.Z, t = opt.time ?? sim.time;
       sim.shake = Math.max(0, (sim.shake || 0) * Math.exp(-dt * 7) - 0.02);
       seen.x0 = -C.ox / C.Z - m; seen.x1 = (W - C.ox) / C.Z + m; seen.y0 = -C.oy / C.Z - m; seen.y1 = (H - C.oy) / C.Z + m;
@@ -171,7 +196,7 @@
       ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS + sx, C.oy * RS + sy);
       drawStacker(sim, L); put(lay.back, true); drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
-      art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt);
+      art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk); help(sim, C.Z);
       ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt); ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (L.dark > 0.01) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, C, L.dark); }
       const vk = cv.width + 'x' + cv.height + Look.tag; if (vk !== vigK) { vigK = vk; drop(vig); vig = off(cv.width, cv.height); const g = vig.getContext('2d'), w = cv.width, h = cv.height, r = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, Look.on ? 'rgba(10,12,24,.32)' : 'rgba(0,0,0,.42)'); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, w, h); g.fillStyle = r; g.fillRect(0, 0, w, h); }

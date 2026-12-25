@@ -16,7 +16,7 @@
     function pic(id, k, now, make) {
       let s = S[id]; if (!s || s.look !== Look.tag || s.rs !== RS) { if (s) for (const v of s.v) drop(v.c); s = S[id] = { look: Look.tag, rs: RS, v: [] }; }
       let v = s.v.find(x => x.k === k); if (v) return v; if (s.v.length && !now && turnF === frameNo) return s.v.reduce((a, b) => Math.abs(a.k - k) < Math.abs(b.k - k) ? a : b);
-      if (!now) turnF = frameNo; v = { k, c: make() }; s.v.push(v); if (s.v.length > 3) drop(s.v.shift().c); return v;
+      if (!now) turnF = frameNo; v = { k, c: make() }; s.v.push(v); if (s.v.length > 3) drop(s.v.shift().c); made(); return v;
     }
     function spr(id, x0, y0, x1, y1, f, o, cap = 1.5, now) {
       const k = level(cap), v = pic(id, k, now, () => { const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, () => f(g)); if (Look.on && o !== 0) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); return c; }); ctx.drawImage(v.c, x0, y0, x1 - x0, y1 - y0);
