@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – slagknuser, firevalseknuser og tannvalseknuser inn i det store anlegget (gren `st-hsi`, ikke pushet)
+- Hver maskin har nå `problem`, `cause(kind)`, `settle()` og `RATE` (docs/PLANT.md punkt 3).
+- Bildene er tegnet på nytt ved siden av kjeften: samme lommer, sveiser, bolter, avskallet maling, fot og lys i New, og kjeftens flate stil i Classic. Målestokk i hjørnet.
+- Etasjer: VSI under slagknuseren, gyratorien over tannvalseknuseren og hammermølla over firevalseknuseren. De vises bare når `plant` har naboen (`['vsi', 'gyr', 'mill']`).
+
 ## 2026-12-25 – nye maskiner som vanlige kjøp, lyd og raskere åpning (gren `st-frame`, ikke på beta ennå)
 - Hammermølle fra PE-900, tannvalse og firevalse fra PE-1200, gyrator fra PE-1500. Bare pris og størrelse avgjør. Tidlig spill er uendret. Priser og inntekt er satt så sluttspillet blir like langt som før.
 - Hver maskin har sin egen lyd. Den maskinen man kjørte sist, gjøres klar på forhånd, og en maskin man går fra, står slik man forlot den.

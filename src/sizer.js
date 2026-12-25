@@ -82,10 +82,12 @@ const Sizer = (() => {
       M.jam = jam ? M.jam + dt : Math.max(0, M.jam - dt * 2);
       if (M.jam > 0.7) { M.jam = 0; M.cnt.jam++; if (M.jamB && !M.jamB.dead) sim.stick(M.jamB, 'block', 'part', SAY); }
     }
+    for (const b of sim.rocks) if (b.x < 800 && b.vy < -650 && !b.rock.up) b.vy = -650;
     for (const b of sim.rocks) { const r = b.rock; if (b.x > 780 || r.passed || r.scroll || r.held || r.up) continue; const v = Math.abs(b.vx) + Math.abs(b.vy); r.lazy = v < 40 ? (r.lazy || 0) + dt : 0; if (r.lazy > 0.9 && M.w > 0.1) { r.lazy = 0.3; b.vx += (CX - b.x) * 0.3 + (sim.rng() - 0.5) * 90; b.vy -= 40 + sim.rng() * 70; } }
   }
   const SAY = 'A block has stopped the teeth. Drag the teeth back.';
   // a block that stands in the teeth and stops them: turned back a little it tips over, and then it is bitten
+  const jamAt = (sim, kind, b) => sim.stick(b, 'block', 'part', SAY), sticky = (sim, kind) => kind === 'block' ? { De: 430, x: CX - 10, y: SY - 175 } : null;
   function jamPose(sim, J) { J.dx = J.dy = 0; const q = Math.sin(sim.time * 44) * (1 - J.p); J.ox = q * 1.5; J.oy = -J.p * 40 + q; J.oa = J.p * 1.05 + q * 0.01; if (sim.rng() < 0.02) sim.emit('grind', { x: J.b.x, y: J.b.y, mass: 0.5 }); }
   function jamFree(sim, J) { const b = J.b, x = b.x, y = b.y + b.rock.rad * 0.4; sim.m.w = sim.m.wR * 0.8; sim.m.jam = 0; sim.m.peak = 1.2; sim.emit('snap', { x, y, mass: b.rock.mass, mat: b.rock.mat.key }); sim.emit('split', { x, y, mass: 60, mat: b.rock.mat.key }); sim.shatter(b, 4, x, y, { fines: 0.02, kick: 150, spin: 3, lift: 0 }); }
   const grab = (sim, J, x, y, near) => sim.m.rolls.some(b => Math.hypot(x - b.x, y - b.y) < RT + near * 0.5);
@@ -118,7 +120,7 @@ const Sizer = (() => {
     const IN = [[-70, -80], [-70, 130], [-95, 300], [-95, 960], [60, 1075], [60, 1092], [602, 1092], [602, 1075], [755, 960], [755, 640], [712, 560], [690, 470], [638, 398], [790, 146], [790, -80]];
     function back(g) {
       if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
-      X.wall(g, IN, -80, 1092, { more: (q) => { q.fillStyle = lin(q, CX - 200, 0, CX + 200, 0, [0, 'rgba(226,218,200,0)'], [0.5, 'rgba(226,218,200,.2)'], [1, 'rgba(226,218,200,0)']); q.fillRect(CX - 200, 60, 400, 1030); for (const s of [-1, 1]) X.shadow(q, CX + s * half(46) + 18, SY + 30, RB * 0.9, RT * 1.16, 0.72); } });
+      X.wall(g, IN, -80, 1092, { sun: [120, 600], more: (q) => { q.fillStyle = lin(q, CX - 200, 0, CX + 200, 0, [0, 'rgba(226,218,200,0)'], [0.5, 'rgba(226,218,200,.2)'], [1, 'rgba(226,218,200,0)']); q.fillRect(CX - 200, -80, 400, 1172); for (const s of [-1, 1]) X.shadow(q, CX + s * half(46) + 18, SY + 30, RB * 0.9, RT * 1.16, 0.72); } });
       // the chute to the skip: its far side
       const P = mixc(X.paint(T), [30, 34, 44], 0.3), ch = [[-128, 96], [-60, 96], [25, 403], [-215, 537], [-215, 300]]; slab(g, ch, P, { w: 8 });
       X.pocket(g, [[-112, 128], [-74, 128], [-8, 384], [-104, 440]], [70, 76, 86], 22); X.pocket(g, [[-202, 310], [-142, 214], [-126, 450], [-202, 494]], [70, 76, 86], 22); for (const y of [340, 400, 460]) nut(g, -122 + (y - 340) * 0.09, y, 5.5);
@@ -130,15 +132,15 @@ const Sizer = (() => {
     function front(g) {
       const P = X.paint(T), ru = T.rust;
       const body = [[800, 156], [1100, 156], [1100, 1090], [602, 1090], [602, 1075], [755, 960], [755, 640], [712, 560], [690, 470], [638, 398], [786, 156]]; slab(g, body, P, { w: 12 });
-      for (const [y0, y1, x0] of [[214, 350, 860], [386, 526, 800], [562, 702, 850], [738, 878, 850], [914, 1036, 800]]) for (const [a, b] of [[x0, 936], [966, 1078]]) if (a !== 966 || y0 !== 562 && y0 !== 738) pocketBox(g, a, y0, b, y1, P);
+      for (const [y0, y1, x0] of [[210, 340, 830], [374, 500, 800], [534, 660, 830], [694, 820, 830], [854, 980, 830]]) for (const [a, b] of [[x0, 950], [980, 1086]]) pocketBox(g, a, y0, b, y1, P);
       const left = [[-70, -80], [-70, 130], [-128, 130], [-128, -80]]; slab(g, left, P, { w: 8 });
       const low = [[25, 403], [-30, 474], [-52, 560], [-95, 640], [-95, 960], [60, 1075], [60, 1090], [-60, 1090], [-172, 990], [-172, 518]]; slab(g, low, P, { w: 11 }); for (const [y0, y1] of [[660, 790], [822, 952]]) pocketBox(g, -162, y0, -132, y1, P, 7);
       cut(g, [[790, 146], [638, 398], [690, 470], [712, 560], [755, 640], [755, 960], [602, 1075]], 30); cut(g, [[60, 1075], [-95, 960], [-95, 640], [-52, 560], [-30, 474], [25, 403]], 30);
       // the chute: a plate with an edge, bright where the stones slide
       poly(g, [[30, 396], [36, 412], [-212, 550], [-220, 534]]); g.fillStyle = X.on ? lin(g, 0, 396, 10, 420, [0, '#e6e4dc'], [0.4, '#8b8f94'], [1, '#3b3f46']) : '#8d908f'; g.fill(); g.strokeStyle = 'rgba(8,10,18,.7)'; g.lineWidth = 2; g.stroke();
       plates(g, [-70, 130], [-70, -80], 15); plates(g, [790, 146], [638, 398], 17, 3); plates(g, [638, 398], [690, 470], 13, 1); plates(g, [690, 470], [712, 560], 13, 1); plates(g, [712, 560], [755, 640], 13, 1); plates(g, [-95, 640], [-52, 560], 13, 1); plates(g, [-52, 560], [-30, 474], 13, 1); plates(g, [-95, 960], [-95, 640], 13); plates(g, [755, 640], [755, 960], 13); plates(g, [60, 1075], [-95, 960], 15); plates(g, [755, 960], [602, 1075], 15);
-      for (let y = -50; y < 110; y += 74) nut(g, -106, y, 7, ru); for (const [x, y] of [[800, 552], [820, 652], [820, 726], [820, 802], [820, 892], [780, 1060], [900, 1060], [1020, 1060]]) nut(g, x, y, 8, ru); for (let y = 550; y < 640; y += 60) nut(g, -147, y, 6.5, ru);
-      X.plate(g, 962, 584, 0.78, [T.name, `${T.kw} kW · 2 shafts`, 'Feed 640 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 985, 762, 0.76); X.stripes(g, 800, 156, 1100, 170);
+      for (let y = -50; y < 110; y += 74) nut(g, -106, y, 7, ru); for (const [x, y] of [[772, 420], [776, 520], [802, 677], [802, 837], [802, 985]]) nut(g, x, y, 10, ru); X.foot(g, 612, 1100, 1090, P, ru, [660, 720, 830, 890, 1000, 1060], [800, 170]); X.chips(g, [810, 176], [1090, 176], 11, 5); X.chips(g, [-164, 540], [-164, 960], 7, 17); for (let y = 550; y < 640; y += 60) nut(g, -147, y, 6.5, ru);
+      X.plate(g, 836, 224, 0.56, [T.name, `${T.kw} kW · 2 shafts`, 'Feed 640 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 990, 226, 0.56); X.stripes(g, 800, 156, 1100, 170);
     }
     function skipFront(g) { const S = SKIP, c = X.on ? [222, 168, 34] : [190, 146, 40]; slab(g, [[S.x0 - 6, S.y0 + 74], [S.x1 + 6, S.y0 + 74], [S.x1 - 8, S.y1 + 8], [S.x0 + 8, S.y1 + 8]], c, { w: 8 }); bar(g, S.x0 - 12, S.y0 + 64, S.x1 - S.x0 + 24, 14, c); for (const x of [S.x0 + 34, (S.x0 + S.x1) / 2, S.x1 - 34]) bar(g, x - 5, S.y0 + 80, 10, S.y1 - S.y0 - 78, c, true); }
     // a shaft: a ring of teeth further in, the drum, and the ring in front of it
@@ -155,19 +157,19 @@ const Sizer = (() => {
       const P = X.paint(T); g.fillStyle = '#15171c'; g.beginPath(); g.arc(0, 0, 76, 0, TAU); g.fill(); const h = g.createRadialGradient(-20, -24, 6, 0, 0, 74); h.addColorStop(0, rgb(mixc(P, [255, 244, 220], X.on ? 0.45 : 0.15))); h.addColorStop(0.6, rgb(P)); h.addColorStop(1, rgb(mixc(P, [10, 12, 24], 0.5))); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 72, 0, TAU); g.fill();
       for (let i = 0; i < 8; i++) nut(g, Math.cos(i / 8 * TAU) * 57, Math.sin(i / 8 * TAU) * 57, 6); g.fillStyle = '#14161b'; g.beginPath(); g.arc(0, 0, 38, 0, TAU); g.fill(); g.fillStyle = '#a9adb2'; g.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 34 : 28; g.lineTo(Math.cos(i / 24 * TAU) * r, Math.sin(i / 24 * TAU) * r); } g.closePath(); g.fill(); g.fillStyle = '#23262b'; g.beginPath(); g.arc(0, 0, 10, 0, TAU); g.fill(); g.fillStyle = '#ffc52e'; g.fillRect(80, -7, 20, 14);
     }
-    return { BX, lit: [200, 130, 1200, 1180], back, front,
+    return { BX, storey: { id: 'gyr', up: true }, lit: [200, 130, 1200, 1180], back, front,
       behind(g, sim) { const M = sim.m, n = RT + 8; for (const [i, b] of M.rolls.entries()) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); X.part('shaft' + i, String(M.wk), -n, -n, n * 2, n * 2, (c) => shaft(c, i ? 1 : -1, M.wear), { finish: false }); g.restore(); X.sheen(b.x, b.y, RB); } },
       before() {},
       over(g, sim) { const M = sim.m; X.part('skip', '', SKIP.x0 - 20, SKIP.y0 + 40, SKIP.x1 - SKIP.x0 + 40, SKIP.y1 - SKIP.y0 - 20, skipFront);
         // a lamp on the wall: green forwards, amber in reverse, red when it has tripped
         const c = M.state === 'trip' ? '#ff4a30' : M.back > 0 ? '#ffb52e' : M.state === 'run' ? '#7dea62' : '#5a5f66', on = M.state !== 'trip' && !(M.back > 0) || sim.time * 3 % 1 < 0.6; g.fillStyle = '#1b1d22'; g.beginPath(); g.arc(-99, -112, 19, 0, TAU); g.fill(); g.fillStyle = on ? c : '#3a3d43'; g.beginPath(); g.arc(-99, -112, 14, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(-103, -117, 4, 0, TAU); g.fill(); } };
   }
-  return { art, sound, T, HOUSE, OUT_Y, SKIP, home: { x: 330, y: 200 }, layout, inside, build, drive, after, grain, info, reverse, newTeeth, quality, auto, tooth, free: reverse, soft: true, defaults: { feed: 260, v: 0.7, gap: 100 }, sliders: [['feed', 0, 420], ['v', 0.4, 1.4], ['gap', 60, 160]], jamFind() {}, jamPose, jamFree, grab, feedMin: 40,
+  return { art, sound, T, HOUSE, OUT_Y, SKIP, home: { x: 330, y: 200 }, layout, inside, build, drive, after, grain, info, reverse, newTeeth, quality, auto, tooth, free: reverse, soft: true, defaults: { feed: 260, v: 0.7, gap: 100 }, sliders: [['feed', 0, 420], ['v', 0.4, 1.4], ['gap', 60, 160]], jamFind() {}, jamAt, sticky, wearOut: (sim) => { sim.m.wear = 1; }, out: [5, 150], full: [{ n: 11, x0: 90, x1: 600, y0: 40, y1: 370, mm: [150, 430], ok: (x, y, r) => y < 372 - r * 0.6 - Math.abs(x - CX) * 0.25 }], jamPose, jamFree, grab, feedMin: 40,
     keep: (sim) => ({ wear: +sim.m.wear.toFixed(3) }), worn: (sim) => sim.m.wear, level: (sim) => sim.m.hop || 0 };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'sizer', name: 'Twin-shaft sizer', short: 'Sizer', kind: 'line', blurb: 'Two slow shafts with huge teeth bite big blocks in half. Little dust, great force.',
-  owned: (s) => !!(s.up && s.up.sizer), make: (s, o = {}) => new MachineSim(s, { machine: Sizer, seed: o.seed, weather: o.weather, set: o.set }),
-  ui: { views: { Machine: [-370, -150, 890, 1222], Teeth: [-90, 130, 760, 860], Plant: [-1700, -900, 2300, 1330] },
+  owned: (s) => !!(s.up && s.up.sizer), RATE: { block: 0.45, steel: 0.15, trip: 0.05 }, make: (s, o = {}) => new MachineSim(s, { ...o, machine: Sizer }),
+  ui: { views: { Machine: [-220, -150, 930, 1222], Teeth: [-90, 130, 760, 860], Plant: [-1700, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'v', lab: 'Shaft speed', min: 0.4, max: 1.4, step: 0.1, get: () => m.set.v, set: (v) => { m.set.v = clamp(v, 0.4, 1.4); }, show: (v) => `${v.toFixed(1)} m/s` },
       { id: 'gap', lab: 'Tooth gap', min: 60, max: 160, step: 10, get: () => m.set.gap, set: (v) => { m.set.gap = clamp(v, 60, 160); }, show: (v) => `${Math.round(v)} mm` }],
     btns: (m) => [m.goBtn(), { t: 'Reverse', small: 'clear a jam', cls: () => m.m.state === 'trip' ? 'call' : '', on: () => Sizer.reverse(m) ? 'The shafts turn back and let go.' : ['Give it a moment first.', 'warn'] }, { t: 'New teeth', small: 'both shafts', on: () => m.change(() => Sizer.newTeeth(m), 'New teeth on both shafts.') }, m.loadBtn()],

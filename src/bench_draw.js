@@ -44,12 +44,21 @@
       edges(P, (a, b, nx, ny, s) => { if (s < -0.1) { const w = d * 0.34; g.fillStyle = rgb(mix(col, WARM, -0.3 * s + 0.1)); poly(g, [a, b, [b[0] + nx * w, b[1] + ny * w], [a[0] + nx * w, a[1] + ny * w]]); g.fill(); } }); g.restore();
       edges(P, (a, b, nx, ny, s) => { g.strokeStyle = s < 0 ? rgb(mix(col, WARM, 0.75), 0.9) : 'rgba(4,7,18,.8)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
     }
-    const pocketBox = (g, x0, y0, x1, y1, col, k = 14) => pocket(g, [[x0 + k, y0], [x1 - k, y0], [x1, y0 + k], [x1, y1 - k], [x1 - k, y1], [x0 + k, y1], [x0, y1 - k], [x0, y0 + k]], col);
+    // a row between two ribs of the frame. New: a pocket, with a weld and paint knocked off on the rib over it. Classic: the flat ribs of the jaw's frame
+    const weld = (g, x0, x1, y, col) => { for (let x = x0, i = 0; x < x1; x += 6, i++) { g.fillStyle = rgb(mix(col, i % 2 ? WARM : COOL, 0.3)); g.beginPath(); g.ellipse(x, y, 3.6, 2.6, 0.5, 0, TAU); g.fill(); } };
+    function chips(g, a, b, n, sd, s = 1) { if (!Look.on) return; const N = makeNoise(sd); for (let i = 0; i < n; i++) { const t = N.r(), x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, r = (2 + N.r() * N.r() * 9) * s, P = []; for (let j = 0; j < 7; j++) { const u = j / 7 * TAU, q = 0.55 + N.r() * 0.5; P.push([x + Math.cos(u) * r * q * 1.5, y + Math.sin(u) * r * q * 0.62]); } poly(g, P); g.fillStyle = '#8f949a'; g.fill(); g.strokeStyle = 'rgba(70,36,20,.75)'; g.lineWidth = 1.1; g.stroke(); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(x - r * 0.6, y - r * 0.35, r * 0.9, 1.2); } }
+    const pocketBox = (g, x0, y0, x1, y1, col, k = 15) => { if (!Look.on) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x0 - 8, y0 - 22, x1 - x0 + 16, 12); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x0 - 8, y0 - 24, x1 - x0 + 16, 2); return; } if (x1 - x0 > 80) { weld(g, x0 + 16, x1 - 14, y0 - 9, col); chips(g, [x0, y0 - 17], [x1, y0 - 17], 3, x0 + y0 | 0); } pocketAt(g, x0, y0, x1, y1, col, k); if (x1 - x0 > 80) { g.fillStyle = 'rgba(206,184,146,.4)'; g.fillRect(x0 + k, y1 - 8, x1 - x0 - 2 * k, 3.5); } };
+    // the foot of the frame: a flange with its big nuts, dust stuck low on the casting, shade under the feeder
+    function foot(g, x0, x1, y, col, ru, nuts, top) {
+      if (Look.on) { g.fillStyle = lin(g, 0, y - 190, 0, y, [0, 'rgba(176,152,116,0)'], [1, 'rgba(176,152,116,.42)']); g.fillRect(x0 + 60, y - 190, x1 - x0 - 60, 160); slab(g, [[x0, y - 34], [x1, y - 34], [x1, y], [x0, y]], col, { w: 8 }); }
+      for (const x of nuts) nut(g, x, y - 17, 9, ru); if (Look.on && top) { g.fillStyle = lin(g, 0, top[1], 0, top[1] + 54, [0, 'rgba(6,9,22,.55)'], [1, 'rgba(6,9,22,0)']); g.fillRect(top[0], top[1], x1 - top[0], 54); }
+    }
+    const pocketAt = (g, x0, y0, x1, y1, col, k) => pocket(g, [[x0 + k, y0], [x1 - k, y0], [x1, y0 + k], [x1, y1 - k], [x1 - k, y1], [x0 + k, y1], [x0, y1 - k], [x0, y0 + k]], col, 30);
     // the housing sawn open: red face with hatching, as on a cutaway model. along: the inner edge, w: how thick
     function cut(g, along, w) {
       const n = along.length, o = along.map((p, i) => { const a = along[Math.max(0, i - 1)], b = along[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let q = 1; if (i && i < n - 1) { const c = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, d = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1; q = Math.min(1.8, 1 / Math.sqrt(Math.max(0.3, (1 + ((p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])) / c / d) / 2))); } return [p[0] + (b[1] - a[1]) / l * w * q, p[1] - (b[0] - a[0]) / l * w * q]; });
       const P = along.concat(o.slice().reverse()), [x0, y0, x1, y1] = box(P); poly(g, P);
-      if (!Look.on) { g.fillStyle = '#8c3a2a'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke(); return; }
+      if (!Look.on) { g.save(); g.clip(); g.fillStyle = 'rgba(0,0,0,.12)'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += 9) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore(); return; }
       g.fillStyle = lin(g, x0, y0, x1, y1, [0, '#dc6040'], [0.5, '#b83d26'], [1, '#842718']); g.fill(); g.save(); g.clip(); g.strokeStyle = 'rgba(255,214,190,.3)'; g.lineWidth = 2.2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += 12) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore();
       poly(g, P); g.strokeStyle = 'rgba(8,8,16,.75)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,226,206,.8)'; g.lineWidth = 1.8; g.beginPath(); o.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
     }
@@ -58,17 +67,17 @@
       const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), k = n || Math.max(1, Math.round(L / 106)), N = makeNoise(31 + (a[0] + b[1] | 0)); g.save(); g.translate(a[0], a[1]); g.rotate(Math.atan2(dy, dx));
       // (the light does not turn with the plate: which side is lit follows its angle)
       const s = -(dy / L) * 0.6 + (dx / L) * 0.8;
-      for (let i = 0; i < k; i++) { const x = i * L / k + 1, w = L / k - 3; g.fillStyle = Look.on ? lin(g, 0, 0, 0, -th, [0, '#c9c9c4'], [0.2, '#8a8c8c'], [0.62, '#585b5f'], [1, '#2a2d33']) : '#777876'; g.fillRect(x, -th, w, th); noise(g, x, -th, x + w, 0);
+      for (let i = 0; i < k; i++) { const x = i * L / k + 1, w = L / k - 3; g.fillStyle = Look.on ? lin(g, 0, 0, 0, -th, [0, '#c9c9c4'], [0.2, '#8a8c8c'], [0.62, '#585b5f'], [1, '#2a2d33']) : '#55575a'; g.fillRect(x, -th, w, th); noise(g, x, -th, x + w, 0);
         if (Look.on) { g.strokeStyle = 'rgba(16,18,26,.35)'; g.lineWidth = 1; g.beginPath(); for (let j = 0; j < w / 7; j++) { const q = x + N.r() * w; g.moveTo(q, -1); g.lineTo(q + 3 + N.r() * 14, -1 - N.r() * 5); } g.stroke(); }
         g.fillStyle = Look.on ? 'rgba(255,253,244,.85)' : 'rgba(255,250,236,.35)'; g.fillRect(x, -2, w, 2); g.fillStyle = 'rgba(6,8,16,.75)'; g.fillRect(x + w, -th, 2.4, th); g.fillStyle = s < 0 ? 'rgba(6,8,18,.3)' : 'rgba(255,240,206,.1)'; g.fillRect(x, -th, w, th); nut(g, x + w / 2, -th * 0.55, Math.min(5, th * 0.27)); }
       g.restore();
     }
     // the far side wall inside: wear plates in rows, polished where the stones go, darker the deeper
     function wall(g, IN, y0, y1, o = {}) {
-      const [x0, , x1] = box(IN), pw = 164, ph = 132, N = makeNoise(33); g.save(); poly(g, IN); g.clip(); g.fillStyle = '#14171e'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      const [x0, , x1] = box(IN), pw = 172, ph = 138, N = makeNoise(33); g.save(); poly(g, IN); g.clip(); g.fillStyle = '#14171e'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
       for (let y = y0, r = 0; y < y1; y += ph, r++) for (let x = x0 - (r % 2) * pw / 2; x < x1; x += pw) {
         const t = clamp((y - y0) / (y1 - y0), 0, 1), v = 0.92 + N.r() * 0.18;
-        if (!Look.on) { g.fillStyle = rgb(mix([98, 101, 104], [52, 55, 60], t).map(q => q * v)); g.fillRect(x + 2, y + 2, pw - 4, ph - 4); for (const [a, b] of [[20, 20], [pw - 20, 20], [20, ph - 20], [pw - 20, ph - 20]]) { g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x + a, y + b, 5, 0, TAU); g.fill(); } continue; }
+        if (!Look.on) { g.fillStyle = rgb(mix([80, 82, 85], [38, 39, 42], t)); g.fillRect(x, y, pw + 1, ph + 1); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y, pw + 1, 2); g.fillStyle = '#56595d'; g.beginPath(); g.arc(x + pw / 2, y + ph / 2, 5, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1.5; g.stroke(); continue; }
         const col = mix([122, 130, 142], [40, 45, 58], Math.pow(t, 0.75)).map(q => q * v); g.fillStyle = lin(g, x, y, x + 90, y + ph, [0, rgb(mix(col, WARM, 0.14))], [0.5, rgb(col)], [1, rgb(mix(col, COOL, 0.38))]); g.fillRect(x + 3, y + 3, pw - 6, ph - 6);
         for (let i = 0; i < 12; i++) { const a = x + 14 + N.r() * 130, b = y + 10 + N.r() * 70, l = 14 + N.r() * 42; g.strokeStyle = N.r() < 0.6 ? `rgba(230,234,240,${0.05 + N.r() * 0.12 * (1 - t * 0.6)})` : 'rgba(6,8,16,.2)'; g.lineWidth = 0.8 + N.r() * 1.8; g.beginPath(); g.moveTo(a, b); g.lineTo(a + (N.r() - 0.3) * 14, b + l); g.stroke(); }
         g.fillStyle = `rgba(255,244,220,${0.36 * (1 - t * 0.7)})`; g.fillRect(x + 3, y + 3, pw - 6, 2.4); g.fillRect(x + 3, y + 3, 1.8, ph - 6); g.fillStyle = 'rgba(4,6,14,.6)'; g.fillRect(x + 3, y + ph - 6, pw - 6, 3); g.fillRect(x + pw - 6, y + 3, 3, ph - 6);
@@ -76,6 +85,7 @@
       }
       noise(g, x0, y0, x1, y1); if (o.more) o.more(g);
       g.fillStyle = lin(g, 0, y0 + (y1 - y0) * 0.35, 0, y1, [0, 'rgba(5,7,16,0)'], [0.6, 'rgba(5,7,16,.36)'], [1, 'rgba(5,7,16,.72)']); g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      if (Look.on && o.sun) { g.globalCompositeOperation = 'screen'; g.fillStyle = lin(g, o.sun[0], y0, o.sun[0] + 200, y0 + 400, [0, 'rgba(255,226,172,.3)'], [1, 'rgba(255,226,172,0)']); poly(g, [[o.sun[0], y0], [o.sun[1], y0], [o.sun[1] + 260, y0 + 520], [o.sun[0] + 330, y0 + 520]]); g.fill(); g.globalCompositeOperation = 'source-over'; }
       if (Look.on) edges(IN, (a, b, nx, ny, s) => band(g, a, b, nx, ny, s > 0 ? 70 : 30, [4, 6, 14], s > 0 ? 0.62 : 0.3)); g.restore();
     }
     const shadow = (g, x, y, r0, r1, a = 0.7) => { const r = g.createRadialGradient(x, y, r0, x, y, r1); r.addColorStop(0, `rgba(6,8,14,${a})`); r.addColorStop(1, 'rgba(6,8,14,0)'); g.fillStyle = r; g.beginPath(); g.arc(x, y, r1, 0, TAU); g.fill(); };
@@ -114,11 +124,10 @@
     // the pit under the machine. Classic: flat, but with its walls, a floor, a curb and the legs of the belt
     function pit(g) {
       if (Look.on) { Look.pit(g); return; } const G = Machine.G, a = G.BELT_X0 - 60, b = G.BELT_X1 + 80, y0 = 1080, y1 = G.BELT_Y + 70, q = (P, c) => { poly(g, P); g.fillStyle = c; g.fill(); };
-      g.fillStyle = lin(g, 0, y0, 0, y1, [0, '#17181b'], [1, '#34363a']); g.fillRect(a, y0, b - a, y1 - y0); q([[a, y0], [a + 24, 1124], [a + 24, y1 - 22], [a, y1]], '#1d1e21'); q([[b, y0], [b - 24, 1124], [b - 24, y1 - 22], [b, y1]], '#6f6b64'); q([[a + 24, y1 - 22], [b - 24, y1 - 22], [b, y1], [a, y1]], '#54514c');
-      for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { g.fillStyle = '#5b5f64'; g.fillRect(x, G.BELT_Y + 40, 12, y1 - G.BELT_Y - 48); } g.fillStyle = '#474b50'; g.fillRect(G.BELT_X0 - 30, G.BELT_Y + 32, G.BELT_X1 - G.BELT_X0 + 70, 14);
-      g.fillStyle = '#9a958b'; g.fillRect(a - 26, y1, b - a + 52, 14); g.fillStyle = '#6b675f'; g.fillRect(a - 26, y1 + 14, b - a + 52, 12);
+      g.fillStyle = '#6e695f'; g.fillRect(a - 16, 1126, b - a + 32, y1 - 1140); g.fillStyle = '#26211f'; g.fillRect(a, y0, b - a, y1 - y0); g.fillStyle = '#5d564c'; g.fillRect(a - 26, 1120, b - a + 52, 7); void q;
+      g.fillStyle = '#4a4c50'; g.fillRect(G.BELT_X0 - 40, G.BELT_Y + 24, G.BELT_X1 - G.BELT_X0 + 90, 16); for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { g.fillStyle = '#3c3e42'; g.fillRect(x, G.BELT_Y + 40, 12, y1 - G.BELT_Y - 40); }
     }
-    const X = { pit, off, drop, tex, rgb, mixc, lin, poly, box, nut, slab, pocket, pocketBox, cut, plates, wall, shadow, bar, motor, plate, button, stripes, sheen, bake, put, free, part, band, noise, paint, makeNoise, spark, puff, chip, clear() { for (const k in spr) free(spr[k]); spr = {}; }, get g() { return ctx; }, Look, get on() { return Look.on; }, get k() { return RS * 1.4; }, slow: false, seen, drawRock, get L() { return light; } };
+    const X = { pit, off, drop, tex, rgb, mixc, lin, poly, box, nut, slab, pocket, pocketBox, cut, plates, wall, foot, chips, shadow, bar, motor, plate, button, stripes, sheen, bake, put, free, part, band, noise, paint, makeNoise, spark, puff, chip, clear() { for (const k in spr) free(spr[k]); spr = {}; }, get g() { return ctx; }, Look, get on() { return Look.on; }, get k() { return RS * 1.4; }, slow: false, seen, drawRock, get L() { return light; } };
     let art = null, artOf = null, lay = null, layK = '', light = null, vig = null, vigK = '', sur = null, surOf = null;
 
     // ---------- the quarry round it: the jaw's own, without the jaw ----------
@@ -145,6 +154,37 @@
       };
       return q;
     }
+
+    // ---------- the storey above or below, when the neighbour stands there: its floor, the chute between, a glimpse of its machine ----------
+    const paintOf = (id) => { const c = (id === 'vsi' ? typeof VSI760 !== 'undefined' && VSI760 : id === 'gyr' ? typeof GYR !== 'undefined' && GYR : typeof HAMMERMILL !== 'undefined' && HAMMERMILL) || { paint: [[96, 104, 114]] }; return paint(c); }, STEEL = [104, 110, 120];
+    function column(g, x, y0, y1) { bar(g, x, y0, 34, y1 - y0, STEEL, true); g.fillStyle = 'rgba(6,9,20,.42)'; g.fillRect(x + 11, y0, 12, y1 - y0); slab(g, [[x - 16, y1 - 16], [x + 50, y1 - 16], [x + 50, y1], [x - 16, y1]], STEEL, { w: 4 }); }
+    function floor(g, x0, x1, y) { bar(g, x0, y, x1 - x0, 40, STEEL); g.fillStyle = 'rgba(6,9,20,.4)'; g.fillRect(x0, y + 12, x1 - x0, 16); stripes(g, x0, y - 9, x1, y); for (let x = x0 + 40; x < x1; x += 110) nut(g, x, y + 20, 7); }
+    function chuteArt(g, x, y0, y1, a, b, col) { slab(g, [[x - a, y0], [x + a, y0], [x + b, y1], [x - b, y1]], col, { w: 9 }); if (y1 - y0 > 120) pocket(g, [[x - a + 40, y0 + 26], [x + a - 40, y0 + 26], [x + b - 14, y1 - 26], [x - b + 14, y1 - 26]], col, 20); for (const s of [-1, 1]) nut(g, x + s * (a - 16), y0 + 14, 7); }
+    function upper(g, id) {
+      const c = paintOf(id); for (const s of [-1, 1]) for (const [q, w, o] of [['#1c1f25', 20, 0], ['#6d747f', 13, -1]]) { g.strokeStyle = q; g.lineWidth = w; g.beginPath(); g.moveTo(s < 0 ? -236 : 1136, -230 + o); g.lineTo(s < 0 ? -60 : 960, -440 + o); g.stroke(); }
+      for (const x of [-262, 1128]) column(g, x, -440, 1130);
+      // the foot of the machine that stands on it
+      if (id === 'gyr') { slab(g, [[10, -900], [650, -900], [600, -540], [560, -489], [100, -489], [60, -540]], c, { w: 13 }); for (let i = 0; i < 5; i++) pocketAt(g, 84 + i * 102, -850, 166 + i * 102, -580, c, 14); slab(g, [[-30, -930], [690, -930], [690, -884], [-30, -884]], c, { w: 9 }); for (let x = 0; x < 680; x += 84) nut(g, x + 4, -907, 9); }
+      else { motor(g, 690, -640, 190, 130); slab(g, [[40, -820], [180, -920], [480, -920], [620, -820], [640, -489], [20, -489]], c, { w: 13 }); for (let i = 0; i < 4; i++) pocketAt(g, 62 + i * 138, -760, 178 + i * 138, -560, c, 14); for (const [x, y] of [[62, -790], [598, -790], [50, -515], [330, -515], [610, -515]]) nut(g, x, y, 10); }
+      floor(g, -300, 1200, -480); chuteArt(g, 330, -440, -236, 170, 74, mix(c, [60, 66, 76], 0.45));
+    }
+    function lower(g, id) {
+      const c = paintOf(id), x0 = -430, x1 = 1130, y0 = 1290, y1 = 2060; g.fillStyle = lin(g, 0, y0, 0, y1, [0, '#101216'], [0.35, '#23262c'], [1, '#33363c']); g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      if (Look.on) { Look.concrete(g, x0 - 60, x0 + 40, y0, y1); Look.concrete(g, x1 - 40, x1 + 60, y0, y1); Look.concrete(g, x0 - 60, x1 + 60, y1 - 60, y1 + 10); } else { g.fillStyle = '#7b766d'; g.fillRect(x0 - 60, y0, 100, y1 - y0); g.fillRect(x1 - 40, y0, 100, y1 - y0); g.fillRect(x0 - 60, y1 - 60, x1 - x0 + 120, 70); }
+      for (const x of [x0 + 70, x1 - 104]) column(g, x, y0 + 40, y1 - 60); floor(g, x0 + 40, x1 - 40, y0);
+      // the round housing of the one below, with its hopper and motor
+      motor(g, 560, 1700, 230, 170); slab(g, [[-90, 1640], [430, 1640], [470, 1720], [470, 1960], [400, 2000], [-60, 2000], [-130, 1960], [-130, 1720]], c, { w: 13 }); slab(g, [[-120, 1606], [460, 1606], [460, 1648], [-120, 1648]], c, { w: 8 }); for (let i = 0; i < 4; i++) pocketAt(g, -92 + i * 138, 1740, 24 + i * 138, 1940, c, 14); for (let x = -100; x < 460; x += 70) nut(g, x, 1627, 8);
+      slab(g, [[20, 1490], [320, 1490], [250, 1606], [90, 1606]], mix(c, [60, 66, 76], 0.45), { w: 9 }); g.fillStyle = '#0e1014'; g.beginPath(); g.ellipse(170, 1492, 140, 14, 0, 0, TAU); g.fill(); chuteArt(g, 170, 1330, 1410, 96, 58, STEEL);
+      g.fillStyle = lin(g, 0, y0 + 40, 0, y0 + 240, [0, 'rgba(4,6,14,.55)'], [1, 'rgba(4,6,14,0)']); g.fillRect(x0 + 40, y0 + 40, x1 - x0 - 80, 200);
+    }
+    // the stone on its way between them: one path a picture
+    function falling(sim, up) {
+      const [x, y0, y1, w] = up ? [330, -240, 150, 60] : [170, 1404, 1496, 44], n = up ? 16 : 9, v = up ? 1.5 : 3, t = sim.time * v; if (y0 > seen.y1 || y1 < seen.y0) return; if (sim.m.state !== 'run' && !up) return;
+      const m = MATS[sim.dep[0][0]]; ctx.fillStyle = rgb(mixc(m.base, m.fresh, 0.5)); ctx.beginPath();
+      for (let i = 0; i < n; i++) { const q0 = t + i * 0.618, u = q0 % 1, k = Math.floor(q0) * 7 + i, h = Math.sin(k * 12.9) * 43758.5 % 1, r = (up ? 7 : 5) + Math.abs(h) * 11, px = x + h * w, py = y0 + (y1 - y0) * (0.25 * u + 0.75 * u * u); for (let j = 0; j < 5; j++) { const q = k + u * 5 + j * 1.257, R = r * (0.75 + 0.25 * Math.sin(k * 3 + j * 2)); j ? ctx.lineTo(px + Math.cos(q) * R, py + Math.sin(q) * R) : ctx.moveTo(px + Math.cos(q) * R, py + Math.sin(q) * R); } ctx.closePath(); } ctx.fill();
+    }
+    // the scale in the corner, like the jaw's. opt.bar false: without it
+    function scaleBar(sim, C) { const k = 1000 / sim.mmpx * C.Z; let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20]) { m = c; if (c * k >= 70) break; } const l = m * k, x = 22, y = H - 168 - SB, fs = Math.max(17, 10.5 * dpr / RS), t = m < 1 ? m * 100 + ' cm' : m + ' m'; ctx.setTransform(RS, 0, 0, RS, 0, 0); ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'rgba(14,15,17,.55)'; ctx.fillRect(x - 8, y - 12 - fs, Math.max(l, ctx.measureText(t).width) + 16, fs + 22); ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y, l, 4); ctx.fillStyle = '#14161a'; ctx.fillRect(x + l / 2, y, l / 2, 4); ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y - 6, 2, 14); ctx.fillRect(x + l - 2, y - 6, 2, 14); ctx.fillText(t, x, y - 9); }
 
     // ---------- dust and sparks: thin tufts in the colour of the rock, never so many that they hide the work ----------
     function fx(sim, L) {
@@ -174,11 +214,12 @@
       hand(x - 14 / Z, y - 6 / Z);
     }
     function build(sim) {
-      const key = [sim.tier.id, Look.tag, RS, I18N.paint].join('|'); if (key === layK && lay && lay.front) return;
-      if (key !== layK || !lay) { if (lay) { free(lay.back); free(lay.front); } X.clear(); layK = key; lay = {}; }
+      const key = [sim.tier.id, Look.tag, RS, I18N.paint, [...sim.plant].sort()].join('|'); if (key === layK && lay && lay.front) return;
+      if (key !== layK || !lay) { if (lay) { free(lay.back); free(lay.front); free(lay.tower); } X.clear(); layK = key; lay = {}; }
       if (artOf !== sim.mod) { artOf = sim.mod; art = sim.mod.art(X); } if (art.reset) art.reset(); const B = art.BX, ls = art.lit || [0, 0, B.w, B.h];
       const box2 = (k) => ({ light: 0.7, rimA: 0.5, box: ls.map(v => v * k) }), k = detail(B.w, B.h);
       if (!lay.back) { lay.back = bake(B.x, B.y, B.w, B.h, (g) => art.back(g, sim), { finish: { light: 0, rimA: 0.3 } }); made(); }   // (one at a time when it is made ready beforehand)
+      if (lay.tower === undefined) { const S = art.storey; lay.tower = S && sim.plant.has(S.id) ? S.up ? bake(-310, -950, 1520, 2090, (g) => upper(g, S.id), { cap: 2.4e6 }) : bake(-500, 1284, 1700, 790, (g) => lower(g, S.id), { cap: 2.4e6 }) : null; if (lay.tower) made(); }
       lay.front = bake(B.x, B.y, B.w, B.h, (g) => art.front(g, sim), { finish: box2(k) }); made();
     }
     // sim: a MachineSim, C: camera { Z, ox, oy }, opt: { dt, hour, time, shake, slow } — the same as Render.plant.frame
@@ -194,13 +235,15 @@
       seen.x0 = -C.ox / C.Z - m; seen.x1 = (W - C.ox) / C.Z + m; seen.y0 = -C.oy / C.Z - m; seen.y1 = (H - C.oy) / C.Z + m;
       fx(sim, L); sweepSprites(sim, dt); ctx.setTransform(1, 0, 0, 1, 0, 0); drawSceneCached(sur, weather, C, sx, sy, L, dt);
       ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS + sx, C.oy * RS + sy);
-      drawStacker(sim, L); put(lay.back, true); drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
+      if (lay.tower) { put(lay.tower, true); if (!art.storey.up) falling(sim, false); }
+      drawStacker(sim, L); put(lay.back, true); if (lay.tower && art.storey.up) falling(sim, true);   // (down into the hopper)
+      drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
       art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk); help(sim, C.Z);
       ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt); ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (L.dark > 0.01) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, C, L.dark); }
       const vk = cv.width + 'x' + cv.height + Look.tag; if (vk !== vigK) { vigK = vk; drop(vig); vig = off(cv.width, cv.height); const g = vig.getContext('2d'), w = cv.width, h = cv.height, r = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, Look.on ? 'rgba(10,12,24,.32)' : 'rgba(0,0,0,.42)'); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, w, h); g.fillStyle = r; g.fillRect(0, 0, w, h); }
-      ctx.drawImage(vig, 0, 0);
+      ctx.drawImage(vig, 0, 0); if (opt.bar !== false) scaleBar(sim, C);
     }
     return { frame, get W() { return W; }, get H() { return H; } };
   })();
