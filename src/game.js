@@ -1897,6 +1897,13 @@
     const to = Stations.next(save, here(), side ? -Math.sign(dx) : 0, up ? -Math.sign(dy) : 0); if (!to) return false;
     staGo(to, side ? [-Math.sign(dx), 0] : [0, -Math.sign(dy)]); return true;
   }
+  // the panels stand along the right edge: a flick may start on one too, beside its buttons
+  for (const id of ['gauges', 'stG']) {
+    const el = $(id); let pt = null;
+    el.addEventListener('pointerdown', (e) => { if (pt !== null || !mapKey || paused || e.target.closest('button,.fslw')) return; pt = e.pointerId; try { el.setPointerCapture(pt); } catch (_) {} flickStart(scr(e)); });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === pt && flick) flick.q = scr(e); });
+    el.addEventListener('pointerup', (e) => { if (e.pointerId !== pt) return; pt = null; if (flick) { flick.q = scr(e); flickEnd(); } }); el.addEventListener('pointercancel', (e) => { if (e.pointerId === pt) { pt = null; flick = null; } });
+  }
   // a tap on a machine in the yard (Show all at the jaw): go to it. Render.yardHit(x, y): world px of the jaw's picture -> id
   function yardTap(p) {
     if (st || !mapKey || typeof Render.yardHit !== 'function' || !Render.isFar(sim)) return false;
