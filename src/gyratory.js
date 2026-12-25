@@ -103,9 +103,9 @@ class GyrSim {
   // ---------- trucks ----------
   // a load: blocks as the blast leaves them. Now and then one is too big for the mouth, and once in a while there is steel in it
   makeLoad() {
-    const u = this.rng, L = [], big = this.D.trucks > 1 && u() < 0.24, area0 = 185000; let A = 0; this.sinceSteel++;
+    const u = this.rng, L = [], big = this.D.trucks > 1 && u() < 0.18, area0 = 185000; let A = 0; this.sinceSteel++;
     if (big) { const d = 1180 + u() * 260; L.push({ d, big: 1 }); A += Math.pow(d / this.mmpx, 2) * 0.7; }
-    while (A < area0 && L.length < 17) { const d = lerp(250, 930, Math.pow(u(), 1.25)); L.push({ d }); A += Math.pow(d / this.mmpx, 2) * 0.72; }
+    while (A < area0 && L.length < 17) { const d = lerp(250, 860, Math.pow(u(), 1.25)); L.push({ d }); A += Math.pow(d / this.mmpx, 2) * 0.72; }
     L.sort((a, b) => a.d - b.d); const M = []; for (const it of L) M.splice(Math.floor(u() * (M.length + 1)), 0, it);
     for (const it of M) { const fol = u() * Math.PI; it.poly = Poly.simplify(Rocks.genBlockPoly(it.d / 2 / this.mmpx / 0.88, this.mat, u, fol), 2.4, 0.015); it.fol = fol; it.a = u() * TAU; it.r = Poly.radius(it.poly); it.mat = this.mat; it.id = (u() * 1e6) | 0; }
     if (this.steelDue || (this.sinceSteel > 7 && u() < 0.22)) { this.steelDue = 0; this.sinceSteel = 0; const p = this.steelPoly(); M.splice(1 + Math.floor(u() * 3), 0, { d: 520, poly: p, r: Poly.radius(p), a: 0.1, steel: 1, mat: MATS.steel, id: 1 }); }
@@ -154,7 +154,7 @@ class GyrSim {
       if (o === head) { const sg = arb.A.body === b ? -1 : 1, v = head.velAt(p.x, p.y), vn = (v.x * arb.nx + (v.y - head.vy) * arb.ny) * sg, q = tM.get(b); if (!q || vn > q.vn) tM.set(b, { vn, x: p.x, y: p.y }); }
       else if (o === bowl && p.y > GG.THROAT[1] - 90) tB.set(b, { x: p.x, y: p.y });
     }
-    const want = [0, 0], done = new Set(), Fav = T.Fc / T.ring, give = clamp(1.55 - this.load, 0.12, 1);   // (give: a motor near its limit has less left to break stone with)
+    const want = [0, 0], done = new Set(), Fav = T.Fc / T.ring, ease = this.yieldT > 0 ? 0.25 : 1, give = clamp(1.55 - this.load, 0.12, 1) * ease;   // (give: a motor near its limit has less left to break stone with)
     for (const [b0, cm] of tM) {
       if (cm.vn < 1 || done.has(b0) || b0.dead) continue; const s = cm.x > 0 ? 1 : 0, prev = new Map([[b0, null]]); let q = [b0], end = null;
       for (let d = 0; d < 3 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tB.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o) || (o.x > 0 ? 1 : 0) !== s) continue; prev.set(o, b); nq.push(o); } } q = nq; }
@@ -174,7 +174,7 @@ class GyrSim {
     if (this.tramp && (this.tramp.t += dt) > 0.8) { const b = this.tramp.b, a = Math.atan2(1, b.x > 0 ? 0.25 : -0.25), d = Math.atan2(Math.sin(2 * (a - b.a)), Math.cos(2 * (a - b.a))) / 2; b.w = clamp(b.w + d * dt * 34, -3, 3); b.vy += 900 * dt; this.tramp.up = Math.min(this.dropMax, this.tramp.up + 200 / this.mmpx * dt); if (this.tramp.t > 7) { this.tramp.t = 0.9; for (const q of this.rocks.slice()) if (!q.rock.steel && q.y > b.y && (q.x > 0) === (b.x > 0) && q.y < b.y + 260 && Math.abs(q.x - b.x) < 130) this.crush(q, { ang: 0, cm: { x: q.x - 9, y: q.y }, cf: { x: q.x + 9, y: q.y }, n: 2, s: b.x > 0 ? 1 : 0 }); } }
     // the packed bed: a tight setting, a full chamber and wet or hard stone make it hard to squeeze (EST)
     const comp = T.stroke / this.gapOpen(), hard = Math.pow(this.mat.is50 / 7.4, 0.6), wet = this.weather.wet > 0.5 ? 1.12 : 1;
-    for (const s of [0, 1]) { const cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, bed = Math.pow(clamp(this.fill[s], 0, 1.25), 1.5) * Math.exp(9 * (comp - 0.246)) * hard * wet * cl; want[s] += T.Fc * 0.5 * bed; M.pendingJ += T.kw * 1000 * 0.42 * bed * dt / this.K; this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.05); }
+    for (const s of [0, 1]) { const cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, bed = Math.pow(clamp(this.fill[s], 0, 1.25), 1.5) * Math.exp(9 * (comp - 0.246)) * hard * wet * cl; want[s] += T.Fc * 0.5 * bed; M.pendingJ += T.kw * 1000 * 0.42 * bed * ease * dt / this.K; this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.05); }
   }
   trampHit(b, s, dt) {
     const t = this.tramp; if (!t || t.b !== b) { this.tramp = { b, s, up: this.drop + 14, t: 0, last: this.time }; if (!b.rock.met) { b.rock.met = 1; this.D.tramps++; } this.emit('relief', { x: b.x, y: b.y }); this.emit('sparks', { x: b.x, y: b.y }); this.event('tramp'); return; }
@@ -194,7 +194,7 @@ class GyrSim {
   minBody(n) { return n < 60 ? 420 : n < 85 ? 620 : 950; }
   // ---------- the rock breaker ----------
   // the block that holds the others up: the biggest one that has come to rest in the hopper or across the mouth
-  worst() { let w = null, v = 0; for (const b of this.rocks) { const r = b.rock; if (r.steel || b.y > 130 || b.y < -760 || Math.hypot(b.vx, b.vy) > 260) continue; const q = r.De * (r.big ? 1.6 : 1) * (1 + clamp((b.y + 560) / 420, 0, 1)) * (b === this.stuck ? 2 : 1); if (r.De > 420 && q > v) { v = q; w = b; } } return w; }
+  worst() { let w = null, v = 0; for (const b of this.rocks) { const r = b.rock; if (r.steel || b.y > 130 || b.y < -760 || Math.hypot(b.vx, b.vy) > 260) continue; const q = r.De * (r.big ? 1.6 : 1) * (1 + clamp((b.y + 560) / 420, 0, 1)) * (b === this.stuck ? 2 : 1); if ((r.De > 420 || b === this.stuck) && q > v) { v = q; w = b; } } return w; }
   breaker(auto) { const B = this.brk, b = this.worst(); if (B.on > 0) return false; if (!b) return false; B.b = b; B.on = 7; B.hit = 0; B.auto = auto ? 1 : 0; B.blows = 0; this.emit('breakerGo'); this.event('breaker', { auto: !!auto }); return true; }
   breakerStep(dt) {
     const B = this.brk, park = { x: 500, y: -900 }, b = B.b && !B.b.dead ? B.b : null; if (B.on > 0) { B.on -= dt; if (!b) { const n = this.stuck && !this.stuck.dead ? this.stuck : null; if (n) B.b = n; else { B.on = 0; B.b = null; } } }
@@ -259,7 +259,7 @@ class GyrSim {
   }
   // a bridge: the mouth on one side is blocked, the chamber under it runs empty although there is stone above
   bridge(dt) {
-    const run = this.m.state === 'run' && this.clearing <= 0; let c = null; if (run) for (const s of [0, 1]) { if (this.fill[s] > 0.42) continue; let up = 0, top = null, tv = 0; for (const b of this.rocks) if ((b.x > 0 ? 1 : 0) === s && b.y < 60 && b.y > -620 && !b.rock.steel && Math.hypot(b.vx, b.vy) < 120) { up += b.rock.A; const v = b.rock.De * (1 + clamp((b.y + 560) / 420, 0, 1)); if (v > tv) { tv = v; top = b; } } if (up > 30000 && top && top.rock.De > 420) c = top; }
+    const run = this.m.state === 'run' && this.clearing <= 0; let c = null; if (run) for (const s of [0, 1]) { if (this.fill[s] > 0.42) continue; let up = 0, top = null, tv = 0; for (const b of this.rocks) if ((b.x > 0 ? 1 : 0) === s && b.y < 60 && b.y > -620 && !b.rock.steel && Math.hypot(b.vx, b.vy) < 120) { up += b.rock.A; const v = b.rock.De * (1 + clamp((b.y + 560) / 420, 0, 1)); if (v > tv) { tv = v; top = b; } } if (up > 30000 && top && top.rock.De > 200) c = top; }
     if (c) { this.stuckT += dt; if (this.stuckT > 1.6 && !this.stuck) { this.stuck = c; this.D.bridges++; this.event('bridge'); } else if (this.stuck) this.stuck = c; } else { this.stuckT = Math.max(0, this.stuckT - dt * 1.5); if (!this.stuckT) this.stuck = null; }
     if (this.stuck && this.stuckT > 7 && this.set.auto && this.brk.on <= 0) this.breaker(true);   // the shift's own operator sees it too, but he takes his time
   }
@@ -281,7 +281,7 @@ class GyrSim {
   // ---------- one step ----------
   step(dt) {
     this.time += dt; this.stepN++; this.drive(dt); this.mantle(dt); this.pose(dt); this.truckStep(dt); this.breakerStep(dt);
-    const run = this.m.w > 1; for (const b of this.rocks) { b.canSleep = false; if (!b.awake) b.wake(); if (!b.rock.steel) b.shapes[0].friction = b.y > -420 && run ? 0.27 : 0.5; }
+    const run = this.m.w > 1; for (const b of this.rocks) { b.canSleep = false; if (!b.awake) b.wake(); if (!b.rock.steel) b.shapes[0].friction = b.y > -420 && run ? 0.22 : 0.5; }
     this.world.step(dt); this.crushStep(dt);
     for (const e of this.world.events) { if (e.speed < 200) continue; const a = e.A.body.rock, b = e.B.body.rock, m = Math.min(a ? a.mass : 1e9, b ? b.mass : 1e9), v = e.speed * this.mmpx / 1000; this.emit('impact', { x: e.x, y: e.y, v, m, steel: !a || !b || a.steel || b.steel, mat: (a || b).mat.key }); if (m > 90 && m < 1e8 && v > 2.4) this.emit('thud', { x: e.x, y: e.y, m, v }); }
     this.world.events.length = 0; const out = GG.OUT + this.my;
