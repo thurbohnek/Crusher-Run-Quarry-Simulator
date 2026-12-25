@@ -126,12 +126,13 @@ function baseSave() {
       Document.prototype.createElement = function (t, ...a) { const e = ce.call(this, t, ...a); if (String(t).toLowerCase() === 'canvas' && window.__rec) window.__mk.push(e); return e; };
     });
     await p.evaluate(() => { const f = Render.frame; window.__first = []; Render.frame = function (...a) { const t = performance.now(); const r = f.apply(this, a);
-      if (window.__rec) { window.__rec = false; const S = document.getElementById('cv'), scene = (c) => [1, 2].some(k => c.width === Math.ceil(S.width / k) && c.height === Math.ceil(S.height / k)), big = window.__mk.filter(c => c.width * c.height > 1e5 && c.width !== c.height && !scene(c));   // (the picture put together from them, and its half size far part, are new in a new light) window.__first.push({ ms: performance.now() - t, big: big.map(c => c.width + '×' + c.height).join(' '), faceN: window.__faceN }); } return r; }; });
+      if (window.__rec) { window.__rec = false; const S = document.getElementById('cv'), scene = (c) => [1, 2].some(k => c.width === Math.ceil(S.width / k) && c.height === Math.ceil(S.height / k)), big = window.__mk.filter(c => c.width * c.height > 1e5 && c.width !== c.height && !scene(c)); window.__first.push({ ms: performance.now() - t, big: big.map(c => c.width + '×' + c.height).join(' '), faceN: window.__faceN }); } return r; }; });
     await click(p, 'bCont'); await p.waitForTimeout(400); await click(p, 'bShift'); await p.waitForTimeout(1500);
     for (let i = 0; i < 3; i++) {
       await endShift(p); await p.waitForTimeout(700); await click(p, 'bOff'); await p.waitForTimeout(3000);
       await p.evaluate(() => { window.__mk = []; window.__rec = true; window.__faceN0 = window.__faceN; document.getElementById('bShift').click(); }); await p.waitForTimeout(800);
     }
+    // (scene: the picture put together from the painted surroundings, and its half size far part, are new in a new light)
     const r = await p.evaluate(() => window.__first);
     console.log('     first shift frames: ' + r.map(x => x.ms.toFixed(0) + ' ms').join(', '));
     ok(r.length === 3 && r.every(x => !x.big), `no sky, mountain or quarry-face canvas painted in the first frame of a shift (${r.map(x => x.big || '-').join(' | ')})`);
