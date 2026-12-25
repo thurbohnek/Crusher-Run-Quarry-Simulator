@@ -155,6 +155,7 @@
   }
   // the far wall of a chamber: bolted plates of the jaw's size, polished by the stones, darker the deeper it goes. P: its outline
   function pkCheek(g, P, y0, y1, o = {}) {
+    if (o.s) { const q = o.s; g.save(); g.scale(q, q); pkCheek(g, P.map(([x, y]) => [x / q, y / q]), y0 / q, y1 / q, Object.assign({}, o, { s: 0 })); g.restore(); return; }
     const xs = P.map(p => p[0]), xa = Math.min(...xs), xb = Math.max(...xs), N = makeNoise(33), h = o.h || 138, w = o.w || 172; g.save(); pathOf(g, P); g.clip(); g.fillStyle = '#14171e'; g.fillRect(xa, y0, xb - xa, y1 - y0);
     if (!Look.on) { g.fillStyle = plin(g, 0, y0, 0, y1, [0, '#4a4d51'], [1, '#26282b']); g.fillRect(xa, y0, xb - xa, y1 - y0); g.fillStyle = pat('noise'); g.fillRect(xa, y0, xb - xa, y1 - y0); g.fillStyle = 'rgba(8,8,10,.4)'; for (let y = y0 + h; y < y1; y += h) g.fillRect(xa, y, xb - xa, 3); for (let y = y0 + h / 2; y < y1; y += h) for (let x = Math.ceil(xa / 110) * 110; x < xb; x += 110) bolt(g, x, y, 5); g.restore(); return; }
     for (let q = 0, y = y0; y < y1; y += h, q++) for (let x = Math.floor(xa / w) * w - (q % 2) * w / 2; x < xb; x += w) {
@@ -224,6 +225,29 @@
       motor(g, sim);
       void p; void T;
     }
+    // over the rock-on-rock crusher: no belt, but an opening in the floor, a screen under it and that machine in the room below
+    const VSP = [198, 192, 176], VX = 330;
+    function lowRoom(sim) {
+      const g = ctx, xa = -830, xb = 940, y0 = 838, b2 = 2320; g.fillStyle = plin(g, 0, y0, 0, b2, [0, '#15161c'], [0.35, '#2b2c33'], [1, '#3a3a3f']); g.fillRect(xa, y0, xb - xa, b2 - y0); if (Look.on) { g.save(); g.globalAlpha = 0.36; Look.concrete(g, xa, xb, 1130, b2); g.restore(); }
+      for (const x of [-560, 700]) { const y = 1196, q = g.createRadialGradient(x, y + 16, 5, x, y + 90, 380); q.addColorStop(0, 'rgba(255,222,150,.42)'); q.addColorStop(1, 'rgba(255,222,150,0)'); g.fillStyle = q; g.fillRect(x - 380, y - 16, 760, 480); g.fillStyle = '#fff3cf'; g.fillRect(x - 34, y, 68, 10); g.fillStyle = '#2a2c30'; g.fillRect(x - 40, y - 11, 80, 12); }
+      // walls, and the floor the cone stands on, cut
+      const con = (x, y, x2, y2) => { if (Look.on) Look.concrete(g, x, x2, y, y2); else { g.fillStyle = '#6f6b64'; g.fillRect(x, y, x2 - x, y2 - y); g.fillStyle = pat('noise'); g.fillRect(x, y, x2 - x, y2 - y); } g.fillStyle = 'rgba(255,248,228,.42)'; g.fillRect(x, y, x2 - x, 5); g.fillStyle = 'rgba(6,8,16,.5)'; g.fillRect(x, y2 - 6, x2 - x, 6); };
+      con(xa - 90, 1130, xa + 10, b2); con(xb - 10, 1130, xb + 90, b2); con(-800, 838, -500, 1130); con(500, 838, 700, 1130); con(700, 1030, 940, 1130); con(xa, 1080, -250, 1146); con(250, 1080, xb, 1146); g.fillStyle = 'rgba(4,6,14,.5)'; g.fillRect(xa + 10, 1146, xb - xa - 20, 26); hazard(g, -300, 1068, 52, 13, 11); hazard(g, 248, 1068, 52, 13, 11);
+      // the screen's far side and springs, the chute for what falls through it
+      const [d0, d1] = CG.DECK, col = [96, 104, 112]; pkCast(g, [[d0[0] - 70, d0[1] - 96], [d1[0] + 20, d1[1] - 96], [d1[0] + 20, d1[1] + 30], [d0[0] - 70, d0[1] + 30]], mixc(col, [10, 14, 26], 0.4), { w: 8 });
+      pathOf(g, [[d0[0] - 40, d0[1] + 40], [d1[0] - 30, d1[1] + 40], [120, 1560], [-60, 1560]]); g.fillStyle = plin(g, -340, 0, 330, 0, [0, '#23252b'], [0.5, '#4b4f56'], [1, '#24262c']); g.fill();
+      // the machine below: hopper, lid and body
+      pkCheek(g, [[VX - 150, 1400], [VX + 210, 1400], [VX + 120, 1570], [VX - 60, 1570]], 1400, 1570, { dark: 0.2, sun: false }); const M = VSP; pkCast(g, [[VX - 330, 1612], [VX + 390, 1612], [VX + 430, 1660], [VX + 430, 1730], [VX - 370, 1730], [VX - 370, 1660]], [120, 34, 30], { w: 12, bolts: [-330, -210, 270, 390].map(x => [VX + x, 1696, 11]) });
+      pkCast(g, [[VX - 340, 1730], [VX + 400, 1730], [VX + 400, 2240], [VX - 340, 2240]], M, { w: 12, d: 24, rust: 0.05, pockets: [0, 1, 2].map(i => { const x = VX - 296 + i * 228; return [[x, 1780], [x + 190, 1780], [x + 190, 2000], [x, 2000]]; }), bolts: [-318, -90, 138, 376].map(x => [VX + x, 1754, 10]) });
+      void sim;
+    }
+    function lowDyn(sim) {   // the near side of the screen, shaking; and the near side of the hopper
+      if (seen.y1 < 1100) return; const [d0, d1] = CG.DECK, k = sim.m.w > 1 ? 4 : 0, a = sim.time * 40; ctx.save(); ctx.translate(Math.cos(a) * k, Math.sin(a) * k * 0.8);
+      plantSpr('coneDeck', -400, 1150, 420, 1440, () => { const g = ctx, c = [206, 146, 34], P = [[d0[0] - 74, d0[1] + 2], [d1[0] + 26, d1[1] + 2], [d1[0] + 26, d1[1] + 62], [d0[0] - 74, d0[1] + 74]]; pkCast(g, P, c, { w: 8, rust: 0.1, bolts: [0.05, 0.27, 0.5, 0.73, 0.95].map(t => [lerp(d0[0] - 60, d1[0] + 10, t), lerp(d0[1], d1[1], t) + 32, 8]) }); g.strokeStyle = '#aeb3b8'; g.lineWidth = 7; g.beginPath(); g.moveTo(d0[0] - 60, d0[1] - 6); g.lineTo(d1[0] + 14, d1[1] + 2); g.stroke(); cyl(g, -60, 1282, 96, 66, [44, 104, 172], false); }, { light: 0.6, rimA: 0.5 }); ctx.restore();
+      for (const x of [d0[0] - 40, d1[0] - 4]) { const y = lerp(d0[1], d1[1], (x - d0[0]) / (d1[0] - d0[0])) + 64; ctx.strokeStyle = '#c9ccd0'; ctx.lineWidth = 6; ctx.beginPath(); for (let i = 0; i <= 8; i++) ctx.lineTo(x + (i % 2 ? 15 : -15), y + i * 9); ctx.stroke(); }
+      plantSpr('coneLowHop', VX - 260, 1380, VX + 320, 1640, () => { const g = ctx; for (const s of [-1, 1]) { const c = VX + 30; pkCast(g, [[180, 1396], [214, 1396], [122, 1580], [122, 1618], [90, 1618], [90, 1574]].map(([x, y]) => [c + s * x, y]), [104, 106, 110], { w: 7, bolts: [[c + s * 160, 1460, 7]] }); hazard(g, c + (s > 0 ? 172 : -220), 1384, 48, 13, 10); } }, { light: 0.6, rimA: 0.5 });
+    }
+    function lowChute() { plantSpr('coneChuteT', -640, 820, 640, 1190, () => { const g = ctx; for (const s of [-1, 1]) pkCast(g, mir([[566, 830], [604, 830], [500, 944], [250, 1070], [250, 1176], [212, 1176], [212, 1056], [470, 930]], s), [104, 106, 110], { w: 7, rust: 0.12, bolts: [[s * 380, 992, 7]] }); }, { light: 0.6, rimA: 0.5 }); }
     const backPic = (sim) => plantNear('coneBack', -720, -20, 720, 870, () => back(sim), { light: 0.5 });
     const spr = plantSpr;
     function motor(g, sim) {
@@ -391,15 +415,15 @@
     }
     function dyn(sim, P, o = {}) {
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
-      if (o.product !== false) { const q = sim.pile(); if (q.R > 20) drawPile(sim, 'cone', q.cx, q.R, q.H, q.R * 0.06, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false); product(sim, run); }
+      if (sim.below) o = Object.assign({}, o, { product: false }); if (o.product !== false) { const q = sim.pile(); if (q.R > 20) drawPile(sim, 'cone', q.cx, q.R, q.H, q.R * 0.06, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false); product(sim, run); }
       gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
-      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); pry(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, 'bar', sim.time); }
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (sim.below) { lowChute(); lowDyn(sim); } if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); pry(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, 'bar', sim.time); }
     }
-    return { near, backPic, dyn, productBack, feedBack, spr, motor };
+    return { near, lowRoom, motor, backPic, dyn, productBack, feedBack, spr };
   })();
   // grains with their own shape (six-sided chips of several cuts), lit from above. All of one colour go in one path: a dozen fills for a thousand grains
   const grainBy = new Map();
@@ -434,7 +458,7 @@
   for (const C of [ConeSim, typeof GyrSim === 'undefined' ? null : GyrSim]) if (C) Object.assign(C.prototype, {
     stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0, kind: 'dumper' }, T1: 1, T2: 2, T3: 3, T4: 4 }; }   /* (T1..T4: the parts of a truck's visit, for the sound of it) */, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
   });
-  ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => { plantNear('coneNear', -1720, -900, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneNear2', -1720, -900, 520, 1200, () => { ConeArt.feedBack(ctx, this); ConeArt.productBack(ctx, this); }); }); };
+  ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => { if (this.below) { ctx.fillStyle = '#4a443d'; ctx.fillRect(-9000, 1180, 18000, 6000); plantNear('coneNearT', -930, 830, 1040, 2330, () => { ConeArt.lowRoom(this); ConeArt.motor(ctx, this); }); } else plantNear('coneNear', -1720, -900, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear(this.below ? 'coneNear3' : 'coneNear2', -1720, -900, 520, 1200, () => { ConeArt.feedBack(ctx, this); if (!this.below) ConeArt.productBack(ctx, this); }); }); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
     P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });
