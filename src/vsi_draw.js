@@ -8,7 +8,7 @@
    ============================================================ */
   const VsiArt = (() => {
     const T = VSI760, PC = T.paint[0], RED = T.paint[1], GY = [96, 102, 108], R = VG.R, XW = VG.XW, spr = MK.spr, two = (f) => { f(1); f(-1); };
-    const KR = [[-980, -300, -580, 570], [-780, 570, -280, 1010], [580, -300, 980, 570], [280, 570, 780, 1010]], LR = [[-330, -640, 330, -190], [-980, -430, -330, -270], [330, -430, 980, -270]];   // the pieces of the casing and of the lid
+    const KR = [[-980, -300, -580, 570], [-780, 570, -280, 1010], [580, -300, 980, 570], [280, 570, 780, 1010]], LR = [[-330, -640, 330, -190], [-980, -500, -330, -270], [330, -500, 980, -270]];   // the pieces of the casing and of the lid
     const MO = { x: 1040, w: 172, y0: 470, y1: 690 };
     // ---------- behind: yard, belts, the far half of the chamber, the motor on its bracket ----------
     function near(g, sim) {
