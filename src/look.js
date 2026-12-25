@@ -420,7 +420,7 @@ const Look = (() => {
     const box = (a, b, hh) => cast([a, 0], [a, hh], [b, hh], [b, 0]);
     box(-700, 270, 440); box(480, 1100, 870); cast([476, 870], [476, 1000], [1080, 1040], [1080, 870]);
     { const h0 = Math.max(20, 1130 - st.p0.y), h1 = 1130 - st.head.y; cast([st.p0.x, h0], [st.head.x, h1 + 20], [st.head.x, h1 - 60], [st.p0.x, h0 - 20]); }
-    { const u = sim.up, hx = st.head.x; if (u.kjegle && u.cone) { const f = u.cone === 2 ? 1.32 : 1, c = hx - P(7700 + (f - 1) * 2600); box(c - P(2100 * f), c + P(2100 * f), P(5900 * f)); } if (u.power) box(hx + P(5700), hx + P(10500), P(2700)); }
+    { const u = sim.up, hx = st.head.x; if (u.kjegle && u.cone && !E.yardOn(sim)) { const f = u.cone === 2 ? 1.32 : 1, c = hx - P(7700 + (f - 1) * 2600); box(c - P(2100 * f), c + P(2100 * f), P(5900 * f)); } if (u.power) box(hx + P(5700), hx + P(10500), P(2700)); }
     // drawn small, then blown up: that makes the edge soft without a filter (older iPhones have none)
     g.save(); g.globalAlpha = clamp(L.shadow * 1.75, 0, 0.62); g.imageSmoothingEnabled = true; g.drawImage(shC, x0, y0, shC.width / sx, shC.height / s); g.restore();
     // the concrete slab: its top seen from a little above, a chipped front edge in shade, dust washed up against it
