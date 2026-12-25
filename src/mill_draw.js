@@ -27,6 +27,8 @@
       }
     }
     const spin = (x, y, a, f) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); f(); ctx.restore(); };
+    // the pictures are let go when the player leaves the machine
+    function free() { for (const id in S) { drop(S[id].c); delete S[id]; } if (sheet) { wipe(); drop(sheet); sheet = null; } tag = ''; }
     // ---------- surfaces, in both looks ----------
     function flat(g, P, c, w = 2) { pathOf(g, P); g.fillStyle = c; g.fill(); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = w; g.stroke(); }
     function cut(g, P, col, step) { if (Look.on) { cutFace(g, P, col, step); return; } flat(g, P, rgb(mixc(col, [255, 255, 255], 0.06))); g.save(); g.clip(); const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += 18) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore(); }
@@ -38,7 +40,7 @@
     function shadeV(g, x0, y0, x1, y1, st) { const c = g.createLinearGradient(0, y0, 0, y1); for (const [t, a] of st) c.addColorStop(t, `rgba(6,8,16,${a})`); g.fillStyle = c; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
     function shadeH(g, x0, y0, x1, y1, st) { const c = g.createLinearGradient(x0, 0, x1, 0); for (const [t, a] of st) c.addColorStop(t, `rgba(6,8,16,${a})`); g.fillStyle = c; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
     // ---------- small stones: stamped from one sheet (colour x size x shape x sixteen directions), so a stone is one copy ----------
-    const N = 1024; let sheet = null, sets = new Map(), sx = 0, sy = 0, sh = 0, tag = '', budget = 0, bf = -1;
+    const N = 2048; let sheet = null, sets = new Map(), sx = 0, sy = 0, sh = 0, tag = '', budget = 0, bf = -1, first = 0;
     const SHAPES = [[1, 0.12, 0.5, 0.86, -0.3, 0.92, -0.95, 0.35, -0.8, -0.55, -0.05, -0.98, 0.72, -0.7], [0.95, 0.3, 0.25, 0.9, -0.62, 0.72, -1, -0.1, -0.45, -0.85, 0.5, -0.88], [1, -0.15, 0.7, 0.72, -0.1, 0.95, -0.85, 0.5, -0.92, -0.4, -0.2, -0.9, 0.6, -0.78], [0.9, 0.45, 0.05, 0.96, -0.8, 0.6, -0.96, -0.3, -0.3, -0.95, 0.85, -0.5]];
     function wipe() { sets.clear(); sx = sy = sh = 0; if (sheet) { const g = sheet.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N); } }
     function bake(col, ci, step, fl, soil) {
@@ -57,12 +59,12 @@
     }
     const colOf = (p) => { const m = p.mat; if (m._gc) return m._gc[p.ci]; const f = (t) => /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(t), hx = (t) => [1, 3, 5].map(i => parseInt(t.substr(i, 2), 16)); m._gc = [0, 1, 2, 3].map(i => m.soil ? hx(m.soilC[i]) : f(m.grav[i]).slice(1, 4).map(Number)); return m._gc[p.ci]; };
     function stones(list, test) {
-      const spx = view.camZ * RS; if (tag !== Look.tag) { tag = Look.tag; wipe(); } if (bf !== frameNo) { bf = frameNo; budget = sets.size < 6 ? 40 : 2; }
+      const spx = view.camZ * RS; if (tag !== Look.tag) { tag = Look.tag; wipe(); first = frameNo; } if (bf !== frameNo) { bf = frameNo; budget = frameNo - first < 3 ? 30 : 1; }
       for (let i = 0; i < list.length; i++) {
         const p = list[i], r = p.r; if (test && !test(p) || p.x + r < seen.x0 || p.x - r > seen.x1 || p.y + r < seen.y0 || p.y - r > seen.y1) continue; const px = r * spx;
         if (px < 1.1) { ctx.fillStyle = p.c; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 1.9, r * 1.6); continue; }
-        const st = Math.min(13, Math.ceil(Math.log2(px) * 2 - 0.01)), fl = p.flat > 0.42 ? 1 : 0, mk = p.mat._gk || (p.mat._gk = Object.keys(MATS).indexOf(p.mat.key) + 1), key = mk * 1024 + p.ci * 256 + fl * 128 + st; let T = sets.get(key);
-        if (!T) { if (budget > 0) { budget--; T = bake(colOf(p), p.ci, st, fl, p.soil); sets.set(key, T); } else { for (let d = 1; d < 9 && !T; d++) T = sets.get(key + d) || sets.get(key - d); if (!T) { ctx.fillStyle = p.c; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 1.8, r * 1.6); continue; } } }
+        const st = Math.min(10, Math.ceil(Math.log2(px) * 2 - 0.01)), fl = p.flat > 0.42 ? 1 : 0, mk = p.mat._gk || (p.mat._gk = Object.keys(MATS).indexOf(p.mat.key) + 1), key = mk * 1024 + p.ci * 256 + fl * 128 + st; let T = sets.get(key);
+        if (!T) { if (budget > 0) { budget--; T = bake(colOf(p), p.ci, st, fl, p.soil); sets.set(key, T); } else { for (let d = 0; d < 9 && !T; d++) for (let c = 0; c < 4 && !T; c++) { const q = mk * 1024 + ((p.ci + c) & 3) * 256 + fl * 128 + st; T = (d <= 10 - st && sets.get(q + d)) || (d < st && sets.get(q - d)); } if (!T) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.8, 0, 6); ctx.fill(); continue; } } }
         const q = Math.round(p.rot / TAU * 16) & 15, d = T.n * r / T.r; ctx.drawImage(sheet, T.x + (q & 7) * T.n, T.y + (q >> 3) * T.n, T.n, T.n, p.x - d / 2, p.y - d / 2, d, d);
       }
     }
@@ -103,13 +105,13 @@
     // control cabinet with its lamp
     function cabinet(g, x, y0) { painted(g, [[x, y0], [x + 118, y0], [x + 118, 1108], [x, 1108]], [188, 186, 176], 1, 0.12); g.strokeStyle = 'rgba(20,20,26,.5)'; g.lineWidth = 3; g.strokeRect(x + 10, y0 + 12, 98, 1108 - y0 - 40); g.fillStyle = '#22252a'; g.fillRect(x + 24, y0 + 30, 46, 30); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(x + 88, y0 + 84, 13, 0, TAU); g.fill(); g.fillStyle = '#d4211a'; g.beginPath(); g.arc(x + 88, y0 + 84, 9, 0, TAU); g.fill(); }
     function lamp(sim, x, y) { const M = sim.m, bad = M.state === 'trip', col = bad ? '#ff4a30' : sim.svc || sim.vib > 0.25 ? '#ffb52e' : M.state === 'run' ? '#7be060' : '#6c7068'; ctx.fillStyle = '#1d1f22'; ctx.fillRect(x - 9, y - 6, 18, 8); if ((bad || sim.svc) && sim.time % 0.8 > 0.4) ctx.globalAlpha = 0.35; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y - 6, 8, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1; }
-    function plate(g, x, y, l) { g.fillStyle = '#d6cfbe'; g.fillRect(x, y, 172, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 164, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; l.forEach((t, i) => { g.font = (i ? '600 18px' : '700 23px') + ' "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(I18N.t(t), x + 13, y + 30 + i * 21 + (i ? 3 : 0)); }); for (const [a, b] of [[9, 9], [163, 9], [9, 95], [163, 95]]) bolt(g, x + a, y + b, 3); }
+    function plate(g, x, y, l) { g.fillStyle = '#d6cfbe'; g.fillRect(x, y, 172, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 164, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; l.forEach((t, i) => { g.font = (i ? '600 18px' : '700 23px') + ' "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(I18N.t(t), x + 13, y + 30 + i * 21 + (i ? 3 : 0), 148); }); for (const [a, b] of [[9, 9], [163, 9], [9, 95], [163, 95]]) bolt(g, x + a, y + b, 3); }
     function steelGlow(b, t, L, w) { drawRock(b, L, w); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.6 + 0.4 * Math.sin(t * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
     // a stone. One that flies or tumbles fast is one copy of its picture (its facets cannot be seen); the game's own drawing does the rest
     function rock(b, L, w) { const r = b.rock; if (r.cv && !r.pcv && !r.dirty && r.cvk === QK && !!r.cvLook === Look.on && (Math.abs(b.w || b.va || 0) > 5 || Math.abs(b.vx) + Math.abs(b.vy) > 900)) { if (hid(b.x, b.y, r.rad * 1.2)) return; const z = r.cv.width / r.cvk; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.drawImage(r.cv, -z / 2, -z / 2, z, z); ctx.restore(); return; } drawRock(b, L, w); }
     // a disc or pulley seen from the end, turned with the shaft
     function pulley(id, x, y, r, a, col) { spin(x, y, a, () => spr(id, -r - 2, -r - 2, r + 2, r + 2, (g) => { const c = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r); c.addColorStop(0, rgb(mixc(col, [0, 0, 0], 0.25))); c.addColorStop(0.8, rgb(mixc(col, [255, 246, 226], 0.18))); c.addColorStop(1, rgb(mixc(col, [0, 0, 0], 0.5))); g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.fillStyle = 'rgba(8,10,16,.75)'; for (let i = 0; i < 5; i++) { g.save(); g.rotate(i * TAU / 5); g.beginPath(); g.arc(r * 0.56, 0, r * 0.17, 0, TAU); g.fill(); g.restore(); } g.fillStyle = '#aab0b5'; g.beginPath(); g.arc(0, 0, r * 0.2, 0, TAU); g.fill(); g.fillStyle = '#ffc52e'; g.fillRect(r * 0.76, -5, r * 0.18, 10); }, 0)); }
-    return { spr, tiles, spin, flat, cut, wear, conc, yard, bar, shadeV, shadeH, stones, fx, streaks, product, productNear, feedNear, feedBelt, cabinet, lamp, plate, steelGlow, pulley, band2, rock };
+    return { spr, tiles, spin, flat, cut, wear, conc, yard, bar, shadeV, shadeH, stones, fx, streaks, product, productNear, feedNear, feedBelt, cabinet, lamp, plate, steelGlow, pulley, band2, rock, free };
   })();
 
   // ============================================================ the hammer mill
@@ -140,7 +142,7 @@
       // the inside of the inlet and the hopper
       pathOf(g, [[HM.INL, -168], [HM.INR, -168], [HM.INR + 22, -232], [HM.INL - 22, -232]]); g.fillStyle = '#2e3136'; g.fill();
     }
-    function hopperBack() { spr('millHopB', -440, -770, 250, -160, (g) => { pathOf(g, [[HM.RL - 20, -730], [HM.RL, -400], [HM.INL, -170], [HM.INR, -170], [HM.RR, -400]]); if (Look.on) { const c = g.createLinearGradient(-400, 0, 215, 0); c.addColorStop(0, '#2d3035'); c.addColorStop(0.5, '#6f7375'); c.addColorStop(1, '#2a2d32'); g.fillStyle = c; } else g.fillStyle = '#5a5e62'; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-440, -770, 690, 610); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.beginPath(); for (const x of [-240, -95, 50]) { g.moveTo(-95 + (x + 95) * 1.6, -400); g.lineTo(x, -170); } g.moveTo(-420, -400); g.lineTo(215, -400); g.stroke(); for (const x of [-300, -170, -20, 110]) bolt(g, x, -372, 6); MK.shadeV(g, -440, -420, 250, -160, [[0, 0], [1, 0.6]]); g.restore(); }, { light: 0.4, rimA: 0.3 }); }
+    function hopperBack() { spr('millHopB', -440, -770, 310, -160, (g) => { pathOf(g, [[HM.RL - 20, -730], [HM.RL, -400], [HM.INL, -170], [HM.INR, -170], [HM.RR, -400], [HM.RR + 75, -452]]); if (Look.on) { const c = g.createLinearGradient(-400, 0, 215, 0); c.addColorStop(0, '#2d3035'); c.addColorStop(0.5, '#6f7375'); c.addColorStop(1, '#2a2d32'); g.fillStyle = c; } else g.fillStyle = '#5a5e62'; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-440, -770, 750, 610); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.beginPath(); for (const x of [-240, -95, 50]) { g.moveTo(-95 + (x + 95) * 1.6, -400); g.lineTo(x, -170); } g.moveTo(-420, -400); g.lineTo(215, -400); g.stroke(); for (const x of [-300, -170, -20, 110]) bolt(g, x, -372, 6); MK.shadeV(g, -440, -420, 310, -160, [[0, 0], [1, 0.6]]); g.restore(); }, { light: 0.4, rimA: 0.3 }); }
     // ---------- the rotor: discs, pins and hammers ----------
     function disc(g) {
       const R = 264; g.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * TAU, q = R - 20 * Math.pow(Math.abs(Math.sin(a * 2)), 1.6); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); if (Look.on) { const c = g.createRadialGradient(0, 0, 30, 0, 0, R); c.addColorStop(0, '#6a6f76'); c.addColorStop(0.45, '#4e535a'); c.addColorStop(0.86, '#646a71'); c.addColorStop(1, '#3b3f45'); g.fillStyle = c; } else g.fillStyle = '#565b62'; g.fill(); g.fillStyle = pat('noise'); g.fill(); g.strokeStyle = '#14161a'; g.lineWidth = 3; g.stroke();
@@ -205,7 +207,7 @@
       for (const [x, y] of [[250, -246], [-326, -262]]) { g.strokeStyle = '#3d4146'; g.lineWidth = 9; g.beginPath(); g.arc(x, y - 10, 15, Math.PI * 0.9, Math.PI * 2.1); g.stroke(); }
       for (const [x, y] of [[180, -222], [320, -204], [430, -146], [506, -84], [548, 40], [536, 160], [522, 270], [-330, -230], [-330, -120], [-410, 10], [-492, 130], [-502, 280], [530, 500], [530, 640], [530, 770], [-530, 500], [-530, 640], [-530, 770]]) bolt(g, x, y, 7);
     }
-    function hopperFront(g) { const p = [116, 120, 122]; painted(g, [[95, -170], [215, -400], [240, -400], [126, -170]], p, 1, 0.3); painted(g, [[-286, -170], [-400, -400], [-420, -732], [-446, -732], [-426, -396], [-318, -170]], p, 1, 0.3); painted(g, [[-344, -256], [-262, -256], [-262, -234], [-344, -234]].map(([x, y]) => [x, y]), HAMMERMILL.paint[0], 1, 0.2); hazard(g, 200, -412, 52, 13, 10); hazard(g, -446, -744, 40, 13, 10); for (const [x, y] of [[-432, -640], [-428, -520], [-416, -420]]) bolt(g, x, y, 6); }
+    function hopperFront(g) { const p = [116, 120, 122]; painted(g, [[95, -170], [215, -400], [290, -452], [304, -434], [238, -388], [126, -170]], p, 1, 0.3); painted(g, [[-286, -170], [-400, -400], [-420, -732], [-446, -732], [-426, -396], [-318, -170]], p, 1, 0.3); painted(g, [[-344, -256], [-262, -256], [-262, -234], [-344, -234]].map(([x, y]) => [x, y]), HAMMERMILL.paint[0], 1, 0.2); hazard(g, 268, -466, 46, 13, 10); hazard(g, -446, -744, 40, 13, 10); for (const [x, y] of [[-432, -640], [-428, -520], [-416, -420]]) bolt(g, x, y, 6); }
     function chute(g) { for (const s of [-1, 1]) painted(g, mir([[474, 850], [512, 850], [330, 962], [330, 992], [296, 992], [296, 954]], s), [104, 107, 108], 1, 0.3); painted(g, [[-600, 850], [600, 850], [600, 880], [-600, 880]], mixc(HAMMERMILL.paint[0], [60, 64, 68], 0.4), 1, 0.25); for (let x = -560; x <= 560; x += 140) bolt(g, x, 865, 6); }
     // chains over the inlet: pushed by the stones going in, blown up by what the rotor throws back
     const fl = Array.from({ length: 9 }, () => ({ a: 0, v: 0 }));
@@ -227,12 +229,13 @@
       const inM = (p) => p.st !== 4; for (const b of sim.fly) MK.rock(b, L, w); for (const b of sim.rocks) if (!b.rock.steel) MK.rock(b, L, w);
       MK.streaks(sim.parts, 0.011 * k, 'rgba(232,224,204,.34)', 5e5); MK.stones(sim.parts, inM); trap(sim, L, w); for (const b of sim.rocks) if (b.rock.steel) MK.steelGlow(b, P.t, L, w);
       drawFxBack(L); drawFxFront(L, P.dt * k); flaps(sim, P.dt);
-      MK.tiles('millFront', -620, -300, 640, 870, 3, 2, front, { light: 0.8, rimA: 0.5 }); spr('millHopF', -460, -750, 270, -160, hopperFront, { light: 0.8, rimA: 0.5 }); spr('millChute', -620, 840, 620, 1000, chute, { light: 0.6, rimA: 0.5 });
+      MK.tiles('millFront', -620, -300, 640, 870, 3, 2, front, { light: 0.8, rimA: 0.5 }); spr('millHopF', -460, -750, 330, -160, hopperFront, { light: 0.8, rimA: 0.5 }); spr('millChute', -620, 840, 620, 1000, chute, { light: 0.6, rimA: 0.5 });
       MK.feedBelt(HM.FEED_Y, HM.FEED_X + 24, 1500, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4); for (const b of sim.rocks) if (b.y < HM.FEED_Y + 30 && b.x > HM.FEED_X - 20) drawRock(b, L, w);
       spr('millPlate', 690, 1016, 880, 1124, (g) => MK.plate(g, 700, 1018, [sim.tier.name, '55 kW · 950 rpm', 'Grate 16–60 mm', '3.2 t'].map((t, i) => i ? t : t.toUpperCase())), 0); MK.lamp(sim, 645, 884);
     }
     return { near, dyn };
   })();
+  MillBase.prototype.freeArt = () => MK.free();
   HammerMill.prototype.pileSizes = function () { const g = this.set.gap; return [g * 0.25, g * 0.6, g]; };
   HammerMill.prototype.near = function (g) { MillArt.near(g, this); };
   HammerMill.prototype.paint = function (P) { sweepSprites({ rocks: this.rocks.concat(this.fly, this.trap) }, P.dt); MK.fx(this); P.at(this.vib > 0.2 ? Math.sin(this.time * 47) * this.vib * 2.5 : 0, 0, 1, () => MillArt.dyn(this, P)); };

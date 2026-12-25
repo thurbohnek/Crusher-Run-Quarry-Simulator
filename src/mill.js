@@ -25,7 +25,7 @@ class MillBase {
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.beltRun = 0; this.feedRun = 0;
     this.debt = 0; this.pileT = 0; this.level = 0; this.load = 0; this.good = 0.5; this.tphNow = 0; this.vib = 0; this.shake = 0; this.vis = 0; this.vis0 = 0; this.svc = null; this.slowT = 0; this.sumJ = 0;
     this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 }; this.D = { crushes: 0, trips: 0, steel: 0 };
-    this.hist = new Float64Array(MILL_SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outBin = new Float64Array(48); this.outI = 0; this.evs = o.events !== false;
+    this.hist = new Float64Array(MILL_SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outBin = new Float64Array(48); this.outDt = new Float64Array(48); this.outI = 0; this.evs = o.events !== false;
     this.mats = MillBase.matsOf(s);
   }
   // the stone of the player's own quarry
@@ -81,8 +81,8 @@ class MillBase {
   // AUTO holds the level and keeps the motor under its limit; it is careful, a good operator gets more
   feedWanted(dt) {
     const T = this.tier; if (!this.set.auto) return this.set.tph;
-    const lo = T.aimLoad, e = Math.min((lo - this.load) * 1.4, (T.aimLevel - this.level) * 1.2, 0.35); this._base = clamp((this._base ?? T.tph[1] * 0.4) + e * T.tph[1] * 0.12 * dt, T.tph[1] * 0.08, T.tph[1]);
-    return clamp(this._base + e * T.tph[1] * 0.5, 0, T.tph[1]);
+    const lo = T.aimLoad, e = Math.min((lo - this.load) * 1.4, (T.aimLevel - this.level) * 1.2, 0.35); this._base = clamp((this._base ?? T.tph[1] * 0.4) + e * T.tph[1] * 0.07 * dt, T.tph[1] * 0.08, T.tph[1]);
+    return clamp(this._base + e * T.tph[1] * 0.35, 0, T.tph[1]);
   }
   take(kg) { this.bal.in += kg; }
   // ---------- grains: small stones without a body. st 0: in the machine; 1: falling to the belt; 2: on the belt; 3: off the head ----------
@@ -111,8 +111,8 @@ class MillBase {
   }
   // ---------- meters ----------
   baseMeters(dt) {   // called 20 times a second
-    this.outI = (this.outI + 1) % 48; let s = 0; for (let i = 0; i < 48; i++) s += this.outBin[i]; this.outBin[this.outI] = 0;   // 2.4 s
-    const t = s / Math.min(2.4, Math.max(0.5, this.time)) * 3.6 * this.K; this.tphNow += (t - this.tphNow) * Math.min(1, dt * 0.8); if (this.tphNow < 0.05) this.tphNow = 0;
+    this.outDt[this.outI] = dt; let s = 0, tt = 0; for (let i = 0; i < 48; i++) { s += this.outBin[i]; tt += this.outDt[i]; } this.outI = (this.outI + 1) % 48; this.outBin[this.outI] = 0; this.outDt[this.outI] = 0;   // the last ~3 s
+    const t = s / Math.max(0.5, tt) * 3.6 * this.K; this.tphNow += (t - this.tphNow) * Math.min(1, dt * 0.8); if (this.tphNow < 0.05) this.tphNow = 0;
     const k = Math.exp(-dt / 14); for (let i = 0; i < this.hist.length; i++) this.hist[i] *= k; this.flatKg *= k; this.shapeKg *= k; this._pile = this.pile();
     const M = this.m, q = M.state === 'run' && !this.svc ? this.value() : 0; this.good += (clamp(q, 0, 1) - this.good) * Math.min(1, dt * 0.7);
   }
@@ -127,7 +127,7 @@ class MillBase {
     const M = this.m, m = this._sm || (this._sm = {}); m.theta = this.vis * 0.7; m.w = M.w; m.w0 = this.wRated(); m.state = M.state; m.power = M.power; m.Prated = M.Prated; m.block = this.load > 1.15 ? 0.7 : 0; m.amps = M.amps; m.beltSlip = M.beltSlip; m.feedV = 0; m.feedDeck = null;
     const S = this._ss || (this._ss = { m, tier: this.tier, save: this.save, up: this.up, rocks: [], loader: this.loader }); S.fx = this.fx; S.weather = this.weather; S.pileHits = 0; return S;
   }
-  dispose() { this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; if (this.world) { this.world.bodies.length = 0; this.world.proxies.length = 0; } }
+  dispose() { if (this.freeArt) this.freeArt(); this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; if (this.world) { this.world.bodies.length = 0; this.world.proxies.length = 0; } }
   step(dt) {
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.125; }
     this.time += dt; this.stepN++; this.beltRun += this.beltV * dt; this.tick(dt); this.mt = (this.mt || 0) + dt; if (this.mt >= 0.05) { this.meters(this.mt); this.mt = 0; }
@@ -176,7 +176,7 @@ class HammerMill extends MillBase {
     const h = this.houseB = new Phys.Body(Phys.STATIC); h.tag = 'house'; const cw = (a, b, c) => a && c && (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0;
     // plates go on behind each other where the corner turns inwards, so no end of a plate can catch a stone
     const thick = (l, tag, th = 70, pre, post) => { for (let i = 1; i < l.length; i++) { let [a, b] = [l[i - 1], l[i]]; const dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy), nx = dy / q * th, ny = -dx / q * th, e0 = cw(l[i - 2] || pre, a, b) ? 40 / q : 0, e1 = cw(a, b, l[i + 1] || post) ? 40 / q : 0; [a, b] = [[a[0] - dx * e0, a[1] - dy * e0], [b[0] + dx * e1, b[1] + dy * e1]]; h.addShape([at(a), at(b), at([b[0] + nx, b[1] + ny]), at([a[0] + nx, a[1] + ny])], { ...o, tag }); } };
-    thick(HM.HOUSE.slice(0, 4), 'liner', 70, null, HM.HOUSE[4]); thick(HM.HOUSE.slice(3), 'breaker', 70, HM.HOUSE[2], [430, 60]); thick(HM.LEFT, 'liner'); thick([[HM.RR, HM.RIM], [HM.INR, -470]], 'liner'); thick([[HM.INL, -470], [HM.RL, HM.RIM]], 'liner'); thick([[HM.RL, HM.RIM], [HM.RL - 20, HM.RIM - 330]], 'liner', 40);
+    thick(HM.HOUSE.slice(0, 4), 'liner', 70, null, HM.HOUSE[4]); thick(HM.HOUSE.slice(3), 'breaker', 70, HM.HOUSE[2], [430, 60]); thick(HM.LEFT, 'liner'); thick([[HM.RR + 75, HM.RIM - 52], [HM.RR, HM.RIM], [HM.INR, -470]], 'liner', 40); thick([[HM.INL, -470], [HM.RL, HM.RIM]], 'liner'); thick([[HM.RL, HM.RIM], [HM.RL - 20, HM.RIM - 330]], 'liner', 40);
     h.addShape([[-286, -330], [-404, -196], [-420, -330]].map(at), { ...o, tag: 'liner' }); W.add(h);
     const g = this.grateB = new Phys.Body(Phys.STATIC); g.tag = 'grate'; const N = 14; for (let i = 0; i < N; i++) { const a = lerp(HM.GA - 0.02, HM.GB + 0.04, i / N), b = lerp(HM.GA - 0.02, HM.GB + 0.04, (i + 1) / N), p = (r, q) => at([Math.cos(q) * r, Math.sin(q) * r]); g.addShape([p(HM.GR, a), p(HM.GR + 60, a), p(HM.GR + 60, b), p(HM.GR, b)], { friction: 0.5, restitution: 0.12, tag: 'grate' }); } W.add(g);
     const f = this.beltB = new Phys.Body(Phys.STATIC); f.tag = 'feed'; this.feedShape = f.addShape([{ x: HM.FEED_X, y: HM.FEED_Y }, { x: HM.FEED_X0 + 300, y: HM.FEED_Y }, { x: HM.FEED_X0 + 300, y: HM.FEED_Y + 40 }, { x: HM.FEED_X + 10, y: HM.FEED_Y + 40 }], { friction: 0.85, restitution: 0.02, surfaceVel: { x: 0, y: 0 }, tag: 'belt' }); W.add(f);
@@ -306,27 +306,27 @@ class HammerMill extends MillBase {
       } }
       if (M.w > 8 && d2 < 560 * 560) { const v = Math.abs(b.vx) + Math.abs(b.vy); r.lazy = v < 60 ? (r.lazy || 0) + dt : 0; if (r.lazy > 0.6) { r.lazy = 0.2; if (d2 > 300 * 300 && dy > 0 && !r.steel && !r.mat.soil) { this.hurt(b, 200 * r.mass, b.x, b.y, 0.3); if (b.dead) continue; } b.vx += -dx * 0.8 + (this.rng() - 0.5) * 200; b.vy += -dy * 0.8; } }
       if (r.steel) { if (d2 < 520 * 520 && M.w > 8) { r.inT = (r.inT || 0) + dt; if (r.inT > 5) { this.steelOut(b); continue; } } }
-      if (Math.abs(b.x) > 1700 || b.y > 900 || (dy > HM.RIM + 60 && dy < -480 && dx > HM.RR + 160) || dx < HM.RL - 90) { b.x = C.x - 95; b.y = C.y - 560; b.vx = b.vy = 0; b.dirty = true; this.D.spill = (this.D.spill || 0) + 1; }
+      if (Math.abs(b.x) > 1700 || b.y > 900 || (dy > HM.RIM + 60 && dy < -480 && dx > HM.RR + 190) || dx < HM.RL - 90) { b.x = C.x - 95; b.y = C.y - 560; b.vx = b.vy = 0; b.dirty = true; this.D.spill = (this.D.spill || 0) + 1; }
     }
     this.chain = (this.chain || 0) * Math.exp(-dt * 3); this.partStep(dt);
     const F = this.fly; let w = 0; for (const p of F) { if (p.st !== 2) p.a += p.va * dt; this.outStep(p, dt); if (!p.gone) F[w++] = p; } F.length = w;
   }
   dropOut(b) { const r = b.rock; this.removeRock(b); if (r.steel) { this.trap.push({ rock: r, a: 1.3, x: HM.C.x + HM.TRAP[0] + 52, y: HM.C.y + HM.TRAP[1] + 60 }); if (this.trap.length > 3) this.trap.shift(); this.bal.steelOut++; return; } this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: b.w, vr: 0, rot: 0, vx: clamp(b.vx, -200, 200), vy: b.vy, r: r.minW * 0.5, kg: r.mass, mat: r.mat, size: ConeSim.sieve(r.minW, r.De, r.th), flat: 0.3, st: 1, lay: 0, id: 7, counted: 0 }); }
   partStep(dt) {
-    const P = this.parts, C = HM.C, M = this.m, g = this.g, gap = this.set.gap, R = HM.R, vt = Math.min(2500, M.w * R * 0.75), rate = M.w / HM.STEP * dt * (4 - this.broken[0] - this.broken[1] - this.broken[2] - this.broken[3]) / 4, Ehit = 0.5 * (M.w * 0.4) ** 2 * 0.42, fast = M.w > 8, fv = this.feedShape.surfaceVel.x; let w = 0, ring = 0;
+    const P = this.parts, C = HM.C, M = this.m, g = this.g, gap = this.set.gap, R = HM.R, vt = Math.min(2500, M.w * R * 0.75), wm = (this.wear[0] + this.wear[1] + this.wear[2] + this.wear[3]) / 4, rate = M.w / HM.STEP * dt * (4 - this.broken[0] - this.broken[1] - this.broken[2] - this.broken[3]) / 4, Ehit = 0.5 * (M.w * 0.4) ** 2 * 0.42, fast = M.w > 8, fv = this.feedShape.surfaceVel.x; let w = 0, ring = 0;
     for (let i = 0; i < P.length; i++) {
       const p = P[i];
       if (p.st === 4) { p.x += fv * dt; if (p.x < HM.FEED_X) { p.st = 0; p.vx = fv; p.vy = 0; } }
       else if (p.st === 0) {
         p.t += dt; p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; let dx = p.x - C.x, dy = p.y - C.y, r = Math.hypot(dx, dy) || 1;
         if (dy < -455 || (dy < -300 && dx > HM.INL && dx < HM.INR && r > R)) {   // hopper and inlet: two walls
-          let l = HM.INL, q = HM.INR; if (dy < -470) { const k = clamp((-470 - dy) / 230, 0, 1); l = lerp(l, HM.RL, k); q = dy < HM.RIM ? 1e9 : lerp(q, HM.RR, k); } if (dx < l + p.r) { p.x = C.x + l + p.r; p.vx = Math.abs(p.vx) * 0.2; } else if (dx > q - p.r) { p.x = C.x + q - p.r; p.vx = -Math.abs(p.vx) * 0.2; } if (p.vy < -100 && dy < -420) { p.vy *= 0.5; }
+          let l = HM.INL, q = HM.INR; if (dy < -470) { const k = clamp((-470 - dy) / 230, 0, 1); l = lerp(l, HM.RL, k); q = dy < HM.RIM ? HM.RR + (HM.RIM - dy) * 1.44 : lerp(q, HM.RR, k); if (dy < HM.RIM - 52) q = 1e9; } if (dx < l + p.r) { p.x = C.x + l + p.r; p.vx = Math.abs(p.vx) * 0.2; } else if (dx > q - p.r) { p.x = C.x + q - p.r; p.vx = -Math.abs(p.vx) * 0.2; } if (p.vy < -100 && dy < -420) { p.vy *= 0.5; }
         } else {
           let nx = dx / r, ny = dy / r; if (r < HM.RD + p.r) { r = HM.RD + p.r; p.x = C.x + nx * r; p.y = C.y + ny * r; const vn = p.vx * nx + p.vy * ny; if (vn < 0) { p.vx -= vn * nx; p.vy -= vn * ny; } }
           if (r < 520) ring += p.kg;
-          if (fast && r < R + 4 && this.rng() < rate) {   // knocked along by the hammers, and broken
-            const o = 0.1 + 0.35 * this.rng(), v = vt * (0.55 + 0.45 * this.rng()); p.vx = (-ny + nx * o) * v; p.vy = (nx + ny * o) * v; M.pendingJ += p.kg * Ehit * 1.1;
-            if (!p.soil && p.size > 5) { const N = Rocks.bondJ(p.mat, 1, p.size, p.size * 0.6); if (this.rng() < Ehit / N * 0.5) { p.size *= 0.5 + 0.35 * this.rng(); p.r = clamp(p.size * 0.5, 1.2, 26); p.flat *= 0.8; } }
+          if (fast && r - p.r < R + 26 - wm * HM.WEARPX && this.rng() < rate) {   // knocked along by the hammers, and broken
+            const o = 0.1 + 0.35 * this.rng(), v = vt * (0.55 + 0.45 * this.rng()); p.vx = (-ny + nx * o) * v; p.vy = (nx + ny * o) * v; M.pendingJ += p.kg * Ehit * 0.32;
+            if (!p.soil && p.size > 5) { const N = Rocks.bondJ(p.mat, 1, p.size, p.size * 0.6); if (this.rng() < Ehit / N * 0.42) { p.size *= 0.5 + 0.35 * this.rng(); p.r = clamp(p.size * 0.5, 1.2, 26); p.flat *= 0.8; } }
           }
           const a = Math.atan2(p.y - C.y, p.x - C.x), wl = this.wallAt(a) - p.r;
           if (r > wl && wl < 1e8) {
@@ -335,9 +335,9 @@ class HammerMill extends MillBase {
               const s = Math.min(this.nSlot - 1, Math.floor((a - HM.GA) / this.pitch)), cl = this.clog[s];
               if (p.soil && this.rng() < 0.05 + 0.2 * (this.weather.wet || 0)) { this.clog[s] = Math.min(1, cl + p.kg * 60 / gap); }
               if (p.size < gap * (1 - 0.6 * cl) * 0.98 && cl < 0.97 && this.rng() < gap / (gap + HM.BAR) * 0.2 || p.t > 14) {   // through the slot
-                const m = HM.GA + (s + 0.5) * this.pitch, q = HM.GR + HM.GT * 0.5; p.x = C.x + Math.cos(m) * q; p.y = C.y + Math.sin(m) * q; p.st = 1; const v = 160 + 240 * this.rng(); p.vx = Math.cos(m) * v + (this.rng() - 0.5) * 90 - Math.sin(m) * 160 * this.rng(); p.vy = Math.abs(Math.sin(m) * v) + 60; if (!p.soil) this.clog[s] = Math.max(0, cl - 0.012); P[w++] = p; continue;
+                const m = HM.GA + (s + 0.5) * this.pitch, q = HM.GR + HM.GT * 0.5; p.x = C.x + Math.cos(m) * q; p.y = C.y + Math.sin(m) * q; p.st = 1; const v = 160 + 240 * this.rng(); p.vx = Math.cos(m) * v + (this.rng() - 0.5) * 90 - Math.sin(m) * 160 * this.rng(); p.vy = Math.abs(Math.sin(m) * v) + 60; if (!p.soil) this.clog[s] = Math.max(0, cl - 0.004); P[w++] = p; continue;
               }
-              if (!p.soil && fast) this.clog[s] = Math.max(0, cl - 0.004);
+              if (!p.soil && fast) this.clog[s] = Math.max(0, cl - 0.001);
             }
             nx = Math.cos(a); ny = Math.sin(a); p.x = C.x + nx * wl; p.y = C.y + ny * wl; const vn = p.vx * nx + p.vy * ny; if (vn > 0) { p.vx -= vn * nx * 1.3; p.vy -= vn * ny * 1.3; } p.vx *= 0.96; p.vy *= 0.96;
           } else if (wl > 1e8 && p.vy < 0 && r > R + 30) p.vy *= 0.6;
@@ -353,7 +353,7 @@ class HammerMill extends MillBase {
     const lv = clamp(this.headA / 95000, 0, 1.1) * 0.75 + clamp((this.ringA + this.ringKg * 9000) / 70000, 0, 1) * 0.4; this.level += (lv - this.level) * Math.min(1, dt * 3); this.baseMeters(dt);
   }
   // how well it runs: tonnes an hour, worth more when the stone is fine, less when the machine shakes or is overloaded
-  value() { const g = clamp((this.set.gap - 16) / 44, 0, 1), price = lerp(1.3, 0.8, Math.pow(g, 0.7)), over = clamp((this.load - 1) * 2, 0, 0.5); return this.tphNow * price / 40 * (1 - over) * (1 - 0.35 * clamp(this.vib, 0, 1)); }
+  value() { const g = clamp((this.set.gap - 16) / 44, 0, 1), price = lerp(1.3, 0.8, Math.pow(g, 0.7)), over = clamp((this.load - 1) * 2, 0, 0.5); return this.tphNow * price / 39 * (1 - over) * (1 - 0.35 * clamp(this.vib, 0, 1)); }
   tip() {
     const M = this.m, S = this.svc, w = Math.max(...this.wear), b = this.broken.filter(Boolean).length;
     if (S) return S.kind === 'clear' ? ['The grate swings open and the mill empties.', 'warn'] : [M.w > 0 ? 'Slowing down to change the hammers.' : 'Fitting new hammers.', 'warn'];
