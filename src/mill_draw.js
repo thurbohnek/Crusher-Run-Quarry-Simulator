@@ -9,20 +9,21 @@
    ============================================================ */
   const MK = (() => {
     // ---------- sprites: painted once for each sharpness. When the zoom settles on a new one they are painted again, one a frame ----------
-    const S = {}; let turnF = -1;
+    const S = {}; let turnF = -1; const stale = (s, k) => s.look !== Look.tag || k > s.k * 1.15 || k < s.k * 0.55;   // (a sharper picture than needed is kept: zooming back and forth paints nothing)
     function spr(id, x0, y0, x1, y1, f, o, cap = 1.5, now) {
-      const k = Math.min(Math.max(QK, RS * 0.5), RS * cap), key = k.toFixed(3) + Look.tag; let s = S[id];
-      if (!s || s.key !== key && (now || s.look !== Look.tag || turnF !== frameNo)) {
-        if (!now) turnF = frameNo; if (s) drop(s.c); const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, () => f(g)); if (Look.on && o !== 0) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); s = S[id] = { key, c, look: Look.tag };
+      const k = Math.min(Math.max(QK, RS * 0.9), RS * cap); let s = S[id];
+      if (!s || stale(s, k) && (now || s.look !== Look.tag || turnF !== frameNo)) {
+        if (!now) turnF = frameNo; if (s) drop(s.c); const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, () => f(g)); if (Look.on && o !== 0) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); s = S[id] = { c, k, look: Look.tag };
       }
       ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
     }
-    // a big picture in tiles, so that painting it again never takes a whole frame's time. m: overlap, so the lit rim does not stop at the seams
-    function tiles(id, x0, y0, x1, y1, nx, ny, f, o = {}, cap = 1.25) {
-      const w = (x1 - x0) / nx, h = (y1 - y0) / ny, m = 6, k = Math.min(Math.max(QK, RS * 0.5), RS * cap), key = k.toFixed(3) + Look.tag;
-      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const q = id + i + '_' + j, X = x0 + i * w, Y = y0 + j * h; let s = S[q]; if (s && s.empty) continue;
-        if (!s || s.key !== key && (s.look !== Look.tag || turnF !== frameNo)) { turnF = frameNo; if (s) drop(s.c); const c = off((w + 2 * m) * k, (h + 2 * m) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, (m - X) * k, (m - Y) * k); g.beginPath(); g.rect(X - m, Y - m, w + 2 * m, h + 2 * m); g.clip(); swapCtx(g, () => f(g)); if (Look.on) Look.finish(c, k, { ...o, box: [(x0 - X + m) * k, (y0 - Y + m) * k, (x1 - x0) * k, (y1 - y0) * k] }); s = S[q] = { key, c, k, look: Look.tag }; }
+    // a big picture in pieces that leave out its empty middle: less to copy, and painting it again never takes a whole frame's time
+    // box: the whole picture (for its light); m: overlap, so the lit rim does not stop at the seams
+    function tiles(id, [x0, y0, x1, y1], R, f, o = {}, cap = 1.25) {
+      const m = 6, k = Math.min(Math.max(QK, RS * 0.9), RS * cap);
+      for (let i = 0; i < R.length; i++) {
+        const q = id + i, [X, Y, X1, Y1] = R[i], w = X1 - X, h = Y1 - Y; let s = S[q];
+        if (!s || stale(s, k) && (s.look !== Look.tag || turnF !== frameNo)) { turnF = frameNo; if (s) drop(s.c); const c = off((w + 2 * m) * k, (h + 2 * m) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, (m - X) * k, (m - Y) * k); g.beginPath(); g.rect(X - m, Y - m, w + 2 * m, h + 2 * m); g.clip(); swapCtx(g, () => f(g)); if (Look.on) Look.finish(c, k, { ...o, box: [(x0 - X + m) * k, (y0 - Y + m) * k, (x1 - x0) * k, (y1 - y0) * k] }); s = S[q] = { c, k, look: Look.tag }; }
         if (X > seen.x1 || X + w < seen.x0 || Y > seen.y1 || Y + h < seen.y0) continue; const t = s.k, e = 0.6 / t; ctx.drawImage(s.c, m * t, m * t, (w + e) * t, (h + e) * t, X, Y, w + e, h + e);
       }
     }
@@ -174,7 +175,7 @@
       ctx.globalAlpha = 1;
     }
     // ---------- the grate: a cage with bars, hung on a hinge at the right, a latch at the left ----------
-    const HG = { x: 462, y: 356 };
+    const HG = { x: 462, y: 356 }, CR = [[-520, 320, -230, 780], [-230, 640, 230, 820], [230, 320, 520, 780]], FR = [[-620, -300, -270, 290], [-620, 290, -420, 870], [80, -300, 640, -20], [420, -20, 640, 420], [440, 420, 640, 870]];
     function cage(g) {
       const r0 = HM.GR + 34, r1 = HM.GR + 74, P = []; for (let i = 0; i <= 30; i++) { const a = lerp(HM.GA - 0.03, HM.GB + 0.04, i / 30); P.push([C.x + Math.cos(a) * r1, C.y + Math.sin(a) * r1]); } for (let i = 30; i >= 0; i--) { const a = lerp(HM.GA - 0.03, HM.GB + 0.04, i / 30); P.push([C.x + Math.cos(a) * r0, C.y + Math.sin(a) * r0]); }
       pathOf(g, P); g.fillStyle = Look.on ? '#2d3036' : '#3a3e44'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,246,226,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(C.x, C.y, r0 + 3, HM.GA, HM.GB); g.stroke();
@@ -184,7 +185,7 @@
     function mudArt(g) { g.fillStyle = '#4e3f2c'; g.beginPath(); g.moveTo(0, -16); g.quadraticCurveTo(22, -20, 40, -10); g.lineTo(44, 10); g.quadraticCurveTo(20, 21, 0, 16); g.quadraticCurveTo(-9, 0, 0, -16); g.fill(); g.fillStyle = '#6d583c'; g.beginPath(); g.ellipse(9, -4, 9, 8, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(160,150,136,.8)'; for (const [x, y] of [[16, 6], [26, -5], [6, 8], [32, 5]]) g.fillRect(x, y, 4, 3); }
     function grate(sim) {
       const open = sim.gateA * 0.42, rap = sim.rap > 0 ? Math.sin(sim.time * 190) * 3 : 0, n = sim.nSlot, pt = sim.pitch, w = HM.BAR / 28; ctx.save(); ctx.translate(HG.x, HG.y + rap); ctx.rotate(-open); ctx.translate(-HG.x, -HG.y);
-      MK.tiles('millCage', -520, 320, 520, 820, 2, 1, cage, { light: 0.5, rimA: 0.4 });
+      MK.tiles('millCage', [-520, 320, 520, 820], CR, cage, { light: 0.5, rimA: 0.4 });
       for (let i = 0; i <= n; i++) { const a = HM.GA + i * pt, ca = Math.cos(a), sa = Math.sin(a); ctx.save(); ctx.transform(ca, sa, -sa * w, ca * w, C.x + ca * HM.GR, C.y + sa * HM.GR); spr('millBar', -2, -16, HM.GT + 2, 16, barArt, { light: 0, rimA: 0.3 }); ctx.restore(); }
       for (let i = 0; i < n; i++) { const c = sim.clog[i]; if (c < 0.12) continue; const a = HM.GA + (i + 0.5) * pt, ca = Math.cos(a), sa = Math.sin(a), q = sim.set.gap / 32 * Math.min(1, 0.35 + c * 0.75); ctx.save(); ctx.transform(ca, sa, -sa * q, ca * q, C.x + ca * HM.GR, C.y + sa * HM.GR); ctx.globalAlpha = Math.min(1, c * 1.6); spr('millMud', -12, -22, 48, 22, mudArt, 0); ctx.restore(); }
       ctx.restore();
@@ -229,7 +230,7 @@
       const inM = (p) => p.st !== 4; for (const b of sim.fly) MK.rock(b, L, w); for (const b of sim.rocks) if (!b.rock.steel) MK.rock(b, L, w);
       MK.streaks(sim.parts, 0.011 * k, 'rgba(232,224,204,.34)', 5e5); MK.stones(sim.parts, inM); trap(sim, L, w); for (const b of sim.rocks) if (b.rock.steel) MK.steelGlow(b, P.t, L, w);
       drawFxBack(L); drawFxFront(L, P.dt * k); flaps(sim, P.dt);
-      MK.tiles('millFront', -620, -300, 640, 870, 3, 2, front, { light: 0.8, rimA: 0.5 }); spr('millHopF', -460, -750, 330, -160, hopperFront, { light: 0.8, rimA: 0.5 }); spr('millChute', -620, 840, 620, 1000, chute, { light: 0.6, rimA: 0.5 });
+      MK.tiles('millFront', [-620, -300, 640, 870], FR, front, { light: 0.8, rimA: 0.5 }); spr('millHopF', -460, -750, 330, -160, hopperFront, { light: 0.8, rimA: 0.5 }); spr('millChute', -620, 840, 620, 1000, chute, { light: 0.6, rimA: 0.5 });
       MK.feedBelt(HM.FEED_Y, HM.FEED_X + 24, 1500, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4); for (const b of sim.rocks) if (b.y < HM.FEED_Y + 30 && b.x > HM.FEED_X - 20) drawRock(b, L, w);
       spr('millPlate', 690, 1016, 880, 1124, (g) => MK.plate(g, 700, 1018, [sim.tier.name, '55 kW · 950 rpm', 'Grate 16–60 mm', '3.2 t'].map((t, i) => i ? t : t.toUpperCase())), 0); MK.lamp(sim, 645, 884);
     }

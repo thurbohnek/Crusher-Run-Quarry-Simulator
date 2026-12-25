@@ -8,6 +8,7 @@
    ============================================================ */
   const VsiArt = (() => {
     const T = VSI760, PC = T.paint[0], RED = T.paint[1], GY = [96, 102, 108], R = VG.R, XW = VG.XW, spr = MK.spr, two = (f) => { f(1); f(-1); };
+    const KR = [[-980, -300, -580, 570], [-780, 570, -280, 1010], [580, -300, 980, 570], [280, 570, 780, 1010]], LR = [[-330, -640, 330, -190], [-980, -430, -330, -270], [330, -430, 980, -270]];   // the pieces of the casing and of the lid
     const MO = { x: 1040, w: 172, y0: 470, y1: 690 };
     // ---------- behind: yard, belts, the far half of the chamber, the motor on its bracket ----------
     function near(g, sim) {
@@ -138,7 +139,7 @@
       g.save(); g.translate(0, up); spr('vsiLidB', -540, -620, 540, -200, lidBack, { light: 0.4, rimA: 0.3 }); hopper(sim); g.restore();
       const out = (p) => p.st === 0 || p.st === 1 || p.st === 2 || p.st === 3, inn = (p) => p.st === 6 || p.st === 7; g.save(); g.translate(wob, Math.abs(wob) * 0.25); rotor(sim); MK.stones(sim.parts, inn); g.restore(); jets(sim, k); MK.stones(sim.parts, out); MK.stones(sim.parts, (p) => p.st === 5);
       g.save(); g.translate(wob, Math.abs(wob) * 0.25); rotorTop(sim); g.restore(); glow(sim); drawFxBack(L); drawFxFront(L, P.dt * k);
-      spr('vsiGuard', 130, 650, 650, 760, guard, { light: 0.6, rimA: 0.4 }); MK.tiles('vsiCase', -980, -300, 980, 1010, 4, 2, casing, { light: 0.8, rimA: 0.5 }, 1.2); posts(sim); g.save(); g.translate(0, up); MK.tiles('vsiLidF', -980, -640, 980, -190, 4, 1, lidFront, { light: 0.8, rimA: 0.5 }, 1.2); gates(sim); g.restore();
+      spr('vsiGuard', 130, 650, 650, 760, guard, { light: 0.6, rimA: 0.4 }); MK.tiles('vsiCase', [-980, -300, 980, 1010], KR, casing, { light: 0.8, rimA: 0.5 }, 1.2); posts(sim); g.save(); g.translate(0, up); MK.tiles('vsiLidF', [-980, -640, 980, -190], LR, lidFront, { light: 0.8, rimA: 0.5 }, 1.2); gates(sim); g.restore();
       MK.feedBelt(VG.FEED_Y, VG.FEED_X - 24, -1900, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4 || p.st === 9); for (const p of sim.parts) if (p.mat.steel && p.st !== 0) mark(p, P.t);
       spr('vsiPlate', 690, 900, 890, 1020, (q) => MK.plate(q, 704, 906, [T.name, T.kw + ' kW · 45–75 m/s', 'Feed 45 mm', '9.8 t']), 0); MK.lamp(sim, 1189, 884);
     }
