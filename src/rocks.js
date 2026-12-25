@@ -253,7 +253,7 @@ const Rocks = (() => {
   // stone that has left the plant back with releaseSprite. The sprite is drawn centred, so a canvas a
   // little bigger than needed draws the same.
   const pool = new Map(); let poolPx = 0;
-  const POOL_PX = 6e6, POOL_PER = 12;
+  const POOL_PX = 6e6, POOL_PER = 40;
   const bucket = (n) => n <= 64 ? Math.ceil(n / 8) * 8 : n <= 256 ? Math.ceil(n / 16) * 16 : Math.ceil(n / 64) * 64;
   function takeCanvas(size) {
     const l = pool.get(size);
@@ -323,13 +323,12 @@ const Rocks = (() => {
     g.save(); g.translate(-ox, -oy);
     if (t.bands) {
       g.save(); g.rotate(t.fol);
-      for (const b of t.bands) {
-        const col = mat.bands[b.c]; g.fillStyle = rgb(col, col[3]);
-        g.beginPath(); g.moveTo(-t.S * 1.5, b.u);
+      for (let c = 0; c < mat.bands.length; c++) { g.beginPath(); for (const b of t.bands) {   // (all bands of a colour in one path)
+        if (b.c !== c) continue; g.moveTo(-t.S * 1.5, b.u);
         for (let x = -t.S * 1.5; x <= t.S * 1.5; x += 10) g.lineTo(x, b.u + Math.sin(x * 0.05 + b.ph) * b.wob);
         for (let x = t.S * 1.5; x >= -t.S * 1.5; x -= 10) g.lineTo(x, b.u + b.w + Math.sin(x * 0.05 + b.ph + 0.7) * b.wob);
-        g.closePath(); g.fill();
-      }
+        g.closePath();
+      } const col = mat.bands[c]; g.fillStyle = rgb(col, col[3]); g.fill(); }
       g.restore();
     }
     if (t.veins) for (const v of t.veins) {

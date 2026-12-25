@@ -23,7 +23,7 @@ const SC = { 'tier 0 close': { tier: 0 }, 'tier 0 show all': { tier: 0, view: 'a
     const old = await open(REF), now = await open(null), a = await take(old, o), c = await take(now, o), w = await now.evaluate(() => cv.width), r = cmp(a, c, w); ok(r.same, `Classic, ${n}: the same picture (${r.txt})`); if (SAVE) for (const [k, p] of [['old', old], ['now', now]]) require('fs').writeFileSync(`${SAVE}/${n.replace(/\W+/g, '_')}_${k}.png`, Buffer.from((await p.evaluate(() => cv.toDataURL())).split(',')[1], 'base64'));
     const b2 = Object.assign({}, o, { frames: 400 });   // (the stones are repainted a few a frame)
     await take(old, o); const nw = await take(now, Object.assign({}, o, { look: 'new' })), r2 = cmp(a, nw, w); ok(r2.other, `New, ${n}: another picture (${r2.txt})`);
-    const r3 = cmp(await take(old, b2), await take(now, b2), w); ok(r3.same, `back to Classic, ${n} (${r3.txt})`); await old.close(); await now.close();
+    { const l1 = await now.evaluate(() => Render.cropLeft()); ok(l1[0] + l1[1] === 0, `the machine's layers have nothing outside the parts that are drawn (${l1})`); } const r3 = cmp(await take(old, b2), await take(now, b2), w); ok(r3.same, `back to Classic, ${n} (${r3.txt})`); await old.close(); await now.close();
   }
   ok(!errs.length, 'no page errors ' + errs.slice(0, 3)); await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

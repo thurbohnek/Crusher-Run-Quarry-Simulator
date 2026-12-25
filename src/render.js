@@ -1345,7 +1345,7 @@ const Render = (() => {
     if (pw * ph > PILE_PX) { drawPileArt(sim, id, cx, R, Hh, top, sz, Lq, wet, colIn, col, Z); return; }
     const key = [zs, RS, col.join(','), Lq.lx, Lq.contrast, wet ? 1 : 0, sz.join(',')].join('|');
     let S = pileSpr[id], V = R * R * Hh;
-    if (S && (S.key !== key || S.stale && aggTiles.has(S.stale) || Math.abs(V / S.V - 1) > 0.01 || Math.abs(top / R - S.tr) > 0.01)) S = S.look === Look.on && pileFrame === frameNo && Math.abs(V / S.V - 1) < 0.5 ? S : null;   // (one heap a frame, the others stretched until then)
+    if (S && (S.key !== key || S.stale && aggTiles.has(S.stale) || Math.abs(V / S.V - 1) > 0.02 || Math.abs(top / R - S.tr) > 0.01)) S = S.look === Look.on && pileFrame === frameNo && Math.abs(V / S.V - 1) < 0.5 ? S : null;   // (one heap a frame, the others stretched until then)
     if (!S) {
       pileFrame = frameNo;
       const old = pileSpr[id], w = Math.ceil(pw), h = Math.ceil(ph);
@@ -1401,11 +1401,12 @@ const Render = (() => {
     ctx.restore();
     // the big stones that rolled to the toe, and strays on the ground
     const big = sz[2] / mm; if (big * Z * RS > 1.2) {
+      const G9 = []; for (let i = 0; i < 9; i++) { const u = (i - 4) / 4 * 0.2, t = mixc(col, u > 0 ? [255, 255, 255] : [0, 0, 0], Math.abs(u)), q = ctx.createLinearGradient(0, -1, 0, 1); q.addColorStop(0, rgb(mixc(t, [255, 255, 255], 0.25))); q.addColorStop(1, rgb(mixc(t, [0, 0, 0], 0.35))); G9.push(q); }   // nine tones, for all the stones
       for (let i = 0; i < 46; i++) {
         const side = i % 2 ? 1 : -1, u = Nn.r(), d = R - toe * (u * 3.2 - 0.8), x = cx + side * d, r = big * (0.35 + Nn.r() * 0.55) / 2, y = ground - Math.max(0, prof(d)) * (0.2 + Nn.r() * 0.6) - r * 0.7;
-        const tone = mixc(col, Nn.r() < 0.5 ? [255, 255, 255] : [0, 0, 0], Nn.r() * 0.2), gr = ctx.createLinearGradient(x, y - r, x, y + r); gr.addColorStop(0, rgb(mixc(tone, [255, 255, 255], 0.25))); gr.addColorStop(1, rgb(mixc(tone, [0, 0, 0], 0.35)));
+        const tone = (Nn.r() < 0.5 ? 1 : -1) * Nn.r(), gr = G9[Math.round(tone * 4) + 4];
         ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.55, r * 1.05, r * 0.35, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = gr; ctx.beginPath(); const nv = 6, a0 = Nn.r() * 6; for (let j = 0; j < nv; j++) { const a = a0 + j / nv * TAU, rr = r * (0.75 + Nn.r() * 0.35); ctx[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); } ctx.closePath(); ctx.fill();
+        ctx.save(); ctx.translate(x, y); ctx.scale(r, r); ctx.fillStyle = gr; ctx.beginPath(); const nv = 6, a0 = Nn.r() * 6; for (let j = 0; j < nv; j++) { const a = a0 + j / nv * TAU, rr = 0.75 + Nn.r() * 0.35; ctx[j ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr * 0.8); } ctx.closePath(); ctx.fill(); ctx.restore();
       }
     }
     path(); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = Math.max(0.8 / Z, 1); ctx.stroke();
@@ -1844,7 +1845,7 @@ const Render = (() => {
   function prepLoad(sim, wet) {
     const Lo = sim.loader; if (!Lo.busy || !Lo.items || !Lo.items.length) return;
     const po = sim.trPose(Lo.t - back), sp = po.g.spec, H = po.H, tl = po.tilt, c = Math.cos(-tl), s = Math.sin(-tl), lv = sim.up.loader || 0, mm = sim.mmpx, side = sideOf(lv, sp.L, sp.H), Q = Lo.items, end = performance.now() + LOAD_MS; let n = 12;
-    for (let pass = 0; pass < 2 && n > 0; pass++) for (let i = 0; i < Q.length && n > 0; i++) {
+    for (let pass = 0; pass < 2 && n > 0; pass++, n = Math.min(n, 5)) for (let i = 0; i < Q.length && n > 0; i++) {
       const it = Q[i]; if (it.out || behindSide(it, side, lv, mm) !== (pass === 1)) continue; const lx = it.lx - (it.sl || 0);
       if (loadReady(it, it.a - tl, wet, !pass && !hid(H.x + lx * c - it.ly * s, H.y + lx * s + it.ly * c, it.rad * 1.5 + 8))) { n--; if (performance.now() > end) n = 0; }
     }
@@ -2032,6 +2033,12 @@ const Render = (() => {
   }
   let lkW = null, lkK = '', lkS = null, lkR = 0, lkH = 0, lkQ = 0, lkT = '', lkM = null;
 
+  // The parts of the two machine layers that have anything on them, in world units (look_test.js checks that the rest is empty): the
+  // clear pixels cost a graphics chip as much as the painted ones
+  const CROP = [[[0, 220, 700, 1060]], [[0, 60, 160, 350], [460, 220, 260, 1060]]];
+  function putLayer(c, i) { const k = layers.k; for (const [x, y, w, h] of CROP[i]) { const X = Math.floor(x * k), Y = Math.floor(y * k), u = Math.min(c.width - X, Math.ceil(w * k)), v = Math.min(c.height - Y, Math.ceil(h * k)); ctx.drawImage(c, X, Y, u, v, X, Y, u, v); } }
+  // for look_test.js (developer mode only): the share of painted pixels a layer has outside CROP
+  function cropLeft() { return [layers.back, layers.front].map((c, i) => { const q = off(c.width, c.height), g = q.getContext('2d'), k = layers.k; g.drawImage(c, 0, 0); for (const [x, y, w, h] of CROP[i]) g.clearRect(x * k, y * k, w * k, h * k); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 2) n++; return n; }); }
   // what the camera sees, in world units: stones and piles outside it are not drawn (the truck is: its load gets its sprites on the way in) (battery)
   const seen = { x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9 };
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
@@ -2064,7 +2071,7 @@ const Render = (() => {
     drawFlywheel(sim);
     drawPlatform(sim);
     LT();
-    ctx.drawImage(layers.back, 0, 0);
+    putLayer(layers.back, 0);
     WT();
     drawFeeder(sim, opt.time || 0, false);
     drawBelt(sim, opt.time || 0);
@@ -2080,7 +2087,7 @@ const Render = (() => {
     WT();
     drawFixedJaw(sim, L);
     LT();
-    ctx.drawImage(layers.front, 0, 0);
+    putLayer(layers.front, 1);
     WT();
     if (Look.on && seen.x0 < 130) sprite('lip', QK, -44, 146, 128, 316, () => LookM.lip(ctx, [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]]));   // (the cached layer starts at x 0 and cut it off)
     drawFeeder(sim, opt.time || 0, true);
@@ -2430,14 +2437,17 @@ const Render = (() => {
   const unspot = () => { if (base) ctx.setTransform(bz, 0, 0, bz, bx, by); };
   // Classic: rounded light over the stone and lit bevels along its edges, in the stone's own coordinates. (The bevels are sorted
   // into a few tones and each tone is filled once)
-  const bevD = new Float32Array(64);
+  const bevD = new Float32Array(64); let roundC = null, roundK = '';
+  function roundPic(L) {
+    const key = L.col.map(v => Math.round(v / 3)).join(); if (roundC && key === roundK) return roundC; roundK = key; if (!roundC) roundC = off(1, 64); const g = roundC.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 64);
+    q.addColorStop(0, rgb(L.col, 0.16)); q.addColorStop(0.45, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(14,10,6,0.26)'); g.clearRect(0, 0, 1, 64); g.fillStyle = q; g.fillRect(0, 0, 1, 64); return roundC;
+  }
+  // (g: only a cell with one stone on it)
   function shadeRock(g, r, a, L, spx) {
     const p = r.poly, np = Math.min(64, p.length), ca = Math.cos(-a), sa = Math.sin(-a), lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
-    const k = L.contrast * (r.steel ? 1.2 : r.mat.soil ? 0.45 : 1), R = r.rad, vp = r.vpoly || p;
-    g.beginPath(); for (let i = 0; i < vp.length; i++) i ? g.lineTo(vp[i].x, vp[i].y) : g.moveTo(vp[i].x, vp[i].y); g.closePath();
-    const gb = g.createLinearGradient(lx * R, ly * R, -lx * R, -ly * R);
-    gb.addColorStop(0, rgb(L.col, 0.16 * k)); gb.addColorStop(0.45, 'rgba(0,0,0,0)'); gb.addColorStop(1, `rgba(14,10,6,${0.26 * k})`);
-    g.fillStyle = gb; g.fill();
+    const k = L.contrast * (r.steel ? 1.2 : r.mat.soil ? 0.45 : 1), R = r.rad;
+    // (the light over the whole stone is one small picture, turned towards the sun and laid on what is painted of the stone)
+    const q = R + 4, h = Math.hypot(lx, ly) || 1; g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = Math.min(1, k); g.transform(-ly / h, lx / h, -lx / h, -ly / h, 0, 0); const P = roundPic(L); g.drawImage(P, 0, 0, 1, 64, -q, -R, q * 2, R * 2); g.drawImage(P, 0, 0, 1, 1, -q, -q, q * 2, 4.5); g.drawImage(P, 0, 63, 1, 1, -q, R - 0.5, q * 2, 4.5); g.restore();
     const bw = clamp(R * 0.07, 1.2, 6); if (lowQ && bw * spx < 0.6) return;
     for (let i = 0; i < np; i++) { const u = p[i], q = p[(i + 1) % p.length]; let nx = q.y - u.y, ny = u.x - q.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; if (nx * u.x + ny * u.y < 0) { nx = -nx; ny = -ny; } bevD[i] = nx * lx + ny * ly; }
     for (let t = -4; t < 4; t++) {
@@ -2776,6 +2786,7 @@ const Render = (() => {
     for (const f of fxp.flashes) { const k = f.life / f.max; ctx.fillStyle = `rgba(255,240,210,${0.25 * (1 - k)})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.6 + k), 0, TAU); ctx.fill(); }
   }
   // The dust, the flying chips and the sparks. All dust is drawn from one sheet of tinted puffs, and the chips from the same sheet
+  let dustC = null; const DUST_BIG = 36;   // (pixels of the screen, half a puff)
   function drawFxFront(L, dt) {
     const g = 2400, nu = Look.on, D = fxp.dust, few = Math.min(1, 70 / D.length), keep = 0.97, al = ctx.globalAlpha; puffLight(L);
     let w = 0;
@@ -2784,12 +2795,24 @@ const Render = (() => {
     const C = fxp.chips; w = 0;
     for (let i = 0; i < C.length; i++) { const c = C[i]; c.life += dt; if (c.life > c.max) continue; C[w++] = c; c.vy += g * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; if (c.pg !== puffGen) puffFor(c, L, true); }
     C.length = w;
-    if (!RC_X.dust) for (let i = D.length - 1; i >= 0; i--) {
-      const d = D[i], k = d.life / d.max, r = d.r * (1 + k * 2.4), q = nu ? r * (1.2 + k * 0.6) : r; if (hid(d.x, d.y, q * 1.4)) continue;
-      const a = nu ? 0.3 * few * (1 - k) * (k < 0.12 ? k * 8.3 : 1) : 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1); if (a < 0.002) continue;
-      ctx.globalAlpha = al * a; const S = d.pp;
-      if (nu) ctx.drawImage(puffSheet, S.x + 0.5, S.y + 0.5, PN - 1, PN - 1, d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7);
-      else ctx.drawImage(puffSheet, S.x + 0.5, S.y + 0.5, 63, 63, d.x - q, d.y - q, q * 2, q * 2);
+    if (!RC_X.dust && D.length) {
+      // seen close, the big soft puffs lie on top of each other and cover the screen many times over. Then they are put together on a
+      // small canvas (a third of the size: they have no detail to lose) and laid on once
+      const Z3 = base ? bz : 0, sw = cv.width, sh = cv.height, wh = nu ? 1.7 : 2; let area = 0;
+      if (base) for (let i = 0; i < D.length; i++) { const d = D[i], k = d.life / d.max, q = d.r * (1 + k * 2.4) * (nu ? 1.2 + k * 0.6 : 1); if (q * Z3 > DUST_BIG && !hid(d.x, d.y, q)) area += Math.min(q * q * 2 * wh * Z3 * Z3, sw * sh); }
+      const low = area > sw * sh * 1.2 && !RC_X.dustFull; let lg = null, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      if (low) { const w3 = Math.ceil(sw / 3), h3 = Math.ceil(sh / 3); if (!dustC || dustC.width !== w3 || dustC.height !== h3) { drop(dustC); dustC = off(w3, h3); } lg = dustC.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, w3, h3); lg.setTransform(bz / 3, 0, 0, bz / 3, bx / 3, by / 3); }
+      for (let i = D.length - 1; i >= 0; i--) {
+        const d = D[i], k = d.life / d.max, r = d.r * (1 + k * 2.4), q = nu ? r * (1.2 + k * 0.6) : r; if (hid(d.x, d.y, q * 1.4)) continue;
+        const a = nu ? 0.3 * few * (1 - k) * (k < 0.12 ? k * 8.3 : 1) : 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1); if (a < 0.002) continue;
+        const S = d.pp, n = nu ? PN - 1 : 63, x = d.x - q, y = nu ? d.y - q * 0.85 - k * 26 : d.y - q, h = q * wh; let g = ctx;
+        if (low && q * Z3 > DUST_BIG) { g = lg; g.globalAlpha = a; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + q * 2); y1 = Math.max(y1, y + h); } else g.globalAlpha = al * a;
+        g.drawImage(puffSheet, S.x + 0.5, S.y + 0.5, n, n, x, y, q * 2, h);
+      }
+      if (low && x1 > x0) {   // (only the part that has dust, on whole pixels of the small canvas)
+        const X0 = clamp(Math.floor((x0 * bz + bx) / 3), 0, dustC.width), Y0 = clamp(Math.floor((y0 * bz + by) / 3), 0, dustC.height), X1 = clamp(Math.ceil((x1 * bz + bx) / 3), 0, dustC.width), Y1 = clamp(Math.ceil((y1 * bz + by) / 3), 0, dustC.height);
+        if (X1 > X0 && Y1 > Y0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = al; ctx.drawImage(dustC, X0, Y0, X1 - X0, Y1 - Y0, X0 * 3, Y0 * 3, (X1 - X0) * 3, (Y1 - Y0) * 3); unspot(); }
+      }
     }
     ctx.globalAlpha = al;
     if (C.length) {
@@ -2847,5 +2870,5 @@ const Render = (() => {
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get probe() { return DEV() ? RC_X : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
