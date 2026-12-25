@@ -21,13 +21,13 @@
   function make(s, o = {}) {
     const size = sizeOf(s), T = CONES[size], q = o.set && typeof o.set === 'object' ? o.set : {}, own = q.size === size;   // another cone since last time: its own setting
     let mat = 'gneis'; try { const d = Career.deposit(s); mat = Object.keys(d).sort((a, b) => d[b] - d[a]).find(k => MATS[k] && !MATS[k].soil) || mat; } catch (e) { /* the usual rock */ }
-    const sim = new ConeSim({ size, seed: o.seed, mat, weather: o.weather, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
+    const sim = new ConeSim({ size, seed: o.seed, mat, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
     if (own && fin(q.rpm)) sim.setRpm(clamp(q.rpm, T.rpm * 0.7, T.rpm * 1.25));
     if (own && q.auto === false && fin(q.tph)) { sim.set.auto = false; sim.set.tph = clamp(q.tph, 0, T.tph[1] * 1.1); }
     // what stations.js asks of a machine, where cone.js does not say it itself
     if (!('good' in sim)) Object.defineProperty(sim, 'good', { get: () => good(sim) });
     if (!('tphNow' in sim)) Object.defineProperty(sim, 'tphNow', { get: () => sim.tphOut });
-    if (!sim.settings) sim.settings = () => ({ size, css: sim.set.css, rpm: sim.set.rpm, auto: !!sim.set.auto, tph: Math.round(sim.set.tph || 0) });
+    const more = sim.settings; sim.settings = () => Object.assign({ css: sim.set.css, rpm: sim.set.rpm, auto: !!sim.set.auto, tph: Math.round(sim.set.tph || 0) }, more ? more.call(sim) : {}, { size });
     return sim;
   }
   const M0 = (s) => s.m.state;
@@ -66,7 +66,8 @@
       ],
       btns: (s) => [
         { t: () => M0(s) === 'run' ? 'Stop' : 'Start', small: () => M0(s) === 'trip' ? 'clear first' : 'crusher', cls: () => M0(s) === 'run' ? 'red' : M0(s) === 'stop' && !(s.clearing > 0) ? 'green' : '', on: () => start(s) },
-        { t: 'Clear', small: 'lift the bowl', cls: () => M0(s) === 'trip' ? 'call' : '', on: () => s.clear() ? ['The cylinders lift the bowl. The chamber empties onto the belt.', 'warn'] : null }
+        { t: 'Clear', small: 'lift the bowl', cls: () => M0(s) === 'trip' ? 'call' : '', on: () => s.clear() ? ['The cylinders lift the bowl. The chamber empties onto the belt.', 'warn'] : null },
+        ...(s.reline ? [{ t: 'New liners', small: () => `${Math.round((s.wear || 0) * 100)}% worn`, cls: () => s.wear > 0.85 ? 'call' : '', on: () => { s.reline(); return 'New liners in the head and the bowl.'; } }] : [])
       ],
       gauges: (s) => [
         { lab: 'Motor', sub: '', get: () => s.load || 0, max: 1.5, band: null, hot: 1.02 },

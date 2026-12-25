@@ -1800,7 +1800,7 @@
   function staPick(on) {
     const el = $('stPick'); if (!on) { el.classList.add('hidden'); return; }
     const chip = ([t, c]) => `<span class="chip ${c}">${t}</span>`, here = st ? st.id : 'jaw';
-    const rows = [['jaw', TIERS[save.tier].name, staState(sim.m)], ...mine().map(d => [d.id, d.name, st && st.id === d.id ? staState(st.sim.m, st.sim.clearing > 0) : d.kind === 'line' || jawLive() ? ['Running', 'run'] : ['Idle', 'stop']])];
+    const rows = [['jaw', 'Jaw crusher · ' + TIERS[save.tier].name, staState(sim.m)], ...mine().map(d => [d.id, d.name, st && st.id === d.id ? staState(st.sim.m, st.sim.clearing > 0) : d.kind === 'line' || jawLive() ? ['Running', 'run'] : ['Idle', 'stop']])];
     el.innerHTML = rows.map(([id, n, s]) => `<button role="menuitem" data-go="${id}" class="${id === here ? 'on' : ''}"><span>${n}</span>${chip(s)}</button>`).join('');
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { staPick(false); staGo(b.dataset.go); });
     const w = wrap.getBoundingClientRect(), a = (st ? $('stTop') : $('bSta')).getBoundingClientRect(); el.style.top = (a.bottom - w.top + 6) + 'px'; el.classList.remove('hidden');
@@ -1821,7 +1821,7 @@
   // a short fade hides the change: the new picture is painted once behind it
   function staGo(id) {
     if (stBusy || mode !== 'shift' || id === (st ? st.id : 'jaw')) return;
-    stBusy = true; $('stFade').classList.add('on');
+    stBusy = true; $('stFade').textContent = id === 'jaw' ? 'Jaw crusher' : (Stations.get(id) || {}).name || ''; $('stFade').classList.add('on');   // (the first picture of a machine takes a moment on a slow phone)
     setTimeout(() => {
       try { if (mode === 'shift') { if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); } } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'station ' + id }); if (st) staClose(); else staHome(); }
       stBusy = false; requestAnimationFrame(() => requestAnimationFrame(() => $('stFade').classList.remove('on')));
@@ -1836,8 +1836,10 @@
     sl = null; br = null; sim.pry = null; pid = null; panP = null; pinching = false; touches.clear(); callTool(''); help = null; helpT = 0; staPick(false);
     if (!sim.rate) sim.rateBegin(save.prodAvg > 0 && save.lastHist ? { tps: save.prodAvg * 0.85 / DAY_LEN, hist: save.lastHist, byMat: (() => { const d = Career.deposit(save), t = Object.values(d).reduce((a, b) => a + b, 0) || 1, o = {}; for (const k in d) o[k] = d[k] / t; return o; })() } : null);
     const G = JSON.parse(JSON.stringify(Machine.G)); let s2 = null;
-    try { s2 = def.make(save, { seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather, set: save.sta && save.sta.set[id] }); }
+    try { s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
+      seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather, set: save.sta && save.sta.set[id] }); }
     catch (e) { putBack(Machine.G, G); toast('This machine is being serviced today. Try again tomorrow.', 3200, 'bad'); throw e; }
+    s2.step(STEP);   // one step, so that every gauge has something to show
     st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], bars: [], tipK: '', left: false };
     if (s2.on) s2.on((t) => { const k = { trip: 6, tramp: 7, bounce: 5, relief: 5 }[t]; if (k) shake = Math.max(shake, k); if (t === 'trip') buzz(160); });
     const D = sim.D; D.sta = D.sta || {}; if (!D.sta[id]) { D.sta[id] = { t: 0, g: 0, kg: 0 }; studioEv('station', { k: id, day: save.day }); }
@@ -1880,7 +1882,7 @@
     stMsgT = 0; staUi();
   }
   const write = (e, t) => { if (I18N.srcOf(e) !== t) e.textContent = t; }, klass = (e, c) => { if (e.className !== c) e.className = c; };
-  function staSay(m) { if (!m) return; const [t, c] = Array.isArray(m) ? m : [m, '']; stMsgT = 3.4; staTip(t, c); }
+  function staSay(m) { const [t, c] = Array.isArray(m) ? m : [m, '']; if (typeof t !== 'string' || !t || !st) return; stMsgT = 3.4; staTip(t, c); }
   function staTip(t, c) { const k = c + t; if (k === st.tipK) return; st.tipK = k; $('stTip').textContent = t; klass($('stTip'), 'sttip ' + (c || '')); }
   function staUi() {
     const s = st.sim; if (stMsgT <= 0) { const [t, c] = st.def.ui.tip ? st.def.ui.tip(s) : ['', '']; staTip(t, c); }
@@ -1892,7 +1894,7 @@
     if (!st) return; stMsgT -= 0.1; staUi();
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c); klass($('stJawI'), jawLive() ? '' : 'no');
     if ((stPayT -= 0.1) <= 0) {   // what running it has brought so far
-      stPayT = 1; const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x ? x.bonus : 0; put('stPay', b > 0 ? '+' + kr(b) + ' for running it well' : 'Run it well for a bonus'); $('stPay').classList.toggle('on', b > 0);
+      stPayT = 1; const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('stPay', b > 0 ? '+' + kr(b) + ' for running it well' : 'Run it well for a bonus'); $('stPay').classList.toggle('on', b > 0);
     }
   }
   // ---------- its picture ----------
