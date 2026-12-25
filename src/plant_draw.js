@@ -239,12 +239,12 @@
       // the machine below: hopper, lid and body
       pkCheek(g, [[VX - 150, 1400], [VX + 210, 1400], [VX + 120, 1570], [VX - 60, 1570]], 1400, 1570, { dark: 0.2, sun: false }); const M = VSP; pkCast(g, [[VX - 330, 1612], [VX + 390, 1612], [VX + 430, 1660], [VX + 430, 1730], [VX - 370, 1730], [VX - 370, 1660]], [120, 34, 30], { w: 12, bolts: [-330, -210, 270, 390].map(x => [VX + x, 1696, 11]) });
       pkCast(g, [[VX - 340, 1730], [VX + 400, 1730], [VX + 400, 2240], [VX - 340, 2240]], M, { w: 12, d: 24, rust: 0.05, pockets: [0, 1, 2].map(i => { const x = VX - 296 + i * 228; return [[x, 1780], [x + 190, 1780], [x + 190, 2000], [x, 2000]]; }), bolts: [-318, -90, 138, 376].map(x => [VX + x, 1754, 10]) });
-      void sim;
+      con(xa, 2240, xb, 2326); void sim;
     }
     function lowDyn(sim) {   // the near side of the screen, shaking; and the near side of the hopper
       if (seen.y1 < 1100) return; const [d0, d1] = CG.DECK, k = sim.m.w > 1 ? 4 : 0, a = sim.time * 40; ctx.save(); ctx.translate(Math.cos(a) * k, Math.sin(a) * k * 0.8);
       plantSpr('coneDeck', -400, 1150, 420, 1440, () => { const g = ctx, c = [206, 146, 34], P = [[d0[0] - 74, d0[1] + 2], [d1[0] + 26, d1[1] + 2], [d1[0] + 26, d1[1] + 62], [d0[0] - 74, d0[1] + 74]]; pkCast(g, P, c, { w: 8, rust: 0.1, bolts: [0.05, 0.27, 0.5, 0.73, 0.95].map(t => [lerp(d0[0] - 60, d1[0] + 10, t), lerp(d0[1], d1[1], t) + 32, 8]) }); g.strokeStyle = '#aeb3b8'; g.lineWidth = 7; g.beginPath(); g.moveTo(d0[0] - 60, d0[1] - 6); g.lineTo(d1[0] + 14, d1[1] + 2); g.stroke(); cyl(g, -60, 1282, 96, 66, [44, 104, 172], false); }, { light: 0.6, rimA: 0.5 }); ctx.restore();
-      for (const x of [d0[0] - 40, d1[0] - 4]) { const y = lerp(d0[1], d1[1], (x - d0[0]) / (d1[0] - d0[0])) + 64; ctx.strokeStyle = '#c9ccd0'; ctx.lineWidth = 6; ctx.beginPath(); for (let i = 0; i <= 8; i++) ctx.lineTo(x + (i % 2 ? 15 : -15), y + i * 9); ctx.stroke(); }
+      for (const x of [d0[0] - 40, 96]) { const y = lerp(d0[1], d1[1], (x - d0[0]) / (d1[0] - d0[0])) + 64; ctx.strokeStyle = '#c9ccd0'; ctx.lineWidth = 6; ctx.beginPath(); for (let i = 0; i <= 8; i++) ctx.lineTo(x + (i % 2 ? 15 : -15), y + i * 9); ctx.stroke(); }
       plantSpr('coneLowHop', VX - 260, 1380, VX + 320, 1640, () => { const g = ctx; for (const s of [-1, 1]) { const c = VX + 30; pkCast(g, [[180, 1396], [214, 1396], [122, 1580], [122, 1618], [90, 1618], [90, 1574]].map(([x, y]) => [c + s * x, y]), [104, 106, 110], { w: 7, bolts: [[c + s * 160, 1460, 7]] }); hazard(g, c + (s > 0 ? 172 : -220), 1384, 48, 13, 10); } }, { light: 0.6, rimA: 0.5 });
     }
     function lowChute() { plantSpr('coneChuteT', -640, 820, 640, 1190, () => { const g = ctx; for (const s of [-1, 1]) pkCast(g, mir([[566, 830], [604, 830], [500, 944], [250, 1070], [250, 1176], [212, 1176], [212, 1056], [470, 930]], s), [104, 106, 110], { w: 7, rust: 0.12, bolts: [[s * 380, 992, 7]] }); }, { light: 0.6, rimA: 0.5 }); }

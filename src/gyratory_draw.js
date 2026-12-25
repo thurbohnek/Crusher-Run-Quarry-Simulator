@@ -76,7 +76,7 @@
       g.fillStyle = 'rgba(4,6,14,.55)'; g.fillRect(x0 + 20, bot + 74, x1 - x0 - 20, 30);
       // the sizer: rear wall of its hopper, frame, drive
       const [cx, cy] = [SZ.x, SZ.y]; pkCheek(g, [[430, 2290], [950, 2290], [900, cy + 60], [480, cy + 60]], 2290, cy + 60, { s: 1.3, dark: 0.1, sun: false }); cyl(g, 980, cy - 62, 210, 130, [44, 104, 172], false); cyl(g, 1186, cy - 70, 40, 146, [34, 78, 132], false); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 0; i < 10; i++) g.fillRect(1000 + i * 17, cy - 56, 6, 118); cyl(g, 936, cy - 30, 50, 60, [150, 154, 160], false);
-      g.fillStyle = '#0c0d12'; g.fillRect(470, cy + 40, 440, 260);
+      conCut(g, [[x0 - 110, 2876], [x1 + 120, 2876], [x1 + 120, b2], [x0 - 110, b2]], 7); box(g, 330, 2822, 720, 56, IRON, 8); g.fillStyle = '#0c0d12'; g.fillRect(470, cy + 40, 440, 290);
     }
     function lowFront() {   // the near sides: the chute through the floor, hopper and frame of the sizer
       const g = ctx, cy = SZ.y; for (const s of [-1, 1]) { const m = (P) => P.map(([x, y]) => [SZ.x + s * x, y]); pkCast(g, m([[196, 2070], [226, 2070], [226, 2230], [196, 2230]]), [104, 106, 110], { w: 6 });
