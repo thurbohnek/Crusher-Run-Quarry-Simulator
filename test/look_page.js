@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 // ref: a git revision to take render.js from (without look.js), or null for the files as they are now
 function html(ref) {
   const rd = (n) => ref ? execFileSync('git', ['show', `${ref}:src/${n}.js`], { cwd: root, maxBuffer: 1e8 }).toString() : fs.readFileSync(path.join(root, 'src', n + '.js'), 'utf8');
-  const order = eval(/const order = (\[.*?\])/.exec(ref ? execFileSync('git', ['show', `${ref}:build.js`], { cwd: root }).toString() : fs.readFileSync(path.join(root, 'build.js'), 'utf8'))[1]);
+  const order = eval(/const order = (\[[\s\S]*?\])/.exec(ref ? execFileSync('git', ['show', `${ref}:build.js`], { cwd: root }).toString() : fs.readFileSync(path.join(root, 'build.js'), 'utf8'))[1]);
   const js = order.filter(n => n !== 'audio' && n !== 'game').map(n => rd(n).replace(/^'use strict';\n/, '')).join('\n');
   return `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="cv"></canvas><script>
 let __s = 1, __t = 1000; const __seed = (v) => { __s = v; }; Math.random = () => { __s = (__s * 16807) % 2147483647; return __s / 2147483647; };
