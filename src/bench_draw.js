@@ -158,6 +158,7 @@
     }
     // sim: a MachineSim, C: camera { Z, ox, oy }, opt: { dt, hour, time, shake, slow } — the same as Render.plant.frame
     function frame(sim, C, weather, opt = {}) {
+      C = { Z: C.Z, ox: C.ox, oy: C.oy, cx: (360 - C.ox) / C.Z, cy: (H / 2 - C.oy) / C.Z, Z0: C.Z };   // (Classic places the mountains by the middle of the view)
       const dt = opt.dt || 0.016, save = sim.src; view.weather = weather; view.hour = opt.hour ?? 10; view.month = save && save.day ? Career.month(save.day) : null; view.camZ = C.Z; frameNo++;
       layersFor(save, weather, sim, dt, C); spriteBudget = lookNew ? 1e4 : 4; lookNew = false; litBudget = 8; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01; if (frameNo % 60 === 0) sweepPiles();
       QK = RS * clamp(Math.ceil(cam.zSettled * 2) / 2, 0.5, 1.5);
