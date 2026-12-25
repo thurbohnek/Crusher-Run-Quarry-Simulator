@@ -2284,15 +2284,15 @@ const Render = (() => {
   }
   // New: the shadow and the broken faces are some ten paths a stone. A stone that is not turning gets them painted into a picture
   // of its own (a few stones a frame), and is then one copy; one that tumbles is drawn path by path. The picture is used while
-  // the stone has turned less than ~4 degrees, and painted again when the light or the zoom has moved a little.
+  // the stone has turned less than ~5 degrees, and painted again when the light or the zoom has moved a little.
   let litBudget = 0;
   function drawLit(b, r, L) {
     if (!r.cv || r.pcv) return false;
-    const spx = view.camZ * RS, m = Math.abs(b.a - r.pa) < 0.004; r.pa = b.a; r.still = m ? (r.still || 0) + 1 : 0;
+    const spx = view.camZ * RS; if (Math.abs(b.a - r.pa) < 0.05) r.still++; else { r.pa = b.a; r.still = 0; }   // (they shake all the time: around the same angle is still)
     if (r.rad * spx < (lowQ ? 1.5 : 1)) return false;
     const dl = r.lc ? Math.abs(L.lx - r.lx) + Math.abs(L.ly - r.ly) + Math.abs(L.contrast - r.lcon) : 9, z = r.lc ? spx / r.lspx : 0;
-    let use = r.lc && r.lcn === r.cvn && Math.abs(b.a - r.la) < 0.07 && dl < 0.3 && z > 0.5 && z < 2;
-    if ((!use || dl > 0.04 || z < 0.92 || z > 1.08) && r.still > 4 && litBudget > 0) {
+    let use = r.lc && r.lcn === r.cvn && Math.abs(b.a - r.la) < 0.09 && dl < 0.3 && z > 0.5 && z < 2;
+    if ((!use || dl > 0.04 || z < 0.92 || z > 1.08) && r.still > 7 && litBudget > 0) {
       litBudget--; use = true;
       const k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(4, Math.ceil((r.rad * 2 + 8 + 2 * Math.min(11, 3 + r.rad * 0.13)) * k)));
       if (r.lc && r.lc.width !== n) { Rocks.giveCanvas(r.lc); r.lc = null; } if (!r.lc) r.lc = Rocks.takeCanvas(n);

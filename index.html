@@ -1704,7 +1704,7 @@ const Rocks = (() => {
     r.cv = c; r.cvk = k; r.dirty = false;
   }
 
-  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
+  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, bucket, takeCanvas, giveCanvas, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
 })();
 
 /* ---- machine.js ---- */
@@ -8010,7 +8010,7 @@ const Render = (() => {
     return inn;
   }
   // sprites of the load: at most LOAD_MS of painting a frame (the rest wait, drawn flat meanwhile)
-  const LOAD_MS = 8; let loadMs = 0;
+  const LOAD_MS = 8; let loadMs = 0, lightNow = null;
   function loadSprite(it, wet) {
     const t = performance.now();
     it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet; it.cvLook = Look.on;
@@ -8018,10 +8018,11 @@ const Render = (() => {
   }
   function drawLoadRock(it, x, y, a, wet) {
     if ((!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) && loadMs < LOAD_MS) loadSprite(it, wet);
+    if (hid(x, y, it.rad * 1.5 + 8)) return;   // (the truck itself also stands outside the close-up)
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
     else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
-    if (Look.on) { LookM.looseStone(ctx, it, a, (view.camZ || 0.3) * RS, lightAt(view.hour, view.weather)); ctx.restore(); return; }
+    if (Look.on) { LookM.looseStone(ctx, it, a, (view.camZ || 0.3) * RS, lightNow); ctx.restore(); return; }
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill('evenodd');
     ctx.restore();
   }
@@ -8188,8 +8189,8 @@ const Render = (() => {
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
-    spriteBudget = lookNew ? 1e4 : 4; lookNew = false; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
-    const L = lightAt(view.hour, weather);
+    litBudget = 4; spriteBudget = lookNew ? 1e4 : 4; lookNew = false; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
+    const L = lightNow = lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
     if (++frameNo % 60 === 0) sweepPiles();
@@ -8516,7 +8517,7 @@ const Render = (() => {
     sprSweepT = 0.25; sprSim = sim;
     const live = new Set(), held = new Set();
     for (const b of sim.rocks) { live.add(b.rock); if (b.rock.pcv) held.add(b.rock.pcv); }
-    for (const r of sprOwn) if (!live.has(r)) { if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
+    for (const r of sprOwn) if (!live.has(r)) { if (r.lc) { Rocks.giveCanvas(r.lc); r.lc = null; } if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
   }
   function drawRockShadows(sim, L) {
     if (Look.on) return;   // (New: each stone's shadow is drawn with it, so it falls on the stones behind)
@@ -8527,14 +8528,39 @@ const Render = (() => {
       ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + ox + p[i].x * c - p[i].y * s, y = b.y + oy + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill();
     }
   }
+  // New: the shadow and the broken faces are some ten paths a stone. A stone that is not turning gets them painted into a picture
+  // of its own (a few stones a frame), and is then one copy; one that tumbles is drawn path by path. The picture is used while
+  // the stone has turned less than ~5 degrees, and painted again when the light or the zoom has moved a little.
+  let litBudget = 0;
+  function drawLit(b, r, L) {
+    if (!r.cv || r.pcv) return false;
+    const spx = view.camZ * RS; if (Math.abs(b.a - r.pa) < 0.05) r.still++; else { r.pa = b.a; r.still = 0; }   // (they shake all the time: around the same angle is still)
+    if (r.rad * spx < (lowQ ? 1.5 : 1)) return false;
+    const dl = r.lc ? Math.abs(L.lx - r.lx) + Math.abs(L.ly - r.ly) + Math.abs(L.contrast - r.lcon) : 9, z = r.lc ? spx / r.lspx : 0;
+    let use = r.lc && r.lcn === r.cvn && Math.abs(b.a - r.la) < 0.09 && dl < 0.3 && z > 0.5 && z < 2;
+    if ((!use || dl > 0.04 || z < 0.92 || z > 1.08) && r.still > 7 && litBudget > 0) {
+      litBudget--; use = true;
+      const k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(4, Math.ceil((r.rad * 2 + 8 + 2 * Math.min(11, 3 + r.rad * 0.13)) * k)));
+      if (r.lc && r.lc.width !== n) { Rocks.giveCanvas(r.lc); r.lc = null; } if (!r.lc) r.lc = Rocks.takeCanvas(n);
+      const g = r.lc.getContext('2d'), sz = r.cv.width / (r.cvk || QK), c = Math.cos(b.a) * k, q = Math.sin(b.a) * k, o = n / 2;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n);
+      // (the shadow is worked out in the world; here the world is turned back by the stone's own angle)
+      g.setTransform(c, -q, q, c, o - (b.x * c + b.y * q), o - (b.y * c - b.x * q)); LookM.stoneShadow(g, b, L);
+      g.setTransform(k, 0, 0, k, o, o); g.drawImage(r.cv, -sz / 2, -sz / 2, sz, sz); LookM.facets(g, b, r, L, spx);
+      r.la = b.a; r.lcn = r.cvn; r.lx = L.lx; r.ly = L.ly; r.lcon = L.contrast; r.lspx = spx; r.lk = k;
+    }
+    if (!use) return false;
+    const s = r.lc.width / r.lk; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.drawImage(r.lc, -s / 2, -s / 2, s, s); ctx.restore();
+    return true;
+  }
   function drawRock(b, L, weather) {
     const r = b.rock;
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
-    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet || !!r.cvLook !== Look.on) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; r.cvLook = Look.on; if (r.cv) sprOwn.add(r); }
+    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet || !!r.cvLook !== Look.on) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; r.cvLook = Look.on; r.cvn = (r.cvn || 0) + 1; if (r.cv) sprOwn.add(r); }
     else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
     if (hid(b.x, b.y, r.rad * 1.2)) return;
-    if (Look.on) LookM.stoneShadow(ctx, b, L);
+    if (Look.on) { if (drawLit(b, r, L)) return; LookM.stoneShadow(ctx, b, L); }
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -8588,9 +8614,36 @@ const Render = (() => {
     // a nipped stone glows dust at its contact
     ctx.restore();
   }
+  // New: the loose grains are stamped from one sheet of small pictures (colour × size × sixteen directions), so a grain is one copy
+  // instead of two paths and five changes of state, and the graphics chip can take them all in one go. A new colour or size is
+  // painted for all directions at once (the sheet must not change many times); when it is full it starts over.
+  const GN = 1024; let grainC = null, grainAt = new Map(), grainX = 0, grainY = 0, grainH = 0, grainL = '';
+  function grainSet(col, step, soil, L) {
+    const r = Math.pow(2, step / 2), n = Math.ceil(r * 2.5) + 3;
+    if (!grainC) grainC = off(GN, GN); const g = grainC.getContext('2d');
+    if (grainX + n * 8 > GN) { grainX = 0; grainY += grainH; grainH = 0; }
+    if (grainY + n * 2 > GN) { grainAt.clear(); grainX = grainY = grainH = 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, GN, GN); }
+    const S = { x: grainX, y: grainY, n, r };
+    for (let i = 0; i < 16; i++) {
+      const a = (i + 0.5) / 16 * TAU; g.setTransform(1, 0, 0, 1, S.x + (i & 7) * n + n / 2, S.y + (i >> 3) * n + n / 2); g.fillStyle = col;
+      if (soil) { g.beginPath(); g.ellipse(0, 0, r * 1.1, r * 0.85, a, 0, TAU); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(r * 0.25, r * 0.3, r * 0.7, r * 0.45, 0, 0, TAU); g.fill(); continue; }
+      g.rotate(a); g.beginPath(); g.moveTo(-r, -r * 0.6); g.lineTo(r * 0.7, -r); g.lineTo(r, r * 0.5); g.lineTo(-r * 0.4, r); g.closePath(); g.fill();
+      g.fillStyle = rgb(L.col, 0.2); g.fillRect(-r * 0.5, -r * 0.7, r, r * 0.4);
+    }
+    grainX += n * 8; grainH = Math.max(grainH, n * 2); return S;
+  }
   function drawParts(sim, L) {
+    const spx = view.camZ * RS, stamp = Look.on, shine = rgb(L.col, 0.2);
+    if (stamp) { const k = L.col.map(v => Math.round(v / 24)).join(); if (k !== grainL) { grainL = k; grainAt.clear(); grainX = grainY = grainH = 0; if (grainC) { const g = grainC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, GN, GN); } } }
     for (const p of sim.parts) {
       const r = p.r; if (hid(p.x, p.y, r * 2)) continue;
+      if (stamp && r >= 1.6 && !p.chunk && !p.fine) {
+        const px = r * spx; if (px < 1) { ctx.fillStyle = p.c; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 1.8, r * 1.6); continue; }
+        if (px < 23) {
+          const step = Math.ceil(Math.log2(px) * 2 - 0.01), soil = !!p.soil, key = p.c + step + (soil ? 's' : ''); let S = grainAt.get(key); if (!S) grainAt.set(key, S = grainSet(p.c, step, soil, L));
+          const i = Math.floor(p.rot / TAU * 16) & 15, n = S.n, d = n * r / S.r; ctx.drawImage(grainC, S.x + (i & 7) * n, S.y + (i >> 3) * n, n, n, p.x - d / 2, p.y - d / 2, d, d); continue;
+        }
+      }
       ctx.fillStyle = p.c;
       if (p.chunk && p.poly) {   // a whole stone riding the stacker
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill();
@@ -8610,7 +8663,7 @@ const Render = (() => {
       if (r < 1.6) { ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2); continue; }
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.6); ctx.lineTo(r * 0.7, -r); ctx.lineTo(r, r * 0.5); ctx.lineTo(-r * 0.4, r); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = rgb(L.col, 0.2); ctx.fillRect(-r * 0.5, -r * 0.7, r, r * 0.4);
+      ctx.fillStyle = shine; ctx.fillRect(-r * 0.5, -r * 0.7, r, r * 0.4);
       ctx.restore();
     }
   }
