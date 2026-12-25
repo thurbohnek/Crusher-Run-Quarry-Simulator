@@ -2041,7 +2041,7 @@
   const val2 = (v, s) => typeof v === 'function' ? v(s) : v, staViews = () => viewsOf(st.def, st.sim);
   function staLayout() {
     const w = wrap.getBoundingClientRect(), k = 720 / (w.width || 1), bot = (id) => { const e = $(id); return e.getClientRects().length ? (e.getBoundingClientRect().bottom - w.top) * k : 0; };
-    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; stFit0 = { top: st.top, bot: st.bot, H };
+    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; stFit0 = { top: st.top, bot: st.bot, H }; $('stG').style.setProperty('--tb', w.bottom - $('stTools').getBoundingClientRect().top + 'px');   // (a tool with a long name makes the bar taller)
   }
   const SIDE = 96;   // the panels stand over the machine's right side, as at the jaw: the picture gives way by this much
   function staFit([x0, y0, x1, y1], F = st, far) {
