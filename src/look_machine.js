@@ -194,19 +194,25 @@ const LookM = (() => {
   // ---------- stones ----------
   // into the stone's own picture (made only when the stone changes): its colour turned up, so the rock types differ, and grain
   const TINT = { marmor: [[250, 240, 218], 0.26], gneis: [[118, 124, 146], 0.26], skifer: [[104, 68, 42], 0.38], granitt: [[214, 122, 96], 0.36], gabbro: [[18, 38, 44], 0.46] };
-  function stone(g, r, R) { const t = TINT[r.mat.key]; if (!t) return; g.fillStyle = rgb(t[0], t[1]); g.fillRect(-R - 4, -R - 4, R * 2 + 8, R * 2 + 8); if (R > 9) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.55; g.save(); g.translate((r.id * 37) % 200, (r.id * 61) % 200); g.scale(0.7, 0.7); g.fillStyle = E.pat('rockgrain'); g.fillRect(-R * 4 - 300, -R * 4 - 300, R * 8 + 600, R * 8 + 600); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
+  function stone(g, r, R) { const t = TINT[r.mat.key]; if (!t) return; g.fillStyle = rgb(t[0], t[1]); g.fillRect(-R - 4, -R - 4, R * 2 + 8, R * 2 + 8); if (R > 9) { const n = 90, s = Math.max(1, (R * 2 + 6) / 190); g.drawImage(grain(), (r.id * 37) % n, (r.id * 61) % n, 160, 160, -80 * s * 1.2, -80 * s * 1.2, 160 * s * 1.2, 160 * s * 1.2); } }
+  // grain as light and dark specks with their own transparency: laid on plainly (an overlay blend is slow on phones)
+  let grainC = null;
+  function grain() { if (grainC) return grainC; const n = 256; grainC = E.off(n, n); const g = grainC.getContext('2d'), m = g.createImageData(n, n), d = m.data, N = E.makeNoise(5); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = (N.fbm(x / 20, y / 20, 4) - 0.5) * 0.75 + (N.h(x * 3, y * 7) - 0.5) * 0.3, o = (y * n + x) * 4, c = v > 0 ? 255 : 0; d[o] = d[o + 1] = d[o + 2] = c; d[o + 3] = Math.min(110, Math.abs(v) * 300); } g.putImageData(m, 0, 0); return grainC; }
   // every frame: a stone is a chunk with broken faces; each face is as bright as it is turned to the sun
   const hash = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const TN = new Uint8Array(64), TA = [0, 0.34, 0.17, 0.24, 0.46, 0.65];
   function facets(ctx, b, r, L, spx) {
     const p = r.poly, n = p.length, R = r.rad, ca = Math.cos(b.a), sa = Math.sin(b.a), steel = r.steel, soil = r.mat.soil, C = Math.min(1.15, L.contrast + 0.15), lx = L.lx, ly = L.ly;
     if (!r._in || r._inP !== p) { r._inP = p; const q = r._in = [], id = r.id || 1, ox = (hash(id, 1) - 0.5) * R * 0.3, oy = (hash(id, 2) - 0.5) * R * 0.3; for (let i = 0; i < n; i++) { const k = steel ? 0.86 : soil ? 0.72 : n > 7 ? 0.6 + hash(id, i + 5) * 0.12 : 0.46 + hash(id, i + 5) * 0.3; q.push(p[i].x * k + ox * (1 - k), p[i].y * k + oy * (1 - k)); } }
     const q = r._in, small = R * spx < 5;
-    // two or three brushes instead of one gradient per face
+    // the faces are sorted into five tones and each tone is filled once
     for (let i = 0; i < n; i++) {
-      const a = p[i], e = p[(i + 1) % n], i1 = (i + 1) % n * 2; let nx = e.y - a.y, ny = a.x - e.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }
-      const d = (nx * ca - ny * sa) * lx + (nx * sa + ny * ca) * ly, k = soil ? 0.6 : 1; if (d > -0.03 && d < (small ? 0.3 : 0.12)) continue;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.lineTo(q[i1], q[i1 + 1]); ctx.lineTo(q[i * 2], q[i * 2 + 1]); ctx.closePath();
-      ctx.fillStyle = d > 0 ? `rgba(255,244,214,${0.38 * d * C * k})` : `rgba(10,14,34,${(0.1 - 0.62 * d) * C * k})`; ctx.fill();
+      const a = p[i], e = p[(i + 1) % n]; let nx = e.y - a.y, ny = a.x - e.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }
+      const d = (nx * ca - ny * sa) * lx + (nx * sa + ny * ca) * ly; TN[i] = d > 0.7 ? 1 : d > (small ? 0.3 : 0.2) ? 2 : d > -0.05 ? 0 : d > -0.4 ? 3 : d > -0.75 ? 4 : 5;
+    }
+    const k = C * (soil ? 0.6 : 1); for (let t = 1; t < 6; t++) {
+      let any = false; for (let i = 0; i < n; i++) if (TN[i] === t) { if (!any) { ctx.beginPath(); any = true; } const a = p[i], i1 = (i + 1) % n, e = p[i1]; ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.lineTo(q[i1 * 2], q[i1 * 2 + 1]); ctx.lineTo(q[i * 2], q[i * 2 + 1]); ctx.closePath(); }
+      if (any) { ctx.fillStyle = t < 3 ? `rgba(255,244,214,${TA[t] * k})` : `rgba(10,14,34,${TA[t] * k})`; ctx.fill(); }
     }
     if (R * spx > 14 && !soil) { ctx.beginPath(); for (let i = 0; i < n; i++) i ? ctx.lineTo(q[i * 2], q[i * 2 + 1]) : ctx.moveTo(q[0], q[1]); ctx.closePath(); ctx.strokeStyle = `rgba(255,250,236,${0.15 * C})`; ctx.lineWidth = Math.max(0.7 / spx, Math.min(1.8, R * 0.03)); ctx.stroke(); }
   }
@@ -316,7 +322,8 @@ const LookM = (() => {
   // ---------- the tipper: painted once per zoom step, only its wheels, beacon and tilt are drawn each frame ----------
   let truck = null;
   function truckSprite(key, bx, k, cap, draw) { const [x0, y0, x1, y1] = bx, q = Math.min(k, Math.sqrt(cap / ((x1 - x0) * (y1 - y0)))), c = E.off((x1 - x0) * q, (y1 - y0) * q), g = c.getContext('2d'); g.setTransform(q, 0, 0, q, -x0 * q, -y0 * q); draw(g); return { c, x0, y0, w: x1 - x0, h: y1 - y0 }; }
-  function truckArt(key, make) { if (!truck || truck.key !== key) { if (truck) for (const n of ['a', 'b', 'bed']) if (truck[n]) E.drop(truck[n].c); truck = make(); truck.key = key; } return truck; }
+  // (zs: the zoom step. Another step is painted when the view has come to rest; until then it is stretched)
+  function truckArt(key, zs, rest, make) { if (!truck || truck.key !== key || rest && truck.zs !== zs) { if (truck) for (const n of ['a', 'b', 'bed']) if (truck[n]) E.drop(truck[n].c); truck = make(); truck.key = key; truck.zs = zs; } return truck; }
   const put = (ctx, S) => ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
   return { lit, litRect, tyreArt, wheelArt, looseStone, chunk, legs, platform, lamp, stacker, belt, magnet, scalper, tracks, breaker, chain, hook, truckSprite, truckArt, put, bind, frame, drop, glossy, cheek, motor, lip, pitman, fixedJaw, wheel, feeder, toggle, stone, facets, stoneShadow, puff, slab, rich };
 })();
