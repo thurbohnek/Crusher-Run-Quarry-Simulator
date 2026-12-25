@@ -1426,4 +1426,17 @@ texts: {
 /* button beside "To the office", max 18 */ 'Get new orders': "Autres commandes",
 /* button beside Classic: the new graphics */ 'New': "Nouveau",
 /* read aloud for a × */ 'Close': "Fermer",
+// 25.12.2026: the magnet explained, the bonus video for Double Pay owners
+"Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.": "Suspendu au-dessus du convoyeur, sous le concasseur, il retire l’acier passé par les mâchoires pour qu’il ne parte pas chez le client. L’acier est vendu à la ferraille.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.": "Il est placé après les mâchoires : il n’empêche pas l’acier de casser la genouillère. Sors l’acier avant, avec la chaîne ou la barre, et garde une genouillère de rechange à l’Atelier.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.": "Il est placé après les mâchoires : il n’empêche pas l’acier de casser la genouillère. Sors l’acier avant, avec la chaîne ou la barre, garde une genouillère de rechange à l’Atelier, ou achète la protection hydraulique.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.": "De l’acier a cassé la genouillère aujourd’hui. L’aimant est placé après les mâchoires et n’y peut rien : sors l’acier avant, avec la chaîne ou la barre, et garde une rechange en stock.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.": "De l’acier a cassé la genouillère aujourd’hui. L’aimant est placé après les mâchoires et n’y peut rien : sors l’acier avant, avec la chaîne ou la barre, et garde une rechange en stock. La protection hydraulique (Matériel) laisse passer l’acier toute seule.",
+"The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.": "L’aimant est au-dessus du convoyeur, après les mâchoires : il ne peut pas empêcher ça. Sors l’acier avec la chaîne ou la barre avant qu’il n’arrive aux mâchoires.",
+"The magnet pulled steel off the belt.": "L’aimant a retiré de l’acier du convoyeur.",
+"▶ Bonus video: +{n0}": "▶ Vidéo bonus : +{n0}",
+"Video bonus": "Bonus vidéo",
+"Bonus added": "Bonus ajouté",
+"▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Regarder une vidéo : deux fois plus de tonnes (+{n0} t)",
+"Tonnes doubled": "Tonnes doublées"
 } });

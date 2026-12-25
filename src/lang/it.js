@@ -1416,4 +1416,17 @@ texts: {
 /* button beside "To the office", max 18 */ 'Get new orders': "Cerca ordini",
 /* button beside Classic: the new graphics */ 'New': "Nuova",
 /* read aloud for a × */ 'Close': "Chiudi",
+// 25.12.2026: the magnet explained, the bonus video for Double Pay owners
+"Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.": "Sta sopra il nastro, sotto il frantoio, e toglie il ferro passato dalle mascelle, così non finisce nella consegna. Il ferro si vende come rottame.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.": "Sta dopo le mascelle, quindi non impedisce al ferro di spezzare la ginocchiera. Togli prima il ferro con la catena o la leva e tieni una ginocchiera di scorta in Officina.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.": "Sta dopo le mascelle, quindi non impedisce al ferro di spezzare la ginocchiera. Togli prima il ferro con la catena o la leva, tieni una ginocchiera di scorta in Officina o compra la protezione idraulica dal sovraccarico.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.": "Oggi il ferro ha spezzato la ginocchiera. Il magnete sta dopo le mascelle e non può impedirlo: togli prima il ferro con la catena o la leva e tieni una ginocchiera di scorta.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.": "Oggi il ferro ha spezzato la ginocchiera. Il magnete sta dopo le mascelle e non può impedirlo: togli prima il ferro con la catena o la leva e tieni una ginocchiera di scorta. La protezione idraulica dal sovraccarico (Attrezzature) lascia passare il ferro da sola.",
+"The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.": "Il magnete sta sopra il nastro, dopo le mascelle: non può impedirlo. Togli il ferro con la catena o la leva prima che arrivi alle mascelle.",
+"The magnet pulled steel off the belt.": "Il magnete ha tolto del ferro dal nastro.",
+"▶ Bonus video: +{n0}": "▶ Video bonus: +{n0}",
+"Video bonus": "Bonus video",
+"Bonus added": "Bonus aggiunto",
+"▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Guarda un video: il doppio delle tonnellate (+{n0} t)",
+"Tonnes doubled": "Tonnellate raddoppiate"
 } });

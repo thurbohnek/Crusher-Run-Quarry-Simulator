@@ -1422,4 +1422,17 @@ texts: {
 /* button beside "To the office", max 18 */ 'Get new orders': "Szukaj zleceń",
 /* button beside Classic: the new graphics */ 'New': "Nowa",
 /* read aloud for a × */ 'Close': "Zamknij",
+// 25.12.2026: the magnet explained, the bonus video for Double Pay owners
+"Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.": "Wisi nad taśmą pod kruszarką i zbiera stal, która przeszła przez szczęki, żeby nie trafiła do dostawy. Stal jest sprzedawana na złom.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.": "Jest za szczękami, więc nie ochroni płyty rozporowej przed stalą. Wyjmij stal wcześniej łańcuchem lub łomem i miej zapasową płytę w Warsztacie.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.": "Jest za szczękami, więc nie ochroni płyty rozporowej przed stalą. Wyjmij stal wcześniej łańcuchem lub łomem, miej zapasową płytę w Warsztacie albo kup hydrauliczną ochronę przed przeciążeniem.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.": "Stal złamała dziś płytę rozporową. Magnes jest za szczękami i temu nie zapobiegnie: wyjmij stal wcześniej łańcuchem lub łomem i miej płytę w zapasie.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.": "Stal złamała dziś płytę rozporową. Magnes jest za szczękami i temu nie zapobiegnie: wyjmij stal wcześniej łańcuchem lub łomem i miej płytę w zapasie. Hydrauliczna ochrona przed przeciążeniem (Sprzęt) sama przepuszcza stal.",
+"The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.": "Magnes wisi nad taśmą, za szczękami: temu nie zapobiegnie. Wyjmij stal łańcuchem lub łomem, zanim trafi do szczęk.",
+"The magnet pulled steel off the belt.": "Magnes zebrał stal z taśmy.",
+"▶ Bonus video: +{n0}": "▶ Film z premią: +{n0}",
+"Video bonus": "Premia za film",
+"Bonus added": "Premia dodana",
+"▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Obejrzyj film: dwa razy więcej ton (+{n0} t)",
+"Tonnes doubled": "Tony podwojone"
 } });

@@ -207,7 +207,7 @@
       toast(heat && worn ? `The motor overload relay tripped. ${worn.text} Fix it in the Workshop after the shift, and feed slower until then.`
         : heat ? 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.'
           : 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
-    else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); shake = 14; }
+    else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); if (sim.up.magnet) toast('The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.', 6500); shake = 14; }
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
     else if (type === 'relief') toast(o && o.steel ? 'The hydraulics opened the jaws and let the steel through.' : 'Overload: the hydraulics opened the jaws for a moment.', 2800);
@@ -830,7 +830,7 @@
       html += `<h3>${g}</h3>`;
       for (const u of groups[g]) {
         const own = Career.owned(save, u.id), p = Career.priceOf(save, u);
-        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div>${staSpec(u.id)}</div>
+        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div>${u.note && u.note(save) ? `<div class="d" style="margin-top:4px;color:var(--amber)">${u.note(save)}</div>` : ''}${staSpec(u.id)}</div>
           ${own ? '<span class="chip run">Owned</span>' : `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-buy="${u.id}" ${save.money >= p ? '' : 'disabled'}>${kr(p)}</button>`}</div></div>`;
       }
     }
@@ -1295,10 +1295,10 @@
       ${rep.tip ? `<div class="card" style="border-color:var(--amber)"><div class="lab" style="color:var(--amber)">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
       ${rep.events.length ? `<h3>Events</h3>${rep.events.map(e => `<p style="color:${e.good ? 'var(--green)' : '#ffb3a3'}">${esc(e.text)}</p>`).join('')}` : ''}
       ${(() => { const w = Career.weather(save, save.day), m = Career.month(save.day), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); const dl = Render.sunrise(m) > 7.2 || Render.sunset(m) < 17 ? ` · daylight ${hm(Render.sunrise(m))}–${hm(Render.sunset(m))}` : ''; return `<h3>Tomorrow</h3><p class="muted">${cap(Career.dateStr(save.day))}: ${{ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[w.kind]}, ${w.temp} °C${w.wet ? ' · wet rock slides more easily' : ''}${w.wind > 0.72 && !w.wet && !save.up.dust && save.day > 2 ? ' · windy: dust complaints likely without water spray' : ''}${dl}</p>`; })()}
-      </div><div class="foot"><div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})</button>` : ''}${noBook ? '<button class="btn pri half" id="bNewOrd">Get new orders</button><button class="btn half" id="bOff">To the office</button>' : '<button class="btn pri" id="bOff">To the office</button>'}</div></div>`;   // the buttons stay at the bottom: no scrolling to find them
+      </div><div class="foot"><div class="row">${kitAds() && rep.income > 0 && !rep.vid ? `<button class="btn" id="bVid">${ownPay() ? `▶ Bonus video: +${kr(rep.baseIncome ?? rep.income)}` : `▶ Watch a video: double today's pay (+${kr(rep.baseIncome ?? rep.income)})`}</button>` : ''}${noBook ? '<button class="btn pri half" id="bNewOrd">Get new orders</button><button class="btn half" id="bOff">To the office</button>' : '<button class="btn pri" id="bOff">To the office</button>'}</div></div>`;   // the buttons stay at the bottom: no scrolling to find them
     if ($('bVid')) $('bVid').onclick = async () => {
       const k = kitAds(); if (!k || rep.vid || adOn) return;
-      const add = rep.baseIncome ?? rep.income;   // the amount the button offered
+      const add = rep.baseIncome ?? rep.income, own = ownPay();   // the amount the button offered. With Double Pay the pay is doubled already: the video is a bonus of one ordinary pay
       $('bVid').disabled = true; adOn = true;
       const n0 = kitMsgN; let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
       if (ok !== true || rep.vid) {
@@ -1306,10 +1306,10 @@
         if (!rep.vid && mode === 'report' && lastReport === rep && (ok === 'late' || !kitSaid(n0))) adCard('No bonus this time', '', ok === 'late' ? 'The video did not load, so nothing was added. Today\'s pay is already in the account, and you can try the video again.' : 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false);   // when the kit has already said "No video is ready", that is the one message
         return;
       }
-      rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push(['Video bonus: pay doubled', add]);
+      rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push([own ? 'Video bonus' : 'Video bonus: pay doubled', add]);
       Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'shift-pay' });
       if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
-      adCard('Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
+      adCard(own ? 'Bonus added' : 'Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
     if ($('bNewOrd')) $('bNewOrd').onclick = () => { $('bOff').click(); if (mode === 'office') goRequests(); };
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { const seen = save.lastSeen; tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(seen); } };   // awayCheck: the app may have waited in the background on the report
@@ -1330,7 +1330,7 @@
     const prodTxt = Object.entries(a.prod).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([k, t]) => tt(t) + ' t ' + PRODUCTS[k].name).join(' and ');
     adCard('While you were away', '+' + tt(a.t) + ' t', `${save.up.lines ? 'Your extra lines' : 'A small crew'} kept crushing for ${Math.round(a.hours)} h: ${prodTxt}. It is in the stockpile and goes to orders and the market after your next shift.`, true);
     if (kitAds()) {
-      const b = document.createElement('button'); b.className = 'btn'; b.id = 'bAwayVid'; b.textContent = '▶ Watch a video: double it (+' + tt(a.t) + ' t)';
+      const b = document.createElement('button'); b.className = 'btn'; b.id = 'bAwayVid'; b.textContent = '▶ Watch a video: twice the tonnes (+' + tt(a.t) + ' t)';
       $('adCardOk').parentNode.insertBefore(b, $('adCardOk'));
       b.onclick = async () => {
         const k = kitAds(); if (!k || adOn || a.vid) return;
@@ -1338,7 +1338,7 @@
         try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
         if (ok !== true || a.vid) { b.disabled = false; b.textContent = ok === 'late' ? 'The video did not load. Try again?' : 'The video did not finish. Try again?'; return; }
         a.vid = 1; Career.addStock(save, a.prod); Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'away' });
-        adCard('Doubled', '+' + tt(a.t * 2) + ' t', 'The crew\'s output is doubled. It is all in the stockpile.', true);
+        adCard('Tonnes doubled', '+' + tt(a.t * 2) + ' t', 'The crew\'s output is doubled. It is all in the stockpile.', true);
         if (mode === 'office') renderOffice();
       };
     }
@@ -2035,7 +2035,7 @@
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
         if (!st) cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }

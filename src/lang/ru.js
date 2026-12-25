@@ -1424,4 +1424,17 @@ texts: {
 /* button beside "To the office", max 18 */ 'Get new orders': "Найти заказы",
 /* button beside Classic: the new graphics */ 'New': "Новая",
 /* read aloud for a × */ 'Close': "Закрыть",
+// 25.12.2026: the magnet explained, the bonus video for Double Pay owners
+"Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.": "Висит над конвейером под дробилкой и снимает сталь, которая прошла через щёки, чтобы она не попала в отгрузку. Сталь продаётся как металлолом.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.": "Он стоит после щёк и не помешает стали сломать распорную плиту. Доставай сталь заранее цепью или ломом и держи запасную плиту в Мастерской.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.": "Он стоит после щёк и не помешает стали сломать распорную плиту. Доставай сталь заранее цепью или ломом, держи запасную плиту в Мастерской или купи гидравлическую защиту от перегрузки.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.": "Сегодня сталь сломала распорную плиту. Магнит стоит после щёк и не может этому помешать: доставай сталь заранее цепью или ломом и держи запасную плиту.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.": "Сегодня сталь сломала распорную плиту. Магнит стоит после щёк и не может этому помешать: доставай сталь заранее цепью или ломом и держи запасную плиту. Гидравлическая защита от перегрузки (Техника) сама пропускает сталь.",
+"The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.": "Магнит висит над конвейером, после щёк: этому он не помешает. Доставай сталь цепью или ломом, пока она не дошла до щёк.",
+"The magnet pulled steel off the belt.": "Магнит снял сталь с конвейера.",
+"▶ Bonus video: +{n0}": "▶ Бонусное видео: +{n0}",
+"Video bonus": "Бонус за видео",
+"Bonus added": "Бонус начислен",
+"▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Смотреть видео: вдвое больше тонн (+{n0} т)",
+"Tonnes doubled": "Тонны удвоены"
 } });

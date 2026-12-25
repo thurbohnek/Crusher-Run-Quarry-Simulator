@@ -1417,4 +1417,17 @@ texts: {
 /* button beside "To the office", max 18 */ 'Get new orders': "Buscar pedidos",
 /* button beside Classic: the new graphics */ 'New': "Novo",
 /* read aloud for a × */ 'Close': "Fechar",
+// 25.12.2026: the magnet explained, the bonus video for Double Pay owners
+"Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.": "Fica sobre a correia, embaixo do britador, e tira o aço que passou pelas mandíbulas, para ele não ir parar na entrega. O aço é vendido como sucata.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.": "Fica depois das mandíbulas, então não impede que o aço quebre a abanadeira. Tire o aço antes, com a corrente ou a alavanca, e tenha uma abanadeira reserva na Oficina.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.": "Fica depois das mandíbulas, então não impede que o aço quebre a abanadeira. Tire o aço antes, com a corrente ou a alavanca, tenha uma abanadeira reserva na Oficina ou compre a proteção hidráulica contra sobrecarga.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.": "Aço quebrou a abanadeira hoje. O ímã fica depois das mandíbulas e não pode impedir isso: tire o aço antes, com a corrente ou a alavanca, e tenha uma reserva no estoque.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.": "Aço quebrou a abanadeira hoje. O ímã fica depois das mandíbulas e não pode impedir isso: tire o aço antes, com a corrente ou a alavanca, e tenha uma reserva no estoque. A proteção hidráulica contra sobrecarga (Equipamento) deixa o aço passar sozinha.",
+"The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.": "O ímã fica sobre a correia, depois das mandíbulas: ele não pode impedir isso. Tire o aço com a corrente ou a alavanca antes que chegue às mandíbulas.",
+"The magnet pulled steel off the belt.": "O ímã tirou aço da correia.",
+"▶ Bonus video: +{n0}": "▶ Vídeo bônus: +{n0}",
+"Video bonus": "Bônus do vídeo",
+"Bonus added": "Bônus adicionado",
+"▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Ver um vídeo: o dobro de toneladas (+{n0} t)",
+"Tonnes doubled": "Toneladas em dobro"
 } });
