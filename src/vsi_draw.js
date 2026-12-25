@@ -7,24 +7,44 @@
    vsi_draw.js — the picture of the VSI, cut through its shaft. A piece of render.js, put in after mill_draw.js (uses MK).
    ============================================================ */
   const VsiArt = (() => {
-    const T = VSI760, PC = T.paint[0], RED = T.paint[1], GY = [96, 102, 108], R = VG.R, XW = VG.XW, spr = MK.spr, two = (f) => { f(1); f(-1); };
-    const KR = [[-980, -300, -580, 570], [-780, 570, -280, 1010], [580, -300, 980, 570], [280, 570, 780, 1010]], LR = [[-330, -640, 330, -190], [-980, -500, -330, -270], [330, -500, 980, -270]];   // the pieces of the casing and of the lid
+    const T = VSI760, PC = T.paint[0], RED = T.paint[1], GY = [104, 110, 116], R = VG.R, XW = VG.XW, spr = MK.spr, two = (f) => { f(1); f(-1); };
+    const KR = [[-1040, -300, -580, 570], [-900, 570, -280, 1010], [580, -300, 1040, 570], [280, 570, 900, 1010]], LR = [[-330, -640, 330, -190], [-1040, -500, -330, -270], [330, -500, 1040, -270]];   // the pieces of the casing and of the lid
     const MO = { x: 1040, w: 172, y0: 470, y1: 690 };
     // ---------- behind: yard, belts, the far half of the chamber, the motor on its bracket ----------
     function near(g, sim) {
-      MK.yard(g, -1120, 1300, -930, 1190); MK.feedNear(g, VG.FEED_Y, VG.FEED_X - 26, -1900, [-1240, -1010], 1112); MK.productNear(g, sim);
-      two((s) => { MK.conc(g, s > 0 ? 620 : -930, s > 0 ? 930 : -620, 880, 1130); });
-      MK.shadeV(g, -620, 870, 620, 1112, [[0, 0.5], [1, 0.1]]); motor(g); MK.cabinet(g, 1130, 884); swapCtx(g, () => spr('vsiBack', -900, -330, 900, 900, back, { light: 0.35 }, 0.9, true));
+      MK.yard(g, -1180, 1360, -1000, 1240); if (sim.above) tower(g, sim); else MK.feedNear(g, VG.FEED_Y, VG.FEED_X - 26, -2100, [-1240, -1060], 1112); MK.productNear(g, sim);
+      two((s) => { MK.conc(g, s > 0 ? 600 : -1010, s > 0 ? 1010 : -600, 892, 1130); }); g.fillStyle = '#17191d'; g.fillRect(-600, 850, 1200, 262); MK.shadeV(g, -600, 892, 600, 1112, [[0, 0.5], [1, 0]]); MK.productNear(g, sim);
+      motor(g); MK.cabinet(g, 1200, 884); swapCtx(g, () => spr('vsiBack', -900, -330, 900, 900, back, { light: 0.3, rimA: 0.3 }, 0.9, true));
+    }
+    // the storey above: its floor on columns, the foot of the machine that stands there, and the screen its stone falls on
+    function tower(g, sim) {
+      const y = -1240, c = sim.above === 'hsi' ? [158, 46, 26] : [214, 160, 40]; MK.floor(g, -1500, 1500, y, [-1090, 1090], 1112, [-900, -690]); railing(g, 700, 1500, y - 4, 118);
+      // the machine up there, seen from outside: whole, with its motor
+      const M = (x0, y0, x1, y1) => MK.pocket(g, x0, y0, x1, y1, c), nuts = (y, xs, q = 9) => { for (const x of xs) plantBolt(g, x, y, q); }; g.fillStyle = 'rgba(10,12,20,.45)'; g.beginPath(); g.ellipse(30, y - 2, 860, 16, 0, 0, TAU); g.fill();
+      MK.bar(g, 800, y - 14, 1180, y - 14, 26, GY); cyl(g, 850, y - 210, 290, 170, Look.on ? [38, 104, 176] : [84, 116, 142], false); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 0; i < 12; i++) g.fillRect(880 + i * 20, y - 204, 6, 158); cyl(g, 620, y - 160, 240, 64, [150, 155, 162], false);
+      if (sim.above === 'hsi') {
+        MK.cast(g, [[-640, y], [660, y], [660, y - 620], [430, y - 900], [-300, y - 900], [-640, y - 560]], c, 14); MK.cast(g, [[430, y - 900], [660, y - 620], [900, y - 760], [900, y - 990], [430, y - 990]], GY); M(-580, y - 500, -330, y - 280); M(-580, y - 250, -330, y - 50); M(-60, y - 840, 250, y - 700); M(360, y - 250, 610, y - 50); M(360, y - 500, 610, y - 280);
+        MK.cast(g, Array.from({ length: 28 }, (_, i) => [15 + Math.cos(i / 28 * TAU) * 290, y - 350 + Math.sin(i / 28 * TAU) * 290]), mixc(c, [255, 255, 255], 0.08), 12); MK.pulley('vsiHs', 15, y - 350, 190, 0.4, [112, 118, 124]); nuts(y - 24, [-560, -420, 420, 560]); for (let i = 0; i < 14; i++) plantBolt(g, 15 + Math.cos(i / 14 * TAU) * 262, y - 350 + Math.sin(i / 14 * TAU) * 262, 8);
+      } else {
+        MK.cast(g, [[-640, y], [-600, y - 420], [600, y - 420], [640, y]], c, 14); for (const x of [-540, -260, 60, 330]) M(x, y - 370, x + 210, y - 70); MK.cast(g, [[-730, y - 520], [730, y - 520], [730, y - 420], [-730, y - 420]], c, 12); nuts(y - 470, [-680, -510, -340, -170, 0, 170, 340, 510, 680], 11);
+        two((s) => { cyl(g, s * 690 - 24, y - 410, 48, 300, [74, 82, 92]); cyl(g, s * 690 - 11, y - 440, 22, 40, [200, 205, 210]); }); MK.cast(g, [[-610, y - 520], [-520, y - 800], [520, y - 800], [610, y - 520]], mixc(c, [255, 255, 255], 0.06), 13); for (let i = -4; i < 5; i++) { MK.cast(g, [[i * 124 - 11, y - 530], [i * 108 - 9, y - 790], [i * 108 + 9, y - 790], [i * 124 + 11, y - 530]], c, 5); }
+        MK.cast(g, [[-540, y - 836], [540, y - 836], [540, y - 796], [-540, y - 796]], c, 8); MK.cast(g, [[-420, y - 836], [-600, y - 1010], [600, y - 1010], [420, y - 836]], GY, 10); hazard(g, -610, y - 1026, 1220, 18, 14);
+      }
+      MK.cast(g, [[-760, y + 44], [330, y + 44], [330, y + 84], [-640, y + 84], [-690, y + 130], [-690, -1150], [-900, -1150], [-900, y + 100]], [112, 117, 122]); g.fillStyle = '#0e0f13'; g.fillRect(-880, -1156, 170, 12);
+      // the screen: side plate, springs, exciter
+      const d = (x) => VsiSim.deck(x), sp = (x) => { g.strokeStyle = '#2b2e34'; g.lineWidth = 13; g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + (i % 2 ? 13 : -13), d(x) + 74 + i * 12); g.stroke(); g.strokeStyle = '#aeb4ba'; g.lineWidth = 6; g.stroke(); };
+      sp(-860); sp(-430); MK.bar(g, -960, d(-860) + 152, -360, d(-430) + 152, 26, GY); MK.bar(g, -1080, d(-860) + 150, -900, d(-860) + 150, 26, GY); MK.cast(g, [[-960, d(-960) - 120], [-330, d(-330) - 96], [-318, d(-318) + 50], [-960, d(-960) + 70]], [226, 168, 38]); for (let x = -920; x < -340; x += 96) plantBolt(g, x, d(x) - 84, 6.5); MK.cast(g, [[-700, d(-700) - 150], [-560, d(-560) - 128], [-560, d(-560) - 50], [-700, d(-700) - 66]], GY, 7); g.fillStyle = '#2a2d33'; g.beginPath(); g.arc(-630, d(-630) - 100, 26, 0, TAU); g.fill(); plantBolt(g, -630, d(-630) - 100, 12);
+    }
+    function deckFront(sim) {   // the mesh the stone jumps along
+      const g = ctx, d = VsiSim.deck, j = sim.m.feedV ? Math.sin(sim.rt * 95) * 2.4 : 0; g.lineCap = 'butt'; g.strokeStyle = '#22252b'; g.lineWidth = 14; g.beginPath(); g.moveTo(-960, d(-960) + 7 + j); g.lineTo(-326, d(-326) + 7 + j); g.stroke(); g.setLineDash([9, 15]); g.strokeStyle = '#a9afb5'; g.lineWidth = 7; g.stroke(); g.setLineDash([]);
     }
     function motor(g) {
-      const { x, w, y0, y1 } = MO, a = x - w / 2; MK.bar(g, 900, 760, 1200, 760, 34, mixc(PC, [70, 74, 80], 0.4)); MK.bar(g, 1150, 770, 1150, 1108, 24, GY); MK.bar(g, 960, 1010, 1140, 790, 14, GY);
-      cyl(g, a, y0, w, y1 - y0, [84, 116, 142]); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 1; i < 10; i++) g.fillRect(a + i * w / 10 - 2, y0 + 10, 5, y1 - y0 - 24); cyl(g, a + 14, y0 - 40, w - 28, 44, [62, 86, 106]); cyl(g, a - 8, y1 - 14, w + 16, 22, [62, 86, 106]); g.fillStyle = '#4b6c86'; g.fillRect(a + w - 6, y0 + 40, 44, 74); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.strokeRect(a + w - 6, y0 + 40, 44, 74); cyl(g, x - 12, y1 + 6, 24, 80, [170, 174, 180]);
+      const { x, w, y0, y1 } = MO, a = x - w / 2; MK.bar(g, 900, 760, 1200, 760, 34, GY); MK.bar(g, 1150, 770, 1150, 1108, 24, GY); MK.bar(g, 960, 1010, 1140, 790, 14, GY);
+      cyl(g, a, y0, w, y1 - y0, Look.on ? [38, 104, 176] : [84, 116, 142]); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 1; i < 10; i++) g.fillRect(a + i * w / 10 - 2, y0 + 10, 5, y1 - y0 - 24); cyl(g, a + 14, y0 - 40, w - 28, 44, Look.on ? [30, 80, 138] : [62, 86, 106]); cyl(g, a - 8, y1 - 14, w + 16, 22, Look.on ? [30, 80, 138] : [62, 86, 106]); g.fillStyle = Look.on ? '#3174ba' : '#4b6c86'; g.fillRect(a + w - 6, y0 + 40, 44, 74); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.strokeRect(a + w - 6, y0 + 40, 44, 74); cyl(g, x - 12, y1 + 6, 24, 80, [170, 174, 180]);
     }
     const CASE = [[-XW - 8, VG.ROOF], [XW + 8, VG.ROOF], [XW + 8, 330], [604, 560], [604, 860], [-604, 860], [-604, 560], [-XW - 8, 330]];
     function back(g) {
-      const dk = mixc(PC, [34, 36, 44], 0.7); pathOf(g, CASE); g.fillStyle = Look.on ? (() => { const c = g.createLinearGradient(-XW, 0, XW, 0); c.addColorStop(0, rgb(mixc(dk, [0, 0, 0], 0.55))); c.addColorStop(0.3, rgb(dk)); c.addColorStop(0.48, rgb(mixc(dk, [255, 240, 210], 0.14))); c.addColorStop(0.75, rgb(dk)); c.addColorStop(1, rgb(mixc(dk, [0, 0, 0], 0.6))); return c; })() : rgb(dk); g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-900, -330, 1800, 1230);
-      // plates and bolts of the round wall, closer together towards the sides
-      g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; g.beginPath(); for (let i = -6; i <= 6; i++) { const x = Math.sin(i * 0.24) * XW * 1.01; g.moveTo(x, VG.ROOF); g.lineTo(x, 330); } for (const y of [330, 560]) { g.moveTo(-900, y); g.lineTo(900, y); } g.stroke(); for (let i = -6; i < 6; i++) { const x = Math.sin((i + 0.5) * 0.24) * XW; for (const y of [230, 300]) bolt(g, x, y, 6); }
+      MK.back2(g, CASE, VG.ROOF - 10, 880); g.save(); pathOf(g, CASE); g.clip();
       // the far part of the stone bed on its shelf, all the way round: shade above, the shelf's edge below
       const b = g.createLinearGradient(0, -210, 0, VG.SH); b.addColorStop(0, 'rgba(96,90,82,0)'); b.addColorStop(0.3, 'rgba(98,92,84,.85)'); b.addColorStop(1, 'rgba(128,120,108,1)'); g.fillStyle = b; g.fillRect(-XW, -210, XW * 2, VG.SH + 210); const N = makeNoise(77); for (let i = 0; i < 520; i++) { const x = (N.r() * 2 - 1) * XW, y = -190 + N.r() * (VG.SH + 185), q = 5 + N.r() * 13, k = 0.45 + 0.5 * (y + 190) / 320, v = N.r(); g.fillStyle = `rgba(${(120 + v * 60) * k | 0},${(114 + v * 56) * k | 0},${(104 + v * 52) * k | 0},.8)`; g.beginPath(); g.moveTo(x - q, y); g.lineTo(x - q * 0.2, y - q * 0.7); g.lineTo(x + q, y - q * 0.2); g.lineTo(x + q * 0.4, y + q * 0.6); g.fill(); g.fillStyle = 'rgba(10,10,16,.3)'; g.fillRect(x - q * 0.5, y + q * 0.4, q, 2.5); }
       const l = g.createLinearGradient(0, VG.SH, 0, VG.SH + 26); l.addColorStop(0, '#8f9396'); l.addColorStop(1, '#2c2f34'); g.fillStyle = l; g.fillRect(-VG.LIP - 30, VG.SH, (VG.LIP + 30) * 2, 24); MK.shadeV(g, -900, VG.SH + 24, 900, VG.SH + 110, [[0, 0.65], [1, 0]]);
@@ -32,12 +52,12 @@
       // shade the rotor throws on the wall behind it
       const s = g.createRadialGradient(20, -60, 120, 20, -60, 620); s.addColorStop(0, 'rgba(4,6,12,.72)'); s.addColorStop(0.6, 'rgba(4,6,12,.42)'); s.addColorStop(1, 'rgba(4,6,12,0)'); g.fillStyle = s; g.fillRect(-700, -330, 1400, 620); g.restore();
       // arms that carry the shaft housing
-      two((s2) => { painted(g, mir([[130, 470], [600, 520], [600, 590], [130, 590]], s2), mixc(PC, [30, 32, 40], 0.55), 0.7, 0.1); });
+      two((s2) => { MK.cast(g, mir([[130, 470], [600, 520], [600, 596], [130, 596]], s2), [74, 80, 88], 8); for (const x of [230, 340, 450, 550]) plantBolt(g, s2 * x, 560, 7); });
     }
     // ---------- shaft housing, bearings, pulley and the belts to the motor ----------
     function shaft(g) {
-      two((s) => { MK.cut(g, mir([[62, 92], [150, 92], [150, 180], [128, 210], [128, 600], [150, 620], [150, 660], [62, 660]], s), mixc(PC, [70, 74, 82], 0.35), 13); for (const y of [104, 566]) { painted(g, mir([[30, y], [62, y], [62, y + 62], [30, y + 62]], s), [120, 126, 132], 1, 0); g.fillStyle = '#e8e9e6'; for (const q of [16, 46]) { g.beginPath(); g.arc(s * 46, y + q, 11, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.stroke(); } } });
-      g.fillStyle = '#121317'; g.fillRect(-34, 166, 68, 400); cyl(g, -30, 34, 60, 740, [156, 161, 168]); painted(g, [[-168, 70], [168, 70], [150, 96], [-150, 96]], [92, 98, 104], 1, 0.1); for (const x of [-120, 120]) bolt(g, x, 640, 7);
+      two((s) => { MK.cut(g, mir([[62, 92], [150, 92], [150, 180], [128, 210], [128, 600], [150, 620], [150, 660], [62, 660]], s), PC); for (const y of [104, 566]) { painted(g, mir([[30, y], [62, y], [62, y + 62], [30, y + 62]], s), [120, 126, 132], 1, 0); g.fillStyle = '#e8e9e6'; for (const q of [16, 46]) { g.beginPath(); g.arc(s * 46, y + q, 11, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.stroke(); } } });
+      g.fillStyle = '#121317'; g.fillRect(-34, 166, 68, 400); cyl(g, -30, 34, 60, 740, [156, 161, 168]); painted(g, [[-168, 70], [168, 70], [150, 96], [-150, 96]], [92, 98, 104], 1, 0.1); for (const x of [-120, 120]) plantBolt(g, x, 640, 7);
     }
     function belts(sim) {   // V-belts seen edge on, through a guard with a window
       const g = ctx, y = 706, a = sim.vis; spr('vsiPul', -140, y - 40, 140, y + 44, (q) => { cyl(q, -132, y - 34, 264, 70, [112, 118, 124]); q.fillStyle = 'rgba(8,10,18,.6)'; for (let i = 0; i < 4; i++) q.fillRect(-134, y - 27 + i * 16, 268, 7); }, 0);
@@ -45,7 +65,7 @@
       g.lineWidth = 7; g.strokeStyle = '#17181b'; g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(118, y - 23 + i * 16); g.lineTo(MO.x, y - 23 + i * 16); } g.stroke(); g.setLineDash([14, 40]); g.lineDashOffset = -a * 132; g.strokeStyle = 'rgba(170,172,176,.5)'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(118, y - 23 + i * 16); g.lineTo(MO.x, y - 23 + i * 16); } g.stroke(); g.setLineDash([]);
       spr('vsiPul2', MO.x - 70, y - 40, MO.x + 70, y + 44, (q) => { cyl(q, MO.x - 62, y - 34, 124, 70, [112, 118, 124]); q.fillStyle = 'rgba(8,10,18,.6)'; for (let i = 0; i < 4; i++) q.fillRect(MO.x - 64, y - 27 + i * 16, 128, 7); }, 0); const v = Math.cos(a * 2.1); if (v > 0) { g.fillStyle = `rgba(255,205,70,${0.3 + 0.6 * v})`; g.fillRect(MO.x + Math.sin(a * 2.1) * 62 - 7 * v, y - 33, 14 * v, 66); }
     }
-    function guard(g) { painted(g, [[140, 664], [640, 664], [640, 676], [140, 676]], RED, 1, 0.1); painted(g, [[140, 738], [640, 738], [640, 750], [140, 750]], RED, 1, 0.1); for (let x = 160; x < 640; x += 120) { painted(g, [[x, 664], [x + 12, 664], [x + 12, 750], [x, 750]], RED, 1, 0.1); } }
+    function guard(g) { MK.cast(g, [[140, 664], [640, 664], [640, 676], [140, 676]], RED, 5); MK.cast(g, [[140, 738], [640, 738], [640, 750], [140, 750]], RED, 5); for (let x = 160; x < 640; x += 120) { MK.cast(g, [[x, 664], [x + 12, 664], [x + 12, 750], [x, 750]], RED, 5); } }
     // ---------- the rotor ----------
     // the open eye, floor and roof are cut through; arms, ports and packed stone behind them go round
     function rotBack(g) { const c = g.createLinearGradient(-R, 0, R, 0); c.addColorStop(0, '#121317'); c.addColorStop(0.5, '#393c42'); c.addColorStop(1, '#101115'); g.fillStyle = c; g.fillRect(-R + 6, VG.RT + 30, R * 2 - 12, 160); g.fillStyle = pat('noise'); g.fillRect(-R + 6, VG.RT + 30, R * 2 - 12, 160); MK.shadeV(g, -R, VG.RT + 30, R, VG.RT + 80, [[0, 0.6], [1, 0]]); }
@@ -53,9 +73,9 @@
       const st = [116, 122, 130]; two((s) => {
         MK.cut(g, mir([[VG.EYE, VG.RT + 2], [VG.EYE + 34, VG.RT - 8], [R - 6, VG.RT - 8], [R - 6, VG.RT + 30], [VG.EYE + 20, VG.RT + 34]], s), st, 12); MK.wear(g, mir([[VG.EYE + 20, VG.RT + 34], [R - 6, VG.RT + 30], [R - 6, VG.RT + 42], [VG.EYE + 24, VG.RT + 46]], s), mir([[VG.EYE + 24, VG.RT + 46], [R - 6, VG.RT + 42]], s));
         MK.cut(g, mir([[70, VG.RB + 2], [70, VG.RB - 36], [R - 6, VG.RB - 34], [R - 6, VG.RB + 2]], s), st, 12); MK.wear(g, mir([[116, VG.RB - 48], [R - 6, VG.RB - 46], [R - 6, VG.RB - 34], [116, VG.RB - 34]], s), mir([[116, VG.RB - 48], [R - 6, VG.RB - 46]], s));
-        for (const x of [170, 250, 330]) { bolt(g, s * x, VG.RT + 11, 6); bolt(g, s * x, VG.RB - 16, 6); } MK.wear(g, mir([[VG.EYE - 8, VG.RT - 20], [VG.EYE + 16, VG.RT - 20], [VG.EYE + 24, VG.RT + 6], [VG.EYE - 2, VG.RT + 6]], s), mir([[VG.EYE - 8, VG.RT - 20], [VG.EYE - 2, VG.RT + 6]], s)); });
+        for (const x of [170, 250, 330]) { plantBolt(g, s * x, VG.RT + 11, 6); plantBolt(g, s * x, VG.RB - 16, 6); } MK.wear(g, mir([[VG.EYE - 8, VG.RT - 20], [VG.EYE + 16, VG.RT - 20], [VG.EYE + 24, VG.RT + 6], [VG.EYE - 2, VG.RT + 6]], s), mir([[VG.EYE - 8, VG.RT - 20], [VG.EYE - 2, VG.RT + 6]], s)); });
       // the hub with its boss, and the distributor plate the stone lands on
-      painted(g, [[-104, VG.RB - 34], [104, VG.RB - 34], [84, VG.RB + 60], [-84, VG.RB + 60]], [104, 110, 118], 1, 0); for (const x of [-60, 0, 60]) bolt(g, x, VG.RB + 26, 7); MK.wear(g, [[-116, VG.RB - 34], [-116, VG.RB - 52], [-40, VG.RB - 74], [40, VG.RB - 74], [116, VG.RB - 52], [116, VG.RB - 34]], [[-116, VG.RB - 52], [-40, VG.RB - 74], [40, VG.RB - 74], [116, VG.RB - 52]]);
+      painted(g, [[-104, VG.RB - 34], [104, VG.RB - 34], [84, VG.RB + 60], [-84, VG.RB + 60]], [104, 110, 118], 1, 0); for (const x of [-60, 0, 60]) plantBolt(g, x, VG.RB + 26, 7); MK.wear(g, [[-116, VG.RB - 34], [-116, VG.RB - 52], [-40, VG.RB - 74], [40, VG.RB - 74], [116, VG.RB - 52], [116, VG.RB - 34]], [[-116, VG.RB - 52], [-40, VG.RB - 74], [40, VG.RB - 74], [116, VG.RB - 52]]);
     }
     // one port with its tips and the stone packed beside it; w: worn, seen square on (it is squeezed as it goes round)
     function port(g, w, br) {
@@ -97,15 +117,17 @@
     // ---------- cut casing in front ----------
     function casing(g) {
       two((s) => {
-        MK.cut(g, mir([[XW + 24, -262], [XW + 66, -262], [XW + 66, 344], [644, 572], [644, 880], [606, 880], [606, 556], [XW + 24, 322]], s), PC); MK.wear(g, mir([[XW, VG.ROOF + 38], [XW + 24, VG.ROOF + 38], [XW + 24, 322], [XW, 316]], s), mir([[XW, VG.ROOF + 38], [XW, 316]], s)); MK.wear(g, mir([[XW, 316], [XW + 24, 322], [606, 556], [592, 540]], s), mir([[XW, 316], [592, 540]], s));
-        // the shelf the bed lies on, with its lip
-        MK.cut(g, mir([[XW, VG.SH], [VG.LIP + 4, VG.SH], [VG.LIP + 4, VG.SH + 26], [XW - 40, VG.SH + 26], [XW, VG.SH + 84]], s), GY, 11); MK.wear(g, mir([[VG.LIP - 8, VG.SH - 14], [VG.LIP + 12, VG.SH - 14], [VG.LIP + 12, VG.SH + 28], [VG.LIP - 8, VG.SH + 28]], s), mir([[VG.LIP - 8, VG.SH - 14], [VG.LIP - 8, VG.SH + 28]], s)); for (const x of [700, 770]) bolt(g, s * x, VG.SH + 14, 5);
-        painted(g, mir([[XW + 14, -284], [XW + 104, -284], [XW + 104, -258], [XW + 14, -258]], s), mixc(PC, [255, 255, 255], 0.1), 1, 0.05); bolt(g, s * (XW + 86), -271, 7); for (const y of [-190, -60, 70, 200, 310]) bolt(g, s * (XW + 46), y, 7); for (const y of [640, 760]) bolt(g, s * 625, y, 7);
-        painted(g, mir([[600, 868], [760, 868], [760, 892], [600, 892]], s), GY, 1, 0.1); painted(g, mir([[646, 580], [668, 562], [748, 868], [646, 868]], s), mixc(PC, [40, 42, 50], 0.25), 1, 0.08); for (const x of [690, 740]) bolt(g, s * x, 880, 7);
-        // red band round the casing
-        painted(g, mir([[XW + 24, 90], [XW + 66, 90], [XW + 66, 128], [XW + 24, 128]], s), RED, 1, 0.05);
-        painted(g, mir([[600, 892], [628, 892], [330, 972], [330, 994], [300, 994], [300, 964], [580, 892]], s), [104, 107, 108], 1, 0.2);
+        const F = s > 0 ? [[XW, VG.ROOF + 38], [XW, 316], [592, 540], [592, 880]] : [[-592, 880], [-592, 540], [-XW, 316], [-XW, VG.ROOF + 38]];
+        MK.cast(g, mir([[XW, -262], [XW + 150, -262], [XW + 150, 380], [780, 640], [780, 892], [592, 892], [592, 540], [XW, 316]], s), PC, 13);
+        for (const [x0, y0, x1, y1] of [[920, -240, 994, -80], [920, -56, 994, 76], [920, 150, 994, 330], [660, 660, 764, 850]]) MK.pocket(g, s > 0 ? x0 : -x1, y0, s > 0 ? x1 : -x0, y1, PC, 11);
+        MK.walls(g, F, 26, 18); MK.cast(g, mir([[XW + 44, 92], [XW + 154, 92], [XW + 154, 132], [XW + 44, 132]], s), RED, 6); for (const x of [930, 990]) plantBolt(g, s * x, 112, 8);
+        // the shelf the bed lies on, sawn through, with its lip
+        MK.sect(g, mir([[XW, VG.SH], [VG.LIP + 4, VG.SH], [VG.LIP + 4, VG.SH + 28], [XW - 44, VG.SH + 28], [XW, VG.SH + 92]], s)); MK.wear(g, mir([[VG.LIP - 10, VG.SH - 16], [VG.LIP + 14, VG.SH - 16], [VG.LIP + 14, VG.SH + 32], [VG.LIP - 10, VG.SH + 32]], s), mir([[VG.LIP - 10, VG.SH - 16], [VG.LIP - 10, VG.SH + 32]], s));
+        MK.cast(g, mir([[XW + 14, -286], [XW + 170, -286], [XW + 170, -254], [XW + 14, -254]], s), PC, 7); for (const x of [XW + 50, XW + 142]) plantBolt(g, s * x, -270, 9); for (const y of [-220, -68, 230, 330]) plantBolt(g, s * (XW + 60), y, 9); for (const y of [650, 760, 850]) plantBolt(g, s * 646, y, 8);
+        MK.cast(g, mir([[592, 874], [860, 874], [860, 902], [592, 902]], s), GY, 7); for (const x of [690, 750, 820]) plantBolt(g, s * x, 888, 8);
+        MK.cast(g, mir([[592, 902], [628, 902], [330, 976], [330, 994], [300, 994], [300, 966], [560, 902]], s), [112, 117, 122], 6);
       });
+      MK.plate(g, -770, 916, [T.name, T.kw + ' kW · 45–75 m/s', 'Feed 45 mm', '9.8 t'], 0.9);
     }
     // lid: roof, feed tube, hopper and cascade chutes are one piece and lift together
     function lidBack(g) {
@@ -114,12 +136,12 @@
     }
     function lidFront(g) {
       const [A, B] = VG.HOP, st = [116, 120, 122]; two((s) => {
-        painted(g, mir([[B[0], B[1]], [150, -442], [174, -430], [128, B[1]], [128, VG.TUBE], [VG.EYE - 8, VG.TUBE], [VG.EYE - 8, B[1]]], s), st, 1, 0.12); painted(g, mir([[222, -506], A, [A[0] + 26, A[1]], [246, -508]], s), st, 1, 0.12); hazard(g, s > 0 ? A[0] - 8 : -A[0] - 40, A[1] - 13, 48, 13, 10);
+        MK.cast(g, mir([[B[0], B[1]], [150, -442], [174, -430], [128, B[1]], [128, VG.TUBE], [VG.EYE - 8, VG.TUBE], [VG.EYE - 8, B[1]]], s), st, 6); MK.cast(g, mir([[222, -506], A, [A[0] + 26, A[1]], [246, -508]], s), st, 6); hazard(g, s > 0 ? A[0] - 8 : -A[0] - 50, A[1] - 17, 58, 17, 12);
         // cascade chute: floor and roof plate, with the gate's cylinder
-        painted(g, mir([[172, -434], [190, -450], [414, -322], [414, -300], [396, -300]], s), st, 1, 0.12); painted(g, mir([[240, -512], [262, -520], [536, -354], [536, -300], [516, -300], [516, -342]], s), st, 1, 0.12);
+        MK.cast(g, mir([[172, -434], [190, -450], [414, -322], [414, -300], [396, -300]], s), st, 6); MK.cast(g, mir([[240, -512], [262, -520], [536, -354], [536, -300], [516, -300], [516, -342]], s), st, 6);
         // the roof, cut through, with ring and bolts
-        MK.cut(g, mir([[128, VG.ROOF - 26], [404, VG.ROOF - 26], [404, VG.ROOF], [128, VG.ROOF]], s), PC, 12); MK.cut(g, mir([[528, VG.ROOF - 26], [XW + 104, VG.ROOF - 26], [XW + 104, VG.ROOF + 14], [XW + 20, VG.ROOF + 14], [XW + 20, VG.ROOF], [528, VG.ROOF]], s), PC, 12); MK.wear(g, mir([[540, VG.ROOF], [XW, VG.ROOF], [XW, VG.ROOF + 14], [540, VG.ROOF + 14]], s), mir([[540, VG.ROOF + 14], [XW, VG.ROOF + 14]], s));
-        for (const x of [180, 260, 340, 600, 700, 800, 944]) bolt(g, s * x, VG.ROOF - 13, 6); painted(g, mir([[640, VG.ROOF - 26], [664, VG.ROOF - 80], [780, VG.ROOF - 80], [804, VG.ROOF - 26]], s), RED, 1, 0.05); g.strokeStyle = '#3d4146'; g.lineWidth = 9; g.beginPath(); g.arc(s * 722, VG.ROOF - 92, 16, Math.PI * 0.9, Math.PI * 2.1); g.stroke(); });
+        MK.sect(g, mir([[128, VG.ROOF - 26], [404, VG.ROOF - 26], [404, VG.ROOF], [128, VG.ROOF]], s)); MK.sect(g, mir([[528, VG.ROOF - 26], [XW, VG.ROOF - 26], [XW, VG.ROOF], [528, VG.ROOF]], s)); MK.cast(g, mir([[XW, VG.ROOF - 40], [XW + 170, VG.ROOF - 40], [XW + 170, VG.ROOF + 14], [XW, VG.ROOF + 14]], s), PC, 7); MK.cast(g, mir([[128, VG.ROOF - 40], [404, VG.ROOF - 40], [404, VG.ROOF - 26], [128, VG.ROOF - 26]], s), PC, 5); MK.cast(g, mir([[528, VG.ROOF - 40], [XW, VG.ROOF - 40], [XW, VG.ROOF - 26], [528, VG.ROOF - 26]], s), PC, 5); MK.wear(g, mir([[540, VG.ROOF], [XW, VG.ROOF], [XW, VG.ROOF + 14], [540, VG.ROOF + 14]], s), mir([[540, VG.ROOF + 14], [XW, VG.ROOF + 14]], s));
+        for (const x of [XW + 50, XW + 142]) plantBolt(g, s * x, VG.ROOF - 13, 9); for (const x of [200, 300, 370, 580, 840]) plantBolt(g, s * x, VG.ROOF - 46, 7); MK.cast(g, mir([[640, VG.ROOF - 40], [660, VG.ROOF - 100], [780, VG.ROOF - 100], [800, VG.ROOF - 40]], s), PC, 8); MK.pocket(g, s > 0 ? 678 : -762, VG.ROOF - 88, s > 0 ? 762 : -678, VG.ROOF - 54, PC, 7); g.strokeStyle = '#3d4146'; g.lineWidth = 9; g.beginPath(); g.arc(s * 720, VG.ROOF - 110, 16, Math.PI * 0.9, Math.PI * 2.1); g.stroke(); });
     }
     function gates(sim) { const g = ctx, o = 1 - sim.set.cas / 40; two((s) => { g.save(); g.translate(s * 330, -405); g.rotate(s * 0.55); g.fillStyle = '#c9ced2'; g.fillRect(-5, -78, 10, 60 + o * 30); g.fillStyle = '#e0a51d'; g.fillRect(-13, -120, 26, 62); g.fillStyle = '#2a2d31'; g.fillRect(-16, -62, 32, 8); g.fillStyle = '#8c9096'; g.fillRect(-22, -20 + o * 30, 44, 10); g.restore(); }); }
     // hopper and chute heaps: stone lying still, drawn as a filled shape with real stones on top
@@ -132,17 +154,17 @@
       const h = sim.pitTop(); if (h < 8) return; const g = ctx, y = VG.OUTY - h, w = sim.chuteX(y) - 4; g.beginPath(); g.moveTo(-w, y + 20); g.quadraticCurveTo(-w * 0.5, y - 10, 0, y + 6); g.quadraticCurveTo(w * 0.5, y - 10, w, y + 20); for (const Y of [330, 560, 850, 950]) if (Y > y) g.lineTo(sim.chuteX(Y) - 4, Y); for (const Y of [950, 850, 560, 330]) if (Y > y) g.lineTo(-sim.chuteX(Y) + 4, Y); g.closePath(); g.fillStyle = bedTex(); g.fill(); g.fillStyle = 'rgba(8,8,14,.25)'; g.fill(); tmp.length = 0; heap(sim.pit, 40, -w, w, y + 4, 12, 11); MK.stones(tmp);
     }
     function posts(sim) {   // the cylinders that lift the lid
-      const g = ctx, up = sim.lid * 230; two((s) => { const x = s * (XW + 86); cyl(g, x - 9, VG.ROOF - 6 - up, 18, 250 + up, [198, 203, 208]); spr('vsiCyl' + s, x - 30, -230, x + 30, 130, (q) => { cyl(q, x - 21, -216, 42, 320, [74, 82, 92]); q.fillStyle = '#1c1e22'; q.fillRect(x - 25, -222, 50, 16); q.fillRect(x - 25, 94, 50, 16); q.fillStyle = '#e0a51d'; q.fillRect(x - 21, -150, 42, 12); }, 0); });
+      const g = ctx, up = sim.lid * 230; two((s) => { const x = s * (XW + 190); cyl(g, x - 9, VG.ROOF - 6 - up, 18, 250 + up, [198, 203, 208]); spr('vsiCyl' + s, x - 30, -230, x + 30, 130, (q) => { cyl(q, x - 21, -216, 42, 320, [74, 82, 92]); q.fillStyle = '#1c1e22'; q.fillRect(x - 25, -222, 50, 16); q.fillRect(x - 25, 94, 50, 16); q.fillStyle = '#e0a51d'; q.fillRect(x - 21, -150, 42, 12); }, 0); });
     }
     function dyn(sim, P) {
       const L = P.L, g = ctx, k = sim.slowT > 0 ? 0.125 : 1, wob = sim.vib > 0.03 ? Math.sin(sim.time * 57) * sim.vib * 9 : 0, up = -sim.lid * 230; MK.product(sim, L); belts(sim); spr('vsiShaft', -180, 30, 180, 790, shaft, { light: 0.7, rimA: 0.45 }); pit(sim); bed(sim);
       g.save(); g.translate(0, up); spr('vsiLidB', -540, -620, 540, -200, lidBack, { light: 0.4, rimA: 0.3 }); hopper(sim); { const J = sim.jam; if (J && J.kind === 'plug') drawRock(J.b, L, P.weather); } g.restore();
       const out = (p) => p.st === 0 || p.st === 1 || p.st === 2 || p.st === 3, inn = (p) => p.st === 6 || p.st === 7; g.save(); g.translate(wob, Math.abs(wob) * 0.25); rotor(sim); MK.stones(sim.parts, inn); g.restore(); jets(sim, k); MK.stones(sim.parts, out); MK.stones(sim.parts, (p) => p.st === 5);
       g.save(); g.translate(wob, Math.abs(wob) * 0.25); rotorTop(sim); crust(sim); g.restore(); glow(sim); drawFxBack(L); drawFxFront(L, P.dt * k);
-      spr('vsiGuard', 130, 650, 650, 760, guard, { light: 0.6, rimA: 0.4 }); MK.tiles('vsiCase', [-980, -300, 980, 1010], KR, casing, { light: 0.8, rimA: 0.5 }, 1.2); posts(sim); g.save(); g.translate(0, up); MK.tiles('vsiLidF', [-980, -640, 980, -190], LR, lidFront, { light: 0.8, rimA: 0.5 }, 1.2); gates(sim); g.restore();
+      spr('vsiGuard', 130, 650, 650, 760, guard, { light: 0.6, rimA: 0.4 }); MK.tiles('vsiCase', [-1040, -300, 1040, 1010], KR, casing, { light: 0.8, rimA: 0.5 }, 1.2); posts(sim); g.save(); g.translate(0, up); MK.tiles('vsiLidF', [-1040, -640, 1040, -190], LR, lidFront, { light: 0.8, rimA: 0.5 }, 1.2); gates(sim); g.restore();
       { const J = sim.jam; if (J && J.kind === 'plug') { if (J.b.y < -590 || J.b.x < -300) drawRock(J.b, L, P.weather); MK.mark(sim, P.t); } else MK.mark(sim, P.t); }
-      MK.feedBelt(VG.FEED_Y, VG.FEED_X - 24, -1900, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4 || p.st === 9); for (const p of sim.parts) if (p.mat.steel && p.st !== 0) mark(p, P.t);
-      spr('vsiPlate', 690, 900, 890, 1020, (q) => MK.plate(q, 704, 906, [T.name, T.kw + ' kW · 45–75 m/s', 'Feed 45 mm', '9.8 t']), 0); MK.lamp(sim, 1189, 884);
+      if (sim.above) deckFront(sim); else MK.feedBelt(VG.FEED_Y, VG.FEED_X - 24, -2100, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4 || p.st === 9 || p.st === 8); for (const p of sim.parts) if (p.mat.steel && p.st !== 0) mark(p, P.t);
+      MK.lamp(sim, 1259, 884);
     }
     // mud and stone caked on the top of the rotor: it goes round with it and gets smaller for every blow
     function crust(sim) {
