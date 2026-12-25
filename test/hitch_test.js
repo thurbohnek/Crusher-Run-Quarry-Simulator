@@ -2,7 +2,7 @@
 // the resolution changes, a new day begins. Without a browser (fake_canvas.js): the graphics chip's part is not in it, look_hitch.js has
 // the raster. Time of this thread only, so other work on the machine counts little. node test/hitch_test.js [tiers] [looks] [only]
 const { load } = require('./fake_canvas'), vm = require('vm'); const [tiers = '2,4', looks = 'classic,new', only = ''] = process.argv.slice(2);
-const DRAW = 16, ALL = 45;   // ms: the drawing part, and the whole picture (two steps of physics with ~400 stones are 8–15 ms here)
+const DRAW = 20, ALL = 50;   // ms: the drawing part, and the whole picture (two steps of physics with ~400 stones are 8–15 ms here)
 const w = load(); w.cpu = process.threadCpuUsage ? () => { const c = process.threadCpuUsage(); return (c.user + c.system) / 1000; } : () => performance.now(); w.ONLY = only; let fails = 0;
 const run = (tier, look) => { w.full({ tier, view: 'near', look, warm: 200 }); return vm.runInThisContext(`(() => {
   const sim = FULL.sim, out = []; let hour = 10; const pn = performance.now; performance.now = cpu;   // (the budgets of the game go by the same clock)

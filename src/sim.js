@@ -406,14 +406,14 @@ class Sim {
     for (let i = 0; i < n; i++) this.addPart(x + (this.rng() - .5) * spread, y + (this.rng() - .5) * spread, vx + (this.rng() - .5) * 60, vy + (this.rng() - .5) * 60, kg / n, sizeMm * (0.6 + this.rng() * 0.4), mat, passed);
   }
   buildGrid() {
-    const G = this.grid; G.clear();
+    const G = this.grid, free = this._cellL || (this._cellL = []); let used = 0; G.clear();   // (the lists of the cells are used again: thousands a second otherwise)
     const cs = 48, big = this._big || (this._big = []); big.length = 0;
     for (const s of this.world.proxies) {
       const a = s.aabb;
       if (s.body.dirty) { const b = s.body; b.c = Math.cos(b.a); b.s = Math.sin(b.a); }
       const x0 = Math.floor(a.x0 / cs), x1 = Math.floor(a.x1 / cs), y0 = Math.floor(a.y0 / cs), y1 = Math.floor(a.y1 / cs);
       if ((x1 - x0) * (y1 - y0) > 400) { big.push(s); continue; }   // long shapes (the feeder pan, the belt) are tested directly
-      for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx * 4096 + gy; let l = G.get(k); if (!l) G.set(k, l = []); l.push(s); }
+      for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx * 4096 + gy; let l = G.get(k); if (!l) { l = free[used] || (free[used] = []); used++; l.length = 0; G.set(k, l); } l.push(s); }
     }
   }
   partStep(dt) {
@@ -458,7 +458,7 @@ class Sim {
         p.x += n.x * (pen + 0.3); p.y += n.y * (pen + 0.3);
         // velocity relative to the surface (moving jaw / belt / falling rock)
         const b = s.body; let sx = 0, sy = 0;
-        if (b.type !== Phys.STATIC) { const v = b.velAt(p.x, p.y); sx = v.x; sy = v.y; }
+        if (b.type !== Phys.STATIC) { sx = b.vx - b.w * (p.y - b.y); sy = b.vy + b.w * (p.x - b.x); }
         if (s.surfaceVel) { sx += s.surfaceVel.x; sy += s.surfaceVel.y; }
         const rvx = p.vx - sx, rvy = p.vy - sy, vn = rvx * n.x + rvy * n.y;
         if (vn < 0) {
@@ -484,8 +484,8 @@ class Sim {
   // grains touch each other: they heap up on the feeder and in the hopper instead of passing through one another
   grainContacts() {
     const cs = 10, H = this._gh || (this._gh = new Map()); H.clear();
-    const list = [];
-    for (const p of this.parts) if (p.st === 0 && !p.grizzly) { list.push(p); const k = Math.floor(p.x / cs) * 8192 + Math.floor(p.y / cs); let a = H.get(k); if (!a) H.set(k, a = []); a.push(p); }
+    const list = this._gl || (this._gl = []), free = this._ghL || (this._ghL = []); list.length = 0; let used = 0;
+    for (const p of this.parts) if (p.st === 0 && !p.grizzly) { list.push(p); const k = Math.floor(p.x / cs) * 8192 + Math.floor(p.y / cs); let a = H.get(k); if (!a) { a = free[used] || (free[used] = []); used++; a.length = 0; H.set(k, a); } a.push(p); }
     if (list.length < 2) return;
     for (const p of list) {
       const cx = Math.floor(p.x / cs), cy = Math.floor(p.y / cs);
