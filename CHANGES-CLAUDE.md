@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 kveld – tilbakemelding fra en iPhone-spiller (gren `player-fixes`, ikke på main/live)
+- **Overband magnet:** butikkteksten sier at den henger over båndet etter kjeften og ikke redder toggle plate, og hva som hjelper (hydraulikk nevnes bare fra PE-600). Melding når den tar stål, forklaring når toggle plate ryker, rettet formannstips. Større magnet med lampe på PE-400 i begge utseender; større knusere er uendret.
+- **Double Pay:** den som eier det ser «Bonus video: +$X», «Bonus added» og «Video bonus», ikke «double today's pay». Videoen for tiden borte sier «twice the tonnes».
+- 12 nye tekster på alle sju språk. Ny test: `test/magnet_test.js`.
+- Metalldetektor på materen er **ikke bygget**: venter på at Ørjan godkjenner prisen.
+
 ## 2026-12-25 – overlevering av kjegleknuseren: les `docs/KJEGLEKNUSER.md`
 - Forklarer kjøpet i spillet mot den spillbare på grenen `playable`, testsidene, planen, fellene og hva Ørjan må svare på. Bare dokumentasjon, ingen kode endret.
 

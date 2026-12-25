@@ -1416,4 +1416,17 @@ texts: {
 /* button beside "To the office", max 18 */ 'Get new orders': "Buscar pedidos",
 /* button beside Classic: the new graphics */ 'New': "Nuevos",
 /* read aloud for a × */ 'Close': "Cerrar",
+// 25.12.2026: the magnet explained, the bonus video for Double Pay owners
+"Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.": "Cuelga sobre la cinta, debajo de la trituradora, y saca el acero que ha pasado por las mandíbulas, para que no acabe en la entrega. El acero se vende como chatarra.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.": "Está después de las mandíbulas, así que no evita que el acero rompa la placa basculante. Saca antes el acero con la cadena o la palanca y ten una placa de repuesto en el Taller.",
+"It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.": "Está después de las mandíbulas, así que no evita que el acero rompa la placa basculante. Saca antes el acero con la cadena o la palanca, ten una placa de repuesto en el Taller o compra la protección hidráulica contra sobrecarga.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.": "Hoy el acero rompió la placa basculante. El imán está después de las mandíbulas y no puede evitarlo: saca antes el acero con la cadena o la palanca y ten una placa de repuesto.",
+"Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.": "Hoy el acero rompió la placa basculante. El imán está después de las mandíbulas y no puede evitarlo: saca antes el acero con la cadena o la palanca y ten una placa de repuesto. La protección hidráulica contra sobrecarga (Equipos) deja pasar el acero por sí sola.",
+"The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.": "El imán cuelga sobre la cinta, después de las mandíbulas: no puede evitar esto. Saca el acero con la cadena o la palanca antes de que llegue a las mandíbulas.",
+"The magnet pulled steel off the belt.": "El imán sacó acero de la cinta.",
+"▶ Bonus video: +{n0}": "▶ Video extra: +{n0}",
+"Video bonus": "Bono por video",
+"Bonus added": "Bono añadido",
+"▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Ver un video: el doble de toneladas (+{n0} t)",
+"Tonnes doubled": "Toneladas duplicadas"
 } });

@@ -2343,8 +2343,24 @@ const Render = (() => {
     // idlers turning under the belt
     for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { ctx.fillStyle = '#4a4c4f'; ctx.beginPath(); ctx.arc(x + 6, y + 30, 10, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2; const a = -time * sim.beltV / 10; ctx.beginPath(); ctx.moveTo(x + 6, y + 30); ctx.lineTo(x + 6 + Math.cos(a) * 9, y + 30 + Math.sin(a) * 9); ctx.stroke(); }
   }
+  let magT = -9, magNew = false;
   function drawMagnet(sim, time) {
     if (!sim.up.magnet) return;
+    // on the smallest crusher the magnet was easy to miss: there it is bigger, with a lamp that flashes when it takes steel
+    if (sim.tier.id === 0) {
+      const G = Machine.G, x0 = G.BELT_X0 - 52, y0 = G.BELT_Y - 122, w = 232;
+      if (magNew) { magNew = false; magT = time; }
+      if (Look.on) sprite('mag0', QK + '|' + I18N.paint, x0 - 16, y0 - 46, x0 + w + 18, y0 + 84, () => LookM.magnet(ctx, x0, y0, w, 62));
+      else {
+        ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0 + 24, y0); ctx.lineTo(x0 + 34, y0 - 40); ctx.moveTo(x0 + w - 24, y0); ctx.lineTo(x0 + w - 34, y0 - 40); ctx.stroke();
+        ctx.fillStyle = '#e2ab1c'; ctx.fillRect(x0, y0, w, 62); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 8, y0 + 62, w + 16, 13);
+        ctx.fillStyle = '#1b1b1b'; ctx.font = '700 28px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + w / 2, y0 + 41, w - 22);
+      }
+      const on = time - magT < 3 && time >= magT && Math.sin(time * 18) > 0;
+      ctx.fillStyle = '#1b1d21'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 11, 0, TAU); ctx.fill(); ctx.fillStyle = on ? '#fff3b0' : '#57c66a'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 7.5, 0, TAU); ctx.fill();
+      if (on) { ctx.fillStyle = 'rgba(255,214,90,.3)'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 30, 0, TAU); ctx.fill(); }
+      return;
+    }
     const G = Machine.G, x0 = G.BELT_X0 - 20, y0 = G.BELT_Y - 92;
     if (Look.on) { sprite('mag', QK + '|' + I18N.paint, x0 - 14, y0 - 50, x0 + 184, y0 + 60, () => LookM.magnet(ctx, x0, y0)); return; }
     ctx.fillStyle = '#d8a520'; ctx.fillRect(x0, y0, 170, 40); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 6, y0 + 40, 182, 10);
@@ -2646,7 +2662,7 @@ const Render = (() => {
       else if (e.t === 'spall' || e.t === 'split') { for (let i = 0; i < 6; i++) chip(e.x, e.y, col); puff(e.x, e.y, 6, 70, 18, col); }
       else if (e.t === 'toggle') { puff(e.x, e.y, 14, 140, 40, [120, 116, 110]); }
       else if (e.t === 'impact' && e.v > 2.2 && e.m > 1 && !e.belt) puff(e.x, e.y, 1, 30, 10, col);
-      else if (e.t === 'magnet') spark(e.x, e.y, 6);
+      else if (e.t === 'magnet') { spark(e.x, e.y, 6); magNew = true; }
     }
   }
   function puff(x, y, n, spd, size, col) {
