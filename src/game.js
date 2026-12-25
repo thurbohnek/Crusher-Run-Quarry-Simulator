@@ -1369,7 +1369,7 @@
   // the browser's own Back (web / PWA) during a shift does what the phone's Back does (one level: pause, close the
   // sub-screen, continue). Outside a shift the game keeps no history entries, so Back there is the browser's own.
   window.addEventListener('popstate', () => { if (mode === 'shift') { androidBack(); armBack(); } });
-  function pauseMenu() {
+  function pauseMenu() { idleDo(mendIdle);
     if (mode !== 'shift') return;
     staHelp(false); staTapEnd();
     paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
@@ -1838,7 +1838,7 @@
     const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawLive() });
     for (const e of E) {
       if (e.id === 'jaw' && sim.rate) sim.rateHold(e.what === 'new');
-      if (e.what === 'crew') { dropNotice(e.id); if (nCur || tCur) continue; toast(`${staName(e.id)}: the crew has fixed it.`, 2200); continue; }
+      if (e.what === 'crew') { dropNotice(e.id); const k = kept[famOf(e.id)]; if (k && k.id === e.id) k.mend = true; if (nCur || tCur) continue; toast(`${staName(e.id)}: the crew has fixed it.`, 2200); continue; }
       const go = e.id; notice({ id: go, title: staName(go), text: [Plant.say(go, e.kind) + ' Tap to go there.'], kind: 'warn trouble', snd: 'alarm', ms: 9, tap: () => { if (!paused && mode === 'shift') staGo(go); } });
     }
   }
@@ -1850,7 +1850,6 @@
     const s = st.sim, was = staTrouble(s) || s.m.state !== 'run', call = (f, ...a) => { try { return typeof s[f] === 'function' ? s[f](...a) : undefined; } catch (e) { console.error(e); } };
     if (p) { fixing = { id, t: p.t, ok: 0 }; if (!p.real) { if (typeof s.cause === 'function') call('cause', p.kind); else if (p.kind === 'trip' && s.trip) call('trip', 'jam'); else if ('jamDue' in s) s.jamDue = 0; else fixing = null; } }
     else if (x.crewed && was) { if (s.settle) call('settle'); else { if (s.m.state === 'trip') call('clear'); call('start'); } }
-    else if (!was && !st.back) call('settle');
     x.crewed = false;
   }
   function plantLeave(id) {   // what he leaves unsolved goes on: the crew gets to it after a while
@@ -1923,7 +1922,7 @@
   const prepKey = (id) => [id, save.seed, save.day, save.quarry || 0, JSON.stringify(save.up)].join('|'), lookKey = () => Look.tag + H + Render.RS;
   function prepDrop(f) { for (const k in kept) if (!f || k === f) { const p = kept[k]; delete kept[k]; try { withG(p, () => p.sim.dispose && p.sim.dispose()); } catch (e) { console.error(e); } if (k === 'mill' && kept.vsi) kept.vsi.done = false; if (k === 'vsi' && kept.mill) kept.mill.done = false; } }
   const staMake = (def, w) => { const s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
-    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id] }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
+    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id], plant: Object.keys(Stations.places(save)) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
   function staPrep() {   // one more machine, if there is a family without: the ones he ran last first
     if (!save || saver) return; const L = mine(), last = (save.sta && save.sta.last) || ''; for (const f in kept) if (!L.some(d => d.id === kept[f].id) || kept[f].key !== prepKey(kept[f].id)) prepDrop(f);
     const def = L.slice().sort((a, b) => (b.id === last) - (a.id === last)).find(d => !kept[famOf(d.id)] && !(st && famOf(st.id) === famOf(d.id))); if (!def) return;
@@ -1938,6 +1937,13 @@
   const idleDo = (f) => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 600 }) : setTimeout(f, 40);
   function prepIdle() { if (mode !== 'office' || document.hidden) return; const n = Object.keys(kept).length; if (prepStep()) { idleDo(prepIdle); return; } staPrep(); if (Object.keys(kept).length > n) idleDo(prepIdle); }
   // at the jaw: one picture every half second at most, until it is ready
+  // the crew has put right a machine he left in trouble: filling it again takes a moment, so it is done while the pause menu is up if there
+  // is a chance, else when he comes, before the picture slides
+  function mendIdle() {
+    if (!paused || st && stBusy) return; const p = Object.values(kept).find(p => p.mend); if (!p) return; p.mend = false; const s = p.sim;
+    if (s.settle && (staTrouble(s) || s.m.state !== 'run')) try { withG(p, () => s.settle()); } catch (e) { console.error(e); }
+    idleDo(mendIdle);
+  }
   function prepTick() { if (!paused && !stBusy && ++prepN % 30 === 0 && Object.values(kept).some(p => !p.done)) prepStep(); }
   let stFit0 = null;
   function staOpen(id) {

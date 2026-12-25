@@ -14,7 +14,7 @@ Decided by the lead chat on Ørjan's mandate ("many new machines that crush ston
 { id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'one line',
   owned: (s) => bool,              // from s.up
   kind: 'secondary' | 'line',      // secondary: crushes the jaw's coarse stone; pay = bonus on today's value. line: own stone, own income
-  make: (s, o) => sim,             // s = save, o = { seed, weather, set } (set: what settings() gave last time, may be missing or damaged)
+  make: (s, o) => sim,             // s = save, o = { seed, weather, set, plant } (set: what settings() gave last time, may be missing or damaged; plant: [ids owned, the jaw too])
   ui: { views: {Name:[x0,y0,x1,y1], ...} (first = default) | (sim)=>views,
         rows:  (sim) => [{ id, lab, min, max, step, get(), set(v), show(v) -> html, auto?: {get(), tog()} }],   // at most 3 sliders
         btns:  (sim) => [{ t, small, cls?, on() }],                                       // at most 4, first = Start/Stop
@@ -51,7 +51,7 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
   `SAY` { kind: 'What is wrong.' }, `calm(save)` -> factor (1 = nothing, 0.5 = half as often). First problem after 15 s, 20 s between two, none while
   he is in the middle of one, the crew after 45 s.
 - When he comes to a machine with a problem, `sim.cause(kind)` makes it real; `sim.problem` ({ kind, text } or null; without it, `sim.jam`) says when it is over. A machine
-  the crew has put right, or one opened for the first time, gets `sim.settle()` (a full, working machine at once). The jaw: `sim.wedgeIn()`.
+  the crew has put right gets `sim.settle()` (a full, working machine at once), in the pause menu or when he comes. `make` must give a full machine by itself. The jaw: `sim.wedgeIn()`.
 - Ignoring everything costs nothing. Fixing adds 9 to 21 well-run seconds inside the bonus there already is (`Plant.credit`).
 
 ## Files and owners (do not edit the others' files; ask by leaving a note in your report)
