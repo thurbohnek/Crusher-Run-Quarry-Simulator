@@ -14,6 +14,18 @@
 const DAY_LEN = 150;                      // seconds of play per shift
 const TL = 8 * 3600 / DAY_LEN;            // real seconds of plant time per played second
 
+// What a stone is, apart from its body. Every field any code gives it is named here, so all stones have one layout: with fields added as
+// they come (and a getter of its own on each stone) every line that reads a stone was several times slower
+class Rock {
+  constructor(b) {
+    this.body = b; this.mat = null; this.poly = null; this.A = 0.5; this.th = 0.5; this.mass = 0.5; this.De = 0.5; this.minW = 0.5; this.rad = 0.5; this.tex = null; this.tox = 0.5; this.toy = 0.5;
+    this.cracks = null; this.dmg = 0.5; this.hp = 0.5; this.crushT = 0.5; this.stage = 0; this.nipped = 0.5; this.fresh = 0.5; this.passed = false; this.dirty = true; this.cv = null; this.id = 0; this.born = 0.5; this.steel = false;
+    this.rub = 0; this.archT = 0; this.jam = 0; this.riding = 0; this.over = false; this.born2 = 0; this.raw = undefined;
+    // the renderer's
+    this.cvk = 0; this.cvWet = undefined; this.cvLook = undefined; this.cvn = 0; this.vpoly = undefined; this.fromLoad = false; this.pcv = null; this.pcvk = 0; this.pox = 0.5; this.poy = 0.5; this.cell = null; this.scell = null; this.pf = -1; this.gl = null; this.glP = null; this._in = null; this._inP = null;
+  }
+  get folW() { return this.body.a + this.tex.fol; }   // foliation direction in world
+}
 class Sim {
   constructor(save, opt = {}) {
     this.save = save;                     // machine part of the career save (tier, css, wear, upgrades)
@@ -76,14 +88,10 @@ class Sim {
     const Iu = Poly.inertia(poly);
     b.setMass(pr.mass, pr.mass * Iu);
     b.linDamp = 0.08; b.angDamp = 1.2;
-    const r = {
-      mat, poly, A: pr.A, th: pr.th, mass: pr.mass, De: pr.De, minW: pr.minW, rad: Poly.radius(poly),
-      tex: o.tex || Rocks.genTex(mat, Poly.radius(poly), this.rng, o.fol ?? this.rng() * Math.PI),
-      tox: o.tox || 0, toy: o.toy || 0,
-      cracks: o.cracks || [], dmg: o.dmg || 0, hp: Rocks.hpJ(mat, pr.De), crushT: 0, stage: 0, nipped: 0,
-      fresh: Poly.freshFrac(poly), passed: !!o.passed, dirty: true, cv: null, id: b.id, born: this.time, steel: !!mat.steel
-    };
-    Object.defineProperty(r, 'folW', { get: () => b.a + r.tex.fol });
+    const r = new Rock(b), rad = Poly.radius(poly);
+    r.mat = mat; r.poly = poly; r.A = pr.A; r.th = pr.th; r.mass = pr.mass; r.De = pr.De; r.minW = pr.minW; r.rad = rad;
+    r.tex = o.tex || Rocks.genTex(mat, rad, this.rng, o.fol ?? this.rng() * Math.PI); r.tox = o.tox || 0; r.toy = o.toy || 0;
+    r.cracks = o.cracks || []; r.dmg = o.dmg || 0; r.hp = Rocks.hpJ(mat, pr.De); r.crushT = 0; r.nipped = 0; r.fresh = Poly.freshFrac(poly); r.passed = !!o.passed; r.id = b.id; r.born = this.time; r.steel = !!mat.steel;
     b.rock = r;
     if (o.passed) b.cat = 2;
     this.world.add(b); this.rocks.push(b);
