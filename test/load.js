@@ -1,5 +1,6 @@
 // loads src files into one context for node tests
 const fs = require('fs'), vm = require('vm'), path = require('path');
+let n = 0;
 module.exports = function load(files) {
   const ctx = { console, Math, Date, performance: require('perf_hooks').performance, Set, Map, JSON, Object, Array, Infinity, NaN, isFinite, parseInt, parseFloat, Number, String, Boolean, Error };
   vm.createContext(ctx);
@@ -7,8 +8,9 @@ module.exports = function load(files) {
   // everything a file set defines: the names that are not there come out undefined
   const names = ['TAU', 'clamp', 'lerp', 'makeRng', 'Poly', 'Phys', 'fmt', 'Rocks', 'MATS', 'Machine', 'TIERS', 'Sim', 'TL', 'DAY_LEN', 'Career', 'UPGRADES', 'PRODUCTS', 'Stations', 'ConeSim', 'CONES', 'CG', 'MachineSim'].concat(module.exports.extra);
   code += '\n;this.__exports = {' + names.map(n => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(',') + '};';
-  vm.runInContext(code, ctx, { filename: 'bundle.js' });
-  const X = ctx.__exports; for (const k in X) if (X[k] === undefined) delete X[k];
+  // as an ordinary module it runs several times faster than in a vm context; LOADVM=1: the old way
+  let X; if (process.env.LOADVM) { vm.runInContext(code, ctx, { filename: 'bundle.js' }); X = ctx.__exports; }
+  else { const f = path.join(require('os').tmpdir(), `rc_load_${process.pid}_${n++}.js`); fs.writeFileSync(f, code.replace(/^this\.__exports = |;this\.__exports = /m, ';module.exports = ')); try { X = require(f); } finally { fs.unlinkSync(f); } } for (const k in X) if (X[k] === undefined) delete X[k];
   return X;
 };
 // more names to export (a test of a new machine: load.extra.push('MillSim'))

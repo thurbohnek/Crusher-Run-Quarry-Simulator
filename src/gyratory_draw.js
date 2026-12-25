@@ -117,17 +117,17 @@
     // ============================================================ moving parts
     // the mantle on its shaft: one picture, turned about the bearing in the spider and moved by the piston
     const M = GG.M, IN = [[58, 6], [86, 252], [136, 512], [214, 694], [216, GG.SKIRT - 2]];
-    function mantleArt() {
+    function mantleArt(wear = 0) {
       const g = ctx, cut = [96, 104, 118];
       cyl(g, -62, -300, 124, 1322, [158, 163, 170]); g.fillStyle = 'rgba(20,24,34,.25)'; for (let y = 800; y < 1010; y += 22) g.fillRect(-62, y, 124, 2); g.fillStyle = lin(g, 0, 560, 0, 800, [0, 'rgba(6,8,16,.7)'], [1, 'rgba(6,8,16,0)']); g.fillRect(-62, 556, 124, 240);
       // the head casting, sawn through; hollow below, over the eccentric
       for (const s of [-1, 1]) cutFace(g, mir([[56, 8], ...IN, [190, GG.SKIRT - 2], [176, 690], [126, 596], [60, 566]], s), cut, 17);
-      for (const s of [-1, 1]) { pathOf(g, mir([...IN.slice(0, 4), [IN[3][0] + 9, IN[3][1]], [IN[2][0] + 9, IN[2][1]], [IN[1][0] + 8, IN[1][1]], [IN[0][0] + 8, IN[0][1]]], s)); g.fillStyle = '#4f86a6'; g.fill(); liner(g, mir([M[0], M[1], M[2], M[3], [M[3][0] + 4, GG.SKIRT], [IN[4][0] + 2, GG.SKIRT], [IN[3][0] + 8, IN[3][1]], [IN[2][0] + 8, IN[2][1]], [IN[1][0] + 7, IN[1][1]], [IN[0][0] + 7, IN[0][1]]], s), mir([M[0], M[1], M[2], M[3], [M[3][0] + 4, GG.SKIRT]], s));
+      for (const s of [-1, 1]) { pathOf(g, mir([...IN.slice(0, 4), [IN[3][0] + 9, IN[3][1]], [IN[2][0] + 9, IN[2][1]], [IN[1][0] + 8, IN[1][1]], [IN[0][0] + 8, IN[0][1]]], s)); g.fillStyle = '#4f86a6'; g.fill(); liner(g, mir([M[0], M[1], M[2], M[3], [M[3][0] + 4, GG.SKIRT], [IN[4][0] + 2, GG.SKIRT], [IN[3][0] + 8, IN[3][1]], [IN[2][0] + 8, IN[2][1]], [IN[1][0] + 7, IN[1][1]], [IN[0][0] + 7, IN[0][1]]], s), mir([M[0], M[1], M[2], M[3], [M[3][0] + 4, GG.SKIRT]], s), wear);
         g.strokeStyle = 'rgba(6,8,14,.85)'; g.lineWidth = 5; for (const [a, b] of [[M[1], IN[1]], [M[2], IN[2]]]) { g.beginPath(); g.moveTo(s * a[0], a[1]); g.lineTo(s * b[0], b[1] + 4); g.stroke(); } }
       // the collar that shields the shaft, and the big nut on the mantle
       cyl(g, -84, GG.NECK, 168, -GG.NECK - 40, [116, 118, 122]); g.fillStyle = pat('noise'); g.fillRect(-84, GG.NECK, 168, -GG.NECK - 40); g.fillStyle = 'rgba(8,10,18,.5)'; for (const y of [-196, -120]) g.fillRect(-84, y, 168, 5); cyl(g, -98, -44, 196, 46, [92, 95, 101]); g.fillStyle = 'rgba(8,10,18,.55)'; for (const x of [-70, -26, 20, 64]) g.fillRect(x, -44, 5, 46); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.strokeRect(-98, -44, 196, 46);
     }
-    const mantle = (sim) => { const h = sim.headB; ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.a); ctx.translate(0, -GG.P.y); plantSpr('gyrMantle', -290, -310, 290, 1030, mantleArt, { light: 0.6, rimA: 0.5 }); ctx.restore(); };
+    const mantle = (sim) => { const h = sim.headB; ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.a); ctx.translate(0, -GG.P.y); const wr = Math.round(sim.wear * 6); plantSpr('gyrMantle', -290, -310, 290, 1030, () => mantleArt(wr / 6), { light: 0.6, rimA: 0.5, key: wr }); ctx.restore(); };
     // eccentric, bevel gear and piston, seen through the sawn hub
     function drive(sim) {
       const g = ctx, th = sim.m.theta, my = sim.my; g.fillStyle = lin(g, -122, 0, 122, 0, [0, '#565b63'], [0.3, '#c2c6ca'], [0.6, '#858a92'], [1, '#393d44']); g.fillRect(-122, 780, 244, 226);
@@ -260,8 +260,8 @@
       const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drive(sim);
       pocket(sim, P.dt); apron(sim); belt(sim, sim._run); signs(sim); truck(sim, L, w); drawRockShadows({ rocks: sim.rocks }, L);
       for (const p of sim.fly) if (p.st === 1 && p.rock) drawRock(p, L, w); else piece(p); drawGrains(sim.parts, L);
-      for (const b of sim.rocks) drawRock(b, L, w); for (const b of sim.rocks) if (b.rock.steel) steelMark(sim, b); if (sim.stuck && !sim.stuck.dead) { const b = sim.stuck; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,196,40,${0.45 + 0.4 * Math.sin(sim.time * 7)})`; ctx.lineWidth = 8; ctx.stroke(); ctx.restore(); }
-      mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); breaker(sim); drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
+      for (const b of sim.rocks) drawRock(b, L, w); for (const b of sim.rocks) if (b.rock.steel) steelMark(sim, b);
+      mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); breaker(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 9); if (!J.hand) plantCall(J, 'hammer', sim.time); } drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
     }
     return { near, dyn };
   })();

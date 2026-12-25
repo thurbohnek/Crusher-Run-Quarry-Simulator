@@ -11,7 +11,7 @@ const TALLY = require('./late_tallies.json');
 const [, , N = 400, SEEDS = 3, SKILL = 0.75, MODE = 'new'] = process.argv, OLD = MODE === 'old';
 const NEW = ['cone1', 'cone2', 'power', 'screen2', 'wash', 'rail'];
 const PRIO = ['vfd', 'T1', 'autogrease', 'blast', 'truck2', 'T2', 'sikt', 'loader2', 'dust', 'kjegle', 'line1', 'T3', 'loader3', 'line2', 'sales', 'stockloader', 'scalper', 'breaker', 'magnet', 'early', 'hydro', 'breaker2', 'vsi', 'T4', 'loader4', 'grapple', 'lights']
-  .flatMap(x => OLD || NOMACH ? [x] : x === 'vfd' ? ['vfd', 'mill'] : x === 'truck2' ? ['truck2', 'sizer'] : x === 'loader2' ? ['loader2', 'rolls'] : x === 'loader4' ? ['loader4', 'gyr'] : [x])
+  .flatMap(x => OLD || NOMACH ? [x] : x === 'kjegle' ? ['kjegle', 'mill'] : x === 'line2' ? ['line2', 'sizer'] : x === 'vsi' ? ['vsi', 'rolls'] : x === 'loader4' ? ['loader4', 'gyr'] : [x])
   .concat(OLD ? [] : ['cone1', 'screen2', 'power', 'wash', 'rail', 'cone2']);
 const left = (s, news) => { let v = 0; for (const u of UPGRADES) { if (!news && NEW.includes(u.id) || (OLD || NOMACH) && MACH.includes(u.id)) continue; if (u.id === 'line') { for (let k = s.up.lines; k < 2; k++) v += u.price * (k + 1) * 6; continue; } if (['hsi', 'mobile', 'hydro'].includes(u.id) || Career.owned(s, u.id)) continue; v += u.price * 6; } for (let i = s.tier + 1; i < 5; i++) v += TIERS[i].price * 6 * 0.95; return v; };
 function play(seed) {

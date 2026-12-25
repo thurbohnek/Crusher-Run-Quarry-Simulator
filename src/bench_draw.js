@@ -109,7 +109,7 @@
     const free = (S) => { if (S) S.c.forEach(drop); };
     // sprites of moving parts by name; painted again when the key changes (worn, clogged), one a picture
     let spr = {}, sprF = -1;
-    function part(id, key, x, y, w, h, draw, o) { let S = spr[id]; if (!S || S.key !== key && (sprF !== frameNo || !S)) { sprF = frameNo; free(S); S = spr[id] = bake(x, y, w, h, draw, o); S.key = key; } put(S); }
+    function part(id, key, x, y, w, h, draw, o) { let S = spr[id]; if (!S || S.key !== key && (sprF !== frameNo || !S)) { sprF = frameNo; free(S); S = spr[id] = bake(x, y, w, h, draw, o); S.key = key; made(); } put(S); }
 
     // the pit under the machine. Classic: flat, but with its walls, a floor, a curb and the legs of the belt
     function pit(g) {
@@ -123,11 +123,12 @@
 
     // ---------- the quarry round it: the jaw's own, without the jaw ----------
     function layersFor(save, weather, sim, dt, C) {
+      if (PREP) { cam.zSettled = C.Z; return; }
       if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = C.Z;
       const sk = skyKeyOf(save, weather), fk = faceKeyOf(save, weather), gk = gravKeyOf(weather), key = ['bench', sim.tier.id, sk, fk, gk].join('|'); if (key === lastKey) return;
-      if (/\|plant/.test(lastKey)) layers.skyKey = layers.faceKey = layers.gravKey = null;   // (a plant paints its own sky in the same places)
+      if (/\|plant/.test(lastKey)) layers.faceKey = layers.gravKey = null;   // (a plant paints its own sky in the same places)
       lastKey = key; layerFor = ''; layerGen++; sceneCam = null;
-      if (layers.skyKey !== sk || !layers.bgA) { drop(layers.bgA); drop(layers.bgB); drop(layers.range); layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2); layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6); layers.skyKey = sk; }
+      if (layers.skyKey !== sk || !layers.bgA) { stashSky(); if (!(preSky && preSky.key === sk)) { dropSky(preSky); preSky = Object.assign({ key: sk }, drain(skyGen(save, weather, RS))); } layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; layers.skyKey = sk; }
       if (layers.faceKey !== fk) { finishJob('face|' + fk); layers.face = keep(faceC, fk, () => buildFace(save, weather), layers.face); layers.faceKey = fk; }
       if (layers.gravKey !== gk) { finishJob('grav|' + gk); layers.gravel = keep(gravC, gk, () => buildGravel(weather), layers.gravel); layers.gravKey = gk; }
     }
@@ -173,10 +174,12 @@
       hand(x - 14 / Z, y - 6 / Z);
     }
     function build(sim) {
-      const key = [sim.tier.id, Look.tag, RS, I18N.paint].join('|'); if (key === layK && lay) return; if (lay) { free(lay.back); free(lay.front); } X.clear(); layK = key;
+      const key = [sim.tier.id, Look.tag, RS, I18N.paint].join('|'); if (key === layK && lay && lay.front) return;
+      if (key !== layK || !lay) { if (lay) { free(lay.back); free(lay.front); } X.clear(); layK = key; lay = {}; }
       if (artOf !== sim.mod) { artOf = sim.mod; art = sim.mod.art(X); } if (art.reset) art.reset(); const B = art.BX, ls = art.lit || [0, 0, B.w, B.h];
       const box2 = (k) => ({ light: 0.7, rimA: 0.5, box: ls.map(v => v * k) }), k = detail(B.w, B.h);
-      lay = { back: bake(B.x, B.y, B.w, B.h, (g) => art.back(g, sim), { finish: { light: 0, rimA: 0.3 } }), front: bake(B.x, B.y, B.w, B.h, (g) => art.front(g, sim), { finish: box2(k) }) };
+      if (!lay.back) { lay.back = bake(B.x, B.y, B.w, B.h, (g) => art.back(g, sim), { finish: { light: 0, rimA: 0.3 } }); made(); }   // (one at a time when it is made ready beforehand)
+      lay.front = bake(B.x, B.y, B.w, B.h, (g) => art.front(g, sim), { finish: box2(k) }); made();
     }
     // sim: a MachineSim, C: camera { Z, ox, oy }, opt: { dt, hour, time, shake, slow } — the same as Render.plant.frame
     function frame(sim, C, weather, opt = {}) {
