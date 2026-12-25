@@ -511,14 +511,14 @@ const Look = (() => {
   }
   // the flywheel is drawn once and turned; its light stays where the sun is
   let fly = null;
-  function flywheel(ctx, sim, R, cx, cy, k) {
+  function flywheel(ctx, sim, R, cx, cy, k, th = sim.m.theta) {
     const p = sim.tier.paint[0], key = [R, p.join(), k].join('|');
     if (!fly || fly.key !== key && (fly.base !== R + p.join() || E.turn())) {   // (only another sharpness: when no other part is repainted in this frame)
       if (fly) { E.drop(fly.a); E.drop(fly.b); } const n = R * 2 + 8, a = E.off(n * k, n * k), b = E.off(n * k * 0.5, n * k * 0.5), g = a.getContext('2d'), s = b.getContext('2d'), o = R + 4;
       g.setTransform(k, 0, 0, k, o * k, o * k); s.setTransform(k * 0.5, 0, 0, k * 0.5, o * k * 0.5, o * k * 0.5); LookM.wheel(g, s, R, p);
       fly = { key, a, b, base: R + p.join() };
     }
-    const n = R * 2 + 8; ctx.save(); ctx.translate(cx, cy); ctx.save(); ctx.rotate(sim.m.theta); ctx.drawImage(fly.a, -n / 2, -n / 2, n, n); ctx.restore(); ctx.drawImage(fly.b, -n / 2, -n / 2, n, n); ctx.restore();
+    const n = R * 2 + 8; ctx.save(); ctx.translate(cx, cy); ctx.save(); ctx.rotate(th); ctx.drawImage(fly.a, -n / 2, -n / 2, n, n); ctx.restore(); ctx.drawImage(fly.b, -n / 2, -n / 2, n, n); ctx.restore();
   }
   // a heap's shadow on the ground (every frame: the heaps grow)
   function pileShadow(ctx, cx, R, Hh, L) {

@@ -262,6 +262,9 @@ const Rocks = (() => {
     l.push(c); poolPx += n * n;
   }
   function releaseSprite(r) { if (r && r.cv) { giveCanvas(r.cv); r.cv = null; r.cvk = 0; } }
+  // a soft round spot of a colour, fading out to clear black: one small picture for each colour instead of a gradient for each spot
+  const blobs = {};
+  function blob(c) { if (blobs[c]) return blobs[c]; const n = 64, b = blobs[c] = document.createElement('canvas'); b.width = b.height = n; const g = b.getContext('2d'), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); q.addColorStop(0, `rgb(${c})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, n, n); return b; }
   function renderSprite(r, k, wet) {
     const mat = r.mat, p = r.poly;
     const R = r.rad;
@@ -293,7 +296,7 @@ const Rocks = (() => {
       g.save(); g.clip();
       g.save(); g.translate(-r.tox, -r.toy);
       const bl = t.blot || [];
-      for (let i = 0; i < bl.length / 4; i++) { const x = bl[i * 4], y = bl[i * 4 + 1], rr = bl[i * 4 + 2] * 0.8, v = bl[i * 4 + 3]; const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, v > 0 ? 'rgba(140,112,78,.45)' : 'rgba(40,30,20,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+      for (let i = 0; i < bl.length / 4; i++) { const x = bl[i * 4], y = bl[i * 4 + 1], rr = bl[i * 4 + 2] * 0.8, v = bl[i * 4 + 3]; g.globalAlpha = v > 0 ? 0.45 : 0.5; g.drawImage(blob(v > 0 ? '140,112,78' : '40,30,20'), x - rr, y - rr, rr * 2, rr * 2); g.globalAlpha = 1; }
       const spk = t.spk, nS = spk.length / 4;
       for (let i = 0; i < nS; i++) { const x = spk[i * 4], y = spk[i * 4 + 1], sz = spk[i * 4 + 2]; g.fillStyle = mat.spkC[spk[i * 4 + 3]]; g.beginPath(); g.ellipse(x, y, sz, sz * 0.75, i, 0, TAU); g.fill(); if (sz > 2.5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + sz * 0.3, y + sz * 0.4, sz * 0.8, sz * 0.4, 0, 0, TAU); g.fill(); } }
       g.restore();
@@ -339,10 +342,7 @@ const Rocks = (() => {
       for (let i = 0; i < nb; i++) {
         const x = bl[i * 4], y = bl[i * 4 + 1], rr = bl[i * 4 + 2], v = bl[i * 4 + 3];
         if (Math.abs(x - ox) > R + rr || Math.abs(y - oy) > R + rr) continue;
-        const gr = g.createRadialGradient(x, y, 0, x, y, rr);
-        const c0 = v > 0 ? `rgba(255,250,238,${0.10 * v})` : `rgba(30,24,16,${-0.16 * v})`;
-        gr.addColorStop(0, c0); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+        g.globalAlpha = v > 0 ? 0.10 * v : -0.16 * v; g.drawImage(v > 0 ? blob('255,250,238') : blob('30,24,16'), x - rr, y - rr, rr * 2, rr * 2); g.globalAlpha = 1;
         // a shallow hollow: dark rim on the lower side, catch light on the upper
         if (v < -0.55 && rr > 7) { g.strokeStyle = 'rgba(20,15,10,.22)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, rr * 0.35, 0.2, 2.9); g.stroke(); g.strokeStyle = 'rgba(255,250,240,.16)'; g.beginPath(); g.arc(x, y, rr * 0.35, 3.4, 6.0); g.stroke(); }
       }

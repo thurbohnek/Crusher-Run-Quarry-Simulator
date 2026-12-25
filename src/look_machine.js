@@ -182,7 +182,8 @@ const LookM = (() => {
       bar(0, 11, lin(ctx, 0, F.y0 - 6, 0, F.y0 + 12, [0, '#d3d5d6'], [1, '#6b6f75'])); ctx.fillStyle = '#1d1f25'; for (let k = 0.015; k < 0.26; k += 0.035) { ctx.fillRect(X(k), Y(k) + 1, 11, 26); ctx.fillStyle = '#1d1f25'; }
       return;
     }
-    const y = F.y0 + h * kr * 0.5; bar(4, 38, lin(ctx, 0, y + 4, 0, y + 40, [0, '#ffd65c'], [0.25, '#eba51a'], [0.7, '#c47e0c'], [1, '#6e4306'])); bar(4, 7, 'rgba(255,250,224,.95)'); bar(35, 38, 'rgba(40,22,4,.7)'); bar(38, 54, lin(ctx, 0, y + 38, 0, y + 56, [0, 'rgba(6,9,22,.42)'], [1, 'rgba(6,9,22,0)']));
+    // (the light across the beam follows its slope: drawn level, and sheared)
+    ctx.save(); ctx.transform(1, h / w, 0, 1, 0, -F.x0 * h / w); { const y = F.y0, X = (k) => F.x0 + w * k + jx, bar = (o0, o1, f) => { ctx.fillStyle = f; ctx.fillRect(X(0), y + j + o0, w * kr, o1 - o0); }; bar(4, 38, lin(ctx, 0, y + 4, 0, y + 40, [0, '#ffd65c'], [0.25, '#eba51a'], [0.7, '#c47e0c'], [1, '#6e4306'])); bar(4, 7, 'rgba(255,250,224,.95)'); bar(35, 38, 'rgba(40,22,4,.7)'); bar(38, 54, lin(ctx, 0, y + 38, 0, y + 56, [0, 'rgba(6,9,22,.42)'], [1, 'rgba(6,9,22,0)'])); } ctx.restore();
     // the lip is striped, bolts along the beam
     { const kk = Math.min(kr, 96 / w); ctx.save(); ctx.beginPath(); ctx.moveTo(X(0), Y(0) + 8); ctx.lineTo(X(kk), Y(kk) + 8); ctx.lineTo(X(kk), Y(kk) + 34); ctx.lineTo(X(0), Y(0) + 34); ctx.clip(); ctx.fillStyle = 'rgba(20,20,26,.9)'; for (let i = 0; i < 5; i++) { const q = X(0) + i * 24; ctx.beginPath(); ctx.moveTo(q + 12, Y(0) - 6); ctx.lineTo(q + 24, Y(0) - 6); ctx.lineTo(q + 8, Y(0) + 40); ctx.lineTo(q - 4, Y(0) + 40); ctx.fill(); } ctx.restore(); }
     for (let k = 130 / w; k < kr; k += 88 / w) { const bx = X(k), by = Y(k) + 21; ctx.fillStyle = 'rgba(40,22,4,.6)'; ctx.beginPath(); ctx.arc(bx + 1.6, by + 2, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#b8bcc2'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(bx - 2.5, by - 3, 2.4, 2); }
@@ -192,19 +193,24 @@ const LookM = (() => {
   }
 
   // ---------- toggle plate, seat, tension rod ----------
-  function toggle(ctx, sim, a, b) {
-    const M = sim.m, c = rich(sim.tier.paint[0]), ln = (x0, y0, x1, y1, ...s) => { ctx.lineCap = 'round'; for (const [col, w, ox, oy] of s) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0 + (ox || 0), y0 + (oy || 0)); ctx.lineTo(x1 + (ox || 0), y1 + (oy || 0)); ctx.stroke(); } ctx.lineCap = 'butt'; };
+  // what stands still: the seat in its bracket, the shims, the socket (painted at b, placed by render.js)
+  function seat(ctx, sim, b, n) {
+    const c = rich(sim.tier.paint[0]);
     // the seat hangs from the foundation in a bracket
     { const yT = Machine.G.BOT + 40; if (b.y - 46 > yT) { ctx.fillStyle = lin(ctx, b.x - 80, 0, b.x - 30, 0, [0, rgb(mix(c, WARM, 0.1))], [1, rgb(mix(c, COOL, 0.7))]); ctx.fillRect(b.x - 80, yT, 50, b.y - 46 - yT); } }
     ctx.fillStyle = 'rgba(4,7,18,.5)'; ctx.fillRect(b.x - 84, b.y - 38, 72, 92); ctx.fillStyle = lin(ctx, b.x - 90, b.y - 46, b.x - 30, b.y + 46, [0, rgb(mix(c, WARM, 0.4))], [0.4, rgb(c)], [1, rgb(mix(c, COOL, 0.55))]); ctx.fillRect(b.x - 90, b.y - 46, 70, 92); ctx.strokeStyle = 'rgba(6,10,24,.8)'; ctx.lineWidth = 2; ctx.strokeRect(b.x - 90, b.y - 46, 70, 92);
     if (sim.up.hydro) { ctx.fillStyle = lin(ctx, 0, b.y - 15, 0, b.y + 15, [0, '#ffe08a'], [0.4, '#e0a21d'], [1, '#6e4a08']); ctx.fillRect(b.x - 88, b.y - 15, 70, 30); ctx.fillStyle = lin(ctx, 0, b.y - 8, 0, b.y + 8, [0, '#fff'], [0.5, '#b9bec4'], [1, '#5d636b']); ctx.fillRect(b.x - 20, b.y - 8, 20, 16); }
-    else { const n = clamp(Math.round((M.Sset - M.S0.x + 200) / 18), 1, 20); for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#7f848b' : '#d2d5d8'; ctx.fillRect(b.x - 22 - i * 3.2, b.y - 32, 3, 64); } }   // (b moves with the seat, so the shims do too)
+    else { for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#7f848b' : '#d2d5d8'; ctx.fillRect(b.x - 22 - i * 3.2, b.y - 32, 3, 64); } }   // (b moves with the seat, so the shims do too)
     // the socket the plate stands in, tight against the shims (or on the cylinder's rod)
     ctx.fillStyle = lin(ctx, 0, b.y - 22, 0, b.y + 22, [0, '#aeb3ba'], [0.4, '#5c626b'], [1, '#22252b']); ctx.fillRect(b.x - 19, b.y - 22, 13, 44); ctx.strokeStyle = 'rgba(6,10,24,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(b.x - 19, b.y - 22, 13, 44);
+    ctx.fillStyle = rgb(mix(c, COOL, 0.5)); ctx.fillRect(b.x - 58, b.y + 45, 28, 10);   // the lug of the tension rod
+  }
+  function toggle(ctx, sim, a, b) {
+    const M = sim.m, ln = (x0, y0, x1, y1, ...s) => { ctx.lineCap = 'round'; for (const [col, w, ox, oy] of s) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0 + (ox || 0), y0 + (oy || 0)); ctx.lineTo(x1 + (ox || 0), y1 + (oy || 0)); ctx.stroke(); } ctx.lineCap = 'butt'; };
     const st = [['#0c0e13', 24], ['#4d525b', 18], ['#8d939c', 9, -1.5, -3], ['rgba(255,255,250,.75)', 2.4, -2, -5.5]];
     if (M.toggleBroken) { ln(a.x, a.y, a.x - 30, a.y + 34, ...st); ln(b.x, b.y, b.x + 26, b.y + 40, ...st); } else ln(a.x, a.y, b.x, b.y, ...st);
     // the tension rod: from inside the jaw's foot to a lug under the seat (it ended in the air at both ends)
-    const r0 = { x: a.x + 34, y: a.y - 2 }, r1 = { x: b.x - 44, y: b.y + 50 }; ctx.fillStyle = rgb(mix(c, COOL, 0.5)); ctx.fillRect(b.x - 58, b.y + 45, 28, 10); ln(r0.x, r0.y, r1.x, r1.y, ['#0c0e13', 9], ['#9298a1', 5], ['#f0f1f2', 1.4, -1, -1]);
+    const r0 = { x: a.x + 34, y: a.y - 2 }, r1 = { x: b.x - 44, y: b.y + 50 }; ln(r0.x, r0.y, r1.x, r1.y, ['#0c0e13', 9], ['#9298a1', 5], ['#f0f1f2', 1.4, -1, -1]);
     const sp = (col, w, o) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); for (let i = 0; i <= 14; i++) { const t = 0.5 + i / 14 * 0.42, s = i % 2 ? 10 : -10; ctx.lineTo(r0.x + (r1.x - r0.x) * t + s * 0.7 + o, r0.y + (r1.y - r0.y) * t - s * 0.7 + o); } ctx.stroke(); }; sp('#5a140a', 7.5, 0); sp('#e2482a', 4.6, -0.4); sp('rgba(255,206,184,.8)', 1.2, -1.4);
   }
 
@@ -309,10 +315,9 @@ const LookM = (() => {
     ln(at(0, 0), at(1, 0), '#101114', 14); ln(at(0, -6), at(1, -6), 'rgba(190,200,215,.35)', 2.4);
     for (const [x, y, r] of [[B.x, B.y + 6, 27], [A.x, A.y + 6, 23]]) { const q = g.createRadialGradient(x - r * 0.3, y - r * 0.4, 1, x, y, r); q.addColorStop(0, '#dfe2e6'); q.addColorStop(0.45, '#7b828c'); q.addColorStop(1, '#1d2026'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); bolt(g, x, y, r * 0.26); }
   }
-  function belt(ctx, sim, time) {
-    const G = Machine.G, y = G.BELT_Y, x0 = G.BELT_X0 - 20, x1 = G.BELT_X1 + 24; ctx.fillStyle = lin(ctx, 0, y, 0, y + 22, [0, '#4b4f57'], [0.16, '#24262b'], [1, '#0b0c0e']); ctx.fillRect(x0, y, x1 - x0, 22);
-    ctx.fillStyle = 'rgba(150,158,170,.4)'; const o = 46 - (time * sim.beltV) % 46; for (let x = x0 + o - 46; x < x1; x += 46) { const a = Math.max(x0, x), b = Math.min(x1, x + 20); if (b > a) ctx.fillRect(a, y + 5, b - a, 3); }
-    const an = -time * sim.beltV / 10, c = Math.cos(an) * 6, q = Math.sin(an) * 6; for (let x = G.BELT_X0 + 36; x < G.BELT_X1 + 36; x += 92) { ctx.fillStyle = '#14161a'; ctx.beginPath(); ctx.arc(x, y + 30, 11, 0, TAU); ctx.fill(); ctx.fillStyle = '#878d96'; ctx.beginPath(); ctx.arc(x, y + 30, 8.6, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.arc(x - 2, y + 27, 4, 0, TAU); ctx.fill(); ctx.fillStyle = '#23262c'; ctx.beginPath(); ctx.arc(x + c, y + 30 + q, 1.9, 0, TAU); ctx.fill(); }
+  function belt(ctx, sim) {   // the still part (the marks and the turning rollers' dots: render.js)
+    const G = Machine.G, y = G.BELT_Y, x0 = G.BELT_X0 - 20, x1 = G.BELT_X1 + 24; ctx.fillStyle = lin(ctx, 0, y, 0, y + 22, [0, '#4b4f57'], [0.16, '#24262b'], [1, '#0b0c0e']); ctx.fillRect(x0, y, x1 - x0, 22); void sim;
+    for (let x = G.BELT_X0 + 36; x < G.BELT_X1 + 36; x += 92) { ctx.fillStyle = '#14161a'; ctx.beginPath(); ctx.arc(x, y + 30, 11, 0, TAU); ctx.fill(); ctx.fillStyle = '#878d96'; ctx.beginPath(); ctx.arc(x, y + 30, 8.6, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.arc(x - 2, y + 27, 4, 0, TAU); ctx.fill(); }
   }
   function magnet(g, x0, y0) { for (const [a, b] of [[20, 30], [150, 140]]) { g.strokeStyle = '#191b20'; g.lineWidth = 7; g.beginPath(); g.moveTo(x0 + a, y0); g.lineTo(x0 + b, y0 - 40); g.stroke(); g.strokeStyle = '#8b929c'; g.lineWidth = 3; g.stroke(); } slab(g, [[x0 - 6, y0 + 38], [x0 + 176, y0 + 38], [x0 + 176, y0 + 51], [x0 - 6, y0 + 51]], [66, 70, 78], { w: 4 }); slab(g, [[x0, y0], [x0 + 170, y0], [x0 + 170, y0 + 40], [x0, y0 + 40]], [255, 184, 20], { w: 6 }); bolt(g, x0 + 9, y0 + 9, 3.4); bolt(g, x0 + 161, y0 + 9, 3.4); g.fillStyle = '#17181c'; g.font = '700 16px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(I18N.t('OVERBAND MAGNET'), x0 + 85, y0 + 26); }
   function scalper(g) { post(g, 1148, 880, 14, 250); slab(g, [[1090, 820], [1190, 870], [1190, 902], [1090, 864]], [112, 118, 128], { w: 8 }); slab(g, [[1088, 810], [1099, 810], [1099, 868], [1088, 868]], [255, 184, 20], { w: 3 }); bolt(g, 1112, 846, 4); bolt(g, 1172, 878, 4); }
@@ -349,5 +354,5 @@ const LookM = (() => {
   // (zs: the zoom step. Another step is painted when the view has come to rest; until then it is stretched)
   function truckArt(key, zs, rest, make) { if (!truck || truck.key !== key || rest && truck.zs !== zs) { if (truck) for (const n of ['a', 'b', 'bed']) if (truck[n]) E.drop(truck[n].c); truck = make(); truck.key = key; truck.zs = zs; } return truck; }
   const put = (ctx, S) => ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
-  return { lit, litRect, tyreArt, wheelArt, looseStone, chunk, legs, platform, lamp, stacker, belt, magnet, scalper, tracks, breaker, chain, hook, truckSprite, truckArt, put, bind, frame, frameGen, drop, glossy, cheek, motor, lip, pitman, fixedJaw, wheel, feeder, toggle, stone, facets, stoneShadow, puff, slab, rich };
+  return { lit, litRect, tyreArt, wheelArt, looseStone, chunk, legs, platform, lamp, stacker, belt, magnet, scalper, tracks, breaker, chain, hook, truckSprite, truckArt, put, bind, frame, frameGen, drop, glossy, cheek, motor, lip, pitman, fixedJaw, wheel, feeder, seat, toggle, stone, facets, stoneShadow, puff, slab, rich };
 })();

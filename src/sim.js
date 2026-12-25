@@ -1248,7 +1248,7 @@ class Sim {
         this._src = null;
         if (!b) continue;
         // the stone keeps the look it had in the bed: the renderer's sprite of it (same outline, texture and wetness)
-        if (it.cv) { const r = b.rock; r.cv = it.cv; r.cvk = it.cvk; r.cvWet = it.cvWet; r.vpoly = it.vpoly; r.dirty = false; r.fromLoad = true; it.cv = null; }
+        if (it.cv) { const r = b.rock; r.cv = it.cv; r.cvk = it.cvk; r.cvWet = it.cvWet; r.vpoly = it.vpoly; r.dirty = false; r.cvLook = it.cvLook; r.cvn = it.cvn; r.fromLoad = true; it.cv = null; if (it.cell && it.cell.own === it) { r.cell = it.cell; r.cell.own = r; } it.cell = null; }
         const sp = 350 / this.mmpx;   // sliding off the bed
         b.vx = -Math.cos(p1.tilt) * sp + this.rng.range(-40, 40); b.vy = Math.sin(p1.tilt) * sp * 0.5; b.w = this.rng.range(-1.5, 1.5);
         if (it.mat.steel) this.emit('steelIn');
