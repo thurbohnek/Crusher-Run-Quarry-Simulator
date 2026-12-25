@@ -19,7 +19,7 @@
    ============================================================ */
 const Impactor = (() => {
   const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
-    feeder: 3600, feedMm: [70, 340, 195], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 220, rpm: 400 };
+    feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000;   // tonnes of granite a set of bars lasts
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
   const H1 = { x: 455, y: 118 }, H2 = { x: -14, y: 372 }, A1 = -112 * Math.PI / 180, A2 = 176 * Math.PI / 180;
@@ -189,14 +189,18 @@ const Impactor = (() => {
   // AUTO: feeds up to about 80 % of the motor, and at once less when the rotor slows down
   function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.96 - sim.avgLoad) * 90, -30, 18); }
   // a slab across the chains in the inlet, or a lump between the last apron and the rotor
+  const SLAB = 'A block is stuck in the inlet. Pull it loose.';
   const lumpAt = (rad) => { const a = 187 * Math.PI / 180, r = R + rad * 0.62 + 6; return [C.x + Math.cos(a) * r, C.y + Math.sin(a) * r]; };
   function jamFind(sim, k) {
     const M = sim.m; M.jk = M.jk ?? (sim.rng() < 0.6 ? 0 : 1);
-    if (!M.jk) { for (const b of sim.rocks) if (b.x > 640 && b.x < 716 && b.y > 60 && b.y < 246 && b.rock.De > 200 * k && !b.rock.steel && !b.rock.mat.soil) { M.jk = 1; sim.stick(b, 'slab', 'pull', 'A block is stuck in the inlet. Pull it loose.'); return; } }
+    if (!M.jk) { for (const b of sim.rocks) if (b.x > 640 && b.x < 716 && b.y > 60 && b.y < 246 && b.rock.De > 200 * k && !b.rock.steel && !b.rock.mat.soil) { M.jk = 1; sim.stick(b, 'slab', 'pull', SLAB); return; } }
     else for (const b of sim.rocks) if (b.x < 330 && b.x > -70 && b.y < C.y - 20 && b.y > 150 && b.rock.De > 125 * k && b.rock.De < 210 && !b.rock.steel && !b.rock.mat.soil) { M.jk = 0; sim.stick(b, 'lump', 'part', 'A lump is wedged under the apron. Drag the apron out.'); const J = sim.jam, [x, y] = lumpAt(b.rock.rad); J.tx = x; J.ty = y; return; }
   }
+  const LUMP = 'A lump is wedged under the apron. Drag the apron out.';
+  function jamAt(sim, kind, b) { if (kind === 'slab') { sim.stick(b, 'slab', 'pull', SLAB); return; } sim.stick(b, 'lump', 'part', LUMP); const [x, y] = lumpAt(b.rock.rad); sim.jam.tx = x; sim.jam.ty = y; }
+  const sticky = (sim, kind) => { const [x, y] = lumpAt(38); return kind === 'slab' ? { De: 260, x: 668, y: 150 } : kind === 'lump' ? { De: 160, x, y } : null; };
   function jamPose(sim, J, dt) {
-    const M = sim.m, q = Math.sin(sim.time * 41), k = Math.min(1, dt * 14);
+    const M = sim.m, q = Math.sin(sim.time * 41), k = Math.min(1, dt * 6);
     if (J.kind === 'slab') { J.x += (664 - J.x) * k; J.y += (150 - J.y) * k; J.ox = -J.p * 26 + q * 1.2; J.oy = J.p * 30; J.oa = -J.p * 0.5 + q * 0.012; M.chain = 0.4; return; }
     J.x += (J.tx - J.x) * k; J.y += (J.ty - J.y) * k; J.dx = J.dy = 0; J.ox = -J.p * 16 + q * 2.4; J.oy = q * 1.5; J.oa = q * 0.03; const A = M.ap[1]; A.v = 0; A.open = Math.max(A.open, 0.05 + J.p * 0.25); sim.shake = Math.max(sim.shake || 0, 1.1);
     if (sim.rng() < dt * 9 && M.w > 5) sim.emit('sparks', { x: J.b.x + J.b.rock.rad * 0.7, y: J.b.y });
@@ -217,7 +221,7 @@ const Impactor = (() => {
       if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
       X.motor(g, -296, 566, 112, 112);
       const IN = HOUSE.slice(0, 5).concat([[96, 1092], [566, 1092]], HOUSE.slice(8, 12), [[568, 448], [722, 272], [722, 10]]);
-      X.wall(g, IN, 0, 1092, { more: (q) => {
+      X.wall(g, IN, 0, 1092, { sun: [380, 700], more: (q) => {
         // scoured lighter in a ring where the stone flies, shade under the rotor and in the sun's lee of the roof
         const s = q.createRadialGradient(C.x, C.y, R * 0.98, C.x, C.y, R * 1.55); s.addColorStop(0, 'rgba(226,218,200,.26)'); s.addColorStop(0.4, 'rgba(226,218,200,.12)'); s.addColorStop(1, 'rgba(226,218,200,0)'); q.fillStyle = s; q.fillRect(-100, 0, 820, 1100);
         X.shadow(q, C.x + 16, C.y + 28, R * 0.82, R * 1.16, 0.8); } });
@@ -227,17 +231,17 @@ const Impactor = (() => {
       const P = X.paint(T), ru = T.rust;
       // right: one welded frame under the feeder, with pockets between the ribs
       const body = [[706, 268], [1100, 268], [1100, 1090], [566, 1090], [566, 1062], [672, 890], [672, 645], [618, 565], [560, 440]]; slab(g, body, P, { w: 12 });
-      for (const [y0, y1, x0] of [[318, 428, 748], [462, 578, 748], [612, 728, 748], [762, 878, 748], [912, 1034, 748]]) for (const [a, b] of y0 === 612 || y0 === 762 ? [[x0, 900]] : [[x0, 900], [930, 1078]]) pocketBox(g, a, y0, b, y1, P);
+      for (const [y0, y1, x0] of [[322, 440, 752], [474, 590, 752], [624, 740, 752], [774, 890, 752], [924, 1040, 752]]) for (const [a, b] of [[x0, 912], [942, 1086]]) pocketBox(g, a, y0, b, y1, P);
       // roof and left wall, a shell with bolted ribs
       const shell = [[712, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075], [84, 1090], [-60, 1090], [-176, 950], [-176, 338], [528, -76], [712, -76]]; slab(g, shell, P, { w: 11 });
       for (const [y0, y1] of [[430, 560], [590, 720], [750, 880]]) pocketBox(g, -166, y0, -130, y1, P, 7);
       cut(g, [[96, 1075], [-90, 880], [-90, 392], [560, 10], [712, 10]], 34); cut(g, [[706, 268], [560, 440], [618, 565], [672, 645], [672, 890], [566, 1062]], 34);
       plates(g, [560, 10], [708, 10], 15); plates(g, [-90, 392], [560, 10], 15); plates(g, [-90, 880], [-90, 392], 15); plates(g, [96, 1075], [-90, 880], 15); plates(g, [672, 890], [566, 1062], 15, 2); plates(g, [672, 645], [672, 890], 15); plates(g, [618, 565], [672, 645], 15, 1); plates(g, [560, 440], [618, 565], 19, 1); plates(g, [706, 268], [560, 440], 19, 2);
       const row = (ax, ay, bx, by, n, r = 7) => { for (let i = 0; i <= n; i++) nut(g, ax + (bx - ax) * i / n, ay + (by - ay) * i / n, r, ru); }; row(692, -50, 552, -50, 2); row(498, -30, -110, 327, 8); row(-128, 402, -154, 402, 1, 5.5); row(-90, 1066, 10, 1066, 2);
-      for (const x of [780, 860, 960, 1040]) nut(g, x, 1062, 8, ru); for (const y of [296, 446, 596, 746, 896]) nut(g, 915, y, 6.5, ru);
+X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); for (const y of [300, 446, 596, 746, 896]) nut(g, 726, y, 10, ru); X.chips(g, [720, 286], [1090, 286], 12, 5); X.chips(g, [-80, 340], [520, -40], 9, 11); X.chips(g, [-168, 350], [-168, 930], 7, 17);
       // the hinge blocks of the aprons on the outside
       for (const H of [H1, H2]) { g.save(); g.translate(H.x, H.y); g.rotate(H === H1 ? -0.53 : -Math.PI / 2); slab(g, [[-44, -74], [44, -74], [30, -34], [-30, -34]], P, { w: 6 }); g.restore(); }
-      X.plate(g, 950, 630, 0.82, [T.name, `${T.kw} kW · 4 bars`, 'Feed 340 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 975, 756, 0.82); X.stripes(g, 706, 268, 1100, 282);
+      X.plate(g, 762, 330, 0.62, [T.name, `${T.kw} kW · 4 bars`, 'Feed 340 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 862, 332, 0.56); X.stripes(g, 706, 268, 1100, 282);
     }
     // ---------- the rotor: painted once for each amount of blur, then only turned ----------
     function rotorArt(g, wear, broken) {
@@ -306,18 +310,18 @@ const Impactor = (() => {
       g.beginPath(); for (let i = near ? 3 : 0; i < (near ? 6 : 3); i++) { const s = sw[i], L = 178 + (i * 37 % 22), n = 8; let x = 612 + (i % 3) * 26 + (near ? 9 : 0), y = 10; g.moveTo(x, y); for (let j = 0; j < n; j++) { const a = s.a * (0.35 + 0.65 * j / n); x += Math.sin(a) * L / n; y += Math.cos(a) * L / n; g.lineTo(x, y); } }
       g.lineCap = 'round'; g.strokeStyle = near ? '#101215' : '#0a0b0e'; g.lineWidth = 11; g.setLineDash([9, 9]); g.stroke(); g.strokeStyle = near ? '#b9bcbe' : '#6a6d70'; g.lineWidth = 6.5; g.stroke(); g.strokeStyle = near ? '#565a60' : '#303337'; g.lineWidth = 4; g.lineDashOffset = 9; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt';
     }
-    return { BX, lit: [120, 50, 1150, 1170], back, front, streaks, reset() { if (rot) rot.s.forEach(drop); rot = null; },
+    return { BX, storey: { id: 'vsi', up: false }, lit: [120, 50, 1150, 1170], back, front, streaks, reset() { if (rot) rot.s.forEach(drop); rot = null; },
       behind(g, sim, dt) { rotor(g, sim); chains(g, sim, false, dt); }, before(g, sim, dt) { rods(g, sim); aprons(sim); chains(g, sim, true, dt); }, over(g, sim) { barrels(g, sim); } };
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamPose, jamFree, grab, feedMin: 60, lipY: 0, free: restart,
+    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamFree, grab, feedMin: 60, lipY: 0, deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
     keep: (sim) => ({ wear: sim.m.wear.map(w => +w.toFixed(3)), broken: sim.m.broken.slice() }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
     level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact crusher', short: 'Impact', kind: 'secondary', blurb: 'Four bars throw the stone against two aprons. Fast, fierce and good for chippings.',
-  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), make: (s, o = {}) => new MachineSim(s, { machine: Impactor, seed: o.seed, weather: o.weather, set: o.set }),
-  ui: { views: { Machine: [-226, -100, 826, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
+  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), RATE: { slab: 0.25, lump: 0.25, steel: 0.15, trip: 0.08 }, make: (s, o = {}) => new MachineSim(s, { ...o, machine: Impactor }),
+  ui: { views: { Machine: [-190, -100, 910, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 20, max: 45, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 20, 45); }, show: (v) => `${Math.round(v)} m/s` },
       { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.set.gap, set: (v) => { m.set.gap = clamp(v, 25, 120); }, show: (v) => `${Math.round(v)} mm` }],
     btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, m.loadBtn(), m.slowBtn()],

@@ -3,11 +3,12 @@
 const { html } = require('./look_page');
 const KIT = { early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, sikt: true, kjegle: true, vsi: true, scalper: true, vfd: true, lights: true };
 const CSS = [70, 90, 150, 200, 255];
-// o: tier, look, view: 'near' | 'close' | 'all', kit: everything bought, secs, dpr
+const EVERY = { kjegle: true, cone: 2, vsi: true, hsi: true, gyr: true, sizer: true, mill: true, rolls: true, power: true, screen2: true, wash: true, rail: true };   // (every machine in the yard)
+// o: every: all the machines too; tier, look, view: 'near' | 'close' | 'all', kit: everything bought, secs, dpr
 const inPage = `
 window.full = (o) => {
-  const css = ${JSON.stringify(CSS)}[o.tier], up = Object.assign({ loader: Math.min(3, Math.max(1, o.tier)), vfd: true, breaker: 2, hydro: true }, o.kit ? ${JSON.stringify(KIT)} : {});
-  const key = [o.tier, o.kit ? 1 : 0, o.seed || 0].join(); let F = fulls[key];
+  const css = ${JSON.stringify(CSS)}[o.tier], up = Object.assign({ loader: Math.min(3, Math.max(1, o.tier)), vfd: true, breaker: 2, hydro: true }, o.kit || o.every ? ${JSON.stringify(KIT)} : {}, o.every ? ${JSON.stringify(EVERY)} : {});
+  const key = [o.tier, o.every ? 2 : o.kit ? 1 : 0, o.seed || 0].join(); let F = fulls[key];
   __seed(7); __t = 1000; Look.set(o.look || 'classic'); if (!window.__init) { Render.init(cv); window.__init = 1; }
   if (!F) {
     const s = Career.newGame('Full'); s.seed = 9; s.day = 130; s.tier = o.tier; s.plates0 = 0.2; s.css = css; s.feedMm = 420; Object.assign(s.up, up);
@@ -40,6 +41,13 @@ const who = (k, n = 1) => { if (!window.TRACE) return; const st = new Error().st
   for (const n of ['createLinearGradient', 'createRadialGradient', 'createPattern']) wrap(n, () => { N.grad++; who('grad'); });
   const ce = document.createElement.bind(document); document.createElement = (t, ...r) => { if (on && t === 'canvas') { N.cvs++; who('cvs'); } return ce(t, ...r); };
 }
+// how many Mpx of hidden canvases are written to: recArea(true) … recArea(false) gives the sum. Copies, clears and rectangles count for the pixels they
+// touch, a path for the whole canvas; the sheets of stones, grains and dust do not count (only small cells of them are written)
+const TOUCH = new Map(); let recA = false; window.recArea = (v) => { let t = 0; for (const [a] of TOUCH.values()) t += a; if (v) TOUCH.clear(); recA = v; return t; };
+{ const P = CanvasRenderingContext2D.prototype, sheet = (c) => (c.width === 1024 && c.height === 2048) || (c.width === 1056 && c.height === 1056) || (c.width === 2048 && c.height === 2048);
+  const area = (g, x, y, w, h) => { const m = g.getTransform(), W = Math.abs(w * m.a) + Math.abs(h * m.c), H = Math.abs(w * m.b) + Math.abs(h * m.d); return Math.min(W, g.canvas.width) * Math.min(H, g.canvas.height) / 1e6; };
+  for (const n of ['fill', 'stroke', 'fillRect', 'drawImage', 'clearRect', 'putImageData', 'fillText']) { const o = P[n]; P[n] = function (...a) { const c = this.canvas; if (recA && c !== cv && !sheet(c)) { const full = c.width * c.height / 1e6; let t = TOUCH.get(c); if (!t) { const st = new Error().stack.split('\\n').slice(2).map(l => (/at (?:Object\\.)?([\\w.$]+)/.exec(l) || [])[1]).filter(x => x && !/^(P|anonymous|Array|window|evalmachine|Script|page)/.test(x)); TOUCH.set(c, t = [0, st.slice(0, 9).join('<')]); }
+    if (t[0] < full) t[0] = Math.min(full, Math.max(t[0], n === 'drawImage' ? (a.length > 5 ? area(this, a[5], a[6], a[7], a[8]) : area(this, a[1], a[2], a.length > 3 ? a[3] : a[0].width, a.length > 3 ? a[4] : a[0].height)) : n === 'fillRect' || n === 'clearRect' ? area(this, ...a) : full)); if (/drawFxFront/.test(t[1])) t[0] = 0; } return o.apply(this, a); }; } }
 window.count = (n) => { zero(); for (const k in WHO) delete WHO[k]; let srcN = 0; for (let i = 0; i < n; i++) { __t += 16.7; tick(FULL); tick(FULL); on = true; last = null; srcs = new Set(); draw(1 / 60); on = false; srcN += srcs.size; } const r = {}; for (const k in N) r[k] = N[k] / n; r.src = srcN / n; r.screen = cv.width * cv.height / 1e6; r.over = r.mpx / r.screen;
   const w = Object.entries(WHO).map(([k, v]) => [k, v / n]).sort((a, b) => b[1] - a[1]); return { r, w, rocks: S.sim.rocks.length, parts: S.sim.parts.length, busy: S.sim.loader.busy }; };
 `;

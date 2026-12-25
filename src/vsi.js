@@ -15,8 +15,8 @@
    ============================================================ */
 // world units: 1 = 1 mm; x = 0 is the shaft; y down
 const VG = { R: 380, EYE: 104, RT: -190, RB: 30, YM: -80, XW: 860, ROOF: -300, SH: 130, LIP: 640, NB: 43, DY: 10, HOP: [[300, -600], [112, -408]], TUBE: -214, HUB: 150, FEED_Y: -706, FEED_X: -336, FEED_X0: -860, CAS: [[232, -486], [470, -318]], OUTY: 905 };
-const VSI760 = { id: 'vsi', name: 'VSI 760', mmpx: 1, kw: 160, kg: 9800, K: 10, store: 4, tipR: [45, 75], tip: 60, casR: [0, 40], tph: [30, 180], feedMm: [9, 45], rust: 0.05, paint: [[198, 192, 176], [120, 34, 30]], feedV: 900,
-  aimLoad: 0.86, aimLevel: 0.6, wearJob: 'tips', pileR: 430, belt: { x0: 520, y: 1000, inc: -640, hx: -1160, hy: 790, scale: -590 }, LIFE: 22, STEELS: [260, 560], OUTCAP: 205, BIN: 15 };   // LIFE: tonnes of gneiss a set of tips lasts (EST, shortened); BIN: kg in the slice when the hopper is full
+const VSI760 = { id: 'vsi', name: 'VSI 760', mmpx: 1, kw: 160, kg: 9800, K: 10, store: 4, tipR: [45, 75], tip: 60, casR: [0, 40], tph: [30, 180], feedMm: [9, 45], rust: 0.05, paint: [[204, 104, 34], [58, 62, 68]], feedV: 900,
+  aimLoad: 0.86, aimLevel: 0.6, wearJob: 'tips', at: [0, -80], pileR: 430, belt: { x0: 520, y: 1000, inc: -640, hx: -1160, hy: 790, scale: -590 }, LIFE: 22, STEELS: [260, 560], OUTCAP: 205, BIN: 15 };   // LIFE: tonnes of gneiss a set of tips lasts (EST, shortened); BIN: kg in the slice when the hopper is full
 class VsiSim extends MillBase {
   constructor(s, o = {}) {
     const T = VSI760, S = o.set && typeof o.set === 'object' ? o.set : {}, n = MillBase.num; super(T, s, o);
@@ -30,6 +30,7 @@ class VsiSim extends MillBase {
   wWanted() { return this.set.tip * 1000 / VG.R; }
   settings() { return { tip: this.set.tip, cas: this.set.cas, tph: this.set.tph, auto: this.set.auto, wear: this.wear.map(w => +w.toFixed(4)), broken: this.broken.slice(), bed: +this.bedFill.toFixed(2), pile: +this.pileT.toFixed(2) }; }
   // the bed: how thick it can lie at a height (steep, packed by the blows, hollowed out where the jets hit)
+  static deck(x) { return VG.FEED_Y - 6 - (VG.FEED_X - x) * 0.27; }
   static bedMax(y) { return 222 * Math.pow(clamp((y + 340) / 470, 0, 1), 1.15) - 26 * Math.exp(-(((y + 80) / 56) ** 2)); }
   get bedFill() { let a = 0, b = 0; for (let j = 0; j < VG.NB; j++) { a += this.bed[0][j] + this.bed[1][j]; b += this.bedM[j] * 2; } return clamp(a / b, 0, 1); }
   bedKg() { let a = 0; for (let j = 0; j < VG.NB; j++) a += this.bed[0][j] + this.bed[1][j]; return a * VsiSim.KGA; }
@@ -45,7 +46,7 @@ class VsiSim extends MillBase {
     }
     this.debt = Math.min(2.5, this.debt + w / 3.6 / this.K * dt);
     if (this.steelDue) { this.steelDue = 0; const p = this.grain(VG.FEED_X0, VG.FEED_Y - 12, this.feedV, 0, 0.1, 34, MATS.steel, 0.5, 4); p.lay = 0; this.bal.steelIn++; this.emit('steelIn'); this.event('steelIn'); }
-    while (this.debt > 0) { const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.25)), mat = this.pickMat(), fl = this.rng() < 0.42 ? 0.5 + this.rng() * 0.4 : this.rng() * 0.3, kg = 0.55e-9 * mat.rho * d * d * d * (fl > 0.42 ? 0.6 : 1), p = this.grain(VG.FEED_X0 - this.rng() * 26, 0, this.feedV, 0, kg, d, mat, fl, 4); p.y = VG.FEED_Y - p.r * 0.8 - this.rng() * 12; this.take(kg); this.debt -= kg; }
+    while (this.debt > 0) { const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.25)), mat = this.pickMat(), fl = this.rng() < 0.42 ? 0.5 + this.rng() * 0.4 : this.rng() * 0.3, kg = 0.55e-9 * mat.rho * d * d * d * (fl > 0.42 ? 0.6 : 1), p = this.grain(VG.FEED_X0 - this.rng() * 26, 0, this.feedV, 0, kg, d, mat, fl, 4); p.y = VG.FEED_Y - p.r * 0.8 - this.rng() * 12; if (this.above) { p.lay = p.r * 0.8 + this.rng() * 10; p.x = VG.FEED_X0 + 20 + this.rng() * 90; p.y = -1090 - this.rng() * 60; p.st = 8; p.vx = 30; p.vy = 300; } this.take(kg); this.debt -= kg; }
   }
   binStep(dt) {
     const T = this.tier, M = this.m, open = M.state === 'run' && M.w > 0.7 * M.w0 && this.lid < 0.01 && !this.svc && this.pitKg < 12, c = this.set.cas / 100, cap = 200 / 3.6 / this.K, want = Math.min(cap, (this.bin / T.BIN) * 1.7 * cap); if (!open || this.bin <= 0) return;
@@ -62,11 +63,11 @@ class VsiSim extends MillBase {
     if (this.jamN % 2 === 0) {
       const P = [[-112, -40], [-60, -96], [40, -104], [106, -52], [96, 24], [58, 84], [-34, 92], [-92, 34]].map(([x, y]) => ({ x: x * (0.95 + this.rng() * 0.08), y: y * (0.9 + this.rng() * 0.15), f: false })), b = this.addRock(P, -1040, VG.FEED_Y - 92, 0.2, this.pickMat(), {}); if (!b) return false; this.jamKg = this.tier.BIN * 0.22; b.rock.mass = this.jamKg; this.take(this.jamKg); this.jam = { kind: 'plug', b, x: b.x, y: b.y, r: 105, hp: 4, hp0: 4, t: 0, hit: 0 }; return true;
     }
-    this.crust = 1; this.jam = { kind: 'crust', x: 0, y: VG.RT, r: 120, hp: 5, hp0: 5, t: 0, hit: 0, set: 1, kg: 0 }; return true;
+    this.crust = 1; this.jam = { kind: 'crust', mx: 262, my: VG.RT + 90, x: 0, y: VG.RT, r: 120, hp: 5, hp0: 5, t: 0, hit: 0, set: 1, kg: 0 }; return true;
   }
   jamHold(dt) {
     const J = this.jam; if (!J) return; if (J.kind === 'crust') { J.x = Math.sin(this.vis + 0.5) * 285; J.y = VG.RT - 34; J.front = Math.cos(this.vis + 0.5); return; }
-    const b = J.b, x1 = VG.FEED_X; if (!J.set) { if (b.x < x1) { b.x += this.feedV * dt; b.y = VG.FEED_Y - 92; J.vy = 0; } else { J.vy += this.g * dt; b.y += J.vy * dt; b.x += (0 - b.x) * Math.min(1, dt * 7); b.a += (0 - b.a) * Math.min(1, dt * 6); if (b.y > -418) { b.y = -418; b.x = 0; b.a = 0; J.set = 1; J.t = 0; this.kick = 1.3; this.emit('impact', { x: 0, y: -418, v: 6, m: 150 }); this.emit('dust', { x: 0, y: -400, amount: 0.8, mat: b.rock.mat.key }); } } } else { b.x = 0; b.y = -418 + J.hit * 8; }
+    const b = J.b, x1 = VG.FEED_X; if (!J.set) { if (b.x < x1) { b.x += this.feedV * dt; b.y = (this.above ? Math.max(-1180, VsiSim.deck(b.x)) : VG.FEED_Y) - 92; J.vy = 0; } else { J.vy += this.g * dt; b.y += J.vy * dt; b.x += (0 - b.x) * Math.min(1, dt * 7); b.a += (0 - b.a) * Math.min(1, dt * 6); if (b.y > -418) { b.y = -418; b.x = 0; b.a = 0; J.set = 1; J.t = 0; this.kick = 1.3; this.emit('impact', { x: 0, y: -418, v: 6, m: 150 }); this.emit('dust', { x: 0, y: -400, amount: 0.8, mat: b.rock.mat.key }); } } } else { b.x = 0; b.y = -418 + J.hit * 8; }
     J.x = b.x; J.y = b.y;
   }
   onJam(J, x, y) { return J.kind === 'crust' ? Math.abs(x) < VG.R + 80 && y > VG.RT - 130 && y < VG.RB + 90 : Math.hypot(x - J.x, y - J.y) < J.r + 70; }
@@ -79,6 +80,12 @@ class VsiSim extends MillBase {
     if (J.kind === 'crust') { this.crust = 0; this.chunks(J.x, J.y, 8, 0.4); this.emit('split', { x: J.x, y: J.y }); return; }
     const r = J.b.rock, n = 26; let left = this.jamKg; this.removeRock(J.b); this.emit('split', { x: 0, y: -418, mat: r.mat.key }); for (let i = 0; i < n; i++) { const kg = i === n - 1 ? left : this.jamKg / n; left -= kg; const p = this.grain((this.rng() - 0.5) * 170, -430 + (this.rng() - 0.5) * 130, 0, 200, kg, 20 + 24 * this.rng(), r.mat, 0.2, 6); p.s = this.rng() < 0.5 ? -1 : 1; p.x = clamp(p.x, -78, 78); }
   }
+  faults() { if (this.broken.some(Boolean)) return this.prob('tip', 0, VG.YM); if (this.pitKg > 5) return this.prob('trip', 0, 600); if (Math.max(...this.wear) > 0.95) return this.prob('worn', 0, VG.YM); return null; }
+  causeOwn(kind) {
+    if (kind === 'tip') { this.broken[(this.rng() * 3) | 0] = 1; this.vib = 0.4; return true; } if (kind === 'worn') { this.wear = this.wear.map(() => 0.96 + this.rng() * 0.04); return true; }
+    if (kind === 'crust') { this.jamN = 1; return this.makeJam(); } this.jamN = 0; if (!this.makeJam()) return false; const J = this.jam; J.b.x = 0; J.b.y = J.y = -418; J.b.a = 0; J.x = 0; J.set = 1; J.t = 0; return true;
+  }
+  mendAll() { this.broken = [0, 0, 0]; if (Math.max(...this.wear) > 0.8) this.wear = [0.02, 0.02, 0.02]; for (const p of this.pit) { p.gone = 0; p.st = 1; p.y = VG.OUTY + 8; p.vy = 300; p.x = clamp(p.x, -240, 240); this.parts.push(p); } this.pit.length = 0; this.pitKg = 0; }
   crewWork() { return this.broken.some(Boolean) || Math.max(...this.wear) > 0.97 ? () => this.newTips() : null; }
   // ---------- a blow: v m/s, eff: how much of it breaks stone. The pieces share the mass exactly ----------
   blow(p, v, eff, s) {
@@ -120,7 +127,8 @@ class VsiSim extends MillBase {
     for (let i = 0; i < n0; i++) {
       const p = P[i]; if (p.gone) continue; p.rot += p.vr * dt;
       switch (p.st) {
-        case 4: p.x += this.feedV * (M.feedV ? 1 : 0) * dt; if (p.x > VG.FEED_X) { p.st = 9; p.vx = this.feedV; p.vy = 0; } break;
+        case 4: p.x += this.feedV * (M.feedV ? 1 : 0) * dt; if (this.above) p.y = VsiSim.deck(p.x) - p.lay - Math.abs(Math.sin(this.rt * 40 + p.id)) * 5; if (p.x > VG.FEED_X) { p.st = 9; p.vx = this.feedV; p.vy = 0; } break;
+        case 8: { p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const d = VsiSim.deck(p.x) - p.lay; if (p.y > d) { p.y = d; p.st = 4; p.vy = 0; p.vr = -4; } break; }   // from the machine above, down on the screen
         case 9: {   // falling into the hopper; it lies there until the gate lets it go
           p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const top = lerp(VG.HOP[1][1], VG.HOP[0][1] + 20, clamp(this.bin / T.BIN, 0, 1)); if (p.x > 250) p.vx = -Math.abs(p.vx) * 0.3; if (p.y > top - this.lid * 230) { this.bin += p.kg; p.gone = 2; this.binMix.push(p); if (this.rng() < 0.15) this.emit('impact', { x: p.x, y: p.y, v: 2, m: p.kg * 6, mat: p.mat.key }); } break; }
         case 5: { p.q += dt * 3.2; const [A, B] = VG.CAS, k = Math.min(1, p.q * p.q); p.x = p.s * (lerp(A[0], B[0], k) + p.o * k); p.y = lerp(A[1], B[1], k); if (k >= 1) { p.st = 0; p.vx = p.s * 40 * this.rng(); p.vy = 420; } break; }
@@ -188,15 +196,16 @@ class VsiSim extends MillBase {
     if (this.good > 0.95) return ['Full speed! It cannot run better.', '']; return ['Stone breaks stone: sand and square chips.', ''];
   }
 }
+VsiSim.SAY = { plug: 'A lump blocks the rotor.', crust: 'Stone has caked on the rotor.', tip: 'A tip is broken.', worn: 'The tips are worn out.', trip: 'The motor has tripped.', steel: 'Steel in the rotor.' };
 VsiSim.KGA = 1.7e3 * 1e-9 * 30 * VG.DY;   // kg for one unit of thickness in one step of the bed: packed stone, a slice 30 mm deep (EST)
 
 for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize']) VsiSim.prototype[k] = Sim.prototype[k];
 
 if (typeof Stations !== 'undefined') Stations.add({
-  id: 'vsi', name: 'VSI sand crusher', short: 'VSI', blurb: 'A fast rotor throws stone against stone: sand and cubical chips', owned: (s) => !!(s.up && s.up.vsi), kind: 'secondary',
-  make: (s, o) => new VsiSim(s, o || {}).warm(3.5),
+  id: 'vsi', name: 'VSI sand crusher', short: 'VSI', blurb: 'A fast rotor throws stone against stone: sand and cubical chips', owned: (s) => !!(s.up && s.up.vsi), kind: 'secondary', SAY: VsiSim.SAY, RATE: { plug: 0.16, crust: 0.13, tip: 0.05, trip: 0.04 },
+  make: (s, o) => new VsiSim(s, o || {}).warm(2.6),
   ui: {
-    views: { Whole: [-1000, -840, 1180, 1190], Chamber: [-900, -640, 900, 420], Rotor: [-40, -520, 900, 420] },
+    views: (s) => ({ Chamber: [-930, -640, 420, 1500], Whole: s.above ? [-1350, -2360, 1400, 1300] : [-1350, -1300, 1400, 1700], Rotor: [-40, -520, 900, 420] }),
     rows: (s) => [MillBase.feedRow(s, 5),
       { id: 'tip', lab: 'Rotor speed', min: s.tier.tipR[0], max: s.tier.tipR[1], step: 1, get: () => s.set.tip, set: (v) => { s.set.tip = clamp(v, ...s.tier.tipR); }, show: (v) => `${Math.round(v)}<small> m/s</small>` },
       { id: 'cas', lab: 'Cascade', min: s.tier.casR[0], max: s.tier.casR[1], step: 1, get: () => s.set.cas, set: (v) => { s.set.cas = clamp(v, ...s.tier.casR); }, show: (v) => `${Math.round(v)}<small> %</small>` }],

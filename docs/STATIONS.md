@@ -14,7 +14,7 @@ Decided by the lead chat on Ørjan's mandate ("many new machines that crush ston
 { id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'one line',
   owned: (s) => bool,              // from s.up
   kind: 'secondary' | 'line',      // secondary: crushes the jaw's coarse stone; pay = bonus on today's value. line: own stone, own income
-  make: (s, o) => sim,             // s = save, o = { seed, weather, set } (set: what settings() gave last time, may be missing or damaged)
+  make: (s, o) => sim,             // s = save, o = { seed, weather, set, plant } (set: what settings() gave last time, may be missing or damaged; plant: [ids owned, the jaw too])
   ui: { views: {Name:[x0,y0,x1,y1], ...} (first = default) | (sim)=>views,
         rows:  (sim) => [{ id, lab, min, max, step, get(), set(v), show(v) -> html, auto?: {get(), tog()} }],   // at most 3 sliders
         btns:  (sim) => [{ t, small, cls?, on() }],                                       // at most 4, first = Start/Stop
@@ -52,7 +52,7 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
   `SAY` { kind: 'What is wrong.' }, `calm(save)` -> factor (1 = nothing, 0.5 = half as often). First problem after 15 s, 20 s between two, none while
   he is in the middle of one, the crew after 45 s.
 - When he comes to a machine with a problem, `sim.cause(kind)` makes it real; `sim.problem` ({ kind, text } or null; without it, `sim.jam`) says when it is over. A machine
-  the crew has put right, or one opened for the first time, gets `sim.settle()` (a full, working machine at once). The jaw: `sim.wedgeIn()`.
+  the crew has put right gets `sim.settle()` (a full, working machine at once), in the pause menu or when he comes. `make` must give a full machine by itself. The jaw: `sim.wedgeIn()`.
 - Ignoring everything costs nothing. Fixing adds 9 to 21 well-run seconds inside the bonus there already is (`Plant.credit`).
 
 ## Files and owners (do not edit the others' files; ask by leaving a note in your report)
@@ -70,3 +70,24 @@ New source files: add the name to `order` (before 'audio') or `DRAW` in build.js
   idle time, the rest at the jaw a picture now and then (game.js `staPrep`, `Render.stationPrep`). Every cache of finished pictures must call `made()` right after it has
   stored one. A machine he leaves is kept as it stands until another of its family is opened or the shift ends.
 - `voice()` -> { g, f, l, o, og }: the machine's own running sound (see VOICES in audio.js, where cone, gyr, mill and vsi have theirs). Events are pitched per machine (PITCH).
+
+## How to put something in the yard cheaply (owner of the frame: `perf`; for `st-yard` and everybody who draws behind the machine)
+The surroundings are **finished pictures** (`sceneShow` in render.js): painted for a few hours of the day only, in 9–22 bands across the screen, one band a
+picture at most, long before they are needed, and then only copied. So anything that stands still costs nothing per picture. Fill in the hooks from your own
+file in `DRAW` (`YARD` is in the Render closure):
+```
+YARD.key   = (sim) => text;                          // everything the still part depends on: owned machines, size, paint. Another text = painted anew (in bands, unseen)
+YARD.still = function* (g, sim, C, weather, L) {}     // the still machines. g is in world units (x, y as drawPile, the ground at y 1130). `yield` after each machine
+YARD.live  = (sim, C, L, time) => {}                  // every picture, on ctx, world units, after the heaps and before the jaw
+```
+- **`still` is called once for each band** with the same g transform (moved), clipped by the canvas. It must draw exactly the same every time: no `Math.random()`, no
+  clock, no state of a running machine. Light only from L (or `lightAt(view.hour, weather)`), never from what the last picture had. Keep it under ~1 ms of
+  script a call: bake each machine once into a sprite (`bake`-style canvas at the size it is seen, at most ~0.3 Mpx, `made()` after storing) and copy that.
+  Skip what is outside the band: `const M = g.getTransform(), y = Y * M.d + M.f` against 0 and `g.canvas.height`.
+- Never `getImageData`, never copy a picture to a tiny canvas to force it out (that fetches it back from the graphics chip): use `flush(c)`, and only before the surroundings are shown.
+- **`live` budget for the whole yard: 60 copies, 5 path fills, no gradients, no new canvases, from ONE sheet** (one canvas with all belts' marks, wheels, lamps in
+  their three colours, glow, sieve frames side by side). A lamp is one `drawImage` from it; a running belt a row of marks from it; a shaking screen its sprite moved by a pixel.
+  Dust: `puff(x, y, 1, ...)` now and then, never a loop of its own. Nothing when the view is close (`view.camZ`: test `hid(x, y, r)` first).
+- A state that changes seldom (a machine stops, a lamp goes red) belongs in `live`, not in `key`.
+- Canvases that change while they are shown: repaint at most ~0.1 Mpx a picture and ask first: `if (room(px)) { spend(px); ... }`; big ones in parts with `tileStep`.
+- Check: `node test/scene_test.js 4 new all 1` (no picture repaints more than 0.3 Mpx) and `node test/draw_calls_test.js 4 classic,new kit`.

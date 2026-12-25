@@ -20,14 +20,15 @@
   }
   function make(s, o = {}) {
     const size = sizeOf(s), T = CONES[size], q = o.set && typeof o.set === 'object' ? o.set : {}, own = q.size === size;   // another cone since last time: its own setting
-    let mat = 'gneis'; try { const d = Career.deposit(s); mat = Object.keys(d).sort((a, b) => d[b] - d[a]).find(k => MATS[k] && !MATS[k].soil) || mat; } catch (e) { /* the usual rock */ }
-    const sim = new ConeSim({ size, seed: o.seed, mat, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
+    let mat = 'gneis', mats = null; try { mats = MillBase.matsOf(s); } catch (e) { /* the usual rock */ } try { const d = Career.deposit(s); mat = Object.keys(d).sort((a, b) => d[b] - d[a]).find(k => MATS[k] && !MATS[k].soil) || mat; } catch (e) { /* the usual rock */ }
+    const sim = new ConeSim({ size, seed: o.seed, mat, mats, plant: o.plant, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
     if (own && fin(q.rpm)) sim.setRpm(clamp(q.rpm, T.rpm * 0.7, T.rpm * 1.25));
     if (own && q.auto === false && fin(q.tph)) { sim.set.auto = false; sim.set.tph = clamp(q.tph, 0, T.tph[1] * 1.1); }
     // what stations.js asks of a machine, where cone.js does not say it itself
     if (!('good' in sim)) Object.defineProperty(sim, 'good', { get: () => good(sim) });
     if (!('tphNow' in sim)) Object.defineProperty(sim, 'tphNow', { get: () => sim.tphOut });
     const more = sim.settings; sim.settings = () => Object.assign({ css: sim.set.css, rpm: sim.set.rpm, auto: !!sim.set.auto, tph: Math.round(sim.set.tph || 0) }, more ? more.call(sim) : {}, { size });
+    if (sim.settle) sim.settle();                       // the first picture is a machine at work
     return sim;
   }
   const M0 = (s) => s.m.state;
@@ -57,10 +58,10 @@
     return ['Filling the chamber.', ''];
   }
   Stations.add({
-    id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary',
+    id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE,
     owned: (s) => !!s.up.kjegle, make,
     ui: {
-      views: { Chamber: [-600, -470, 600, 500], Whole: [-790, -760, 850, 1160], Side: [90, -170, 640, 460] },
+      views: (s) => ({ Close: ConeSim.near(s.below), Whole: s.below ? [-900, -860, 960, 1640] : [-1500, -860, 960, 1200], Side: [90, -170, 640, 460] }),
       rows: (s) => [
         { id: 'feed', lab: 'Feed', min: 0, max: Math.round(s.tier.tph[1] * 1.1 / 10) * 10, step: 5, big: 10, get: () => s.set.auto ? (s.feedNow || 0) : s.set.tph, set: (v) => { s.set.auto = false; s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
           auto: { get: () => s.set.auto, tog: () => { s.set.auto = !s.set.auto; if (!s.set.auto) s.set.tph = Math.round((s.feedNow || 0) / 5) * 5; return s.set.auto ? 'Auto: the feeder follows the level in the hopper.' : 'Manual feed: keep the level in the green.'; } } },

@@ -37,7 +37,7 @@ const Rolls = (() => {
         b.addShape(Array.from({ length: n }, (_, i) => ({ x: r * Math.cos(i / n * TAU), y: r * Math.sin(i / n * TAU) })), o); if (big) for (let i = 0; i < P.n; i++) b.addShape(toothPoly(P, i, sg > 0 ? 0.5 : 0, 0), o); W.add(b); p.rolls.push(b); }
       return p; });
     const hs = new Phys.Body(Phys.STATIC); hs.tag = 'house'; const o = { friction: 0.35, restitution: 0.12, tag: 'liner' };
-    for (const p of [ [[-70, -80], [-70, 150], [-150, 150], [-150, -80]], [[-70, 150], [40, 296], [16, 316], [-150, 200]], [[766, 140], [622, 290], [646, 312], [790, 200]],          // hopper
+    for (const p of [ [[-70, -700], [-70, 150], [-150, 150], [-150, -700]], [[-70, 150], [40, 296], [16, 316], [-150, 200]], [[766, 140], [622, 290], [646, 312], [790, 200]],          // hopper
       [[-95, 292], [-95, 960], [-170, 960], [-170, 292]], [[755, 292], [755, 960], [830, 960], [830, 292]], [[-150, 190], [-60, 270], [-95, 300], [-170, 300]], [[790, 190], [710, 262], [755, 300], [830, 300]],
       [[-95, 590], [72, 706], [60, 726], [-95, 660]], [[755, 590], [592, 706], [604, 726], [755, 660]],                                                                        // plates that lead the stone to the lower pair
       [[-95, 960], [60, 1075], [40, 1090], [-170, 1090]], [[755, 960], [602, 1075], [622, 1100], [830, 1090]], [[566, 1075], [640, 1075], [640, 1200], [566, 1200]] ]) hs.addShape(v2(p), o);
@@ -90,6 +90,7 @@ const Rolls = (() => {
       }
       p.cake = Math.max(0, p.cake - dt * 0.012 * run01);   // the scrapers keep at it
     }
+    for (const b of sim.rocks) if (b.x < 790 && b.vy < -650 && !b.rock.up) b.vy = -650;   // (a stone squeezed by the teeth hops, it does not fly)
     // nothing lies still on the plates: the whole machine shakes a little
     for (const b of sim.rocks) if (b.x < 755 && !b.rock.passed && !b.rock.held) { const v = Math.abs(b.vx) + Math.abs(b.vy); b.rock.lazy = v < 40 ? (b.rock.lazy || 0) + dt : 0; if (b.rock.lazy > 0.8) { b.rock.lazy = 0.3; b.vx += (CX - b.x) * 0.35 + (sim.rng() - 0.5) * 90; b.vy -= 40 + sim.rng() * 70; } }
   }
@@ -110,24 +111,24 @@ const Rolls = (() => {
     const IN = [[-70, -80], [-70, 150], [40, 296], [-95, 296], [-95, 960], [60, 1075], [60, 1092], [602, 1092], [602, 1075], [755, 960], [755, 292], [622, 292], [766, 140], [766, -80]];
     function back(g) {
       if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
-      X.wall(g, IN, -80, 1092, { more: (q) => {
+      X.wall(g, IN, -80, 1092, { sun: [120, 560], more: (q) => {
         // slots in the far wall where the shafts of the right rolls slide
         for (const P of PAIR) { const x = CX + half(P, 40); q.fillStyle = '#0b0d11'; q.beginPath(); q.roundRect(x - 60, P.y - 46, 190, 92, 14); q.fill(); q.strokeStyle = 'rgba(255,250,236,.2)'; q.lineWidth = 3; q.stroke(); }
-        q.fillStyle = lin(q, CX - 170, 0, CX + 170, 0, [0, 'rgba(226,218,200,0)'], [0.5, 'rgba(226,218,200,.22)'], [1, 'rgba(226,218,200,0)']); q.fillRect(CX - 170, 160, 340, 930);
+        q.fillStyle = lin(q, CX - 170, 0, CX + 170, 0, [0, 'rgba(226,218,200,0)'], [0.5, 'rgba(226,218,200,.22)'], [1, 'rgba(226,218,200,0)']); q.fillRect(CX - 170, -80, 340, 1172);
         for (const P of PAIR) for (const s of [-1, 1]) X.shadow(q, CX + s * half(P, 40) + 14, P.y + 24, P.R * 0.8, P.R * 1.38, 0.72); } });
       X.pit(g);
     }
     function front(g) {
       const P = X.paint(T), ru = T.rust;
       const body = [[772, 156], [1100, 156], [1100, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [622, 292], [766, 140]]; slab(g, body, P, { w: 12 });
-      for (const [y0, y1] of [[214, 340], [374, 520], [554, 700], [734, 880], [914, 1036]]) for (const [a, b] of [[y0 > 900 ? 800 : 830, 942], [972, 1078]].slice(0, y0 === 554 || y0 === 734 ? 1 : 2)) pocketBox(g, a, y0, b, y1, P);
+      for (const [y0, y1] of [[204, 330], [364, 490], [524, 650], [684, 810], [844, 970]]) for (const [a, b] of [[822, 950], [980, 1086]]) pocketBox(g, a, y0, b, y1, P);
       const left = [[-70, -80], [-70, 150], [40, 296], [-95, 296], [-95, 960], [60, 1075], [60, 1090], [-60, 1090], [-172, 990], [-172, 210], [-128, 150], [-128, -80]]; slab(g, left, P, { w: 11 }); for (const [y0, y1] of [[330, 470], [500, 640], [670, 810], [840, 960]]) pocketBox(g, -163, y0, -131, y1, P, 7);
       // the pocket over the rolls and the plates between the pairs are cut: their steel shows
       cut(g, [[766, 140], [622, 292], [755, 292], [755, 590]], 28); cut(g, [[755, 660], [755, 960], [602, 1075]], 28); cut(g, [[60, 1075], [-95, 960], [-95, 660]], 28); cut(g, [[-95, 590], [-95, 296], [40, 296], [-70, 150]], 28);
       slab(g, [[-95, 590], [72, 706], [60, 726], [-95, 668]], mixc(P, [40, 44, 52], 0.4), { w: 5 }); slab(g, [[755, 590], [592, 706], [604, 726], [755, 668]], mixc(P, [40, 44, 52], 0.4), { w: 5 });
       plates(g, [-70, 150], [-70, -80], 15); plates(g, [40, 296], [-70, 150], 16, 2); plates(g, [766, 140], [622, 292], 16, 2); plates(g, [-95, 960], [-95, 296], 13); plates(g, [755, 296], [755, 960], 13); plates(g, [72, 706], [-95, 590], 13, 2); plates(g, [755, 590], [592, 706], 13, 2); plates(g, [60, 1075], [-95, 960], 15); plates(g, [755, 960], [602, 1075], 15);
-      for (let y = -46; y < 150; y += 80) nut(g, -102, y, 7, ru); for (let y = 240; y < 300; y += 60) nut(g, -140, y, 7, ru); for (const y of [357, 537, 717, 897]) { nut(g, 808, y, 7.5, ru); nut(g, 957, y, 7.5, ru); } for (const x of [700, 800, 900, 1000, 1070]) nut(g, x, 1062, 8, ru);
-      X.plate(g, 965, 578, 0.72, [T.name, `${T.kw} kW · 4 rolls`, 'For softer rock', `${T.weight} t · built ${T.year}`]); X.button(g, 985, 750, 0.72); X.stripes(g, 772, 156, 1100, 170);
+      for (let y = -46; y < 150; y += 80) nut(g, -102, y, 7, ru); for (let y = 240; y < 300; y += 60) nut(g, -140, y, 7, ru); for (const y of [200, 347, 507, 667, 827, 985]) nut(g, 799, y, 10, ru); X.foot(g, 612, 1100, 1090, P, ru, [660, 720, 830, 890, 1000, 1060], [786, 170]); X.chips(g, [790, 176], [1090, 176], 11, 5); X.chips(g, [-164, 240], [-164, 960], 8, 17); X.chips(g, [-120, -70], [-120, 130], 4, 9);
+      X.plate(g, 826, 216, 0.56, [T.name, `${T.kw} kW · 4 rolls`, 'For softer rock', `${T.weight} t · built ${T.year}`]); X.button(g, 988, 218, 0.56); X.stripes(g, 772, 156, 1100, 170);
     }
     function rollArt(g, p, sg) {
       const P = p.P, w = clamp(p.wear, 0, 1), big = P.h > 15, off2 = sg > 0 ? 0.5 : 0;
@@ -151,24 +152,26 @@ const Rolls = (() => {
         g.lineJoin = 'round'; for (const [c, l, o] of [['#101216', 17, 0], [rgb(mixc([226, 166, 30], [236, 62, 34], hot)), 12, 0], ['rgba(255,250,224,.55)', 3, -3]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); for (let i = 0; i <= 7; i++) g.lineTo(x0 + 8 + (w - 16) * i / 7 + o, y + (i % 2 ? 26 : -26) + o); g.stroke(); } g.lineJoin = 'miter';
         for (const b of [L, Rr]) { g.save(); g.translate(b.x, y); X.part('block', '', -44, -44, 96, 100, blockArt); g.rotate(b.a); X.part('axle', '', -20, -20, 40, 40, (c) => { for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, v = Math.pow(Math.abs(Math.cos(a - 0.93)), 5); c.fillStyle = rgb(mixc([92, 98, 106], [240, 240, 234], v)); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 19, a, a + TAU / 24 + 0.02); c.fill(); } c.fillStyle = '#14161b'; c.fillRect(-4, -19, 8, 10); c.fillStyle = '#ffc52e'; c.fillRect(-2.5, 6, 5, 9); }, { finish: false }); g.restore(); } }
     }
-    return { BX, lit: [120, 120, 1150, 1180], back, front, before() {}, over: blocks,
+    return { BX, storey: { id: 'mill', up: true }, lit: [120, 120, 1150, 1180], back, front, before() {}, over: blocks,
       behind(g, sim) { for (const p of sim.m.pairs) for (const i of [0, 1]) { const b = p.rolls[i], n = p.P.R + p.P.h + 8; g.save(); g.translate(b.x, b.y); g.rotate(b.a); X.part('roll' + p.k + i, Math.round(p.wear * 10) + '|' + Math.round(p.cake * 6), -n, -n, n * 2, n * 2, (c) => rollArt(c, p, i ? 1 : -1), { finish: false }); g.restore(); X.sheen(b.x, b.y, p.P.R); } } };
   }
   // a hard lump that rides on top of the upper pair: the teeth cannot get hold of it before somebody presses it down
-  function jamFind(sim, k) { const P = PAIR[0]; let best = null; for (const b of sim.rocks) { const r = b.rock; if (r.De > 175 * k && !r.steel && !r.mat.soil && Math.abs(b.x - CX) < 110 && b.y < P.y - 40 && b.y > P.y - P.R - r.rad - 40 && (!best || r.De > best.rock.De)) best = b; } if (best) sim.stick(best, 'rider', 'press', 'A hard lump rides on the rolls. Press it down.'); }
-  function jamPose(sim, J, dt) { const P = PAIR[0], q = Math.sin(sim.time * 26), k = Math.min(1, dt * 12), rad = J.b.rock.rad, h = half(P, sim.m.pairs[0].gap); J.x += (CX - J.x) * k; J.y += (P.y - Math.sqrt(Math.max(400, (P.R + P.h * 0.6 + rad * 0.82) ** 2 - h * h)) - J.y) * k; J.dx = J.dy = 0; const free = 1 - J.p; J.ox = Math.sin(sim.time * 9) * 5 * free; J.oy = J.p * 42 - Math.abs(q) * 9 * free; J.oa = Math.sin(sim.time * 7) * 0.12 * free; sim.m.pairs[0].open = Math.max(sim.m.pairs[0].open, J.p * 26); if (sim.rng() < dt * 5) sim.emit('grind', { x: J.b.x, y: J.b.y + rad, mass: 0.4 }); }
+  const RIDER = 'A hard lump rides on the rolls. Press it down.';
+  function jamFind(sim, k) { const P = PAIR[0]; let best = null; for (const b of sim.rocks) { const r = b.rock; if (r.De > 175 * k && !r.steel && !r.mat.soil && Math.abs(b.x - CX) < 110 && b.y < P.y - 40 && b.y > P.y - P.R - r.rad - 40 && (!best || r.De > best.rock.De)) best = b; } if (best) sim.stick(best, 'rider', 'press', RIDER); }
+  const jamAt = (sim, kind, b) => sim.stick(b, 'rider', 'press', RIDER), sticky = (sim, kind) => kind === 'rider' ? { De: 250, x: CX, y: PAIR[0].y - 128 } : null;
+  function jamPose(sim, J, dt) { const P = PAIR[0], q = Math.sin(sim.time * 26), k = Math.min(1, dt * 5), rad = J.b.rock.rad, h = half(P, sim.m.pairs[0].gap); J.x += (CX - J.x) * k; J.y += (P.y - Math.sqrt(Math.max(400, (P.R + P.h * 0.6 + rad * 0.82) ** 2 - h * h)) - J.y) * k; J.dx = J.dy = 0; const free = 1 - J.p; J.ox = Math.sin(sim.time * 9) * 5 * free; J.oy = J.p * 42 - Math.abs(q) * 9 * free; J.oa = Math.sin(sim.time * 7) * 0.12 * free; sim.m.pairs[0].open = Math.max(sim.m.pairs[0].open, J.p * 26); if (sim.rng() < dt * 5) sim.emit('grind', { x: J.b.x, y: J.b.y + rad, mass: 0.4 }); }
   function jamFree(sim, J) { const b = J.b, x = b.x, y = b.y + b.rock.rad * 0.5; sim.m.pairs[0].ov = 500; sim.emit('snap', { x, y, mass: b.rock.mass, mat: b.rock.mat.key }); sim.emit('split', { x, y, mass: 50, mat: b.rock.mat.key }); sim.shatter(b, 5, x, y, { fines: 0.03, kick: 120, spin: 3, lift: 0 }); }
   // sized stone: under the lower gap and a bit, with little dust
   function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.4) / 0.4, 0, 1) * (1 - 0.5 * Math.max(...sim.m.pairs.map(p => p.cake))) * (sim.m.pairs.some(p => p.open > 18) ? 0.6 : 1); }
   // AUTO: keeps the hopper about half full
   function auto(sim) { const M = sim.m; return sim.avgLoad > 0.95 ? -60 : clamp((0.78 - sim.lv) * 60, -30, 14); }
-  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, toothPoly, defaults: { feed: 330, v: 1.1, gap1: 100, gap2: 35 }, sliders: [['feed', 0, 420], ['v', 0.6, 2.6], ['gap2', 20, 80]], jamFind, jamPose, jamFree, feedMin: 60,
+  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, toothPoly, defaults: { feed: 330, v: 1.1, gap1: 100, gap2: 35 }, sliders: [['feed', 0, 420], ['v', 0.6, 2.6], ['gap2', 20, 80]], jamFind, jamAt, sticky, wearOut: (sim) => { for (const p of sim.m.pairs) p.wear = 1; }, out: [4, 45], full: [{ n: 16, x0: 60, x1: 600, y0: 60, y1: 290, mm: [90, 230], ok: (x, y, r) => y < 280 - Math.abs(x - CX) * 0.3 }, { n: 34, x0: 40, x1: 620, y0: 600, y1: 720, mm: [50, 95], ok: (x, y, r) => y < 700 - Math.abs(x - CX) * 0.28 && y > 612 }], jamPose, jamFree, feedMin: 60,
     soft: true, keep: (sim) => ({ wear: sim.m.pairs.map(p => +p.wear.toFixed(3)) }), worn: (sim) => Math.max(...sim.m.pairs.map(p => p.wear)), level: (sim) => sim.m.hop || 0, quality, auto };
   return api;
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'rolls', name: 'Four-roll crusher', short: 'Rolls', kind: 'line', blurb: 'Two pairs of toothed rolls crack softer rock twice, with little dust.',
-  owned: (s) => !!(s.up && s.up.rolls), make: (s, o = {}) => new MachineSim(s, { machine: Rolls, seed: o.seed, weather: o.weather, set: o.set }),
-  ui: { views: { Machine: [-186, -110, 880, 1222], 'Upper pair': [-100, 90, 780, 720], 'Lower pair': [-100, 560, 780, 1200], Plant: [-1800, -900, 2300, 1330] },
+  owned: (s) => !!(s.up && s.up.rolls), RATE: { rider: 0.45, steel: 0.15, trip: 0.06 }, make: (s, o = {}) => new MachineSim(s, { ...o, machine: Rolls }),
+  ui: { views: { Machine: [-150, -110, 930, 1222], 'Upper pair': [-100, 90, 780, 720], 'Lower pair': [-100, 560, 780, 1200], Plant: [-1800, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'v', lab: 'Roll speed', min: 0.6, max: 2.6, step: 0.1, get: () => m.set.v, set: (v) => { m.set.v = clamp(v, 0.6, 2.6); }, show: (v) => `${v.toFixed(1)} m/s` },
       { id: 'gap2', lab: 'Lower gap', min: 20, max: 80, step: 5, get: () => m.set.gap2, set: (v) => { m.set.gap2 = clamp(v, 20, 80); }, show: (v) => `${Math.round(v)} mm` }],
     btns: (m) => [m.goBtn(), { t: 'New teeth', small: 'all four rolls', on: () => m.change(() => Rolls.newTeeth(m), 'New teeth on all four rolls.') }, m.loadBtn(), m.slowBtn()],

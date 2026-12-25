@@ -24,6 +24,7 @@ const GG = {
   THROAT: [448, -52], RIM: [880, -560], LRIM: [-690, -640], TOP: -720,                       // top of the concaves, upper edge of the hopper, the level the trucks stand on
   W: 470, OUT: 790, POCKET: { w: 470, top: 1250, bot: 1690, w1: 330, cap: 5200 },   // surge pocket: half width above and below; kg of the slice when level
   APRON: [[-300, 1742], [560, 1742]], BELT: [[430, 1920], [1900, 1700]], SCALE: 1180, GROUND: 1130,
+  LOW: 2500,                                                             // with the sizer below: where the stones disappear between its teeth
   TAIL: [-690, -1010], BED: 1420, HINGE: [-800, -1200, 230]               // tail of a body tipped right up, its length; its hinge and how far the tail is behind it
 };
 class GyrSim {
@@ -34,7 +35,8 @@ class GyrSim {
     this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false };
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
     this.minMw = 15; this.K = 3.6;                                           // EST: the picture is a slice; the whole ring is about this many slices
-    this.SZ = GyrSim.SZ; this.mat = MATS[o.mat || 'gneis'];
+    this.SZ = GyrSim.SZ; this.mat = MATS[o.mat || 'gneis']; this.mats = o.mats && o.mats.length ? o.mats : [[this.mat, 1]];
+    this.below = ConeSim.owns(o.plant, 'sizer');             // it stands above the sizer: the apron feeder drops straight into that one's hopper, there is no belt
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, 95, 170, T.rpm), tph: num(q.tph, 0, T.tph[1], o.tph ?? 1600), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.F = [0, 0]; this.fill = [0, 0]; this.high = [0, 0]; this.level = 0; this.drop = 0; this.clearing = 0; this.tramp = null; this.sumJ = 0; this.good = 0; this.calmT = 0; this.load = 0; this.loadS = 0; this.ease = 0; this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.kick = 0; this.slowT = 0; this.calm = 12; this.sinceJam = 0;
     this.D = { crushes: 0, tramps: 0, trips: 0, trucks: 0, blows: 0, bridges: 0, freed: 0, back: 0 };
@@ -66,7 +68,7 @@ class GyrSim {
   lowOf(css) { return (css + this.wearMm - this.tier.css[0]) / this.mmpx / -this.n.y; }
   get wearMm() { return this.wear * 34; }                 // EST: how much worn liners widen the gap
   get cssTrue() { return this.set.css + this.wearMm; }
-  reline() { this.wear = 0; this.emit('reline'); this.event('reline'); return true; }
+  reline() { this.wear = 0; this.wornOut = false; this.emit('reline'); this.event('reline'); return true; }
   get my() { return this.low + this.drop; }
   swing(s) { return this.strokePx / 2 * Math.cos(this.m.theta) * (s ? 1 : -1); }
   gapNow(s) { return this.tier.css[0] + (this.my * -this.n.y + this.strokePx / 2 - this.swing(s)) * this.mmpx; }     // mm, across the lower part, side 0 = left, 1 = right
@@ -80,6 +82,36 @@ class GyrSim {
     for (let i = 0; i < 22; i++) { const s = i % 2 ? 1 : -1, r = (i / 22), y = 470 - r * 1000, d = lerp(230, 620, Math.min(1, r * 1.2)) * (0.8 + this.rng() * 0.4), x = s * (y < -120 ? 300 : (this.faceX(y) + this.wallX(y)) / 2); this.offer(d, x, y, 0, 0); }
     for (let i = 0; i < 240 && i > -1; i++) this.world.step(1 / 240);
     this.toPocket(this.POCKET0(), 0);
+  }
+  // ---------- problems (docs/PLANT.md) ----------
+  get problem() {
+    const J = this.jam, c = this.tramp && this.tramp.b, st = c && !c.dead ? c : this.metal && !this.metal.dead ? this.metal : null;
+    if (this.m.state === 'trip') return { kind: 'trip', text: 'the motor has tripped on a full chamber', x: 0, y: 300 };
+    if (J) return { kind: 'bridge', text: 'blocks are stuck in the mouth', x: J.b.x, y: J.b.y };
+    if (st) return { kind: 'steel', text: 'steel in the chamber', x: st.x, y: st.y };
+    return this.wornOut && this.wear > 0.9 ? { kind: 'worn', text: 'the liners are worn out', x: 300, y: 450 } : null;
+  }
+  cause(kind) {
+    if (kind === 'worn') { this.wear = Math.max(this.wear, 0.96); this.wornOut = true; return true; }
+    if (kind === 'trip') { if (this.level < 0.5) this.settle(); const M = this.m; M.state = 'trip'; M.why = 'heat'; M.w = 0; M.heat = 0.9; this.D.trips++; this.calmT = -14; this.emit('trip'); this.event('trip', { why: 'heat' }); return true; }
+    const s = this.rng() < 0.5 ? 1 : -1;
+    if (kind === 'steel') { const y = 210, x = s * (this.faceX(y) + this.wallX(y)) / 2, P = this.steelPoly(); for (const b of this.rocks.slice()) if (Math.hypot(b.x - x, b.y - y) < b.rock.rad + 80) this.unput(b); const b = this.metal = this.addRock(P, x, y, s * 1.2, MATS.steel); if (!b) return false; this.bal.steelIn++; this.emit('steelIn'); return true; }
+    // 'bridge': a block too big for the mouth sits in it, others lie on top, and the chamber under it is empty
+    if (this.stuck && !this.stuck.dead) return true; const x = s * 296, y = -86; for (const b of this.rocks.slice()) if (b.x * s > 0 && !b.rock.steel && (b.y > 0 || Math.hypot(b.x - x, b.y - y) < b.rock.rad + 150)) this.unput(b);
+    const b = this.offer(1190, x, y, 0, 0, this.mat); if (!b) return false; b.rock.big = 1; b.type = Phys.KINEMATIC; b.invM = b.invI = 0; this.wedged = b;   // (it is held where it sits until the hammer has split it or the mantle is let down)
+    for (let i = 0; i < 5; i++) this.offer(lerp(260, 420, this.rng()), s * (250 + i * 76), -330 - (i % 2) * 70, 0, 0);
+    for (let i = 0; i < 90; i++) this.world.step(1 / 240); for (const q of this.rocks) if (Math.hypot(q.vx, q.vy) > 150) q.vx = q.vy = 0; this.world.events.length = 0; this.fill[s > 0 ? 1 : 0] = 0; this.stuck = b; this.stuckT = 2.4; this.calm = 0; this.D.bridges++; this.event('bridge'); return true;
+  }
+  settle() {
+    const M = this.m; M.state = 'run'; M.w = M.w0; M.heat = M.stallT = M.runup = M.pendingJ = M.block = 0; this.clearing = this.drop = this.yieldT = this.ease = 0; this.tramp = this.metal = this.stuck = this.wedged = null; this.stuckT = 0; this.calm = 12; this.steelDue = 0; this.brk.on = 0; this.brk.b = this.brk.hand = null;
+    for (const b of this.rocks.slice()) if (b.rock.steel) { this.removeRock(b); this.bal.steelIn--; } else if (b.rock.big && b.y > -330) this.unput(b); if (this.wornOut) { this.wear = 0; this.wornOut = false; }
+    this.low = this.lowOf(this.set.css); this.pose(0, true);
+    const C = this.rocks.map(b => [b.x, b.y, b.rock.rad]); let hop = 0, cham = 0; for (const b of this.rocks) if (b.y < 20) hop += b.rock.A; else if (b.y < 760) cham += b.rock.A; let n = 0;
+    const put = (d, x, y) => { const r = d / 2 / this.mmpx / 0.88; for (const c of C) if (Math.hypot(c[0] - x, c[1] - y) < (c[2] + r) * 0.92) return 0; C.push([x, y, r]); this.offer(d, x, y, 0, 0); n++; return r * r * 2.3; };
+    for (let i = 0; i < 240 && cham < 118000; i++) { const y = lerp(520, 40, i / 240), s = i % 2 ? 1 : -1, g = this.gapAt(y); cham += put(Math.min(560, g * 0.8 * this.mmpx * 0.88 * (0.7 + 0.3 * this.rng())), s * (this.faceX(y) + g / 2), y); }
+    for (let i = 0; i < 300 && hop < 205000; i++) { const y = lerp(-110, -470, Math.pow(i / 300, 0.8)), d = lerp(300, 720, this.rng()), r = d / 2 / this.mmpx, s = i % 2 ? 1 : -1; hop += put(d, s * lerp(130 + r, this.wallX(y) * (s > 0 ? 1 : 0.82) - r, this.rng()), y); }
+    if (n) for (let i = 0; i < 90; i++) this.world.step(1 / 240); for (const b of this.rocks) { if (Math.hypot(b.vx, b.vy) > 200) b.vx = b.vy = 0; b.rock.hangT = 0; } this.world.events.length = 0;
+    if (this.pocket.kg < GG.POCKET.cap * 0.3) this.toPocket(this.POCKET0(), 0); this.inKg.length = 0; for (let i = 0; i < 4; i++) this.meters(1); this.loadS = this.load = clamp(this.load, 0.6, 0.9); this.calmT = Math.max(this.calmT, 4); for (let i = 0; i < 4; i++) this.rate(2); return true;
   }
   POCKET0() { const kg = GG.POCKET.cap * 0.42; this.take(kg); return kg; }
   // ---------- drive (the motor is the one of the cone and the jaw) ----------
@@ -110,7 +142,7 @@ class GyrSim {
     if (big) { const d = 1180 + u() * 260; L.push({ d, big: 1 }); A += Math.pow(d / this.mmpx, 2) * 0.7; }
     while (A < area0 && L.length < 17) { const d = lerp(250, 860, Math.pow(u(), 1.25)); L.push({ d }); A += Math.pow(d / this.mmpx, 2) * 0.72; }
     L.sort((a, b) => a.d - b.d); const M = []; for (const it of L) M.splice(Math.floor(u() * (M.length + 1)), 0, it);
-    for (const it of M) { const fol = u() * Math.PI; it.poly = Poly.simplify(Rocks.genBlockPoly(it.d / 2 / this.mmpx / 0.88, this.mat, u, fol), 2.4, 0.015); it.fol = fol; it.a = u() * TAU; it.r = Poly.radius(it.poly); it.mat = this.mat; it.id = (u() * 1e6) | 0; }
+    for (const it of M) { const fol = u() * Math.PI; it.poly = Poly.simplify(Rocks.genBlockPoly(it.d / 2 / this.mmpx / 0.88, it.mat = this.pickMat(), u, fol), 2.4, 0.015); it.fol = fol; it.a = u() * TAU; it.r = Poly.radius(it.poly); it.id = (u() * 1e6) | 0; }
     if (this.steelDue || (this.sinceSteel > 7 && u() < 0.22)) { this.steelDue = 0; this.sinceSteel = 0; const p = this.steelPoly(); M.splice(1 + Math.floor(u() * 3), 0, { d: 520, poly: p, r: Poly.radius(p), a: 0.1, steel: 1, mat: MATS.steel, id: 1 }); }
     // where they lie in the body: s along it from the tail, h above its floor
     const line = []; for (const it of M) { const w = it.r * 0.86; let s = 60 + w, h = w * 0.9, best = null; for (let x = 50 + w; x < GG.BED - 60 - w; x += 22) { let y = w * 0.86; for (const o of line) { const dx = x - o.s, rr = (w + o.w) * 0.92; if (Math.abs(dx) < rr) y = Math.max(y, o.h + Math.sqrt(rr * rr - dx * dx)); } const c = y + x * 0.05; if (!best || c < best.c) best = { c, s: x, h: y }; } if (best) { s = best.s; h = best.h; } it.s = s; it.h = h; it.w = w; line.push(it);
@@ -148,7 +180,7 @@ class GyrSim {
     const x = GG.TAIL[0] + 90 + it.r * 0.6, y = GG.TAIL[1] + 40, far = this.fill[1] + this.high[1] < this.fill[0] + this.high[0], b = this.addRock(it.poly, x, y, it.a, it.mat, { tex: it.rock.tex }); if (!b) return; for (const k of ['id', 'vpoly', 'cv', 'cvk', 'cvn', 'cvWet', 'cvLook', 'dirty', 'lc', 'lcn', 'lspx', 'lk', 'la', 'lx', 'ly', 'lcon', 'still', 'pa']) if (it.rock[k] !== undefined) b.rock[k] = it.rock[k]; if (b.rock.cv) b.rock.fromLoad = true; if (it.rock.cell) { b.rock.cell = it.rock.cell; if (it.rock.cell.own === it.rock) it.rock.cell.own = b.rock; } it.rock.cv = it.rock.lc = it.rock.cell = null; b.vx = far ? 620 + this.rng() * 720 : 160 + this.rng() * 460; b.vy = 170; b.w = 0.8 + this.rng();
     if (it.steel) { this.bal.steelIn++; this.emit('steelIn'); this.event('steelIn'); } else { this.take(b.rock.mass); b.rock.big = it.big || 0; if (b.rock.mass > 150 && this.time - (this.dumpT || -1) > 0.7) { this.dumpT = this.time; this.emit('dump', { x, y, mass: Math.min(90, b.rock.mass * 0.2) }); } this.emit('dust', { x: x + 40, y: y + 70, amount: 1.4, mat: this.mat.key }); }
   }
-  offer(d, x, y, vx, vy, mat = this.mat) { const fol = this.rng() * Math.PI, b = this.addRock(Rocks.genBlockPoly(d / 2 / this.mmpx / 0.88, mat, this.rng, fol), x, y, this.rng() * TAU, mat, { fol }); if (b) { b.vx = vx; b.vy = vy; this.take(b.rock.mass); } return b; }
+  offer(d, x, y, vx, vy, mat = this.pickMat()) { const fol = this.rng() * Math.PI, b = this.addRock(Rocks.genBlockPoly(d / 2 / this.mmpx / 0.88, mat, this.rng, fol), x, y, this.rng() * TAU, mat, { fol }); if (b) { b.vx = vx; b.vy = vy; this.take(b.rock.mass); } return b; }
   // ---------- crushing ----------
   crushStep(dt) {
     const M = this.m, tM = new Map(), tB = new Map(), T = this.tier, w01 = clamp(M.w / M.w0, 0, 1.1), spd = clamp(M.w / (T.rpm / 60 * TAU), 0, 1.3), head = this.headB, bowl = this.bowlB;
@@ -163,7 +195,7 @@ class GyrSim {
       for (let d = 0; d < 3 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tB.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o) || (o.x > 0 ? 1 : 0) !== s) continue; prev.set(o, b); nq.push(o); } } q = nq; }
       if (!end) continue; const chain = []; for (let b = end; b; b = prev.get(b)) chain.push(b);
       const cf = tB.get(end), ang = Math.atan2(cf.y - cm.y, cf.x - cm.x); let w = null, wF = Infinity; const steel = chain.find(b => b.rock.steel);
-      for (const b of chain) { done.add(b); const r = b.rock; if (r.steel || this.time - r.born < 0.16) continue; const F = Rocks.Fcrit(r, ang) * (1 - 0.35 * r.crushT); if (F < wF) { wF = F; w = b; } }
+      for (const b of chain) { done.add(b); const r = b.rock; if (r.steel || b === this.wedged || this.time - r.born < 0.16) continue; const F = Rocks.Fcrit(r, ang) * (1 - 0.35 * r.crushT); if (F < wF) { wF = F; w = b; } }
       if (steel && (!w || chain.length === 1)) { if (this.gapAt(steel.y) < 205) this.trampHit(steel, s, dt); continue; } if (!w) continue;
       want[s] += Math.min(wF, Fav) * T.ring * 0.55; if (wF > Fav) { M.block = Math.max(M.block, 0.5); continue; }
       // big blocks take several squeezes: first a crack, then they come apart
@@ -254,7 +286,9 @@ class GyrSim {
       if (p.y > this.pocketTop() - r * 0.3) { if (p.poly) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, mat: p.mat.key }); this.toPocket(p.kg, p.size, p.mat, p.flat, p.id ?? p.rock.id); p.gone = 1; }
     } else if (p.st === 2) {   // on the apron
       p.x += this.apron * dt; p.a = p.a0; p.y = GG.APRON[0][1] - r * 0.8 - p.lay; if (p.x > GG.APRON[1][0] + 10) { p.st = 3; p.vx = this.apron + 40; p.vy = 0; }
+    } else if (p.st === 3 && this.below) { p.vy = Math.min(1500, p.vy + this.g * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 3; if (p.x > 850) { p.x = 850; p.vx = -40; } if (!p.counted && p.y > 1900) { p.counted = 1; this.weigh(p); } if (p.y > GG.LOW) p.gone = 1;
     } else if (p.st === 3) { const [a, b] = GG.BELT, yb = lerp(a[1], b[1], clamp((p.x - a[0]) / (b[0] - a[0]), 0, 1)) - r * 0.8 - p.lay * 0.4; p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 3; if (p.y > yb) { p.st = 4; p.y = yb; if (r > 12) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, belt: true, mat: p.mat.key }); } }
+    else if (this.below) p.gone = 1;
     else { const [a, b] = GG.BELT, k = (p.x - a[0]) / (b[0] - a[0]); p.x += this.beltV * dt; p.y = lerp(a[1], b[1], k) - r * 0.8 - p.lay * 0.4; if (!p.counted && p.x > GG.SCALE) { p.counted = 1; this.weigh(p); } if (k > 1) p.gone = 1; }
   }
   // the pocket keeps what fell into it as a queue: first in, first out
@@ -283,9 +317,10 @@ class GyrSim {
   // a bridge: the mouth on one side is blocked, the chamber under it runs empty although there is stone above
   bridge(dt) {
     const run = this.m.state === 'run' && this.clearing <= 0; let c = null; if (run) for (const s of [0, 1]) { if (this.fill[s] > 0.42) continue; let up = 0, top = null, tv = 0; for (const b of this.rocks) if ((b.x > 0 ? 1 : 0) === s && b.y < 60 && b.y > -620 && !b.rock.steel && Math.hypot(b.vx, b.vy) < 120) { up += b.rock.A; const v = b.rock.De * (1 + clamp((b.y + 560) / 420, 0, 1)); if (v > tv) { tv = v; top = b; } } if (up > 30000 && top && top.rock.De > 200) c = top; }
+    if (this.wedged) { if (this.wedged.dead) this.wedged = null; else if (this.clearing > 0) { const b = this.wedged; this.wedged = null; b.type = Phys.DYNAMIC; b.setMass(b.rock.mass, b.rock.mass * Poly.inertia(b.rock.poly)); } else { c = this.wedged; this.calm = 0; } }
     // never one bridge after the other: for a while after the last one a new arch is shaken down by the strokes
     this.calm = Math.max(0, this.calm - dt); this.sinceJam += dt; if (this.stuck) { this.sinceJam = 0; this.calm = 17; } else if (c && this.calm > 0) { c.vy += 90; c.w += (this.rng() - 0.5) * 1.6; if ((this.shakeT = (this.shakeT || 0) + dt) > 2.5) { this.shakeT = 0; this.crush(c, { ang: 1.5, cm: { x: c.x, y: c.y - 20 }, cf: { x: c.x, y: c.y + 20 }, n: 2, s: c.x > 0 ? 1 : 0 }); } c = null; }
-    if (c) { this.stuckT += dt; if (this.stuckT > 1.6 && !this.stuck) { this.stuck = c; this.D.bridges++; this.event('bridge'); } else if (this.stuck) this.stuck = c; } else { this.stuckT = Math.max(0, this.stuckT - dt * 1.5); if (!this.stuckT) this.stuck = null; }
+    if (this.wedged && !run) return; if (c) { this.stuckT += dt; if (this.stuckT > 1.6 && !this.stuck) { this.stuck = c; this.D.bridges++; this.event('bridge'); } else if (this.stuck) this.stuck = c; } else { this.stuckT = Math.max(0, this.stuckT - dt * 1.5); if (!this.stuckT) this.stuck = null; }
     if (this.stuck && this.stuckT > (this.set.auto ? 7 : 12) && this.brk.on <= 0) this.breaker(true);   // the shift's own operator sees it too, but he takes his time
   }
   watch(dt) {
@@ -321,15 +356,18 @@ class GyrSim {
       const b = this.rocks[i], r = b.rock; if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.15); if (b.y < out - 60 || Math.abs(b.x) > 640) continue;
       this.removeRock(b); if (this.tramp && this.tramp.b === b) this.tramp = null; this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: clamp(b.w, -5, 5), w: clamp(b.w, -5, 5), vx: clamp(b.vx, -150, 150), vy: Math.min(b.vy, 900), kg: r.mass, mat: r.mat, size: ConeSim.sieve(r.minW, r.De, r.th * this.mmpx), flat: r.minW / Math.max(1, r.De) < 0.6 ? 1 : 0, id: r.id, st: 1 });
     }
+    if (this.metal && this.metal.dead) this.metal = null;
     const F = this.fly; let w = 0; for (const p of F) { if (p.st === 1) p.a += p.va * dt; this.fall(p, p.rock ? p.rock.minW / this.mmpx * 0.5 : p.r, dt); if (!p.gone) F[w++] = p; } F.length = w; this.apronStep(dt);
     if (this.stepN % 2 === 0) this.partStep(dt * 2); if (this.stepN % 6 === 0) { this.meters(dt * 6); this.bridge(dt * 6); this.rate(dt * 6); } if (this.stepN % 30 === 0) this.watch(dt * 30);
   }
 }
 GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.LOADKG = 3300;
 for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
-for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'dispose']) GyrSim.prototype[k] = ConeSim.prototype[k];
+for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'dispose', 'pickMat', 'unput']) GyrSim.prototype[k] = ConeSim.prototype[k];
 Object.defineProperty(GyrSim.prototype, 'cubic', Object.getOwnPropertyDescriptor(ConeSim.prototype, 'cubic'));
-GyrSim.VIEWS = { Crusher: [-960, -1180, 960, 1240], Station: [-2490, -2440, 990, 2060], Chamber: [-560, -440, 560, 830], Below: [-640, 1000, 1500, 2060] };
+GyrSim.RATE = { bridge: 0.32, trip: 0.04, steel: 0.06, worn: 0.01 };    // EST, per minute of play while nobody is looking
+GyrSim.viewsOf = (m) => m.below ? Object.assign({}, GyrSim.VIEWS, { Crusher: [-1040, -1060, 880, 2500], Station: [-2490, -2440, 1240, 2900] }) : GyrSim.VIEWS;
+GyrSim.VIEWS = { Crusher: [-1040, -1180, 880, 1240], Station: [-2490, -2440, 990, 2060], Chamber: [-560, -440, 560, 830], Below: [-640, 1000, 1500, 2060] };
 // ---------- the station: what the player sees and can do (docs/STATIONS.md) ----------
 GyrSim.GREEN = [0.4, 1];
 // steel that is still above the mantle, in the body of the truck or in the hopper
@@ -337,9 +375,10 @@ GyrSim.steelNear = (m) => m.rocks.some(b => b.rock.steel && b.y < 420) || !!m.tr
 Stations.add({
   id: 'gyr', name: 'Gyratory crusher', short: 'Gyratory', blurb: 'Quarry trucks tip straight into it. The biggest blocks of all, crushed slowly and without a pause.', kind: 'line',
   owned: (s) => !!(s && s.up && s.up.gyr),
-  make: (s, o = {}) => { void s; return new GyrSim({ seed: o.seed, weather: o.weather, set: o.set }); },
+  RATE: GyrSim.RATE,
+  make: (s, o = {}) => { const mats = MillBase.matsOf(s), m = new GyrSim({ seed: o.seed, weather: o.weather, set: o.set, plant: o.plant, mats, mat: mats.slice().sort((a, b) => b[1] - a[1])[0][0].key }); m.settle(); return m; },
   ui: {
-    timeK: 1, views: GyrSim.VIEWS,
+    timeK: 1, views: (m) => GyrSim.viewsOf(m),
     rows: (m) => [
       { id: 'feed', lab: 'Trucks', min: 0, max: m.tier.tph[1], step: 100, get: () => m.set.auto ? clamp(Math.round(m.tphIn / 100) * 100, 0, m.tier.tph[1]) : m.set.tph, set: (v) => { m.set.auto = false; m.set.tph = clamp(v, 0, m.tier.tph[1]); }, show: (v) => `${Math.round(v)}<small> t/h</small>`, auto: { get: () => m.set.auto, tog: () => { m.set.auto = !m.set.auto; if (!m.set.auto) m.set.tph = clamp(Math.round(m.tphIn / 100) * 100, 0, m.tier.tph[1]); return m.set.auto ? 'Auto: the next truck comes when there is room for its load.' : 'By hand: the trucks come at the rate you set, full hopper or not.'; } } },
       { id: 'css', lab: 'Setting', min: m.tier.css[0], max: m.tier.css[1], step: 5, get: () => m.set.css, set: (v) => m.setCss(v), show: (v) => `${Math.round(v)}<small> mm</small>` },
