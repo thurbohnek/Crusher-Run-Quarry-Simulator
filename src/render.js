@@ -684,6 +684,7 @@ const Render = (() => {
   }
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
+    if (PREP) { if (sim.isPlant && sim.isPlant !== 'bench') sim.near(ctx, C); return; }   // (only the pictures it is put together from)
     const nu = Look.on ? 20 : 40, u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * nu) / nu;   // (New: more to paint, so half as often)
     const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen, Look.tag, Look.on ? Math.round(L.dark * 12) : ''].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
@@ -2015,7 +2016,7 @@ const Render = (() => {
     if (key === lastKey) return;
     lastKey = key; const lg = [skyK, faceK, gravK, machBase(sim, save), upStr, RS].join('|'); if (lg !== layerFor) layerGen++; layerFor = lg; layers.tag = Look.tag;   // (more or less detail does not make the surroundings old)
     if (layers.skyKey !== skyK) {
-      drop(layers.bgA); drop(layers.bgB); drop(layers.range);
+      if (layers.skyKey === 'plant') stashSky(); else { drop(layers.bgA); drop(layers.bgB); drop(layers.range); }
       finishJob('sky|' + skyK);   // painted (or begun) while the office showed?
       if (!(preSky && preSky.key === skyK)) preSky = Object.assign({ key: skyK }, drain(skyGen(save, weather, RS)));   // (the range is drawn at most at 0.6 × RS: half-size far scene, ≤ 1.2 scale)
       layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; layers.skyKey = skyK;
@@ -2884,11 +2885,41 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
+  // ---------- a machine made ready before it is opened: its pictures are painted one at a time, while nothing depends on the time ----------
+  // stationPrep(sim, C, weather, opt) runs one of its frames on a hidden canvas and leaves it as soon as one new picture is ready (the
+  // caches call made()); again and again until a whole frame needs nothing new. Returns true when done. Nothing of the running game is touched
+  let PREP = null; const STOP = {};
+  const made = () => { if (PREP && performance.now() >= PREP.until) throw STOP; };
+  function stationPrep(sim, C, weather, opt) {
+    const sky = sim.isPlant ? 'plant|' + skyKeyOf(null, weather) : '';
+    if (sky && !(prePl && prePl.key === sky) && !(layers.skyKey === 'plant' && plKey === sky)) {   // the far scene of the cone, the gyratory, the mill and the VSI
+      if (prepSky && prepSky.key !== sky) prepSky = null; if (!prepSky) prepSky = { key: sky, gen: skyGen(null, weather, RS) };
+      const r = prepSky.gen.next(); if (r.done) { dropSky(prePl); prePl = Object.assign({ key: sky }, r.value); prepSky = null; } return false;
+    }
+    if (sim.isPlant) {
+      const faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather); if (!faceC.has(faceK)) { addOnce('face|' + faceK, () => faceGen(null, weather, { gneis: 1 }, 9), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); }); stepJob('face|' + faceK); return false; }
+      if (!gravC.has(gravK)) { addOnce('grav|' + gravK, () => gravelGen(weather), (c) => { settle(c); keep(gravC, gravK, () => c, layers.gravel); }); stepJob('grav|' + gravK); return false; }
+    }
+    const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return true;
+    const c = off(8, 8), k0 = { ctx, QK, fr: frameNo, sb: spriteBudget, lb: litBudget, lq: lowQ, ln: lightNow, nw: lookNew, zs: cam.zSettled, zt: cam.zT, sn: Object.assign({}, seen), vw: Object.assign({}, view) };
+    PREP = { until: performance.now() + (opt && opt.ms || 0) }; let ok = false;
+    try { ctx = c.getContext('2d'); K.frame(sim, C, weather, opt || {}); ok = true; } catch (e) { if (e !== STOP) { PREP = null; throw e; } }
+    finally { PREP = null; ctx = k0.ctx; QK = k0.QK; frameNo = k0.fr + 1; spriteBudget = k0.sb; litBudget = k0.lb; lowQ = k0.lq; lightNow = k0.ln; lookNew = k0.nw; cam.zSettled = k0.zs; cam.zT = k0.zt; Object.assign(seen, k0.sn); Object.assign(view, k0.vw); drop(c); }
+    return ok;
+  }
+  const addOnce = (key, gen, done) => { if (!jobs.has(key)) jobs.set(key, { gen: gen(), done }); };
+  function stepJob(key) { const j = jobs.get(key); if (!j) return false; const r = j.gen.next(); if (r.done) { jobs.delete(key); j.done(r.value); } return true; }
+  // the sky and the hills of the place that is left are kept for the way back: one set for the jaw, one for the machines
+  let prePl = null, plKey = '', prepSky = null; const dropSky = (o) => { if (o) { drop(o.bgA); drop(o.bgB); drop(o.range); } };
+  function stashSky() {
+    if (!layers.bgA) return; const o = { bgA: layers.bgA, bgB: layers.bgB, range: layers.range }; layers.bgA = layers.bgB = layers.range = null;
+    if (layers.skyKey === 'plant') { if (prePl !== o) dropSky(prePl); prePl = Object.assign({ key: plKey }, o); } else { dropSky(preSky); preSky = Object.assign({ key: layers.skyKey }, o); } layers.skyKey = null;
+  }
   let PlantKit = null, BenchKit = null;   // set by plant_draw.js (isPlant machines) and bench_draw.js (MachineSim)
   // a machine the player runs himself (stations.js), either kind. C: camera { Z, ox, oy } · opt: { dt, hour, time, shake }
   function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; K.frame(sim, C, weather, opt || {}); return true; }
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

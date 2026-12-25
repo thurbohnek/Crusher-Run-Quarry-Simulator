@@ -47,19 +47,19 @@ ok(IDS.every(id => Stations.get(id) || !UPGRADES.find(u => u.id === id).req(comp
 for (const id of IDS) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 {
   const buyable = (e, t) => { const s = company(Career, e, t, {}); return IDS.filter(id => UPGRADES.find(u => u.id === id).req(s)).join(' '); };
-  ok(buyable(6, 0) === 'mill' && buyable(6, 1) === 'mill sizer' && buyable(6, 2) === 'mill sizer rolls' && buyable(6, 3) === 'mill sizer rolls gyr' && buyable(1, 3) === 'mill', 'for sale: PE-400 mill, PE-600 + sizer, PE-900 + rolls, PE-1200 + gyratory; the original economy only the mill');
-  for (const [id, tier, econ] of [['mill', 0, 6], ['mill', 1, 1], ['sizer', 1, 6], ['rolls', 2, 6], ['gyr', 3, 6]]) {
+  ok(buyable(6, 0) + buyable(6, 1) + buyable(1, 1) === '' && buyable(6, 2) === 'mill' && buyable(6, 3) === 'mill sizer rolls' && buyable(6, 4) === 'mill sizer rolls gyr' && buyable(1, 3) === 'mill', 'for sale: nothing before the PE-900; then the mill, from the PE-1200 the sizer and the four-roll, from the PE-1500 the gyratory; the original economy only the mill'); let last = 99;
+  for (const [id, tier, econ] of [['mill', 2, 1], ['mill', 2, 6], ['sizer', 3, 6], ['rolls', 3, 6], ['gyr', 4, 6]]) {
     const s = company(Career, econ, tier, {}), u = UPGRADES.find(x => x.id === id), p = Career.priceOf(s, u); s.money = p - 1; ok(Career.buyUpgrade(s, id) === 'money' && !s.up[id], `${id}: ${p} (econ ${econ})`);
     s.money = p + 5; const v0 = Career.machineValue(s); ok(Career.buyUpgrade(s, id) === 'ok' && s.money === 5 && Career.owned(s, id) && Career.buyUpgrade(s, id) === 'no' && Career.machineValue(s) > v0, '   bought once, and worth something to the bank');
     const c = company(Career, econ, tier, {}); s.money = c.money; const D = (x) => fakeD(1000, x);
     const day = (s0, x) => { const q = JSON.parse(JSON.stringify(s0)); NEW.reseed(5); const m = q.money; Career.endDay(q, D(x), null); return Math.round(q.money - m); };
     const n0 = day(c), n1 = day(s), n2 = day(s, { sta: { [id]: { t: 150, g: 150 } } }), n3 = day(s, { dayF: 0.02 });
-    ok(p / (n1 - n0) >= 20 && p / (n1 - n0) <= 30 && Math.abs((n2 - n0) / (n1 - n0) - 1.4) < 0.01, `   pays ${n1 - n0} a shift by itself (${(p / (n1 - n0)).toFixed(1)} shifts to pay it back), ${n2 - n0} when run well (${(p / (n2 - n0)).toFixed(1)})`);
+    ok(p / (n1 - n0) >= 40 && p / (n1 - n0) <= Math.min(55, last + 0.1) && (last = p / (n1 - n0)) && Math.abs((n2 - n0) / (n1 - n0) - 1.4) < 0.01, `   pays ${n1 - n0} a shift by itself (${(p / (n1 - n0)).toFixed(1)} shifts to pay it back), ${n2 - n0} when run well (${(p / (n2 - n0)).toFixed(1)})`);
     ok(n3 - n0 <= (n1 - n0) * 0.03, '   a shift ended at once earns no day of it');
   }
 }
 { // the upgrade of the economy: no windfall
-  const s = company(Career, 1, 1, {}); s.up.mill = true; const d1 = Career.lineDay(s, 'mill'); s.whatsNew6 = 'kept'; Career.upgradeEcon(s); ok(s.econ === 6 && Career.lineDay(s, 'mill') === d1, `a mill bought on the old economy earns ${d1} after the upgrade too`);
+  const s = company(Career, 1, 1, {}); s.tier = 2; s.up.mill = true; const d1 = Career.lineDay(s, 'mill'); s.whatsNew6 = 'kept'; Career.upgradeEcon(s); ok(s.econ === 6 && Career.lineDay(s, 'mill') === d1, `a mill bought on the old economy earns ${d1} after the upgrade too`);
   delete s.up.mill; s.money = 1e7; Career.buyUpgrade(s, 'mill'); ok(Career.lineDay(s, 'mill') === d1 * 6, 'one bought at the new price earns the new income');
 }
 { // rescue

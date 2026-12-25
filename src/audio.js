@@ -358,7 +358,7 @@ const Sound = (() => {
   function play(b, o = {}) {
     if (!ac || !ready || !b) return;
     if (voices > 30 && !o.force) return;
-    const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = o.rate || 1;
+    const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = (o.rate || 1) * (o.force ? 1 : pitch);
     const g = ac.createGain(); g.gain.value = o.gain ?? 1;
     let node = src.connect(g);
     if (o.pan !== undefined && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node = node.connect(p); }
@@ -388,7 +388,19 @@ const Sound = (() => {
   // The machine loops (motor, feeder, loader, belt ...) only exist while the plant can be heard: a second
   // after the shift is left (office, title, pause) they are faded out over 50 ms, stopped and disconnected,
   // and built again (silent, then eased up by update) when the shift resumes. Wind and rain stay.
-  const MACH = ['motorBus', 'hum50', 'hum100', 'hum150', 'whine', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'crushBed'];
+  const MACH = ['motorBus', 'hum50', 'hum100', 'hum150', 'whine', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'crushBed', 'voice', 'voiceO', 'voiceL'];
+  // What each machine of the player's own sounds like (stations.js). A machine may say it itself: voice() -> { g, f: how loud and how bright its
+  // rush of stone and air is, l: pulses a second (teeth, bars, strokes), o, og: its hum, in Hz and loudness }. These are the ones that do not
+  const u1 = (s) => { const M = s.m; return M.w0 > 0 ? clamp((M.w || 0) / M.w0, 0, 1.4) : 0; }, l1 = (s) => clamp(+s.load || 0, 0, 1.5), hz = (s, d) => (s.m.w || 0) / TAU || d;
+  const VOICES = {
+    cone: (s) => { const u = u1(s), l = l1(s); return { g: 0.03 * u + 0.075 * l * u, f: 240 + 190 * l, l: hz(s, 5) * 2, o: 58 + 26 * u, og: 0.05 * u }; },               // a close, grinding growl that swings with the head
+    gyr: (s) => { const u = u1(s), l = l1(s); return { g: 0.04 * u + 0.12 * l * u, f: 95 + 70 * l, l: hz(s, 2), o: 31 + 7 * u, og: 0.1 * u }; },                          // the deepest of them all: slow, heavy strokes
+    mill: (s) => { const u = u1(s), l = l1(s); return { g: 0.055 * u * u + 0.035 * l * u, f: 420 + 520 * u, l: 4 * hz(s, 15), o: Math.max(20, 4 * hz(s, 15)), og: 0.045 * u }; },   // four rows of hammers: a clattering drone
+    vsi: (s) => { const u = u1(s), l = l1(s); return { g: 0.06 * u * u + 0.03 * l * u, f: 900 + 1100 * u, l: 24, o: 150 + 210 * u, og: 0.022 * u * u }; }                    // a jet of stone: a rushing whistle
+  };
+  // and how its stones sound: big blocks in a deep bowl are dark, a jet of fines is bright
+  const PITCH = { gyr: 0.62, sizer: 0.8, rolls: 0.92, cone: 1.04, hsi: 1.16, mill: 1.28, vsi: 1.5 }; let pitch = 1;
+  const voiceOf = (sim, id) => { try { const v = sim.voice ? sim.voice() : VOICES[id] ? VOICES[id](sim) : null; if (!v) return null; for (const k of ['g', 'f', 'l', 'o', 'og']) if (!Number.isFinite(v[k])) return null; return v; } catch (e) { return null; } };
   let machOn = false, idleT = 0;
   function startLoops() { startMachine(); startAmb(); }
   function startAmb() {
@@ -429,6 +441,7 @@ const Sound = (() => {
     live.beep = osc('square', 1180, 0, buses.mach);
     live.hiss = noiseLoop(0.9, buses.mach, 0, ['highpass', 3500]);
     live.crushBed = noiseLoop(0.12, buses.mach, 0, ['bandpass', 380, 0.8]);
+    live.voice = noiseLoop(0.5, buses.mach, 0, ['bandpass', 300, 0.7]); live.voiceO = osc('triangle', 60, 0, buses.mach); live.voiceL = osc('sine', 8, 0, live.voice.g.gain);
   }
 
   // ---------- per-frame update: machine state + sim events ----------
@@ -439,7 +452,7 @@ const Sound = (() => {
     const t = ac.currentTime, M = sim.m, T = sim.tier || {}; midX = view.station && sim.isPlant ? 0 : 360;
     // the office and title screens are quiet: no machine running in the background
     if (view.active === false) {
-      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss', 'voice', 'voiceO', 'voiceL']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
       if (machOn && (idleT += dt) > 1) stopMachine();
       for (const e of sim.fx) e._a = 1;
       return;
@@ -450,16 +463,19 @@ const Sound = (() => {
     // (a machine that is not the jaw may leave out what it does not have: view.station)
     const w01 = M.w0 > 0 ? (M.w || 0) / M.w0 : run ? 1 : 0, rpm0 = T.rpm || 275, fast = rpm0 > 420;   // fast: a rotor hums, it does not thump
     const loadF = M.power !== undefined && M.Prated ? clamp(M.power / M.Prated, 0, 2.5) : clamp(+sim.load || 0, 0, 2.5);
-    live.motorBus.gain.setTargetAtTime(run ? 0.16 + 0.08 * loadF : 0, t, run ? 0.08 : 0.35);
+    const V = view.station ? voiceOf(sim, view.station) : null, vg = V ? clamp(V.g, 0, 0.3) : 0;
+    live.voice.g.gain.setTargetAtTime(vg, t, 0.08); live.voiceL.g.gain.setTargetAtTime(vg * 0.6, t, 0.08); live.voiceO.g.gain.setTargetAtTime(V ? clamp(V.og, 0, 0.15) : 0, t, 0.08);
+    if (V) { live.voice.f.frequency.setTargetAtTime(clamp(V.f, 40, 6000), t, 0.06); live.voiceL.o.frequency.setTargetAtTime(clamp(V.l, 0.5, 70), t, 0.1); live.voiceO.o.frequency.setTargetAtTime(clamp(V.o, 20, 900), t, 0.08); }
+    live.motorBus.gain.setTargetAtTime(run ? (0.16 + 0.08 * loadF) * (V ? 0.6 : 1) : 0, t, run ? 0.08 : 0.35);
     live.whine.o.frequency.setTargetAtTime(380 + 360 * w01, t, 0.1);
     live.hum100.g.gain.setTargetAtTime(0.15 + 0.12 * loadF, t, 0.05);
-    live.fly.g.gain.setTargetAtTime(fast ? 0.4 * w01 : 0.25 * w01 * (0.6 + 0.4 * Math.sin(M.theta || 0)), t, 0.02);
+    live.fly.g.gain.setTargetAtTime(V ? 0 : fast ? 0.4 * w01 : 0.25 * w01 * (0.6 + 0.4 * Math.sin(M.theta || 0)), t, 0.02);
     live.fly.f.frequency.setTargetAtTime((80 + 90 * w01) * (fast ? 1.6 : 1), t, 0.1);
     // overload buzzer on the panel after the needle has sat in the red for a moment
     if (run && (M.block > 0.6 || M.amps > (T.kw || 1e9) * 1.72 * 1.6)) { ovT += dt; if (ovT > 0.8 && t > ovNext) { ovNext = t + 0.9; play(banks.buzz, { gain: 0.35, bus: 'mach', pan: 0.6, force: true }); } } else ovT = 0;
     // jaw thump once per shaft revolution, harder under load
     const th = M.theta || 0, rev = Math.floor(th / TAU);
-    if (!fast && rev !== Math.floor(lastTheta / TAU) && w01 > 0.15) {
+    if (!V && !fast && rev !== Math.floor(lastTheta / TAU) && w01 > 0.15) {
       play(pick(banks.thump), { gain: 0.12 + 0.45 * Math.min(1, loadF * 0.7) + (M.block > 0.5 ? 0.3 : 0), bus: 'mach', rate: 0.8 + 0.25 * w01 * (275 / rpm0), pan: -0.4 });
       // the toggle seats and pitman knock once a stroke; it is the "dunk-dunk" you hear on site
       play(pick(banks.knock), { gain: (0.1 + 0.3 * Math.min(1, loadF)) * w01, bus: 'mach', rate: (0.85 + 0.15 * w01) * (1 + (rnd() - .5) * 0.06), pan: -0.25, lp: 1800 });
@@ -470,7 +486,7 @@ const Sound = (() => {
     live.squeal.o.frequency.setTargetAtTime(1550 + rnd() * 250, t, 0.01);
     // the bed of stone grinds on the closing stroke
     const close = fast ? 0.7 : Math.max(0, Math.sin(th));
-    live.crushBed.g.gain.setTargetAtTime(run ? clamp((M.block > 0 ? 0.25 : 0) + loadF * 0.12, 0, 0.5) * (0.35 + 0.65 * close) : 0, t, 0.03);
+    live.crushBed.g.gain.setTargetAtTime(run && !V ? clamp((M.block > 0 ? 0.25 : 0) + loadF * 0.12, 0, 0.5) * (0.35 + 0.65 * close) : 0, t, 0.03);
     live.motor.g.gain.setTargetAtTime(0.28 + 0.2 * loadF, t, 0.05);
     live.motor.s.playbackRate.setTargetAtTime(0.97 + 0.03 * Math.min(1, w01), t, 0.1);
     // vibrating feeder: runs with the crusher at the set level; louder with stones on the pan
@@ -522,7 +538,7 @@ const Sound = (() => {
     ambT -= dt;
     if (ambT <= 0) { ambT = 6 + rnd() * 14; if (rnd() < 0.55) play(pick(banks.gull), { gain: 0.05 + rnd() * 0.05, bus: 'amb', pan: rnd() * 2 - 1, rate: 0.9 + rnd() * 0.2 }); else if (view.hour < 11) play(pick(banks.chirp), { gain: 0.04, bus: 'amb', pan: rnd() * 2 - 1 }); }
     // events
-    let budget = 7;
+    let budget = 7; pitch = view.station ? PITCH[view.station] || 1 : 1;
     for (const e of sim.fx) {
       if (e._a) continue; e._a = 1;
       const pan = e.x !== undefined ? panX(e.x) : 0;
@@ -550,6 +566,14 @@ const Sound = (() => {
           for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.1 + k * 0.1, pan, delay: 0.03 + rnd() * 0.18 });
           break;
         }
+        case 'snap': {   // the sizer's teeth snap a block: one dry, heavy crack
+          const k = clamp(Math.log10(1 + (e.mass || 1)) / 2.6, 0.2, 1);
+          play(pick(banks.crack), { gain: 0.5 + 0.4 * k, pan, rate: 0.5 + rnd() * 0.12 }); play(pick(banks.thump), { gain: 0.35 + 0.4 * k, pan, rate: 0.9 + rnd() * 0.2, bus: 'mach' }); play(banks.crunch[(rnd() * 3) | 0], { gain: 0.3 * k, pan, delay: 0.03, rate: 0.8 });
+          break;
+        }
+        case 'horn': play(banks.hornS, { gain: 0.4, pan: -0.8, rate: 0.7 }); break;
+        case 'thud': play(pick(banks.thump), { gain: clamp(0.2 + Math.log10(1 + (e.m || 100) * (e.v || 2) ** 2) * 0.12, 0.2, 0.9), pan, rate: 0.7, bus: 'mach' }); break;
+        case 'reline': for (let i = 0; i < 3; i++) play(pick(banks.clank), { gain: 0.4, pan, rate: 0.7 + rnd() * 0.3, delay: i * 0.28 }); break;
         case 'grind': if (budget > 0) { budget--; play(pick(banks.scrape), { gain: clamp(0.06 + e.mass * 0.5, 0.06, 0.22), pan, rate: 0.8 + rnd() * 0.5 }); } break;
         case 'crackle': play(pick(banks.crack), { gain: 0.25, pan, rate: 1.1 + rnd() * 0.3 }); break;
         case 'spall': play(pick(banks.crack), { gain: 0.35, pan, rate: 1.3 + rnd() * 0.4 }); for (let i = 0; i < 3; i++) play(pick(banks.chip), { gain: 0.15, pan, delay: 0.05 + rnd() * 0.25 }); break;
@@ -577,7 +601,7 @@ const Sound = (() => {
         case 'repaired': case 'cleared': play(pick(banks.clank), { gain: 0.3, rate: 1.3 }); break;
       }
     }
-    void chainT;
+    void chainT; pitch = 1;
   }
   // after a full-screen ad (studio kit hook audioReset): iOS can leave the old context silent, so build a new one.
   // It may start suspended; the first tap resumes it (hook/unlock above).
