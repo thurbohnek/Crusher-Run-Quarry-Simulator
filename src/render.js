@@ -1827,6 +1827,7 @@ const Render = (() => {
   }
   function drawLoadRock(it, x, y, a, wet) {
     if ((!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) && loadMs < LOAD_MS) loadSprite(it, wet);
+    if (Look.on && hid(x, y, it.rad * 1.2)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
     else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }

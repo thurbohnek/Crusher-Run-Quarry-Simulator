@@ -6176,7 +6176,12 @@ const LookM = (() => {
   const wheelArt = (g, x, y, r, rim) => { g.save(); g.translate(x, y); const h = parseInt(rim.slice(1), 16), c = [h >> 16, h >> 8 & 255, h & 255]; for (let i = 0; i < 3; i++) tyreArt(i, g, r, r * 0.52, c, 'rgba(150,128,98,'); g.fillStyle = '#c9ccd0'; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.beginPath(); g.arc(Math.cos(a) * r * 0.29, Math.sin(a) * r * 0.29, r * 0.03, 0, TAU); g.fill(); } g.restore(); };
   // facets on a stone that lies in a truck or rides on the belt
   const loose = { a: 0 }; function looseStone(ctx, it, a, spx, L) { if (it.rad * spx < 4) return; loose.a = a; facets(ctx, loose, it, L, spx); }
-  function chunk(ctx, P, rot, r, L) { const c = Math.cos(rot), s = Math.sin(rot), n = P.length; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; let nx = b.y - a.y, ny = a.x - b.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; } const d = (nx * c - ny * s) * L.lx + (nx * s + ny * c) * L.ly; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(b.x * 0.55, b.y * 0.55); ctx.lineTo(a.x * 0.55, a.y * 0.55); ctx.closePath(); ctx.fillStyle = d > 0 ? `rgba(255,246,220,${0.42 * d})` : `rgba(10,14,34,${0.08 - 0.55 * d})`; ctx.fill(); } void r; }
+  function chunk(ctx, P, rot, r, L) {   // two fills: the sunny faces and the shaded ones
+    const c = Math.cos(rot), s = Math.sin(rot), n = P.length; for (const sun of [true, false]) { let any = false;
+      for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; let nx = b.y - a.y, ny = a.x - b.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; } const d = (nx * c - ny * s) * L.lx + (nx * s + ny * c) * L.ly; if (sun ? d < 0.15 : d > -0.1) continue;
+        if (!any) { ctx.beginPath(); any = true; } ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(b.x * 0.55, b.y * 0.55); ctx.lineTo(a.x * 0.55, a.y * 0.55); ctx.closePath(); }
+      if (any) { ctx.fillStyle = sun ? 'rgba(255,246,220,.28)' : 'rgba(10,14,34,.4)'; ctx.fill(); } }
+  }
 
   // ---------- the operator's platform ----------
   const post = (g, x, y, w, h) => { g.fillStyle = lin(g, x, 0, x + w, 0, [0, '#8c929b'], [0.35, '#5a6069'], [1, '#23262d']); g.fillRect(x, y, w, h); };
@@ -8082,6 +8087,7 @@ const Render = (() => {
   }
   function drawLoadRock(it, x, y, a, wet) {
     if ((!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) && loadMs < LOAD_MS) loadSprite(it, wet);
+    if (Look.on && hid(x, y, it.rad * 1.2)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
     else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }

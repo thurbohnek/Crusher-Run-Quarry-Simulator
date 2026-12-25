@@ -19,8 +19,9 @@ const UP = { 0: {}, 1: {}, 2: { sales: true, stockloader: true, sikt: true, load
       R.settle = best(() => { many(18, () => Render.zoomAt(sim, 330, 800, 0.97)); const m = max(many(60)); back(); return m; }); 
       R.wear = best(() => { sim.save.wearM = sim.save.wearM.map(w => w + 0.07); Machine.updateTeeth(sim, true); return max(many(12)); });
       const rk = sim.rocks.slice().sort((a, b) => b.rock.rad - a.rock.rad).slice(0, 6); R.stones = best(() => { rk.forEach(b => b.rock.dirty = true); return max(many(4)); });
+      performance.now = __now;   // (the game's own limit on painting load stones needs a clock that runs)
       const it = []; const M = [MATS.marmor, MATS.gneis]; for (let i = 0; i < Sim.truckBuckets(sim.up.loader || 0); i++) it.push(...sim.makeLoad(() => M[i % 2], 0.22)); sim.loader.busy = false; sim.callLoader(it, false); sim.loader.busy = true; R.truck = max(many(20, (i) => { sim.loader.t = 0.4 + i * 0.05; }));
-      return R; });
+      performance.now = () => __t; return R; });
     const f = (x) => x.toFixed(0).padStart(4); console.log(`t${tier} ${v.padEnd(5)} ${look.padEnd(8)} ${f(r.steady)} | ${f(r.light)} | ${f(r.move)} | ${f(r.pinch)} /${f(r.mean)} | ${f(r.settle)} | ${f(r.wear)} | ${f(r.stones)} | ${f(r.truck)}`);
   }
   await b.close();
