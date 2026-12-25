@@ -392,3 +392,5 @@ ConeSim.WEAR = 0.75;   // EST: gneiss at the usual rate wears a set of liners ou
 ConeSim.SZ = [2, 4, 6, 8, 11, 16, 22, 32, 45, 63, 90, 125, 180];
 // the stones, their cracks and the grid are the game's own code
 for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) ConeSim.prototype[k] = Sim.prototype[k];
+// what the views show, in the machine's own units: [x0, y0, x1, y1]
+ConeSim.VIEWS = { Whole: [-790, -760, 850, 1160], Chamber: [-600, -420, 600, 500], Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
