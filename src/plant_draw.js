@@ -12,12 +12,14 @@
    ============================================================ */
   let plantZ = 0, plantHold = 0, plantFresh = 0, plantLast = -9, plantLastO = '';
   function plantLayers(sim, weather, dt, C) {
+    if (PREP) { cam.zSettled = C.Z; return; }
+    if (plantLast !== frameNo - 1) { cam.zSettled = plantZ = C.Z; plantHold = 0; }   // just opened: sharp at once
     // while the view zooms, the pictures are stretched; the sharp ones are painted when it has been still for a moment
     if (Math.abs(C.Z / (plantZ || C.Z) - 1) > 1e-4) plantHold = 0.22; else plantHold = Math.max(0, plantHold - dt); if (!plantZ || !cam.zSettled) cam.zSettled = C.Z; plantZ = C.Z; if (cam.zT > 0) cam.zT -= dt; if (plantHold <= 0) cam.zSettled = C.Z;
     const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
     if (key === lastKey) return; lastKey = key; layerGen++;
-    drop(layers.bgA); drop(layers.bgB); drop(layers.range);
-    layers.bgA = buildBg(null, weather, 7.5, RS / 2); layers.bgB = buildBg(null, weather, 14.5, RS / 2); layers.range = buildRange(null, weather, lightAt(10, weather), RS * 0.6); layers.skyKey = 'plant';   // (not the jaw's sky)
+    stashSky(); const pk = 'plant|' + skyK; if (!(prePl && prePl.key === pk)) { dropSky(prePl); prePl = Object.assign({ key: pk }, drain(skyGen(null, weather, RS))); }
+    layers.bgA = prePl.bgA; layers.bgB = prePl.bgB; layers.range = prePl.range; prePl = null; plKey = pk; layers.skyKey = 'plant';   // (not the jaw's sky)
     if (layers.faceKey !== faceK) { layers.face = keep(faceC, faceK, () => drain(faceGen(null, weather, { gneis: 1 }, 9)), layers.face); layers.faceKey = faceK; }
     if (layers.gravKey !== gravK) { layers.gravel = keep(gravC, gravK, () => buildGravel(weather), layers.gravel); layers.gravKey = gravK; }
   }
@@ -31,7 +33,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); QK = RS * clamp(Math.ceil(cam.zSettled * 4) / 4, 0.5, 1.5);
     plantOwn(sim.isPlant + (sim.tier.id ?? ''));
     // something else was on the screen last: its picture must not be pushed about under this machine (the help may pause the very first picture)
-    if (plantLast !== frameNo - 1 || plantLastO !== plantOwner) { sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } } plantLast = frameNo; plantLastO = plantOwner;
+    if (!PREP) if (plantLast !== frameNo - 1 || plantLastO !== plantOwner) { sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } } plantLast = frameNo; plantLastO = plantOwner;
     drawSceneCached(sim, weather, C, sx, sy, L, dt);
     // a machine in its own units: at (x, y) of the plant, s plant units per unit of the machine
     const at = (x, y, s, f) => {
@@ -56,7 +58,7 @@
     if (s && s.key !== key && s.tag === Look.tag && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
     if (!s || s.key !== key) {
       const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(c.width / (x1 - x0), 0, 0, c.height / (y1 - y0), -x0 * c.width / (x1 - x0), -y0 * c.height / (y1 - y0)); const keep = ctx; ctx = g; try { f(); } finally { ctx = keep; }
-      if (Look.on) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); if (s) drop(s.c); s = plantPics[id] = { key, c, tag: Look.tag }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
+      if (Look.on) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); if (s) drop(s.c); s = plantPics[id] = { key, c, tag: Look.tag }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1; made();
     }
     ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
   }
@@ -65,7 +67,7 @@
   const nearJobs = new Map(); let nearDid = false;
   function plantNear(id, x0, y0, x1, y1, f, o) {
     const g = ctx, k = Math.min(RS * Math.pow(2, clamp(Math.ceil(Math.log2(cam.zSettled || 0.5) - 0.12), -2, 1)), Math.sqrt(PIC_PX / ((x1 - x0) * (y1 - y0)))), key = k.toFixed(3) + Look.tag, s = plantPics[id];
-    const paint = () => { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), c = off(w, h), q = c.getContext('2d'); q.setTransform(w / (x1 - x0), 0, 0, h / (y1 - y0), -x0 * w / (x1 - x0), -y0 * h / (y1 - y0)); swapCtx(q, f); if (Look.on && o) Look.finish(c, k, o); if (plantPics[id]) drop(plantPics[id].c); plantPics[id] = { key, c, tag: Look.tag }; };
+    const paint = () => { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), c = off(w, h), q = c.getContext('2d'); q.setTransform(w / (x1 - x0), 0, 0, h / (y1 - y0), -x0 * w / (x1 - x0), -y0 * h / (y1 - y0)); swapCtx(q, f); if (Look.on && o) Look.finish(c, k, o); if (plantPics[id]) drop(plantPics[id].c); plantPics[id] = { key, c, tag: Look.tag }; made(); };
     if (!s || s.tag !== Look.tag) paint(); else if (s.key !== key) nearJobs.set(id, paint); else nearJobs.delete(id);
     g.drawImage(plantPics[id].c, x0, y0, x1 - x0, y1 - y0);
   }
