@@ -93,9 +93,11 @@ class GyrSim {
     // with AUTO on the piston also gives way a little when the motor runs hot, and comes back when it has cooled (makers sell this as automatic setting control)
     this.ease = this.set.auto ? clamp(this.ease + (M.heat > 0.4 || this.load > 1.2 ? 5 : -1.5) * dt, 0, 32) : Math.max(0, this.ease - 8 * dt);
     this.low += clamp(this.lowOf(Math.min(T.css[1] + 10, this.set.css + this.ease)) - this.low, -70 * k * dt, 70 * k * dt); this.clearing = Math.max(0, this.clearing - dt);
-    const over = Math.max(...this.F) / T.Fc - 1; let want = over > 0 ? Math.min(60 * k, over * 200 * k) : 0, dn = 700 * k, up = 90 * k; if (this.tramp) { want = Math.max(want, this.tramp.up); dn = 520 * k; } if (this.clearing > 1.5) { want = this.dropMax; dn = 300 * k; }
+    const over = Math.max(...this.F) / T.Fc - 1; let want = over > 0 ? Math.min(60 * k, over * 200 * k) : 0, dn = 700 * k, up = 90 * k; if (this.tramp) { want = Math.max(want, this.tramp.up); dn = 520 * k; } // AUTO never lets the motor trip on a hard mouthful: it takes the mantle down for a moment and lets some of it through
+    if (this.set.auto && M.state === 'run' && M.runup <= 0 && (M.heat > 0.72 || M.w < 0.72 * M.w0)) this.yieldT = 2.6; this.yieldT = Math.max(0, (this.yieldT || 0) - dt); if (this.yieldT > 0) { want = Math.max(want, 170 * k); dn = 420 * k; }
+    if (this.clearing > 1.5) { want = this.dropMax; dn = 300 * k; }
     const d0 = this.drop, d = d0 + clamp(want - d0, -up * dt, dn * dt); this.drop = d;
-    if (over > 0 && d0 < 3 && d >= 3 && !this.tramp && !this.clearing) { this.emit('relief', { x: 0, y: 1000 }); this.event('give'); }
+    if (over > 0 && d0 < 3 && d >= 3 && !this.tramp && !this.clearing && !this.yieldT) { this.emit('relief', { x: 0, y: 1000 }); this.event('give'); }
     if (d > 3 && over > 0) this.m.block = Math.max(this.m.block, 0.3 + Math.min(0.9, over)); if (d0 > 2 && d <= 2 && !this.clearing) this.emit('impact', { x: 0, y: 960, v: 1.6, m: 900, steel: true });
   }
   // ---------- trucks ----------
@@ -122,7 +124,7 @@ class GyrSim {
     if (!t) {
       const stop = M.state !== 'run' || this.clearing > 0; this.wait -= dt;
       if (this.wait > 0 || stop && !this.called) return;
-      if (S.auto && !this.called && (this.level > 0.74 || this.load > 1.08)) return; if (!S.auto && !this.called && S.tph < 50) return;
+      if (S.auto && !this.called && (this.level > 0.8 || this.yieldT > 0 || this.load > 1.12)) return; if (!S.auto && !this.called && S.tph < 50) return;
       this.called = 0; this.D.trucks++; t = this.truck = { ph: 'in', t: 0, x: -3300, bed: 0, load: this.makeLoad(), n: this.D.trucks, v: 0, slide: 0 }; t.n0 = t.load.length; this.emit('truck'); if (t.load.some(i => i.steel)) this.event('steelComing');
       return;
     }
@@ -335,6 +337,7 @@ Stations.add({
       if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
       if (M.w < 0.72 * M.w0) return ['The mantle is losing speed. Open the setting.', 'bad'];
       if (m.load > 1.08) return ['The motor is overloaded. Open the setting.', 'warn'];
+      if (m.yieldT > 0) return ['Too hard a mouthful: AUTO takes the mantle down for a moment.', 'warn'];
       if (m.ease > 6) return ['The motor runs hot: AUTO has opened the setting a little.', 'warn'];
       if (m.level > 1.05) return ['The hopper is full. The truck has to wait.', 'warn'];
       if (m.time > 12 && m.level < GyrSim.GREEN[0]) return ['The hopper is running low. Call a truck.', 'warn'];
