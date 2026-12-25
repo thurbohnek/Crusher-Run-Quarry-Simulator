@@ -1690,6 +1690,10 @@ const Render = (() => {
     // on a slow phone each time a truck arrived.
     { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb), hid = [];
       loadMs = 0;
+      // New: smaller rock fills the heap between the stones (they are laid out with air around them, and the sky showed through)
+      if (Look.on && !off_) { const n = 26, bw = Lb / mm / n, top = new Float32Array(n); for (const it of Lo.items) if (!it.out) { const x = it.lx - (it.sl || 0), r = it.rad * 0.6; for (let i = Math.max(0, Math.floor((x - r) / bw)); i <= Math.min(n - 1, Math.floor((x + r) / bw)); i++) top[i] = Math.min(top[i], it.ly - r * 0.5); }
+        for (let i = 1; i < n; i++) top[i] = Math.min(top[i], top[i - 1] + bw * 1.1); for (let i = n - 2; i >= 0; i--) top[i] = Math.min(top[i], top[i + 1] + bw * 1.1);   // it lies at its own slope at both ends
+        const m = (Lo.rockMat || MATS.gneis).base, at2 = (x, y) => ctx.lineTo(H.x + x * c2 - y * s2, H.y + x * s2 + y * c2); ctx.fillStyle = rgb([m[0] * 0.7, m[1] * 0.69, m[2] * 0.68]); ctx.beginPath(); at2(0, 0); for (let i = 0; i < n; i++) at2((i + 0.5) * bw, top[i]); at2(n * bw, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = pat('rockgrain'); ctx.fill(); }
       for (const it of Lo.items) if (!it.out) {
         const lx = it.lx - (it.sl || 0);
         if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) hid.push(it); continue; }
