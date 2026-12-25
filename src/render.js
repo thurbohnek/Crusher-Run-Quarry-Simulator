@@ -547,12 +547,12 @@ const Render = (() => {
   function leftMm(sim) { if (Look.on) return Look.leftMm(sim, sim.pileShape(), sim.stacker().head.x); const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
-    return { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
-      y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 };
+    return Yard.box(sim, { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
+      y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 });
   }
   function zoomAt(sim, sx, sy, f) {
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
-    cam.uz = clamp(cam.uz * f, 0.02 / c.Z0, 3.2 / c.Z0);
+    cam.uz = clamp(cam.uz * f, (Yard.on(sim) ? 0.012 : 0.02) / c.Z0, 3.2 / c.Z0);
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
     cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
@@ -560,12 +560,10 @@ const Render = (() => {
   function resetView() { cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
   // overview: the whole plant from the stockpile to the tipping ramp
   function showAll(sim) {
-    const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
-    const x0 = st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
-    const y0 = Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150, y1 = 1260;
+    const { x0, x1, y0 } = plantBox(sim), y1 = 1260;
     const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
-    cam.uz = clamp(Z / Z0, 0.02 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
+    cam.uz = clamp(Z / Z0, 0.012 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
     // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
     // over the tool bar in this view (shell.html .far) instead of covering the crusher
     const oy = Look.on ? Look.frameAll(sim, Zr, 250 + FT, y0) - 1130 * Zr : 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
@@ -685,7 +683,7 @@ const Render = (() => {
     place(ctx, p.c, k, (M.tx - M.k * p.m) * RS + sx * 0.5, (M.ty - M.k * p.m) * RS + sy * 0.5);
   }
   // the machines he owns, standing in the yard (yard_draw.js fills this in; docs/STATIONS.md tells how to draw there cheaply)
-  const YARD = { key: null, still: null, live: null };
+  const YARD = { key: null, still: null, live: null, lamps: null };
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
     if (RC_X.scene && !PREP) { ctx.fillStyle = '#6f7f8f'; ctx.fillRect(0, 0, cv.width, cv.height); return; }   // (measuring)
@@ -940,7 +938,8 @@ const Render = (() => {
     const put = (frac, v, draw) => { const x = 360 + (mid + frac * Wm / kp - C.cx * mm) * sf, y = faceTop + v * 1000 * sf; if (x < B.x0 - 14000 * k || x > B.x1 + 14000 * k) return; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
     const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); if (Look.on) LookM.lit(g, p.map(([x, y]) => [x, -y]), c); };
     const shade = (r) => { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, r, 260, 0, 0, TAU); g.fill(); };
-    if (up.blast) put(-0.3, 14.1, () => {
+    const Y = Yard.on(sim), HI = Look.on ? 14.1 : 0.4;   // (behind the machines on their bench: up on the next one, in the gaps between them)
+    if (up.blast) put(Y ? 0.31 : -0.3, Y ? HI : 14.1, () => {
       shade(3600);
       for (let i = 0; i < 5; i++) poly('#ef6b16', [2600 + i * 1100, 0], [2760 + i * 1100, 0], [2680 + i * 1100, 700]);         // the marked, loaded holes
       poly('#1f1f1f', [-2100, 0], [1300, 0], [1500, 350], [1300, 750], [-2100, 750], [-2300, 350]);
@@ -950,7 +949,7 @@ const Render = (() => {
       poly('#e0a21d', [2150, 150], [2500, 150], [2500, 8600], [2150, 8600]); poly('#5a5d60', [2270, 0], [2380, 0], [2380, 7800], [2270, 7800]); poly('#26282b', [2050, 5200], [2600, 5200], [2600, 6100], [2050, 6100]);
     });
     const paint = [[58, 104, 150], [74, 122, 84]];
-    for (let i = 0; i < Math.min(2, up.lines || 0); i++) put([0.23, -0.08][i], 27.9, () => {
+    for (let i = 0; i < Math.min(2, up.lines || 0); i++) put((Y ? [-0.01, -0.17] : [0.23, -0.08])[i], Y ? HI : 27.9, () => {
       const c = rgb(paint[i]), d = rgb(mixc(paint[i], [0, 0, 0], 0.35));
       shade(8200);
       poly('#a39b8c', [-9800, 0], [-4700, 0], [-7250, 1900]); poly('#8b8375', [-7250, 1900], [-4700, 0], [-6600, 0]);           // its pile
@@ -1052,7 +1051,7 @@ const Render = (() => {
   }
   // behind the stockpiles, beside the screen: the bigger cones (up.cone 1: 250 kW, 2: 600 kW) in place of the first one, and the washing plant
   function drawBigPlant(sim, C) {
-    const up = sim.up, lv = up.kjegle ? up.cone || 0 : 0; if (!(lv || up.screen2 || up.power)) return;
+    const up = sim.up, lv = up.kjegle && !Yard.on(sim) ? up.cone || 0 : 0; if (!(lv || up.screen2 || up.power)) return;
     const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), hx = sim.stacker().head.x, gy = 1130;
     if (up.screen2) {
       // two long stackers from under the screen, out over the piles
@@ -1078,9 +1077,10 @@ const Render = (() => {
     }
     // the transformer station: a fenced yard with a transformer, insulators and a pylon carrying the line in
     if (up.power) at(hx + P(1500), gy, 0, () => {
+      if (!Yard.on(sim)) {   // (with the other machines on their bench the pylon stands up there)
       line('#7d8388', 170, [900, 0], [1500, 13500]); line('#7d8388', 170, [2700, 0], [2100, 13500]); for (let i = 0; i < 6; i++) { const a = 900 + i * 100, b = 2700 - i * 100, y = i * 2200; line('#8a9095', 80, [a, y], [b - 100, y + 2200]); line('#8a9095', 80, [b, y], [a + 100, y + 2200]); }
       line('#7d8388', 190, [-700, 11600], [4300, 11600]); line('#7d8388', 190, [-100, 13200], [3700, 13200]);
-      for (const [x, y] of [[-600, 11600], [4200, 11600], [0, 13200], [3600, 13200]]) { rect(x - 90, y - 800, 180, 800, '#7a3f2a'); const g = ctx; g.strokeStyle = 'rgba(30,32,36,.7)'; g.lineWidth = 55; g.beginPath(); g.moveTo(x, 800 - y); g.quadraticCurveTo(x - 24000, 5200 - y, x - 52000, -600 - y); g.stroke(); }
+      for (const [x, y] of [[-600, 11600], [4200, 11600], [0, 13200], [3600, 13200]]) { rect(x - 90, y - 800, 180, 800, '#7a3f2a'); const g = ctx; g.strokeStyle = 'rgba(30,32,36,.7)'; g.lineWidth = 55; g.beginPath(); g.moveTo(x, 800 - y); g.quadraticCurveTo(x - 24000, 5200 - y, x - 52000, -600 - y); g.stroke(); } }
       rect(5200, 0, 3600, 350, '#8b867c'); tube(5500, 350, 3000, 2300, [104, 122, 112]); for (let i = 0; i < 8; i++) rect(5620 + i * 370, 500, 130, 1950, 'rgba(0,0,0,.28)'); for (const x of [6000, 7000, 8000]) { tube(x - 110, 2650, 220, 1100, [128, 66, 44]); disc(x, 3850, 130, '#c9ccce'); }
       poly('#ffd000', [6750, 1300], [7250, 1300], [7000, 1750]); line('#aab0b4', 60, [4700, 1900], [9300, 1900]); for (let x = 4700; x <= 9301; x += 460) line('#aab0b4', 45, [x, 0], [x, 1950]);
     });
@@ -1136,6 +1136,7 @@ const Render = (() => {
     // world space at the camera
     g.setTransform(k * Z, 0, 0, k * Z, cam.ox * k + sx, cam.oy * k + sy);
     const T = sim.tier, paint = T.paint[0];
+    if (YARD.still) { yield* YARD.still(g, sim, C, weather, lightAt(view.hour, weather)); yield; }   // (the bench with the other machines is behind it all)
     if (Look.on) Look.under(g, sim, weather, C, lightAt(view.hour, weather));
     yield;
     // hopper side walls above the frame
@@ -1199,7 +1200,6 @@ const Render = (() => {
       const fl = () => { if (lay && lay !== g) flush(lay.canvas); };
       at(() => drawBigPlant(sim, C)); fl(); yield; if (lay) { at(() => Look.props(lay, sim, C)); fl(); yield; } at(() => drawYardKit(sim, weather, C)); fl(); yield; at(() => drawRail(sim, C)); if (lay) { fl(); yield; Look.kitDone(g, k); }
     } else { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } }
-    if (YARD.still) { yield; yield* YARD.still(g, sim, C, weather, lightAt(view.hour, weather)); }
     void can; void shovel; void cone;   // the operator himself is the size reference now
     void rh;
   }
@@ -1303,6 +1303,7 @@ const Render = (() => {
       sign(c, ground, names[k]);
     }
     sign(P.cx, ground, names[2]);
+    if (Yard.on(sim)) return;   // the cone, the impact crusher and the VSI stand in the tower behind
     if (sim.up.kjegle && !sim.up.cone) {
       // cone crusher beside the screen; the coarse stream goes through it and back to the screen
       const cx = spots[0].x - Pm(5200), gy = ground;
@@ -2158,9 +2159,9 @@ const Render = (() => {
     const DB = DEV() && window.RC_DBG || RC_X;
     if (!DB.scene && !RC_X.scene) drawSceneCached(sim, weather, cam, sx, sy, L, dt);
     WT();
+    if (YARD.live && !RC_X.yard) { YARD.live(sim, cam, L, opt.time || 0, opt); WT(); }
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
-    if (YARD.live && !RC_X.yard) { YARD.live(sim, cam, L, opt.time || 0); WT(); }
     drawFlywheel(sim);
     drawPlatform(sim);
     LT();
@@ -2209,6 +2210,7 @@ const Render = (() => {
       layers.vig = v; layers.vigK = vk;
     }
     ctx.drawImage(layers.vig, 0, 0, cv.width, cv.height);
+    if (night && YARD.lamps) { WT(); YARD.lamps(sim, opt); }
     drawScaleBar(sim, cam); jawQK = QK;
   }
   const zoomRest = () => { cam.zT = 0; };
@@ -3036,6 +3038,6 @@ const Render = (() => {
   function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; K.frame(sim, C, weather, opt || {}); return true; }
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
-  Look.bind({ turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  Look.bind({ yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
