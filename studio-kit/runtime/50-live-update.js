@@ -35,7 +35,8 @@
   L.check=async function(force){
     if(busy||(L.ready&&!force)||navigator.onLine===false)return false;busy=true;
     try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
-      const r=await fetch(page(),{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok){log('http',r.status);return false;}
+      /* (1.4.14) no-cache, not no-store: the server is still asked every time, but answers 304 when nothing changed, so the page is not downloaded again every ten minutes */
+      const r=await fetch(page(),{cache:'no-cache',signal:ac.signal});clearTimeout(to);if(!r.ok){log('http',r.status);return false;}
       const t=await r.text();
       if(meta(t,'studio-game')!==S.cfg.id){log('not this game');return false;}
       const v=meta(t,'studio-version');
