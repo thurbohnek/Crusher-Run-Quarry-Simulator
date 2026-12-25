@@ -1056,7 +1056,7 @@
   let otEnd = OT_MAX;   // today's limit (sunset without floodlights), as a fraction of the shift
   function otRate() { return Math.round((3400 / 8 + [4400, 6900, 11200, 15800][save.up.loader] / 8) * 1.5); }
   function askOvertime() {
-    staPick(false); staHelp(false);
+    staPick(false); staHelp(false); staTapEnd();
     otAsked = true; paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const stuck = sim.m.state !== 'run' || sim.m.block > 0.5;
     Sound.ui('shiftEnd');
@@ -1368,7 +1368,7 @@
   window.addEventListener('popstate', () => { if (mode === 'shift') { androidBack(); armBack(); } });
   function pauseMenu() {
     if (mode !== 'shift') return;
-    staPick(false); staHelp(false);
+    staPick(false); staHelp(false); staTapEnd();
     paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
     // the HUD shortens the date and may cut the weather with … next to a long state chip: here it is in full
@@ -1599,7 +1599,8 @@
     if (e.isPrimary) { touches.clear(); pinching = false; pinch = null; }
     touches.set(e.pointerId, scr(e));
     try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
-    if (!st && touches.size >= 2 && sim && mode === 'shift') {
+    if (st) { staDown(e); return; }
+    if (touches.size >= 2 && sim && mode === 'shift') {
       pinching = true; pinch = pinchState();
       if (sl && sl.state === 'charge') sl = null;
       br = null; sim.pry = null;
@@ -1619,7 +1620,7 @@
       pinch = n;
     }
   });
-  const tEnd = (e) => { if (!touches.has(e.pointerId)) return; touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (touches.size === 0) pinching = false; };
+  const tEnd = (e) => { if (!touches.has(e.pointerId)) return; if (st && st.tap && st.tap.id === e.pointerId) staTapEnd(); touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (touches.size === 0) pinching = false; };
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
   cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
@@ -1852,7 +1853,7 @@
   const staMem = () => save.sta || (save.sta = { set: {}, seen: {} });
   function staKeep() { if (!st) return; const q = Stations.settings(st.sim); if (q) staMem().set[st.id] = q; }
   function staClose(more) {   // more: straight to another machine
-    const s0 = st; if (!s0) return; stLoops.forEach(f => f()); stLoops = [];
+    const s0 = st; if (!s0) return; staTapEnd(); stLoops.forEach(f => f()); stLoops = [];
     staHelp(false); staPick(false); staKeep(); st = null;
     try { if (s0.sim.dispose) s0.sim.dispose(); } catch (e) { console.error(e); } putBack(Machine.G, s0.G);
     touches.clear(); shake = 0; $('stPanel').classList.add('hidden'); $('stTop').classList.add('hidden');
@@ -1917,8 +1918,23 @@
     const V = Object.values(staViews()).map(v => staFit(v).Z), C = st.C, Z = clamp(C.Z * f, Math.min(...V) * 0.7, Math.max(...V) * 3.5); f = Z / C.Z;
     st.C = { Z, ox: x - (x - C.ox) * f, oy: y - (y - C.oy) * f }; staFree(); staClamp();
   }
+  // A finger on the machine: its own tap(x, y, phase) is asked first (world px, 'down' | 'move' | 'hold' | 'up'). When 'down' returns true
+  // the finger belongs to the machine until 'up' and does not move the picture; a second finger ends it and zooms. 'hold' comes with
+  // every picture while the finger has been still for 0.25 s
+  const staWorld = (p) => [(p.x - st.C.ox) / st.C.Z, (p.y - st.C.oy) / st.C.Z];
+  function staCallTap(p, phase) { try { return st.sim.tap(...staWorld(p), phase) === true; } catch (er) { if (!st.tapErr) { st.tapErr = 1; console.error(er); } return false; } }
+  function staTapEnd() { const T = st && st.tap; if (!T) return; st.tap = null; staCallTap(T.p, 'up'); }
+  function staDown(e) {
+    staTapEnd(); if (touches.size !== 1 || paused || stBusy || mode !== 'shift' || typeof st.sim.tap !== 'function') return;
+    const p = scr(e); if (staCallTap(p, 'down')) st.tap = { id: e.pointerId, p, at: p, t: 0 };
+  }
+  function staHold(dt) {
+    const T = st && st.tap; if (!T) return; if (paused) { staTapEnd(); return; }
+    T.t += dt; if (T.t > 0.25) staCallTap(T.p, 'hold');
+  }
   function staMove(e) {   // one finger moves the picture, two zoom and move it
     const p = touches.get(e.pointerId), n = scr(e); touches.set(e.pointerId, n); if (stBusy) return;
+    if (st.tap) { const T = st.tap; if (T.id !== e.pointerId) return; T.p = n; if (Math.hypot(n.x - T.at.x, n.y - T.at.y) > 14) { T.at = n; T.t = 0; } staCallTap(n, 'move'); return; }
     const o = [...touches.entries()].filter(([k]) => k !== e.pointerId).pop(), k = o ? 0.5 : 1;
     if (o) { const q = o[1]; staZoom((n.x + q.x) / 2, (n.y + q.y) / 2, clamp((Math.hypot(n.x - q.x, n.y - q.y) || 1) / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 0.85, 1.18)); }
     else if (Math.hypot(n.x - p.x, n.y - p.y) < 0.5) return;
@@ -1931,7 +1947,7 @@
   // clock: the shift's own seconds in this picture, the same as at the jaw
   const AUTO_PAY = 0.6;   // AUTO keeps a machine going; the full bonus is for a player who feeds it himself
   function staStep(dt, clock) {
-    sim.skip = 1; sim.rateStep(clock); const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd; st.time += dt * spd; 
+    staHold(dt); sim.skip = 1; sim.rateStep(clock); const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd; st.time += dt * spd; 
     // the steps are cut to fill the picture exactly (never longer than STEP), so the movement is even from picture to picture;
     // a phone that cannot keep up gets a slower machine, not a growing pile of steps
     const cap = Math.max(1, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / (st.ms || 1)))), n = Math.min(cap, Math.ceil(st.acc / STEP - 1e-3)), h = Math.min(STEP, st.acc / Math.max(1, n)), t0 = performance.now();
