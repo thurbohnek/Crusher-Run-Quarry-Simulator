@@ -15,7 +15,7 @@ window.open_ = (o) => { Look.set(o.look || 'new'); const s = Career.newGame('Roc
 const views = () => typeof P.D.ui.views === 'function' ? P.D.ui.views(P.sim) : P.D.ui.views;
 window.look_ = (v) => Look.set(v);
 window.run_ = (sec) => { for (let i = 0; i < sec * 120; i++) { P.sim.step(1 / 120); if (i < sec * 120 - 40) P.sim.fx.length = 0; } return P.sim.m.state; };
-window.view_ = (v) => { const b = typeof v === 'string' ? views()[v] : v, W = 720, H = Render.plant.H || W * cv.height / cv.width, Z = Math.min(W / (b[2] - b[0]), H / (b[3] - b[1])); P.C = { Z, ox: W / 2 - (b[0] + b[2]) / 2 * Z, oy: H / 2 - (b[1] + b[3]) / 2 * Z }; };
+window.view_ = (v) => { const b = typeof v === 'string' ? views()[v] : v, W = 720, H = Render.plant.H || W * cv.height / cv.width, Z = Math.min(W / (b[2] - b[0]), H / (b[3] - b[1])); P.C = { Z, ox: W / 2 - (b[0] + b[2]) / 2 * Z, oy: H / 2 - (b[1] + b[3]) / 2 * Z }; P.C.cx = (360 - P.C.ox) / Z; P.C.cy = (H / 2 - P.C.oy) / Z; };
 window.frame_ = (dt = 1 / 60) => { P.t += dt; Render.plant.frame(P.sim, P.C, P.w, { dt, hour: 9.5, time: P.t, shake: 0 }); };
 window.live_ = (n) => { for (let i = 0; i < n; i++) { P.sim.step(1 / 120); P.sim.step(1 / 120); frame_(); if (P.sim.fx.length > 60) P.sim.fx.splice(0, P.sim.fx.length - 60); } };
 window.sim_ = (f) => (new Function('s', 'P', 'return ' + f))(P.sim, P);
