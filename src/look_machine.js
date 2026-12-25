@@ -52,18 +52,21 @@ const LookM = (() => {
   const weld = (g, ax, ay, bx, by, col) => { const l = Math.hypot(bx - ax, by - ay), n = Math.floor(l / 6), ux = (bx - ax) / l, uy = (by - ay) / l; for (let i = 0; i < n; i++) { const x = ax + ux * (i * 6 + 3), y = ay + uy * (i * 6 + 3); g.fillStyle = rgb(mix(col, i % 2 ? WARM : COOL, 0.3)); g.beginPath(); g.ellipse(x, y, 3.6, 2.6, Math.atan2(uy, ux) + 0.5, 0, TAU); g.fill(); } };
 
   // ---------- the fixed frame, right of the jaw: one casting from the feeder down to the foundation ----------
-  function frame(g, sim) {
+  function frame(g, sim) { for (const it = frameGen(g, sim); !it.next().done;); }
+  function* frameGen(g, sim) {
     const G = Machine.G, T = sim.tier, c = rich(T.paint[0]), x0 = G.FX + 34, x1 = 1100, y0 = 262, y1 = G.BOT + 50, ru = T.rust;
     slab(g, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c, { w: 12 });
     // pockets between the ribs
     const X = [[x0 + 74, 712], [742, 906], [936, x1 - 18]], Y = [y0 + 34, 420, 570, 720, 870, 1020];
-    for (let r = 0; r < 5; r++) for (const [a, b] of X) { const t = Y[r] + (r ? 17 : 0), u = Y[r + 1] - 13, k = 15; pocket(g, [[a + k, t], [b - k, t], [b, t + k], [b, u - k], [b - k, u], [a + k, u], [a, u - k], [a, t + k]], c, 30); }
+    yield; for (let r = 0; r < 5; r++) for (const [a, b] of X) { if (r === 2 && a === X[0][0] || r === 4 && a === X[0][0]) yield; const t = Y[r] + (r ? 17 : 0), u = Y[r + 1] - 13, k = 15; pocket(g, [[a + k, t], [b - k, t], [b, t + k], [b, u - k], [b - k, u], [a + k, u], [a, u - k], [a, t + k]], c, 30); }
     for (const y of Y.slice(1, 5)) { weld(g, x0 + 92, y - 9, 696, y - 9, c); g.fillStyle = 'rgba(206,184,146,.4)'; g.fillRect(x0 + 90, y + 13, 610, 3.5); chips(g, x0 + 80, y, 1080, y, 7, y | 0); }
+    yield;
     // under the feeder it is in shade; low down the dust sticks
     g.fillStyle = lin(g, 0, y0, 0, y0 + 54, [0, 'rgba(6,9,22,.55)'], [1, 'rgba(6,9,22,0)']); g.fillRect(x0, y0, x1 - x0, 54);
     g.fillStyle = lin(g, 0, y1 - 190, 0, y1, [0, 'rgba(176,152,116,0)'], [1, 'rgba(176,152,116,.42)']); g.fillRect(x0, y1 - 190, x1 - x0, 190);
     // rust that has run from the seams of an old machine
     if (ru > 0.03) { const N = E.makeNoise(71); for (let i = 0; i < 60 * ru + 6; i++) { const x = x0 + 40 + N.r() * (x1 - x0 - 50), y = Y[1 + (N.r() * 5 | 0)] + 4, l = 24 + N.r() * 130 * (0.4 + ru), w = 3 + N.r() * 11; g.fillStyle = lin(g, 0, y, 0, y + l, [0, `rgba(134,62,22,${0.25 + ru * 0.7})`], [1, 'rgba(134,62,22,0)']); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w * 0.7, y + l); g.lineTo(x + w * 0.3, y + l * 0.85); g.fill(); } }
+    yield;
     // the cut face: the frame is sawn open where the jaw plate sits, painted red like on a cutaway model
     const cx = x0 + 27; g.fillStyle = lin(g, x0, 0, cx, 0, [0, '#d8583a'], [0.5, '#b83d26'], [1, '#8c2a1b']); g.fillRect(x0, y0, 27, y1 - y0); g.save(); g.beginPath(); g.rect(x0, y0, 27, y1 - y0); g.clip(); g.strokeStyle = 'rgba(255,214,190,.3)'; g.lineWidth = 2.2; for (let y = y0 - 30; y < y1 + 30; y += 11) { g.beginPath(); g.moveTo(x0 - 2, y + 24); g.lineTo(cx + 2, y - 5); g.stroke(); } g.fillStyle = lin(g, 0, y0, 0, y1, [0, 'rgba(255,240,210,.22)'], [0.5, 'rgba(0,0,0,0)'], [1, 'rgba(20,8,20,.42)']); g.fillRect(x0, y0, 27, y1 - y0); g.restore();
     g.fillStyle = 'rgba(255,226,206,.85)'; g.fillRect(x0, y0, 2.2, y1 - y0); g.fillStyle = 'rgba(8,12,24,.7)'; g.fillRect(cx, y0, 2.4, y1 - y0); band(g, [cx + 2, y0], [cx + 2, y1], 1, 0, 16, COOL, 0.4);
@@ -346,5 +349,5 @@ const LookM = (() => {
   // (zs: the zoom step. Another step is painted when the view has come to rest; until then it is stretched)
   function truckArt(key, zs, rest, make) { if (!truck || truck.key !== key || rest && truck.zs !== zs) { if (truck) for (const n of ['a', 'b', 'bed']) if (truck[n]) E.drop(truck[n].c); truck = make(); truck.key = key; truck.zs = zs; } return truck; }
   const put = (ctx, S) => ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
-  return { lit, litRect, tyreArt, wheelArt, looseStone, chunk, legs, platform, lamp, stacker, belt, magnet, scalper, tracks, breaker, chain, hook, truckSprite, truckArt, put, bind, frame, drop, glossy, cheek, motor, lip, pitman, fixedJaw, wheel, feeder, toggle, stone, facets, stoneShadow, puff, slab, rich };
+  return { lit, litRect, tyreArt, wheelArt, looseStone, chunk, legs, platform, lamp, stacker, belt, magnet, scalper, tracks, breaker, chain, hook, truckSprite, truckArt, put, bind, frame, frameGen, drop, glossy, cheek, motor, lip, pitman, fixedJaw, wheel, feeder, toggle, stone, facets, stoneShadow, puff, slab, rich };
 })();

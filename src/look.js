@@ -513,10 +513,10 @@ const Look = (() => {
   let fly = null;
   function flywheel(ctx, sim, R, cx, cy, k) {
     const p = sim.tier.paint[0], key = [R, p.join(), k].join('|');
-    if (!fly || fly.key !== key) {
+    if (!fly || fly.key !== key && (fly.base !== R + p.join() || E.turn())) {   // (only another sharpness: when no other part is repainted in this frame)
       if (fly) { E.drop(fly.a); E.drop(fly.b); } const n = R * 2 + 8, a = E.off(n * k, n * k), b = E.off(n * k * 0.5, n * k * 0.5), g = a.getContext('2d'), s = b.getContext('2d'), o = R + 4;
       g.setTransform(k, 0, 0, k, o * k, o * k); s.setTransform(k * 0.5, 0, 0, k * 0.5, o * k * 0.5, o * k * 0.5); LookM.wheel(g, s, R, p);
-      fly = { key, a, b };
+      fly = { key, a, b, base: R + p.join() };
     }
     const n = R * 2 + 8; ctx.save(); ctx.translate(cx, cy); ctx.save(); ctx.rotate(sim.m.theta); ctx.drawImage(fly.a, -n / 2, -n / 2, n, n); ctx.restore(); ctx.drawImage(fly.b, -n / 2, -n / 2, n, n); ctx.restore();
   }
