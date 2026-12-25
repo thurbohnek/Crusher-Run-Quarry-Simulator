@@ -4,7 +4,7 @@ const { load } = require('./fake_canvas'), vm = require('vm'); const [looks = 'n
 w.cpu = process.threadCpuUsage ? () => { const c = process.threadCpuUsage(); return (c.user + c.system) / 1000; } : () => performance.now();
 console.log('                 | made ready: pieces  longest ms | first picture ms  Mpx | running: draw ms  longest  shapes  copies  sources  pictures over 0.3 Mpx  most | back: ms  Mpx');
 for (const look of looks.split(',')) {
-  w.full({ tier: 4, view: 'near', kit: true, look, warm: 400, secs: 4 });
+  w.full({ tier: 4, view: 'near', every: true, look, warm: 400, secs: 4 });
   const R = vm.runInThisContext(`(() => { const out = [], pn = performance.now, s = FULL.s, up = s.up; Object.assign(up, { cone: 2, power: true, screen2: true, wash: true, rail: true, mill: true, sizer: true, rolls: true, gyr: true, hsi: true, vsi: true });
     const F = { top: 205, bot: 1000 }, fit = ([x0, y0, x1, y1]) => { const h = F.bot - F.top, Z = Math.min(716 / (x1 - x0), h / (y1 - y0)); return { Z, ox: 360 - (x0 + x1) / 2 * Z, oy: F.top + h / 2 - (y0 + y1) / 2 * Z }; }, copy = (o) => JSON.parse(JSON.stringify(o)), put = (a, b) => { for (const k in a) if (!(k in b)) delete a[k]; Object.assign(a, b); };
     const jaw = (n) => { let m = 0, first = 0; for (let i = 0; i < n; i++) { __t += 16.7; tick(FULL); tick(FULL); const a = cpu(); draw(1 / 60); const d = cpu() - a; if (!i) first = d; m = Math.max(m, d); } return [first, m]; };

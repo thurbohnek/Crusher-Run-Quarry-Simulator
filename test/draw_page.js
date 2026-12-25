@@ -3,11 +3,12 @@
 const { html } = require('./look_page');
 const KIT = { early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, sikt: true, kjegle: true, vsi: true, scalper: true, vfd: true, lights: true };
 const CSS = [70, 90, 150, 200, 255];
-// o: tier, look, view: 'near' | 'close' | 'all', kit: everything bought, secs, dpr
+const EVERY = { kjegle: true, cone: 2, vsi: true, hsi: true, gyr: true, sizer: true, mill: true, rolls: true, power: true, screen2: true, wash: true, rail: true };   // (every machine in the yard)
+// o: every: all the machines too; tier, look, view: 'near' | 'close' | 'all', kit: everything bought, secs, dpr
 const inPage = `
 window.full = (o) => {
-  const css = ${JSON.stringify(CSS)}[o.tier], up = Object.assign({ loader: Math.min(3, Math.max(1, o.tier)), vfd: true, breaker: 2, hydro: true }, o.kit ? ${JSON.stringify(KIT)} : {});
-  const key = [o.tier, o.kit ? 1 : 0, o.seed || 0].join(); let F = fulls[key];
+  const css = ${JSON.stringify(CSS)}[o.tier], up = Object.assign({ loader: Math.min(3, Math.max(1, o.tier)), vfd: true, breaker: 2, hydro: true }, o.kit || o.every ? ${JSON.stringify(KIT)} : {}, o.every ? ${JSON.stringify(EVERY)} : {});
+  const key = [o.tier, o.every ? 2 : o.kit ? 1 : 0, o.seed || 0].join(); let F = fulls[key];
   __seed(7); __t = 1000; Look.set(o.look || 'classic'); if (!window.__init) { Render.init(cv); window.__init = 1; }
   if (!F) {
     const s = Career.newGame('Full'); s.seed = 9; s.day = 130; s.tier = o.tier; s.plates0 = 0.2; s.css = css; s.feedMm = 420; Object.assign(s.up, up);
