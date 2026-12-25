@@ -2042,7 +2042,9 @@ const Render = (() => {
   // what the camera sees, in world units: stones and piles outside it are not drawn (the truck is: its load gets its sprites on the way in) (battery)
   const seen = { x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9 };
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
+  let atStation = false;
   function frame(sim, save, weather, opt) {
+    if (atStation) { atStation = false; sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }   // back from another machine: its picture must not be pushed about under the jaw
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
@@ -2868,7 +2870,7 @@ const Render = (() => {
   function viewInfo() { return view; }
   let PlantKit = null, BenchKit = null;   // set by plant_draw.js (isPlant machines) and bench_draw.js (MachineSim)
   // a machine the player runs himself (stations.js), either kind. C: camera { Z, ox, oy } · opt: { dt, hour, time, shake }
-  function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; K.frame(sim, C, weather, opt || {}); return true; }
+  function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; K.frame(sim, C, weather, opt || {}); return true; }
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });

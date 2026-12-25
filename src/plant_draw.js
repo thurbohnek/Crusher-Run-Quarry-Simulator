@@ -17,7 +17,7 @@
     const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
     if (key === lastKey) return; lastKey = key; layerGen++;
     drop(layers.bgA); drop(layers.bgB); drop(layers.range);
-    layers.bgA = buildBg(null, weather, 7.5, RS / 2); layers.bgB = buildBg(null, weather, 14.5, RS / 2); layers.range = buildRange(null, weather, lightAt(10, weather), RS * 0.6);
+    layers.bgA = buildBg(null, weather, 7.5, RS / 2); layers.bgB = buildBg(null, weather, 14.5, RS / 2); layers.range = buildRange(null, weather, lightAt(10, weather), RS * 0.6); layers.skyKey = 'plant';   // (not the jaw's sky)
     if (layers.faceKey !== faceK) { layers.face = keep(faceC, faceK, () => drain(faceGen(null, weather, { gneis: 1 }, 9)), layers.face); layers.faceKey = faceK; }
     if (layers.gravKey !== gravK) { layers.gravel = keep(gravC, gravK, () => buildGravel(weather), layers.gravel); layers.gravKey = gravK; }
   }

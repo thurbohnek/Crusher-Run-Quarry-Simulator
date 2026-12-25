@@ -1930,8 +1930,12 @@
   }
   // clock: the shift's own seconds in this picture, the same as at the jaw
   function staStep(dt, clock) {
-    sim.skip = 1; sim.rateStep(clock); const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd; st.time += dt * spd; let n = 0; const maxN = Math.ceil(spd * 0.05 / STEP) + 1;
-    while (st.acc >= STEP && n < maxN) { s.step(STEP); st.acc -= STEP; n++; } if (n === maxN) st.acc = 0;
+    sim.skip = 1; sim.rateStep(clock); const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd; st.time += dt * spd; 
+    // the steps are cut to fill the picture exactly (never longer than STEP), so the movement is even from picture to picture;
+    // a phone that cannot keep up gets a slower machine, not a growing pile of steps
+    const cap = Math.max(1, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / (st.ms || 1)))), n = Math.min(cap, Math.ceil(st.acc / STEP - 1e-3)), h = Math.min(STEP, st.acc / Math.max(1, n)), t0 = performance.now();
+    if (n > 0 && h > 1e-5) { for (let i = 0; i < n; i++) s.step(h); st.ms = (st.ms || 1) + ((performance.now() - t0) / n - (st.ms || 1)) * 0.1; }
+    st.acc = 0;
     const x = sim.D.sta[st.id]; x.t += clock; x.g += Stations.good(s) * clock; x.kg += Stations.tph(s) / 3.6 * clock * TL;
   }
   function staDraw(dt) {
