@@ -42,7 +42,7 @@ class GyrSim {
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
     this.pocket = { q: [], kg: 0, lvl: 0, n: 0 }; this.apron = 0; this.apronX = 0; this.due = 0; this.beltV = 1900 / this.mmpx;
     this.truck = null; this.wait = 0.4; this.sinceSteel = 0; this.brk = { on: 0, x: 420, y: -760, tx: 420, ty: -760, b: null, hit: 0, auto: 0 }; this.stuck = null; this.stuckT = 0;
-    this.build(); this.drive0(); this.prefill(); for (let i = 0; i < 4; i++) this.meters(1);   // (the gauges are right from the first picture)
+    this.build(); this.drive0(); this.prefill(); this.inKg.length = 0; for (let i = 0; i < 4; i++) this.meters(1);   // (the gauges are right from the first picture)
   }
   // ---------- geometry ----------
   // the concaves, right side: from the lower edge up. Its lower part follows the mantle, further up it curves away from it
@@ -256,7 +256,7 @@ class GyrSim {
     const f = [0, 0], h = [0, 0]; let hop = 0; for (const b of this.rocks) { const r = b.rock; if (b.y > 760 + this.my) continue; if (b.y > 20) f[b.x > 0 ? 1 : 0] += r.A; else { hop += r.A; h[b.x > 0 ? 1 : 0] += r.A; } } for (const s of [0, 1]) this.high[s] = h[s] / 130000;
     for (const s of [0, 1]) this.fill[s] += (clamp(f[s] / 74000, 0, 1.3) - this.fill[s]) * Math.min(1, dt * 4);
     const lv = clamp((f[0] + f[1]) / 148000, 0, 1.1) * 0.5 + clamp(hop / 260000, 0, 1.5) * 0.5; this.level += (lv - this.level) * Math.min(1, dt * 3);
-    const T0 = 9; for (const [q, key] of [[this.outKg, 'tphOut'], [this.inKg, 'tphIn']]) { const w = key === 'tphIn' ? 40 : T0; while (q.length && q[0][0] < this.time - w) q.shift(); let s = 0; for (const e of q) s += e[1]; const t = s / Math.min(w, Math.max(3, this.time)) * 3.6 * this.K; this[key] += (t - this[key]) * Math.min(1, dt * 1.5); }
+    const T0 = 9; for (const [q, key] of [[this.outKg, 'tphOut'], [this.inKg, 'tphIn']]) { const w = key === 'tphIn' ? 40 : T0; while (q.length && q[0][0] < this.time - w) q.shift(); let s = 0; for (const e of q) s += e[1]; const t = s / Math.min(w, Math.max(key === 'tphIn' ? 30 : 3, this.time)) * 3.6 * this.K; this[key] += (t - this[key]) * Math.min(1, dt * 1.5); }
     const k = Math.exp(-dt / 16); for (let i = 0; i < this.hist.length; i++) this.hist[i] *= k; this.flatKg *= k; this.shapeKg *= k;
   }
   // a bridge: the mouth on one side is blocked, the chamber under it runs empty although there is stone above
@@ -311,7 +311,7 @@ Stations.add({
   ui: {
     timeK: 1, views: GyrSim.VIEWS,
     rows: (m) => [
-      { id: 'feed', lab: 'Trucks', min: 0, max: m.tier.tph[1], step: 100, get: () => m.set.auto ? Math.round(m.tphIn / 100) * 100 : m.set.tph, set: (v) => { m.set.auto = false; m.set.tph = clamp(v, 0, m.tier.tph[1]); }, show: (v) => `${Math.round(v)}<small> t/h</small>`, auto: { get: () => m.set.auto, tog: () => { m.set.auto = !m.set.auto; if (!m.set.auto) m.set.tph = clamp(Math.round(m.tphIn / 100) * 100, 0, m.tier.tph[1]); return m.set.auto ? 'Auto: the next truck comes when there is room for its load.' : 'By hand: the trucks come at the rate you set, full hopper or not.'; } } },
+      { id: 'feed', lab: 'Trucks', min: 0, max: m.tier.tph[1], step: 100, get: () => m.set.auto ? clamp(Math.round(m.tphIn / 100) * 100, 0, m.tier.tph[1]) : m.set.tph, set: (v) => { m.set.auto = false; m.set.tph = clamp(v, 0, m.tier.tph[1]); }, show: (v) => `${Math.round(v)}<small> t/h</small>`, auto: { get: () => m.set.auto, tog: () => { m.set.auto = !m.set.auto; if (!m.set.auto) m.set.tph = clamp(Math.round(m.tphIn / 100) * 100, 0, m.tier.tph[1]); return m.set.auto ? 'Auto: the next truck comes when there is room for its load.' : 'By hand: the trucks come at the rate you set, full hopper or not.'; } } },
       { id: 'css', lab: 'Setting', min: m.tier.css[0], max: m.tier.css[1], step: 5, get: () => m.set.css, set: (v) => m.setCss(v), show: (v) => `${Math.round(v)}<small> mm</small>` },
       { id: 'rpm', lab: 'Speed', min: 95, max: 170, step: 5, get: () => m.set.rpm, set: (v) => m.setRpm(clamp(v, 95, 170)), show: (v) => `${Math.round(v)}<small> rpm</small>` }
     ],
