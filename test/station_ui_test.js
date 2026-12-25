@@ -1,0 +1,93 @@
+// Running another machine than the jaw, in the page: opens the cone in a shift, reads the help, drives it (slider, AUTO, stop/start,
+// views, pan, pinch), pauses, uses Back, runs at 2×, goes back to the jaw and finds it as it was, leaves the app and comes back, works
+// overtime, ends the shift from the machine and reads the report. Three phones and a tablet, both looks.
+// node test/station_ui_test.js [shots dir] [WxH …]   (needs rock-crusher.html: node build.js)
+const { chromium } = require('playwright'); const fs = require('fs'), load = require('./load'), L = load(load.all()), { Career } = L;
+const SHOTS = process.argv[2] && !/^\d+x/.test(process.argv[2]) ? process.argv[2] : '', SIZES = process.argv.slice(2).filter(a => /^\d+x\d+$/.test(a)).map(a => a.split('x').map(Number)); if (!SIZES.length) SIZES.push([360, 640], [390, 844], [412, 915], [800, 1280]);
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
+const HTML = fs.readFileSync('rock-crusher.html', 'utf8');
+function company(o = {}, up = {}) {
+  const s = Career.newGame('Stations Ltd'); Object.assign(s, { seed: 9, day: 60, tier: 1, css: 90, money: 2e6, prodAvg: 700, lastHist: [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0], lastCss: 90, autoFeed: true, tut: { coachOffice: 1, coachShift: 1, tSpd: 1, dark: 1, hyd: 1 }, lastSeen: Date.now(), whatsNew6: 'kept' }, o);
+  Object.assign(s.up, { loader: 1, breaker: 1, sikt: true, kjegle: true, autogrease: true, lights: true }, up); s.stats.days = 59; s.stats.totalT = 20000; for (const g of Career.GOALS) if (!g.only && !['grand', 'quarry'].includes(g.id)) s.goals.done[g.id] = 1; Career.genOffers(s); return s;
+}
+(async () => {
+  const b = await chromium.launch({ args: ['--mute-audio'] });
+  async function page(save, w, h, look = 'new') {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 2 });
+    await ctx.addInitScript(([sv, look]) => { localStorage.setItem('rc_kit.dev', '1'); if (!localStorage.getItem('t')) { localStorage.setItem('rc_save_v5', sv); localStorage.setItem('rc_look', look); localStorage.setItem('t', 1); } }, [JSON.stringify(save), look]);
+    await ctx.route('http://test.local/**', r => r.fulfill({ contentType: 'text/html', body: HTML }));
+    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => { p.errs.push(e.message); console.log('  !', e.message); }); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) { p.errs.push(m.text()); console.log('  !', m.text().slice(0, 400)); } });
+    await p.goto('http://test.local/'); await p.waitForTimeout(700); return p;
+  }
+  const sta = (p, f = 'x => x.id') => p.evaluate(`(${f})(window.__rcSta())`), D = (p) => p.evaluate(() => { const s = __rcSim(); return { t: s.D.tonnes, sta: s.D.sta, st: s.m.state, n: s.rocks.length, fed: s.D.fedT, clock: document.getElementById('hClock').textContent, pos: s.rocks.reduce((a, b) => a + b.x + b.y, 0) }; });
+  const vis = (p, id) => p.$eval('#' + id, e => !!e.getClientRects().length), text = (p, id) => p.$eval('#' + id, e => e.textContent);
+  const idle = async (p) => { for (let i = 0; i < 100; i++) { await p.waitForTimeout(100); if (!(await sta(p, 'x => x.busy')) && await p.$eval('#stFade', e => +getComputedStyle(e).opacity < 0.02)) return; } throw new Error('the change never ended'); };
+  const until = async (p, f) => { for (let i = 0; i < 60 && !(await f()); i++) await p.waitForTimeout(100); };
+  const shift = async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk'); await p.click('#bShift'); await p.waitForTimeout(900); };
+  // nothing over anything else, nothing outside, and every button big enough for a thumb
+  const layout = (p) => p.evaluate(() => {
+    const out = [], W = document.getElementById('wrap').getBoundingClientRect(), R = (id) => { const e = document.getElementById(id); return e.getClientRects().length ? e.getBoundingClientRect() : null; };
+    const ids = ['hud', 'stTop', 'stPanel', 'gauges', 'tools', 'goal', 'bView', 'bSta', 'bOT'], A = ids.map(i => [i, R(i)]).filter(x => x[1]);
+    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const [a, r] = A[i], [c, q] = A[j]; if (a === 'goal' && c === 'bView') continue; if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) out.push(a + ' over ' + c); }
+    for (const e of document.querySelectorAll('#stTop button, #stPanel button, #stPanel input, #bSta')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.height < 40 || r.width < 40) out.push(`small ${e.id || e.textContent} ${r.width.toFixed(0)}x${r.height.toFixed(0)}`); if (r.left < W.left - 1 || r.right > W.right + 1 || r.bottom > W.bottom + 1) out.push('outside ' + (e.id || e.textContent)); if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 1) out.push('cut ' + e.textContent); }
+    const a = R('stTop'), z = R('stPanel'); if (a && z && z.top - a.bottom < W.height * 0.3) out.push('picture only ' + (z.top - a.bottom).toFixed(0) + ' px high');
+    return out;
+  });
+  for (const [w, h] of SIZES) {
+    const T = `${w}x${h}: `, look = w === 390 ? 'classic' : 'new', p = await page(company(), w, h, look), shot = (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${w}_${n}.png` }); await shift(p);
+    ok(await vis(p, 'bSta') && /Cone/.test(await text(p, 'bSta')), T + 'the button to the cone is there'); let l = await layout(p); ok(!l.length, T + 'layout at the jaw ' + l.join(' | ')); await p.waitForTimeout(6000); await shot('1jaw');
+    const j0 = await D(p); await p.tap('#bSta'); await idle(p);
+    ok(await sta(p) === 'cone' && await vis(p, 'stPanel') && !(await vis(p, 'tools')) && !(await vis(p, 'gauges')), T + 'one tap (two machines): the cone, and the jaw\'s tools are away');
+    ok(await vis(p, 'stHelp') && (await p.$$('#stHelpL li')).length === 3, T + 'three sentences on the first visit'); await shot('2help');
+    const c0 = (await D(p)).clock; await p.waitForTimeout(800); ok((await D(p)).clock === c0, T + 'the clock waits for them'); await p.tap('#stHelpOk');
+    l = await layout(p); ok(!l.length, T + 'layout at the cone ' + l.join(' | '));
+    await p.waitForTimeout(9000); await shot('3cone');
+    const j1 = await D(p), q = await sta(p, 'x => ({ level: x.sim.level, t: x.sim.time, tph: x.sim.tphNow, n: x.sim.rocks.length })');
+    ok(q.t > 3 && q.n > 5 && j1.sta.cone.t > 2, T + `it runs (${q.t.toFixed(1)} s, ${q.n} stones, level ${(q.level * 100).toFixed(0)} %, ${j1.sta.cone.g.toFixed(1)} good seconds)`);
+    ok(j1.t > j0.t && j1.st === 'run' && j1.fed - j0.fed >= 0, T + `the jaw goes on: ${j0.t.toFixed(0)} → ${j1.t.toFixed(0)} t`);
+    // sliders and buttons
+    const css = () => sta(p, 'x => x.sim.set.css'), k0 = await css(); await p.tap('[data-row="css"] .p'); await p.waitForTimeout(150); ok(await css() === k0 + 1, T + 'setting + one step'); await p.tap('[data-row="css"] .m'); await p.waitForTimeout(150); ok(await css() === k0, T + 'and − back');
+    { const r = await (await p.$('[data-row="css"] input')).boundingBox(); await p.touchscreen.tap(r.x + r.width * 0.9, r.y + r.height / 2); await p.waitForTimeout(150); ok(await css() > k0 + 3, T + 'a tap on the slider moves it'); }
+    await p.tap('[data-row="feed"] .auto'); await p.waitForTimeout(150); ok(await sta(p, 'x => x.sim.set.auto') === false && /Manual/.test(await text(p, 'stTip')), T + 'AUTO off, and it says so'); await p.tap('[data-row="feed"] .auto');
+    await p.tap('#stBtns button:nth-child(1)'); await until(p, async () => await sta(p, 'x => x.sim.m.state') === 'stop' && /Stopped/.test(await text(p, 'hState'))); ok(await sta(p, 'x => x.sim.m.state') === 'stop' && /Stopped/.test(await text(p, 'hState')), T + 'Stop'); await p.tap('#stBtns button:nth-child(1)'); await p.waitForTimeout(250); ok(await sta(p, 'x => x.sim.m.state') === 'run', T + 'Start');
+    // camera
+    const C = () => sta(p, 'x => ({ ...x.C })'), v0 = await C(); await p.tap('[data-view="Side"]'); await p.waitForTimeout(1200); const v1 = await C(); ok(v1.Z > v0.Z * 1.2, T + 'the view buttons zoom'); await shot('4side'); await p.tap('[data-view="Chamber"]'); await p.waitForTimeout(1200);
+    const box = await p.evaluate(() => { const a = document.getElementById('stTop').getBoundingClientRect(), z = document.getElementById('stPanel').getBoundingClientRect(); return { x: a.left + a.width / 2, y: (a.bottom + z.top) / 2 }; }), v2 = await C();
+    const cdp = await p.context().newCDPSession(p), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x: box.x + x, y: box.y + y, id })) });
+    await touch('touchStart', [[0, 0]]); for (let i = 1; i < 6; i++) await touch('touchMove', [[i * 6, i * 3]]); await touch('touchEnd', []); await p.waitForTimeout(100); const v3 = await C(); ok(v3.ox > v2.ox + 15 && Math.abs(v3.Z - v2.Z) < 1e-6, T + 'one finger moves the picture');
+    await touch('touchStart', [[-20, 0], [20, 0]]); for (let i = 1; i < 8; i++) await touch('touchMove', [[-20 - i * 6, 0], [20 + i * 6, 0]]); await touch('touchEnd', []); await p.waitForTimeout(100); const v4 = await C(); ok(v4.Z > v3.Z * 1.3, T + 'two fingers zoom'); await p.tap('[data-view="Chamber"]');
+    // pause, back
+    const back = async () => { await p.waitForTimeout(300); return p.evaluate(() => Studio.hooks.back()); };
+    ok(await back() === true && await p.$('#bRes') && await vis(p, 'ovMain'), T + 'Android back: the pause menu'); const s0 = await sta(p, 'x => x.sim.time'); await p.waitForTimeout(500); ok(await sta(p, 'x => x.sim.time') === s0, T + 'paused: the cone stands'); await shot('5pause'); await back(); await p.waitForTimeout(300); ok(!(await vis(p, 'ovMain')) && await sta(p) === 'cone', T + 'back again: goes on at the cone');
+    await p.tap('#stQ'); await p.waitForTimeout(100); ok(await vis(p, 'stHelp'), T + '? shows the help again'); await back(); ok(!(await vis(p, 'stHelp')) && !(await vis(p, 'ovMain')), T + 'Back closes it');
+    // 2x
+    const m0 = await sta(p, 'x => x.sim.time'), sp0 = Date.now(); await p.waitForTimeout(1500); const r1 = (await sta(p, 'x => x.sim.time') - m0) / (Date.now() - sp0); await p.tap('#bSpd'); const m1 = await sta(p, 'x => x.sim.time'), sp1 = Date.now(); await p.waitForTimeout(1500); const r2 = (await sta(p, 'x => x.sim.time') - m1) / (Date.now() - sp1); ok(r2 > r1 * 1.3, T + `2× speed (${(r2 / r1).toFixed(2)} on this server)`); await p.tap('#bSpd');
+    // home
+    const posBefore = (await D(p)).pos, tB = (await D(p)).t; await p.evaluate(() => { const s = __rcSim(), f = s.step; window.__steps = 0; s.step = function (d) { window.__steps++; return f.call(this, d); }; }); ok((await p.evaluate(() => window.__steps)) === 0 && posBefore === j1.pos, T + 'the jaw\'s stones have not moved');
+    const G0 = await p.evaluate(() => JSON.stringify(Machine.G)); await p.tap('#stJaw'); await idle(p); await p.waitForTimeout(400); const j2 = await D(p); ok(await sta(p) === 'jaw' && await vis(p, 'tools') && await vis(p, 'gauges') && !(await vis(p, 'stPanel')) && j2.st === 'run' && j2.t >= tB, T + 'back at the jaw, it runs on'); ok(await p.evaluate(() => JSON.stringify(Machine.G)) === G0, T + 'the jaw\'s layout is untouched');
+    l = await layout(p); ok(!l.length, T + 'layout at the jaw again ' + l.join(' | ')); await shot('6jaw');
+    await p.tap('#bSta'); await idle(p); ok(!(await vis(p, 'stHelp')) && await css() > k0 + 3, T + 'second visit: no help, the setting is kept');
+    // leave the app in the middle of it
+    await p.waitForTimeout(1500); const before = await D(p); await p.reload(); await p.waitForTimeout(700); await p.click('#bCont'); await p.waitForTimeout(300); ok(await p.$('#bLeftEnd'), T + 'closed at the cone: "Shift interrupted"');
+    const cp = await p.evaluate(() => JSON.parse(localStorage.getItem('rc_shift'))); ok(cp && cp.D.sta && cp.D.sta.cone.t >= before.sta.cone.t - 0.1 && cp.D.tonnes >= before.t - 1 && cp.D.dayF > 0, T + 'the time at the cone and the tonnes are in the checkpoint');
+    await p.click('#bLeftRedo'); await p.waitForTimeout(400); await p.click('#bShift'); await p.waitForTimeout(700); await p.tap('#bSta'); await idle(p); await p.waitForTimeout(1500);
+    // pretend it has been run well for a while, then 15:00
+    await p.evaluate(() => { const d = __rcSim().D.sta.cone; d.t = 60; d.g = 50; }); await until(p, async () => /\$/.test(await text(p, 'stPay'))); await shot('6b'); ok(/\$/.test(await text(p, 'stPay')), T + 'the panel shows the bonus: ' + await text(p, 'stPay'));
+    await p.evaluate(() => __rcSkip(8)); await until(p, () => p.$('#bOtYes')); ok(await p.$('#bOtYes'), T + '15:00 at the cone: the overtime question'); await p.click('#bOtYes'); await p.waitForTimeout(500); ok(await sta(p) === 'cone' && await vis(p, 'bOT'), T + 'overtime at the cone'); l = await layout(p); ok(!l.length, T + 'layout in overtime ' + l.join(' | ')); await shot('7overtime');
+    await p.tap('#bOT'); await p.waitForTimeout(700); const rep = await text(p, 'ovMain'); ok(/Shift over/.test(rep) && /Cone crusher, run well by you/.test(rep) && await sta(p) === 'jaw' && !(await p.$('#wrap.sta')), T + 'the shift ends from there, with the bonus in the report'); if (SHOTS) { await p.evaluate(() => { const h = [...document.querySelectorAll('#ovMain h3')].find(x => /Other income/.test(x.textContent)); h.scrollIntoView(); }); await shot('8report'); }
+    const s2 = await p.evaluate(() => Career.load()); ok(s2.day === 61 && s2.sta.set.cone.css > k0 + 3 && s2.sta.seen.cone === 1, T + 'saved'); await p.click('#bOff'); await p.waitForTimeout(400); ok(await p.$('#bShift'), T + 'and on to the office');
+    ok(!p.errs.length, T + 'no errors ' + p.errs.slice(0, 3).join(' | ')); await p.context().close();
+  }
+  { // nobody without another machine sees any of it; and the Equipment page
+    const p = await page(company({}, { kjegle: false }), 360, 640); await shift(p); ok(!(await vis(p, 'bSta')) && !(await vis(p, 'stTop')), 'only the jaw: no button'); ok(!p.errs.length, 'no errors ' + p.errs.join(' | ')); await p.context().close();
+  }
+  { // several machines: the list
+    const p = await page(company({ tut: { coachOffice: 1, coachShift: 1, sta: 1 } }), 390, 844); await p.evaluate(() => { const c = Stations.get('cone'); Stations.add({ ...c, id: 'mill', name: 'Hammer mill', short: 'Mill', kind: 'line', owned: () => true }); Stations.add({ ...c, id: 'bad', name: 'Broken one', kind: 'line', owned: () => true, make() { Machine.G.BOT = 1; Machine.G.FEED.x0 = -7; throw new Error('test'); } }); });
+    await shift(p); await p.tap('#bSta'); await p.waitForTimeout(100); ok((await p.$$('#stPick button')).length === 4, 'three machines and the jaw: a list'); if (SHOTS) await p.screenshot({ path: SHOTS + '/list.png' });
+    await p.waitForTimeout(300); await p.evaluate(() => Studio.hooks.back()); ok(!(await vis(p, 'stPick')) && !(await vis(p, 'ovMain')), 'Back closes the list'); await p.tap('#bSta'); await p.tap('[data-go="mill"]'); await idle(p); await p.tap('#stHelpOk'); await p.waitForTimeout(500); await p.tap('#stMore'); await p.tap('[data-go="cone"]'); await idle(p); await p.tap('#stHelpOk'); ok(await sta(p) === 'cone', 'straight from one to another');
+    const G0 = await p.evaluate(() => JSON.stringify(Machine.G)), n = p.errs.length; await p.tap('#stMore'); await p.tap('[data-go="bad"]'); await idle(p); ok(await sta(p) === 'jaw' && await vis(p, 'tools') && await p.evaluate(() => JSON.stringify(Machine.G)) === G0, 'a machine that fails to start: back at the jaw, everything in place'); p.errs.splice(n); await p.waitForTimeout(500);
+    ok(!p.errs.length, 'no errors ' + p.errs.join(' | ')); await p.context().close();
+  }
+  await b.close(); console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

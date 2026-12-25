@@ -793,18 +793,18 @@ const Career = (() => {
 
   // ---------- the machines the player runs himself (stations.js, docs/STATIONS.md) ----------
   // LINES: a stone stream of its own. day: what the crew earns with it in a shift, after its costs, in the same base units as the
-  // prices (so × econ, and what was bought before the upgrade keeps its old scale). A day's income pays it back in about 25 shifts.
+  // prices (so × econ, and what was bought before the upgrade keeps its old scale). A day's income pays it back in about 28 shifts.
   // SECOND: works on the coarse stone of the jaw; its output is in the accounts already (classify), running it well adds a bonus.
   // D.sta (the shift's tallies): { id: { t: seconds at it, g: seconds × how well it ran (0..1), kg } }. Missing or damaged = 0
-  const LINES = { mill: { name: 'Hammer mill', day: 1250 }, sizer: { name: 'Twin-shaft sizer', day: 10500 }, rolls: { name: 'Four-roll crusher', day: 36000 }, gyr: { name: 'Gyratory crusher', day: 340000 } };
+  const LINES = { mill: { name: 'Hammer mill', day: 1100 }, sizer: { name: 'Twin-shaft sizer', day: 9300 }, rolls: { name: 'Four-roll crusher', day: 32000 }, gyr: { name: 'Gyratory crusher', day: 320000 } };
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
-  function lineDay(s, id) { return LINES[id] && s.up[id] ? Math.round(LINES[id].day * paidK(s, id)) : 0; }
+  function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function ranWell(D, id) { const x = obj(D.sta) && D.sta[id]; if (!obj(x)) return 0; const w = Math.min(+x.g, +x.t) / RUN.full; return w > 0 ? Math.min(1, w) : 0; }
   // [{ id, name, line, base, bonus, well }]: only machines with something to pay
   function stationPay(s, D, prod) {
     const out = [], day = Number.isFinite(D.dayF) ? clamp(D.dayF, 0, 1) : 1;   // dayF: how much of the shift was worked. A shift ended at 07:01 earns no day's income
-    for (const id in LINES) { const b = lineDay(s, id); if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day), bonus: Math.round(b * RUN.line * well), well }); } }
+    for (const id in LINES) { const b = s.up[id] ? lineDay(s, id) : 0; if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day), bonus: Math.round(b * RUN.line * well), well }); } }
     for (const id in SECOND) {
       const well = ranWell(D, id); if (!well || !(id === 'cone' ? s.up.kjegle : id === 'hsi' ? s.up.hsi && !s.up.kjegle : s.up.vsi)) continue;
       prod = prod || classify(s, D.hist, D.tonnes); const pr = (k) => spotPrice(s, k, s.day), sp = id === 'cone' ? CONE_SPLIT[s.up.cone || 0] : HSI_SPLIT;

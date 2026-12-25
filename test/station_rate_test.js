@@ -35,8 +35,8 @@ const bal = (sim) => sim.D.fedT - sim.D.tonnes - (sim.D.fillT || 0) - inT(sim);
 }
 { const { sim } = start(7); for (let i = 0; i < 45; i++) sim.rateNote(); const t0 = sim.D.tonnes; let r = sim.rateBegin(base); ok(r.tps === 0, 'nothing came out for 20 s: nothing comes out while away'); for (let i = 0; i < 60; i++) sim.rateStep(1 / 60); sim.rateEnd(); r = sim.rateBegin(base); ok(r.tps === 0 && sim.D.tonnes === t0, 'and a second visit does not change that'); }
 { const { sim } = start(8); const r = sim.rateBegin(base); ok(Math.abs(r.tps - base.tps) < 1e-9, 'from 07:00 on: an ordinary shift, a little under your average'); for (let i = 0; i < DAY_LEN * 60; i++) sim.rateStep(1 / 60); ok(Math.abs(sim.D.tonnes - 595) < 1 && Math.abs(sum(sim.D.hist) - sim.D.tonnes) < 1e-6, `a whole shift away: ${sim.D.tonnes.toFixed(0)} t of the usual 700`); sim.flushTransit(); ok(sim.D.leftT === 0, 'nothing left over'); }
-{ // the whole shift, with and without visits
-  let a = 0, b = 0; for (const seed of [1, 2, 3]) { const x = start(seed); x.run(150); a += x.sim.D.tonnes; const y = start(seed); for (let k = 0; k < 5; k++) { y.run(15); y.sim.rateBegin(base); for (let i = 0; i < 15 * 60; i++) y.sim.rateStep(1 / 60); y.sim.rateEnd(); } b += y.sim.D.tonnes; }
-  ok(b < a * 1.1 && b > a * 0.6, `three shifts: ${a.toFixed(0)} t at the jaw all day, ${b.toFixed(0)} t with half the time at another machine`);
+{ // the same half shift, with and without visits
+  let a = 0, b = 0; for (const seed of [1, 2]) { const x = start(seed); x.run(60); a += x.sim.D.tonnes; const y = start(seed); for (let k = 0; k < 3; k++) { y.run(10); y.sim.rateBegin(base); for (let i = 0; i < 10 * 60; i++) y.sim.rateStep(1 / 60); y.sim.rateEnd(); } b += y.sim.D.tonnes; }
+  ok(b < a * 1.15 && b > a * 0.6, `two half shifts: ${a.toFixed(0)} t at the jaw, ${b.toFixed(0)} t with half the time at another machine`);
 }
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

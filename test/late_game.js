@@ -4,13 +4,16 @@
 // it can afford in a sensible order. It says what a rich company has left to buy, and the day of each purchase.
 // RICH=1: start on day 118 with 51.6 million and everything that could be bought before.
 // node test/late_game.js [days] [seeds] [skill 0..1, the share of the bot's tonnes a player gets] [old: without the big plant and more quarries]
-const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']); const { Career, UPGRADES, TIERS } = L;
+// NOMACH=1: without the machines you run (hammer mill, sizer, four-roll, gyratory: they earn their income with the crew at them)
+const load = require('./load'), L = load(load.all()); const { Career, UPGRADES, TIERS, Stations } = L, MACH = ['mill', 'sizer', 'rolls', 'gyr'], NOMACH = !!process.env.NOMACH;
+if (!NOMACH) for (const id of MACH) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 const TALLY = require('./late_tallies.json');
 const [, , N = 400, SEEDS = 3, SKILL = 0.75, MODE = 'new'] = process.argv, OLD = MODE === 'old';
 const NEW = ['cone1', 'cone2', 'power', 'screen2', 'wash', 'rail'];
 const PRIO = ['vfd', 'T1', 'autogrease', 'blast', 'truck2', 'T2', 'sikt', 'loader2', 'dust', 'kjegle', 'line1', 'T3', 'loader3', 'line2', 'sales', 'stockloader', 'scalper', 'breaker', 'magnet', 'early', 'hydro', 'breaker2', 'vsi', 'T4', 'loader4', 'grapple', 'lights']
+  .flatMap(x => OLD || NOMACH ? [x] : x === 'vfd' ? ['vfd', 'mill'] : x === 'truck2' ? ['truck2', 'sizer'] : x === 'loader2' ? ['loader2', 'rolls'] : x === 'loader4' ? ['loader4', 'gyr'] : [x])
   .concat(OLD ? [] : ['cone1', 'screen2', 'power', 'wash', 'rail', 'cone2']);
-const left = (s, news) => { let v = 0; for (const u of UPGRADES) { if (!news && NEW.includes(u.id)) continue; if (u.id === 'line') { for (let k = s.up.lines; k < 2; k++) v += u.price * (k + 1) * 6; continue; } if (['hsi', 'mobile', 'hydro'].includes(u.id) || Career.owned(s, u.id)) continue; v += u.price * 6; } for (let i = s.tier + 1; i < 5; i++) v += TIERS[i].price * 6 * 0.95; return v; };
+const left = (s, news) => { let v = 0; for (const u of UPGRADES) { if (!news && NEW.includes(u.id) || (OLD || NOMACH) && MACH.includes(u.id)) continue; if (u.id === 'line') { for (let k = s.up.lines; k < 2; k++) v += u.price * (k + 1) * 6; continue; } if (['hsi', 'mobile', 'hydro'].includes(u.id) || Career.owned(s, u.id)) continue; v += u.price * 6; } for (let i = s.tier + 1; i < 5; i++) v += TIERS[i].price * 6 * 0.95; return v; };
 function play(seed) {
   const s = Career.newGame('Bot'); s.seed = 1000 + seed * 77; if (process.env.RICH) {   // a company like the one that asked for more: day 118, 51.6 million, everything of before bought
     Object.assign(s, { day: 118, money: 51.6e6, rep: 88, tier: 4, css: 225, prodAvg: 6500 }); s.stats.days = 117; s.stats.totalT = 700000; Object.assign(s.up, { breaker: 2, hydro: true, magnet: true, vfd: true, early: true, autogrease: true, lights: true, sales: true, stockloader: true, sikt: true, kjegle: true, vsi: true, loader: 3, blast: true, dust: true, lines: 2, truck2: true, scalper: true, grapple: true });

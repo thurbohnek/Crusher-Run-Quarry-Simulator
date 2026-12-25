@@ -368,7 +368,8 @@ const Sound = (() => {
     src.start(ac.currentTime + (o.delay || 0));
   }
   const pick = (a) => a[(rnd() * a.length) | 0];
-  const panX = (x) => (x - 360) / 420;
+  let midX = 360;   // the middle of the picture: the jaw's mouth, or the axis of a machine built round x = 0
+  const panX = (x) => (x - midX) / 420;
 
   // ---------- live loops ----------
   function osc(type, f, g, dest) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; const gg = ac.createGain(); gg.gain.value = g; o.connect(gg).connect(dest); o.start(); return { o, g: gg }; }
@@ -435,7 +436,7 @@ const Sound = (() => {
   function update(sim, view, dt) {
     if (!ac || !ready || !sim) return;
     if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { suspendAc(); } catch (e) { /* ignore */ } } } else mutedT = 0;
-    const t = ac.currentTime, M = sim.m, T = sim.tier;
+    const t = ac.currentTime, M = sim.m, T = sim.tier || {}; midX = view.station && sim.isPlant ? 0 : 360;
     // the office and title screens are quiet: no machine running in the background
     if (view.active === false) {
       if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
@@ -446,33 +447,34 @@ const Sound = (() => {
     idleT = 0;
     if (!machOn) startMachine();
     const run = M.state === 'run' || M.state === 'relief';
-    const w01 = M.w / M.w0;
-    const loadF = clamp(M.power / M.Prated, 0, 2.5);
+    // (a machine that is not the jaw may leave out what it does not have: view.station)
+    const w01 = M.w0 > 0 ? (M.w || 0) / M.w0 : run ? 1 : 0, rpm0 = T.rpm || 275, fast = rpm0 > 420;   // fast: a rotor hums, it does not thump
+    const loadF = M.power !== undefined && M.Prated ? clamp(M.power / M.Prated, 0, 2.5) : clamp(+sim.load || 0, 0, 2.5);
     live.motorBus.gain.setTargetAtTime(run ? 0.16 + 0.08 * loadF : 0, t, run ? 0.08 : 0.35);
     live.whine.o.frequency.setTargetAtTime(380 + 360 * w01, t, 0.1);
     live.hum100.g.gain.setTargetAtTime(0.15 + 0.12 * loadF, t, 0.05);
-    live.fly.g.gain.setTargetAtTime(0.25 * w01 * (0.6 + 0.4 * Math.sin(M.theta)), t, 0.02);
-    live.fly.f.frequency.setTargetAtTime(80 + 90 * w01, t, 0.1);
+    live.fly.g.gain.setTargetAtTime(fast ? 0.4 * w01 : 0.25 * w01 * (0.6 + 0.4 * Math.sin(M.theta || 0)), t, 0.02);
+    live.fly.f.frequency.setTargetAtTime((80 + 90 * w01) * (fast ? 1.6 : 1), t, 0.1);
     // overload buzzer on the panel after the needle has sat in the red for a moment
-    if (run && (M.block > 0.6 || M.amps > T.kw * 1.72 * 1.6)) { ovT += dt; if (ovT > 0.8 && t > ovNext) { ovNext = t + 0.9; play(banks.buzz, { gain: 0.35, bus: 'mach', pan: 0.6, force: true }); } } else ovT = 0;
+    if (run && (M.block > 0.6 || M.amps > (T.kw || 1e9) * 1.72 * 1.6)) { ovT += dt; if (ovT > 0.8 && t > ovNext) { ovNext = t + 0.9; play(banks.buzz, { gain: 0.35, bus: 'mach', pan: 0.6, force: true }); } } else ovT = 0;
     // jaw thump once per shaft revolution, harder under load
-    const rev = Math.floor(M.theta / TAU);
-    if (rev !== Math.floor(lastTheta / TAU) && w01 > 0.15) {
-      play(pick(banks.thump), { gain: 0.12 + 0.45 * Math.min(1, loadF * 0.7) + (M.block > 0.5 ? 0.3 : 0), bus: 'mach', rate: 0.8 + 0.25 * w01 * (275 / T.rpm), pan: -0.4 });
+    const th = M.theta || 0, rev = Math.floor(th / TAU);
+    if (!fast && rev !== Math.floor(lastTheta / TAU) && w01 > 0.15) {
+      play(pick(banks.thump), { gain: 0.12 + 0.45 * Math.min(1, loadF * 0.7) + (M.block > 0.5 ? 0.3 : 0), bus: 'mach', rate: 0.8 + 0.25 * w01 * (275 / rpm0), pan: -0.4 });
       // the toggle seats and pitman knock once a stroke; it is the "dunk-dunk" you hear on site
       play(pick(banks.knock), { gain: (0.1 + 0.3 * Math.min(1, loadF)) * w01, bus: 'mach', rate: (0.85 + 0.15 * w01) * (1 + (rnd() - .5) * 0.06), pan: -0.25, lp: 1800 });
     }
-    lastTheta = M.theta;
-    const sq = clamp(M.beltSlip * 1.5, 0, 1) * (run ? 1 : 0);
+    lastTheta = th;
+    const sq = clamp((M.beltSlip || 0) * 1.5, 0, 1) * (run ? 1 : 0);
     live.squeal.g.gain.setTargetAtTime(sq * 0.05 * (0.7 + rnd() * 0.6), t, 0.02); live.squeal2.g.gain.setTargetAtTime(sq * 0.035, t, 0.02);
     live.squeal.o.frequency.setTargetAtTime(1550 + rnd() * 250, t, 0.01);
     // the bed of stone grinds on the closing stroke
-    const close = Math.max(0, Math.sin(M.theta));
+    const close = fast ? 0.7 : Math.max(0, Math.sin(th));
     live.crushBed.g.gain.setTargetAtTime(run ? clamp((M.block > 0 ? 0.25 : 0) + loadF * 0.12, 0, 0.5) * (0.35 + 0.65 * close) : 0, t, 0.03);
     live.motor.g.gain.setTargetAtTime(0.28 + 0.2 * loadF, t, 0.05);
     live.motor.s.playbackRate.setTargetAtTime(0.97 + 0.03 * Math.min(1, w01), t, 0.1);
     // vibrating feeder: runs with the crusher at the set level; louder with stones on the pan
-    const lv = Sim.feedMm(sim.save) / 84, fOn = (M.feedV || 0) > 0;
+    const lv = (sim.save ? Sim.feedMm(sim.save) : 250) / 84, fOn = (M.feedV || 0) > 0;
     let onPan = 0; const deck = M.feedDeck;
     if (deck) for (const b of sim.rocks) { for (const a of b.touch) if (a.A === deck || a.B === deck) { onPan++; break; } }
     live.feeder.g.gain.setTargetAtTime(fOn ? 0.05 + 0.025 * lv + Math.min(0.12, onPan * 0.012) : 0, t, 0.12);
@@ -486,7 +488,7 @@ const Sound = (() => {
     // conveyor
     live.beltHum.g.gain.setTargetAtTime(0.12 + Math.min(0.3, view.beltLoad * 0.02), t, 0.2);
     // loader
-    const L = sim.loader;
+    const L = sim.loader || {}, wx = sim.weather || {};
     let dl = 0, rpm = 1, hyd = 0, reversing = false, slide = 0;
     if (L.busy && sim.trGeom) {
       const g = sim.trGeom(), tt = L.t;
@@ -500,7 +502,7 @@ const Sound = (() => {
       L._out = out;
     }
     live.engine.g.gain.setTargetAtTime(dl * 0.11, t, 0.25);
-    live.engine.s.playbackRate.setTargetAtTime(rpm * (sim.up.loader ? 0.9 : 1.15), t, 0.35);
+    live.engine.s.playbackRate.setTargetAtTime(rpm * (sim.up && sim.up.loader ? 0.9 : 1.15), t, 0.35);
     live.diesel.g.gain.setTargetAtTime(dl * 0.05, t, 0.2);
     live.diesel.o.frequency.setTargetAtTime(40 * rpm, t, 0.3);
     live.hyd.g.gain.setTargetAtTime(hyd * 0.03, t, 0.2);
@@ -509,11 +511,11 @@ const Sound = (() => {
     live.slide.g.gain.setTargetAtTime(slideG * 0.3, t, 0.05);
     beepT += dt;
     live.beep.g.gain.setTargetAtTime(reversing && (beepT % 1.0) < 0.5 ? 0.018 : 0, t, 0.004);
-    live.hiss.g.gain.setTargetAtTime(M.state === 'relief' || (M.state === 'clearing' && sim.up.hydro) ? 0.07 : 0, t, 0.05);
+    live.hiss.g.gain.setTargetAtTime(M.state === 'relief' || (M.state === 'clearing' && sim.up && sim.up.hydro) || sim.clearing > 0.7 ? 0.07 : 0, t, 0.05);
     // weather
-    const wet = sim.weather.wet || 0;
-    live.rain.g.gain.setTargetAtTime(sim.weather.kind === 'rain' ? 0.09 : 0, t, 0.5);
-    live.wind.g.gain.setTargetAtTime(0.06 + 0.12 * (sim.weather.wind || 0.3), t, 1);
+    const wet = wx.wet || 0;
+    live.rain.g.gain.setTargetAtTime(wx.kind === 'rain' ? 0.09 : 0, t, 0.5);
+    live.wind.g.gain.setTargetAtTime(0.06 + 0.12 * (wx.wind || 0.3), t, 1);
     live.wind.f.frequency.setTargetAtTime(440 + 220 * Math.sin(t * 0.13) + 110 * Math.sin(t * 0.41), t, 0.5);
     void wet;
     // ambience: gulls over the coast, small birds in the morning

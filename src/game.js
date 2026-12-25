@@ -20,6 +20,7 @@
   const kitIap = () => (window.Studio && Studio.iap && Studio.iap.ready && Studio.iap.ready()) ? Studio : null;
   let sim = null, weather = { kind: 'sun', wet: 0, wind: 0.3, temp: 12 }, mode = 'title';
   let lastLoadT = 0, sndWarn = false, shiftT = 0, otAsked = false, otOn = false, paused = false, autoFeed = false, tool = null, shake = 0, panP = null, simTime = 0;
+  let st = null;   // the machine the player runs instead of the jaw (stations.js): { id, def, sim, C, … }, or null at the jaw
   let sl = null, br = null, hudT = 0, cssCache = null, cssT = 0, toastT = 0, lastReport = null;
   let tab = 'overview';
 
@@ -50,7 +51,7 @@
     // a big tablet starts at ~2 Mpx (1080×1920) instead of 3.7 (its canvases took ~110 MB); it steps up if it is fast
     if (!qInit && w > 0) { qInit = true; qStart(clamp(Math.floor(Math.sqrt(2.1e6 / (w * h)) * 4) / 4, 1, 2)); }
     Render.resize(w, h, Math.min(qRatio, qMax(), window.devicePixelRatio || 1));
-    insets(); stillT = 0;
+    insets(); stillT = 0; if (st) staSize();
   }
   // the safe area as it reaches into the board (--sat/--sab, measured on a hidden box): the picture and the gauges move with it
   function insets() {
@@ -178,7 +179,7 @@
   Career.onFail(() => { if (saveWarned) return; saveWarned = true; toast('Progress can\'t be saved on this device right now: the storage is full or blocked.', 6000, 'bad'); });
   let lostNote = Career.loadInfo.lost && !save ? (Career.loadInfo.kept ? 'Your saved company could not be read. A copy is kept on this device, so a new company won\'t delete it.' : 'Your saved company could not be read, and a new company replaces it.') : '';
   if (save && Career.loadInfo.prevDay) setTimeout(() => toast(`Your save could not be read, so the backup from day ${save.day} was loaded.`, 6000, 'bad'), 600);
-  const hint = (key, msg, ms = 5200) => { if (!save || save.tut[key] || mode !== 'shift' || paused) return; save.tut[key] = 1; toast(msg, ms); };
+  const hint = (key, msg, ms = 5200) => { if (!save || save.tut[key] || mode !== 'shift' || paused || st) return; save.tut[key] = 1; toast(msg, ms); };
   const kr = (v) => fmt.kr(v), pt = (v) => fmt.pt(v), tt = (v) => fmt.t(v), pl = fmt.pl;
   function pickMat() {
     const d = Career.deposit(save); let t = 0; for (const k in d) t += d[k];
@@ -242,13 +243,13 @@
   function placeGoal() {
     I18N.flush();   // the sizes below are those of the translated text
     const el = $('goal'), bv = $('bView'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
-    if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; return; }
+    if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; staPlace(); return; }
     el.style.top = (h.bottom - w.top) + 'px';
     // Show all rides at the right end of the strip, so nothing lies over the jaw mouth
     bv.classList.add('instrip'); bv.style.left = 'auto'; bv.style.right = (w.width * 18 / 720) + 'px';
     const b = bv.getBoundingClientRect(), n = $('goalName').getBoundingClientRect();
     el.style.paddingRight = (b.width + w.width * 32 / 720) + 'px';
-    bv.style.top = (n.top + n.height / 2 - b.height / 2 - w.top) + 'px';
+    bv.style.top = (n.top + n.height / 2 - b.height / 2 - w.top) + 'px'; staPlace();
   }
   function goalOpen(ms) { const el = $('goal'); el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
   addEventListener('resize', () => setTimeout(placeGoal, 50));
@@ -829,7 +830,7 @@
       html += `<h3>${g}</h3>`;
       for (const u of groups[g]) {
         const own = Career.owned(save, u.id), p = Career.priceOf(save, u);
-        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div></div>
+        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div>${staSpec(u.id)}</div>
           ${own ? '<span class="chip run">Owned</span>' : `<button class="btn sm ${save.money >= p ? 'pri' : ''}" data-buy="${u.id}" ${save.money >= p ? '' : 'disabled'}>${kr(p)}</button>`}</div></div>`;
       }
     }
@@ -840,7 +841,7 @@
     if ($('bTier')) $('bTier').onclick = () => { if (Career.buyTier(save) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } };
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast('Delivered and installed.', 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); });
+    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap ⇄ to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -1027,7 +1028,7 @@
     mode = 'shift'; qShift();
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard();
+    st = null; staButton(); setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard();
     Sound.ui('shiftStart');
     { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
@@ -1041,6 +1042,7 @@
       carry0 = save.carryT || 0; save.carryT = 0;
     }
     Career.clearShift(); checkpoint(); cpT = 0;
+    if (DEV()) { const q = new URLSearchParams(location.search).get('station'); if (q) setTimeout(() => staGo(q), 500); }   // developer mode: ?station=cone opens the shift at that machine (if it is owned)
     if (sim.up.hydro) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
     $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
     setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
@@ -1053,6 +1055,7 @@
   let otEnd = OT_MAX;   // today's limit (sunset without floodlights), as a fraction of the shift
   function otRate() { return Math.round((3400 / 8 + [4400, 6900, 11200, 15800][save.up.loader] / 8) * 1.5); }
   function askOvertime() {
+    staPick(false); staHelp(false);
     otAsked = true; paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const stuck = sim.m.state !== 'run' || sim.m.block > 0.5;
     Sound.ui('shiftEnd');
@@ -1072,6 +1075,7 @@
   $('bOT').onclick = () => { if (mode === 'shift') endShift(false); };
   function endShift(early, note) {
     if (mode !== 'shift') return;
+    if (st) staClose(); show('bSta', false); staPick(false); sim.D.dayF = Math.min(1, shiftT / DAY_LEN);
     mode = 'report'; clearNotices();
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     $('bOT').classList.add('hidden');
@@ -1363,6 +1367,7 @@
   window.addEventListener('popstate', () => { if (mode === 'shift') { androidBack(); armBack(); } });
   function pauseMenu() {
     if (mode !== 'shift') return;
+    staPick(false); staHelp(false);
     paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
     // the HUD shortens the date and may cut the weather with … next to a long state chip: here it is in full
@@ -1404,6 +1409,8 @@
     if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
     const ovOn = !$('ovMain').classList.contains('hidden');
     if (mode === 'shift') {
+      if (!$('stPick').classList.contains('hidden')) { staPick(false); return true; }
+      if (!$('stHelp').classList.contains('hidden')) { staHelp(false); return true; }
       if (!paused || !ovOn) { if (nCur) nextNotice(); else if (!paused) pauseMenu(); return true; }
       const b = $('bOdBack') || $('bBk') || $('bSetBk') || $('bRes'); if (b) b.click();   // handbook / settings -> pause menu -> continue
       return true;                                                         // the overtime question waits for an answer
@@ -1438,7 +1445,8 @@
   function checkpoint() {
     if (mode !== 'shift' || !sim || sim.demo || !save) return;
     try {
-      const D = JSON.parse(JSON.stringify(Object.assign({}, sim.D, { hist: Array.from(sim.D.hist), leftT: sim.leftNow(), otHours: otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0 })));
+      staKeep();
+      const D = JSON.parse(JSON.stringify(Object.assign({}, sim.D, { dayF: Math.min(1, shiftT / DAY_LEN), hist: Array.from(sim.D.hist), leftT: sim.leftNow(), otHours: otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0 })));
       Career.store(save);   // first the save (wear, goals so far), then the checkpoint that belongs to it
       Career.storeShift(save, { t: shiftT / DAY_LEN, carry0, D });
     } catch (e) {}
@@ -1512,7 +1520,9 @@
     if (mode !== 'shift' || e.ctrlKey || e.metaKey || e.altKey) return;
     // nothing reaches the plant while a menu, the overtime question, a card, the guided tour or a kit dialog is up
     const modal = paused || !$('ovMain').classList.contains('hidden') || !!$('adCard') || !$('coach').classList.contains('hidden') || kitDlg();
+    if (!$('stHelp').classList.contains('hidden')) { if (e.key === 'Escape') staHelp(false); return; }
     if (e.key === 'p' || e.key === 'Escape') { if (paused) { if ($('bRes')) $('bRes').click(); } else if (!modal) pauseMenu(); return; }
+    if (st && !modal) { if (e.key === 's' || e.key === 'S') st.btns[0] && st.btns[0].e.click(); return; }
     if (modal) return;   // (Space then presses the focused menu button, as usual)
     if (e.key === '1') setTool('hammer'); else if (e.key === '2') setTool('pry'); else if (e.key === '3') setTool('lift');
     else if ((e.key === 'd' || e.key === 'D') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
@@ -1588,7 +1598,7 @@
     if (e.isPrimary) { touches.clear(); pinching = false; pinch = null; }
     touches.set(e.pointerId, scr(e));
     try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
-    if (touches.size >= 2 && sim && mode === 'shift') {
+    if (!st && touches.size >= 2 && sim && mode === 'shift') {
       pinching = true; pinch = pinchState();
       if (sl && sl.state === 'charge') sl = null;
       br = null; sim.pry = null;
@@ -1597,6 +1607,7 @@
   });
   cv.addEventListener('pointermove', (e) => {
     if (!touches.has(e.pointerId)) return;
+    if (st) { staMove(e); return; }
     touches.set(e.pointerId, scr(e));
     if (pinching && touches.size >= 2 && sim && mode === 'shift') {
       const n = pinchState();
@@ -1610,7 +1621,7 @@
   const tEnd = (e) => { if (!touches.has(e.pointerId)) return; touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (touches.size === 0) pinching = false; };
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
-  cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   $('bView').onclick = () => { if (!sim) return; if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
@@ -1665,7 +1676,8 @@
     // a primary pointerdown starts a new gesture with no fingers down: a pointer whose pointerup/pointercancel was lost
     // (WebView interruptions, system gestures) must not keep every tool dead for the rest of the session
     if (e.isPrimary && pid !== null) { pid = null; panP = null; }
-    if (mode !== 'shift' || paused || pid !== null || pinching) return;
+    if (!$('stPick').classList.contains('hidden')) staPick(false);
+    if (mode !== 'shift' || paused || st || pid !== null || pinching) return;
     if (!tool) { panP = scr(e); pid = e.pointerId; capture(e); return; }
     const p = toWorld(e);
     if (tool === 'hammer') {
@@ -1736,6 +1748,7 @@
     put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val));
+    if (atSta()) { staHud(); return; }
     const st = M.state, chip = $('hState');
     const map = { run: ['Running', 'run'], relief: ['Hydraulics', 'warn'], stop: ['Locked out', 'stop'], trip: ['Overload relay', 'bad'], broken: ['Toggle broken', 'bad'], clearing: ['Clearing', 'warn'] };
     let [txt, cls] = map[st] || ['', ''];
@@ -1757,6 +1770,175 @@
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
 
+  // ---------- the machines the player runs himself (stations.js, docs/STATIONS.md) ----------
+  // One machine at a time is simulated: at another machine the jaw stands still in memory and goes on as a rate (Sim.rateStep), and
+  // the shift clock, the orders and the money run as usual. st.C is the picture's camera, in the board's units (720 wide).
+  let stBusy = false, stTime = 0, stMsgT = 0, stUiT = 0, stPayT = 0, stLoops = [];
+  const val = (v) => typeof v === 'function' ? v() : v, atSta = () => !!st;   // (updateHud has an st of its own)
+  const mine = () => save ? Stations.owned(save) : [];
+  // the purchase that belongs to a machine
+  const staOf = (buy) => Stations.get({ kjegle: 'cone', cone1: 'cone', cone2: 'cone' }[buy] || buy);
+  function staSpec(buy) {
+    const d = staOf(buy); if (!d) return '';
+    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.lineDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.</div>`
+      : Career.owned(save, buy) ? `<div class="spec">You can run it yourself in a shift: up to ${Math.round(Career.RUN.second * 100)}% more for what it makes.</div>` : '';
+  }
+  function staButton() {
+    const L = mine(); show('bSta', mode === 'shift' && L.length > 0); if (!L.length) return;
+    $('bSta').textContent = L.length === 1 ? '⇄ ' + (L[0].short || L[0].name) : '⇄ Machines'; $('bSta').setAttribute('aria-label', 'Run another machine');
+    if (mode === 'shift') setTimeout(() => hint('sta', 'You can run your other machines yourself: tap ⇄ at the top left. The jaw keeps crushing meanwhile.', 6000), 7000);
+  }
+  // under the goal strip and the overtime pill, whichever is lower
+  function staPlace() {
+    const b = $('bSta'); if (b.classList.contains('hidden') || st) return;
+    const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.classList.contains('hidden') ? 0 : e.getBoundingClientRect().bottom - w.top; };
+    b.style.top = Math.max(bot('hud') + 8 * u, bot('goal') + 12 * u, bot('bView') + 14 * u, bot('bOT') + 16 * u) + 'px';
+  }
+  const jawLive = () => sim.m.state === 'run' || sim.m.state === 'relief';
+  const staState = (m, clearing) => m.state === 'trip' || m.state === 'broken' ? ['Tripped', 'bad'] : m.state === 'stop' ? ['Stopped', 'stop'] : clearing || m.state === 'clearing' ? ['Clearing', 'warn'] : ['Running', 'run'];
+  function staPick(on) {
+    const el = $('stPick'); if (!on) { el.classList.add('hidden'); return; }
+    const chip = ([t, c]) => `<span class="chip ${c}">${t}</span>`, here = st ? st.id : 'jaw';
+    const rows = [['jaw', TIERS[save.tier].name, staState(sim.m)], ...mine().map(d => [d.id, d.name, st && st.id === d.id ? staState(st.sim.m, st.sim.clearing > 0) : d.kind === 'line' || jawLive() ? ['Running', 'run'] : ['Idle', 'stop']])];
+    el.innerHTML = rows.map(([id, n, s]) => `<button role="menuitem" data-go="${id}" class="${id === here ? 'on' : ''}"><span>${n}</span>${chip(s)}</button>`).join('');
+    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { staPick(false); staGo(b.dataset.go); });
+    const w = wrap.getBoundingClientRect(), a = (st ? $('stTop') : $('bSta')).getBoundingClientRect(); el.style.top = (a.bottom - w.top + 6) + 'px'; el.classList.remove('hidden');
+  }
+  $('bSta').onclick = () => { if (mode !== 'shift' || paused || stBusy) return; Sound.ui('click'); const L = mine(); if (L.length === 1) staGo(L[0].id); else staPick($('stPick').classList.contains('hidden')); };
+  $('stMore').onclick = () => { if (paused || stBusy) return; Sound.ui('click'); staPick($('stPick').classList.contains('hidden')); };
+  $('stJaw').onclick = () => { if (paused || stBusy) return; Sound.ui('click'); staGo('jaw'); };
+  $('stQ').onclick = () => { if (paused || stBusy) return; staHelp(true); };
+  $('stHelpOk').onclick = () => staHelp(false);
+  // the three sentences: on the first visit, and behind the ? button. The clock waits
+  function staHelp(on) {
+    const el = $('stHelp'), was = !el.classList.contains('hidden');
+    if (!on) { if (was) { el.classList.add('hidden'); if (mode === 'shift') paused = false; } return; }
+    if (!st || was) return; staPick(false);
+    $('stHelpT').textContent = st.def.name; $('stHelpL').innerHTML = (st.def.ui.help || []).map(x => `<li>${esc(x)}</li>`).join('');
+    el.style.bottom = `calc(var(--stP) + var(--u)*12)`; el.classList.remove('hidden'); paused = true;
+  }
+  // a short fade hides the change: the new picture is painted once behind it
+  function staGo(id) {
+    if (stBusy || mode !== 'shift' || id === (st ? st.id : 'jaw')) return;
+    stBusy = true; $('stFade').classList.add('on');
+    setTimeout(() => {
+      try { if (mode === 'shift') { if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); } } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'station ' + id }); if (st) staClose(); else staHome(); }
+      stBusy = false; requestAnimationFrame(() => requestAnimationFrame(() => $('stFade').classList.remove('on')));
+    }, 170);
+  }
+  // Machine.G is the layout of the jaw. A machine built on sim.js lays it out for itself while it runs and puts it back (dispose):
+  // checked here, the jaw must find it exactly as it was
+  const putBack = (a, b) => { for (const k in a) if (!(k in b)) delete a[k]; for (const k in b) if (b[k] && typeof b[k] === 'object' && a[k] && typeof a[k] === 'object') putBack(a[k], b[k]); else if (a[k] !== b[k]) a[k] = b[k]; };
+  function staOpen(id) {
+    const def = Stations.get(id); if (!def || !mine().includes(def)) return;
+    save.tut.sta = 1; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
+    sl = null; br = null; sim.pry = null; pid = null; panP = null; pinching = false; touches.clear(); callTool(''); help = null; helpT = 0; staPick(false);
+    if (!sim.rate) sim.rateBegin(save.prodAvg > 0 && save.lastHist ? { tps: save.prodAvg * 0.85 / DAY_LEN, hist: save.lastHist, byMat: (() => { const d = Career.deposit(save), t = Object.values(d).reduce((a, b) => a + b, 0) || 1, o = {}; for (const k in d) o[k] = d[k] / t; return o; })() } : null);
+    const G = JSON.parse(JSON.stringify(Machine.G)); let s2 = null;
+    try { s2 = def.make(save, { seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather, set: save.sta && save.sta.set[id] }); }
+    catch (e) { putBack(Machine.G, G); toast('This machine is being serviced today. Try again tomorrow.', 3200, 'bad'); throw e; }
+    st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], bars: [], tipK: '', left: false };
+    if (s2.on) s2.on((t) => { const k = { trip: 6, tramp: 7, bounce: 5, relief: 5 }[t]; if (k) shake = Math.max(shake, k); if (t === 'trip') buzz(160); });
+    const D = sim.D; D.sta = D.sta || {}; if (!D.sta[id]) { D.sta[id] = { t: 0, g: 0, kg: 0 }; studioEv('station', { k: id, day: save.day }); }
+    wrap.classList.add('sta'); wrap.classList.remove('far'); show('stTop', true); show('stPanel', true); show('stMore', mine().length > 1);
+    staBuild(); I18N.flush(); staLayout();
+    const V = staViews(); st.k = def.timeK || clamp(Math.sqrt(720 / staFit(V[Object.keys(V)[0]]).Z * s2.mmpx / 3000), 0.6, 1);   // time as at the jaw: slower the closer the picture is
+    staView(Object.keys(V)[0], true); hudT = 0; stillT = 0; staDraw(0.016); acc = 0;
+    if (!(save.sta && save.sta.seen[id]) && !(window.RC_NOTOUR && DEV())) { staMem().seen[id] = 1; staHelp(true); }
+  }
+  const staMem = () => save.sta || (save.sta = { set: {}, seen: {} });
+  function staKeep() { if (!st) return; const q = Stations.settings(st.sim); if (q) staMem().set[st.id] = q; }
+  function staClose(more) {   // more: straight to another machine
+    const s0 = st; if (!s0) return; stLoops.forEach(f => f()); stLoops = [];
+    staHelp(false); staPick(false); staKeep(); st = null;
+    try { if (s0.sim.dispose) s0.sim.dispose(); } catch (e) { console.error(e); } putBack(Machine.G, s0.G);
+    touches.clear(); shake = 0; $('stPanel').classList.add('hidden'); $('stTop').classList.add('hidden');
+    if (!more) staHome();
+  }
+  function staHome() {
+    sim.rateEnd(); sim.fx.length = 0; wrap.classList.remove('sta'); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
+    if (mode === 'shift') { goalCard(); staPlace(); updateTools(); }
+  }
+  // the panel: bars, sliders and buttons from the machine's own description
+  function staBuild() {
+    const U = st.def.ui, s = st.sim; $('stName').textContent = st.def.name; $('stPay').textContent = ''; stPayT = 0;
+    st.bars = (U.gauges ? U.gauges(s) : []).slice(0, 4).map(b => ({ ...b, s: +b.get() || 0 }));
+    $('stBars').innerHTML = st.bars.map(b => `<div><p><span></span><b></b></p><s>${b.band ? `<u style="left:${b.band[0] / b.max * 100}%;width:${(b.band[1] - b.band[0]) / b.max * 100}%"></u>` : ''}${b.hot < b.max ? `<u class="hot" style="left:${b.hot / b.max * 100}%"></u>` : ''}<i></i></s></div>`).join('');
+    st.bars.forEach((b, i) => { const d = $('stBars').children[i]; b.l = d.querySelector('span'); b.n = d.querySelector('b'); b.i = d.querySelector('i'); });
+    $('stRows').innerHTML = ''; st.rows = (U.rows ? U.rows(s) : []).slice(0, 3).map(r0 => {
+      const r = { ...r0 }, d = document.createElement('div'); d.className = 'strow'; d.dataset.row = r.id;
+      d.innerHTML = `<div><div class="lab">${r.lab}</div><div class="v"></div></div><button class="${r.auto ? 'auto' : 'm'}" aria-label="${r.auto ? 'Automatic' : 'Less'}">${r.auto ? 'AUTO' : '−'}</button><input type="range" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"><button class="p" aria-label="More">+</button>`; $('stRows').append(d);
+      r.v = d.querySelector('.v'); r.inp = d.querySelector('input'); r.drag = 0; const set = (v) => { r.set(clamp(v, r.min, r.max)); r.drag = 0.6; if (+r.inp.value !== +r.get()) r.inp.value = r.get(); staUi(); };
+      r.inp.oninput = () => set(+r.inp.value);
+      const hold = (b, k) => { let t = 0, n = 0; const end = () => { clearTimeout(t); t = 0; }, go = () => { set(r.get() + (r.big || r.step) * k); n++; t = setTimeout(go, n < 2 ? 380 : 110); }; b.onpointerdown = (e) => { e.preventDefault(); if (paused) return; end(); n = 0; go(); }; b.onpointerup = b.onpointerleave = b.onpointercancel = end; stLoops.push(end); };
+      hold(d.querySelector('.p'), 1); const m = d.children[1]; if (r.auto) { r.a = m; m.onclick = () => { if (paused) return; Sound.ui('click'); staSay(r.auto.tog()); staUi(); }; } else hold(m, -1);
+      return r;
+    });
+    $('stBtns').innerHTML = ''; st.btns = (U.btns ? U.btns(s) : []).slice(0, 4).map(b0 => { const b = { ...b0 }, e = document.createElement('button'); e.className = 'tb'; e.innerHTML = '<span></span><small></small>'; e.onclick = () => { if (paused || !st) return; Sound.ui('click'); staSay(b.on()); staUi(); }; $('stBtns').append(e); b.e = e; return b; });
+    const V = staViews(); $('stViews').innerHTML = ''; for (const k in V) { const e = document.createElement('button'); e.textContent = k; e.dataset.view = k; e.onclick = () => staView(k); $('stViews').append(e); }
+    stMsgT = 0; staUi();
+  }
+  const write = (e, t) => { if (I18N.srcOf(e) !== t) e.textContent = t; }, klass = (e, c) => { if (e.className !== c) e.className = c; };
+  function staSay(m) { if (!m) return; const [t, c] = Array.isArray(m) ? m : [m, '']; stMsgT = 3.4; staTip(t, c); }
+  function staTip(t, c) { const k = c + t; if (k === st.tipK) return; st.tipK = k; $('stTip').textContent = t; klass($('stTip'), 'sttip ' + (c || '')); }
+  function staUi() {
+    const s = st.sim; if (stMsgT <= 0) { const [t, c] = st.def.ui.tip ? st.def.ui.tip(s) : ['', '']; staTip(t, c); }
+    for (const b of st.bars) { const v = +b.get() || 0; b.s = b.band ? v : b.s + (v - b.s) * 0.35; const sub = val(b.sub); write(b.l, val(b.lab)); write(b.n, sub && /\d/.test(sub) ? sub : Math.round(b.s * 100) + '%'); b.i.style.transform = `scaleX(${clamp(b.s / b.max, 0, 1).toFixed(3)})`; b.i.style.background = b.s > b.hot ? '#ff6a50' : b.band && b.s < b.band[0] ? '#ffb52e' : ''; }
+    for (const r of st.rows) { const v = r.get(), h = r.show ? r.show(v) : String(Math.round(v)); if (r.h !== h) { r.h = h; r.v.innerHTML = h; } if (r.drag > 0) r.drag -= 0.1; else if (Math.abs(+r.inp.value - v) >= r.step) r.inp.value = v; if (r.a) klass(r.a, 'auto' + (r.auto.get() ? ' on' : '')); }
+    for (const b of st.btns) { write(b.e.children[0], val(b.t)); write(b.e.children[1], val(b.small) || ''); klass(b.e, 'tb ' + (val(b.cls) || '')); }
+  }
+  function staHud() {
+    if (!st) return; stMsgT -= 0.1; staUi();
+    const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c); klass($('stJawI'), jawLive() ? '' : 'no');
+    if ((stPayT -= 0.1) <= 0) {   // what running it has brought so far
+      stPayT = 1; const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x ? x.bonus : 0; put('stPay', b > 0 ? '+' + kr(b) + ' for running it well' : 'Run it well for a bonus'); $('stPay').classList.toggle('on', b > 0);
+    }
+  }
+  // ---------- its picture ----------
+  const staViews = () => { const V = st.def.ui.views; return typeof V === 'function' ? V(st.sim) : V; };
+  function staLayout() {
+    const w = wrap.getBoundingClientRect(), top = $('stTop'); top.style.top = ($('hud').getBoundingClientRect().bottom - w.top + 6) + 'px';
+    const T = top.getBoundingClientRect().bottom - w.top, P = $('stPanel').getBoundingClientRect().height, k = 720 / (w.width || 1);
+    wrap.style.setProperty('--stT', T + 'px'); wrap.style.setProperty('--stP', P + 'px'); st.top = T * k + 8; st.bot = H - P * k - 6;
+  }
+  function staFit([x0, y0, x1, y1]) { const h = Math.max(100, st.bot - st.top), Z = Math.min(716 / (x1 - x0), h / (y1 - y0)); return { Z, ox: 360 - (x0 + x1) / 2 * Z, oy: st.top + h / 2 - (y0 + y1) / 2 * Z }; }
+  function staView(k, now) { const V = staViews(); if (!st || !V[k]) return; st.view = k; st.goal = staFit(V[k]); if (now) { st.C = { ...st.goal }; st.goal = null; } for (const e of $('stViews').children) e.classList.toggle('on', e.dataset.view === k); }
+  function staFree() { st.goal = null; st.view = ''; for (const e of $('stViews').children) e.classList.remove('on'); }
+  function staSize() { if (!st) return; staLayout(); if (st.view) staView(st.view, true); else staClamp(); }
+  // the middle of the picture stays on the machine
+  function staClamp() {
+    const V = Object.values(staViews()), lim = [Math.min(...V.map(v => v[0])), Math.min(...V.map(v => v[1])), Math.max(...V.map(v => v[2])), Math.max(...V.map(v => v[3]))], C = st.C, my = (st.top + st.bot) / 2;
+    C.ox = 360 - clamp((360 - C.ox) / C.Z, lim[0], lim[2]) * C.Z; C.oy = my - clamp((my - C.oy) / C.Z, lim[1], lim[3]) * C.Z;
+  }
+  function staZoom(x, y, f) {
+    const V = Object.values(staViews()).map(v => staFit(v).Z), C = st.C, Z = clamp(C.Z * f, Math.min(...V) * 0.7, Math.max(...V) * 3.5); f = Z / C.Z;
+    st.C = { Z, ox: x - (x - C.ox) * f, oy: y - (y - C.oy) * f }; staFree(); staClamp();
+  }
+  function staMove(e) {   // one finger moves the picture, two zoom and move it
+    const p = touches.get(e.pointerId), n = scr(e); touches.set(e.pointerId, n); if (stBusy) return;
+    const o = [...touches.entries()].filter(([k]) => k !== e.pointerId).pop(), k = o ? 0.5 : 1;
+    if (o) { const q = o[1]; staZoom((n.x + q.x) / 2, (n.y + q.y) / 2, clamp((Math.hypot(n.x - q.x, n.y - q.y) || 1) / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 0.85, 1.18)); }
+    else if (Math.hypot(n.x - p.x, n.y - p.y) < 0.5) return;
+    st.C.ox += clamp(n.x - p.x, -120, 120) * k; st.C.oy += clamp(n.y - p.y, -120, 120) * k; staFree(); staClamp();
+  }
+  function staCam(dt) {   // eased towards the chosen view
+    const g = st.goal, C = st.C; if (!g) return; const k = 1 - Math.exp(-dt * 8), Z = Math.exp(Math.log(C.Z) + (Math.log(g.Z) - Math.log(C.Z)) * k), f = Math.abs(g.Z - C.Z) > 1e-5 ? (Z - C.Z) / (g.Z - C.Z) : k;
+    C.Z = Z; C.ox += (g.ox - C.ox) * f; C.oy += (g.oy - C.oy) * f; if (Math.abs(Z / g.Z - 1) < 0.002 && Math.abs(C.ox - g.ox) + Math.abs(C.oy - g.oy) < 0.6) { st.C = { ...g }; st.goal = null; }
+  }
+  // clock: the shift's own seconds in this picture, the same as at the jaw
+  function staStep(dt, clock) {
+    sim.skip = 1; sim.rateStep(clock); const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd; st.time += dt * spd; let n = 0; const maxN = Math.ceil(spd * 0.05 / STEP) + 1;
+    while (st.acc >= STEP && n < maxN) { s.step(STEP); st.acc -= STEP; n++; } if (n === maxN) st.acc = 0;
+    const x = sim.D.sta[st.id]; x.t += clock; x.g += Stations.good(s) * clock; x.kg += Stations.tph(s) / 3.6 * clock * TL;
+  }
+  function staDraw(dt) {
+    const s = st.sim, hour = 7 + 8 * shiftT / DAY_LEN; staCam(dt);
+    if (!still()) Render.station(s, st.C, weather, { dt, hour, time: st.time, shake });
+    Sound.update(s.soundSim ? s.soundSim() : s, { hour, beltLoad: clamp(Stations.tph(s) / 20, 0, 15), active: !paused, station: 1 }, dt);
+    if (s.trimFx) s.trimFx(); else if (s.fx.length > 60) s.fx.splice(0, s.fx.length - 60);
+    sim.fx.length = 0;
+  }
+
   // ---------- loop ----------
   let last = performance.now(), acc = 0, sdt = 0, actK = 0;
   // the breaker boom swings out over the mouth when it is picked, and folds up out of the way when not
@@ -1775,7 +1957,7 @@
   // the picture stands still while the shift is paused: it is drawn for half a second, then only when the view changes
   function still() {
     if (mode !== 'shift' || !paused || !sim) { stillK = ''; return false; }
-    const c = Render.camFor(sim), k = [c.Z, c.ox, c.oy, H].join(), t = performance.now();
+    const c = st ? st.C : Render.camFor(sim), k = [c.Z, c.ox, c.oy, H, st ? st.id : ''].join(), t = performance.now();
     if (k !== stillK) { stillK = k; stillT = 0; }
     if (!stillT) stillT = t;
     return t - stillT > 500;
@@ -1801,23 +1983,25 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (sim && !(mode === 'shift' && paused)) {
       // real time (1×) or 2×; while the plant stands waiting for a repair, time is spooled forward
-      const waiting = mode === 'shift' && (sim.m.state === 'broken' || sim.m.state === 'clearing' || (sim.m.state === 'trip' && sim.m.timer > 0));
+      const waiting = mode === 'shift' && !st && (sim.m.state === 'broken' || sim.m.state === 'clearing' || (sim.m.state === 'trip' && sim.m.timer > 0));
       // the view is a close-up of a small machine; at true clock speed it reads like a miniature film
       // (everything looks too fast). Like miniature filming, time is slowed by √(true size / perceived size).
       const timeK = clamp(Math.sqrt(720 * sim.mmpx / 3000), 0.45, 1);
       const spd = timeK * (mode === 'shift' ? (save.speed === 2 ? 2 : 1) : 1);
       sim.skip = waiting ? 14 : 1;   // the clock and the repair run ahead, everything you see moves at its own pace
       sdt = dt * spd;
+      if (st) staStep(dt, sdt); else {   // another machine: the jaw goes on as a rate (never two full simulations in one picture)
       acc += sdt; let n = 0;
       const maxN = Math.ceil(spd * 0.05 / STEP) + 1;
       while (acc >= STEP && n < maxN) { sim.step(STEP); acc -= STEP; n++; simTime += STEP; }
       if (n === maxN) acc = 0;
+      }
       // demo: keep the hopper fed on the title and office screens
       if (sim.demo) { if (sim.feederRoom() && sim.loader.cd <= 0) { save0Feed(); } if (sim.m.state !== 'run') { if (sim.m.state === 'stop' || (sim.m.state === 'trip' && sim.m.timer <= 0)) sim.start(); } }
       if (mode === 'finale' && fin) { finaleTick(Math.min(0.25, (now - (fin.wall || now)) / 1000)); fin.wall = now; }
       if (mode === 'shift') {
         shiftT += sdt * (sim.skip || 1);
-        if (autoFeed && sim.m.state === 'run' && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom()) feed();
+        if (!st && autoFeed && sim.m.state === 'run' && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom()) feed();
         // sledge timing
         if (sl) {
           sl.t += dt;
@@ -1830,20 +2014,21 @@
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
         for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
-        cssTick(sdt);
+        if (!st) cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
         if (shiftT >= DAY_LEN && !otAsked) askOvertime();
         else if (otAsked && shiftT >= DAY_LEN * otEnd) { endShift(false, { good: true, text: otEnd < OT_MAX - 0.01 ? 'It got dark, so the crew went home.' : 'It was 19:00, so the crew went home.' }); }
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
         goalT -= dt; if (goalT <= 0) { goalT = 0.5; goalsTick(sim.D); }
-        helpT += sdt * (sim.skip || 1); if (helpT >= 0.5) { helpTick(helpT); helpT = 0; }
+        if (!st) helpT += sdt * (sim.skip || 1); if (helpT >= 0.5) { helpTick(helpT); helpT = 0; }
         noticeTick(dt); ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
       }
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
-    if (sim && mode === 'shift' && !paused) hoistView(dt);
-    if (sim) {
+    if (sim && mode === 'shift' && !paused && !st) hoistView(dt);
+    if (st) staDraw(dt);
+    else if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
       if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
@@ -1858,6 +2043,8 @@
     if (sim.finale) { const bl = Sim.blastSpec({ up: sim.save.up, blastPlan: 'normal' }), it = []; for (let i = 0; i < Sim.truckBuckets(sim.save.up.loader); i++) it.push(...sim.makeLoad(mats, bl)); sim.callLoader(it, false); return; }
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
+  // the machine that is run instead of the jaw, for tests: { id, def, sim, C, go(id), step(n), view(name) } · go('jaw') goes back
+  window.__rcSta = () => DEV() ? { id: st ? st.id : 'jaw', busy: stBusy, def: st && st.def, sim: st && st.sim, C: st && st.C, jaw: sim, go: staGo, view: staView, step: (n) => { for (let i = 0; i < n && st; i++) st.sim.step(STEP); } } : undefined;
   window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)
   // for automated tests (developer mode only): run the shift clock on by some hours, e.g. __rcSkip(8) → 15:00 and the overtime
   // question on the next frame. Returns the new clock hour, or undefined outside developer mode or a shift.
