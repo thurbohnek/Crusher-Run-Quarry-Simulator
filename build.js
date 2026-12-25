@@ -13,8 +13,7 @@ const languages = (() => {
   return `/* ---- languages (packed from src/lang) ---- */\nI18N.pack(${JSON.stringify(keys.join('\n'))}, [\n` + L.map(([c, d]) => { const { texts, ...rest } = d; return JSON.stringify([c, rest, keys.map(k => texts[k] === k ? '=' : texts[k] || '').join('\n')]); }).join(',\n') + ']);\n';
 })();
 // drawing of the machines that are not the jaw: pieces of render.js, each in a file of its own, put in at the mark /*PLANTS*/
-const DRAW = ['plant_draw','gyratory_draw','bench_draw','sizer_draw','mill_draw','vsi_draw',
-  'yard_draw'];
+const DRAW = ['plant_draw','gyratory_draw','bench_draw','sizer_draw','mill_draw','vsi_draw'];
 const srcOf = (n) => { const t = fs.readFileSync(`src/${n}.js`, 'utf8').replace(/^'use strict';\n/, ''); return n !== 'render' ? t : t.replace('  /*PLANTS*/\n', () => DRAW.filter(f => fs.existsSync(`src/${f}.js`)).map(srcOf).join('\n')); };
 const js = order.map(n => `/* ---- ${n}.js ---- */\n` + srcOf(n) + (n === 'i18n' ? languages : '')).join('\n');
 const FONTS = [
