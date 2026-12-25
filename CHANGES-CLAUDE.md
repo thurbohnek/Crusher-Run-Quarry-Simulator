@@ -4,6 +4,10 @@
 - Lite kart under toppfeltet viser maskinene man eier, med lampe. Trykk, eller sveip mot naboen, og bildet glir dit. ⇄-knappen og det gamle panelet er borte: hver maskin har samme skjerm som kjeften (målere til høyre, fem knapper nederst, Show all).
 - Maskinene man ikke ser på, kan få problemer: melding, rød lampe, trykk for å gå dit. Mannskapet ordner det etter 45 sekunder. Å la være koster ingenting, å ordne det gir litt av bonusen. Kjeften kan ha en blokk på tvers når man kommer tilbake.
 - Den som bare har kjeften, ser ingenting nytt. Tester: `plant_test`, `station_ui_test` (skrevet om).
+## 2026-12-25 – slagknuser, firevalseknuser og tannvalseknuser inn i det store anlegget (gren `st-hsi`, ikke pushet)
+- Hver maskin har nå `problem`, `cause(kind)`, `settle()` og `RATE` (docs/PLANT.md punkt 3).
+- Bildene er tegnet på nytt ved siden av kjeften: samme lommer, sveiser, bolter, avskallet maling, fot og lys i New, og kjeftens flate stil i Classic. Målestokk i hjørnet.
+- Etasjer: VSI under slagknuseren, gyratorien over tannvalseknuseren og hammermølla over firevalseknuseren. De vises bare når `plant` har naboen (`['vsi', 'gyr', 'mill']`).
 
 ## 2026-12-25 – nye maskiner som vanlige kjøp, lyd og raskere åpning (gren `st-frame`, ikke på beta ennå)
 - Hammermølle fra PE-900, tannvalse og firevalse fra PE-1200, gyrator fra PE-1500. Bare pris og størrelse avgjør. Tidlig spill er uendret. Priser og inntekt er satt så sluttspillet blir like langt som før.
