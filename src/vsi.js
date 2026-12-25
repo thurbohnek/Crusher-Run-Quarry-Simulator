@@ -34,7 +34,7 @@ class VsiSim extends MillBase {
   get bedFill() { let a = 0, b = 0; for (let j = 0; j < VG.NB; j++) { a += this.bed[0][j] + this.bed[1][j]; b += this.bedM[j] * 2; } return clamp(a / b, 0, 1); }
   bedKg() { let a = 0; for (let j = 0; j < VG.NB; j++) a += this.bed[0][j] + this.bed[1][j]; return a * VsiSim.KGA; }
   bedAt(s, y) { const t = (y - VG.ROOF) / VG.DY - 0.5, j = clamp(Math.floor(t), 0, VG.NB - 2), f = clamp(t - j, 0, 1), b = this.bed[s]; return b[j] * (1 - f) + b[j + 1] * f; }
-  unbalance() { const m = (this.wear[0] + this.wear[1] + this.wear[2]) / 3; let u = 0; for (let i = 0; i < 3; i++) u += Math.abs(this.wear[i] - m) * 0.55 + this.broken[i] * 0.4; if (this.broken[0] + this.broken[1] + this.broken[2] === 3) u = 0.5; return u; }
+  unbalance() { const m = (this.wear[0] + this.wear[1] + this.wear[2]) / 3; let u = 0; for (let i = 0; i < 3; i++) u += Math.abs(this.wear[i] - m) * 0.55 + this.broken[i] * 0.46; if (this.broken[0] + this.broken[1] + this.broken[2] === 3) u = 0.5; return u; }
   // ---------- feed belt and hopper ----------
   feedStep(dt) {
     const T = this.tier; if (this.level > 1.0) this.holdFeed = true; else if (this.level < 0.8) this.holdFeed = false;

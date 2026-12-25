@@ -76,7 +76,7 @@
       // marks on the rims of both plates show the turning: they run past and fade towards the sides
       for (let i = 0; i < 6; i++) { const a = sim.vis + i * TAU / 6, v = Math.cos(a); if (v < 0.04) continue; const x = Math.sin(a) * (R - 8), w = 17 * v; g.fillStyle = i % 3 ? `rgba(14,16,20,${0.65 * v})` : `rgba(255,200,60,${0.35 + 0.65 * v})`; g.fillRect(x - w / 2, VG.RT - 7, w, 9); g.fillRect(x - w / 2, VG.RB - 6, w, 8); }
       // worn or broken tips at the two cut edges, in plain sight
-      const st = [-1, 1]; for (const s of st) { let q = 0, b = -2; for (let i = 0; i < 3; i++) { const v = Math.sin(sim.vis + i * TAU / 3) * s; if (v > b) { b = v; q = i; } } if (b < 0.7) continue; g.fillStyle = sim.broken[q] ? '#5a2a20' : '#f0ece0'; const k = (b - 0.7) / 0.3, w = 13 * (1 - 0.75 * Math.min(1, sim.wear[q])); g.globalAlpha = 0.4 + 0.6 * k; g.fillRect(s > 0 ? R - 12 - w * 0 : -R + 12 - w, VG.RT + 46, w, 124); g.globalAlpha = 1; }
+      const st = [-1, 1]; for (const s of st) { let q = 0, b = -2; for (let i = 0; i < 3; i++) { const v = Math.sin(sim.vis + i * TAU / 3) * s; if (v > b) { b = v; q = i; } } if (b < 0.7) continue; g.fillStyle = sim.broken[q] ? '#5a2a20' : '#d6d1c4'; const k = (b - 0.7) / 0.3, w = 13 * (1 - 0.75 * Math.min(1, sim.wear[q])); g.globalAlpha = 0.4 + 0.6 * k; g.fillRect(s > 0 ? R - 12 - w * 0 : -R + 12 - w, VG.RT + 50, w, 116); g.fillStyle = 'rgba(20,20,24,.55)'; g.fillRect(s > 0 ? R - 14 : -R + 12, VG.RT + 46, 2, 124); g.globalAlpha = 1; }
     }
     // ---------- the stone bed ----------
     const tmp = []; let bedT = null; function bedTex() {   // a sheet of packed stone, used as a pattern

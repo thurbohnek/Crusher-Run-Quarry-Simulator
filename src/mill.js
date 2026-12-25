@@ -127,7 +127,7 @@ class MillBase {
     const M = this.m, m = this._sm || (this._sm = {}); m.theta = this.vis * 0.7; m.w = M.w; m.w0 = this.wRated(); m.state = M.state; m.power = M.power; m.Prated = M.Prated; m.block = this.load > 1.15 ? 0.7 : 0; m.amps = M.amps; m.beltSlip = M.beltSlip; m.feedV = 0; m.feedDeck = null;
     const S = this._ss || (this._ss = { m, tier: this.tier, save: this.save, up: this.up, rocks: [], loader: this.loader }); S.fx = this.fx; S.weather = this.weather; S.pileHits = 0; return S;
   }
-  dispose() { this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; if (this.world) { this.world.bodies.length = 0; this.world.proxies.length = 0; } }
+  dispose() { if (this.freeArt) this.freeArt(); this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; if (this.world) { this.world.bodies.length = 0; this.world.proxies.length = 0; } }
   step(dt) {
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.125; }
     this.time += dt; this.stepN++; this.beltRun += this.beltV * dt; this.tick(dt); this.mt = (this.mt || 0) + dt; if (this.mt >= 0.05) { this.meters(this.mt); this.mt = 0; }
@@ -335,9 +335,9 @@ class HammerMill extends MillBase {
               const s = Math.min(this.nSlot - 1, Math.floor((a - HM.GA) / this.pitch)), cl = this.clog[s];
               if (p.soil && this.rng() < 0.05 + 0.2 * (this.weather.wet || 0)) { this.clog[s] = Math.min(1, cl + p.kg * 60 / gap); }
               if (p.size < gap * (1 - 0.6 * cl) * 0.98 && cl < 0.97 && this.rng() < gap / (gap + HM.BAR) * 0.2 || p.t > 14) {   // through the slot
-                const m = HM.GA + (s + 0.5) * this.pitch, q = HM.GR + HM.GT * 0.5; p.x = C.x + Math.cos(m) * q; p.y = C.y + Math.sin(m) * q; p.st = 1; const v = 160 + 240 * this.rng(); p.vx = Math.cos(m) * v + (this.rng() - 0.5) * 90 - Math.sin(m) * 160 * this.rng(); p.vy = Math.abs(Math.sin(m) * v) + 60; if (!p.soil) this.clog[s] = Math.max(0, cl - 0.0025); P[w++] = p; continue;
+                const m = HM.GA + (s + 0.5) * this.pitch, q = HM.GR + HM.GT * 0.5; p.x = C.x + Math.cos(m) * q; p.y = C.y + Math.sin(m) * q; p.st = 1; const v = 160 + 240 * this.rng(); p.vx = Math.cos(m) * v + (this.rng() - 0.5) * 90 - Math.sin(m) * 160 * this.rng(); p.vy = Math.abs(Math.sin(m) * v) + 60; if (!p.soil) this.clog[s] = Math.max(0, cl - 0.004); P[w++] = p; continue;
               }
-              if (!p.soil && fast) this.clog[s] = Math.max(0, cl - 0.0006);
+              if (!p.soil && fast) this.clog[s] = Math.max(0, cl - 0.001);
             }
             nx = Math.cos(a); ny = Math.sin(a); p.x = C.x + nx * wl; p.y = C.y + ny * wl; const vn = p.vx * nx + p.vy * ny; if (vn > 0) { p.vx -= vn * nx * 1.3; p.vy -= vn * ny * 1.3; } p.vx *= 0.96; p.vy *= 0.96;
           } else if (wl > 1e8 && p.vy < 0 && r > R + 30) p.vy *= 0.6;

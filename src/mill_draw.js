@@ -27,6 +27,8 @@
       }
     }
     const spin = (x, y, a, f) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); f(); ctx.restore(); };
+    // the pictures are let go when the player leaves the machine
+    function free() { for (const id in S) { drop(S[id].c); delete S[id]; } if (sheet) { wipe(); drop(sheet); sheet = null; } tag = ''; }
     // ---------- surfaces, in both looks ----------
     function flat(g, P, c, w = 2) { pathOf(g, P); g.fillStyle = c; g.fill(); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = w; g.stroke(); }
     function cut(g, P, col, step) { if (Look.on) { cutFace(g, P, col, step); return; } flat(g, P, rgb(mixc(col, [255, 255, 255], 0.06))); g.save(); g.clip(); const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += 18) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore(); }
@@ -103,13 +105,13 @@
     // control cabinet with its lamp
     function cabinet(g, x, y0) { painted(g, [[x, y0], [x + 118, y0], [x + 118, 1108], [x, 1108]], [188, 186, 176], 1, 0.12); g.strokeStyle = 'rgba(20,20,26,.5)'; g.lineWidth = 3; g.strokeRect(x + 10, y0 + 12, 98, 1108 - y0 - 40); g.fillStyle = '#22252a'; g.fillRect(x + 24, y0 + 30, 46, 30); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(x + 88, y0 + 84, 13, 0, TAU); g.fill(); g.fillStyle = '#d4211a'; g.beginPath(); g.arc(x + 88, y0 + 84, 9, 0, TAU); g.fill(); }
     function lamp(sim, x, y) { const M = sim.m, bad = M.state === 'trip', col = bad ? '#ff4a30' : sim.svc || sim.vib > 0.25 ? '#ffb52e' : M.state === 'run' ? '#7be060' : '#6c7068'; ctx.fillStyle = '#1d1f22'; ctx.fillRect(x - 9, y - 6, 18, 8); if ((bad || sim.svc) && sim.time % 0.8 > 0.4) ctx.globalAlpha = 0.35; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y - 6, 8, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1; }
-    function plate(g, x, y, l) { g.fillStyle = '#d6cfbe'; g.fillRect(x, y, 172, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 164, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; l.forEach((t, i) => { g.font = (i ? '600 18px' : '700 23px') + ' "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(I18N.t(t), x + 13, y + 30 + i * 21 + (i ? 3 : 0)); }); for (const [a, b] of [[9, 9], [163, 9], [9, 95], [163, 95]]) bolt(g, x + a, y + b, 3); }
+    function plate(g, x, y, l) { g.fillStyle = '#d6cfbe'; g.fillRect(x, y, 172, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 164, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; l.forEach((t, i) => { g.font = (i ? '600 18px' : '700 23px') + ' "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(I18N.t(t), x + 13, y + 30 + i * 21 + (i ? 3 : 0), 148); }); for (const [a, b] of [[9, 9], [163, 9], [9, 95], [163, 95]]) bolt(g, x + a, y + b, 3); }
     function steelGlow(b, t, L, w) { drawRock(b, L, w); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.6 + 0.4 * Math.sin(t * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
     // a stone. One that flies or tumbles fast is one copy of its picture (its facets cannot be seen); the game's own drawing does the rest
     function rock(b, L, w) { const r = b.rock; if (r.cv && !r.pcv && !r.dirty && r.cvk === QK && !!r.cvLook === Look.on && (Math.abs(b.w || b.va || 0) > 5 || Math.abs(b.vx) + Math.abs(b.vy) > 900)) { if (hid(b.x, b.y, r.rad * 1.2)) return; const z = r.cv.width / r.cvk; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.drawImage(r.cv, -z / 2, -z / 2, z, z); ctx.restore(); return; } drawRock(b, L, w); }
     // a disc or pulley seen from the end, turned with the shaft
     function pulley(id, x, y, r, a, col) { spin(x, y, a, () => spr(id, -r - 2, -r - 2, r + 2, r + 2, (g) => { const c = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r); c.addColorStop(0, rgb(mixc(col, [0, 0, 0], 0.25))); c.addColorStop(0.8, rgb(mixc(col, [255, 246, 226], 0.18))); c.addColorStop(1, rgb(mixc(col, [0, 0, 0], 0.5))); g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.fillStyle = 'rgba(8,10,16,.75)'; for (let i = 0; i < 5; i++) { g.save(); g.rotate(i * TAU / 5); g.beginPath(); g.arc(r * 0.56, 0, r * 0.17, 0, TAU); g.fill(); g.restore(); } g.fillStyle = '#aab0b5'; g.beginPath(); g.arc(0, 0, r * 0.2, 0, TAU); g.fill(); g.fillStyle = '#ffc52e'; g.fillRect(r * 0.76, -5, r * 0.18, 10); }, 0)); }
-    return { spr, tiles, spin, flat, cut, wear, conc, yard, bar, shadeV, shadeH, stones, fx, streaks, product, productNear, feedNear, feedBelt, cabinet, lamp, plate, steelGlow, pulley, band2, rock };
+    return { spr, tiles, spin, flat, cut, wear, conc, yard, bar, shadeV, shadeH, stones, fx, streaks, product, productNear, feedNear, feedBelt, cabinet, lamp, plate, steelGlow, pulley, band2, rock, free };
   })();
 
   // ============================================================ the hammer mill
@@ -233,6 +235,7 @@
     }
     return { near, dyn };
   })();
+  MillBase.prototype.freeArt = () => MK.free();
   HammerMill.prototype.pileSizes = function () { const g = this.set.gap; return [g * 0.25, g * 0.6, g]; };
   HammerMill.prototype.near = function (g) { MillArt.near(g, this); };
   HammerMill.prototype.paint = function (P) { sweepSprites({ rocks: this.rocks.concat(this.fly, this.trap) }, P.dt); MK.fx(this); P.at(this.vib > 0.2 ? Math.sin(this.time * 47) * this.vib * 2.5 : 0, 0, 1, () => MillArt.dyn(this, P)); };
