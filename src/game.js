@@ -95,7 +95,7 @@
   }
   // ms: since the last picture, work: our own time in it
   function qualityTick(ms, work) {
-    qRest = false; qIdle = [];
+    qRest = false; qIdle.length = 0; if (Render.probe && Render.probe.lock) return;   // (the measuring page on a phone holds the resolution: tools/perfpage.js)
     // a gap (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the average
     if (!(ms > 0) || ms > 1000) return;
     if (Look.tag !== qLook) { const r = qRatio; qStart(r); if (qRatio !== r) resize(); return; }
@@ -1966,6 +1966,18 @@
     return t - stillT > 500;
   }
   document.addEventListener('visibilitychange', () => { stillT = 0; });   // the phone may have thrown the picture away meanwhile
+  // Even motion. The time between two pictures comes with a little jitter (15.9, 17.4, 16.6 ms …) though the screen shows them evenly, so
+  // it is rounded to a whole number of the screen's own periods; what that leaves over is paid back a little at a time.
+  // The physics runs in fixed steps of 1/120 s, which never fit the pictures (1-2-1-2 steps), so the renderer is told how far
+  // behind the last step the picture lies (back) and draws everything where it was then.
+  // A phone that cannot keep up gets fewer steps, and the plant's clock goes just as much slower: STEPS_MS is the most a picture may use.
+  const STEPS_MS = 22, rafs = new Float32Array(31); let rafN = 0, period = 0, drift = 0, stepMs = 1, back = 0;
+  function rhythm(raf) { if (raf > 4 && raf < 45) { rafs[rafN++] = raf; if (rafN === 31) { rafN = 0; rafs.sort(); period = rafs[15]; } } }
+  function pace(ms) {
+    if (!period || ms > 45) { drift = 0; return ms; }
+    const n = Math.max(1, Math.round(ms / period)), even = n * period; if (Math.abs(ms - even) > period * 0.3) { drift = 0; return ms; }
+    drift += ms - even; const give = drift * 0.05; drift -= give; return even + give;
+  }
   function frame(now) {
     requestAnimationFrame(frame);
     // behind an opaque office or report the scene cannot be seen: no physics, no drawing (battery)
@@ -1973,17 +1985,17 @@
     if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { last = now; qualityRest(now - lastRaf); lastRaf = now; return; }
     // battery: at most 60 pictures a second in a shift (a 120 Hz screen would double the work), 30 behind the title and
     // with Battery saver on. The physics keeps its own fixed step either way.
-    const raf = now - lastRaf; lastRaf = now;
+    const raf = now - lastRaf; lastRaf = now; rhythm(raf);
     if (qHold > 0) { if (mode === 'shift' && !paused) { qualityHold(raf); return; } qHold = 0; }
     const gap = saver || (mode !== 'shift' && mode !== 'finale') ? 30 : 10;
-    if (now - last < gap && now >= last) return;
+    if (now - last < (period ? (Math.ceil(gap / period - 0.1) - 0.5) * period : gap) && now >= last) return;   // (a whole number of the screen's periods, with room for the jitter)
     const since = now - last, t0 = performance.now();
     try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'frame' }); } }
     // measured in a shift only; a paused picture that stands still is not drawn, so the frames are the phone's own
     if (mode === 'shift' && paused) { if (stillT && now - stillT > 700) qualityRest(raf); } else if (mode === 'shift') qualityTick(since, performance.now() - t0);
   }
   function frameBody(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.min(0.05, pace(now - last) / 1000); last = now;
     if (sim && !(mode === 'shift' && paused)) {
       // real time (1×) or 2×; while the plant stands waiting for a repair, time is spooled forward
       const waiting = mode === 'shift' && !st && (sim.m.state === 'broken' || sim.m.state === 'clearing' || (sim.m.state === 'trip' && sim.m.timer > 0));
@@ -1995,9 +2007,11 @@
       sdt = dt * spd;
       if (st) staStep(dt, sdt); else {   // another machine: the jaw goes on as a rate (never two full simulations in one picture)
       acc += sdt; let n = 0;
-      const maxN = Math.ceil(spd * 0.05 / STEP) + 1;
+      const maxN = Math.max(2, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / stepMs))), t0 = performance.now();
       while (acc >= STEP && n < maxN) { sim.step(STEP); acc -= STEP; n++; simTime += STEP; }
-      if (n === maxN) acc = 0;
+      if (n) stepMs += ((performance.now() - t0) / n - stepMs) * 0.1;
+      if (acc >= STEP) { const lost = Math.floor(acc / STEP) * STEP; acc -= lost; sdt = Math.max(0, sdt - lost); }
+      back = STEP - acc;
       }
       // demo: keep the hopper fed on the title and office screens
       if (sim.demo) { if (sim.feederRoom() && sim.loader.cd <= 0) { save0Feed(); } if (sim.m.state !== 'run') { if (sim.m.state === 'stop' || (sim.m.state === 'trip' && sim.m.timer <= 0)) sim.start(); } }
@@ -2034,7 +2048,7 @@
     else if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
-      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
+      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime - back, back, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
       Sound.update(sim, { hour, beltLoad, active: (mode === 'shift' && !paused) || mode === 'finale' }, dt);
       sim.fx.length = 0;

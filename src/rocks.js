@@ -108,17 +108,26 @@ const Rocks = (() => {
   }
 
   // ---- textures (local coords of the original block; fragments share it with an offset) ----
+  class Tex {
+    constructor(mat, R, S, fol, n, nb, s0) { this.mat = mat; this.R = R; this.S = S; this.fol = fol; this.n = n; this.nb = nb; this.s0 = s0; this.s1 = 0; this.ng = -1; this.bands = null; this.veins = null; this._spk = null; this._blot = null; this._gl = null; }
+    _fill() {
+      const { mat, S, R, n, nb } = this, rng = makeRng(this.s0), spk = this._spk = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { spk[i * 4] = rng.range(-S, S); spk[i * 4 + 1] = rng.range(-S, S); spk[i * 4 + 2] = mat.spkR[0] + rng() * (mat.spkR[1] - mat.spkR[0]); spk[i * 4 + 3] = (rng() * mat.spkC.length) | 0; }
+      // mottling and shallow hollows: large stones are never one flat tone
+      const bl = this._blot = new Float32Array(nb * 4);
+      for (let i = 0; i < nb; i++) { bl[i * 4] = rng.range(-S, S); bl[i * 4 + 1] = rng.range(-S, S); bl[i * 4 + 2] = rng.range(5, 22) * (0.6 + R / 160); bl[i * 4 + 3] = rng.range(-1, 1); }
+    }
+    get spk() { if (!this._spk) this._fill(); return this._spk; }
+    get blot() { if (!this._blot) this._fill(); return this._blot; }
+    get glints() { if (this.ng < 0) return null; if (!this._gl) { const rng = makeRng(this.s1), S = this.S, g = this._gl = new Float32Array(this.ng * 3); for (let i = 0; i < this.ng; i++) { g[i * 3] = rng.range(-S, S); g[i * 3 + 1] = rng.range(-S, S); g[i * 3 + 2] = rng() * TAU; } } return this._gl; }
+  }
   function genTex(mat, R, rng, fol) {
     if (mat.steel) return { steel: true, rust: Array.from({ length: 7 }, () => ({ x: rng.range(-R, R), y: rng.range(-R * .4, R * .4), r: rng.range(3, 9) })) };
     const S = R * 1.6, area = (2 * S) * (2 * S);
     const n = Math.min(520, Math.floor(area * mat.spkD));
-    const spk = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { spk[i * 4] = rng.range(-S, S); spk[i * 4 + 1] = rng.range(-S, S); spk[i * 4 + 2] = mat.spkR[0] + rng() * (mat.spkR[1] - mat.spkR[0]); spk[i * 4 + 3] = (rng() * mat.spkC.length) | 0; }
-    const t = { spk, S, fol, bands: null, veins: null, glints: null };
-    // mottling and shallow hollows: large stones are never one flat tone
-    const nb = Math.min(46, Math.floor(area / 900) + 3);
-    t.blot = new Float32Array(nb * 4);
-    for (let i = 0; i < nb; i++) { t.blot[i * 4] = rng.range(-S, S); t.blot[i * 4 + 1] = rng.range(-S, S); t.blot[i * 4 + 2] = rng.range(5, 22) * (0.6 + R / 160); t.blot[i * 4 + 3] = rng.range(-1, 1); }
+    // the speckles, the mottling and the glints are thousands of numbers a stone. They are worked out when the stone is first drawn
+    // (from the same random numbers, which are passed over here), not all at once when a load of hundreds of stones is made
+    const nb = Math.min(46, Math.floor(area / 900) + 3), t = new Tex(mat, R, S, fol, n, nb, rng.seed()); rng.skip(n * 4 + nb * 4);
     if (mat.bands) {
       t.bands = []; let u = -S * 1.2;
       while (u < S * 1.2) { const w = rng.range(mat.bandW[0], mat.bandW[1]); t.bands.push({ u, w, c: rng() < 0.5 ? 0 : 1, wob: rng.range(0, 3), ph: rng() * TAU }); u += w * rng.range(1.2, 2.6); }
@@ -131,10 +140,7 @@ const Rocks = (() => {
         t.veins.push({ pts, w: rng.range(0.8, 2.6), c: rng.int(0, 1) });
       }
     }
-    if (mat.sparkle) {
-      const g = Math.floor(area * mat.sparkle); t.glints = new Float32Array(g * 3);
-      for (let i = 0; i < g; i++) { t.glints[i * 3] = rng.range(-S, S); t.glints[i * 3 + 1] = rng.range(-S, S); t.glints[i * 3 + 2] = rng() * TAU; }
-    }
+    if (mat.sparkle) { t.ng = Math.floor(area * mat.sparkle); t.s1 = rng.seed(); rng.skip(t.ng * 3); }
     return t;
   }
 
@@ -247,7 +253,7 @@ const Rocks = (() => {
   // stone that has left the plant back with releaseSprite. The sprite is drawn centred, so a canvas a
   // little bigger than needed draws the same.
   const pool = new Map(); let poolPx = 0;
-  const POOL_PX = 6e6, POOL_PER = 12;
+  const POOL_PX = 6e6, POOL_PER = 40;
   const bucket = (n) => n <= 64 ? Math.ceil(n / 8) * 8 : n <= 256 ? Math.ceil(n / 16) * 16 : Math.ceil(n / 64) * 64;
   function takeCanvas(size) {
     const l = pool.get(size);
@@ -317,13 +323,12 @@ const Rocks = (() => {
     g.save(); g.translate(-ox, -oy);
     if (t.bands) {
       g.save(); g.rotate(t.fol);
-      for (const b of t.bands) {
-        const col = mat.bands[b.c]; g.fillStyle = rgb(col, col[3]);
-        g.beginPath(); g.moveTo(-t.S * 1.5, b.u);
+      for (let c = 0; c < mat.bands.length; c++) { g.beginPath(); for (const b of t.bands) {   // (all bands of a colour in one path)
+        if (b.c !== c) continue; g.moveTo(-t.S * 1.5, b.u);
         for (let x = -t.S * 1.5; x <= t.S * 1.5; x += 10) g.lineTo(x, b.u + Math.sin(x * 0.05 + b.ph) * b.wob);
         for (let x = t.S * 1.5; x >= -t.S * 1.5; x -= 10) g.lineTo(x, b.u + b.w + Math.sin(x * 0.05 + b.ph + 0.7) * b.wob);
-        g.closePath(); g.fill();
-      }
+        g.closePath();
+      } const col = mat.bands[c]; g.fillStyle = rgb(col, col[3]); g.fill(); }
       g.restore();
     }
     if (t.veins) for (const v of t.veins) {

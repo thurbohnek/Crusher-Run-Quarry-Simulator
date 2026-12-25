@@ -27,6 +27,8 @@ const Phys = (() => {
       this.tag = o.tag || null;
       this.user = o.user || null;
       this.wv = []; this.wn = []; this.wcx = 0; this.wcy = 0; this.lcx = 0; this.lcy = 0; this.lr = 0; this.lv = null; this.ln = null;
+      this.wf = null;     // the corners and normals once more as plain numbers (x y x y … nx ny nx ny …), for the collision tests
+      this.arbs = [];     // contact pairs with shapes of a lower id (a handful: quicker to look through than a table of all pairs)
       this.aabb = { x0: 0, y0: 0, x1: 0, y1: 0 };
       this.setVerts(verts);
     }
@@ -41,7 +43,7 @@ const Phys = (() => {
       const c = Poly.centroid(v); this.lcx = c.x; this.lcy = c.y;
       let r = 0; for (const q of v) r = Math.max(r, Math.hypot(q.x - c.x, q.y - c.y)); this.lr = r;
       while (this.wv.length < v.length) { this.wv.push({ x: 0, y: 0 }); this.wn.push({ x: 0, y: 0 }); }
-      this.wv.length = v.length; this.wn.length = v.length;
+      this.wv.length = v.length; this.wn.length = v.length; this.wf = new Float64Array(v.length * 4);
       if (this.body) this.body.dirty = true;
     }
   }
@@ -92,14 +94,15 @@ const Phys = (() => {
   }
 
   function updateShape(s, margin) {
-    const b = s.body, c = b.c, sn = b.s, lv = s.lv, ln = s.ln, wv = s.wv, wn = s.wn;
+    const b = s.body, c = b.c, sn = b.s, lv = s.lv, ln = s.ln, wv = s.wv, wn = s.wn, wf = s.wf, n2 = lv.length * 2, bx = b.x, by = b.y;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < lv.length; i++) {
       const p = lv[i], q = wv[i];
-      q.x = b.x + p.x * c - p.y * sn; q.y = b.y + p.x * sn + p.y * c;
-      const n = ln[i], m = wn[i];
-      m.x = n.x * c - n.y * sn; m.y = n.x * sn + n.y * c;
-      if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y;
+      const px = p.x, py = p.y, x = bx + px * c - py * sn, y = by + px * sn + py * c;
+      q.x = x; q.y = y; wf[i * 2] = x; wf[i * 2 + 1] = y;
+      const n = ln[i], m = wn[i], lx = n.x, ly = n.y, nx = lx * c - ly * sn, ny = lx * sn + ly * c;
+      m.x = nx; m.y = ny; wf[n2 + i * 2] = nx; wf[n2 + i * 2 + 1] = ny;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     s.wcx = b.x + s.lcx * c - s.lcy * sn; s.wcy = b.y + s.lcx * sn + s.lcy * c;
     const a = s.aabb;
@@ -111,21 +114,20 @@ const Phys = (() => {
   // ---------- narrow phase ----------
   let _msI = 0, _msS = 0;
   const _ub = new Float64Array(256);
-  function edgeSep(n, v, bv) {
-    const nx = n.x, ny = n.y, vx = v.x, vy = v.y; let mn = Infinity;
-    for (let j = 0; j < bv.length; j++) { const q = bv[j], d = nx * (q.x - vx) + ny * (q.y - vy); if (d < mn) mn = d; }
-    return mn;
+  // the smallest distance of B's corners (bf, m numbers) outside the line through (vx, vy) with normal (nx, ny)
+  function edgeSep(nx, ny, vx, vy, bf, m) {
+    let mn = Infinity; for (let j = 0; j < m; j += 2) { const d = nx * (bf[j] - vx) + ny * (bf[j + 1] - vy); if (d < mn) mn = d; } return mn;
   }
   // the edge of A with the largest separation to B. The distance to B's centre is never less than the distance to its
   // nearest corner, so only the few edges whose centre distance can still win are tested corner by corner
   function maxSep(A, B, lim) {
-    const av = A.wv, an = A.wn, bv = B.wv, na = av.length, cx = B.wcx, cy = B.wcy;
+    const af = A.wf, bf = B.wf, m = bf.length >> 1, h = af.length >> 1, na = h >> 1, cx = B.wcx, cy = B.wcy;
     let bi = 0, bu = -Infinity;
-    for (let i = 0; i < na; i++) { const n = an[i], v = av[i], u = n.x * (cx - v.x) + n.y * (cy - v.y); _ub[i] = u; if (u > bu) { bu = u; bi = i; } }
-    const first = bi; let best = edgeSep(an[bi], av[bi], bv);
+    for (let i = 0; i < na; i++) { const k = i * 2, u = af[h + k] * (cx - af[k]) + af[h + k + 1] * (cy - af[k + 1]); _ub[i] = u; if (u > bu) { bu = u; bi = i; } }
+    const first = bi; let best = edgeSep(af[h + bi * 2], af[h + bi * 2 + 1], af[bi * 2], af[bi * 2 + 1], bf, m);
     if (best <= lim) for (let i = 0; i < na; i++) {
       if (i === first || _ub[i] + 1e-6 < best) continue;
-      const d = edgeSep(an[i], av[i], bv);
+      const k = i * 2, d = edgeSep(af[h + k], af[h + k + 1], af[k], af[k + 1], bf, m);
       if (d > best || (d === best && i < bi)) { best = d; bi = i; if (best > lim) break; }
     }
     _msI = bi; _msS = best;
@@ -157,36 +159,36 @@ const Phys = (() => {
     else if (prefFlip === false) flip = sb > sa + 0.1;
     else flip = sb > sa + 0.05;
     const ref = flip ? B : A, inc = flip ? A : B, edge = flip ? eb : ea;
-    const rn = ref.wn[edge], rv = ref.wv, iv = inc.wv, inn = inc.wn;
+    const rf = ref.wf, inf = inc.wf, rh = rf.length >> 1, ih = inf.length >> 1, rnx = rf[rh + edge * 2], rny = rf[rh + edge * 2 + 1];
     let ie = 0, mind = Infinity;
-    for (let k = 0; k < inn.length; k++) { const d = rn.x * inn[k].x + rn.y * inn[k].y; if (d < mind) { mind = d; ie = k; } }
-    const ie2 = (ie + 1) % iv.length;
-    const v11 = rv[edge], v12 = rv[(edge + 1) % rv.length];
-    let tx = v12.x - v11.x, ty = v12.y - v11.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-    _c[0].x = iv[ie].x; _c[0].y = iv[ie].y; _c[0].id = ie;
-    _c[1].x = iv[ie2].x; _c[1].y = iv[ie2].y; _c[1].id = ie2;
-    if (clipSeg(_c, _o, -tx, -ty, -(tx * v11.x + ty * v11.y)) < 2) return null;
-    if (clipSeg(_o, _c, tx, ty, tx * v12.x + ty * v12.y) < 2) return null;
+    for (let k = ih; k < inf.length; k += 2) { const d = rnx * inf[k] + rny * inf[k + 1]; if (d < mind) { mind = d; ie = (k - ih) >> 1; } }
+    const i1 = ie * 2, i2 = i1 + 2 === ih ? 0 : i1 + 2, r1 = edge * 2, r2 = r1 + 2 === rh ? 0 : r1 + 2;
+    const v11x = rf[r1], v11y = rf[r1 + 1], v12x = rf[r2], v12y = rf[r2 + 1];
+    let tx = v12x - v11x, ty = v12y - v11y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    _c[0].x = inf[i1]; _c[0].y = inf[i1 + 1]; _c[0].id = ie;
+    _c[1].x = inf[i2]; _c[1].y = inf[i2 + 1]; _c[1].id = i2 >> 1;
+    if (clipSeg(_c, _o, -tx, -ty, -(tx * v11x + ty * v11y)) < 2) return null;
+    if (clipSeg(_o, _c, tx, ty, tx * v12x + ty * v12y) < 2) return null;
     let n = 0;
     for (let k = 0; k < 2; k++) {
       const p = _c[k];
-      const sep = rn.x * (p.x - v11.x) + rn.y * (p.y - v11.y);
+      const sep = rnx * (p.x - v11x) + rny * (p.y - v11y);
       if (sep <= margin) {
         const o = M.pts[n++];
-        o.x = p.x - rn.x * sep * 0.5; o.y = p.y - rn.y * sep * 0.5; o.px = p.x; o.py = p.y; o.sep = sep;
+        o.x = p.x - rnx * sep * 0.5; o.y = p.y - rny * sep * 0.5; o.px = p.x; o.py = p.y; o.sep = sep;
         o.id = (edge << 12) | (p.id & 0xfff) | (flip ? 0x80000 : 0);
       }
     }
     if (!n) return null;
     M.n = n; M.flip = flip; M.ref = ref; M.inc = inc;
-    M.nx = flip ? -rn.x : rn.x; M.ny = flip ? -rn.y : rn.y; M.rnx = rn.x; M.rny = rn.y; M.v11x = v11.x; M.v11y = v11.y;
+    M.nx = flip ? -rnx : rnx; M.ny = flip ? -rny : rny; M.rnx = rnx; M.rny = rny; M.v11x = v11x; M.v11y = v11y;
     return M;
   }
 
   // a contact pair and its points: all fields from the start, one layout for all of them
   class Arb {
-    constructor(A, B, key) {
-      this.A = A; this.B = B; this.key = key; this.pts = []; this.pts2 = []; this.fresh = true; this.stamp = 0;
+    constructor(A, B) {
+      this.A = A; this.B = B; this.gone = false; this.pts = []; this.pts2 = []; this.fresh = true; this.stamp = 0;
       this.nx = 0.5; this.ny = 0.5; this.mu = 0.5; this.e = 0.5; this.refIsA = true;
       this.lnx = 0.5; this.lny = 0.5; this.lpx = 0.5; this.lpy = 0.5; this.touching = false; this.imp = 0.5;
     }
@@ -207,7 +209,7 @@ const Phys = (() => {
       this.velIters = o.velIters ?? 10; this.posIters = o.posIters ?? 4;
       this.slop = 0.6; this.baumgarte = 0.25; this.maxCorr = 6;
       this.restThreshold = 60;
-      this.bodies = []; this.proxies = []; this.arbiters = new Map(); this.active = [];
+      this.bodies = []; this.proxies = []; this.arbs = []; this.active = [];
       this.events = []; this.stepCount = 0;
       this.sleepLin = 9; this.sleepAng = 0.12; this.sleepTime = 0.5;
       this.maxImpulse = Infinity;
@@ -219,17 +221,19 @@ const Phys = (() => {
       const i = this.bodies.indexOf(b); if (i >= 0) this.bodies.splice(i, 1);
       const ids = new Set(b.shapes.map(s => s.id));
       this.proxies = this.proxies.filter(s => !ids.has(s.id));
-      for (const [k, arb] of this.arbiters) {
-        if (arb.A.body === b || arb.B.body === b) { const o = arb.A.body === b ? arb.B.body : arb.A.body; o.wake(); this.arbiters.delete(k); }
-      }
+      this._drop((arb) => { if (arb.A.body !== b && arb.B.body !== b) return false; (arb.A.body === b ? arb.B.body : arb.A.body).wake(); return true; });
       this.active = this.active.filter(a => a.A.body !== b && a.B.body !== b);
     }
     removeShape(s) {
       const b = s.body; const i = b.shapes.indexOf(s); if (i >= 0) b.shapes.splice(i, 1);
       this.proxies = this.proxies.filter(p => p !== s);
-      for (const [k, arb] of this.arbiters) if (arb.A === s || arb.B === s) { this.arbiters.delete(k); }
+      this._drop((arb) => arb.A === s || arb.B === s);
       this.active = this.active.filter(a => a.A !== s && a.B !== s);
     }
+
+    // a pair is let go: out of its shape's list now, out of the world's list at the next sweep
+    _free(arb) { arb.gone = true; const l = arb.B.arbs, i = l.indexOf(arb); if (i >= 0) { l[i] = l[l.length - 1]; l.pop(); } }
+    _drop(f) { const L = this.arbs; let w = 0; for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.gone) continue; if (f(a)) this._free(a); else L[w++] = a; } L.length = w; }
 
     step(dt) {
       this.stepCount++;
@@ -282,15 +286,15 @@ const Phys = (() => {
         while (j >= 0 && P[j].aabb.x0 > k) { P[j + 1] = P[j]; j--; }
         P[j + 1] = s;
       }
-      const stamp = this.stepCount;
-      const act = [];
-      for (let i = 0; i < P.length; i++) {
-        const A = P[i], aa = A.aabb, ba = A.body;
-        for (let j = i + 1; j < P.length; j++) {
-          const B = P[j], bb = B.aabb;
-          if (bb.x0 > aa.x1) break;
-          if (bb.y0 > aa.y1 || bb.y1 < aa.y0) continue;
-          const bbd = B.body;
+      const stamp = this.stepCount, nP = P.length, BX = this._bx = grow(this._bx || new Float64Array(1024), nP * 4 + 4);
+      for (let i = 0; i < nP; i++) { const a = P[i].aabb, o = i * 4; BX[o] = a.x0; BX[o + 1] = a.x1; BX[o + 2] = a.y0; BX[o + 3] = a.y1; }
+      const act = this._act2 || []; act.length = 0;
+      for (let i = 0; i < nP; i++) {
+        const A = P[i], ba = A.body, ax1 = BX[i * 4 + 1], ay0 = BX[i * 4 + 2], ay1 = BX[i * 4 + 3];
+        for (let j = i + 1, o = j * 4; j < nP; j++, o += 4) {
+          if (BX[o] > ax1) break;
+          if (BX[o + 2] > ay1 || BX[o + 3] < ay0) continue;
+          const B = P[j], bbd = B.body;
           if (ba === bbd) continue;
           if (ba.type !== DYNAMIC && bbd.type !== DYNAMIC) continue;
           if (!(ba.cat & bbd.mask) || !(bbd.cat & ba.mask)) continue;
@@ -301,19 +305,18 @@ const Phys = (() => {
             if (!kin || (kin.vx === 0 && kin.vy === 0 && kin.w === 0)) continue;
           }
           const S1 = A.id < B.id ? A : B, S2 = A.id < B.id ? B : A;
-          const key = S1.id * 100003 + S2.id;
           const b1 = S1.body, b2 = S2.body;
           // far apart even with the widest possible margin: the same answer as collide() gives, without the square roots
           const ox = S1.wcx - S2.wcx, oy = S1.wcy - S2.wcy, or = S1.lr + S2.lr + 1.51 + (Math.abs(b1.vx - b2.vx) + Math.abs(b1.vy - b2.vy) + (Math.abs(b1.w) + Math.abs(b2.w)) * 30) * dt * 1.001;
-          if (ox * ox + oy * oy > or * or) { if (this.arbiters.size) this.arbiters.delete(key); continue; }
+          const L = S2.arbs; let arb = null; for (let q = 0; q < L.length; q++) if (L[q].A === S1) { arb = L[q]; break; }
+          if (ox * ox + oy * oy > or * or) { if (arb) this._free(arb); continue; }
           const margin = 1.5 + (Math.hypot(b1.vx - b2.vx, b1.vy - b2.vy) + (Math.abs(b1.w) + Math.abs(b2.w)) * 30) * dt;
-          let arb = this.arbiters.get(key);
           const man = collide(S1, S2, margin, arb && arb.pts.length ? !arb.refIsA : undefined);
-          if (!man) { if (arb) this.arbiters.delete(key); continue; }
+          if (!man) { if (arb) this._free(arb); continue; }
           // wake sleeping partner if an awake body (or moving kinematic) touches it
           if (b1.type === DYNAMIC && !b1.awake) b1.wake();
           if (b2.type === DYNAMIC && !b2.awake) b2.wake();
-          if (!arb) { arb = new Arb(S1, S2, key); this.arbiters.set(key, arb); }
+          if (!arb) { arb = new Arb(S1, S2); L.push(arb); this.arbs.push(arb); }
           else arb.fresh = false;
           this._update(arb, man);
           arb.stamp = stamp;
@@ -321,13 +324,14 @@ const Phys = (() => {
         }
       }
       // drop arbiters that are no longer overlapping (unless both asleep — keep them for wake-up)
-      for (const [k, arb] of this.arbiters) {
-        if (arb.stamp === stamp) continue;
-        const a = arb.A.body, b = arb.B.body;
-        const sleeping = (a.type !== DYNAMIC || !a.awake) && (b.type !== DYNAMIC || !b.awake);
-        if (!sleeping) this.arbiters.delete(k);
-      }
-      this.active = act;
+      { const L = this.arbs; let w = 0;
+        for (let i = 0; i < L.length; i++) {
+          const arb = L[i]; if (arb.gone) continue; if (arb.stamp === stamp) { L[w++] = arb; continue; }
+          const a = arb.A.body, b = arb.B.body, sleeping = (a.type !== DYNAMIC || !a.awake) && (b.type !== DYNAMIC || !b.awake);
+          if (sleeping) L[w++] = arb; else this._free(arb);
+        }
+        L.length = w; }
+      this._act2 = this.active; this.active = act;   // (the two lists take turns)
     }
     _update(arb, man) {
       const old = arb.pts;

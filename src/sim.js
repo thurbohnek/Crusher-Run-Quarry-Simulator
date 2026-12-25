@@ -14,6 +14,18 @@
 const DAY_LEN = 150;                      // seconds of play per shift
 const TL = 8 * 3600 / DAY_LEN;            // real seconds of plant time per played second
 
+// What a stone is, apart from its body. Every field any code gives it is named here, so all stones have one layout: with fields added as
+// they come (and a getter of its own on each stone) every line that reads a stone was several times slower
+class Rock {
+  constructor(b) {
+    this.body = b; this.mat = null; this.poly = null; this.A = 0.5; this.th = 0.5; this.mass = 0.5; this.De = 0.5; this.minW = 0.5; this.rad = 0.5; this.tex = null; this.tox = 0.5; this.toy = 0.5;
+    this.cracks = null; this.dmg = 0.5; this.hp = 0.5; this.crushT = 0.5; this.stage = 0; this.nipped = 0.5; this.fresh = 0.5; this.passed = false; this.dirty = true; this.cv = null; this.id = 0; this.born = 0.5; this.steel = false;
+    this.rub = 0; this.archT = 0; this.jam = 0; this.riding = 0; this.over = false; this.born2 = 0; this.raw = undefined;
+    // the renderer's
+    this.cvk = 0; this.cvWet = undefined; this.cvLook = undefined; this.cvn = 0; this.vpoly = undefined; this.fromLoad = false; this.pcv = null; this.pcvk = 0; this.pox = 0.5; this.poy = 0.5; this.cell = null; this.scell = null; this.pf = -1; this.gl = null; this.glP = null; this._in = null; this._inP = null;
+  }
+  get folW() { return this.body.a + this.tex.fol; }   // foliation direction in world
+}
 class Sim {
   constructor(save, opt = {}) {
     this.save = save;                     // machine part of the career save (tier, css, wear, upgrades)
@@ -76,14 +88,10 @@ class Sim {
     const Iu = Poly.inertia(poly);
     b.setMass(pr.mass, pr.mass * Iu);
     b.linDamp = 0.08; b.angDamp = 1.2;
-    const r = {
-      mat, poly, A: pr.A, th: pr.th, mass: pr.mass, De: pr.De, minW: pr.minW, rad: Poly.radius(poly),
-      tex: o.tex || Rocks.genTex(mat, Poly.radius(poly), this.rng, o.fol ?? this.rng() * Math.PI),
-      tox: o.tox || 0, toy: o.toy || 0,
-      cracks: o.cracks || [], dmg: o.dmg || 0, hp: Rocks.hpJ(mat, pr.De), crushT: 0, stage: 0, nipped: 0,
-      fresh: Poly.freshFrac(poly), passed: !!o.passed, dirty: true, cv: null, id: b.id, born: this.time, steel: !!mat.steel
-    };
-    Object.defineProperty(r, 'folW', { get: () => b.a + r.tex.fol });
+    const r = new Rock(b), rad = Poly.radius(poly);
+    r.mat = mat; r.poly = poly; r.A = pr.A; r.th = pr.th; r.mass = pr.mass; r.De = pr.De; r.minW = pr.minW; r.rad = rad;
+    r.tex = o.tex || Rocks.genTex(mat, rad, this.rng, o.fol ?? this.rng() * Math.PI); r.tox = o.tox || 0; r.toy = o.toy || 0;
+    r.cracks = o.cracks || []; r.dmg = o.dmg || 0; r.hp = Rocks.hpJ(mat, pr.De); r.crushT = 0; r.nipped = 0; r.fresh = Poly.freshFrac(poly); r.passed = !!o.passed; r.id = b.id; r.born = this.time; r.steel = !!mat.steel;
     b.rock = r;
     if (o.passed) b.cat = 2;
     this.world.add(b); this.rocks.push(b);
@@ -398,14 +406,14 @@ class Sim {
     for (let i = 0; i < n; i++) this.addPart(x + (this.rng() - .5) * spread, y + (this.rng() - .5) * spread, vx + (this.rng() - .5) * 60, vy + (this.rng() - .5) * 60, kg / n, sizeMm * (0.6 + this.rng() * 0.4), mat, passed);
   }
   buildGrid() {
-    const G = this.grid; G.clear();
+    const G = this.grid, free = this._cellL || (this._cellL = []); let used = 0; G.clear();   // (the lists of the cells are used again: thousands a second otherwise)
     const cs = 48, big = this._big || (this._big = []); big.length = 0;
     for (const s of this.world.proxies) {
       const a = s.aabb;
       if (s.body.dirty) { const b = s.body; b.c = Math.cos(b.a); b.s = Math.sin(b.a); }
       const x0 = Math.floor(a.x0 / cs), x1 = Math.floor(a.x1 / cs), y0 = Math.floor(a.y0 / cs), y1 = Math.floor(a.y1 / cs);
       if ((x1 - x0) * (y1 - y0) > 400) { big.push(s); continue; }   // long shapes (the feeder pan, the belt) are tested directly
-      for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx * 4096 + gy; let l = G.get(k); if (!l) G.set(k, l = []); l.push(s); }
+      for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx * 4096 + gy; let l = G.get(k); if (!l) { l = free[used] || (free[used] = []); used++; l.length = 0; G.set(k, l); } l.push(s); }
     }
   }
   partStep(dt) {
@@ -450,7 +458,7 @@ class Sim {
         p.x += n.x * (pen + 0.3); p.y += n.y * (pen + 0.3);
         // velocity relative to the surface (moving jaw / belt / falling rock)
         const b = s.body; let sx = 0, sy = 0;
-        if (b.type !== Phys.STATIC) { const v = b.velAt(p.x, p.y); sx = v.x; sy = v.y; }
+        if (b.type !== Phys.STATIC) { sx = b.vx - b.w * (p.y - b.y); sy = b.vy + b.w * (p.x - b.x); }
         if (s.surfaceVel) { sx += s.surfaceVel.x; sy += s.surfaceVel.y; }
         const rvx = p.vx - sx, rvy = p.vy - sy, vn = rvx * n.x + rvy * n.y;
         if (vn < 0) {
@@ -476,8 +484,8 @@ class Sim {
   // grains touch each other: they heap up on the feeder and in the hopper instead of passing through one another
   grainContacts() {
     const cs = 10, H = this._gh || (this._gh = new Map()); H.clear();
-    const list = [];
-    for (const p of this.parts) if (p.st === 0 && !p.grizzly) { list.push(p); const k = Math.floor(p.x / cs) * 8192 + Math.floor(p.y / cs); let a = H.get(k); if (!a) H.set(k, a = []); a.push(p); }
+    const list = this._gl || (this._gl = []), free = this._ghL || (this._ghL = []); list.length = 0; let used = 0;
+    for (const p of this.parts) if (p.st === 0 && !p.grizzly) { list.push(p); const k = Math.floor(p.x / cs) * 8192 + Math.floor(p.y / cs); let a = H.get(k); if (!a) { a = free[used] || (free[used] = []); used++; a.length = 0; H.set(k, a); } a.push(p); }
     if (list.length < 2) return;
     for (const p of list) {
       const cx = Math.floor(p.x / cs), cy = Math.floor(p.y / cs);
@@ -1233,13 +1241,14 @@ class Sim {
     if (L.t > L.dumpAt && !L.dumped) { L.dumped = true; this.D.dumps++; this.emit('dump', { mass: L.estMass }); }
     if (L.dumped) {
       // stones slide out over the tail as the bed rises; the ones nearest the tail go first
-      const c = Math.cos(-p1.tilt), sn = Math.sin(-p1.tilt);
+      const c = Math.cos(-p1.tilt), sn = Math.sin(-p1.tilt); let outN = 0;
       for (const it of L.items) {
         if (it.out) continue;
         // once the bed is steep enough the stone slides down the floor towards the tail
         if (p1.tilt > it.thr) it.sl = (it.sl || 0) + dt * (500 / this.mmpx) * (0.4 + 2 * (p1.tilt - it.thr));
         const lx = it.lx - (it.sl || 0);
         if (lx > it.rad * 0.9 && L.t < p1.g.T2) continue;   // by full tilt everything has slid out
+        if (++outN > Sim.TIP) continue;   // they leave over the tail a few at a time (all the rest in one step gave a hitch, and a heap of stones inside each other)
         it.out = true;
         const ly = Math.min(it.ly, -it.rad * 0.9);
         const rx = it.rad * 0.6 * c - ly * sn, ry = it.rad * 0.6 * sn + ly * c;
@@ -1340,6 +1349,7 @@ class Sim {
 
 
 }
+Sim.TIP = 3;           // stones a tipping bed lets go in one step, at most
 Sim.GROUND = 1130;   // y of the yard in world px (as drawn)
 Sim.CHAMBER_MU = 0.3;   // friction between stones in the working chamber (the strokes keep the pack loose)
 Sim.QUARRY = 400;

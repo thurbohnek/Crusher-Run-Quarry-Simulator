@@ -9,6 +9,14 @@
 - Ny: `src/sizer.js`, to trege aksler med store tenner. Stål stopper den, Reverse løfter det ut, og det den ikke kan bryte går til en container på siden.
 - Ny: `src/bench_draw.js` (`Render.bench.frame`), bildet av disse maskinene i New og Classic. Det faste males én gang og males ikke på nytt ved zoom.
 - Tester: `test/bench_soak.js` (10 min på AUTO), `test/bench_player.js` (alt spilleren kan gjøre), `test/bench_shot.js` (bilder).
+## 2026-12-25 – jevnere bilde, begge utseender (gren `perf`, ikke pushet, ikke testet på telefon)
+- **Mye mindre arbeid for grafikkbrikken:** steiner, skygger, gruskorn og støv kopieres fra noen få felles ark i stedet for å tegnes form for form. Full PE-900 i nærbildet: Classic ca. 2500 fylte former per bilde → ca. 3 på skjermen (pluss ca. 50 små på skjulte ark), New ca. 550 → 1 (pluss ca. 50). Antall ulike bilder det kopieres fra: ca. 160 → ca. 20.
+- **Classic er ikke lenger lik `457f199` piksel for piksel**, men ser lik ut. `look_test` krever nå små avvik (målt: 0,03–0,44 av 255 i snitt, høyst 0,1 % av pikslene merkbart ulike).
+- **Rykk:** lasset lages og males litt om gangen mens bilen kjører, og steinene forlater planet høyst tre per fysikksteg (før kom resten i ett steg: 60–90 ms, nå høyst 10–25). Lysskifte, zoom, «Show all», oppløsning, nytt vær og ny farge på haugene males også litt per bilde, i begge utseender.
+- **Jevn bevegelse:** bildet tegnes mellom fysikkstegene, og tiden følger skjermens takt. Før flyttet ting seg 1 eller 2 steg om hverandre. Er telefonen for treg, går spilltiden litt saktere i stedet for at stegene hoper seg opp.
+- **Fysikken** gir samme svar bit for bit som før og er litt raskere. Unntaket er tippingen over; 16 økter hver på PE-900 og PE-1500 viste ingen sikker endring i tonn.
+- **Måling på telefon:** testsiden (`node tools/testpage.cjs`) har en grønn **MÅL**-knapp (`tools/perfpage.js`). Den er ikke med i spillet.
+- Nye tester: `draw_calls_test`, `hitch_test` (begge uten nettleser), `pacing_test`, `perfpage_test`.
 
 ## 2026-12-25 – overlevering av kjegleknuseren: les `docs/KJEGLEKNUSER.md`
 - Forklarer kjøpet i spillet mot den spillbare på grenen `playable`, testsidene, planen, fellene og hva Ørjan må svare på. Bare dokumentasjon, ingen kode endret.

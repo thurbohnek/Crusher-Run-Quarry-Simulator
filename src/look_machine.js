@@ -354,5 +354,5 @@ const LookM = (() => {
   // (zs: the zoom step. Another step is painted when the view has come to rest; until then it is stretched)
   function truckArt(key, zs, rest, make) { if (!truck || truck.key !== key || rest && truck.zs !== zs) { if (truck) for (const n of ['a', 'b', 'bed']) if (truck[n]) E.drop(truck[n].c); truck = make(); truck.key = key; truck.zs = zs; } return truck; }
   const put = (ctx, S) => ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
-  return { lit, litRect, tyreArt, wheelArt, looseStone, chunk, legs, platform, lamp, stacker, belt, magnet, scalper, tracks, breaker, chain, hook, truckSprite, truckArt, put, bind, frame, frameGen, drop, glossy, cheek, motor, lip, pitman, fixedJaw, wheel, feeder, seat, toggle, stone, facets, stoneShadow, puff, slab, rich };
+  return { lit, litRect, tyreArt, wheelArt, looseStone, chunk, legs, platform, lamp, stacker, belt, magnet, scalper, tracks, breaker, chain, hook, truckSprite, truckArt, put, bind, frame, frameGen, drop, glossy, cheek, motor, lip, pitman, fixedJaw, wheel, feeder, seat, toggle, stone, facets, stoneShadow, puff, grain, slab, rich };
 })();
