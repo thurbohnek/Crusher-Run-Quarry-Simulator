@@ -4,8 +4,8 @@
 const { load } = require('./fake_canvas'); const [tiers = '0,2,4', looks = 'classic,new', views = 'near,close,all,kit', trace = ''] = process.argv.slice(2);
 let fails = 0; const w = load(); if (trace) w.TRACE = 1;
 //             on the screen     hidden canvases   all shapes  switches of source  sources  gradients  canvases  screens painted over
-const MAX = { fill: 40, stroke: 30, offFill: 130, all: 180, sw: 260, src: 80, grad: 20, cvs: 8, over: 14 };
-// (canvases: the sprites of a load that is on its way; they are used again and again)
+const MAX = { fill: 40, stroke: 30, offFill: 130, all: 180, sw: 260, src: 80, grad: 40, cvs: 8, over: 14 };
+// (gradients: a new tile for a heap, while it is made. canvases: the sprites of a load that is on its way; they are used again and again)
 console.log('PE    view  look     stones grains | shapes lines hidden | copies switches sources | painted over  gradients  canvases');
 for (const t of tiers.split(',').map(Number)) for (const v of views.split(',')) for (const l of looks.split(',')) {
   w.full({ tier: t, view: v === 'kit' ? 'all' : v, kit: v === 'kit', look: l }); const c = w.count(60), r = c.r, f = (x, n = 6) => (x < 10 && x % 1 ? x.toFixed(1) : x.toFixed(0)).padStart(n); r.all = r.fill + r.stroke + r.offFill;

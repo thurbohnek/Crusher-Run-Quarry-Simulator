@@ -2398,7 +2398,7 @@ const Render = (() => {
   // copied by the browser first.
   // back: how far (s of plant time) the picture lies behind the last physics step; things are drawn where they were then
   let back = 0;
-  // for measuring on a phone (tools/perfpage.cjs, developer mode only): parts of the picture left out. Always empty for players
+  // for measuring on a phone (tools/perfpage.js, developer mode only): parts of the picture left out. Always empty for players
   const RC_X = {};
   const PGW = 1024, PGH = 2048, PAGES = 3, BIG = 340, pages = [], cells = []; let cellSwept = 0;
   function newCell(c, x, y, n, row) { const l = { c, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }

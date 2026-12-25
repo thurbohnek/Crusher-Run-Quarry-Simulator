@@ -94,7 +94,7 @@
   }
   // ms: since the last picture, work: our own time in it
   function qualityTick(ms, work) {
-    qRest = false; qIdle.length = 0; if (Render.probe && Render.probe.lock) return;   // (the measuring page on a phone holds the resolution: tools/perfpage.cjs)
+    qRest = false; qIdle.length = 0; if (Render.probe && Render.probe.lock) return;   // (the measuring page on a phone holds the resolution: tools/perfpage.js)
     // a gap (tab hidden, resume) is not counted; a slow frame counts as 100 ms, so one hitch barely moves the average
     if (!(ms > 0) || ms > 1000) return;
     if (Look.tag !== qLook) { const r = qRatio; qStart(r); if (qRatio !== r) resize(); return; }
