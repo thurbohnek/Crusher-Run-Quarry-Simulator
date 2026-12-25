@@ -20,7 +20,7 @@ const Render = (() => {
   const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-  function init(canvas) { cv = canvas; ctx = cv.getContext('2d'); makeTextures(); }
+  function init(canvas) { cv = canvas; scr = ctx = cv.getContext('2d'); makeTextures(); }
   function resize(cssW, cssH, ratio) {
     dpr = ratio; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
     RS = cv.width / W; lastKey = '';
@@ -587,7 +587,7 @@ const Render = (() => {
   // placed while the camera moves; a plane is repainted when the view leaves its margin or the zoom
   // has changed more than ~25–40 %. Once the camera has been still for a moment the exact image is
   // painted again.
-  let sceneC = null, farC = null, sceneKey = '', camPrev = '', camStill = 0, planeIdle = 0;
+  let farC = null, camPrev = '', camStill = 0, planeIdle = 0;
   const planes = {}, PM = 300;   // (so a zoom out does not repaint them every few frames)
                                    // margin of a plane, in screen units
   const PLANE_FAR_PX = 1.6e6, PLANE_NEAR_PX = 4e6;
@@ -684,61 +684,100 @@ const Render = (() => {
   }
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
-    const nu = Look.on ? 20 : 40, u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * nu) / nu;   // (New: more to paint, so half as often)
-    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen, Look.tag, Look.on ? Math.round(L.dark * 12) : ''].join('|');   // (the title screen's crusher has other upgrades than the save)
+    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
-    const key = camK + '|' + base;
     if (Look.tag !== sceneTag) { sceneTag = Look.tag; sceneCam = null; }   // (the other look starts afresh)
-    sceneSliced(sim, weather, C, sx, sy, L, dt, key, camK, { key: base, u });
+    sceneShow(sim, weather, C, Math.round(sx * 0.5), Math.round(sy * 0.5), L, dt, camK + '|' + base + '|' + (sim.isPlant ? '' : layers.k), camK, { key: base, u: clamp((view.hour - 7.5) / 7, 0, 1) });
   }
   let sceneTag = null;
-  // ---------- the surroundings, never all of them in one frame ----------
-  // A step of the light, or the camera coming to rest: the exact picture is painted on a second canvas, one part a frame,
-  // while the old one (or the planes) stays on the screen. A move starts with the last picture pushed along; the planes are
-  // painted one a frame behind it.
-  // drawing on a hidden canvas is saved up by the browser and rastered in one go when the canvas is first used: force it out now,
-  // so a part's raster also falls in its own frame
-  let tiny = null; function flush(c) { if (!tiny) tiny = off(1, 1).getContext('2d'); tiny.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); }
-  let sceneH = 0, nextS = null, sceneCam = null, sceneCk = '', moveN = 0; const PL = ['sky', 'range', 'yard', 'face', 'near'];
-  function* sceneGen(sim, weather, C, L, u, c) {
-    const hw = Math.ceil(cv.width / 2), hh = Math.ceil(cv.height / 2), fc = off(hw, hh), f = fc.getContext('2d'), h = RS / 2, B = (r, a) => ({ x0: 0, x1: 720, y0: 0, y1: H, range: r, face: a });
-    try {
-      f.imageSmoothingQuality = 'low'; f.drawImage(layers.bgA, 0, 0, hw, hh); if (u > 0.01) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, hh); f.globalAlpha = 1; }
-      const DB = DEV() && window.RC_DBG || RC_X;
-      f.setTransform(h, 0, 0, h, 0, 0); if (!DB.far) drawFar(f, sim, weather, C, L, B(true, false)); flush(fc); yield;
-      if (!Look.on) { if (!DB.far) drawFar(f, sim, weather, C, L, B(false, true)); flush(fc); yield; if (!DB.yard) drawYard(f, sim, weather, C); flush(fc); yield; } else {
-      for (const it = Look.yard(f, sim, weather, C, L, B(false, false)); !it.next().done;) { flush(fc); yield; } flush(fc); yield;
-      drawFar(f, sim, weather, C, L, B(false, true)); flush(fc); yield; }
-      f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'soft-light'; f.fillStyle = rgb(L.col, 0.22); f.fillRect(0, 0, hw, hh); f.globalCompositeOperation = 'source-over'; if (Look.on) Look.night(f, sim, C, L, h);
-      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(fc, 0, 0, c.width, c.height); yield;
-      if (!DB.sc) yield* sceneParts(g, sim, weather, C, 0, 0, RS);
-    } finally { drop(fc); }
+  // ---------- the surroundings (26.12.2026): finished pictures, never painted anew in one go ----------
+  // They used to be painted again at every step of the light, 20 to 40 times a shift, each time the whole screen: that was felt as
+  // small jerks. Now the surroundings are painted for a few hours of the day only (knots: morning, noon, afternoon, and where it gets
+  // light or dark), in bands across the screen, each on a canvas of its own (at most one band a picture), long before they are needed.
+  // What is shown (M) is the one for the last hour (A) with the one for the next (B) laid thinly over it, brought up to date one
+  // band at a time: the light changes evenly and a picture costs one copy of the surroundings, as before.
+  // Moving: the last picture is pushed along until the planes are there (one at a time), and the exact one is painted in bands again.
+  let scr = null;   // the screen's own context
+  // drawing on a hidden canvas is saved up by the browser and rastered when the canvas is first used: use one pixel of it now (it is
+  // painted over), so a part's raster falls in its own picture. (On the screen's canvas: a tiny one of its own may be kept by the
+  // processor, and then every use of it fetches the picture back from the graphics chip)
+  function flush(c) { scr.setTransform(1, 0, 0, 1, 0, 0); scr.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); }
+  const BAND_PX = () => Look.on ? 0.55e5 : 1.15e5, TOPM = 8, BOTM = 2;   // a band's size; what it has above (for lit edges) and below (no gap when the picture is stretched)
+  let sceneKey = '', sceneCam = null, sceneCk = '', sceneH = 0, moveN = 0, SC = null, sJob = null, mixI = 0; const PL = ['sky', 'range', 'yard', 'face', 'near'], spareC = [];
+  function bandC(w, h) { for (let i = 0; i < spareC.length; i++) if (spareC[i].width === w && spareC[i].height === h) return spareC.splice(i, 1)[0]; for (let i = spareC.length - 1; i >= 0; i--) if (spareC[i].width !== w) { drop(spareC[i]); spareC.splice(i, 1); } return off(w, h); }
+  function giveBands(L) { if (L) for (const c of L) if (c) { if (spareC.length < 40) spareC.push(c); else drop(c); } }
+  function bandsOf() { const n = Math.max(1, Math.ceil(cv.width * cv.height / BAND_PX())); return { w: cv.width, h: cv.height, n, bh: Math.ceil(cv.height / n / 2) * 2 }; }
+  // one band: q is the plan (bandsOf), i which one, u how far the day has come. A generator
+  let farB = null;
+  function* bandGen(sim, weather, C, L, u, q, i, c) {
+    const y0 = i * q.bh - TOPM, hw = Math.ceil(q.w / 2), hh = c.height / 2, h = RS / 2, DB = DEV() && window.RC_DBG || RC_X; if (!farB || farB.width !== hw || farB.height !== hh) { drop(farB); farB = off(hw, hh); }
+    const f = farB.getContext('2d'), fy = -y0 / 2, B = (r, a) => ({ x0: 0, x1: 720, y0: 0, y1: H, range: r, face: a, v0: y0 / RS, v1: (y0 + c.height) / RS }), lay = () => f.setTransform(h, 0, 0, h, 0, fy);
+    f.setTransform(1, 0, 0, 1, 0, fy); f.imageSmoothingQuality = 'low'; f.drawImage(layers.bgA, 0, 0, hw, Math.ceil(q.h / 2)); if (u > 0.001) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, Math.ceil(q.h / 2)); f.globalAlpha = 1; }
+    lay(); if (!DB.far) drawFar(f, sim, weather, C, L, B(true, false)); yield;
+    if (!Look.on) { if (!DB.far) drawFar(f, sim, weather, C, L, B(false, true)); yield; if (!DB.yard) drawYard(f, sim, weather, C); yield; }
+    else { yield* Look.yard(f, sim, weather, C, L, B(false, false)); yield; drawFar(f, sim, weather, C, L, B(false, true)); yield; }
+    f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'soft-light'; f.fillStyle = rgb(L.col, 0.22); f.fillRect(0, 0, hw, hh); f.globalCompositeOperation = 'source-over'; if (Look.on) Look.night(f, sim, C, L, h, fy);
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(farB, 0, 0, c.width, c.height); yield;
+    if (!DB.sc) yield* sceneParts(g, sim, weather, C, 0, -y0, RS);
   }
-  function sceneSliced(sim, weather, C, sx, sy, L, dt, key, camK, baseK) {
-    const show = () => { ctx.setTransform(1, 0, 0, 1, sx * 0.5, sy * 0.5); if (sceneC.width === cv.width) ctx.drawImage(sceneC, 0, 0); else ctx.drawImage(sceneC, 0, 0, cv.width, cv.height); };
-    if (key === sceneKey && sceneC) { if (nextS) { drop(nextS.c); nextS = null; } if ((planeIdle += dt || 0.016) > 1.5) { dropPlaneJob(); for (const n in planes) { drop(planes[n].c); delete planes[n]; } } moveN = 0; show(); return; }
-    if (!sceneC || !sceneCam || sceneH !== H) {   // the first picture (or a screen of another shape): at once. Another resolution only stretches the old one for a moment
-      drop(sceneC); sceneC = off(cv.width, cv.height); drain(sceneGen(sim, weather, C, L, baseK.u, sceneC)); sceneH = H; sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; if (nextS) { drop(nextS.c); nextS = null; } show(); return;
+  // hours to paint for: between two of them the light goes evenly (it bends at noon, and where night begins and ends)
+  function nextKnot(h) { const K = [11, 15, 19.2], m = view.month; if (m != null) K.push(SUNRISE[m] + 0.5, SUNSET[m] - 0.5, SUNSET[m] + 0.8); let b = 99; for (const k of K) if (k > h + 0.25 && k < b && k <= 19.2) b = k; return b < 99 ? b : 0; }
+  function dropSJob() { if (!sJob) return; sJob.gen && sJob.gen.return(); giveBands(sJob.S); sJob = null; Look.bandY = 0; Look.bandH = 0; }
+  // works on the job for about ms; true when it is finished
+  function sceneWork(ms) {
+    const J = sJob, px = J.q.w * J.q.bh * (Look.on ? 3.4 : 1.3); if (ms < 1e6) { if (!room(px)) return false; spend(px); } const t0 = performance.now(), h0 = view.hour; view.hour = J.hour;
+    try { for (;;) {
+      if (!J.gen) { const c = bandC(J.q.w, J.q.bh + TOPM + BOTM); J.S.push(c); J.gen = bandGen(J.sim, J.weather, J.C, J.L, J.u, J.q, J.S.length - 1, c); }
+      Look.bandY = (J.S.length - 1) * J.q.bh - TOPM; Look.bandH = J.q.h; const r = J.gen.next(); note('omgivelser', 0);
+      if (r.done) { J.gen = null; note('omgivelser', J.q.w * J.q.bh / 1e6); flush(J.S[J.S.length - 1]); if (J.S.length === J.q.n) return true; if (ms < 1e6) return false; }
+      else if (performance.now() - t0 > ms) return false;
+    } } finally { view.hour = h0; Look.bandY = 0; Look.bandH = 0; }
+  }
+  function startJob(kind, sim, weather, C, hour, key, camK) { dropSJob(); const h0 = view.hour; view.hour = hour; sJob = { kind, key, camK, sim, weather, C: Object.assign({}, C), hour, L: lightAt(hour, weather), u: clamp((hour - 7.5) / 7, 0, 1), q: bandsOf(), S: [], gen: null }; view.hour = h0; }
+  function takeJob(key, camK, C) { const old = SC; SC = { q: sJob.q, h: sJob.hour, A: sJob.S, M: sJob.S.slice(), B: null, hb: 0, t: 0 }; sJob = null; if (old) freeScene(old); sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; }
+  function freeScene(S) { giveBands(S.M.filter((c, i) => c !== S.A[i])); giveBands(S.A); giveBands(S.B); }
+  // puts the shown picture on the screen, at x, y and k times its size
+  function putScene(x, y, kx, ky = kx) {
+    const S = SC, q = S.q, one = kx === 1 && ky === 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < q.n; i++) { const Y = i * q.bh, h = Math.min(q.bh, q.h - Y); if (h <= 0) break; if (one) ctx.drawImage(S.M[i], 0, TOPM, q.w, h, x, y + Y, q.w, h); else { const e = i < q.n - 1 ? BOTM : 0; ctx.drawImage(S.M[i], 0, TOPM, q.w, h + e, x, y + Y * ky, q.w * kx, (h + e) * ky); } }
+  }
+  // the light: the shown bands follow the hour, one band every third picture
+  function sceneLight() {
+    const S = SC; if (!S.B) return; const want = clamp((view.hour - S.h) / (S.hb - S.h), 0, 1); S.t += clamp(want - S.t, -0.0015, 0.0015);
+    if (S.t > 0.997) { giveBands(S.A.filter((c, i) => c !== S.M[i])); S.A = S.B; S.h = S.hb; S.B = null; S.t = 0; return; }   // the hour of B: it is the new A
+    if (frameNo % 3 || !room(1e5)) return; spend(S.q.w * S.q.bh); const i = mixI = (mixI + 1) % S.q.n; if (S.M[i] === S.A[i]) S.M[i] = bandC(S.q.w, S.q.bh + TOPM + BOTM); const g = S.M[i].getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(S.A[i], 0, 0); g.globalAlpha = S.t; g.drawImage(S.B[i], 0, 0); g.globalAlpha = 1; note('lys', S.q.w * S.q.bh / 1e6);
+  }
+  const dropPlanes = () => { dropPlaneJob(); for (const n in planes) { drop(planes[n].c); delete planes[n]; } };
+  function sceneShow(sim, weather, C, sx, sy, L, dt, key, camK, baseK) {
+    const show = () => { if (SC.q.w === cv.width && SC.q.h === cv.height) putScene(sx, sy, 1); else putScene(sx, sy, cv.width / SC.q.w, cv.height / SC.q.h); };
+    if (!SC || !sceneCam || sceneH !== H) {   // the first picture (or a screen of another shape): at once. Another resolution only stretches the old one for a moment
+      startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return;
     }
-    const still = sceneCk === camK || camStill >= 0.12;
-    if (still) {
-      if (!nextS || nextS.key !== key) { if (nextS) { nextS.gen.return(); drop(nextS.c); } const c = off(cv.width, cv.height); nextS = { key, c, gen: sceneGen(sim, weather, C, L, baseK.u, c) }; }
-      const fin = nextS.gen.next().done; if (!fin) flush(nextS.c); else { drop(sceneC); sceneC = nextS.c; nextS = null; sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; show(); return; }
-    } else if (nextS) { nextS.gen.return(); drop(nextS.c); nextS = null; }
+    if (key === sceneKey) {
+      if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
+      if ((planeIdle += dt || 0.016) > 1.5) dropPlanes(); moveN = 0;
+      if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
+      show(); return;
+    }
+    if (sceneCk === camK || camStill >= 0.12) {   // the view is still, but it is another picture: painted behind the old one (or the planes)
+      // (mq: the machine's own layers are being painted in another detail, and a piece of one stands in the surroundings: those first)
+      if (!mq && (!sJob || sJob.key !== key)) startJob('now', sim, weather, C, view.hour, key, camK);
+      if (!mq && sceneWork(3)) { takeJob(key, camK, C); show(); return; }
+    } else dropSJob();
     if (sceneCk === camK) { show(); return; }
     planeIdle = 0;
     // are the planes there? until then the last picture is pushed along, its edges drawn out
     let todo = null; for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) { todo = n; break; }
     if (todo) {
       if (moveN++ > 0) planeStep(todo, sim, weather, C, L, baseK);
-      const k = C.Z / sceneCam.Z, w = cv.width, h = cv.height, W2 = sceneC.width, H2 = sceneC.height, x = (C.ox - sceneCam.ox * k) * RS + sx * 0.5, y = (C.oy - sceneCam.oy * k) * RS + sy * 0.5, xr = x + w * k, yb = y + h * k;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sceneC, x, y, w * k, h * k);
+      const k = C.Z / sceneCam.Z, w = cv.width, h = cv.height, x = (C.ox - sceneCam.ox * k) * RS + sx, y = (C.oy - sceneCam.oy * k) * RS + sy, xr = x + w * k, yb = y + h * k, q = SC.q, kx = w / q.w * k, ky = h / q.h * k; putScene(x, y, kx, ky);
       // what the pushed picture does not reach is filled with its own edge, drawn out
-      if (y > 0) ctx.drawImage(sceneC, 0, 0, W2, 2, x, 0, w * k, y + 1); if (yb < h) ctx.drawImage(sceneC, 0, H2 - 2, W2, 2, x, yb - 1, w * k, h - yb + 1);
-      if (x > 0) ctx.drawImage(sceneC, 0, 0, 2, H2, 0, y, x + 1, h * k); if (xr < w) ctx.drawImage(sceneC, W2 - 2, 0, 2, H2, xr - 1, y, w - xr + 1, h * k); return;
+      const lh = q.h - (q.n - 1) * q.bh; if (y > 0) ctx.drawImage(SC.M[0], 0, TOPM, q.w, 2, x, 0, w * k, y + 1); if (yb < h) ctx.drawImage(SC.M[q.n - 1], 0, TOPM + lh - 2, q.w, 2, x, yb - 1, w * k, h - yb + 1);
+      if (x > 0 || xr < w) for (let i = 0; i < q.n; i++) { const Y = i * q.bh, bh = Math.min(q.bh, q.h - Y); if (x > 0) ctx.drawImage(SC.M[i], 0, TOPM, 2, bh, 0, y + Y * ky, x + 1, bh * ky + 1); if (xr < w) ctx.drawImage(SC.M[i], q.w - 2, TOPM, 2, bh, xr - 1, y + Y * ky, w - xr + 1, bh * ky + 1); }
+      return;
     }
-    drawPlanes(sim, weather, C, sx, sy, L, baseK);
+    drawPlanes(sim, weather, C, sx * 2, sy * 2, L, baseK);
   }
   // the site pickup parked by the stockpiles, side view at true size, nose to the left: a dark grey double cab with
   // black arch flares, a roll bar on the bed, roof rails, the amber beacon of a quarry vehicle and the company's name
@@ -1328,8 +1367,8 @@ const Render = (() => {
   // more than ~1 % in volume, when the zoom crosses a step (2^¼, painted at the step above so it is
   // only ever shrunk a little) or when the light changes by a step; in between it is stretched to the
   // pile's current size. A pile that would need a huge sprite (seen very close) is drawn directly.
-  let pileFrame = -1; const pileSpr = {}, PILE_PX = 3e6; let frameNo = 0;
-  function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { drop(pileSpr[id].c); delete pileSpr[id]; } }
+  let pileFrame = -1; const pileSpr = {}, PILE_PX = 1.6e6; let frameNo = 0;
+  function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { { const S = pileSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } delete pileSpr[id]; } }
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
     if (R < 2 || Hh < 1 || cx + R * 1.4 < seen.x0 || cx - R * 1.4 > seen.x1) return;
     if (Look.on) Look.pileShadow(ctx, cx, R, Hh, L);
@@ -1337,24 +1376,24 @@ const Render = (() => {
     let col = colIn || pileColor(sim); if (wet) col = mixc(col, [38, 36, 34], 0.3);
     col = col.map(v => Math.round(v / 4) * 4);
     const nc = Look.on ? 8 : 40, Lq = { lx: L.lx < 0 ? -1 : 1, contrast: Math.round(L.contrast * nc) / nc };
-    const zs = Math.pow(2, Math.ceil(Math.log2(Z) * 4) / 4), s = zs * RS;
+    const zs = Math.pow(2, Math.ceil(Math.log2(Z) * 4) / 4); let s = zs * RS;
     const big = sz[2] / mm, toe = R * 0.1, jit = Math.min(sz[1] * 1.4 / mm, Hh * 0.025);
     const pad = 4 / zs + big;
     const bx0 = -R * 1.25 - toe - pad, bx1 = R * 1.25 + toe + pad, by0 = -Hh - jit * 3 - pad, by1 = Math.max(R * 0.13, big) + pad;
+    { const p = (bx1 - bx0) * (by1 - by0) * s * s; if (p > PILE_PX) s *= Math.sqrt(PILE_PX / p); }   // (seen very close: a little softer)
     const pw = (bx1 - bx0) * s, ph = (by1 - by0) * s;
-    if (pw * ph > PILE_PX) { drawPileArt(sim, id, cx, R, Hh, top, sz, Lq, wet, colIn, col, Z); return; }
     const key = [zs, RS, col.join(','), Lq.lx, Lq.contrast, wet ? 1 : 0, sz.join(',')].join('|');
-    let S = pileSpr[id], V = R * R * Hh;
-    if (S && (S.key !== key || S.stale && aggTiles.has(S.stale) || Math.abs(V / S.V - 1) > 0.02 || Math.abs(top / R - S.tr) > 0.01)) S = S.look === Look.on && pileFrame === frameNo && Math.abs(V / S.V - 1) < 0.5 ? S : null;   // (one heap a frame, the others stretched until then)
-    if (!S) {
-      pileFrame = frameNo;
-      const old = pileSpr[id], w = Math.ceil(pw), h = Math.ceil(ph);
-      const c = old && old.c.width >= w && old.c.height >= h && old.c.width < w * 1.3 && old.c.height < h * 1.3 ? old.c : (old && drop(old.c), off(w, h));
-      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
-      g.setTransform(s, 0, 0, s, -bx0 * s, -by0 * s);
-      aggStale = '';
-      const keep = ctx; ctx = g; try { drawPileArt(sim, id, 0, R, Hh, top, sz, Lq, wet, colIn, col, zs, 0); } finally { ctx = keep; }
-      S = pileSpr[id] = { c, key, V, R, H: Hh, tr: top / R, bx0, by0, s, stale: aggStale, look: Look.on }; if (DEV()) window.__pileN = (window.__pileN || 0) + 1;
+    // a new picture of a heap is painted behind the old one, a part of it a picture, one heap at a time; the old one is stretched until then
+    let S = pileSpr[id]; const V = R * R * Hh, old = S && S.look !== Look.on ? (drop(S.c), drop(S.spare), S = null) : S;
+    if (!S || S.key !== key || S.stale && aggTiles.has(S.stale) || S.job || Math.abs(V / S.V - 1) > 0.02 || Math.abs(top / R - S.tr) > 0.01) {
+      if (!S || pileFrame !== frameNo && room(TILE_PX * 2)) {
+        pileFrame = frameNo; spend(TILE_PX * 2); let J = S && S.job;
+        if (!J || J.key !== key) { const w = Math.ceil(pw), h = Math.ceil(ph), o = J ? J.c : S && S.spare; J = { key, w, h, i: 0, V, R, Hh, top, bx0, by0, s, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; if (S) S.spare = null; aggStale = ''; }
+        const art = () => drawPileArt(sim, id, 0, J.R, J.Hh, J.top, sz, Lq, wet, colIn, col, zs, 0); let done = false;
+        do done = tileStep(J, J.s, J.bx0, J.by0, art); while (!S && !done);
+        if (done) { S = pileSpr[id] = { c: J.c, spare: old && old.c, key, V: J.V, R: J.R, H: J.Hh, tr: J.top / J.R, bx0: J.bx0, by0: J.by0, s: J.s, stale: aggStale, look: Look.on, used: frameNo }; if (DEV()) window.__pileN = (window.__pileN || 0) + 1; }
+        else if (S) { S.job = J; ctx.drawImage(J.c, 0, 0, 1, 1, cx, ground - Hh * 0.3, 0.5, 0.5); }
+      }
     }
     S.used = frameNo;
     // stretched to the pile as it is now (at most ~0.5 % off)
@@ -1832,7 +1871,7 @@ const Render = (() => {
   // The load: the sprites and the finished pictures (cells) of its stones are painted while the truck drives, at most LOAD_MS of
   // painting a frame; a stone keeps both when it slides out onto the feeder
   const LOAD_MS = 3; let lightNow = null;
-  function loadSprite(it, wet) { it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet; it.cvLook = Look.on; it.cvn = (it.cvn || 0) + 1; }
+  function loadSprite(it, wet) { it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); if (it.cv) sprPx(it.cv); it.cvWet = wet; it.cvLook = Look.on; it.cvn = (it.cvn || 0) + 1; }
   const loadStale = (it, wet) => !it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on;
   // one stone of the load made ready for a (its angle in the world); visible: it needs its cell too. true: there was something to do
   function loadReady(it, a, wet, visible) {
@@ -1847,7 +1886,7 @@ const Render = (() => {
     const po = sim.trPose(Lo.t - back), sp = po.g.spec, H = po.H, tl = po.tilt, c = Math.cos(-tl), s = Math.sin(-tl), lv = sim.up.loader || 0, mm = sim.mmpx, side = sideOf(lv, sp.L, sp.H), Q = Lo.items, end = performance.now() + LOAD_MS; let n = 12;
     for (let pass = 0; pass < 2 && n > 0; pass++, n = Math.min(n, 5)) for (let i = 0; i < Q.length && n > 0; i++) {
       const it = Q[i]; if (it.out || behindSide(it, side, lv, mm) !== (pass === 1)) continue; const lx = it.lx - (it.sl || 0);
-      if (loadReady(it, it.a - tl, wet, !pass && !hid(H.x + lx * c - it.ly * s, H.y + lx * s + it.ly * c, it.rad * 1.5 + 8))) { n--; if (performance.now() > end) n = 0; }
+      if (loadReady(it, it.a - tl, wet, !pass && !hid(H.x + lx * c - it.ly * s, H.y + lx * s + it.ly * c, it.rad * 1.5 + 8))) { n--; if (performance.now() > end || sprF === frameNo && sprA > SPR_PX) n = 0; }
     }
   }
   function drawLoadRock(it, x, y, a) {
@@ -2108,15 +2147,16 @@ const Render = (() => {
     // At night the tint has to go under the dark veil, so it stays a pass of its own.
     const night = L.dark > 0.01, tq = Look.on ? 9 : 3, tc = L.col.map(v => Math.round(v / tq) * tq);
     if (night) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, cam, L.dark); }
-    const vk = cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(',')) + Look.tag;
+    const vk = 'q' + cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(',')) + Look.tag;
     if (!layers.vig || layers.vigK !== vk) {
-      const v = layers.vig && layers.vig.width === cv.width && layers.vig.height === cv.height ? layers.vig : (drop(layers.vig), off(cv.width, cv.height)), g = v.getContext('2d');
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, v.width, v.height);
-      if (!night) { g.fillStyle = rgb(tc, 0.05); g.fillRect(0, 0, v.width, v.height); }
-      const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, Look.on ? 'rgba(10,12,24,0.32)' : 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height);
+      // (as soft as it is, a quarter of the size is enough: it is painted anew whenever the colour of the light has moved a little)
+      const w = Math.ceil(cv.width / 4), h = Math.ceil(cv.height / 4), v = layers.vig && layers.vig.width === w && layers.vig.height === h ? layers.vig : (drop(layers.vig), off(w, h)), g = v.getContext('2d'); note('vignett', w * h / 1e6);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+      if (!night) { g.fillStyle = rgb(tc, 0.05); g.fillRect(0, 0, w, h); }
+      const rg = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, Look.on ? 'rgba(10,12,24,0.32)' : 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
       layers.vig = v; layers.vigK = vk;
     }
-    ctx.drawImage(layers.vig, 0, 0);
+    ctx.drawImage(layers.vig, 0, 0, cv.width, cv.height);
     drawScaleBar(sim, cam);
   }
   // night: a blue-black veil over everything; with floodlight masts the hopper and the belt stay lit
@@ -2128,13 +2168,13 @@ const Render = (() => {
     dk = Math.round(dk * 50) / 50;
     const lit = sim.up && sim.up.lights;
     const key = [Look.tag, cv.width, cv.height, cam.Z.toFixed(4), cam.ox.toFixed(1), cam.oy.toFixed(1), dk, lit ? 1 : 0, Machine.G.FEED.x0].join('|');
-    if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) { drop(darkC); darkC = off(cv.width, cv.height); darkK = ''; }
+    const dw = Math.ceil(cv.width / 4), dh = Math.ceil(cv.height / 4); if (!darkC || darkC.width !== dw || darkC.height !== dh) { drop(darkC); darkC = off(dw, dh); darkK = ''; }   // (soft: a quarter of the size)
     if (key !== darkK) { darkK = key; paintDark(sim, cam, dk, lit); }
     drawDarkTop(sim, cam, dk, lit);
   }
   function paintDark(sim, cam, dk, lit) {
-    const g = darkC.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
+    const g = darkC.getContext('2d'); note('natt', darkC.width * darkC.height / 1e6);
+    g.setTransform(0.25, 0, 0, 0.25, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
     g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.6) * dk * (Look.on ? 0.8 : 1)})`; g.fillRect(0, 0, cv.width, cv.height);
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
     if (lit) {
@@ -2155,7 +2195,7 @@ const Render = (() => {
   }
   function drawDarkTop(sim, cam, dk, lit) {
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
-    ctx.drawImage(darkC, 0, 0);
+    ctx.drawImage(darkC, 0, 0, darkC.width * 4, darkC.height * 4);
     // the lamps themselves: warm glow and a beam cone
     if (lit) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -2219,16 +2259,32 @@ const Render = (() => {
   function sprite(id, key, x0, y0, x1, y1, draw) {
     key += Look.tag;
     let S = jawSpr[id];
-    // at most one of them is repainted a frame, and worn teeth at most every 4 s; until then the old picture is used
-    if (S && S.key !== key && S.look === Look.on) { if (sprFrame === frameNo || (S.qk === QK && wearOnly(S.key, key) && frameNo - S.at < 240)) { ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h); return; } sprFrame = frameNo; }
-    if (!S || S.key !== key) {
-      const k = Look.on ? kMax() < QK ? kMax() : QK : QK, c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d');
+    // Another key (worn teeth, another zoom step): the new picture is painted behind the old one, a part of it a picture, and worn
+    // teeth at most every 12 s. The very first one at once
+    const k = Look.on ? Math.min(kMax(), QK) : QK, fin = (c) => { if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 }); };
+    if (S && S.key !== key && S.look === Look.on) {
+      if (!(S.qk === QK && wearOnly(S.key, key) && frameNo - S.at < 720) && sprFrame !== frameNo && room(TILE_PX * 2)) {
+        sprFrame = frameNo; spend(TILE_PX * 2); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
+        const J = S.job, done = tileStep(J, k, x0, y0, draw, fin); ctx.drawImage(J.c, 0, 0, 1, 1, S.x0 + S.w / 2, S.y0 + S.h / 2, 0.5, 0.5);   // (used once, so that it is rastered now; the old picture covers it)
+        if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo };
+      }
+    } else if (!S || S.key !== key) {
+      const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); note('maskindel ' + id, c.width * c.height / 1e6);
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-      const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; }
-      if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 });
-      if (S) drop(S.c); S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
+      const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; } fin(c);
+      if (S) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
+  }
+  // paints the next part (some 0.1 Mpx) of a picture: on a small canvas, and from there onto J.c, which nobody looks at yet. draw
+  // draws the whole of it on ctx, in units; k: pixels per unit; fin: what is done to the finished pixels (it may look TM of them away)
+  const TM = 14; let TILE_PX = 1.1e5; let tileC = null;
+  function tileStep(J, k, x0, y0, draw, fin) {
+    TILE_PX = Look.on ? 0.75e5 : 1.1e5; if (!J.th) J.th = Math.max(24, Math.floor(TILE_PX / J.w));   // (New: its lit edges are three more copies)
+    const th = J.th, y = J.i * th, h = Math.min(th, J.h - y); if (!tileC || tileC.width !== J.w || tileC.height !== th + TM * 2) { drop(tileC); tileC = off(J.w, th + TM * 2); }
+    const t = tileC.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.globalAlpha = 1; t.clearRect(0, 0, tileC.width, tileC.height); t.setTransform(k, 0, 0, k, -x0 * k, -y0 * k - y + TM);
+    const keep = ctx; ctx = t; try { draw(); } finally { ctx = keep; } if (fin) fin(tileC);
+    const g = J.c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, y, J.w, h); g.drawImage(tileC, 0, TM, J.w, h, 0, y, J.w, h); note('del av bilde', J.w * h / 1e6); J.i++; return y + h >= J.h;
   }
   // A part that does not change is painted once per zoom step and then placed (dx, dy: shaken or moved). Unlike sprite() nothing is
   // added to it. px: the most pixels it may take. At most one is repainted a frame because of the zoom, the others are stretched until then
@@ -2418,6 +2474,12 @@ const Render = (() => {
   let back = 0;
   // for measuring on a phone (tools/perfpage.js, developer mode only): parts of the picture left out. Always empty for players
   const RC_X = {};
+  // what is painted anew behind the scenes in this picture, for the same page (log is set there only)
+  // how many pixels of hidden pictures have been painted in this picture: what can wait does, so it all does not fall in one (ROOM)
+  const ROOM = 2.6e5; let spent = 0, spentF = -1;
+  function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
+  const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
+  function note(what, mpx) { if (RC_X.log) RC_X.log(what, mpx); }
   const PGW = 1024, PGH = 2048, PAGES = 3, BIG = 340, pages = [], cells = []; let cellSwept = 0;
   function newCell(c, x, y, n, row) { const l = { c, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
   function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r); }
@@ -2511,7 +2573,9 @@ const Render = (() => {
     g.fillStyle = 'rgb(10,8,6)'; g.beginPath(); for (let i = 0; i < p.length; i++) i ? g.lineTo(p[i].x, p[i].y) : g.moveTo(p[i].x, p[i].y); g.closePath(); g.fill(); l.k = k0; l.used = frameNo; silBudget--; return l;
   }
   const needSprite = (r) => r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wetNow || !!r.cvLook !== Look.on;
-  function paintSprite(r) { spriteBudget--; Rocks.renderSprite(r, QK, wetNow); r.cvWet = wetNow; r.cvLook = Look.on; r.cvn = (r.cvn || 0) + 1; if (r.cv) sprOwn.add(r); }
+  // (a few big stones are as much to paint as many small ones: SPR_PX pixels a picture)
+  const SPR_PX = 1.2e5; let sprA = 0, sprF = -1; function sprPx(c) { if (sprF !== frameNo) { sprF = frameNo; sprA = 0; } sprA += c.width * c.height; spend(c.width * c.height); if (sprA > SPR_PX && spriteBudget < 100) spriteBudget = Math.min(spriteBudget, 0); note('steinbilder', c.width * c.height / 1e6); }
+  function paintSprite(r) { spriteBudget--; Rocks.renderSprite(r, QK, wetNow); if (r.cv) sprPx(r.cv); r.cvWet = wetNow; r.cvLook = Look.on; r.cvn = (r.cvn || 0) + 1; if (r.cv) sprOwn.add(r); }
   // The pictures the stones need, the most needed first: at most litBudget cells and spriteBudget sprites, and only so long.
   // PREP_MS: the time for it (a stone on its way in from the truck has its picture already)
   let litBudget = 0, silBudget = 0, wetNow = false, prepAt = -1, prepIx = 0, prepEnd = 0; const PREP_MS = 3, need = [[], [], [], []], needA = [];
