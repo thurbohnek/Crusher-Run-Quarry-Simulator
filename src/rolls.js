@@ -18,7 +18,7 @@
    ============================================================ */
 const Rolls = (() => {
   const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', mmpx: 2.2, slices: 1.6, kw: 150, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
-    feeder: 3600, feedMm: [60, 300, 150], loadA: 0.78e6, maxCurrent: 1.72, cap: 250 };
+    feeder: 3600, feedMm: [60, 300, 150], loadA: 0.78e6, maxCurrent: 1.72, cap: 250, goodTph: 210, rpm: 60 };
   const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
   // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
   const PAIR = [{ y: 430, R: 150, h: 24, n: 10, nip: 33, F: 150e3, life: 26000 }, { y: 830, R: 150, h: 9, n: 26, nip: 27, F: 52e3, life: 22000 }];
@@ -28,11 +28,11 @@ const Rolls = (() => {
   function inside(sim, x, y) { if (y > 292 && y < 960 && x > -125 && x < 785) return true; let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 755 && x < 800 && y < 160 && y > -500) || (x > -90 && y <= -80 && y > -500 && x < 800); }
   const half = (P, gapPx) => (2 * P.R + P.h + gapPx) / 2;    // the gap is from the tips of one roll to the body of the other
   function toothPoly(P, i, off, w) { const a = (i + off) / P.n * TAU, H = P.R + P.h * (1 - 0.8 * w), da = TAU / P.n, b = [[-0.3, P.R - 6], [-0.1 - 0.05 * w, H], [0.08 + 0.09 * w, H], [0.3, P.R - 6]]; return b.map(([t, r]) => ({ x: r * Math.cos(a + t * da), y: r * Math.sin(a + t * da) })); }
-  function build(sim) {
+  function build(sim, o0 = {}) {
     const M = sim.m, W = sim.world, mm = T.mmpx;
     M.wR = V0 * 1000 / (150 * mm); M.T0 = T.kw * 1000 / (VR * 1000 / (150 * mm)); M.I = 2600; M.vib = 0; M.cnt = { nip: 0, ride: 0, spring: 0 };
     M.pairs = PAIR.map((P, k) => {
-      const p = { P, k, open: 0, ov: 0, wear: 0, cake: 0, ride: 0, gap: 0, a: 0, rolls: [] };
+      const p = { P, k, open: 0, ov: 0, wear: clamp(+(Array.isArray(o0.wear) && o0.wear[k]) || 0, 0, 1.1), cake: 0, ride: 0, gap: 0, a: 0, rolls: [] };
       for (const sg of [-1, 1]) { const b = new Phys.Body(Phys.KINEMATIC, CX + sg * half(P, 40), P.y, 0); b.tag = 'roll'; const u = { roll: sg, pair: k }, o = { friction: 0.62, restitution: 0.05, tag: 'roll', user: u }, big = P.h > 15, n = big ? 26 : 32, r = big ? P.R : P.R + P.h * 0.6;
         b.addShape(Array.from({ length: n }, (_, i) => ({ x: r * Math.cos(i / n * TAU), y: r * Math.sin(i / n * TAU) })), o); if (big) for (let i = 0; i < P.n; i++) b.addShape(toothPoly(P, i, sg > 0 ? 0.5 : 0, 0), o); W.add(b); p.rolls.push(b); }
       return p; });
@@ -43,7 +43,7 @@ const Rolls = (() => {
       [[-95, 960], [60, 1075], [40, 1090], [-170, 1090]], [[755, 960], [602, 1075], [622, 1100], [830, 1090]], [[566, 1075], [640, 1075], [640, 1200], [566, 1200]] ]) hs.addShape(v2(p), o);
     W.add(hs); setGaps(sim, true);
   }
-  function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = sim.set[i ? 'gap2' : 'gap1'] / T.mmpx; if (snap) p.gap = p.want; }); }
+  function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = (i ? sim.set.gap2 : clamp(sim.set.gap2 * 1.6 + 44, 76, 130)) / T.mmpx; if (snap) p.gap = p.want; }); }
   function drive(sim, dt) {
     const M = sim.m, S = sim.set, set = S.v * 1000 / (150 * T.mmpx) * (M.back > 0 ? 0.5 : 1);
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, 1.9); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
@@ -175,13 +175,11 @@ const Rolls = (() => {
     }
     return { BX, view: { x0: -196, x1: 852, y0: -96, y1: 1222 }, back, front, behind(g, sim, k) { for (const p of sim.m.pairs) for (const i of [0, 1]) roll(g, p, i, k); }, before() {}, over(g, sim) { blocks(g, sim); } };
   }
-  // what the test page shows for it
-  const page = (mm) => ({ mod: api, tab: 'Four-roll crusher', fix: 'New teeth', need: 'Stop the rolls first.', rocks: [['kalk', 'Limestone'], ['granitt', 'Granite'], ['dirt', 'With clay']], rockSay: { dirt: 'Dirty limestone. Clay packs between the teeth.', granitt: 'Granite: too hard for rolls. Watch the springs.' },
-    ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['v', 'Roll speed', 0.6, 2.6, 0.1, (v) => v.toFixed(1) + ' m/s'], ['gap1', 'Upper gap', 50, 130, 5, mm], ['gap2', 'Lower gap', 20, 80, 5, mm]], gauges: ['Motor A', 'Rolls m/s', 'Output t/h', 'Teeth left'],
-    hello: 'Press Start. It cracks the stone twice, top and below.', fixIt(s) { newTeeth(s); return 'New teeth on all four rolls.'; },
-    advice(s, I) { const M = s.m; if (I.wear > 0.95) return ['The teeth are worn off. Stop and fit new teeth.', 'bad']; if (M.state !== 'run' || M.starting) return null;
-      if (I.cake > 0.55) return ['Clay between the teeth: the rolls lose their grip.', 'bad']; const sp = M.pairs.find(p => p.open > 18); if (sp) return [`Too hard: the ${sp.k ? 'lower' : 'upper'} roll is pushed back.`, 'bad'];
-      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less.', 'bad']; if (I.ride[1] > 1) return ['Too big for the lower pair. Close the upper gap.', 'bad']; if (M.held && M.mid > 0.6) return ['The lower pair cannot keep up. The feeder waits.', 'bad']; if (M.held) return ['The hopper is full. The feeder waits.', '']; if (I.ride[0] > 0) return [`Over ${Math.round(nipMax(0, s.set.gap1) / 10) * 10} mm is too big to grip. It rides on top.`, '']; return null; } });
-  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, page, toothPoly, defaults: { feed: 340, v: 1.5, gap1: 100, gap2: 35 } };
+  // sized stone: under the lower gap and a bit, with little dust
+  function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.4) / 0.4, 0, 1) * (1 - 0.5 * Math.max(...sim.m.pairs.map(p => p.cake))) * (sim.m.pairs.some(p => p.open > 18) ? 0.6 : 1); }
+  // AUTO: keeps the hopper about half full
+  function auto(sim) { const M = sim.m; return sim.avgLoad > 0.95 ? -60 : clamp((0.55 - sim.lv) * 60, -30, 12); }
+  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, toothPoly, defaults: { feed: 300, v: 1.5, gap1: 100, gap2: 35 }, sliders: [['feed', 0, 420], ['v', 0.6, 2.6], ['gap2', 20, 80]], feedMin: 60,
+    soft: true, keep: (sim) => ({ wear: sim.m.pairs.map(p => +p.wear.toFixed(3)) }), worn: (sim) => Math.max(...sim.m.pairs.map(p => p.wear)), level: (sim) => sim.m.hop || 0, quality, auto };
   return api;
 })();

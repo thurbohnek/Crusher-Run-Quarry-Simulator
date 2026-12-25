@@ -11,27 +11,32 @@
    pile (sim.js). The machine itself is a module (impactor.js,
    rolls.js) with: T (data), layout(G), build, drive, after,
    grain, inside, info. No DOM here, so it runs headless in tests.
-   Not part of the game yet: used by playable/ only.
+   Only one such machine lives at a time: it lays out the shared
+   Machine.G, and dispose() puts every number of it back.
    ============================================================ */
-// limestone: soft, hardly wears steel. (The game has marble; quarries for road stone have this one)
-if (!MATS.kalk) {
-  const c = (a, al = 1) => `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${al})`, mx = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  const m = MATS.kalk = { key: 'kalk', name: 'Limestone', rho: 2650, is50: 3.6, wi: 11.6, ai: 0.03, fol: 0.9, shape: 'blocky', price: 0.9,
-    base: [176, 164, 138], dark: [98, 88, 72], fresh: [220, 212, 192], rind: [164, 138, 98],
-    spk: [[226, 220, 204, .6], [140, 128, 104, .5], [120, 108, 88, .4]], spkD: .0035, spkR: [.6, 2], bands: [[150, 136, 108, .4], [204, 196, 174, .35]], bandW: [5, 14], sparkle: 0 };
-  m.grav = [c(m.fresh), c(mx(m.base, m.fresh, .5)), c(m.base), c(mx(m.base, m.dark, .35))]; m.spkC = m.spk.map(a => c(a, a[3]));
-}
+// A machine of a "line" lives on the weathered top of the quarry's own rock: the same stone, but weaker the harder it is.
+// It keeps the name, look and weight of the rock, and MATS itself is never touched.
+const weathered = (() => { const c = {}; return (m) => c[m.key] || (c[m.key] = Object.assign({}, m, { is50: Math.min(m.is50, 2.4 + m.is50 * 0.22), wi: Math.min(m.wi, 12) })); })();
 
 class MachineSim extends Sim {
+  // (what must happen before Sim lays out its jaw: the last machine is taken down, Machine.G remembered, and the save copied,
+  // since the jaw's own build writes to it)
+  static prep(s) {
+    if (MachineSim.live) MachineSim.live.dispose();
+    const G = Machine.G; MachineSim.G0 = JSON.stringify(G);
+    return { seed: s.seed, day: s.day, company: s.company, quarry: s.quarry, cos: s.cos, tier: 1, css: 100, strip: true, feedLv: 3, up: { loader: 1, dust: !!(s.up && s.up.dust) } };
+  }
   constructor(save, opt = {}) {
-    super(save, opt);
+    super(MachineSim.prep(save), opt); this.src = save; this.G0 = MachineSim.G0; MachineSim.live = this;
     const W = this.world, G = Machine.G, mod = this.mod = opt.machine;
     for (const b of W.bodies.slice()) W.remove(b);                    // (the jaw that Sim built)
     const T = this.tier = mod.T; this.mmpx = T.mmpx; this.W = T.slices; this.TLm = TL * T.slices;
     this.g = 9810 / this.mmpx; W.gy = this.g; this.beltV = (T.beltV || 1500) / this.mmpx; W.sleepLin = 12 / this.mmpx;
     this.health = 1; this.rocks.length = 0; this.parts.length = 0; this._st = null; this.fx.length = 0;
     this.m = { pendingJ: 0, state: 'stop', w: 0, w0: 1, theta: 0, amps: 0, power: 0, Prated: T.kw * 1000, heat: 0, stallT: 0, block: 0, beltSlip: 0, feedV: 0, timer: 0 };
-    this.set = Object.assign({ feed: 200, auto: true, mat: 'kalk' }, mod.defaults, opt.set);
+    const S = this.set = Object.assign({ feed: 200, auto: true }, mod.defaults), o = opt.set && typeof opt.set === 'object' ? opt.set : {};
+    for (const [id, lo, hi] of mod.sliders) if (Number.isFinite(o[id])) S[id] = clamp(o[id], lo, hi); if (typeof o.auto === 'boolean') S.auto = o.auto;
+    this.dep = Object.entries(typeof Career !== 'undefined' && Career.deposit ? Career.deposit(save) : { gneis: 1 }).filter(([k]) => MATS[k] && !MATS[k].soil && !MATS[k].steel); if (!this.dep.length) this.dep = [['gneis', 1]];
     this.leaks = 0; this.fedKg = 0; this.outKg = 0; this.outRate = 0; this.feedRate = 0; this.win = new Float64Array(12); this.winKg = 0; this.breaks = 0; this.tops = [];
     mod.layout(G);
     const F = G.FEED, L = T.feeder / this.mmpx; F.x1 = Math.round(F.x0 + L); F.y1 = Math.round(F.y0 - Math.tan(4 * Math.PI / 180) * L);
@@ -44,12 +49,25 @@ class MachineSim extends Sim {
     ch.addShape(q([G.BELT_X1, 1096], [G.BELT_X1 + 16, 1096], [G.BELT_X1 + 16, G.BELT_Y + 2], [G.BELT_X1, G.BELT_Y + 2]), { friction: 0.4 });
     M.beltShape = ch.addShape(q([G.BELT_X0 - 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y + 30], [G.BELT_X0 - 20, G.BELT_Y + 30]), { friction: 0.85, restitution: 0.05, surfaceVel: { x: -this.beltV, y: 0 }, tag: 'belt' });
     W.add(ch); M.chute = ch;
-    mod.build(this);
+    mod.build(this, o);
+    // it is running when the player comes to it, with a load on the feeder, unless he had stopped it
+    this.gs = 0.7; this.avgLoad = 0.5; this.lv = 0;
+    if (o.on !== false) { M.state = 'run'; M.w = (M.wR || 1) * 0.9; M.starting = false; }
+    this._feeding = true; const c = this.batch(0.7); this.preload(c); this._feeding = false;
+    { let k = 1e9; const w = F.x1 - F.x0, h = F.y1 - F.y0; for (const b of this.rocks) k = Math.min(k, b.x - b.rock.rad - F.x0); k = Math.max(0, k - 40); for (const b of this.rocks) { b.x -= k; b.y -= k * h / w; } for (const p of this.parts) if (p.x - k > F.x0 + 10) { p.x -= k; p.y -= k * h / w; } }   // (its front stones close to the lip)
   }
+  // everything this machine changed outside itself is put back
+  dispose() {
+    if (this.gone) return; this.gone = true; const G = Machine.G, o = JSON.parse(this.G0);
+    for (const k in G) if (!(k in o)) delete G[k];
+    for (const k in o) if (G[k] && typeof G[k] === 'object') { for (const q in G[k]) if (!(q in o[k])) delete G[k][q]; Object.assign(G[k], o[k]); } else G[k] = o[k];
+    if (MachineSim.live === this) MachineSim.live = null; if (this.onGone) this.onGone(); this.listeners.length = 0;
+  }
+  rock() { let t = 0; for (const [, w] of this.dep) t += w; let r = this.rng() * t; for (const [k, w] of this.dep) if ((r -= w) <= 0) { return this.mod.soft ? weathered(MATS[k]) : MATS[k]; } return this.mod.soft ? weathered(MATS[this.dep[0][0]]) : MATS[this.dep[0][0]]; }
   // ---------- feed ----------
-  load() {
-    const T = this.tier, items = [], mat = MATS[this.set.mat], [lo, hi, x50] = T.feedMm; let a = 0;
-    const want = T.loadA * (0.85 + 0.3 * this.rng()) * clamp(this.set.feed / 300, 0.7, 1.9);   // the faster the feeder, the more the driver brings
+  batch(part = 1) {
+    const T = this.tier, items = [], mat = this.rock(), [lo, hi, x50] = T.feedMm; let a = 0;
+    const want = part * T.loadA * (0.85 + 0.3 * this.rng()) * clamp(this.set.feed / 300, 0.7, 1.9);   // the faster the feeder, the more the driver brings
     while (a < want && items.length < 60) { const x = clamp(x50 * Math.pow(-Math.log(1 - this.rng() * 0.999) / Math.LN2, 1 / 1.7), lo, hi); items.push({ mm: x, mat }); a += x * x; }
     return items;
   }
@@ -75,9 +93,9 @@ class MachineSim extends Sim {
   }
   // every kilogram: what came in is in the plant or has gone out
   balance() {
-    let inn = 0; for (const b of this.rocks) if (!b.rock.steel) inn += b.rock.mass;
+        let inn = 0; for (const b of this.rocks) if (!b.rock.steel) inn += b.rock.mass;
     for (const p of this.parts) if (!p.mat.steel && (p.st === 0 || p.st === 1)) inn += p.kg; else if (!p.mat.steel && !p.counted) inn += p.kg;
-    return { fed: this.fedKg, inside: inn, out: this.outKg, err: this.fedKg - inn - this.outKg };
+    const rej = this.rejKg || 0; return { fed: this.fedKg, inside: inn, out: this.outKg + rej, rej, err: this.fedKg - inn - this.outKg - rej };
   }
   // size (mm) that a share u of the last ~20 s of product is smaller than
   sizeAt(u) { const S = [2, 4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600, 800]; let a = 0; const t = this.winKg * u; if (this.winKg < 1) return 0; for (let i = 0; i < 12; i++) { const n = a + this.win[i]; if (n >= t && this.win[i] > 0) return S[i] + (S[i + 1] - S[i]) * (t - a) / this.win[i]; a = n; } return 600; }
@@ -101,6 +119,7 @@ class MachineSim extends Sim {
   step(dt) {
     this.time += dt; this.stepN++;
     const M = this.m, G = Machine.G, F = G.FEED, mod = this.mod;
+    if (this.fitT > 0 && M.w < 0.4) { this.fitT -= dt; if (this.fitT <= 0) { this.fitDo(); this.fitDo = null; if (M.state === 'trip') { M.state = 'stop'; M.heat = 0; } if (this.fitRun) this.start(); } }
     mod.drive(this, dt);
     { const on = M.state === 'run' && M.feedOk && !this.set.hold, v = on ? this.set.feed / this.mmpx : 0, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
       if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 80) { b.awake = true; b.sleepT = 0; }
@@ -141,10 +160,10 @@ class MachineSim extends Sim {
     }
     if (this.stepN % 2 === 0) this.partStep(dt * 2);
     this.updateLoader(dt);
-    if (this.set.auto && this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.feederRoom()) this.callLoader(this.load());
+    if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.feederRoom()) this.callLoader(this.batch());
     // meters: tonnes an hour over the last seconds, the size curve over the last ~20 s
     const k = 1 - Math.exp(-dt / 3); this.outRate += ((this._outAcc || 0) / dt - this.outRate) * k; this._outAcc = 0;
-    if (this.stepN % 24 === 0) { const f = Math.exp(-dt * 24 / 20); this.winKg = 0; for (let i = 0; i < 12; i++) this.winKg += this.win[i] *= f; }
+    if (this.stepN % 24 === 0) { this.run(dt); const f = Math.exp(-dt * 24 / 20); this.winKg = 0; for (let i = 0; i < 12; i++) this.winKg += this.win[i] *= f; }
   }
   get tph() { return this.outRate * 3.6 * this.W; }
 
@@ -185,7 +204,31 @@ class MachineSim extends Sim {
       if (p.y > 1420) { this.deliver(p.kg, p.size, p.mat, p.src); P.splice(i, 1); }
     }
   }
-  start() { const M = this.m; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }
+  // ---------- what the game asks of a station (docs/STATIONS.md) ----------
+  get tphNow() { return this.tph; }
+  get load() { const T = this.tier; return this.m.state === 'run' ? this.m.amps / (T.kw * T.maxCurrent) : 0; }
+  get level() { return clamp(this.lv || 0, 0, 1.2); }
+  get good() { return this.gs; }
+  steel() { return this.dropSteel(); }
+  soundSim() { return this; }
+  // pieces of the panel that are the same on every machine
+  feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, set: (v) => { S.feed = clamp(v, lo, hi); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { S.auto = !S.auto; return S.auto; } } }; }
+  goBtn() { const m = this; return { get t() { return m.m.state === 'run' ? 'Stop' : 'Start'; }, get small() { return m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped'; }, get cls() { return m.m.state === 'run' ? 'stop' : 'go'; }, on: () => m.m.state === 'run' ? m.stop() : m.start() }; }
+  // new wear parts: the fitters stop the machine, change them and start it again
+  change(f, say) { const M = this.m; if (this.fitT > 0) return false; this.fitT = 4; this.fitRun = M.state !== 'stop'; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; if (M.state === 'run') this.stop(); return true; }
+  voice() { return this.mod.sound(this); }
+  settings() { const o = { auto: !!this.set.auto, on: this.m.state !== 'stop' }; for (const [id] of this.mod.sliders) o[id] = +this.set[id].toFixed(2); return Object.assign(o, this.mod.keep(this)); }
+  // how well it is run just now, how full it is, the feeder on AUTO, and a machine nobody is watching started again
+  run(dt) {
+    const M = this.m, mod = this.mod, S = this.set, T = this.tier; this.lv = (this.lv || 0) + (mod.level(this) - (this.lv || 0)) * Math.min(1, dt * 24 * 1.5);
+    const ok = M.state === 'run' && !M.starting && !(M.back > 0), out = clamp(this.tph / T.goodTph, 0, 1);
+    this.gs += ((ok ? (0.65 * out + 0.35 * mod.quality(this)) * (1 - 0.5 * clamp((mod.worn(this) - 0.8) / 0.2, 0, 1)) : 0) - this.gs) * (1 - Math.exp(-dt * 24 / (ok ? 4 : 1.2)));
+    this.avgLoad = (this.avgLoad || 0) + (this.load - (this.avgLoad || 0)) * Math.min(1, dt * 24 / 3);
+    if (!S.auto) { this.idle = 0; return; }
+    if (ok) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]);
+    this.idle = M.state === 'trip' ? (this.idle || 0) + dt * 24 : 0; if (this.idle > 9) { this.idle = 0; (mod.free || ((s) => s.start()))(this); }
+  }
+  start() { const M = this.m; if (this.fitT > 0) return false; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }
   stop() { const M = this.m; if (M.state === 'run') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
   trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
   tell(type, o) { for (const f of this.listeners) f(type, o || {}); }
