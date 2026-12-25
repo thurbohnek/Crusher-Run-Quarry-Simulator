@@ -26,7 +26,7 @@ const Phys = (() => {
       this.surfaceVel = o.surfaceVel || null;   // {x,y} surface motion (conveyor)
       this.tag = o.tag || null;
       this.user = o.user || null;
-      this.wv = []; this.wn = [];
+      this.wv = []; this.wn = []; this.wcx = 0; this.wcy = 0; this.lcx = 0; this.lcy = 0; this.lr = 0; this.lv = null; this.ln = null;
       this.aabb = { x0: 0, y0: 0, x1: 0, y1: 0 };
       this.setVerts(verts);
     }
@@ -65,6 +65,8 @@ const Phys = (() => {
       // per-step contact summary (filled by the solver)
       this.impX = 0; this.impY = 0; this.impAbs = 0; this.touch = [];
       this.dirty = true;
+      // every field any code adds later is named here, so all bodies keep one layout (fast property access)
+      this.rock = undefined; this.tag = undefined; this._over = undefined; this._block = false; this._i = 0; this._ord = 0;
     }
     addShape(verts, o) { const s = new Shape(this, verts, o); this.shapes.push(s); if (this.world) this.world._addProxy(s); return s; }
     setMass(m, I) {
@@ -108,14 +110,23 @@ const Phys = (() => {
 
   // ---------- narrow phase ----------
   let _msI = 0, _msS = 0;
+  const _ub = new Float64Array(256);
+  function edgeSep(n, v, bv) {
+    const nx = n.x, ny = n.y, vx = v.x, vy = v.y; let mn = Infinity;
+    for (let j = 0; j < bv.length; j++) { const q = bv[j], d = nx * (q.x - vx) + ny * (q.y - vy); if (d < mn) mn = d; }
+    return mn;
+  }
+  // the edge of A with the largest separation to B. The distance to B's centre is never less than the distance to its
+  // nearest corner, so only the few edges whose centre distance can still win are tested corner by corner
   function maxSep(A, B, lim) {
-    let best = -Infinity, bi = 0;
-    const av = A.wv, an = A.wn, bv = B.wv, nb = bv.length;
-    for (let i = 0; i < av.length; i++) {
-      const n = an[i], v = av[i], nx = n.x, ny = n.y, vx = v.x, vy = v.y;
-      let mn = Infinity;
-      for (let j = 0; j < nb; j++) { const q = bv[j]; const d = nx * (q.x - vx) + ny * (q.y - vy); if (d < mn) mn = d; }
-      if (mn > best) { best = mn; bi = i; if (mn > lim) break; }
+    const av = A.wv, an = A.wn, bv = B.wv, na = av.length, cx = B.wcx, cy = B.wcy;
+    let bi = 0, bu = -Infinity;
+    for (let i = 0; i < na; i++) { const n = an[i], v = av[i], u = n.x * (cx - v.x) + n.y * (cy - v.y); _ub[i] = u; if (u > bu) { bu = u; bi = i; } }
+    const first = bi; let best = edgeSep(an[bi], av[bi], bv);
+    if (best <= lim) for (let i = 0; i < na; i++) {
+      if (i === first || _ub[i] + 1e-6 < best) continue;
+      const d = edgeSep(an[i], av[i], bv);
+      if (d > best || (d === best && i < bi)) { best = d; bi = i; if (best > lim) break; }
     }
     _msI = bi; _msS = best;
   }
@@ -171,6 +182,23 @@ const Phys = (() => {
     M.nx = flip ? -rn.x : rn.x; M.ny = flip ? -rn.y : rn.y; M.rnx = rn.x; M.rny = rn.y; M.v11x = v11.x; M.v11y = v11.y;
     return M;
   }
+
+  // a contact pair and its points: all fields from the start, one layout for all of them
+  class Arb {
+    constructor(A, B, key) {
+      this.A = A; this.B = B; this.key = key; this.pts = []; this.pts2 = []; this.fresh = true; this.stamp = 0;
+      this.nx = 0.5; this.ny = 0.5; this.mu = 0.5; this.e = 0.5; this.refIsA = true;
+      this.lnx = 0.5; this.lny = 0.5; this.lpx = 0.5; this.lpy = 0.5; this.touching = false; this.imp = 0.5;
+    }
+  }
+  class Pt {
+    constructor() { this.x = 0.5; this.y = 0.5; this.sep = 0.5; this.id = 0; this.lix = 0.5; this.liy = 0.5; this.Pn = 0.5; this.Pt = 0.5; this.vn0 = 0.5; this.Pn = 0; this.Pt = 0; this._used = true; this.isNew = true; }
+  }
+  // the solver works on flat number arrays, not on the objects: contacts are copied in, solved, and the impulses copied back
+  const RS = 24, PS = 14;             // numbers per contact pair, per contact point
+  let RI = new Int32Array(4 * 512), RF = new Float64Array(RS * 512), PF = new Float64Array(PS * 1024);
+  let BV = new Float64Array(5 * 512), BP = new Float64Array(5 * 512), UF = new Int32Array(512), GM = new Float64Array(512), GB = new Uint8Array(512);
+  const grow = (a, n) => { if (a.length >= n) return a; const b = new a.constructor(Math.max(n, a.length * 2)); b.set(a); return b; };
 
   // ---------- world ----------
   class World {
@@ -229,25 +257,19 @@ const Phys = (() => {
       }
       // 3. broad + narrow phase
       this._collide(dt);
-      // 4. prestep + warm start
-      const act = this.active;
-      for (const arb of act) this._prestep(arb, dt);
-      for (const arb of act) this._warm(arb);
-      // 5. velocity iterations
-      for (let it = 0; it < this.velIters; it++) for (const arb of act) this._solveVel(arb);
+      // 4-5. contacts into flat arrays, warm start, velocity iterations
+      this._load(dt);
+      this._solveVel();
       // 6. integrate positions
-      for (const b of bodies) {
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
         if (b.type === STATIC) continue;
         if (b.type === DYNAMIC && !b.awake) continue;
         b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
         b.c = Math.cos(b.a); b.s = Math.sin(b.a); b.dirty = true;
       }
       // 7. position correction
-      for (let it = 0; it < this.posIters; it++) {
-        let minSep = 0;
-        for (const arb of act) minSep = Math.min(minSep, this._solvePos(arb));
-        if (minSep > -this.slop * 3) break;
-      }
+      this._solvePos();
       // 8. post: contact summary, events, sleep
       this._post(dt);
     }
@@ -281,6 +303,9 @@ const Phys = (() => {
           const S1 = A.id < B.id ? A : B, S2 = A.id < B.id ? B : A;
           const key = S1.id * 100003 + S2.id;
           const b1 = S1.body, b2 = S2.body;
+          // far apart even with the widest possible margin: the same answer as collide() gives, without the square roots
+          const ox = S1.wcx - S2.wcx, oy = S1.wcy - S2.wcy, or = S1.lr + S2.lr + 1.51 + (Math.abs(b1.vx - b2.vx) + Math.abs(b1.vy - b2.vy) + (Math.abs(b1.w) + Math.abs(b2.w)) * 30) * dt * 1.001;
+          if (ox * ox + oy * oy > or * or) { if (this.arbiters.size) this.arbiters.delete(key); continue; }
           const margin = 1.5 + (Math.hypot(b1.vx - b2.vx, b1.vy - b2.vy) + (Math.abs(b1.w) + Math.abs(b2.w)) * 30) * dt;
           let arb = this.arbiters.get(key);
           const man = collide(S1, S2, margin, arb && arb.pts.length ? !arb.refIsA : undefined);
@@ -288,7 +313,7 @@ const Phys = (() => {
           // wake sleeping partner if an awake body (or moving kinematic) touches it
           if (b1.type === DYNAMIC && !b1.awake) b1.wake();
           if (b2.type === DYNAMIC && !b2.awake) b2.wake();
-          if (!arb) { arb = { A: S1, B: S2, pts: [], fresh: true, key }; this.arbiters.set(key, arb); }
+          if (!arb) { arb = new Arb(S1, S2, key); this.arbiters.set(key, arb); }
           else arb.fresh = false;
           this._update(arb, man);
           arb.stamp = stamp;
@@ -312,164 +337,176 @@ const Phys = (() => {
       arb.e = Math.max(A.restitution, B.restitution);
       const ref = man.ref, inc = man.inc, rb = ref.body, ib = inc.body;
       arb.refIsA = !man.flip;
-      const rc = Math.cos(rb.a), rs = Math.sin(rb.a);
+      const rc = rb.c, rs = rb.s;   // cos and sin of the angle, set earlier in this step
       arb.lnx = man.rnx * rc + man.rny * rs; arb.lny = -man.rnx * rs + man.rny * rc;
       const dx = man.v11x - rb.x, dy = man.v11y - rb.y;
       arb.lpx = dx * rc + dy * rs; arb.lpy = -dx * rs + dy * rc;
-      const ic = Math.cos(ib.a), is = Math.sin(ib.a);
-      const pts = arb.pts2 || (arb.pts2 = []);
+      const ic = ib.c, is = ib.s;
+      const pts = arb.pts2;
       pts.length = 0;
       for (let k = 0; k < man.n; k++) {
         const p = man.pts[k];
         const ex = p.px - ib.x, ey = p.py - ib.y;
         let cp = null;
         // warm start: same feature id, else the nearest old point (survives reference flips)
-        for (const o of old) if (o.id === p.id) { cp = o; break; }
-        if (!cp) { let bd = 9; for (const o of old) { const d = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y); if (d < bd && !o._used) { bd = d; cp = o; } } }
+        for (let m = 0; m < old.length; m++) if (old[m].id === p.id) { cp = old[m]; break; }
+        if (!cp) { let bd = 9; for (let m = 0; m < old.length; m++) { const o = old[m], d = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y); if (d < bd && !o._used) { bd = d; cp = o; } } }
         let q;
         if (cp && !cp._used) { q = cp; q._used = true; q.isNew = false; }
-        else { q = { Pn: 0, Pt: 0, _used: true, isNew: true }; }
+        else q = new Pt();
         q.x = p.x; q.y = p.y; q.sep = p.sep; q.id = p.id;
         q.lix = ex * ic + ey * is; q.liy = -ex * is + ey * ic;
         pts.push(q);
       }
-      for (const q of pts) q._used = false;
+      for (let k = 0; k < pts.length; k++) pts[k]._used = false;
       arb.pts2 = old; arb.pts = pts;
     }
-    _prestep(arb, dt) {
-      const a = arb.A.body, b = arb.B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx;
-      const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI;
-      const svA = arb.A.surfaceVel, svB = arb.B.surfaceVel;
-      arb.svx = (svB ? svB.x : 0) - (svA ? svA.x : 0); arb.svy = (svB ? svB.y : 0) - (svA ? svA.y : 0);
-      for (const p of arb.pts) {
-        const rax = p.x - a.x, ray = p.y - a.y, rbx = p.x - b.x, rby = p.y - b.y;
-        p.rax = rax; p.ray = ray; p.rbx = rbx; p.rby = rby;
-        const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
-        const kN = mA + mB + iA * rnA * rnA + iB * rnB * rnB;
-        p.nm = kN > 0 ? 1 / kN : 0;
-        const rtA = rax * ty - ray * tx, rtB = rbx * ty - rby * tx;
-        const kT = mA + mB + iA * rtA * rtA + iB * rtB * rtB;
-        p.tm = kT > 0 ? 1 / kT : 0;
-        const dvx = b.vx - b.w * rby - a.vx + a.w * ray, dvy = b.vy + b.w * rbx - a.vy - a.w * rax;
-        const vn = dvx * nx + dvy * ny;
-        p.vn0 = vn;
-        if (p.sep > 0) p.target = -p.sep / dt;
-        else p.target = vn < -this.restThreshold ? -arb.e * vn : 0;
+    // contact pair k: RI[4k] = first body*5, [1] = second body*5, [2] = first point*PS, [3] = points | block solver << 2
+    // RF: 0 nx 1 ny 2 mu 3 svx 4 svy 5 k11 6 k22 7 k12 8 i11 9 i22 10 i12 11 mA 12 mB 13 iA 14 iB 15 lnx 16 lny 17 lpx 18 lpy 19 refIsA
+    // PF: 0 rax 1 ray 2 rbx 3 rby 4 nm 5 tm 6 target 7 Pn 8 Pt 9 lix 10 liy
+    // BV: vx vy w; BP: x y a cos sin
+    _load(dt) {
+      const act = this.active, bodies = this.bodies, nb = bodies.length, na = act.length;
+      BV = grow(BV, nb * 5); BP = grow(BP, nb * 5); RI = grow(RI, na * 4); RF = grow(RF, na * RS); PF = grow(PF, na * 2 * PS);
+      for (let i = 0; i < nb; i++) { const b = bodies[i], o = i * 5; b._i = o; BV[o] = b.vx; BV[o + 1] = b.vy; BV[o + 2] = b.w; }
+      let q = 0;
+      for (let k = 0; k < na; k++) {
+        const arb = act[k], A = arb.A, B = arb.B, a = A.body, b = B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx, pts = arb.pts, np = pts.length;
+        const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI, svA = A.surfaceVel, svB = B.surfaceVel, r = k * RS, h = k * 4;
+        RI[h] = a._i; RI[h + 1] = b._i; RI[h + 2] = q;
+        RF[r] = nx; RF[r + 1] = ny; RF[r + 2] = arb.mu;
+        RF[r + 3] = (svB ? svB.x : 0) - (svA ? svA.x : 0); RF[r + 4] = (svB ? svB.y : 0) - (svA ? svA.y : 0);
+        RF[r + 11] = mA; RF[r + 12] = mB; RF[r + 13] = iA; RF[r + 14] = iB;
+        RF[r + 15] = arb.lnx; RF[r + 16] = arb.lny; RF[r + 17] = arb.lpx; RF[r + 18] = arb.lpy; RF[r + 19] = arb.refIsA ? 1 : 0;
+        const avx = a.vx, avy = a.vy, aw = a.w, bvx = b.vx, bvy = b.vy, bw = b.w;
+        for (let m = 0; m < np; m++, q += PS) {
+          const p = pts[m], rax = p.x - a.x, ray = p.y - a.y, rbx = p.x - b.x, rby = p.y - b.y;
+          PF[q] = rax; PF[q + 1] = ray; PF[q + 2] = rbx; PF[q + 3] = rby;
+          const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
+          const kN = mA + mB + iA * rnA * rnA + iB * rnB * rnB;
+          PF[q + 4] = kN > 0 ? 1 / kN : 0;
+          const rtA = rax * ty - ray * tx, rtB = rbx * ty - rby * tx;
+          const kT = mA + mB + iA * rtA * rtA + iB * rtB * rtB;
+          PF[q + 5] = kT > 0 ? 1 / kT : 0;
+          const dvx = bvx - bw * rby - avx + aw * ray, dvy = bvy + bw * rbx - avy - aw * rax;
+          const vn = dvx * nx + dvy * ny;
+          p.vn0 = vn;
+          PF[q + 6] = p.sep > 0 ? -p.sep / dt : vn < -this.restThreshold ? -arb.e * vn : 0;
+          PF[q + 7] = p.Pn; PF[q + 8] = p.Pt; PF[q + 9] = p.lix; PF[q + 10] = p.liy;
+        }
+        // 2-point block solver (solves both normal impulses together — needed for stable stacks)
+        let block = 0;
+        if (np === 2) {
+          const p1 = q - 2 * PS, p2 = q - PS;
+          const rn1A = PF[p1] * ny - PF[p1 + 1] * nx, rn1B = PF[p1 + 2] * ny - PF[p1 + 3] * nx;
+          const rn2A = PF[p2] * ny - PF[p2 + 1] * nx, rn2B = PF[p2 + 2] * ny - PF[p2 + 3] * nx;
+          const k11 = mA + mB + iA * rn1A * rn1A + iB * rn1B * rn1B;
+          const k22 = mA + mB + iA * rn2A * rn2A + iB * rn2B * rn2B;
+          const k12 = mA + mB + iA * rn1A * rn2A + iB * rn1B * rn2B;
+          const det = k11 * k22 - k12 * k12;
+          if (k11 * k11 < 1000 * det && det > 0) {
+            block = 4; RF[r + 5] = k11; RF[r + 6] = k22; RF[r + 7] = k12;
+            const id = 1 / det; RF[r + 8] = k22 * id; RF[r + 9] = k11 * id; RF[r + 10] = -k12 * id;
+          }
+        }
+        RI[h + 3] = np | block;
       }
-      // 2-point block solver (solves both normal impulses together — needed for stable stacks)
-      arb.block = false;
-      if (arb.pts.length === 2) {
-        const p1 = arb.pts[0], p2 = arb.pts[1];
-        const rn1A = p1.rax * ny - p1.ray * nx, rn1B = p1.rbx * ny - p1.rby * nx;
-        const rn2A = p2.rax * ny - p2.ray * nx, rn2B = p2.rbx * ny - p2.rby * nx;
-        const k11 = mA + mB + iA * rn1A * rn1A + iB * rn1B * rn1B;
-        const k22 = mA + mB + iA * rn2A * rn2A + iB * rn2B * rn2B;
-        const k12 = mA + mB + iA * rn1A * rn2A + iB * rn1B * rn2B;
-        const det = k11 * k22 - k12 * k12;
-        if (k11 * k11 < 1000 * det && det > 0) {
-          arb.block = true; arb.k11 = k11; arb.k22 = k22; arb.k12 = k12;
-          const id = 1 / det; arb.i11 = k22 * id; arb.i22 = k11 * id; arb.i12 = -k12 * id;
+    }
+    _solveVel() {
+      const act = this.active, na = act.length, V = BV, R = RF, P = PF, I = RI, maxImp = this.maxImpulse, noBlock = !!this.noBlock;
+      // warm start
+      for (let k = 0; k < na; k++) {
+        const h = k * 4, r = k * RS, a = I[h], b = I[h + 1], np = I[h + 3] & 3, nx = R[r], ny = R[r + 1], tx = ny, ty = -nx, mA = R[r + 11], mB = R[r + 12], iA = R[r + 13], iB = R[r + 14];
+        for (let m = 0, p = I[h + 2]; m < np; m++, p += PS) {
+          const Pn = P[p + 7], Pt = P[p + 8], Px = Pn * nx + Pt * tx, Py = Pn * ny + Pt * ty;
+          V[a] -= mA * Px; V[a + 1] -= mA * Py; V[a + 2] -= iA * (P[p] * Py - P[p + 1] * Px);
+          V[b] += mB * Px; V[b + 1] += mB * Py; V[b + 2] += iB * (P[p + 2] * Py - P[p + 3] * Px);
         }
       }
+      for (let it = 0; it < this.velIters; it++) for (let k = 0; k < na; k++) {
+        const h = k * 4, r = k * RS, a = I[h], b = I[h + 1], p0 = I[h + 2], fl = I[h + 3], np = fl & 3;
+        const nx = R[r], ny = R[r + 1], tx = ny, ty = -nx, mu = R[r + 2], svx = R[r + 3], svy = R[r + 4], mA = R[r + 11], mB = R[r + 12], iA = R[r + 13], iB = R[r + 14];
+        let avx = V[a], avy = V[a + 1], aw = V[a + 2], bvx = V[b], bvy = V[b + 1], bw = V[b + 2];
+        // friction first, then normal (Box2D order)
+        for (let m = 0, p = p0; m < np; m++, p += PS) {
+          const rax = P[p], ray = P[p + 1], rbx = P[p + 2], rby = P[p + 3], Pt = P[p + 8];
+          const dvx = bvx - bw * rby - avx + aw * ray + svx, dvy = bvy + bw * rbx - avy - aw * rax + svy;
+          const vt = dvx * tx + dvy * ty, maxF = mu * P[p + 7];
+          let t = Pt - P[p + 5] * vt; t = t < -maxF ? -maxF : t > maxF ? maxF : t;
+          const lam = t - Pt; P[p + 8] = t;
+          const Px = lam * tx, Py = lam * ty;
+          avx -= mA * Px; avy -= mA * Py; aw -= iA * (rax * Py - ray * Px);
+          bvx += mB * Px; bvy += mB * Py; bw += iB * (rbx * Py - rby * Px);
+        }
+        if (fl & 4 && !noBlock) {
+          const p1 = p0, p2 = p0 + PS, r1ax = P[p1], r1ay = P[p1 + 1], r1bx = P[p1 + 2], r1by = P[p1 + 3], r2ax = P[p2], r2ay = P[p2 + 1], r2bx = P[p2 + 2], r2by = P[p2 + 3];
+          const vn1 = (bvx - bw * r1by - avx + aw * r1ay) * nx + (bvy + bw * r1bx - avy - aw * r1ax) * ny;
+          const vn2 = (bvx - bw * r2by - avx + aw * r2ay) * nx + (bvy + bw * r2bx - avy - aw * r2ax) * ny;
+          const ax = P[p1 + 7], ay = P[p2 + 7], k11 = R[r + 5], k22 = R[r + 6], k12 = R[r + 7], i12 = R[r + 10];
+          const bx = vn1 - P[p1 + 6] - (k11 * ax + k12 * ay), by = vn2 - P[p2 + 6] - (k12 * ax + k22 * ay);
+          // case 1: both points active; 2: only point 1; 3: only point 2; 4: none; else (degenerate) leave the impulses as they were
+          let x1 = -(R[r + 8] * bx + i12 * by), x2 = -(i12 * bx + R[r + 9] * by);
+          if (!(x1 >= 0 && x2 >= 0)) {
+            x1 = -bx / k11; x2 = 0;
+            if (!(x1 >= 0 && k12 * x1 + by >= 0)) {
+              x1 = 0; x2 = -by / k22;
+              if (!(x2 >= 0 && k12 * x2 + bx >= 0)) { x1 = 0; x2 = 0; if (!(bx >= 0 && by >= 0)) { x1 = ax; x2 = ay; } }
+            }
+          }
+          const d1 = x1 - ax, d2 = x2 - ay;
+          P[p1 + 7] = x1; P[p2 + 7] = x2;
+          const P1x = d1 * nx, P1y = d1 * ny, P2x = d2 * nx, P2y = d2 * ny;
+          avx -= mA * (P1x + P2x); avy -= mA * (P1y + P2y);
+          aw -= iA * (r1ax * P1y - r1ay * P1x + r2ax * P2y - r2ay * P2x);
+          bvx += mB * (P1x + P2x); bvy += mB * (P1y + P2y);
+          bw += iB * (r1bx * P1y - r1by * P1x + r2bx * P2y - r2by * P2x);
+        } else for (let m = 0, p = p0; m < np; m++, p += PS) {
+          const rax = P[p], ray = P[p + 1], rbx = P[p + 2], rby = P[p + 3], Pn = P[p + 7];
+          const vn = (bvx - bw * rby - avx + aw * ray) * nx + (bvy + bw * rbx - avy - aw * rax) * ny;
+          let t = Pn - P[p + 4] * (vn - P[p + 6]); if (!(t > 0)) t = 0; if (t > maxImp) t = maxImp;
+          const lam = t - Pn; P[p + 7] = t;
+          const Px = lam * nx, Py = lam * ny;
+          avx -= mA * Px; avy -= mA * Py; aw -= iA * (rax * Py - ray * Px);
+          bvx += mB * Px; bvy += mB * Py; bw += iB * (rbx * Py - rby * Px);
+        }
+        V[a] = avx; V[a + 1] = avy; V[a + 2] = aw; V[b] = bvx; V[b + 1] = bvy; V[b + 2] = bw;
+      }
+      // back to the objects
+      for (let k = 0; k < na; k++) { const pts = act[k].pts; for (let m = 0, p = I[k * 4 + 2]; m < pts.length; m++, p += PS) { pts[m].Pn = P[p + 7]; pts[m].Pt = P[p + 8]; } }
+      const B = this.bodies;
+      for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.type !== DYNAMIC || !b.awake) continue; const o = i * 5; b.vx = V[o]; b.vy = V[o + 1]; b.w = V[o + 2]; }
     }
-    _warm(arb) {
-      const a = arb.A.body, b = arb.B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx;
-      const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI;
-      for (const p of arb.pts) {
-        const Px = p.Pn * nx + p.Pt * tx, Py = p.Pn * ny + p.Pt * ty;
-        a.vx -= mA * Px; a.vy -= mA * Py; a.w -= iA * (p.rax * Py - p.ray * Px);
-        b.vx += mB * Px; b.vy += mB * Py; b.w += iB * (p.rbx * Py - p.rby * Px);
+    _solvePos() {
+      const na = this.active.length, B = this.bodies, X = BP, R = RF, P = PF, I = RI, slop = this.slop, bg = this.baumgarte, maxC = this.maxCorr;
+      for (let i = 0; i < B.length; i++) { const b = B[i], o = i * 5; X[o] = b.x; X[o + 1] = b.y; X[o + 2] = b.a; X[o + 3] = b.c; X[o + 4] = b.s; }
+      for (let it = 0; it < this.posIters; it++) {
+        let minSep = 0;
+        for (let k = 0; k < na; k++) {
+          const h = k * 4, r = k * RS, mA = R[r + 11], mB = R[r + 12]; if (mA === 0 && mB === 0) continue;
+          const a = I[h], b = I[h + 1], np = I[h + 3] & 3, iA = R[r + 13], iB = R[r + 14], refA = R[r + 19] === 1, ref = refA ? a : b, inc = refA ? b : a;
+          const rc = X[ref + 3], rs = X[ref + 4], ic = X[inc + 3], is = X[inc + 4], lnx = R[r + 15], lny = R[r + 16], lpx = R[r + 17], lpy = R[r + 18];
+          let ta = false;
+          for (let m = 0, p = I[h + 2]; m < np; m++, p += PS) {
+            let nx = lnx * rc - lny * rs, ny = lnx * rs + lny * rc;
+            const lix = P[p + 9], liy = P[p + 10];
+            const ppx = X[ref] + lpx * rc - lpy * rs, ppy = X[ref + 1] + lpx * rs + lpy * rc;
+            const cx = X[inc] + lix * ic - liy * is, cy = X[inc + 1] + lix * is + liy * ic;
+            const sep = (cx - ppx) * nx + (cy - ppy) * ny;
+            if (!refA) { nx = -nx; ny = -ny; }
+            if (sep < minSep) minSep = sep;
+            let C = bg * (sep + slop); if (C >= 0) continue; if (C < -maxC) C = -maxC;
+            const rax = cx - X[a], ray = cy - X[a + 1], rbx = cx - X[b], rby = cy - X[b + 1];
+            const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
+            const K = mA + mB + iA * rnA * rnA + iB * rnB * rnB, imp = K > 0 ? -C / K : 0, Px = imp * nx, Py = imp * ny;
+            X[a] -= mA * Px; X[a + 1] -= mA * Py; X[a + 2] -= iA * (rax * Py - ray * Px);
+            X[b] += mB * Px; X[b + 1] += mB * Py; X[b + 2] += iB * (rbx * Py - rby * Px);
+            ta = true;
+          }
+          if (ta) { if (iA !== 0) { X[a + 3] = Math.cos(X[a + 2]); X[a + 4] = Math.sin(X[a + 2]); } if (iB !== 0) { X[b + 3] = Math.cos(X[b + 2]); X[b + 4] = Math.sin(X[b + 2]); } }
+        }
+        if (minSep > -slop * 3) break;
       }
-    }
-    _solveVel(arb) {
-      const a = arb.A.body, b = arb.B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx;
-      const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI, mu = arb.mu;
-      const pts = arb.pts;
-      // friction first, then normal (Box2D order)
-      for (let k = 0; k < pts.length; k++) {
-        const p = pts[k];
-        const dvx = b.vx - b.w * p.rby - a.vx + a.w * p.ray + arb.svx, dvy = b.vy + b.w * p.rbx - a.vy - a.w * p.rax + arb.svy;
-        const vt = dvx * tx + dvy * ty;
-        let lam = -p.tm * vt;
-        const maxF = mu * p.Pn, np = clamp(p.Pt + lam, -maxF, maxF);
-        lam = np - p.Pt; p.Pt = np;
-        const Px = lam * tx, Py = lam * ty;
-        a.vx -= mA * Px; a.vy -= mA * Py; a.w -= iA * (p.rax * Py - p.ray * Px);
-        b.vx += mB * Px; b.vy += mB * Py; b.w += iB * (p.rbx * Py - p.rby * Px);
-      }
-      if (arb.block && !this.noBlock) { this._blockSolve(arb, a, b, nx, ny, mA, mB, iA, iB); return; }
-      for (let k = 0; k < pts.length; k++) {
-        const p = pts[k];
-        const dvx = b.vx - b.w * p.rby - a.vx + a.w * p.ray, dvy = b.vy + b.w * p.rbx - a.vy - a.w * p.rax;
-        const vn = dvx * nx + dvy * ny;
-        let lam = -p.nm * (vn - p.target);
-        let np = Math.max(p.Pn + lam, 0);
-        if (np > this.maxImpulse) np = this.maxImpulse;
-        lam = np - p.Pn; p.Pn = np;
-        const Px = lam * nx, Py = lam * ny;
-        a.vx -= mA * Px; a.vy -= mA * Py; a.w -= iA * (p.rax * Py - p.ray * Px);
-        b.vx += mB * Px; b.vy += mB * Py; b.w += iB * (p.rbx * Py - p.rby * Px);
-      }
-    }
-    _blockSolve(arb, a, b, nx, ny, mA, mB, iA, iB) {
-      const p1 = arb.pts[0], p2 = arb.pts[1];
-      const v1x = b.vx - b.w * p1.rby - a.vx + a.w * p1.ray, v1y = b.vy + b.w * p1.rbx - a.vy - a.w * p1.rax;
-      const v2x = b.vx - b.w * p2.rby - a.vx + a.w * p2.ray, v2y = b.vy + b.w * p2.rbx - a.vy - a.w * p2.rax;
-      const vn1 = v1x * nx + v1y * ny, vn2 = v2x * nx + v2y * ny;
-      const ax = p1.Pn, ay = p2.Pn;
-      let bx = vn1 - p1.target - (arb.k11 * ax + arb.k12 * ay);
-      let by = vn2 - p2.target - (arb.k12 * ax + arb.k22 * ay);
-      let x1, x2;
-      for (;;) {
-        // case 1: both points active
-        x1 = -(arb.i11 * bx + arb.i12 * by); x2 = -(arb.i12 * bx + arb.i22 * by);
-        if (x1 >= 0 && x2 >= 0) break;
-        // case 2: only point 1
-        x1 = -bx / arb.k11; x2 = 0;
-        if (x1 >= 0 && arb.k12 * x1 + by >= 0) break;
-        // case 3: only point 2
-        x1 = 0; x2 = -by / arb.k22;
-        if (x2 >= 0 && arb.k12 * x2 + bx >= 0) break;
-        // case 4: none
-        x1 = 0; x2 = 0;
-        if (bx >= 0 && by >= 0) break;
-        // no solution (degenerate) — leave impulses as they were
-        x1 = ax; x2 = ay; break;
-      }
-      const d1 = x1 - ax, d2 = x2 - ay;
-      p1.Pn = x1; p2.Pn = x2;
-      const P1x = d1 * nx, P1y = d1 * ny, P2x = d2 * nx, P2y = d2 * ny;
-      a.vx -= mA * (P1x + P2x); a.vy -= mA * (P1y + P2y);
-      a.w -= iA * (p1.rax * P1y - p1.ray * P1x + p2.rax * P2y - p2.ray * P2x);
-      b.vx += mB * (P1x + P2x); b.vy += mB * (P1y + P2y);
-      b.w += iB * (p1.rbx * P1y - p1.rby * P1x + p2.rbx * P2y - p2.rby * P2x);
-    }
-    _solvePos(arb) {
-      const A = arb.A.body, B = arb.B.body;
-      const mA = A.invM, mB = B.invM, iA = A.invI, iB = B.invI;
-      if (mA === 0 && mB === 0) return 0;
-      const ref = arb.refIsA ? A : B, inc = arb.refIsA ? B : A;
-      let minSep = 0;
-      const rc = Math.cos(ref.a), rs = Math.sin(ref.a), ic = Math.cos(inc.a), is = Math.sin(inc.a);
-      for (const p of arb.pts) {
-        let nx = arb.lnx * rc - arb.lny * rs, ny = arb.lnx * rs + arb.lny * rc;
-        const ppx = ref.x + arb.lpx * rc - arb.lpy * rs, ppy = ref.y + arb.lpx * rs + arb.lpy * rc;
-        const cx = inc.x + p.lix * ic - p.liy * is, cy = inc.y + p.lix * is + p.liy * ic;
-        const sep = (cx - ppx) * nx + (cy - ppy) * ny;
-        if (!arb.refIsA) { nx = -nx; ny = -ny; }
-        minSep = Math.min(minSep, sep);
-        const C = clamp(this.baumgarte * (sep + this.slop), -this.maxCorr, 0);
-        if (C >= 0) continue;
-        const px = cx, py = cy;
-        const rax = px - A.x, ray = py - A.y, rbx = px - B.x, rby = py - B.y;
-        const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
-        const K = mA + mB + iA * rnA * rnA + iB * rnB * rnB;
-        const imp = K > 0 ? -C / K : 0;
-        const Px = imp * nx, Py = imp * ny;
-        A.x -= mA * Px; A.y -= mA * Py; A.a -= iA * (rax * Py - ray * Px);
-        B.x += mB * Px; B.y += mB * Py; B.a += iB * (rbx * Py - rby * Px);
-      }
-      return minSep;
+      for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.type !== DYNAMIC || !b.awake) continue; const o = i * 5; b.x = X[o]; b.y = X[o + 1]; b.a = X[o + 2]; }
     }
     _post(dt) {
       for (const b of this.bodies) { b.impX = 0; b.impY = 0; b.impAbs = 0; b.touch.length = 0; }
@@ -492,37 +529,33 @@ const Phys = (() => {
       }
       // island sleeping: bodies joined by contacts sleep together once every one of them has been still;
       // an island touching a moving kinematic body or a conveyor stays awake
-      const ls = this.sleepLin * this.sleepLin, B = this.bodies;
-      const par = new Map();
-      const find = (b) => { let r = b; while (par.get(r) !== r) r = par.get(r); let c = b; while (par.get(c) !== r) { const n = par.get(c); par.set(c, r); c = n; } return r; };
-      for (const b of B) if (b.type === DYNAMIC && b.awake) {
-        par.set(b, b); b._block = false;
+      const ls = this.sleepLin * this.sleepLin, B = this.bodies, n = B.length;
+      UF = grow(UF, n); GM = grow(GM, n); GB = grow(GB, n);
+      const U = UF, find = (i) => { while (U[i] !== i) { U[i] = U[U[i]]; i = U[i]; } return i; };
+      for (let i = 0; i < n; i++) {
+        const b = B[i]; b._ord = i; U[i] = -1;
+        if (b.type !== DYNAMIC || !b.awake) continue;
+        U[i] = i; b._block = false;
         const still = b.canSleep && b.vx * b.vx + b.vy * b.vy < ls && Math.abs(b.w) < this.sleepAng;
         b.sleepT = still ? b.sleepT + dt : 0;
       }
-      for (const arb of this.active) {
-        if (!arb.touching) continue;
+      const act = this.active;
+      for (let k = 0; k < act.length; k++) {
+        const arb = act[k]; if (!arb.touching) continue;
         const a = arb.A.body, b = arb.B.body;
         const da = a.type === DYNAMIC && a.awake, db = b.type === DYNAMIC && b.awake;
-        if (da && db) { const ra = find(a), rb = find(b); if (ra !== rb) par.set(ra, rb); }
+        if (da && db && U[a._ord] >= 0 && U[b._ord] >= 0) { const ra = find(a._ord), rb = find(b._ord); if (ra !== rb) U[ra] = rb; }
         const svA = arb.A.surfaceVel, svB = arb.B.surfaceVel, sv = (svA && (svA.x || svA.y)) || (svB && (svB.x || svB.y));   // a stopped feeder does not keep rocks awake
         // a moving kinematic body (the swing jaw) or a running conveyor wakes whatever sleeps against it
         const kb = b.type === KINEMATIC && (b.vx || b.vy || b.w), ka = a.type === KINEMATIC && (a.vx || a.vy || a.w);
         if (a.type === DYNAMIC && !a.awake && (kb || sv)) { a.awake = true; a.sleepT = 0; }
         if (b.type === DYNAMIC && !b.awake && (ka || sv)) { b.awake = true; b.sleepT = 0; }
         if (da && (sv || kb)) a._block = true;
-        if (db && (sv || (a.type === KINEMATIC && (a.vx || a.vy || a.w)))) b._block = true;
+        if (db && (sv || ka)) b._block = true;
       }
-      const isl = new Map();
-      for (const b of par.keys()) {
-        const r = find(b); let g = isl.get(r);
-        if (!g) { g = { min: Infinity, block: false, list: [] }; isl.set(r, g); }
-        g.list.push(b); if (b.sleepT < g.min) g.min = b.sleepT; if (b._block || !b.canSleep) g.block = true;
-      }
-      for (const g of isl.values()) {
-        if (g.block || g.min < this.sleepTime) continue;
-        for (const b of g.list) { b.awake = false; b.vx = b.vy = b.w = 0; }
-      }
+      for (let i = 0; i < n; i++) { GM[i] = Infinity; GB[i] = 0; }
+      for (let i = 0; i < n; i++) if (U[i] >= 0) { const r = find(i), b = B[i]; if (b.sleepT < GM[r]) GM[r] = b.sleepT; if (b._block || !b.canSleep) GB[r] = 1; }
+      for (let i = 0; i < n; i++) if (U[i] >= 0) { const r = find(i); if (GB[r] || GM[r] < this.sleepTime) continue; const b = B[i]; b.awake = false; b.vx = b.vy = b.w = 0; }
     }
 
     // ---------- queries ----------

@@ -2,7 +2,7 @@
 // Bundles src/ into one self-contained HTML file. The fonts (SIL OFL, src/fonts/) are embedded so the game works
 // offline in the iPhone and Android apps and loads nothing from other sites.
 const fs = require('fs');
-const order = ['util','i18n','phys','rocks','machine','sim','career','audio','look','look_machine','render','game'];
+const order = ['util','i18n','phys','rocks','machine','sim','career','stations','cone','msim','impactor','rolls','audio','look','look_machine','render','game'];
 // The languages (src/lang/*.js, docs/LANGUAGES.md) go in packed: every English key once, then one list of values per language
 const LANGS = ['es', 'pt', 'fr', 'de', 'it', 'pl', 'ru'];   // the order in Settings; others follow by code
 const languages = (() => {
@@ -12,7 +12,10 @@ const languages = (() => {
   for (const [c, d] of L) for (const k of keys) if (/\n/.test(k + (d.texts[k] || ''))) throw new Error(`line break in a text (${c}): ${k}`);
   return `/* ---- languages (packed from src/lang) ---- */\nI18N.pack(${JSON.stringify(keys.join('\n'))}, [\n` + L.map(([c, d]) => { const { texts, ...rest } = d; return JSON.stringify([c, rest, keys.map(k => texts[k] === k ? '=' : texts[k] || '').join('\n')]); }).join(',\n') + ']);\n';
 })();
-const js = order.map(n => `/* ---- ${n}.js ---- */\n` + fs.readFileSync(`src/${n}.js`, 'utf8').replace(/^'use strict';\n/, '') + (n === 'i18n' ? languages : '')).join('\n');
+// drawing of the machines that are not the jaw: pieces of render.js, each in a file of its own, put in at the mark /*PLANTS*/
+const DRAW = ['plant_draw'];
+const srcOf = (n) => { const t = fs.readFileSync(`src/${n}.js`, 'utf8').replace(/^'use strict';\n/, ''); return n !== 'render' ? t : t.replace('  /*PLANTS*/\n', () => DRAW.filter(f => fs.existsSync(`src/${f}.js`)).map(srcOf).join('\n')); };
+const js = order.map(n => `/* ---- ${n}.js ---- */\n` + srcOf(n) + (n === 'i18n' ? languages : '')).join('\n');
 const FONTS = [
   ['Barlow Condensed', 400, 'barlow-condensed-latin-400-normal'], ['Barlow Condensed', 500, 'barlow-condensed-latin-500-normal'],
   ['Barlow Condensed', 600, 'barlow-condensed-latin-600-normal'], ['Barlow Condensed', 700, 'barlow-condensed-latin-700-normal'],

@@ -778,7 +778,7 @@ const Phys = (() => {
       this.surfaceVel = o.surfaceVel || null;   // {x,y} surface motion (conveyor)
       this.tag = o.tag || null;
       this.user = o.user || null;
-      this.wv = []; this.wn = [];
+      this.wv = []; this.wn = []; this.wcx = 0; this.wcy = 0; this.lcx = 0; this.lcy = 0; this.lr = 0; this.lv = null; this.ln = null;
       this.aabb = { x0: 0, y0: 0, x1: 0, y1: 0 };
       this.setVerts(verts);
     }
@@ -817,6 +817,8 @@ const Phys = (() => {
       // per-step contact summary (filled by the solver)
       this.impX = 0; this.impY = 0; this.impAbs = 0; this.touch = [];
       this.dirty = true;
+      // every field any code adds later is named here, so all bodies keep one layout (fast property access)
+      this.rock = undefined; this.tag = undefined; this._over = undefined; this._block = false; this._i = 0; this._ord = 0;
     }
     addShape(verts, o) { const s = new Shape(this, verts, o); this.shapes.push(s); if (this.world) this.world._addProxy(s); return s; }
     setMass(m, I) {
@@ -860,14 +862,23 @@ const Phys = (() => {
 
   // ---------- narrow phase ----------
   let _msI = 0, _msS = 0;
+  const _ub = new Float64Array(256);
+  function edgeSep(n, v, bv) {
+    const nx = n.x, ny = n.y, vx = v.x, vy = v.y; let mn = Infinity;
+    for (let j = 0; j < bv.length; j++) { const q = bv[j], d = nx * (q.x - vx) + ny * (q.y - vy); if (d < mn) mn = d; }
+    return mn;
+  }
+  // the edge of A with the largest separation to B. The distance to B's centre is never less than the distance to its
+  // nearest corner, so only the few edges whose centre distance can still win are tested corner by corner
   function maxSep(A, B, lim) {
-    let best = -Infinity, bi = 0;
-    const av = A.wv, an = A.wn, bv = B.wv, nb = bv.length;
-    for (let i = 0; i < av.length; i++) {
-      const n = an[i], v = av[i], nx = n.x, ny = n.y, vx = v.x, vy = v.y;
-      let mn = Infinity;
-      for (let j = 0; j < nb; j++) { const q = bv[j]; const d = nx * (q.x - vx) + ny * (q.y - vy); if (d < mn) mn = d; }
-      if (mn > best) { best = mn; bi = i; if (mn > lim) break; }
+    const av = A.wv, an = A.wn, bv = B.wv, na = av.length, cx = B.wcx, cy = B.wcy;
+    let bi = 0, bu = -Infinity;
+    for (let i = 0; i < na; i++) { const n = an[i], v = av[i], u = n.x * (cx - v.x) + n.y * (cy - v.y); _ub[i] = u; if (u > bu) { bu = u; bi = i; } }
+    const first = bi; let best = edgeSep(an[bi], av[bi], bv);
+    if (best <= lim) for (let i = 0; i < na; i++) {
+      if (i === first || _ub[i] + 1e-6 < best) continue;
+      const d = edgeSep(an[i], av[i], bv);
+      if (d > best || (d === best && i < bi)) { best = d; bi = i; if (best > lim) break; }
     }
     _msI = bi; _msS = best;
   }
@@ -923,6 +934,23 @@ const Phys = (() => {
     M.nx = flip ? -rn.x : rn.x; M.ny = flip ? -rn.y : rn.y; M.rnx = rn.x; M.rny = rn.y; M.v11x = v11.x; M.v11y = v11.y;
     return M;
   }
+
+  // a contact pair and its points: all fields from the start, one layout for all of them
+  class Arb {
+    constructor(A, B, key) {
+      this.A = A; this.B = B; this.key = key; this.pts = []; this.pts2 = []; this.fresh = true; this.stamp = 0;
+      this.nx = 0.5; this.ny = 0.5; this.mu = 0.5; this.e = 0.5; this.refIsA = true;
+      this.lnx = 0.5; this.lny = 0.5; this.lpx = 0.5; this.lpy = 0.5; this.touching = false; this.imp = 0.5;
+    }
+  }
+  class Pt {
+    constructor() { this.x = 0.5; this.y = 0.5; this.sep = 0.5; this.id = 0; this.lix = 0.5; this.liy = 0.5; this.Pn = 0.5; this.Pt = 0.5; this.vn0 = 0.5; this.Pn = 0; this.Pt = 0; this._used = true; this.isNew = true; }
+  }
+  // the solver works on flat number arrays, not on the objects: contacts are copied in, solved, and the impulses copied back
+  const RS = 24, PS = 14;             // numbers per contact pair, per contact point
+  let RI = new Int32Array(4 * 512), RF = new Float64Array(RS * 512), PF = new Float64Array(PS * 1024);
+  let BV = new Float64Array(5 * 512), BP = new Float64Array(5 * 512), UF = new Int32Array(512), GM = new Float64Array(512), GB = new Uint8Array(512);
+  const grow = (a, n) => { if (a.length >= n) return a; const b = new a.constructor(Math.max(n, a.length * 2)); b.set(a); return b; };
 
   // ---------- world ----------
   class World {
@@ -981,25 +1009,19 @@ const Phys = (() => {
       }
       // 3. broad + narrow phase
       this._collide(dt);
-      // 4. prestep + warm start
-      const act = this.active;
-      for (const arb of act) this._prestep(arb, dt);
-      for (const arb of act) this._warm(arb);
-      // 5. velocity iterations
-      for (let it = 0; it < this.velIters; it++) for (const arb of act) this._solveVel(arb);
+      // 4-5. contacts into flat arrays, warm start, velocity iterations
+      this._load(dt);
+      this._solveVel();
       // 6. integrate positions
-      for (const b of bodies) {
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
         if (b.type === STATIC) continue;
         if (b.type === DYNAMIC && !b.awake) continue;
         b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
         b.c = Math.cos(b.a); b.s = Math.sin(b.a); b.dirty = true;
       }
       // 7. position correction
-      for (let it = 0; it < this.posIters; it++) {
-        let minSep = 0;
-        for (const arb of act) minSep = Math.min(minSep, this._solvePos(arb));
-        if (minSep > -this.slop * 3) break;
-      }
+      this._solvePos();
       // 8. post: contact summary, events, sleep
       this._post(dt);
     }
@@ -1033,6 +1055,9 @@ const Phys = (() => {
           const S1 = A.id < B.id ? A : B, S2 = A.id < B.id ? B : A;
           const key = S1.id * 100003 + S2.id;
           const b1 = S1.body, b2 = S2.body;
+          // far apart even with the widest possible margin: the same answer as collide() gives, without the square roots
+          const ox = S1.wcx - S2.wcx, oy = S1.wcy - S2.wcy, or = S1.lr + S2.lr + 1.51 + (Math.abs(b1.vx - b2.vx) + Math.abs(b1.vy - b2.vy) + (Math.abs(b1.w) + Math.abs(b2.w)) * 30) * dt * 1.001;
+          if (ox * ox + oy * oy > or * or) { if (this.arbiters.size) this.arbiters.delete(key); continue; }
           const margin = 1.5 + (Math.hypot(b1.vx - b2.vx, b1.vy - b2.vy) + (Math.abs(b1.w) + Math.abs(b2.w)) * 30) * dt;
           let arb = this.arbiters.get(key);
           const man = collide(S1, S2, margin, arb && arb.pts.length ? !arb.refIsA : undefined);
@@ -1040,7 +1065,7 @@ const Phys = (() => {
           // wake sleeping partner if an awake body (or moving kinematic) touches it
           if (b1.type === DYNAMIC && !b1.awake) b1.wake();
           if (b2.type === DYNAMIC && !b2.awake) b2.wake();
-          if (!arb) { arb = { A: S1, B: S2, pts: [], fresh: true, key }; this.arbiters.set(key, arb); }
+          if (!arb) { arb = new Arb(S1, S2, key); this.arbiters.set(key, arb); }
           else arb.fresh = false;
           this._update(arb, man);
           arb.stamp = stamp;
@@ -1064,164 +1089,176 @@ const Phys = (() => {
       arb.e = Math.max(A.restitution, B.restitution);
       const ref = man.ref, inc = man.inc, rb = ref.body, ib = inc.body;
       arb.refIsA = !man.flip;
-      const rc = Math.cos(rb.a), rs = Math.sin(rb.a);
+      const rc = rb.c, rs = rb.s;   // cos and sin of the angle, set earlier in this step
       arb.lnx = man.rnx * rc + man.rny * rs; arb.lny = -man.rnx * rs + man.rny * rc;
       const dx = man.v11x - rb.x, dy = man.v11y - rb.y;
       arb.lpx = dx * rc + dy * rs; arb.lpy = -dx * rs + dy * rc;
-      const ic = Math.cos(ib.a), is = Math.sin(ib.a);
-      const pts = arb.pts2 || (arb.pts2 = []);
+      const ic = ib.c, is = ib.s;
+      const pts = arb.pts2;
       pts.length = 0;
       for (let k = 0; k < man.n; k++) {
         const p = man.pts[k];
         const ex = p.px - ib.x, ey = p.py - ib.y;
         let cp = null;
         // warm start: same feature id, else the nearest old point (survives reference flips)
-        for (const o of old) if (o.id === p.id) { cp = o; break; }
-        if (!cp) { let bd = 9; for (const o of old) { const d = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y); if (d < bd && !o._used) { bd = d; cp = o; } } }
+        for (let m = 0; m < old.length; m++) if (old[m].id === p.id) { cp = old[m]; break; }
+        if (!cp) { let bd = 9; for (let m = 0; m < old.length; m++) { const o = old[m], d = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y); if (d < bd && !o._used) { bd = d; cp = o; } } }
         let q;
         if (cp && !cp._used) { q = cp; q._used = true; q.isNew = false; }
-        else { q = { Pn: 0, Pt: 0, _used: true, isNew: true }; }
+        else q = new Pt();
         q.x = p.x; q.y = p.y; q.sep = p.sep; q.id = p.id;
         q.lix = ex * ic + ey * is; q.liy = -ex * is + ey * ic;
         pts.push(q);
       }
-      for (const q of pts) q._used = false;
+      for (let k = 0; k < pts.length; k++) pts[k]._used = false;
       arb.pts2 = old; arb.pts = pts;
     }
-    _prestep(arb, dt) {
-      const a = arb.A.body, b = arb.B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx;
-      const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI;
-      const svA = arb.A.surfaceVel, svB = arb.B.surfaceVel;
-      arb.svx = (svB ? svB.x : 0) - (svA ? svA.x : 0); arb.svy = (svB ? svB.y : 0) - (svA ? svA.y : 0);
-      for (const p of arb.pts) {
-        const rax = p.x - a.x, ray = p.y - a.y, rbx = p.x - b.x, rby = p.y - b.y;
-        p.rax = rax; p.ray = ray; p.rbx = rbx; p.rby = rby;
-        const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
-        const kN = mA + mB + iA * rnA * rnA + iB * rnB * rnB;
-        p.nm = kN > 0 ? 1 / kN : 0;
-        const rtA = rax * ty - ray * tx, rtB = rbx * ty - rby * tx;
-        const kT = mA + mB + iA * rtA * rtA + iB * rtB * rtB;
-        p.tm = kT > 0 ? 1 / kT : 0;
-        const dvx = b.vx - b.w * rby - a.vx + a.w * ray, dvy = b.vy + b.w * rbx - a.vy - a.w * rax;
-        const vn = dvx * nx + dvy * ny;
-        p.vn0 = vn;
-        if (p.sep > 0) p.target = -p.sep / dt;
-        else p.target = vn < -this.restThreshold ? -arb.e * vn : 0;
+    // contact pair k: RI[4k] = first body*5, [1] = second body*5, [2] = first point*PS, [3] = points | block solver << 2
+    // RF: 0 nx 1 ny 2 mu 3 svx 4 svy 5 k11 6 k22 7 k12 8 i11 9 i22 10 i12 11 mA 12 mB 13 iA 14 iB 15 lnx 16 lny 17 lpx 18 lpy 19 refIsA
+    // PF: 0 rax 1 ray 2 rbx 3 rby 4 nm 5 tm 6 target 7 Pn 8 Pt 9 lix 10 liy
+    // BV: vx vy w; BP: x y a cos sin
+    _load(dt) {
+      const act = this.active, bodies = this.bodies, nb = bodies.length, na = act.length;
+      BV = grow(BV, nb * 5); BP = grow(BP, nb * 5); RI = grow(RI, na * 4); RF = grow(RF, na * RS); PF = grow(PF, na * 2 * PS);
+      for (let i = 0; i < nb; i++) { const b = bodies[i], o = i * 5; b._i = o; BV[o] = b.vx; BV[o + 1] = b.vy; BV[o + 2] = b.w; }
+      let q = 0;
+      for (let k = 0; k < na; k++) {
+        const arb = act[k], A = arb.A, B = arb.B, a = A.body, b = B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx, pts = arb.pts, np = pts.length;
+        const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI, svA = A.surfaceVel, svB = B.surfaceVel, r = k * RS, h = k * 4;
+        RI[h] = a._i; RI[h + 1] = b._i; RI[h + 2] = q;
+        RF[r] = nx; RF[r + 1] = ny; RF[r + 2] = arb.mu;
+        RF[r + 3] = (svB ? svB.x : 0) - (svA ? svA.x : 0); RF[r + 4] = (svB ? svB.y : 0) - (svA ? svA.y : 0);
+        RF[r + 11] = mA; RF[r + 12] = mB; RF[r + 13] = iA; RF[r + 14] = iB;
+        RF[r + 15] = arb.lnx; RF[r + 16] = arb.lny; RF[r + 17] = arb.lpx; RF[r + 18] = arb.lpy; RF[r + 19] = arb.refIsA ? 1 : 0;
+        const avx = a.vx, avy = a.vy, aw = a.w, bvx = b.vx, bvy = b.vy, bw = b.w;
+        for (let m = 0; m < np; m++, q += PS) {
+          const p = pts[m], rax = p.x - a.x, ray = p.y - a.y, rbx = p.x - b.x, rby = p.y - b.y;
+          PF[q] = rax; PF[q + 1] = ray; PF[q + 2] = rbx; PF[q + 3] = rby;
+          const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
+          const kN = mA + mB + iA * rnA * rnA + iB * rnB * rnB;
+          PF[q + 4] = kN > 0 ? 1 / kN : 0;
+          const rtA = rax * ty - ray * tx, rtB = rbx * ty - rby * tx;
+          const kT = mA + mB + iA * rtA * rtA + iB * rtB * rtB;
+          PF[q + 5] = kT > 0 ? 1 / kT : 0;
+          const dvx = bvx - bw * rby - avx + aw * ray, dvy = bvy + bw * rbx - avy - aw * rax;
+          const vn = dvx * nx + dvy * ny;
+          p.vn0 = vn;
+          PF[q + 6] = p.sep > 0 ? -p.sep / dt : vn < -this.restThreshold ? -arb.e * vn : 0;
+          PF[q + 7] = p.Pn; PF[q + 8] = p.Pt; PF[q + 9] = p.lix; PF[q + 10] = p.liy;
+        }
+        // 2-point block solver (solves both normal impulses together — needed for stable stacks)
+        let block = 0;
+        if (np === 2) {
+          const p1 = q - 2 * PS, p2 = q - PS;
+          const rn1A = PF[p1] * ny - PF[p1 + 1] * nx, rn1B = PF[p1 + 2] * ny - PF[p1 + 3] * nx;
+          const rn2A = PF[p2] * ny - PF[p2 + 1] * nx, rn2B = PF[p2 + 2] * ny - PF[p2 + 3] * nx;
+          const k11 = mA + mB + iA * rn1A * rn1A + iB * rn1B * rn1B;
+          const k22 = mA + mB + iA * rn2A * rn2A + iB * rn2B * rn2B;
+          const k12 = mA + mB + iA * rn1A * rn2A + iB * rn1B * rn2B;
+          const det = k11 * k22 - k12 * k12;
+          if (k11 * k11 < 1000 * det && det > 0) {
+            block = 4; RF[r + 5] = k11; RF[r + 6] = k22; RF[r + 7] = k12;
+            const id = 1 / det; RF[r + 8] = k22 * id; RF[r + 9] = k11 * id; RF[r + 10] = -k12 * id;
+          }
+        }
+        RI[h + 3] = np | block;
       }
-      // 2-point block solver (solves both normal impulses together — needed for stable stacks)
-      arb.block = false;
-      if (arb.pts.length === 2) {
-        const p1 = arb.pts[0], p2 = arb.pts[1];
-        const rn1A = p1.rax * ny - p1.ray * nx, rn1B = p1.rbx * ny - p1.rby * nx;
-        const rn2A = p2.rax * ny - p2.ray * nx, rn2B = p2.rbx * ny - p2.rby * nx;
-        const k11 = mA + mB + iA * rn1A * rn1A + iB * rn1B * rn1B;
-        const k22 = mA + mB + iA * rn2A * rn2A + iB * rn2B * rn2B;
-        const k12 = mA + mB + iA * rn1A * rn2A + iB * rn1B * rn2B;
-        const det = k11 * k22 - k12 * k12;
-        if (k11 * k11 < 1000 * det && det > 0) {
-          arb.block = true; arb.k11 = k11; arb.k22 = k22; arb.k12 = k12;
-          const id = 1 / det; arb.i11 = k22 * id; arb.i22 = k11 * id; arb.i12 = -k12 * id;
+    }
+    _solveVel() {
+      const act = this.active, na = act.length, V = BV, R = RF, P = PF, I = RI, maxImp = this.maxImpulse, noBlock = !!this.noBlock;
+      // warm start
+      for (let k = 0; k < na; k++) {
+        const h = k * 4, r = k * RS, a = I[h], b = I[h + 1], np = I[h + 3] & 3, nx = R[r], ny = R[r + 1], tx = ny, ty = -nx, mA = R[r + 11], mB = R[r + 12], iA = R[r + 13], iB = R[r + 14];
+        for (let m = 0, p = I[h + 2]; m < np; m++, p += PS) {
+          const Pn = P[p + 7], Pt = P[p + 8], Px = Pn * nx + Pt * tx, Py = Pn * ny + Pt * ty;
+          V[a] -= mA * Px; V[a + 1] -= mA * Py; V[a + 2] -= iA * (P[p] * Py - P[p + 1] * Px);
+          V[b] += mB * Px; V[b + 1] += mB * Py; V[b + 2] += iB * (P[p + 2] * Py - P[p + 3] * Px);
         }
       }
+      for (let it = 0; it < this.velIters; it++) for (let k = 0; k < na; k++) {
+        const h = k * 4, r = k * RS, a = I[h], b = I[h + 1], p0 = I[h + 2], fl = I[h + 3], np = fl & 3;
+        const nx = R[r], ny = R[r + 1], tx = ny, ty = -nx, mu = R[r + 2], svx = R[r + 3], svy = R[r + 4], mA = R[r + 11], mB = R[r + 12], iA = R[r + 13], iB = R[r + 14];
+        let avx = V[a], avy = V[a + 1], aw = V[a + 2], bvx = V[b], bvy = V[b + 1], bw = V[b + 2];
+        // friction first, then normal (Box2D order)
+        for (let m = 0, p = p0; m < np; m++, p += PS) {
+          const rax = P[p], ray = P[p + 1], rbx = P[p + 2], rby = P[p + 3], Pt = P[p + 8];
+          const dvx = bvx - bw * rby - avx + aw * ray + svx, dvy = bvy + bw * rbx - avy - aw * rax + svy;
+          const vt = dvx * tx + dvy * ty, maxF = mu * P[p + 7];
+          let t = Pt - P[p + 5] * vt; t = t < -maxF ? -maxF : t > maxF ? maxF : t;
+          const lam = t - Pt; P[p + 8] = t;
+          const Px = lam * tx, Py = lam * ty;
+          avx -= mA * Px; avy -= mA * Py; aw -= iA * (rax * Py - ray * Px);
+          bvx += mB * Px; bvy += mB * Py; bw += iB * (rbx * Py - rby * Px);
+        }
+        if (fl & 4 && !noBlock) {
+          const p1 = p0, p2 = p0 + PS, r1ax = P[p1], r1ay = P[p1 + 1], r1bx = P[p1 + 2], r1by = P[p1 + 3], r2ax = P[p2], r2ay = P[p2 + 1], r2bx = P[p2 + 2], r2by = P[p2 + 3];
+          const vn1 = (bvx - bw * r1by - avx + aw * r1ay) * nx + (bvy + bw * r1bx - avy - aw * r1ax) * ny;
+          const vn2 = (bvx - bw * r2by - avx + aw * r2ay) * nx + (bvy + bw * r2bx - avy - aw * r2ax) * ny;
+          const ax = P[p1 + 7], ay = P[p2 + 7], k11 = R[r + 5], k22 = R[r + 6], k12 = R[r + 7], i12 = R[r + 10];
+          const bx = vn1 - P[p1 + 6] - (k11 * ax + k12 * ay), by = vn2 - P[p2 + 6] - (k12 * ax + k22 * ay);
+          // case 1: both points active; 2: only point 1; 3: only point 2; 4: none; else (degenerate) leave the impulses as they were
+          let x1 = -(R[r + 8] * bx + i12 * by), x2 = -(i12 * bx + R[r + 9] * by);
+          if (!(x1 >= 0 && x2 >= 0)) {
+            x1 = -bx / k11; x2 = 0;
+            if (!(x1 >= 0 && k12 * x1 + by >= 0)) {
+              x1 = 0; x2 = -by / k22;
+              if (!(x2 >= 0 && k12 * x2 + bx >= 0)) { x1 = 0; x2 = 0; if (!(bx >= 0 && by >= 0)) { x1 = ax; x2 = ay; } }
+            }
+          }
+          const d1 = x1 - ax, d2 = x2 - ay;
+          P[p1 + 7] = x1; P[p2 + 7] = x2;
+          const P1x = d1 * nx, P1y = d1 * ny, P2x = d2 * nx, P2y = d2 * ny;
+          avx -= mA * (P1x + P2x); avy -= mA * (P1y + P2y);
+          aw -= iA * (r1ax * P1y - r1ay * P1x + r2ax * P2y - r2ay * P2x);
+          bvx += mB * (P1x + P2x); bvy += mB * (P1y + P2y);
+          bw += iB * (r1bx * P1y - r1by * P1x + r2bx * P2y - r2by * P2x);
+        } else for (let m = 0, p = p0; m < np; m++, p += PS) {
+          const rax = P[p], ray = P[p + 1], rbx = P[p + 2], rby = P[p + 3], Pn = P[p + 7];
+          const vn = (bvx - bw * rby - avx + aw * ray) * nx + (bvy + bw * rbx - avy - aw * rax) * ny;
+          let t = Pn - P[p + 4] * (vn - P[p + 6]); if (!(t > 0)) t = 0; if (t > maxImp) t = maxImp;
+          const lam = t - Pn; P[p + 7] = t;
+          const Px = lam * nx, Py = lam * ny;
+          avx -= mA * Px; avy -= mA * Py; aw -= iA * (rax * Py - ray * Px);
+          bvx += mB * Px; bvy += mB * Py; bw += iB * (rbx * Py - rby * Px);
+        }
+        V[a] = avx; V[a + 1] = avy; V[a + 2] = aw; V[b] = bvx; V[b + 1] = bvy; V[b + 2] = bw;
+      }
+      // back to the objects
+      for (let k = 0; k < na; k++) { const pts = act[k].pts; for (let m = 0, p = I[k * 4 + 2]; m < pts.length; m++, p += PS) { pts[m].Pn = P[p + 7]; pts[m].Pt = P[p + 8]; } }
+      const B = this.bodies;
+      for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.type !== DYNAMIC || !b.awake) continue; const o = i * 5; b.vx = V[o]; b.vy = V[o + 1]; b.w = V[o + 2]; }
     }
-    _warm(arb) {
-      const a = arb.A.body, b = arb.B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx;
-      const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI;
-      for (const p of arb.pts) {
-        const Px = p.Pn * nx + p.Pt * tx, Py = p.Pn * ny + p.Pt * ty;
-        a.vx -= mA * Px; a.vy -= mA * Py; a.w -= iA * (p.rax * Py - p.ray * Px);
-        b.vx += mB * Px; b.vy += mB * Py; b.w += iB * (p.rbx * Py - p.rby * Px);
+    _solvePos() {
+      const na = this.active.length, B = this.bodies, X = BP, R = RF, P = PF, I = RI, slop = this.slop, bg = this.baumgarte, maxC = this.maxCorr;
+      for (let i = 0; i < B.length; i++) { const b = B[i], o = i * 5; X[o] = b.x; X[o + 1] = b.y; X[o + 2] = b.a; X[o + 3] = b.c; X[o + 4] = b.s; }
+      for (let it = 0; it < this.posIters; it++) {
+        let minSep = 0;
+        for (let k = 0; k < na; k++) {
+          const h = k * 4, r = k * RS, mA = R[r + 11], mB = R[r + 12]; if (mA === 0 && mB === 0) continue;
+          const a = I[h], b = I[h + 1], np = I[h + 3] & 3, iA = R[r + 13], iB = R[r + 14], refA = R[r + 19] === 1, ref = refA ? a : b, inc = refA ? b : a;
+          const rc = X[ref + 3], rs = X[ref + 4], ic = X[inc + 3], is = X[inc + 4], lnx = R[r + 15], lny = R[r + 16], lpx = R[r + 17], lpy = R[r + 18];
+          let ta = false;
+          for (let m = 0, p = I[h + 2]; m < np; m++, p += PS) {
+            let nx = lnx * rc - lny * rs, ny = lnx * rs + lny * rc;
+            const lix = P[p + 9], liy = P[p + 10];
+            const ppx = X[ref] + lpx * rc - lpy * rs, ppy = X[ref + 1] + lpx * rs + lpy * rc;
+            const cx = X[inc] + lix * ic - liy * is, cy = X[inc + 1] + lix * is + liy * ic;
+            const sep = (cx - ppx) * nx + (cy - ppy) * ny;
+            if (!refA) { nx = -nx; ny = -ny; }
+            if (sep < minSep) minSep = sep;
+            let C = bg * (sep + slop); if (C >= 0) continue; if (C < -maxC) C = -maxC;
+            const rax = cx - X[a], ray = cy - X[a + 1], rbx = cx - X[b], rby = cy - X[b + 1];
+            const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
+            const K = mA + mB + iA * rnA * rnA + iB * rnB * rnB, imp = K > 0 ? -C / K : 0, Px = imp * nx, Py = imp * ny;
+            X[a] -= mA * Px; X[a + 1] -= mA * Py; X[a + 2] -= iA * (rax * Py - ray * Px);
+            X[b] += mB * Px; X[b + 1] += mB * Py; X[b + 2] += iB * (rbx * Py - rby * Px);
+            ta = true;
+          }
+          if (ta) { if (iA !== 0) { X[a + 3] = Math.cos(X[a + 2]); X[a + 4] = Math.sin(X[a + 2]); } if (iB !== 0) { X[b + 3] = Math.cos(X[b + 2]); X[b + 4] = Math.sin(X[b + 2]); } }
+        }
+        if (minSep > -slop * 3) break;
       }
-    }
-    _solveVel(arb) {
-      const a = arb.A.body, b = arb.B.body, nx = arb.nx, ny = arb.ny, tx = ny, ty = -nx;
-      const mA = a.invM, mB = b.invM, iA = a.invI, iB = b.invI, mu = arb.mu;
-      const pts = arb.pts;
-      // friction first, then normal (Box2D order)
-      for (let k = 0; k < pts.length; k++) {
-        const p = pts[k];
-        const dvx = b.vx - b.w * p.rby - a.vx + a.w * p.ray + arb.svx, dvy = b.vy + b.w * p.rbx - a.vy - a.w * p.rax + arb.svy;
-        const vt = dvx * tx + dvy * ty;
-        let lam = -p.tm * vt;
-        const maxF = mu * p.Pn, np = clamp(p.Pt + lam, -maxF, maxF);
-        lam = np - p.Pt; p.Pt = np;
-        const Px = lam * tx, Py = lam * ty;
-        a.vx -= mA * Px; a.vy -= mA * Py; a.w -= iA * (p.rax * Py - p.ray * Px);
-        b.vx += mB * Px; b.vy += mB * Py; b.w += iB * (p.rbx * Py - p.rby * Px);
-      }
-      if (arb.block && !this.noBlock) { this._blockSolve(arb, a, b, nx, ny, mA, mB, iA, iB); return; }
-      for (let k = 0; k < pts.length; k++) {
-        const p = pts[k];
-        const dvx = b.vx - b.w * p.rby - a.vx + a.w * p.ray, dvy = b.vy + b.w * p.rbx - a.vy - a.w * p.rax;
-        const vn = dvx * nx + dvy * ny;
-        let lam = -p.nm * (vn - p.target);
-        let np = Math.max(p.Pn + lam, 0);
-        if (np > this.maxImpulse) np = this.maxImpulse;
-        lam = np - p.Pn; p.Pn = np;
-        const Px = lam * nx, Py = lam * ny;
-        a.vx -= mA * Px; a.vy -= mA * Py; a.w -= iA * (p.rax * Py - p.ray * Px);
-        b.vx += mB * Px; b.vy += mB * Py; b.w += iB * (p.rbx * Py - p.rby * Px);
-      }
-    }
-    _blockSolve(arb, a, b, nx, ny, mA, mB, iA, iB) {
-      const p1 = arb.pts[0], p2 = arb.pts[1];
-      const v1x = b.vx - b.w * p1.rby - a.vx + a.w * p1.ray, v1y = b.vy + b.w * p1.rbx - a.vy - a.w * p1.rax;
-      const v2x = b.vx - b.w * p2.rby - a.vx + a.w * p2.ray, v2y = b.vy + b.w * p2.rbx - a.vy - a.w * p2.rax;
-      const vn1 = v1x * nx + v1y * ny, vn2 = v2x * nx + v2y * ny;
-      const ax = p1.Pn, ay = p2.Pn;
-      let bx = vn1 - p1.target - (arb.k11 * ax + arb.k12 * ay);
-      let by = vn2 - p2.target - (arb.k12 * ax + arb.k22 * ay);
-      let x1, x2;
-      for (;;) {
-        // case 1: both points active
-        x1 = -(arb.i11 * bx + arb.i12 * by); x2 = -(arb.i12 * bx + arb.i22 * by);
-        if (x1 >= 0 && x2 >= 0) break;
-        // case 2: only point 1
-        x1 = -bx / arb.k11; x2 = 0;
-        if (x1 >= 0 && arb.k12 * x1 + by >= 0) break;
-        // case 3: only point 2
-        x1 = 0; x2 = -by / arb.k22;
-        if (x2 >= 0 && arb.k12 * x2 + bx >= 0) break;
-        // case 4: none
-        x1 = 0; x2 = 0;
-        if (bx >= 0 && by >= 0) break;
-        // no solution (degenerate) — leave impulses as they were
-        x1 = ax; x2 = ay; break;
-      }
-      const d1 = x1 - ax, d2 = x2 - ay;
-      p1.Pn = x1; p2.Pn = x2;
-      const P1x = d1 * nx, P1y = d1 * ny, P2x = d2 * nx, P2y = d2 * ny;
-      a.vx -= mA * (P1x + P2x); a.vy -= mA * (P1y + P2y);
-      a.w -= iA * (p1.rax * P1y - p1.ray * P1x + p2.rax * P2y - p2.ray * P2x);
-      b.vx += mB * (P1x + P2x); b.vy += mB * (P1y + P2y);
-      b.w += iB * (p1.rbx * P1y - p1.rby * P1x + p2.rbx * P2y - p2.rby * P2x);
-    }
-    _solvePos(arb) {
-      const A = arb.A.body, B = arb.B.body;
-      const mA = A.invM, mB = B.invM, iA = A.invI, iB = B.invI;
-      if (mA === 0 && mB === 0) return 0;
-      const ref = arb.refIsA ? A : B, inc = arb.refIsA ? B : A;
-      let minSep = 0;
-      const rc = Math.cos(ref.a), rs = Math.sin(ref.a), ic = Math.cos(inc.a), is = Math.sin(inc.a);
-      for (const p of arb.pts) {
-        let nx = arb.lnx * rc - arb.lny * rs, ny = arb.lnx * rs + arb.lny * rc;
-        const ppx = ref.x + arb.lpx * rc - arb.lpy * rs, ppy = ref.y + arb.lpx * rs + arb.lpy * rc;
-        const cx = inc.x + p.lix * ic - p.liy * is, cy = inc.y + p.lix * is + p.liy * ic;
-        const sep = (cx - ppx) * nx + (cy - ppy) * ny;
-        if (!arb.refIsA) { nx = -nx; ny = -ny; }
-        minSep = Math.min(minSep, sep);
-        const C = clamp(this.baumgarte * (sep + this.slop), -this.maxCorr, 0);
-        if (C >= 0) continue;
-        const px = cx, py = cy;
-        const rax = px - A.x, ray = py - A.y, rbx = px - B.x, rby = py - B.y;
-        const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
-        const K = mA + mB + iA * rnA * rnA + iB * rnB * rnB;
-        const imp = K > 0 ? -C / K : 0;
-        const Px = imp * nx, Py = imp * ny;
-        A.x -= mA * Px; A.y -= mA * Py; A.a -= iA * (rax * Py - ray * Px);
-        B.x += mB * Px; B.y += mB * Py; B.a += iB * (rbx * Py - rby * Px);
-      }
-      return minSep;
+      for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.type !== DYNAMIC || !b.awake) continue; const o = i * 5; b.x = X[o]; b.y = X[o + 1]; b.a = X[o + 2]; }
     }
     _post(dt) {
       for (const b of this.bodies) { b.impX = 0; b.impY = 0; b.impAbs = 0; b.touch.length = 0; }
@@ -1244,37 +1281,33 @@ const Phys = (() => {
       }
       // island sleeping: bodies joined by contacts sleep together once every one of them has been still;
       // an island touching a moving kinematic body or a conveyor stays awake
-      const ls = this.sleepLin * this.sleepLin, B = this.bodies;
-      const par = new Map();
-      const find = (b) => { let r = b; while (par.get(r) !== r) r = par.get(r); let c = b; while (par.get(c) !== r) { const n = par.get(c); par.set(c, r); c = n; } return r; };
-      for (const b of B) if (b.type === DYNAMIC && b.awake) {
-        par.set(b, b); b._block = false;
+      const ls = this.sleepLin * this.sleepLin, B = this.bodies, n = B.length;
+      UF = grow(UF, n); GM = grow(GM, n); GB = grow(GB, n);
+      const U = UF, find = (i) => { while (U[i] !== i) { U[i] = U[U[i]]; i = U[i]; } return i; };
+      for (let i = 0; i < n; i++) {
+        const b = B[i]; b._ord = i; U[i] = -1;
+        if (b.type !== DYNAMIC || !b.awake) continue;
+        U[i] = i; b._block = false;
         const still = b.canSleep && b.vx * b.vx + b.vy * b.vy < ls && Math.abs(b.w) < this.sleepAng;
         b.sleepT = still ? b.sleepT + dt : 0;
       }
-      for (const arb of this.active) {
-        if (!arb.touching) continue;
+      const act = this.active;
+      for (let k = 0; k < act.length; k++) {
+        const arb = act[k]; if (!arb.touching) continue;
         const a = arb.A.body, b = arb.B.body;
         const da = a.type === DYNAMIC && a.awake, db = b.type === DYNAMIC && b.awake;
-        if (da && db) { const ra = find(a), rb = find(b); if (ra !== rb) par.set(ra, rb); }
+        if (da && db && U[a._ord] >= 0 && U[b._ord] >= 0) { const ra = find(a._ord), rb = find(b._ord); if (ra !== rb) U[ra] = rb; }
         const svA = arb.A.surfaceVel, svB = arb.B.surfaceVel, sv = (svA && (svA.x || svA.y)) || (svB && (svB.x || svB.y));   // a stopped feeder does not keep rocks awake
         // a moving kinematic body (the swing jaw) or a running conveyor wakes whatever sleeps against it
         const kb = b.type === KINEMATIC && (b.vx || b.vy || b.w), ka = a.type === KINEMATIC && (a.vx || a.vy || a.w);
         if (a.type === DYNAMIC && !a.awake && (kb || sv)) { a.awake = true; a.sleepT = 0; }
         if (b.type === DYNAMIC && !b.awake && (ka || sv)) { b.awake = true; b.sleepT = 0; }
         if (da && (sv || kb)) a._block = true;
-        if (db && (sv || (a.type === KINEMATIC && (a.vx || a.vy || a.w)))) b._block = true;
+        if (db && (sv || ka)) b._block = true;
       }
-      const isl = new Map();
-      for (const b of par.keys()) {
-        const r = find(b); let g = isl.get(r);
-        if (!g) { g = { min: Infinity, block: false, list: [] }; isl.set(r, g); }
-        g.list.push(b); if (b.sleepT < g.min) g.min = b.sleepT; if (b._block || !b.canSleep) g.block = true;
-      }
-      for (const g of isl.values()) {
-        if (g.block || g.min < this.sleepTime) continue;
-        for (const b of g.list) { b.awake = false; b.vx = b.vy = b.w = 0; }
-      }
+      for (let i = 0; i < n; i++) { GM[i] = Infinity; GB[i] = 0; }
+      for (let i = 0; i < n; i++) if (U[i] >= 0) { const r = find(i), b = B[i]; if (b.sleepT < GM[r]) GM[r] = b.sleepT; if (b._block || !b.canSleep) GB[r] = 1; }
+      for (let i = 0; i < n; i++) if (U[i] >= 0) { const r = find(i); if (GB[r] || GM[r] < this.sleepTime) continue; const b = B[i]; b.awake = false; b.vx = b.vy = b.w = 0; }
     }
 
     // ---------- queries ----------
@@ -4802,6 +4835,1106 @@ const Career = (() => {
   };
 })();
 
+/* ---- stations.js ---- */
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* stations.js — the list of machines a player can own and run himself, besides the jaw. The contract is in docs/STATIONS.md */
+const Stations = (() => {
+  const all = [];
+  return { all, add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); }, get: (id) => all.find(x => x.id === id) || null, owned: (s) => all.filter(d => d.owned(s)) };
+})();
+
+/* ---- cone.js ---- */
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   cone.js — cone crusher, cut through the middle. No DOM here.
+   The head hangs from a pivot above and is swung by an eccentric below: when the left side closes, the right side opens.
+   The bowl (outer liner) screws up and down to change the setting; hydraulic cylinders hold it down. Too much force
+   lifts it (ring bounce), and steel lifts it all the way until the piece has passed.
+   Not part of the game bundle yet: only the test page (playable/) uses it. Stones are the game's own (rocks.js, sim.js).
+
+   Real numbers (makers' brochures, see RESEARCH-MECH): size, weight, motor power, setting range, tonnes per hour.
+   Estimates (marked EST): throw, eccentric speed, clamp force, how force grows with a tight setting, share of flat stone.
+   ============================================================ */
+const CONES = [
+  { id: 0, name: 'Cone 800', head: 800, mmpx: 0.8, kw: 90, kg: 5400, css: [10, 32], cssStd: 20, feedMm: [25, 96], tph: [40, 170], rpm: 340, stroke: 24, Fc: 1150e3, ring: 7.2, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.16 },
+  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 200, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 }
+];
+// all in world units (1 unit = mmpx mm); 0,0 = the machine's axis at the top of the crushing face; y down
+const CG = {
+  P: { x: 0, y: -208 },                                   // pivot of the head
+  M: [[62, -160], [190, -20], [330, 200], [500, 400]],    // the mantle, from the feed plate down (right side)
+  OPEN: 178, PAR: 0.84,                                   // feed opening; how much of the lower face is parallel to the bowl
+  THROAT: -345, RIM: [430, -500],                         // top of the bowl, rim of the hopper
+  BELT_Y: 1000, BELT_X0: 470, SCALE: -640, INC: -700, HEAD: [-1560, 752],   // product belt: tail, belt scale, foot of the incline, head
+  FEED_Y: -650, FEED_X: -350, FEED_X0: -840,              // feed belt
+  GROUND: 1130, OUT: 424
+};
+
+class ConeSim {
+  constructor(o = {}) {
+    const T = this.tier = CONES[o.size ?? 1];
+    this.isPlant = 'cone'; this.mmpx = T.mmpx; this.rng = makeRng(o.seed ?? (Date.now() & 0xffffff));
+    this.g = 9810 / this.mmpx; this.beltV = 1250 / this.mmpx; this.feedV = 1150 / this.mmpx;
+    this.world = new Phys.World({ gy: this.g, velIters: 6, posIters: 2 }); this.world.sleepLin = 12 / this.mmpx;
+    this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false };
+    this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
+    this.K = 4.2;                                         // EST: the picture is a slice; the whole ring is about this many slices
+    this.mat = MATS[o.mat || 'gneis'];
+    this.set = { css: o.css ?? T.cssStd, rpm: T.rpm, tph: o.tph ?? 0, auto: o.auto ?? true };
+    this.source = o.source || 'belt';                     // 'belt': its own feed belt; 'ext': something above drops stones in (offer)
+    this.debt = 0; this.pileT = 0; this.lift = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
+    this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0 };
+    this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 };
+    this.hist = new Float64Array(ConeSim.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
+    this.build(); this.drive0();
+  }
+  // ---------- geometry ----------
+  static lowerN() { const [a, b] = [CG.M[2], CG.M[3]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { x: (b[1] - a[1]) / l, y: -(b[0] - a[0]) / l, l }; }
+  // the bowl's working face (right side) at setting 0 + half the stroke, bowl not screwed up: bottom, start of the parallel zone, mouth
+  static bowlPts(strokePx) {
+    const n = ConeSim.lowerN(), [, m1, m2, m3] = CG.M, g = strokePx / 2, un = Math.hypot(m2[0] - m1[0], m2[1] - m1[1]), nu = { x: (m2[1] - m1[1]) / un, y: -(m2[0] - m1[0]) / un };
+    const t = CG.PAR, pb = [m3[0] + (m2[0] - m3[0]) * t, m3[1] + (m2[1] - m3[1]) * t], ex = 0.03;
+    return [[m3[0] + (m3[0] - m2[0]) * ex + n.x * g, m3[1] + (m3[1] - m2[1]) * ex + n.y * g], [pb[0] + n.x * g, pb[1] + n.y * g], [m1[0] + nu.x * CG.OPEN - 6, m1[1] + nu.y * CG.OPEN + 4]];
+  }
+  build() {
+    const T = this.tier, W = this.world, o = { friction: 0.45, restitution: 0.08 }, k = 1 / this.mmpx;
+    this.strokePx = T.stroke * k;
+    const n = this.n = ConeSim.lowerN(), rx = CG.M[3][0] - CG.P.x, ry = CG.M[3][1] - CG.P.y;
+    this.amp = this.strokePx / 2 / Math.abs(-ry * n.x + rx * n.y);
+    // the head: one moving body, hung at the pivot
+    const head = this.headB = new Phys.Body(Phys.KINEMATIC, CG.P.x, CG.P.y, 0); head.tag = 'mantle';
+    const L = ([x, y], s = 1) => ({ x: x * s - CG.P.x, y: y - CG.P.y }), M = CG.M, u = { side: 'M' };
+    head.addShape([L(M[1]), L(M[0]), L([0, -184]), L(M[0], -1), L(M[1], -1)].reverse(), { ...o, friction: 0.3, user: u });
+    head.addShape([L(M[2]), L(M[1]), L(M[1], -1), L(M[2], -1)], { ...o, user: u });
+    head.addShape([L(M[3]), L(M[2]), L(M[2], -1), L(M[3], -1)], { ...o, user: u });
+    head.addShape([L([500, 400]), L([500, 440]), L([-500, 440]), L([-500, 400])], { ...o, user: u });
+    W.add(head);
+    // the bowl: one body for both sides, moved by the setting, by bounce and by the clearing stroke
+    const bowl = this.bowlB = new Phys.Body(Phys.KINEMATIC, 0, 0, 0); bowl.tag = 'bowl'; this.bowlP = ConeSim.bowlPts(this.strokePx);
+    const [b0, b1, b2] = this.bowlP, R = CG.RIM, tx = b2[0] + 4;
+    for (const s of [1, -1]) {
+      const q = (...p) => bowl.addShape(p.map(([x, y]) => ({ x: x * s, y })), { ...o, user: { side: 'B' } });
+      q(b0, b1, [b1[0] + 130, b1[1]], [b0[0] + 90, b0[1]]); q(b1, b2, [b2[0] + 170, b2[1]], [b1[0] + 130, b1[1]]);
+      q(b2, [tx, CG.THROAT], [tx + 150, CG.THROAT], [b2[0] + 170, b2[1]]); q([tx, CG.THROAT], R, [R[0] + 60, R[1]], [tx + 150, CG.THROAT]);
+    }
+    W.add(bowl);
+    if (this.source === 'belt') {
+      const f = new Phys.Body(Phys.STATIC); f.tag = 'feed';
+      this.feedShape = f.addShape([{ x: CG.FEED_X0 - 250, y: CG.FEED_Y }, { x: CG.FEED_X, y: CG.FEED_Y }, { x: CG.FEED_X - 10, y: CG.FEED_Y + 40 }, { x: CG.FEED_X0 - 250, y: CG.FEED_Y + 40 }], { friction: 0.85, restitution: 0.02, surfaceVel: { x: 0, y: 0 }, tag: 'belt' });
+      f.addShape([{ x: 96, y: -900 }, { x: 136, y: -900 }, { x: 110, y: -560 }, { x: 70, y: -560 }], { friction: 0.4, restitution: 0.02 });   // the plate that stops the throw of the belt
+      W.add(f);
+    }
+    this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
+  }
+  // how far the bowl is screwed up for a setting (mm)
+  cssLift(css) { return css / this.mmpx / -this.n.y; }
+  // gap across the parallel zone now (mm), side 0 = left, 1 = right
+  gapNow(side) { return Math.max(1, ((this.liftOf(side)) * -this.n.y + this.strokePx / 2 - this.swing(side)) * this.mmpx); }
+  liftOf(side) { return this.lift0 + this.lift[side]; }
+  swing(side) { return this.strokePx / 2 * Math.cos(this.m.theta) * (side ? 1 : -1); }   // + = the head leans to this side
+  gapOpen(side) { return Math.max(1, (this.liftOf(side) * -this.n.y + this.strokePx) * this.mmpx); }
+  gapAt(x, y) {   // px, across the chamber at a height
+    const s = x > 0 ? 1 : 0, g = this.gapNow(s) / this.mmpx, y1 = this.bowlP[1][1] - this.liftOf(s), y2 = this.bowlP[2][1] - this.liftOf(s);
+    return y >= y1 ? g : lerp(g, CG.OPEN + this.liftOf(s) * 0.4, clamp((y1 - y) / (y1 - y2), 0, 1.4));
+  }
+  faceX(y) { const M = CG.M; for (let i = 1; i < 4; i++) if (y <= M[i][1]) { const t = (y - M[i - 1][1]) / (M[i][1] - M[i - 1][1]); return M[i - 1][0] + (M[i][0] - M[i - 1][0]) * t; } return 500; }
+  pose(dt, snap) {
+    const m = this.m, a = -this.amp * Math.cos(m ? m.theta : 0), h = this.headB, b = this.bowlB, y = -this.lift0 - (this.lift[0] + this.lift[1]) / 2, ba = (this.lift[0] - this.lift[1]) / 1100;
+    if (snap) { h.a = a; b.y = y; b.a = ba; h.dirty = b.dirty = true; return; }
+    h.w = (a - h.a) / dt; b.vy = (y - b.y) / dt; b.w = (ba - b.a) / dt;
+  }
+  // ---------- drive: the same induction motor and V-belts as the jaw (machine.js) ----------
+  drive0() {
+    const T = this.tier, M = this.m = { theta: 0, state: 'run', pendingJ: 0, block: 0, beltSlip: 0, heat: 0, stallT: 0, amps: 0, power: 0, energyJ: 0, runup: 0, timer: 0, feedV: 0, feedDeck: this.feedShape };
+    M.Prated = T.kw * 1000; M.slip = 0.03; this.setRpm(this.set.rpm); M.w = M.w0;
+  }
+  setRpm(r) { const M = this.m; this.set.rpm = r; M.w0 = r / 60 * TAU; M.T0 = M.Prated / (this.tier.rpm / 60 * TAU); M.wSync = M.w0 / (1 - M.slip); M.I = 2 * M.Prated * 0.9 / Math.pow(this.tier.rpm / 60 * TAU, 2); }
+  setCss(v) { this.set.css = clamp(v, this.tier.css[0], this.tier.css[1]); }
+  start() { const M = this.m; if (M.state !== 'stop') return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
+  stop() { const M = this.m; if (M.state !== 'run') return false; M.state = 'stop'; this.emit('stop'); return true; }
+  // the clearing stroke: the cylinders push the bowl right up and the chamber empties; possible when the head stands or runs
+  clear() { if (this.clearing > 0) return false; this.clearing = 3.4; if (this.m.state === 'trip') this.m.state = 'stop'; this.emit('clearing', { hydro: true }); return true; }
+  on(fn) { this.listeners.push(fn); }
+  event(t, o) { for (const f of this.listeners) f(t, o || {}); }
+  drive(dt) {
+    const M = this.m, on = M.state === 'run'; let Tm = 0;
+    if (on) {
+      const s = (M.wSync - M.w) / M.wSync; Tm = (s <= 0 ? s / M.slip : s < 0.15 ? Math.min(2.6, s / M.slip) : lerp(2.6, 1.8, clamp((s - 0.15) / 0.85, 0, 1))) * M.T0;
+      const cap = 2.2 * M.T0; M.beltSlip = Tm > cap ? clamp((Tm - cap) / M.T0, 0, 1) : 0; Tm = Math.min(Tm, cap);
+    } else M.beltSlip = 0;
+    const fr = (0.10 + 0.05 * M.w / M.w0) * M.T0 * Math.sign(M.w), bl = M.block > 0 && M.w > 0 ? M.block * M.T0 : 0;
+    M.w = Math.max(0, M.w + (Tm - fr - bl) / M.I * dt);
+    if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ * this.K / M.I)); M.pendingJ = 0; }
+    if (!on && M.w < 0.05) M.w = 0;
+    M.power = on ? Math.max(0, Tm) * M.w : 0; M.energyJ += M.power * dt;
+    const ir = on ? Math.abs(Tm) / M.T0 : 0; M.amps += ((on ? (0.3 + 0.7 * ir) * this.tier.kw * 1.72 : 0) - M.amps) * Math.min(1, dt * 6);
+    this.load = (this.load || 0) + (ir - (this.load || 0)) * Math.min(1, dt * 2.5);
+    if (M.runup > 0) M.runup = on && M.w < 0.95 * M.w0 ? M.runup - dt : 0;
+    const dH = (ir * ir - 1.05) * dt / 7; M.heat = Math.max(0, M.heat + (M.runup > 0 ? Math.min(0, dH) : dH));
+    if (on && M.w < 0.3 * M.w0) M.stallT += dt; else M.stallT = Math.max(0, M.stallT - dt);
+    if (on && (M.heat > 1 || M.stallT > (M.runup > 0 ? 5 : 1.4))) { M.state = 'trip'; M.why = M.heat > 1 ? 'heat' : 'stall'; this.D.trips++; this.emit('trip'); this.event('trip', { why: M.why }); }
+    M.theta += M.w * dt; M.block = 0;
+  }
+  // ---------- the bowl: setting, bounce, steel, clearing ----------
+  bowlStep(dt) {
+    const T = this.tier, k = 1 / this.mmpx, M = this.m;
+    this.lift0 += clamp(this.cssLift(this.set.css) - this.lift0, -26 * k * dt, 26 * k * dt);   // the ring is turned by hydraulic motors: 26 mm up or down a second
+    this.clearing = Math.max(0, this.clearing - dt);
+    const top = 92 * k * (T.mmpx / 1.2);
+    for (const s of [0, 1]) {
+      const over = this.F[s] / T.Fc - 1; let want = over > 0 ? Math.min(26 * k * T.mmpx / 1.2, over * 60 * k * T.mmpx / 1.2) : 0, up = 700 * k, dn = 150 * k;
+      if (this.tramp && this.tramp.s === s) { want = Math.max(want, this.tramp.up); up = 420 * k; }
+      if (this.clearing > 0.7) { want = top; up = 90 * k; dn = 60 * k; }
+      const l0 = this.lift[s], l = l0 + clamp(want - l0, -dn * dt, up * dt); this.lift[s] = l;
+      if (over > 0 && l0 < 1.5 && l >= 1.5 && !this.tramp && !this.clearing) { this.D.bounces++; this.bounceT = 0.5; this.bounceRate = (this.bounceRate || 0) + 1; this.emit('relief', { x: (s ? 1 : -1) * 600, y: 330 }); this.event('bounce', { s }); }
+      if (l0 > 1.5 && l <= 1.5 && !this.clearing) this.emit('impact', { x: (s ? 1 : -1) * 600, y: 330, v: 1.4, m: 200, steel: true });
+      if (l > 1.5 && over > 0) M.block = Math.max(M.block, 0.35 + Math.min(1, over));
+    }
+    this.bounceRate = (this.bounceRate || 0) * Math.exp(-dt / 3); this.bounceT = Math.max(0, (this.bounceT || 0) - dt);
+  }
+  // ---------- feeding ----------
+  feedWanted() {
+    const T = this.tier; if (!this.set.auto) return this.set.tph;
+    // level control: the feeder follows the level in the hopper (a real option on these machines)
+    const e = (this.target ?? 0.76) - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
+    return clamp(want, 0, T.tph[1] * 1.15) * clamp(1 + (0.94 - this.load) * 5, 0, 1);   // and it holds back when the motor nears its limit
+  }
+  feedStep(dt) {
+    if (this.source !== 'belt') return;
+    const T = this.tier, on = this.m.state === 'run' && !this.holdFeed && this.clearing <= 0, v = on ? this.feedV : 0;
+    this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
+    if (this.level > 1.1) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
+    if (!on) return;
+    const w = this.feedWanted(); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
+    const fl = this.set.fines ?? 0.08;
+    while (this.debt > 0) {
+      const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
+      const b = this.offer(d, x, y, v, 0); if (!b) break; let kg = b.rock.mass;
+      const f = kg * fl; for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 2, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
+      this.debt -= kg;
+    }
+    if (this.steelDue) { this.steelDue = 0; this.addSteel(CG.FEED_X0, CG.FEED_Y - 40, v); }
+  }
+  take(kg) { this.bal.in += kg; this.inKg.push([this.time, kg]); }
+  offer(dmm, x, y, vx, vy, mat = this.mat) {
+    const R = dmm / 2 / this.mmpx / 0.88, fol = this.rng() * Math.PI, p = Rocks.genBlockPoly(R, mat, this.rng, fol), b = this.addRock(p, x, y, this.rng() * TAU, mat, { fol });
+    if (b) { b.vx = vx; b.vy = vy; this.take(b.rock.mass); } return b;
+  }
+  // a digger tooth: thicker than the setting, so only the hydraulics can let it through
+  addSteelPoly(mmpx = this.mmpx) { const k = this.tier.mmpx / 1.2 / mmpx, l = 215 * k, h = 66 * k; return [[-l / 2, -h / 2], [l * 0.28, -h * 0.4], [l / 2, -h * 0.1], [l / 2, h * 0.14], [l * 0.28, h * 0.42], [-l / 2, h / 2]].map(([a, b]) => ({ x: a, y: b, f: false })); }
+  addSteel(x, y, vx = 0) { const b = this.addRock(this.addSteelPoly(), x, y, 0.1, MATS.steel); b.vx = vx; this.bal.steelIn++; this.emit('steelIn'); return b; }
+  steel() { if (this.source === 'belt') { this.steelDue = 1; } else this.addSteel(0, CG.THROAT - 260); }
+  // ---------- crushing ----------
+  crushStep(dt) {
+    const M = this.m, tM = new Map(), tB = new Map(), head = this.headB, bowl = this.bowlB, T = this.tier, w01 = clamp(M.w / M.w0, 0, 1.1);
+    for (const b of this.rocks) for (const arb of b.touch) {
+      const o = arb.A.body === b ? arb.B.body : arb.A.body, p = arb.pts[0]; if (!p) continue;
+      if (o === head) { const sg = arb.A.body === b ? -1 : 1, v = head.velAt(p.x, p.y), vn = (v.x * arb.nx + v.y * arb.ny) * sg, q = tM.get(b); if (!q || vn > q.vn) tM.set(b, { vn, x: p.x, y: p.y }); }
+      else if (o === bowl) tB.set(b, { x: p.x, y: p.y });
+    }
+    const want = [0, 0], done = new Set(), Fav = T.Fc / T.ring * 1.5;
+    for (const [b0, cm] of tM) {
+      if (cm.vn < 1 || done.has(b0) || b0.dead || cm.y < -150) continue;
+      const s = cm.x > 0 ? 1 : 0, prev = new Map([[b0, null]]); let q = [b0], end = null;
+      for (let d = 0; d < 4 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tB.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o) || (o.x > 0 ? 1 : 0) !== s) continue; prev.set(o, b); nq.push(o); } } q = nq; }
+      if (!end) continue;
+      const chain = []; for (let b = end; b; b = prev.get(b)) chain.push(b);
+      const cf = tB.get(end), ang = Math.atan2(cf.y - cm.y, cf.x - cm.x); let w = null, wF = Infinity; const steel = chain.find(b => b.rock.steel);
+      for (const b of chain) { done.add(b); const r = b.rock; if (r.steel || this.time - r.born < 0.07) continue; const F = Rocks.Fcrit(r, ang); if (F < wF) { wF = F; w = b; } }
+      if (steel && (!w || chain.length === 1)) { this.trampHit(steel, s, dt); continue; }
+      if (!w) continue;
+      want[s] += Math.min(wF, Fav) * T.ring;
+      if (wF > Fav) { M.block = Math.max(M.block, 0.5); continue; }
+      const r = w.rock; r.crushT += dt * Math.min(34, (Fav / wF - 1) * 9 + 1.5) * (0.4 + 0.6 * w01); r.nipped = 2;
+      if (r.crushT > 0.35 && r.stage === 0 && r.rad > 26) { r.stage = 1; this.crackRock(w, ang); }
+      if (r.crushT >= 1) this.crush(w, { ang, cm, cf, n: chain.length, s, ratio: Fav / wF });
+    }
+    if (this.tramp && this.tramp.b.dead) this.tramp = null;
+    // the packed bed itself: the more of the open gap the stroke takes up, the harder it is to squeeze (EST)
+    for (const s of [0, 1]) {
+      const open = this.gapOpen(s), comp = T.stroke / open, cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, f = this.fill[s], hard = this.mat.is50 / 7.4;
+      const bed = Math.pow(clamp(f, 0, 1.2), 1.4) * Math.exp(5.4 * (comp - 0.545)) * Math.pow(hard, 0.8) * cl; this.bed = bed;
+      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * dt / this.K;
+      this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.035);
+    }
+  }
+  trampHit(b, s, dt) {
+    const t = this.tramp; const cap = 84 / this.mmpx * this.tier.mmpx / 1.2;
+    if (!t || t.b !== b) { this.tramp = { b, s, up: this.lift[s] + 12, t: 0 }; this.D.tramps++; this.emit('relief', { x: b.x, y: b.y }); this.emit('sparks', { x: b.x, y: b.y }); this.event('tramp'); return; }
+    t.s = s; t.up = Math.min(cap, t.up + 260 / this.mmpx * dt); this.m.block = Math.max(this.m.block, 0.8); if (this.rng() < dt * 8) this.emit('sparks', { x: b.x, y: b.y });
+  }
+  // one stone breaks. Alone between the liners it splits into slabs; squeezed among others it breaks into blocks
+  crush(b, i) {
+    if (b.dead) return; const r = b.rock, mat = r.mat, R = r.rad, gap = this.gapAt(b.x, b.y), rel = 2 * R / Math.max(16, gap), alone = i.n === 1, lp = (p) => b.toLocal(p.x, p.y), a = lp(i.cm), f = lp(i.cf);
+    let cells;
+    if (alone && this.rng() < 0.75) {
+      const la = Math.atan2(f.y - a.y, f.x - a.x), n = rel > 1.5 ? 2 : 1, L = []; for (let k = 0; k < n; k++) { const off = (n === 1 ? (this.rng() - 0.5) * 0.4 : (k ? 0.32 : -0.32) + (this.rng() - 0.5) * 0.2) * R; L.push({ x: (a.x + f.x) / 2 - Math.sin(la) * off, y: (a.y + f.y) / 2 + Math.cos(la) * off, a: la + (this.rng() - 0.5) * 0.3 }); }
+      cells = Rocks.lineCells(r.poly, L);
+    } else {
+      const K = clamp(Math.round(1.6 + rel * 0.8), 2, 4), dm = 0.62 * Math.sqrt(r.A / K), S = [], add = (x, y) => { if (!Poly.contains(r.poly, x, y)) return; for (const q of S) if ((q.x - x) ** 2 + (q.y - y) ** 2 < dm * dm) return; S.push({ x, y }); };
+      add(a.x * 0.6, a.y * 0.6); add(f.x * 0.6, f.y * 0.6); for (let t = 0; S.length < K && t < 60; t++) add((this.rng() * 2 - 1) * R * 0.85, (this.rng() * 2 - 1) * R * 0.85);
+      if (S.length < 2) { S.length = 0; S.push({ x: a.x * 0.5, y: a.y * 0.5 }, { x: f.x * 0.5, y: f.y * 0.5 }); }
+      cells = Rocks.voronoiCells(r.poly, S);
+    }
+    if (cells.length < 2) return;
+    const E = 0.27 * Rocks.bondJ(mat, r.mass, r.De, r.De * 0.5); this.m.pendingJ += E; this.D.crushes++;
+    const fz = { x: (i.cm.x + i.cf.x) / 2, y: (i.cm.y + i.cf.y) / 2 }, fines = 0.02 + 0.03 * (1 - mat.is50 / 12);
+    this.emit(r.De > 45 * this.mmpx ? 'crush' : 'chip', { x: b.x, y: b.y, size: r.De, mass: r.mass, mat: mat.key, E }); this.emit('dust', { x: fz.x, y: fz.y, amount: 0.12 + r.mass * fines, mat: mat.key });
+    this.pieces(b, cells, fz, r.mass * fines, alone);
+  }
+  // the stone is replaced by its pieces; small ones become grains. The mass is always shared out exactly
+  pieces(b, cells, fz, finesKg, alone) {
+    const r = b.rock, c = Math.cos(b.a), s = Math.sin(b.a), nR = this.rocks.length, minA = nR < 38 ? 340 : nR < 52 ? 430 : 620, out = []; let geo = 0;
+    this.removeRock(b); cells = cells.map(q => ({ q, A: Math.abs(Poly.area(q)) })).filter(o => o.A > 2).sort((p, q) => q.A - p.A); for (const o of cells) geo += Math.pow(o.A, 1.12);   // (small pieces are thinner too)
+    const left = r.mass - finesKg; let given = 0;
+    cells.forEach((o, k) => {
+      const kg = k === cells.length - 1 ? left - given : left * Math.pow(o.A, 1.12) / geo; given += kg;
+      const cen = Poly.centroid(o.q), loc = o.q.map(q => ({ x: q.x - cen.x, y: q.y - cen.y, f: q.f })), rx = cen.x * c - cen.y * s, ry = cen.x * s + cen.y * c, x = b.x + rx, y = b.y + ry;
+      const vx = b.vx - b.w * ry + (this.rng() - 0.5) * 60, vy = b.vy + b.w * rx + (this.rng() - 0.3) * 50, th = Math.min(r.th, 2.2 * Math.sqrt(o.A)), mw = Poly.minWidth(loc);
+      if (o.A >= minA && mw >= 9) {
+        const nb = this.addRock(loc, x, y, b.a, r.mat, { tex: r.tex, tox: r.tox + cen.x, toy: r.toy + cen.y, thick: th });
+        if (nb) { nb.setMass(kg, kg * Poly.inertia(nb.rock.poly)); nb.rock.mass = kg; nb.vx = vx; nb.vy = vy; nb.w = b.w + (this.rng() - 0.5) * 2; if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; } else if (r.pcv) { nb.rock.pcv = r.pcv; nb.rock.pcvk = r.pcvk; nb.rock.pox = r.pox + cen.x; nb.rock.poy = r.poy + cen.y; } out.push(nb); return; }
+      }
+      const sz = Math.max(2, ConeSim.sieve(mw * this.mmpx, Math.sqrt(4 * o.A / Math.PI) * this.mmpx, th * this.mmpx)), n = sz / this.mmpx > 17 ? 2 : 1;
+      for (let i = 0; i < n; i++) this.grain(x + (this.rng() - 0.5) * mw * 0.5, y + (this.rng() - 0.5) * mw * 0.5, vx, vy, kg / n, sz * (n > 1 ? 0.6 + this.rng() * 0.4 : 1), r.mat, clamp(lerp(0.46, 0.05, clamp(this.fill[b.x > 0 ? 1 : 0] / 0.85, 0, 1)) + (alone ? 0.12 : 0), 0, 1));   // EST: how much flat stone a half-empty chamber makes
+    });
+    for (let i = 0; i < 2; i++) this.grain(fz.x + (this.rng() - 0.5) * 16, fz.y + (this.rng() - 0.5) * 16, (this.rng() - 0.5) * 220, -this.rng() * 120, finesKg / 2, this.rng.range(0.4, 6), r.mat, 0.1);
+    return out;
+  }
+  static sieve(minW, De, th) { return [minW, De * 1.1, th].sort((p, q) => p - q)[1]; }
+  grain(x, y, vx, vy, kg, size, mat, flat) { if (kg <= 0) return; this.parts.push({ x, y, vx, vy, r: clamp(size / this.mmpx * 0.5, 1.1, 13), kg, size, mat, c: mat.grav[(this.rng() * 4) | 0], st: 0, rot: this.rng() * 6.28, flat, id: (this.rng() * 1e6) | 0 }); }
+  // ---------- grains ----------
+  // grains bounce off the liners and the stones; in the parallel zone they are squeezed again, down to the gap
+  partStep(dt) {
+    this.buildGrid(); const G = this.grid, cs = 48, g = this.g, P = this.parts, big = this._big, sq = [0, 1].map(s => this.m.w > 3 && -Math.sin(this.m.theta) * (s ? -1 : 1) > 0.25);
+    let w = 0;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i];
+      if (p.st === 0) {
+        p.vy += g * dt; p.vx *= 0.996; p.x += p.vx * dt; p.y += p.vy * dt;
+        const l0 = G.get(Math.floor(p.x / cs) * 4096 + Math.floor(p.y / cs));
+        for (const l of [l0, big]) if (l) for (const s of l) {
+          const a = s.aabb; if (p.x < a.x0 || p.x > a.x1 || p.y < a.y0 || p.y > a.y1) continue;
+          const wv = s.wv, wn = s.wn, rr = s.body.rock ? 0 : Math.min(5, p.r * 0.5); let best = -Infinity, bi = -1;
+          for (let k = 0; k < wv.length; k++) { const d = wn[k].x * (p.x - wv[k].x) + wn[k].y * (p.y - wv[k].y); if (d > rr) { bi = -1; break; } if (d > best) { best = d; bi = k; } }
+          if (bi < 0) continue;
+          const n = wn[bi]; p.x += n.x * (rr - best + 0.2); p.y += n.y * (rr - best + 0.2);
+          const b = s.body; let sx = 0, sy = 0; if (b.type !== Phys.STATIC) { sx = b.vx - b.w * (p.y - b.y); sy = b.vy + b.w * (p.x - b.x); } if (s.surfaceVel) sx += s.surfaceVel.x;
+          const rx = p.vx - sx, ry = p.vy - sy, vn = rx * n.x + ry * n.y; if (vn < 0) { const tx = rx - vn * n.x, ty = ry - vn * n.y, k = Math.max(0, 1 + 0.42 * vn / (Math.hypot(tx, ty) || 1)); p.vx = sx + tx * k - vn * n.x * 0.15; p.vy = sy + ty * k - vn * n.y * 0.15; }
+        }
+        if (p.y > 150 && p.y < 400 && Math.abs(p.x) < 620) {
+          const s = p.x > 0 ? 1 : 0;
+          if (sq[s]) {
+            const lim = this.gapNow(s); let z = p.size;
+            if (z > lim * 1.05 && p.y > 230) z = lim * (0.6 + this.rng() * 0.42) * (1 + 0.4 * (1 - clamp(this.fill[s], 0, 1)));   // (alone, a flat piece slips through on its edge)
+            else if (z > 3 && this.rng() < dt * 2.2 * clamp(this.fill[s], 0, 1) * (this.tier.stroke / this.gapOpen(s))) z *= 0.5 + this.rng() * 0.35;   // stone on stone in a full chamber: finer and rounder
+            if (z < p.size) { this.m.pendingJ += 0.27 * Rocks.bondJ(p.mat, p.kg, p.size, z); p.flat = lerp(p.flat, 0.06 + 0.62 * (1 - clamp(this.fill[s], 0, 1)), 0.5); p.size = z; p.r = clamp(z / this.mmpx * 0.5, 1.1, 13); }
+          }
+        }
+        if (p.y > CG.OUT) { p.st = 1; p.vx = clamp(p.vx, -120, 120); }
+        else if (p.y > 300 && Math.abs(p.x) > 640 || Math.abs(p.x) > 1200) { p.x = (this.rng() - 0.5) * 100; p.y = CG.THROAT; p.vx = p.vy = 0; }   // spilt over the rim: shovelled back
+      } else this.outStep(p, p.r, dt);
+      if (p.gone) continue; P[w++] = p;
+    }
+    P.length = w;
+  }
+  // below the chamber: down past the frame, onto the belt, over the scale, up the incline and onto the pile
+  chuteX(y) { return y < 830 ? 560 : lerp(560, 430, clamp((y - 830) / 130, 0, 1)); }
+  outStep(p, r, dt) {
+    if (p.st === 1) {
+      p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const lim = this.chuteX(p.y) - r; if (Math.abs(p.x) > lim) { p.x = Math.sign(p.x) * lim; p.vx = -Math.sign(p.x) * Math.max(40, Math.abs(p.vx) * 0.4 + (p.y > 830 ? p.vy * 0.45 : 0)); }
+      const hub = p.y > 470 && p.y < 800 ? 250 : 0; if (Math.abs(p.x) < hub) { p.x = Math.sign(p.x || 1) * hub; p.vx = Math.sign(p.x) * 90; }
+      if (p.y > CG.BELT_Y - r * 0.7) { p.st = 2; p.y = CG.BELT_Y - r * 0.7 - (p.lay = this.rng() * Math.min(26, 6 + this.tphOut / this.tier.tph[1] * 34)); p.va = 0; if (p.poly) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, belt: true }); }
+    } else if (p.st === 2) {
+      p.x -= this.beltV * dt; if (p.x < CG.INC) { const H = CG.HEAD, k = (CG.INC - p.x) / (CG.INC - H[0]); p.y = CG.BELT_Y - r * 0.7 - (p.lay || 0) - k * (CG.BELT_Y - H[1]); if (k >= 1) { if (this.atHead && !p.counted && this.atHead(p)) { p.gone = 1; return; } p.st = 3; p.vx = -this.beltV * 0.9; p.vy = -this.beltV * 0.2; } }
+      if (!p.poly && !p.thin && p.counted && p.x < -880) { p.thin = 1; if (p.id % 3) { p.gone = 1; } else p.r *= 1.3; }   // past the scale and off to the pile: one grain stands for three
+      if (!p.counted && !this.atHead && p.x < CG.SCALE) { p.counted = 1; this.weigh(p); }
+    } else { p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > this.pileTop(p.x)) p.gone = 1; }
+  }
+  pile() { const R = Math.pow(this.pileT * 1.2, 1 / 3) * 900 / this.mmpx; return { cx: CG.HEAD[0] - 190, R: Math.min(620, R), H: Math.min(620, R) * 0.62 }; }
+  pileTop(x) { const p = this.pile(); return CG.GROUND - Math.max(0, p.H * (1 - Math.abs(x - p.cx) / Math.max(1, p.R))); }
+  weigh(p) {
+    if (p.mat.steel) { this.bal.steelOut++; this.emit('steelOut'); this.event('steelOut'); return; }
+    this.bal.out += p.kg; this.pileT += p.kg * this.K / 1000; this.outKg.push([this.time, p.kg]);
+    let i = 0; while (i < ConeSim.SZ.length && p.size > ConeSim.SZ[i]) i++; this.hist[i] += p.kg; this.flatKg += p.kg * p.flat; this.shapeKg += p.kg;
+  }
+  // ---------- meters ----------
+  meters(dt) {
+    const f = [0, 0], M = CG.M; let head = 0;
+    for (const b of this.rocks) { if (b.y > 400 || b.y < -520 || Math.abs(b.x) > 480) continue; if (b.y > -40) f[b.x > 0 ? 1 : 0] += b.rock.A; else head += b.rock.A; }
+    for (const p of this.parts) if (p.st === 0 && p.y > 0 && p.y < 400) f[p.x > 0 ? 1 : 0] += p.r * p.r * 3;
+    for (const s of [0, 1]) this.fill[s] += (clamp(f[s] / 28500, 0, 1.3) - this.fill[s]) * Math.min(1, dt * 5);
+    const lv = clamp((f[0] + f[1]) / 57000, 0, 1) * 0.5 + clamp(head / 88000, 0, 1.4) * 0.5; this.level += (lv - this.level) * Math.min(1, dt * 4); void M;
+    const T0 = 6; for (const [q, key] of [[this.outKg, 'tphOut'], [this.inKg, 'tphIn']]) { while (q.length && q[0][0] < this.time - T0) q.shift(); let s = 0; for (const e of q) s += e[1]; const t = s / Math.min(T0, Math.max(1.5, this.time)) * 3.6 * this.K; this[key] += (t - this[key]) * Math.min(1, dt * 3); }
+    const k = Math.exp(-dt / 9); for (let i = 0; i < this.hist.length; i++) this.hist[i] *= k; this.flatKg *= k; this.shapeKg *= k;
+  }
+  get cubic() { return this.shapeKg > 0.5 ? 1 - this.flatKg / this.shapeKg : null; }
+  // share by weight that passes a sieve of x mm; and the sieve that a share passes
+  passing(x) { const S = ConeSim.SZ; let t = 0, a = 0; for (let i = 0; i < this.hist.length; i++) t += this.hist[i]; if (t < 0.5) return null; for (let i = 0; i < S.length; i++) { const lo = i ? S[i - 1] : 0; if (x >= S[i]) a += this.hist[i]; else { a += this.hist[i] * clamp((x - lo) / (S[i] - lo), 0, 1); break; } } return a / t; }
+  sizeAt(q) { if (this.passing(1) == null) return null; let lo = 0, hi = 300; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (this.passing(m) < q) lo = m; else hi = m; } return hi; }
+  inside() { let k = 0; for (const b of this.rocks) if (!b.rock.steel) k += b.rock.mass; for (const p of this.parts) if (!p.counted) k += p.kg; for (const p of this.fly) if (!p.counted && !p.mat.steel) k += p.kg; return k; }
+  // ---------- one step ----------
+  step(dt) {
+    this.time += dt; this.stepN++;
+    this.drive(dt); this.bowlStep(dt); this.pose(dt); this.feedStep(dt);
+    for (const b of this.rocks) { b.canSleep = false; if (!b.awake) b.wake(); if (!b.rock.steel) b.shapes[0].friction = b.y > -470 && b.y < 440 ? 0.34 : 0.72; }   // the swinging head keeps shaking the packed stones: they slip past each other instead of arching
+    this.world.step(dt); this.crushStep(dt);
+    for (const e of this.world.events) { if (e.speed < 170) continue; const a = e.A.body.rock, b = e.B.body.rock, m = Math.min(a ? a.mass : 1e9, b ? b.mass : 1e9); this.emit('impact', { x: e.x, y: e.y, v: e.speed * this.mmpx / 1000, m, steel: !a || !b || a.steel || b.steel, belt: e.A.tag === 'belt' || e.B.tag === 'belt', mat: (a || b).mat.key }); }
+    this.world.events.length = 0;
+    for (let i = this.rocks.length - 1; i >= 0; i--) {
+      const b = this.rocks[i], r = b.rock; if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.5);
+      if (b.y > CG.OUT + Math.min(10, r.rad * 0.4) && Math.abs(b.x) < 640) {   // through: from here on it only falls and rides, so it leaves the physics
+        const min = r.minW, sz = ConeSim.sieve(min, r.De, r.th * this.mmpx); this.removeRock(b); this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: b.w, vx: clamp(b.vx, -150, 150), vy: b.vy, kg: r.mass, mat: r.mat, size: sz, flat: min / Math.max(1, r.De) < 0.62 ? 1 : 0, st: 1 }); if (this.tramp && this.tramp.b === b) this.tramp = null; continue;
+      }
+      if (Math.abs(b.x) > 1450 || b.y > 700 || (b.y > 0 && Math.abs(b.x) > 690)) { b.x = (this.rng() - 0.5) * 200; b.y = CG.THROAT - 100; b.vx = b.vy = 0; b.dirty = true; this.D.spill++; }   // over the rim: put back
+    }
+    const F = this.fly; let w = 0; for (const p of F) { if (p.st !== 2) p.a += p.va * dt; this.outStep(p, p.rock.minW / this.mmpx * 0.5, dt); if (!p.gone) F[w++] = p; else if (this.onGone) this.onGone(p.rock); } F.length = w;
+    if (this.stepN % 2 === 0) this.partStep(dt * 2);
+    if (this.stepN % 6 === 0) this.meters(dt * 6);
+  }
+}
+ConeSim.SZ = [2, 4, 6, 8, 11, 16, 22, 32, 45, 63, 90, 125, 180];
+// the stones, their cracks and the grid are the game's own code
+for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) ConeSim.prototype[k] = Sim.prototype[k];
+
+/* ---- msim.js ---- */
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   msim.js — a plant with another machine than the jaw crusher.
+   Everything round the machine is the game's own: rocks, breaking,
+   grains, the tipper, the feeder, the belt, the stacker and the
+   pile (sim.js). The machine itself is a module (impactor.js,
+   rolls.js) with: T (data), layout(G), build, drive, after,
+   grain, inside, info. No DOM here, so it runs headless in tests.
+   Not part of the game yet: used by playable/ only.
+   ============================================================ */
+// limestone: soft, hardly wears steel. (The game has marble; quarries for road stone have this one)
+if (!MATS.kalk) {
+  const c = (a, al = 1) => `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${al})`, mx = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const m = MATS.kalk = { key: 'kalk', name: 'Limestone', rho: 2650, is50: 3.6, wi: 11.6, ai: 0.03, fol: 0.9, shape: 'blocky', price: 0.9,
+    base: [176, 164, 138], dark: [98, 88, 72], fresh: [220, 212, 192], rind: [164, 138, 98],
+    spk: [[226, 220, 204, .6], [140, 128, 104, .5], [120, 108, 88, .4]], spkD: .0035, spkR: [.6, 2], bands: [[150, 136, 108, .4], [204, 196, 174, .35]], bandW: [5, 14], sparkle: 0 };
+  m.grav = [c(m.fresh), c(mx(m.base, m.fresh, .5)), c(m.base), c(mx(m.base, m.dark, .35))]; m.spkC = m.spk.map(a => c(a, a[3]));
+}
+
+class MachineSim extends Sim {
+  constructor(save, opt = {}) {
+    super(save, opt);
+    const W = this.world, G = Machine.G, mod = this.mod = opt.machine;
+    for (const b of W.bodies.slice()) W.remove(b);                    // (the jaw that Sim built)
+    const T = this.tier = mod.T; this.mmpx = T.mmpx; this.W = T.slices; this.TLm = TL * T.slices;
+    this.g = 9810 / this.mmpx; W.gy = this.g; this.beltV = (T.beltV || 1500) / this.mmpx; W.sleepLin = 12 / this.mmpx;
+    this.health = 1; this.rocks.length = 0; this.parts.length = 0; this._st = null; this.fx.length = 0;
+    this.m = { pendingJ: 0, state: 'stop', w: 0, w0: 1, theta: 0, amps: 0, power: 0, Prated: T.kw * 1000, heat: 0, stallT: 0, block: 0, beltSlip: 0, feedV: 0, timer: 0 };
+    this.set = Object.assign({ feed: 200, auto: true, mat: 'kalk' }, mod.defaults, opt.set);
+    this.leaks = 0; this.fedKg = 0; this.outKg = 0; this.outRate = 0; this.feedRate = 0; this.win = new Float64Array(12); this.winKg = 0; this.breaks = 0; this.tops = [];
+    mod.layout(G);
+    const F = G.FEED, L = T.feeder / this.mmpx; F.x1 = Math.round(F.x0 + L); F.y1 = Math.round(F.y0 - Math.tan(4 * Math.PI / 180) * L);
+    const M = this.m, q = (...p) => p.map(([x, y]) => ({ x, y }));
+    const fd = new Phys.Body(Phys.STATIC); fd.tag = 'feeder';
+    M.feedDeck = fd.addShape(q([F.x0, F.y0], [F.x1, F.y1], [F.x1, F.y1 + 90], [F.x0, F.y0 + 90]), { friction: 0.62, restitution: 0.08, surfaceVel: { x: 0, y: 0 }, tag: 'feeder' });
+    fd.addShape(q([F.x1 - 4, F.y1 - 520], [F.x1 + 36, F.y1 - 520], [F.x1 + 36, F.y1 + 26], [F.x1 - 4, F.y1 + 26]), { friction: 0.5 });
+    W.add(fd); M.feeder = fd;
+    const ch = new Phys.Body(Phys.STATIC); ch.tag = 'chute';
+    ch.addShape(q([G.BELT_X1, 1096], [G.BELT_X1 + 16, 1096], [G.BELT_X1 + 16, G.BELT_Y + 2], [G.BELT_X1, G.BELT_Y + 2]), { friction: 0.4 });
+    M.beltShape = ch.addShape(q([G.BELT_X0 - 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y + 30], [G.BELT_X0 - 20, G.BELT_Y + 30]), { friction: 0.85, restitution: 0.05, surfaceVel: { x: -this.beltV, y: 0 }, tag: 'belt' });
+    W.add(ch); M.chute = ch;
+    mod.build(this);
+  }
+  // ---------- feed ----------
+  load() {
+    const T = this.tier, items = [], mat = MATS[this.set.mat], [lo, hi, x50] = T.feedMm; let a = 0;
+    const want = T.loadA * (0.85 + 0.3 * this.rng()) * clamp(this.set.feed / 300, 0.7, 1.9);   // the faster the feeder, the more the driver brings
+    while (a < want && items.length < 60) { const x = clamp(x50 * Math.pow(-Math.log(1 - this.rng() * 0.999) / Math.LN2, 1 / 1.7), lo, hi); items.push({ mm: x, mat }); a += x * x; }
+    return items;
+  }
+  addRock(poly, x, y, a, mat, o) {
+    const b = super.addRock(poly, x, y, a, mat, o);
+    if (b && this._src === 'blast' && !b.rock.steel) { this.fedKg += b.rock.mass; b.rock.raw = true; }
+    return b;
+  }
+  addPart(x, y, vx, vy, kg, s, mat, passed) {
+    if (this._feeding) this.fedKg += kg;
+    // these machines break far more stones a second than a jaw: of the finest from one break only every third becomes a grain of its own (the weight goes into it)
+    const f = this._pf; if (s < 9 && f && f.n === this.stepN && f.k++ % 3 && f.p.mat === mat && f.p.passed === !!passed && this.parts[this.parts.length - 1] === f.p) { f.p.size = (f.p.size * f.p.kg + s * kg) / (f.p.kg + kg); f.p.kg += kg; return; }
+    super.addPart(x, y, vx, vy, kg, s, mat, passed); if (s < 9) this._pf = { n: this.stepN, k: 1, p: this.parts[this.parts.length - 1] };
+  }
+  updateLoader(dt) { this._feeding = true; const b = this._src; super.updateLoader(dt); this._src = b; this._feeding = false; }
+  dropSteel() {
+    const F = Machine.G.FEED, p = Rocks.genSteelPoly(this.rng, this.mmpx), b = this.addRock(p, F.x0 + 60, F.y0 - 110, this.rng() * TAU, MATS.steel, {});
+    if (b) { b.vx = -300; b.w = 3; this.emit('steelIn'); } return b;
+  }
+  deliver(kg, mm, mat, src, toPile) {
+    super.deliver(kg, mm, mat, src, toPile); if (mat.steel) { this.steelKg = (this.steelKg || 0) + kg; return; }
+    this.outKg += kg; this._outAcc = (this._outAcc || 0) + kg; this.win[Sim.sieveBin(mm)] += kg; this.winKg += kg;
+  }
+  // every kilogram: what came in is in the plant or has gone out
+  balance() {
+    let inn = 0; for (const b of this.rocks) if (!b.rock.steel) inn += b.rock.mass;
+    for (const p of this.parts) if (!p.mat.steel && (p.st === 0 || p.st === 1)) inn += p.kg; else if (!p.mat.steel && !p.counted) inn += p.kg;
+    return { fed: this.fedKg, inside: inn, out: this.outKg, err: this.fedKg - inn - this.outKg };
+  }
+  // size (mm) that a share u of the last ~20 s of product is smaller than
+  sizeAt(u) { const S = [2, 4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600, 800]; let a = 0; const t = this.winKg * u; if (this.winKg < 1) return 0; for (let i = 0; i < 12; i++) { const n = a + this.win[i]; if (n >= t && this.win[i] > 0) return S[i] + (S[i + 1] - S[i]) * (t - a) / this.win[i]; a = n; } return 600; }
+  under(mm) { const S = [4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600]; let a = 0; for (let i = 0; i < 12 && S[i] <= mm; i++) a += this.win[i]; return this.winKg > 1 ? a / this.winKg : 0; }
+
+  // break a stone into about K pieces, the smallest near the blow (x, y); returns the pieces
+  shatter(b, K, x, y, o = {}) {
+    const r = b.rock, R = r.rad, p = b.toLocal(x, y), seeds = [], dmin = 0.55 * Math.sqrt(r.A / K);
+    const add = (sx, sy) => { if (!Poly.contains(r.poly, sx, sy)) return; for (const q of seeds) if ((q.x - sx) ** 2 + (q.y - sy) ** 2 < dmin * dmin) return; seeds.push({ x: sx, y: sy }); };
+    add(p.x * 0.72, p.y * 0.72);
+    for (let i = 0; seeds.length < K && i < 70; i++) { const t = this.rng() * TAU, d = Math.sqrt(this.rng()) * R * 0.9, near = this.rng() < 0.35 ? 0.45 : 0; add(Math.cos(t) * d * (1 - near) + p.x * near, Math.sin(t) * d * (1 - near) + p.y * near); }
+    if (seeds.length < 2) { seeds.length = 0; const t = this.rng() * TAU; seeds.push({ x: Math.cos(t) * R * 0.25, y: Math.sin(t) * R * 0.25 }, { x: -Math.cos(t) * R * 0.25, y: -Math.sin(t) * R * 0.25 }); }
+    const cells = Rocks.voronoiCells(r.poly, seeds); if (cells.length < 2) return null;
+    const m = r.mass, mat = r.mat; this.breaks++; this.D.crushes++;
+    const kids = this.fragment(b, cells, Object.assign({ from: { x, y }, kick: 90, lift: 0.1, spin: 5, fz: { x, y }, finesKg: m * (o.fines ?? 0.03) }, o));
+    this.emit('crush', { x, y, size: r.De, mass: m, mat: mat.key }); const d = o.dust ?? 1; if (d < 1) this.fx[this.fx.length - 1]._r = 1; this.emit('dust', { x, y, amount: (0.3 + m * (o.fines ?? 0.03) * 1.5) * d - (1 - d) * 0.3, mat: mat.key });   // (little dust: only a puff, so the nip stays in sight)
+    return kids;
+  }
+
+  // ---------- step ----------
+  step(dt) {
+    this.time += dt; this.stepN++;
+    const M = this.m, G = Machine.G, F = G.FEED, mod = this.mod;
+    mod.drive(this, dt);
+    { const on = M.state === 'run' && M.feedOk && !this.set.hold, v = on ? this.set.feed / this.mmpx : 0, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
+      if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 80) { b.awake = true; b.sleepT = 0; }
+      M.feedDeck.surfaceVel.x = v * dx / l; M.feedDeck.surfaceVel.y = v * dy / l; M.feedV = v; }
+    for (const b of this.rocks) { b.canSleep = b.x > F.x0 && !b.rock.passed; if (!b.canSleep && !b.awake) b.wake(); }
+    this.world.step(dt);
+    for (const e of this.world.events) {
+      const a = e.A.body, b = e.B.body, ra = a.rock, rb = b.rock;
+      mod.impact && mod.impact(this, e, ra ? a : b, ra ? e.B : e.A);
+      if (e.speed < 260) continue;
+      const m = Math.min(ra ? ra.mass : 1e9, rb ? rb.mass : 1e9), v = e.speed * this.mmpx / 1000, belt = e.A.tag === 'belt' || e.B.tag === 'belt';
+      if (m * v * v > 3) this.emit('impact', { x: e.x, y: e.y, v, m, steel: !ra || !rb || ra.steel || rb.steel, belt, mat: ((ra || rb).mat || {}).key });
+      for (const bb of [a, b]) if (bb.rock && !bb.dead && bb.rock.mat.soil && this.time - bb.rock.born > 0.12 && v > 2) this.crumble(bb, e.x, e.y, 0.5, 30);
+    }
+    this.world.events.length = 0;
+    mod.after(this, dt);
+    // stones: out below, onto the stacker, and nothing gets lost
+    for (let i = this.rocks.length - 1; i >= 0; i--) {
+      const b = this.rocks[i], r = b.rock;
+      if (r.nipped > 0) r.nipped -= dt;
+      if (!r.passed && b.y > mod.OUT_Y) {
+        r.passed = true; b.cat = 2; if (r.raw && !r.steel) { this.rawOut = (this.rawOut || 0) + 1; this.rawMax = Math.max(this.rawMax || 0, r.minW); } this.tops.push(Math.min(r.minW, r.De)); if (this.tops.length > 60) this.tops.shift();
+        if (!r.steel && r.A < 1000) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
+      }
+      // a stone squeezed into the steel by the load goes back to where it was a moment ago; one that is really outside is a leak (there should be none)
+      if (!r.passed && b.x < F.x0 - 10) {
+        if (mod.inside(this, b.x, b.y, 0)) { r.ix = b.x; r.iy = b.y; r.outT = 0; }
+        else if (r.ix !== undefined && Math.hypot(b.x - r.ix, b.y - r.iy) < 60) { if ((r.outT = (r.outT || 0) + 1) > 2) { this.pressed = (this.pressed || 0) + 1; b.x = r.ix; b.y = r.iy; b.vx = b.vy = 0; r.outT = 0; } }
+        else if (r.ix === undefined && mod.inside(this, b.x + (330 - b.x) * 40 / Math.hypot(330 - b.x, 640 - b.y), b.y + (640 - b.y) * 40 / Math.hypot(330 - b.x, 640 - b.y), 0)) { const d = Math.hypot(330 - b.x, 640 - b.y); b.x += (330 - b.x) * 6 / d; b.y += (640 - b.y) * 6 / d; this.pressed = (this.pressed || 0) + 1; }   // (a new piece that broke off right at the wall)
+        else { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); b.x = r.ix = mod.home.x; b.y = r.iy = mod.home.y; b.vx = b.vy = 0; }
+      }
+      if (!r.passed && b.x > F.x0 + 120 && b.y > F.y0 + 60) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; }
+      if (r.passed && b.x < G.BELT_X0 + 10 && b.y > G.BELT_Y - 200) {
+        this.removeRock(b); const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);
+        if (!r.steel) this.deliver(r.mass, sz, r.mat, 'rock', false); else this.deliver(r.mass, sz, r.mat);
+        this.parts.push({ src: 'rock', x: b.x, y: b.y, vx: 0, vy: 0, r: Math.max(2, r.rad * 0.8), kg: r.mass, size: sz, mat: r.mat, c: r.steel ? '#5d656e' : r.mat.grav[1], st: 2, s: 0, lift: -r.rad * 0.6, passed: true, rot: b.a, chunk: true, poly: r.poly, counted: true });
+      } else if (b.y > 1420) { this.removeRock(b); this.deliver(r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat); }
+    }
+    if (this.stepN % 2 === 0) this.partStep(dt * 2);
+    this.updateLoader(dt);
+    if (this.set.auto && this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.feederRoom()) this.callLoader(this.load());
+    // meters: tonnes an hour over the last seconds, the size curve over the last ~20 s
+    const k = 1 - Math.exp(-dt / 3); this.outRate += ((this._outAcc || 0) / dt - this.outRate) * k; this._outAcc = 0;
+    if (this.stepN % 24 === 0) { const f = Math.exp(-dt * 24 / 20); this.winKg = 0; for (let i = 0; i < 12; i++) this.winKg += this.win[i] *= f; }
+  }
+  get tph() { return this.outRate * 3.6 * this.W; }
+
+  // ---------- grains ----------
+  partStep(dt) {
+    const H = this.grid, cs = 48, g = this.g, G = Machine.G, mod = this.mod, big = this._big || (this._big = []), P = this.parts, F = G.FEED;
+    this.buildGrid();
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i];
+      if (p.st === 1) {
+        p.x -= this.beltV * dt;
+        if (p.x < G.BELT_X0 + 10) {
+          this.deliver(p.kg, p.size, p.mat, p.src, false); p.counted = true; const lt = this._lastT;
+          if (lt && lt.st === 2 && lt.s < 60 && !lt.chunk && lt.mat === p.mat && lt.kg < 9) { lt.kg += p.kg; lt.r = Math.min(6, Math.max(lt.r, p.r) * 1.04); P.splice(i, 1); continue; }
+          p.st = 2; p.s = 0; p.lift = p.y - G.BELT_Y; this._lastT = p;
+        }
+        continue;
+      }
+      if (p.st >= 2) { if (this.stackerStep(p, dt)) P.splice(i, 1); continue; }
+      p.vy += g * dt; p.vx *= 0.995; const x0 = p.x, y0 = p.y;
+      const sp = Math.hypot(p.vx, p.vy); if (sp > 2600) { p.vx *= 2600 / sp; p.vy *= 2600 / sp; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.y > mod.OUT_Y) p.passed = true;
+      if (y0 <= G.BELT_Y && p.y >= G.BELT_Y - 1 && p.x > G.BELT_X0 - 10 && p.x < G.BELT_X1 + 20) { p.st = 1; p.y = G.BELT_Y - p.r - this.rng() * 2; p.passed = true; continue; }
+      mod.grain(this, p, dt);
+      const l = H.get(Math.floor(p.x / cs) * 4096 + Math.floor(p.y / cs));
+      for (let j = 0, n = (l ? l.length : 0) + big.length; j < n; j++) {
+        const s = l && j < l.length ? l[j] : big[j - (l ? l.length : 0)], a = s.aabb; if (p.x < a.x0 || p.x > a.x1 || p.y < a.y0 || p.y > a.y1 || s.off) continue;
+        const wv = s.wv, wn = s.wn; let best = -Infinity, bi = -1; for (let k = 0; k < wv.length; k++) { const d = wn[k].x * (p.x - wv[k].x) + wn[k].y * (p.y - wv[k].y); if (d > 0) { bi = -1; break; } if (d > best) { best = d; bi = k; } }
+        if (bi < 0) continue;
+        const nn = wn[bi], b = s.body; p.x += nn.x * (0.3 - best); p.y += nn.y * (0.3 - best);
+        let sx = 0, sy = 0; if (b.type !== Phys.STATIC) { const v = b.velAt(p.x, p.y); sx = v.x; sy = v.y; } if (s.surfaceVel) { sx += s.surfaceVel.x; sy += s.surfaceVel.y; }
+        const rx = p.vx - sx, ry = p.vy - sy, vn = rx * nn.x + ry * nn.y;
+        if (vn < 0) { const tx = rx - vn * nn.x, ty = ry - vn * nn.y; p.vx = sx + tx * 0.8 - vn * nn.x * 0.2; p.vy = sy + ty * 0.8 - vn * nn.y * 0.2; }
+      }
+      if (!p.passed && x0 < F.x0 && !mod.inside(this, p.x, p.y, 1)) { if (mod.inside(this, x0, y0, 1)) { p.x = x0; p.y = y0; p.vx *= -0.2; p.vy *= -0.2; } else { p.x = mod.home.x + this.rng() * 30; p.y = mod.home.y; p.vx = p.vy = 0; } }
+      if (!p.passed && p.x > F.x0 + 60 && p.y > F.y0 + (F.y1 - F.y0) * (p.x - F.x0) / (F.x1 - F.x0) + 100) { p.x = F.x1 - 200; p.y = F.y1 - 120; p.vx = p.vy = 0; }
+      if (p.y > 1420) { this.deliver(p.kg, p.size, p.mat, p.src); P.splice(i, 1); }
+    }
+  }
+  start() { const M = this.m; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }
+  stop() { const M = this.m; if (M.state === 'run') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
+  trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
+  tell(type, o) { for (const f of this.listeners) f(type, o || {}); }
+}
+// how a motor on a frequency converter turns a shaft: torque limited to k times rated, brakes when it is to go slower
+const vfdDrive = (M, T0, I, set, dt, fric, k = 1.7) => {
+  const run = M.state === 'run', tgt = run ? set : 0; let Tm = run ? clamp((tgt - M.w) / Math.max(0.5, set * 0.012), -0.8, k) * T0 : M.w > 0 ? -1.2 * T0 : 0;
+  if (run) Tm += fric; Tm = clamp(Tm, -1.2 * T0, k * T0);
+  let w = Math.max(0, M.w + (Tm - fric) / I * dt);
+  if (M.pendingJ > 0) { w = Math.sqrt(Math.max(0, w * w - 2 * M.pendingJ / I)); M.pendingJ = 0; }
+  if (!run && w < 0.15) w = 0;
+  const rise = (w - M.w) / dt; M.w = w; M.w0 = Math.max(0.01, set); const ir = run ? Math.max(0, Tm) / T0 : 0; M.ir = (M.ir || 0) + (ir - (M.ir || 0)) * Math.min(1, dt * 2.5);
+  M.runup = run && w < 0.93 * set && M.starting ? 1 : 0; if (run && w >= 0.93 * set) M.starting = false; if (!run) M.starting = true;
+  M.heat = Math.max(0, M.heat + (M.runup ? Math.min(0, (ir * ir - 1.05) * dt / 9) : (ir * ir - 1.1) * dt / 9));
+  M.power = Math.max(0, Tm) * w;
+  if (run && w < 0.35 * set && (!M.runup || rise < 0.8)) M.stallT += dt; else M.stallT = 0;
+  if (M.state === 'trip' && M.timer > 0) M.timer -= dt;
+};
+
+/* ---- impactor.js ---- */
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   impactor.js — horizontal shaft impact crusher.
+   A rotor with four blow bars throws the stone against two hung
+   aprons. Coarse breaking in the first chamber, then again in the
+   second, until it is small enough for the gap between the last
+   apron and the bars.
+   The bars move up to 28 degrees a physics step, far too fast for
+   bodies: each step the sector a bar sweeps is tested against
+   every stone (sweep), and a stone found in it is struck with the
+   bar's true speed. Energy: Bond's law, out of the rotor.
+   Seen from the side; the feed comes from the right, the top of
+   the rotor turns to the left.
+   ============================================================ */
+const Impactor = (() => {
+  const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 250, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
+    feeder: 3600, feedMm: [70, 340, 180], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250 };
+  const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000;   // tonnes of granite a set of bars lasts
+  const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
+  const H1 = { x: 455, y: 118 }, H2 = { x: -14, y: 372 }, A1 = -112 * Math.PI / 180, A2 = 176 * Math.PI / 180;
+  // the inside of the housing: hood, roof, left wall, funnel to the belt, right wall, feed plate, inlet
+  const HOUSE = [[700, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075], [20, 1090], [20, 1200], [566, 1200], [566, 1062], [672, 890], [672, 645], [618, 565], [560, 440], [700, 252]];
+  const v2 = (...p) => p.map(([x, y]) => ({ x, y }));
+  function layout(G) { G.FEED.x0 = 706; G.FEED.y0 = 246; G.BELT_X0 = 110; G.BELT_X1 = 566; }
+  function inside(sim, x, y, m) {
+    let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; }
+    return c || (x >= 690 && x < 760 && y < 262 && y > -400);     // (over the lip of the feeder)
+  }
+
+  function build(sim) {
+    const M = sim.m, W = sim.world, S = sim.set;
+    M.R = R; M.wear = S.wear ? S.wear.slice() : [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; M.hits = 0; M.cnt = { bar: 0, apron: 0, wall: 0 };
+    M.wR = T.tipRated * 1000 / (R * T.mmpx); M.T0 = T.kw * 1000 / M.wR; M.I = 900; M.th = 0; M.spray = 0;
+    const hub = new Phys.Body(Phys.KINEMATIC, C.x, C.y, 0); hub.tag = 'rotor';
+    hub.addShape(Array.from({ length: 28 }, (_, i) => ({ x: R0 * Math.cos(i / 28 * TAU), y: R0 * Math.sin(i / 28 * TAU) })), { friction: 0.3, restitution: 0.1, tag: 'rotor' }); W.add(hub); M.hub = hub;
+    // the bars as real bodies: only while the rotor turns slowly or stands still
+    const bars = new Phys.Body(Phys.KINEMATIC, C.x, C.y, 0); bars.tag = 'rotor'; M.barS = [];
+    for (let i = 0; i < NB; i++) M.barS.push(bars.addShape(barPoly(i, 0), { friction: 0.4, restitution: 0.1, tag: 'rotor' })); W.add(bars); M.bars = bars;
+    const hs = new Phys.Body(Phys.STATIC); hs.tag = 'house'; const o = { friction: 0.38, restitution: 0.2, tag: 'liner' };
+    for (const p of [
+      [[700, 10], [560, 10], [540, -70], [712, -70]], [[560, 10], [-90, 392], [-140, 310], [530, -80]], [[-90, 392], [-90, 880], [-170, 900], [-170, 350]],
+      [[-90, 880], [96, 1075], [84, 1090], [-20, 1090], [-170, 960]], [[566, 1062], [672, 890], [760, 900], [640, 1100]], [[566, 1200], [566, 1062], [640, 1062], [640, 1200]],
+      [[672, 890], [672, 645], [760, 645], [760, 900]], [[672, 645], [618, 565], [700, 500], [760, 645]], [[618, 565], [560, 440], [706, 440], [706, 565]], [[560, 440], [700, 252], [780, 330], [780, 440]],
+      [[H1.x - 26, H1.y - 60], [H1.x + 30, H1.y - 90], [H1.x + 24, H1.y + 6], [H1.x - 20, H1.y + 6]], [[H2.x - 40, H2.y - 40], [H2.x + 20, H2.y - 66], [H2.x + 14, H2.y + 6], [H2.x - 30, H2.y + 6]]]) hs.addShape(v2(...p), o);
+    W.add(hs); M.house = hs;
+    M.ap = [mkApron(sim, 0, H1, A1, R + 55, 46), mkApron(sim, 1, H2, A2, R + 25, 44)];
+    setGaps(sim, true);
+  }
+  // a bar in the rotor's own frame. The rotor turns against the clock, so the striking face is on the side of smaller angles
+  function barPoly(i, w) {
+    const a = i * STEP, c = Math.cos(a), s = Math.sin(a), t = clamp(w, 0, 1.1) * WEARPX, top = R - t * 0.45, f = Math.min(30, t * 0.95 + 3);
+    return [[R0 - 50, -1], [top - f * 0.9, -1], [top, f], [top + 0.5, 42], [R0 - 50, 42]].map(([r, q]) => ({ x: c * r - s * q, y: s * r + c * q }));
+  }
+  const barR = (w) => R - clamp(w, 0, 1.1) * WEARPX;
+  function mkApron(sim, id, H, ang, r, th) {
+    const tip = { x: C.x + Math.cos(ang) * r - H.x, y: C.y + Math.sin(ang) * r - H.y }, L = Math.hypot(tip.x, tip.y), u = { x: tip.x / L, y: tip.y / L }, n = { x: u.y, y: -u.x }, b = new Phys.Body(Phys.KINEMATIC, H.x, H.y, 0);
+    if ((C.x - H.x - tip.x) * n.x + (C.y - H.y - tip.y) * n.y < 0) { n.x = -n.x; n.y = -n.y; }                 // n: towards the rotor
+    const at = (s, d) => ({ x: u.x * L * s + n.x * d, y: u.y * L * s + n.y * d });
+    b.tag = 'apron'; b.addShape([at(-0.02, 0), at(1, 0), at(1.02, -th * 0.7), at(0.9, -th), at(-0.05, -th * 0.8)], { friction: 0.42, restitution: 0.18, tag: 'apron', user: { apron: id } });
+    b.friction = 0.4; sim.world.add(b); return { id, b, H, ang, L, u, n, th, a: 0, tgt: 0, open: 0, v: 0, tip };
+  }
+  const gapOf = (A, a) => { const c = Math.cos(a), s = Math.sin(a), x = A.H.x + A.tip.x * c - A.tip.y * s, y = A.H.y + A.tip.x * s + A.tip.y * c; return Math.hypot(x - C.x, y - C.y) - R; };
+  function setGaps(sim, snap) {
+    const M = sim.m, want = [sim.set.gap1 ?? gap1Of(sim.set.gap), sim.set.gap];
+    M.ap.forEach((A, i) => { let lo = -0.35, hi = 0.35; const g = want[i] / T.mmpx, up = gapOf(A, 0.2) > gapOf(A, -0.2);   // which way opens it
+      for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if ((gapOf(A, m) > g) === up) hi = m; else lo = m; } A.tgt = (lo + hi) / 2; A.up = up ? 1 : -1; if (snap) { A.a = A.tgt; A.b.a = A.a; A.b.dirty = true; } });
+  }
+  const gap1Of = (g) => Math.round(clamp((380 + g) / 4 + 10, g * 1.25, 180));   // the usual rule for the first apron: a quarter of the feed size and the last gap, and a bit
+
+  // ---------- before the physics step ----------
+  function drive(sim, dt) {
+    const M = sim.m, S = sim.set, set = S.tip * 1000 / (R * T.mmpx) * (M.creep ? 0.05 : 1);
+    M.barsLeft = M.broken.filter(b => !b).length;
+    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
+    M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
+    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > 0.8 * set && !M.creep;
+    if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
+    // a broken or uneven set of bars throws the rotor out of balance
+    const mean = M.wear.reduce((a, b) => a + b, 0) / NB; let un = 0; M.wear.forEach((w, i) => { un += Math.abs(w - mean) * 0.6 + M.broken[i] * 1.2; });
+    M.vib += (un * (M.w / M.wR) ** 2 - M.vib) * Math.min(1, dt * 3); if (M.vib > 0.8) { M.vibT = (M.vibT || 0) + dt; if (M.vibT > 1.6) { M.vibT = 0; sim.trip('vibration'); } } else M.vibT = 0;
+    // slow: the bars are bodies and carry the stones round. Fast: only the sweep below strikes
+    const slow = M.tipV < 2.6; M.slow = slow; M.bars.mask = slow ? 0xFFFF : 0; M.bars.w = slow ? -M.w : 0; M.bars.shapes.forEach((s, i) => { s.off = !slow || M.broken[i]; });
+    if (!slow) { M.bars.a = -M.th; M.bars.dirty = true; } else M.th = -M.bars.a;
+    // aprons: set by their cylinders, pushed back by steel or a stone that will not break
+    for (const A of M.ap) {
+      const back = A.v > 0 ? A.v : -1.2; A.open = clamp(A.open + back * dt, 0, 0.3); A.v = Math.max(0, A.v - dt * 22);
+      const want = A.tgt + A.up * A.open + (S.clear || M.state === 'stop' && S.openUp ? A.up * 0.26 : 0), d = clamp(want - A.a, -2.4 * dt, 2.4 * dt) * (A.open > 0.004 ? 3 : 0.25); A.a += d;
+      A.b.w = d / dt; A.b.vx = A.b.vy = 0;
+    }
+    if (!slow) sweep(sim, dt);
+    if (S.gap !== M._g || S.gap1 !== M._g1) { M._g = S.gap; M._g1 = S.gap1; setGaps(sim); }
+  }
+  // the first point of a stone that a bar would meet: rel = how far the bar still has to turn, r = distance from the shaft
+  const _q = { rel: 0, r: 0, x: 0, y: 0, rmin: 0, rmax: 0, amin: 0 };
+  function firstTouch(M, b) {
+    const v = b.shapes[0].wv, n = v.length; let best = Infinity, rmin = Infinity, rmax = 0;
+    const see = (x, y) => { const dx = x - C.x, dy = y - C.y, r = Math.hypot(dx, dy); let rel = (-M.th - Math.atan2(dy, dx)) % STEP; if (rel < 0) rel += STEP; if (rel < best) { best = rel; _q.r = r; _q.x = x; _q.y = y; } if (r < rmin) rmin = r; };
+    for (let i = 0; i < n; i++) {
+      const a = v[i], c = v[(i + 1) % n], ax = a.x - C.x, ay = a.y - C.y, dx = c.x - a.x, dy = c.y - a.y, ra = Math.hypot(ax, ay); if (ra > rmax) rmax = ra; if (ra < M.R) see(a.x, a.y);
+      // where the edge crosses the circle of the bar tips
+      const A = dx * dx + dy * dy, B = 2 * (ax * dx + ay * dy), D = B * B - 4 * A * (ra * ra - M.R * M.R); if (D <= 0 || !A) continue; const s = Math.sqrt(D);
+      for (const t of [(-B - s) / (2 * A), (-B + s) / (2 * A)]) if (t > 0 && t < 1) see(a.x + dx * t, a.y + dy * t);
+      const tm = clamp(-B / (2 * A), 0, 1), mx = ax + dx * tm, my = ay + dy * tm, rm = Math.hypot(mx, my); if (rm < rmin) rmin = rm;
+    }
+    _q.rel = best; _q.rmin = rmin; _q.rmax = rmax; return best < Infinity;
+  }
+  function sweep(sim, dt) {
+    const M = sim.m, dth = M.w * dt, period = STEP / M.w; let left = 14;
+    M.R = R - Math.min(...M.wear.map((w, i) => M.broken[i] ? 9 : w)) * WEARPX;
+    for (const b of sim.rocks.slice()) {
+      if (b.dead || b.y > OUT_Y || b.x > 760) continue; const dx = b.x - C.x, dy = b.y - C.y, rr = b.rock.rad + M.R; if (dx * dx + dy * dy > rr * rr) continue;
+      if (sim.time < (b.rock.freeT || 0) || !firstTouch(M, b) || _q.rel > dth) continue;
+      // which bar?
+      const ang = Math.atan2(_q.y - C.y, _q.x - C.x); let i = Math.round((ang + M.th + _q.rel) / STEP) % NB; if (i < 0) i += NB; if (M.broken[i] || _q.r > barR(M.wear[i]) + 1) continue;
+      strike(sim, b, i, _q, period); if (--left <= 0) break;
+    }
+    M.th += dth;
+  }
+  const VMAX = 4600;                                       // px/s a stone may fly in the picture (the engine stops at 6000)
+  function throwAt(b, vt, tx, ty, nx, ny, out) { const v = vt * 1000 / T.mmpx, e = Math.min(v, VMAX); b.vx = (tx + nx * out) * e; b.vy = (ty + ny * out) * e; b.rock.vk = v / e; }
+  function strike(sim, b, i, q, period) {
+    const M = sim.m, r = b.rock, dx = q.x - C.x, dy = q.y - C.y, l = Math.hypot(dx, dy) || 1, nx = dx / l, ny = dy / l, tx = ny, ty = -nx;   // the way the bar moves
+    const mm = T.mmpx, vb = M.w * l * mm / 1000, x = q.x, y = q.y, vs = (b.vx * tx + b.vy * ty) * mm / 1000 * (r.vk || 1), dv = vb - vs; r.freeT = sim.time + period * 0.55;
+    if (dv < 0.8) return;
+    const pen = clamp((barR(M.wear[i]) - q.rmin) / 26, 0.12, 1), m = r.mass, eff = 0.35 + 0.65 * pen;
+    M.pendingJ += 0.8 * m * vb * dv * eff * T.slices; M.hits++; M.cnt.bar++;
+    const t = m * sim.TLm / 1000, k = (dv / 35) ** 2 * eff;
+    const g = dv * m; if (g > 25) sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key });
+    if (r.steel) { steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb); return; }
+    M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.55);
+    if (r.mat.soil) { b.vx = tx * 1800 + nx * 700; b.vy = ty * 1800 + ny * 700; sim.crumble(b, x, y, 1, 200); return; }
+    // a stone between a bar and the lip of an apron has nowhere to go: it is sheared off there
+    let need = 1; for (const A of M.ap) { const c = Math.cos(A.b.a), s = Math.sin(A.b.a), px = A.H.x + A.tip.x * c - A.tip.y * s, py = A.H.y + A.tip.x * s + A.tip.y * c, gap = Math.hypot(px - C.x, py - C.y); if (q.rmax > gap - 3 && Math.hypot(b.x - px, b.y - py) < r.rad + 46) { need = 0.3; r.lip = A; } }
+    const out = 0.22 + 0.3 * sim.rng(); throwAt(b, vb * (0.86 + 0.2 * sim.rng()) * (0.55 + 0.45 * pen), tx, ty, nx, ny, out); b.w = (sim.rng() - 0.6) * 26;
+    const E = 0.5 * m * dv * dv * 0.6 * eff;
+    if (!hurt(sim, b, E, x, y, need, 1 + 0.02 * dv) && need < 1 && E < 60 * m) r.lip.v = Math.max(r.lip.v, 3);   // cannot break it: the apron gives way
+  }
+  // blow energy adds up in a stone until it is enough to halve it (Bond); a hard blow gives more and smaller pieces
+  function hurt(sim, b, E, x, y, need, dust) {
+    const r = b.rock; r.dmgJ = (r.dmgJ || 0) + E; const N = 0.6 * need * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5);
+    if (r.dmgJ < N) { if (r.dmgJ > N * 0.45 && r.stage === 0 && r.De > 90) { r.stage = 1; sim.crackRock(b, Math.atan2(b.y - y, b.x - x)); } return false; }
+    const big = clamp(r.De / 150, 0.6, 1.6), K = clamp(Math.round(1.6 + Math.sqrt(r.dmgJ / N) * 1.25 * big), 2, 7), vk = r.vk;
+    const kids = sim.shatter(b, K, x, y, { fines: clamp((0.018 + 0.012 * Math.min(4, r.dmgJ / N)) * (dust || 1), 0.01, 0.16), kick: 260, spin: 14, lift: 0 });
+    if (kids) for (const k of kids) { k.rock.vk = vk; k.rock.freeT = r.freeT; k.w = clamp(k.w, -22, 22); } return true;
+  }
+  function steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb) {
+    const M = sim.m; sim.emit('sparks', { x, y }); sim.emit('sparks', { x, y }); throwAt(b, vb * 0.8, tx, ty, nx, ny, 0.2 + 0.4 * sim.rng()); b.w = (sim.rng() - 0.5) * 30;
+    for (const A of M.ap) A.v = Math.max(A.v, 5);                                  // the aprons are thrown back so it can get out
+    if (dv < 6) return; const k = (dv / 35) ** 2; M.wear[i] = Math.min(1.1, M.wear[i] + 0.05 * k); M.steelHits = (M.steelHits || 0) + 1;
+    if (sim.rng() < 0.16 * k) { M.broken[i] = 1; sim.emit('toggle', { x, y }); sim.tell('barBroken', { i }); } else sim.tell('steelHit');
+  }
+  // a stone that lands on an apron or the liners: here the speed it really had counts (vk), not the one in the picture
+  function impact(sim, e, b, other) {
+    const r = b.rock; if (!r || b.dead || r.passed) return; const tag = other.tag; if (tag !== 'apron' && tag !== 'liner') { if (r.vk > 1 && other.body.rock) r.vk = 1 + (r.vk - 1) * 0.5; return; }
+    const M = sim.m, v = e.speed * T.mmpx / 1000 * (r.vk || 1); r.vk = 1 + ((r.vk || 1) - 1) * 0.35;
+    if (v < 5) return; M.cnt[tag === 'apron' ? 'apron' : 'wall']++;
+    if (r.steel) { sim.emit('sparks', { x: e.x, y: e.y }); if (tag === 'apron') M.ap[other.user.apron].v = 4; return; }
+    if (!r.mat.soil) hurt(sim, b, 0.5 * r.mass * v * v * 0.62, e.x, e.y, 1, 1.2);
+  }
+  // ---------- after the physics step ----------
+  function after(sim, dt) {
+    const M = sim.m;
+    for (const A of M.ap) { A.b.a = A.a; A.b.w = 0; }
+    for (const b of sim.rocks) {
+      if (b.x > 690 || b.rock.passed) continue; const r = b.rock;
+      // the chains in the inlet let the feed in and stop what is thrown back at it
+      if (b.x > 600 && b.y < 250 && b.vx > 60) { b.vx *= 0.35; r.vk = 1; M.chain = Math.min(1, (M.chain || 0) + 0.25); }
+      // nothing may lie still in the housing while the rotor runs: the whole machine shakes
+      if (M.w > 3) { const v = Math.abs(b.vx) + Math.abs(b.vy); r.lazy = v < 70 ? (r.lazy || 0) + dt : 0; if (r.lazy > 0.7) { r.lazy = 0.3; b.vx += (C.x - b.x) * 0.5 + (sim.rng() - 0.5) * 160; b.vy -= 60 + sim.rng() * 140; } }
+    }
+    M.chain = (M.chain || 0) * Math.exp(-dt * 3);
+  }
+  // grains: the bars throw them round too, and the hard ones are knocked smaller
+  function grain(sim, p, dt) {
+    const dx = p.x - C.x, dy = p.y - C.y, r2 = dx * dx + dy * dy, M = sim.m; if (r2 > R * R || p.y > OUT_Y) { if (p.x > 600 && p.x < 700 && p.y < 250 && p.vx > 0) p.vx *= 0.5; return; }
+    const r = Math.sqrt(r2) || 1, nx = dx / r, ny = dy / r; if (r < R0) { p.x = C.x + nx * R0; p.y = C.y + ny * R0; const vn = p.vx * nx + p.vy * ny; if (vn < 0) { p.vx -= vn * nx; p.vy -= vn * ny; } }
+    if (M.slow || r > M.R || sim.rng() > dt * M.w / STEP) return;
+    const v = Math.min(2300, M.tipV * 1000 / T.mmpx) * (0.6 + 0.4 * sim.rng()), o = 0.3 + 0.4 * sim.rng(); p.vx = (ny + nx * o) * v; p.vy = (-nx + ny * o) * v; M.pendingJ += 0.6 * p.kg * M.tipV * M.tipV * T.slices;
+    if (!p.mat.steel && !p.soil) { const e = 0.3 * M.tipV * M.tipV, n = Rocks.bondJ(p.mat, 1, Math.max(2, p.size), Math.max(1, p.size * 0.5)); if (sim.rng() < e / n * 0.7) { p.size *= 0.5 + 0.3 * sim.rng(); p.r = Math.max(0.9, p.r * 0.8); } }
+  }
+  function newBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; }
+  const OUT_Y = 1072;
+  function info(sim) {
+    const M = sim.m, w = Math.max(...M.wear); return { amps: M.amps, ampsMax: T.kw * T.maxCurrent, speed: M.tipV, speedTxt: M.tipV.toFixed(0) + ' m/s', rpm: M.w * 60 / TAU, wear: M.barsLeft < NB ? 1.1 : w, load: sim.rocks.reduce((a, b) => a + (b.x < 700 && !b.rock.passed ? b.rock.A : 0), 0) / 1.1e5 };
+  }
+
+  // ============ the picture (called only with a screen; X: what render.js lends out) ============
+  function art(X) {
+    const { off, painted, bolt, tex, rgb, mixc } = X, BX = { x: -300, y: -130, w: 1400, h: 1400 }; let rot = null, apS = [], vis = 0, lastTh = 0;
+    const poly = (g, p) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); };
+    const noise = (g) => g.createPattern(tex.noise, 'repeat');
+    const mix = (a, b, t) => rgb(mixc(a, b, t));
+    // manganese steel: worn bright where the stone hits, brown in the joints
+    function liner(g, ax, ay, bx, by, th, n) {
+      const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy), k = n || Math.max(1, Math.round(L / 104)); g.save(); g.translate(ax, ay); g.rotate(Math.atan2(dy, dx));
+      for (let i = 0; i < k; i++) { const x = i * L / k, w = L / k - 3, c = g.createLinearGradient(0, 0, 0, -th); c.addColorStop(0, '#a9a69e'); c.addColorStop(0.22, '#7f7e7a'); c.addColorStop(1, '#4a4a4a'); g.fillStyle = c; g.beginPath(); g.moveTo(x + 2, 0); g.lineTo(x + w, 0); g.lineTo(x + w, -th); g.lineTo(x + 2, -th); g.fill(); g.fillStyle = noise(g); g.fill();
+        g.fillStyle = 'rgba(255,250,236,.4)'; g.fillRect(x + 3, -1.8, w - 4, 1.8); g.fillStyle = 'rgba(20,16,14,.6)'; g.fillRect(x + w, -th, 4, th); g.fillStyle = 'rgba(110,64,34,.4)'; g.fillRect(x + w - 3, -th, 3, th);
+        bolt(g, x + w / 2, -th / 2, Math.min(4.6, th * 0.3)); }
+      g.restore();
+    }
+    // the shadow a thing throws down and to the right on what is behind it
+    const soft = (g, x0, y0, x1, y1, a0, a1) => { const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, `rgba(8,10,18,${a0})`); c.addColorStop(1, `rgba(8,10,18,${a1})`); return c; };
+    function back(sim, k) {
+      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k);
+      // concrete under the left foot, and the motor on the plinth beside the housing
+      X.Look.concrete(g, -230, 60, 1086, 1130);
+      { g.fillStyle = '#26282b'; g.fillRect(-300, 676, 130, 16); const m = g.createLinearGradient(0, 560, 0, 676); m.addColorStop(0, '#7ba0bf'); m.addColorStop(0.45, '#4c7397'); m.addColorStop(1, '#22384d'); g.fillStyle = m; g.fillRect(-300, 562, 112, 114); g.fillStyle = 'rgba(0,0,0,.3)'; for (let x = -294; x < -192; x += 9) g.fillRect(x, 566, 3, 106); }
+      // the far side wall inside the housing: wear plates with bolts, darker the deeper
+      const IN = HOUSE.slice(0, 5).concat([[96, 1090], [566, 1090]], HOUSE.slice(8));
+      painted(g, IN.map(p => p.slice()), [66, 70, 75], 0.8, 0.12); g.save(); poly(g, IN); g.clip();
+      for (let y = 70, j = 0; y < 1090; y += 122, j++) { g.fillStyle = 'rgba(6,8,12,.42)'; g.fillRect(-90, y, 800, 3); g.fillStyle = 'rgba(255,250,236,.08)'; g.fillRect(-90, y + 3, 800, 2);
+        for (let x = -90 + (j % 2) * 70; x < 700; x += 140) { g.fillStyle = 'rgba(6,8,12,.36)'; g.fillRect(x, y, 3, 122); g.fillStyle = 'rgba(255,250,236,.07)'; g.fillRect(x + 3, y, 2, 122); for (const [a, b] of [[22, 26], [118, 26], [22, 100], [118, 100]]) bolt(g, x + a, y + b, 4); } }
+      // scoured lighter in a ring where the stone flies
+      const s = g.createRadialGradient(C.x, C.y, R * 0.98, C.x, C.y, R * 1.55); s.addColorStop(0, 'rgba(214,204,184,.24)'); s.addColorStop(0.35, 'rgba(214,204,184,.12)'); s.addColorStop(1, 'rgba(214,204,184,0)'); g.fillStyle = s; g.fillRect(-100, 0, 820, 1100);
+      g.fillStyle = soft(g, 0, 60, 0, 1090, 0.02, 0.62); g.fillRect(-100, 0, 820, 1100); g.fillStyle = soft(g, -90, 0, 60, 60, 0.5, 0); g.fillRect(-90, 300, 170, 800); g.fillStyle = soft(g, 250, 90, 290, 220, 0.55, 0); g.beginPath(); g.moveTo(560, 10); g.lineTo(-90, 392); g.lineTo(-90, 560); g.lineTo(700, 130); g.lineTo(700, 10); g.fill();
+      // shade under the rotor
+      const r = g.createRadialGradient(C.x + 14, C.y + 26, R * 0.82, C.x + 14, C.y + 26, R * 1.12); r.addColorStop(0, 'rgba(6,8,14,.75)'); r.addColorStop(1, 'rgba(6,8,14,0)'); g.fillStyle = r; g.beginPath(); g.arc(C.x + 14, C.y + 26, R * 1.12, 0, TAU); g.fill();
+      g.restore(); X.Look.pit(g); X.Look.finish(c, k, { light: 0, rimA: 0.35 }); return c;
+    }
+    function front(sim, k) {
+      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k); const P = T.paint[0], D = T.paint[1];
+      // right: one welded body under the feeder, as on the jaw crushers
+      const body = [[706, 268], [1100, 268], [1100, 1090], [566, 1090], [566, 1062], [672, 890], [672, 645], [618, 565], [560, 440]]; painted(g, body, P, 1, T.rust);
+      g.save(); poly(g, body); g.clip(); for (const y of [420, 570, 720, 870, 1020]) { const s = g.createLinearGradient(0, y + 14, 0, y + 46); s.addColorStop(0, 'rgba(12,14,24,.42)'); s.addColorStop(1, 'rgba(12,14,24,0)'); g.fillStyle = s; g.fillRect(560, y + 14, 540, 32); g.fillStyle = 'rgba(12,14,24,.16)'; g.fillRect(560, y, 540, 14); g.fillStyle = 'rgba(255,244,218,.4)'; g.fillRect(560, y - 3, 540, 4); }
+      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; const cut = [[706, 268], [560, 440], [618, 565], [672, 645], [672, 890], [566, 1062]]; g.lineWidth = 58; g.strokeStyle = 'rgba(12,14,24,.2)'; g.beginPath(); cut.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); g.restore();
+      // roof and left wall: a thick shell cut open, a flange with bolts all the way round
+      const shell = [[712, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075], [84, 1090], [-60, 1090], [-176, 950], [-176, 338], [528, -76], [712, -76]]; painted(g, shell, P, 1, T.rust);
+      g.save(); poly(g, shell); g.clip(); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 2; g.beginPath(); for (let i = -1300; i < 1300; i += 12) { g.moveTo(i, 1100); g.lineTo(i + 1200, -100); } g.save(); g.lineWidth = 2; const inn = new Path2D(); [[712, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075]].forEach((q, i) => i ? inn.lineTo(q[0], q[1]) : inn.moveTo(q[0], q[1])); g.restore(); g.globalAlpha = 0.8; g.stroke(); g.globalAlpha = 1; g.strokeStyle = rgb(P, 0.9); g.lineWidth = 0; 
+      // the outer half of the shell is whole (not cut): paint it over the hatching
+      g.fillStyle = X.steelFill(g, P, -176, -76, 560, 1090, 0.2); const outer = [[712, -20], [544, -20], [-120, 370], [-120, 896], [40, 1090], [-300, 1090], [-300, 200], [500, -300], [712, -300]]; poly(g, outer); g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = 'rgba(10,8,12,.5)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,240,214,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(712, -23); g.lineTo(543, -23); g.lineTo(-123, 368); g.stroke(); g.restore();
+      const bolts = (ax, ay, bx, by, n) => { for (let i = 0; i <= n; i++) bolt(g, ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 6.5); }; bolts(690, -46, 560, -46, 2); bolts(500, -26, -126, 342, 9); bolts(-148, 420, -148, 900, 7);
+      // wear plates, bolted on all round
+      liner(g, 560, 10, 706, 10, 14); liner(g, -90, 392, 560, 10, 14); liner(g, -90, 880, -90, 392, 14); liner(g, 96, 1075, -90, 880, 14); liner(g, 672, 890, 566, 1062, 14, 2); liner(g, 672, 645, 672, 890, 14); liner(g, 618, 565, 672, 645, 14, 1); liner(g, 560, 440, 618, 565, 18, 2); liner(g, 706, 262, 560, 440, 18, 2);
+      // type plate and control box
+      g.save(); g.translate(690, 664); g.scale(0.6, 0.6); g.fillStyle = '#d6cfbe'; g.fillRect(0, 0, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(3, 3, 144, 86); g.fillStyle = '#2a2721'; g.font = '700 23px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 12, 28); g.font = '600 16px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · 4 bars`, 12, 48); g.fillText('Feed 340 mm', 12, 66); g.fillText(`${T.weight} t · built ${T.year}`, 12, 83); for (const [x, y] of [[8, 8], [142, 8], [8, 84], [142, 84]]) bolt(g, x, y, 3); g.restore();
+      g.save(); g.translate(704, 776); g.scale(0.55, 0.55); g.fillStyle = '#c9c4b6'; g.fillRect(0, 0, 84, 92); g.strokeStyle = '#4b483f'; g.lineWidth = 2; g.strokeRect(0, 0, 84, 92); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(42, 50, 23, 0, TAU); g.fill(); g.fillStyle = '#d4211a'; g.beginPath(); g.arc(42, 50, 16, 0, TAU); g.fill(); g.restore();
+      // warning stripes on the lip of the feed plate
+      g.save(); g.beginPath(); g.rect(706, 268, 394, 12); g.clip(); for (let i = -2; i < 42; i++) { g.fillStyle = i & 1 ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(706 + i * 12, 268); g.lineTo(718 + i * 12, 268); g.lineTo(706 + i * 12, 280); g.lineTo(694 + i * 12, 280); g.fill(); } g.restore();
+      X.Look.finish(c, k, { light: 0.7, box: [(-180 - BX.x) * k, (-80 - BX.y) * k, 1150 * k, 1170 * k] }); return c;
+    }
+    // ---------- the rotor: drawn once for each amount of blur, then only turned ----------
+    function rotorArt(g, wear, broken) {
+      // body: a cast disc with a pocket in front of each bar (the pockets make the turning visible)
+      const b = g.createRadialGradient(0, 0, 20, 0, 0, R0); b.addColorStop(0, '#5d6269'); b.addColorStop(0.55, '#4a4f56'); b.addColorStop(0.92, '#5a6067'); b.addColorStop(1, '#34383d');
+      g.fillStyle = b; g.beginPath();
+      for (let i = 0; i < NB; i++) { const a = i * STEP; for (let j = 0; j <= 14; j++) { const u = j / 14, q = a + 0.2 + u * (STEP - 0.2), rr = u > 0.62 ? R0 - 62 * Math.pow((u - 0.62) / 0.38, 1.3) : R0; g.lineTo(Math.cos(q) * rr, Math.sin(q) * rr); } }
+      g.closePath(); g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = '#16181b'; g.lineWidth = 3; g.stroke();
+      for (const [r, w, col] of [[R0 * 0.8, 3, 'rgba(10,12,16,.5)'], [R0 * 0.79, 2, 'rgba(255,248,230,.14)'], [R0 * 0.5, 4, 'rgba(10,12,16,.5)'], [R0 * 0.485, 2, 'rgba(255,248,230,.16)']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+      for (let i = 0; i < NB; i++) {
+        g.save(); g.rotate(i * STEP);
+        // the wedge that holds the bar
+        g.fillStyle = '#23262a'; g.beginPath(); g.moveTo(R0 - 74, -16); g.lineTo(R0 + 4, -12); g.lineTo(R0 + 6, 66); g.lineTo(R0 - 74, 74); g.fill(); g.fillStyle = '#6d5b34'; g.beginPath(); g.moveTo(R0 - 62, 46); g.lineTo(R0 + 2, 46); g.lineTo(R0 + 2, 60); g.lineTo(R0 - 62, 66); g.fill(); bolt(g, R0 - 26, 56, 5);
+        // where the round holes lighten the disc
+        const h = g.createRadialGradient(150 * Math.cos(0.8) - 4, 150 * Math.sin(0.8) - 4, 4, 150 * Math.cos(0.8), 150 * Math.sin(0.8), 30); h.addColorStop(0, '#0d0f12'); h.addColorStop(1, '#25282d'); g.fillStyle = h; g.beginPath(); g.arc(150 * Math.cos(0.8), 150 * Math.sin(0.8), 27, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.stroke();
+        g.restore();
+        if (broken[i]) { g.save(); g.rotate(i * STEP); g.fillStyle = '#8d8a84'; g.beginPath(); g.moveTo(R0 - 50, 0); g.lineTo(R0 - 8, 0); g.lineTo(R0 + 6, 12); g.lineTo(R0 - 6, 22); g.lineTo(R0 + 10, 34); g.lineTo(R0 - 2, 42); g.lineTo(R0 - 50, 42); g.fill(); g.restore(); continue; }
+        const p = barPoly(i, wear[i]).map(q => [q.x, q.y]); poly(g, p); const a = i * STEP, m = g.createLinearGradient(-Math.sin(a) * -4, Math.cos(a) * -4, -Math.sin(a) * 44, Math.cos(a) * 44); m.addColorStop(0, '#ece8de'); m.addColorStop(0.18, '#bdb9b0'); m.addColorStop(1, '#77756f'); g.fillStyle = m; g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = '#1d1e20'; g.lineWidth = 2; g.stroke();
+        g.strokeStyle = 'rgba(255,252,240,.85)'; g.lineWidth = 3; g.beginPath(); g.moveTo(p[0][0], p[0][1]); g.lineTo(p[1][0], p[1][1]); g.lineTo(p[2][0], p[2][1]); g.stroke();
+      }
+      g.fillStyle = '#22252a'; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.fill(); const h = g.createRadialGradient(-16, -18, 4, 0, 0, 54); h.addColorStop(0, '#b9b6ad'); h.addColorStop(0.5, '#74777b'); h.addColorStop(1, '#3b3f44'); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 40, 0, TAU); g.fill(); for (let i = 0; i < 8; i++) bolt(g, Math.cos(i / 8 * TAU) * 53, Math.sin(i / 8 * TAU) * 53, 4.5); g.fillStyle = '#1a1c1f'; g.fillRect(-7, -40, 14, 16); g.fillStyle = '#ffc23a'; g.fillRect(86, -6, 30, 12);
+    }
+    const BL = [0, 7, 16, 32, 52];                          // degrees of blur
+    function rotorSprite(M, k, lv) {
+      const key = [k.toFixed(2), M.wear.map(w => Math.round(w * 12)).join(), M.broken.join()].join('|'); if (!rot || rot.key !== key) { if (rot) rot.s.forEach(c => X.drop(c)); rot = { key, s: [] }; }
+      if (rot.s[lv]) return rot.s[lv]; const n = R * 2 + 24, base = lv ? rotorSprite(M, k, 0) : null, c = off(n * k, n * k), g = c.getContext('2d');
+      if (!lv) { g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); rotorArt(g, M.wear, M.broken); }
+      else {   // smear: average the picture with itself turned by half, a quarter, an eighth … of the angle (adding halves keeps the colours true)
+        let a = base, tmp = off(c.width, c.height), t = tmp.getContext('2d'); const turn = (q, img, r) => { q.setTransform(1, 0, 0, 1, c.width / 2, c.height / 2); q.rotate(r); q.globalAlpha = 0.5; q.globalCompositeOperation = 'lighter'; q.drawImage(img, -c.width / 2, -c.height / 2); };
+        for (let i = 1; i <= 6; i++) { const q = i % 2 ? t : g, o = i % 2 ? tmp : c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); turn(q, a, 0); turn(q, a, BL[lv] * Math.PI / 180 / 2 ** i); a = o; } X.drop(tmp);
+        // the front of the smear stays crisp enough to follow
+        g.setTransform(1, 0, 0, 1, c.width / 2, c.height / 2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.5; g.drawImage(base, -c.width / 2, -c.height / 2); }
+      return rot.s[lv] = c;
+    }
+    let sheen = null;
+    function rotor(g, sim, k) {
+      const M = sim.m, th = M.th; let d = th - lastTh; lastTh = th; if (d < 0 || d > 40) d = 0; const deg = d * 57.3; let lv = 0; while (!X.slow && lv < 4 && deg * 0.6 > (BL[lv] + BL[lv + 1]) / 2) lv++;
+      if (d < 0.3) vis = th; else vis += 0.2; const c = rotorSprite(M, k, lv), n = c.width / k;
+      g.save(); g.translate(C.x, C.y); g.save(); g.rotate(-vis); g.drawImage(c, -n / 2, -n / 2, n, n); g.restore();
+      if (!sheen) { sheen = off(R + 8, R + 8); const s = sheen.getContext('2d'), o = (R + 8) / 2; s.setTransform(0.5, 0, 0, 0.5, o, o); const l = s.createLinearGradient(-R * 0.7, -R * 0.75, R * 0.7, R * 0.75); l.addColorStop(0, 'rgba(255,240,206,.3)'); l.addColorStop(0.45, 'rgba(255,240,206,0)'); l.addColorStop(0.55, 'rgba(8,12,26,0)'); l.addColorStop(1, 'rgba(8,12,26,.5)'); s.fillStyle = l; s.beginPath(); s.arc(0, 0, R0, 0, TAU); s.fill(); }
+      g.drawImage(sheen, -R - 8, -R - 8, R * 2 + 16, R * 2 + 16); g.restore();
+    }
+    // ---------- the aprons ----------
+    function apronArt(g, A) {
+      const { u, n, L, th } = A, at = (s, d) => [u.x * L * s + n.x * d, u.y * L * s + n.y * d], P = T.paint[0];
+      painted(g, [at(-0.03, -10), at(0.99, -12), at(0.9, -th), at(0.62, -th - 20), at(0.34, -th - 18), at(-0.05, -th * 0.8)], mixc(P, [70, 60, 58], 0.35), 1, 0.12);
+      for (const s of [0.24, 0.5, 0.74]) { const a = at(s, -12), b = at(s, -th - 8); g.strokeStyle = 'rgba(12,10,16,.4)'; g.lineWidth = 7; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); g.strokeStyle = 'rgba(255,240,214,.3)'; g.lineWidth = 2; g.beginPath(); g.moveTo(a[0] - 4, a[1]); g.lineTo(b[0] - 4, b[1]); g.stroke(); }
+      // the face: thick wear plates, polished and grooved by the stone
+      const N = 4; for (let i = 0; i < N; i++) { const a = at(i / N + 0.006, 0), b = at((i + 1) / N - 0.006, 0), c = at((i + 1) / N - 0.006, -17), d = at(i / N + 0.006, -17); poly(g, [a, b, c, d]); const m = g.createLinearGradient(a[0], a[1], d[0], d[1]); m.addColorStop(0, '#d2cec4'); m.addColorStop(0.3, '#99968f'); m.addColorStop(1, '#5a5a59'); g.fillStyle = m; g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = '#1c1d1f'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,252,240,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); const m2 = at((i + 0.5) / N, -9); bolt(g, m2[0], m2[1], 4.5); }
+      { const a = at(0.985, 2), b = at(1.02, -th * 0.72); g.strokeStyle = '#c9c5bb'; g.lineWidth = 9; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); g.strokeStyle = 'rgba(20,20,22,.6)'; g.lineWidth = 1.5; g.stroke(); }
+      g.fillStyle = '#26292d'; g.beginPath(); g.arc(0, 0, 25, 0, TAU); g.fill(); g.fillStyle = rgb(mixc(P, [255, 240, 214], 0.12)); g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill();
+    }
+    // each apron hangs in a hydraulic cylinder that stands outside on the housing: [grip along the apron, where the rod goes through the shell, direction out]
+    const cyl = [[0.66, [176, 196], [-0.507, -0.862]], [0.36, [-133, 500], [-1, 0.02]]];
+    const rodEnd = (A) => { const s = cyl[A.id][0], d = -A.th - 14, lx = A.u.x * A.L * s + A.n.x * d, ly = A.u.y * A.L * s + A.n.y * d, ca = Math.cos(A.b.a), sa = Math.sin(A.b.a); return [A.H.x + lx * ca - ly * sa, A.H.y + lx * sa + ly * ca]; };
+    function rods(g, sim) {
+      for (const A of sim.m.ap) { const [, e] = cyl[A.id], [px, py] = rodEnd(A), D = Math.hypot(px - e[0], py - e[1]); g.save(); g.translate(e[0], e[1]); g.rotate(Math.atan2(py - e[1], px - e[0])); g.fillStyle = 'rgba(6,8,14,.45)'; g.fillRect(0, 6, D, 12); const b = g.createLinearGradient(0, -8, 0, 8); b.addColorStop(0, '#f4f4ee'); b.addColorStop(0.5, '#b9bab6'); b.addColorStop(1, '#5b5e61'); g.fillStyle = b; g.fillRect(0, -8, D, 16); g.restore(); g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(px, py, 13, 0, TAU); g.fill(); bolt(g, px, py, 6); }
+    }
+    function barrels(g, sim) {
+      for (const A of sim.m.ap) { const [, e, o] = cyl[A.id], [px, py] = rodEnd(A), D = Math.hypot(px - e[0], py - e[1]), L = 118, top = clamp(150 - D, 20, L) ; g.save(); g.translate(e[0], e[1]); g.rotate(Math.atan2(o[1], o[0]));
+        // the gland on the shell, the barrel, its cap and the two hoses
+        g.fillStyle = 'rgba(10,8,14,.35)'; g.fillRect(26, 14, L, 18); g.fillStyle = '#3a3e43'; g.fillRect(20, -30, 16, 60); bolt(g, 28, -22, 4.5); bolt(g, 28, 22, 4.5); const b = g.createLinearGradient(0, -20, 0, 20); b.addColorStop(0, '#ffe08a'); b.addColorStop(0.35, '#e0a51d'); b.addColorStop(1, '#7a540a'); g.fillStyle = b; g.fillRect(36, -20, L - 22, 40); g.fillStyle = noise(g); g.fillRect(36, -20, L - 22, 40); g.fillStyle = '#54585e'; g.fillRect(L + 12, -23, 14, 46); g.fillStyle = 'rgba(20,14,4,.35)'; g.fillRect(56, -20, 5, 40); g.fillRect(L - 4, -20, 5, 40);
+        // a rod out of the end shows how far the apron is set: longer = tighter
+        g.fillStyle = '#d9d9d2'; g.fillRect(L + 26, -5, top * 0.35, 10); g.restore(); }
+      g.strokeStyle = '#17181b'; g.lineWidth = 8; g.lineCap = 'round'; for (const [a, b, c, d, e2, f] of [[108, 70, 10, 60, -60, 190], [128, 52, 0, 20, -90, 210], [-226, 482, -240, 400, -176, 372]]) { g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(c, d, e2, f); g.stroke(); } g.lineCap = 'butt';
+    }
+    // grains that fly fast are seen as streaks
+    function streaks(g, sim, k) { g.strokeStyle = 'rgba(236,226,202,.5)'; g.lineWidth = 2.4; g.beginPath(); for (const p of sim.parts) { if (p.st !== 0 || p.passed || p.x > 700) continue; const v2 = p.vx * p.vx + p.vy * p.vy; if (v2 < 6e5) continue; g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.014 * k, p.y - p.vy * 0.014 * k); } g.stroke(); }
+    function aprons(g, sim, k) {
+      for (const A of sim.m.ap) {
+        const kk = k.toFixed(2); let S = apS[A.id]; if (!S || S.k !== kk) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s of [-0.1, 0.34, 0.62, 1.05]) for (const d of [6, -A.th - 24]) { const x = A.u.x * A.L * s + A.n.x * d, y = A.u.y * A.L * s + A.n.y * d; x0 = Math.min(x0, x - 8); x1 = Math.max(x1, x + 8); y0 = Math.min(y0, y - 8); y1 = Math.max(y1, y + 8); } x0 = Math.min(x0, -32); x1 = Math.max(x1, 32); y0 = Math.min(y0, -32); y1 = Math.max(y1, 32);
+          const c = off((x1 - x0) * k, (y1 - y0) * k), q = c.getContext('2d'); q.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); apronArt(q, A); X.Look.finish(c, k, { light: 0.5, rimA: 0.45 }); if (S) X.drop(S.c); S = apS[A.id] = { k: kk, c, x0, y0, w: x1 - x0, h: y1 - y0 }; }
+        g.save(); g.translate(A.H.x, A.H.y); g.rotate(A.b.a); g.fillStyle = 'rgba(6,8,14,.35)'; g.drawImage(S.c, S.x0, S.y0, S.w, S.h); g.restore(); bolt(g, A.H.x, A.H.y, 11);
+      }
+    }
+    // ---------- chains over the inlet ----------
+    const sw = Array.from({ length: 6 }, () => ({ a: 0, v: 0 })); let ct = 0;
+    function chains(g, sim, near, dt) {
+      const M = sim.m; if (!near) { ct += dt; for (let i = 0; i < 6; i++) { const s = sw[i]; let f = Math.sin(ct * 3 + i * 1.7) * 0.6 * (M.w / M.wR); const x = 600 + i * 15; for (const b of sim.rocks) { if (b.x > 560 && b.x < 740 && b.y < 260 && Math.abs(b.x - x) < b.rock.rad) { const lim = clamp((x - (b.x - b.rock.rad)) / 150, 0, 0.9) * (b.vx < 0 ? 1 : -1); f += lim * 26; } } f += (M.chain || 0) * 20; s.v += (-s.a * 40 - s.v * 3.4 + f) * dt; s.a = clamp(s.a + s.v * dt, -0.9, 0.9); } }
+      for (let i = near ? 3 : 0; i < (near ? 6 : 3); i++) { const x0 = 612 + (i % 3) * 26 + (near ? 9 : 0), y0 = 10, s = sw[i], L = 178 + (i * 37 % 22), n = 8; g.beginPath(); let x = x0, y = y0; g.moveTo(x, y); for (let j = 0; j < n; j++) { const a = s.a * (0.35 + 0.65 * j / n); x += Math.sin(a) * L / n; y += Math.cos(a) * L / n; g.lineTo(x, y); }
+        g.lineCap = 'round'; g.strokeStyle = near ? '#15171a' : '#0c0d10'; g.lineWidth = 11; g.setLineDash([9, 9]); g.stroke(); g.strokeStyle = near ? '#a3a49f' : '#6a6d70'; g.lineWidth = 6.5; g.stroke(); g.strokeStyle = near ? '#4d5054' : '#303337'; g.lineWidth = 4; g.lineDashOffset = 9; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt'; }
+    }
+    return { BX, view: { x0: -236, x1: 772, y0: -88, y1: 1222 }, back, front, key: () => '',
+      behind(g, sim, k, dt) { rotor(g, sim, k); chains(g, sim, false, dt); },
+      before(g, sim, k, dt) { streaks(g, sim, X.slow ? 0.125 : 1); rods(g, sim); aprons(g, sim, k); chains(g, sim, true, dt); }, over(g, sim) { barrels(g, sim); } };
+  }
+  const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
+  return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
+    defaults: { feed: 240, tip: 35, gap: 60 } };
+})();
+
+/* ---- rolls.js ---- */
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   rolls.js — four-roll crusher: a toothed pair on top breaks the
+   stone coarsely and drops it straight into a finer pair that
+   breaks it again.
+   A pair can only take a stone it can grip: the angle between the
+   roll and the stone where they touch must be smaller than the
+   friction (and the teeth) can hold. A bigger stone rides on top
+   and is only worn down by the teeth.
+   The right roll of each pair is held by a hydraulic spring: a
+   stone (or steel) that needs more force pushes it back and goes
+   through. So this machine is for soft and medium rock.
+   ============================================================ */
+const Rolls = (() => {
+  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', mmpx: 2.2, slices: 1.6, kw: 150, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
+    feeder: 3600, feedMm: [60, 300, 150], loadA: 0.78e6, maxCurrent: 1.72, cap: 250 };
+  const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
+  // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
+  const PAIR = [{ y: 430, R: 150, h: 24, n: 10, nip: 33, F: 150e3, life: 26000 }, { y: 830, R: 150, h: 9, n: 26, nip: 27, F: 52e3, life: 22000 }];
+  const HOUSE = [[-70, -80], [-70, 150], [-95, 292], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 292], [730, 190], [766, 140], [766, -80]], OUT_Y = 1072;
+  const v2 = (p) => p.map(([x, y]) => ({ x, y }));
+  function layout(G) { G.FEED.x0 = 772; G.FEED.y0 = 134; G.BELT_X0 = 110; G.BELT_X1 = 566; }
+  function inside(sim, x, y) { if (y > 292 && y < 960 && x > -125 && x < 785) return true; let c = false; for (let i = 0, j = HOUSE.length - 1; i < HOUSE.length; j = i++) { const [xi, yi] = HOUSE[i], [xj, yj] = HOUSE[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c || (x > 755 && x < 800 && y < 160 && y > -500) || (x > -90 && y <= -80 && y > -500 && x < 800); }
+  const half = (P, gapPx) => (2 * P.R + P.h + gapPx) / 2;    // the gap is from the tips of one roll to the body of the other
+  function toothPoly(P, i, off, w) { const a = (i + off) / P.n * TAU, H = P.R + P.h * (1 - 0.8 * w), da = TAU / P.n, b = [[-0.3, P.R - 6], [-0.1 - 0.05 * w, H], [0.08 + 0.09 * w, H], [0.3, P.R - 6]]; return b.map(([t, r]) => ({ x: r * Math.cos(a + t * da), y: r * Math.sin(a + t * da) })); }
+  function build(sim) {
+    const M = sim.m, W = sim.world, mm = T.mmpx;
+    M.wR = V0 * 1000 / (150 * mm); M.T0 = T.kw * 1000 / (VR * 1000 / (150 * mm)); M.I = 2600; M.vib = 0; M.cnt = { nip: 0, ride: 0, spring: 0 };
+    M.pairs = PAIR.map((P, k) => {
+      const p = { P, k, open: 0, ov: 0, wear: 0, cake: 0, ride: 0, gap: 0, a: 0, rolls: [] };
+      for (const sg of [-1, 1]) { const b = new Phys.Body(Phys.KINEMATIC, CX + sg * half(P, 40), P.y, 0); b.tag = 'roll'; const u = { roll: sg, pair: k }, o = { friction: 0.62, restitution: 0.05, tag: 'roll', user: u }, big = P.h > 15, n = big ? 26 : 32, r = big ? P.R : P.R + P.h * 0.6;
+        b.addShape(Array.from({ length: n }, (_, i) => ({ x: r * Math.cos(i / n * TAU), y: r * Math.sin(i / n * TAU) })), o); if (big) for (let i = 0; i < P.n; i++) b.addShape(toothPoly(P, i, sg > 0 ? 0.5 : 0, 0), o); W.add(b); p.rolls.push(b); }
+      return p; });
+    const hs = new Phys.Body(Phys.STATIC); hs.tag = 'house'; const o = { friction: 0.35, restitution: 0.12, tag: 'liner' };
+    for (const p of [ [[-70, -80], [-70, 150], [-150, 150], [-150, -80]], [[-70, 150], [40, 296], [16, 316], [-150, 200]], [[766, 140], [622, 290], [646, 312], [790, 200]],          // hopper
+      [[-95, 292], [-95, 960], [-170, 960], [-170, 292]], [[755, 292], [755, 960], [830, 960], [830, 292]], [[-150, 190], [-60, 270], [-95, 300], [-170, 300]], [[790, 190], [710, 262], [755, 300], [830, 300]],
+      [[-95, 590], [72, 706], [60, 726], [-95, 660]], [[755, 590], [592, 706], [604, 726], [755, 660]],                                                                        // plates that lead the stone to the lower pair
+      [[-95, 960], [60, 1075], [40, 1090], [-170, 1090]], [[755, 960], [602, 1075], [622, 1100], [830, 1090]], [[566, 1075], [640, 1075], [640, 1200], [566, 1200]] ]) hs.addShape(v2(p), o);
+    W.add(hs); setGaps(sim, true);
+  }
+  function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = sim.set[i ? 'gap2' : 'gap1'] / T.mmpx; if (snap) p.gap = p.want; }); }
+  function drive(sim, dt) {
+    const M = sim.m, S = sim.set, set = S.v * 1000 / (150 * T.mmpx) * (M.back > 0 ? 0.5 : 1);
+    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, 1.9); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
+    if (M.back > 0) { M.back -= dt; if (M.back <= 0) sim.tell('note', { say: 'Rolls turn inwards again.' }); }
+    if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
+    // the hopper over the rolls is full: the feeder waits
+    let hop = 0, mid = 0; for (const b of sim.rocks) if (b.x < 760) { if (b.y < PAIR[0].y - 60) hop += b.rock.A; else if (b.y > PAIR[0].y + 60 && b.y < PAIR[1].y) mid += b.rock.A; } M.mid = mid / 60000; M.hop = Math.max(hop / 90000, M.mid); S.hold = M.hop > (M.held ? 0.7 : 0.9); M.held = S.hold;
+    M.feedOk = M.w > 0.8 * set && !(M.back > 0); setGaps(sim);
+    for (const p of M.pairs) {
+      const P = p.P; p.gap += clamp(p.want - p.gap, -30 * dt, 30 * dt); if (p.ov > 0) { p.open = Math.min(42, p.open + p.ov * dt); p.ov = 0; } else p.open = Math.max(0, p.open - (p.open > 25 ? 60 : 34) * dt);
+      const h = half(P, p.gap), sp = M.w * (M.back > 0 ? -1 : 1) * (p.k ? 1.06 : 1);
+      p.a += sp * dt; for (const [i, b] of p.rolls.entries()) { const sg = i ? 1 : -1, x = CX + sg * h + (i ? p.open : 0); b.vx = (x - b.x) / dt; b.vy = 0; b.w = -sg * sp; }
+    }
+  }
+  // stones between the two rolls of a pair, straight or through each other
+  function after(sim, dt) {
+    const M = sim.m; if (M.w < 0.15) return; const run01 = clamp(M.w / M.wR, 0, 1.3);
+    for (const p of M.pairs) {
+      const P = p.P, [L, Rr] = p.rolls, tl = new Map(), tr = new Map(), crit = (P.nip - 9 * p.cake - 5 * p.wear) * Math.PI / 180; p.ride = 0;
+      for (const b of sim.rocks) { if (Math.abs(b.y - P.y) > P.R * 1.7) continue; for (const arb of b.touch) { const o = arb.A.body === b ? arb.B : arb.A; if (o.body === L || o.body === Rr) { const q = arb.pts[0], m = o.body === L ? tl : tr, e = m.get(b); if (!e || q.y > e.y) m.set(b, { x: q.x, y: q.y, tooth: undefined }); } } }
+      const done = new Set();
+      for (const [b0, cl] of tl) {
+        if (b0.dead || done.has(b0)) continue; const prev = new Map([[b0, null]]); let q = [b0], end = null;
+        for (let d = 0; d < 3 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tr.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o)) continue; prev.set(o, b); nq.push(o); } } q = nq; }
+        if (!end) continue; const ch = []; for (let b = end; b; b = prev.get(b)) { ch.push(b); done.add(b); } const cr = tr.get(end), ang = Math.atan2(cr.y - cl.y, cr.x - cl.x);
+        // the nip angle: how far above the shafts the rolls touch it
+        const na = (Math.asin(clamp((P.y - cl.y) / Math.max(P.R, Math.hypot(cl.x - L.x, cl.y - L.y)), -1, 1)) + Math.asin(clamp((P.y - cr.y) / Math.max(P.R, Math.hypot(cr.x - Rr.x, cr.y - Rr.y)), -1, 1))) / 2;
+        const steel = ch.find(b => b.rock.steel);
+        if (na > crit) {   // too steep: it rides on top, turning, and the teeth pick at it
+          for (const b of ch) { const r = b.rock; if (r.steel) continue; p.ride++; M.cnt.ride += dt; r.riding = 0.3; if (r.mat.soil) { sim.crumble(b, b.x, b.y, 0.6, 20); break; } r.rub = (r.rub || 0) + dt * run01 * (P.h > 15 ? 5 : 2.4) * (4 / (r.mat.is50 + 1.5)) * (1 - 0.6 * p.wear); if (r.rub > 1) { r.rub = 0; for (let k = 0; k < (P.h > 15 ? 2 : 1) && !b.dead; k++) sim.grindRock(b, tl.get(b) || cl, tr.get(b) || cr); wear(sim, p, r.mass * 0.05, r.mat.ai); break; } if (sim.rng() < dt * 5) { b.vy -= 90; b.w += (sim.rng() - 0.5) * 3; } }
+          continue;
+        }
+        if (steel) { p.ov = 340; if (!steel.rock.told) { steel.rock.told = 1; sim.tell('steelPass'); sim.emit('toggle', { x: steel.x, y: steel.y }); p.wear = Math.min(1.1, p.wear + 0.03); } if (sim.rng() < dt * 14) sim.emit('sparks', { x: steel.x, y: steel.y }); M.pendingJ += 9000 * dt * T.slices; for (const b of ch) if (b.vy < 200) b.vy += 1400 * dt; continue; }
+        let w = null, wF = Infinity; for (const b of ch) { if (sim.time - b.rock.born < 0.07) continue; const F = b.rock.mat.soil ? 1 : Rocks.Fcrit(b.rock, ang) * (P.h > 15 ? 0.55 : 0.8) * (1 + 0.5 * p.wear); if (F < wF) { wF = F; w = b; } } if (!w) continue; const r = w.rock; r.nipped = 2;
+        if (r.mat.soil) { p.cake = Math.min(1, p.cake + r.mass * 0.006); sim.crumble(w, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, 1, 40); continue; }
+        if (wF > P.F) {   // harder than the spring can hold: the roll goes back
+          p.ov = Math.max(p.ov, 70 + 160 * (wF / P.F - 1)); M.cnt.spring += dt; r.crushT += dt * 1.6 * run01; M.pendingJ += 5000 * dt * T.slices; wear(sim, p, r.mass * dt * 1.2, r.mat.ai); if (sim.rng() < dt * 5) sim.emit('grind', { x: cl.x, y: cl.y, mass: 0.3 }); if (r.crushT < 1) continue;
+        } else r.crushT += dt * run01 * clamp((P.F / wF - 1) * 14 + 7, 7, 45);
+        if (r.crushT > 0.4 && r.stage === 0 && r.De > 110) { r.stage = 1; sim.crackRock(w, ang); }
+        if (r.crushT < 1) continue;
+        const g = (p.gap + p.open) * T.mmpx, K = clamp(Math.round(0.9 + r.De / Math.max(20, g) * 1.15), 2, 6); M.cnt.nip++; M.pendingJ += 0.6 * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5) * T.slices; wear(sim, p, r.mass, r.mat.ai);
+        sim.shatter(w, K, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, { fines: 0.012 + 0.008 * (p.k ? 1 : 0), kick: 45, spin: 2, lift: 0, dust: 0.3 });
+      }
+      p.cake = Math.max(0, p.cake - dt * 0.012 * run01);   // the scrapers keep at it
+    }
+    // nothing lies still on the plates: the whole machine shakes a little
+    for (const b of sim.rocks) if (b.x < 755 && !b.rock.passed) { const v = Math.abs(b.vx) + Math.abs(b.vy); b.rock.lazy = v < 40 ? (b.rock.lazy || 0) + dt : 0; if (b.rock.lazy > 0.8) { b.rock.lazy = 0.3; b.vx += (CX - b.x) * 0.35 + (sim.rng() - 0.5) * 90; b.vy -= 40 + sim.rng() * 70; } }
+  }
+  function wear(sim, p, kg, ai) { p.wear = Math.min(1.1, p.wear + kg * sim.TLm / 1000 * (ai + 0.012) / (p.P.life * 0.56) * 2.2); }
+  // grains go through; the lower pair knocks the biggest of them smaller
+  function grain(sim, p, dt) {
+    for (const q of sim.m.pairs) { const P = q.P; if (Math.abs(p.y - P.y) > 14 || p['n' + q.k]) continue; const L = q.rolls[0].x + P.R, g = (q.gap + q.open + P.h * 0.5) * T.mmpx; if (Math.abs(p.x - L) > g / T.mmpx + 40) continue; p['n' + q.k] = 1; if (p.soil) { q.cake = Math.min(1, q.cake + p.kg * 0.006); continue; } if (p.size > g * 0.85 && !p.mat.steel) { sim.m.pendingJ += 0.6 * Rocks.bondJ(p.mat, p.kg, p.size, p.size * 0.6) * T.slices; p.size = g * (0.35 + 0.5 * sim.rng()); p.r = clamp(p.size / T.mmpx * 0.5, 0.8, 5.5); wear(sim, q, p.kg, p.mat.ai); if (sim.rng() < 0.2) sim.emit('dust', { x: p.x, y: p.y, amount: 0.05, mat: p.mat.key }); } }
+    void dt;
+  }
+  function info(sim) { const M = sim.m; return { amps: M.amps, ampsMax: T.kw * T.maxCurrent, speed: M.vRoll || 0, speedMax: VR, wear: Math.max(...M.pairs.map(p => p.wear)), ride: M.pairs.map(p => p.ride), cake: Math.max(...M.pairs.map(p => p.cake)), hop: M.hop }; }
+  function newTeeth(sim) { for (const p of sim.m.pairs) p.wear = p.cake = 0; }
+  const nipMax = (k, gapMm) => { const P = PAIR[k], R = (P.R + P.h / 2) * T.mmpx; return 2 * ((R + gapMm / 2) / Math.cos(P.nip * Math.PI / 180) - R); };   // the biggest stone a pair can grip
+  const sound = (sim) => { const M = sim.m, u = clamp((M.vRoll || 0) / V0, 0, 1.6), l = clamp(M.power / (T.kw * 1000), 0, 1.5); return { g: 0.02 * u + 0.05 * l, f: 240 + 120 * u, l: Math.max(1, 10 * M.w / TAU), o: 58 + 34 * u, og: 0.03 * u }; };
+
+  // ============ the picture (called only with a screen; X: what render.js lends out) ============
+  function art(X) {
+    const { off, painted, bolt, tex, rgb, mixc } = X, BX = { x: -300, y: -210, w: 1400, h: 1480 }, spr = {};
+    const poly = (g, p) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); }, noise = (g) => g.createPattern(tex.noise, 'repeat');
+    const shade = (g, x0, y0, x1, y1, a0, a1) => { const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, `rgba(8,10,18,${a0})`); c.addColorStop(1, `rgba(8,10,18,${a1})`); return c; };
+    function plate(g, ax, ay, bx, by, th, n) {
+      const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy), k = n || Math.max(1, Math.round(L / 110)); g.save(); g.translate(ax, ay); g.rotate(Math.atan2(dy, dx));
+      for (let i = 0; i < k; i++) { const x = i * L / k, w = L / k - 3, c = g.createLinearGradient(0, 0, 0, -th); c.addColorStop(0, '#a9a69e'); c.addColorStop(0.22, '#7f7e7a'); c.addColorStop(1, '#4a4a4a'); g.fillStyle = c; g.fillRect(x + 1, -th, w, th); g.fillStyle = noise(g); g.fillRect(x + 1, -th, w, th); g.fillStyle = 'rgba(255,250,236,.4)'; g.fillRect(x + 2, -1.8, w - 2, 1.8); g.fillStyle = 'rgba(20,16,14,.6)'; g.fillRect(x + w, -th, 3, th); bolt(g, x + w / 2, -th / 2, Math.min(4.6, th * 0.3)); } g.restore();
+    }
+    function back(sim, k) {
+      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k);
+      X.Look.concrete(g, -230, 60, 1086, 1130);
+      const IN = [[-70, -80], [-70, 150], [-95, 292], [-95, 960], [60, 1075], [60, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [766, 140], [766, -80]];
+      painted(g, IN.map(p => p.slice()), [68, 72, 76], 0.8, 0.12); g.save(); poly(g, IN); g.clip();
+      for (let y = -60, j = 0; y < 1090; y += 128, j++) { g.fillStyle = 'rgba(6,8,12,.42)'; g.fillRect(-100, y, 880, 3); g.fillStyle = 'rgba(255,250,236,.08)'; g.fillRect(-100, y + 3, 880, 2); for (let x = -90 + (j % 2) * 74; x < 760; x += 148) { g.fillStyle = 'rgba(6,8,12,.36)'; g.fillRect(x, y, 3, 128); for (const [a, b] of [[22, 26], [126, 26], [22, 104], [126, 104]]) bolt(g, x + a, y + b, 4); } }
+      // slots in the far wall where the shafts of the right rolls slide
+      for (const P of PAIR) { const x = CX + half(P, 40); g.fillStyle = '#0c0e12'; g.beginPath(); g.roundRect(x - 60, P.y - 46, 190, 92, 14); g.fill(); g.strokeStyle = 'rgba(255,250,236,.14)'; g.lineWidth = 3; g.stroke(); }
+      const s = g.createLinearGradient(CX - 170, 0, CX + 170, 0); s.addColorStop(0, 'rgba(214,204,184,0)'); s.addColorStop(0.5, 'rgba(214,204,184,.2)'); s.addColorStop(1, 'rgba(214,204,184,0)'); g.fillStyle = s; g.fillRect(CX - 170, 160, 340, 930);
+      g.fillStyle = shade(g, 0, -40, 0, 1090, 0, 0.6); g.fillRect(-110, -90, 900, 1200); g.fillStyle = shade(g, -95, 0, 50, 0, 0.5, 0); g.fillRect(-95, 292, 150, 800);
+      for (const P of PAIR) for (const sg of [-1, 1]) { const x = CX + sg * half(P, 40) + 14, y = P.y + 24, r = g.createRadialGradient(x, y, P.R * 0.8, x, y, P.R * 1.35); r.addColorStop(0, 'rgba(6,8,14,.7)'); r.addColorStop(1, 'rgba(6,8,14,0)'); g.fillStyle = r; g.beginPath(); g.arc(x, y, P.R * 1.35, 0, TAU); g.fill(); }
+      g.restore(); X.Look.pit(g); X.Look.finish(c, k, { light: 0, rimA: 0.35 }); return c;
+    }
+    function front(sim, k) {
+      const c = off(BX.w * k, BX.h * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -BX.x * k, -BX.y * k); const P = T.paint[0], D = T.paint[1];
+      const ribs = (poly2, x0, x1, ys) => { g.save(); poly(g, poly2); g.clip(); for (const y of ys) { const s = g.createLinearGradient(0, y + 14, 0, y + 46); s.addColorStop(0, 'rgba(12,14,24,.42)'); s.addColorStop(1, 'rgba(12,14,24,0)'); g.fillStyle = s; g.fillRect(x0, y + 14, x1 - x0, 32); g.fillStyle = 'rgba(12,14,24,.16)'; g.fillRect(x0, y, x1 - x0, 14); g.fillStyle = 'rgba(255,244,218,.4)'; g.fillRect(x0, y - 3, x1 - x0, 4); } g.restore(); };
+      // right: the welded body under the feeder, with the hydraulic springs in it
+      const body = [[772, 156], [1100, 156], [1100, 1090], [602, 1090], [602, 1075], [755, 960], [755, 292], [622, 292], [766, 140]]; painted(g, body, P, 1, T.rust); ribs(body, 600, 1100, [330, 560, 720, 960]);
+      // left side wall and the hopper's side
+      const left = [[-70, -80], [-70, 150], [40, 296], [-95, 296], [-95, 960], [60, 1075], [60, 1090], [-60, 1090], [-172, 990], [-172, 210], [-128, 150], [-128, -80]]; painted(g, left, P, 1, T.rust); ribs(left, -180, -95, [330, 560, 720, 940]);
+      // the pocket over the left roll and the plates between the pairs are cut: their steel shows
+      painted(g, [[-95, 590], [72, 706], [60, 726], [-95, 668]], D, 0.8, 0.2); painted(g, [[755, 590], [592, 706], [604, 726], [755, 668]], D, 0.8, 0.2);
+      for (let y = 250; y < 960; y += 110) bolt(g, -134, y, 8); for (let y = -40; y < 150; y += 80) bolt(g, -99, y, 6.5); for (let y = 340; y < 960; y += 110) bolt(g, 780, y, 8);
+      plate(g, -70, 150, -70, -80, 14); plate(g, 40, 296, -70, 150, 16, 2); plate(g, 766, 140, 622, 292, 16, 2); plate(g, -95, 960, -95, 296, 12); plate(g, 755, 296, 755, 960, 12); plate(g, 72, 706, -95, 590, 13, 2); plate(g, 755, 590, 592, 706, 13, 2); plate(g, 60, 1075, -95, 960, 14); plate(g, 755, 960, 602, 1075, 14);
+      g.save(); g.translate(660, 996); g.scale(0.62, 0.62); g.fillStyle = '#d6cfbe'; g.fillRect(0, 0, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(3, 3, 144, 86); g.fillStyle = '#2a2721'; g.font = '700 23px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 12, 28); g.font = '600 16px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · 4 rolls`, 12, 48); g.fillText('For soft rock', 12, 66); g.fillText(`${T.weight} t · built ${T.year}`, 12, 83); g.restore();
+      g.save(); g.beginPath(); g.rect(772, 156, 330, 12); g.clip(); for (let i = -2; i < 34; i++) { g.fillStyle = i & 1 ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(772 + i * 12, 156); g.lineTo(784 + i * 12, 156); g.lineTo(772 + i * 12, 168); g.lineTo(760 + i * 12, 168); g.fill(); } g.restore();
+      X.Look.finish(c, k, { light: 0.7, box: [(-180 - BX.x) * k, (-90 - BX.y) * k, 1150 * k, 1180 * k] }); return c;
+    }
+    function rollArt(g, p, sg) {
+      const P = p.P, w = p.wear, big = P.h > 15, off2 = sg > 0 ? 0.5 : 0;
+      const steel = (r) => { const b = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r); b.addColorStop(0, '#555a61'); b.addColorStop(0.8, '#6d7278'); b.addColorStop(1, '#43474d'); return b; };
+      // teeth: cast manganese, bright where they bite
+      for (let i = 0; i < P.n; i++) { const q = toothPoly(P, i, off2, clamp(w, 0, 1)).map(v => [v.x, v.y]); poly(g, q); const a = (i + off2) / P.n * TAU, m = g.createLinearGradient(Math.cos(a) * (P.R - 8), Math.sin(a) * (P.R - 8), Math.cos(a) * (P.R + P.h), Math.sin(a) * (P.R + P.h)); m.addColorStop(0, '#5a5b5b'); m.addColorStop(0.55, '#9b9891'); m.addColorStop(1, '#e6e2d7'); g.fillStyle = m; g.fill(); g.strokeStyle = '#1d1e20'; g.lineWidth = big ? 2 : 1.2; g.stroke(); }
+      g.fillStyle = steel(P.R); g.beginPath(); g.arc(0, 0, P.R - 2, 0, TAU); g.fill(); g.fillStyle = noise(g); g.fill(); g.strokeStyle = 'rgba(14,16,20,.75)'; g.lineWidth = 2.5; g.stroke();
+      // the shell is made of segments bolted to the drum
+      const n = big ? 5 : 6; for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.2; g.strokeStyle = 'rgba(10,12,16,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(Math.cos(a) * P.R * 0.76, Math.sin(a) * P.R * 0.76); g.lineTo(Math.cos(a) * P.R, Math.sin(a) * P.R); g.stroke(); for (const d of [-0.18, 0.18]) bolt(g, Math.cos(a + d) * P.R * 0.86, Math.sin(a + d) * P.R * 0.86, 5); }
+      g.fillStyle = '#2b2e33'; g.beginPath(); g.arc(0, 0, P.R * 0.74, 0, TAU); g.fill(); const d = g.createRadialGradient(-20, -24, 10, 0, 0, P.R * 0.7); d.addColorStop(0, rgb(mixc(T.paint[0], [255, 244, 220], 0.2))); d.addColorStop(1, rgb(T.paint[1])); g.fillStyle = d; g.beginPath(); g.arc(0, 0, P.R * 0.7, 0, TAU); g.fill(); g.fillStyle = noise(g); g.fill();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, h = P.R * 0.47; g.fillStyle = '#15171b'; g.beginPath(); g.arc(Math.cos(a) * h, Math.sin(a) * h, P.R * 0.125, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,244,220,.25)'; g.lineWidth = 2; g.stroke(); }
+      if (p.cake > 0.04) { const N = 46; g.fillStyle = 'rgba(96,72,44,.95)'; for (let i = 0; i < N; i++) { const a = i / N * TAU + Math.sin(i * 7.3) * 0.05, u = 0.5 + 0.5 * Math.sin(i * 12.9); if (u > p.cake * 1.4) continue; g.beginPath(); g.ellipse(Math.cos(a) * (P.R + P.h * 0.3), Math.sin(a) * (P.R + P.h * 0.3), 13 + u * 8, 5 + P.h * 0.3 * p.cake + u * 4, a + Math.PI / 2, 0, TAU); g.fill(); } }
+    }
+    let sheen = null;
+    function roll(g, p, i, k) {
+      const b = p.rolls[i], P = p.P, key = [k.toFixed(2), Math.round(p.wear * 12), Math.round(p.cake * 8)].join('|'), id = p.k + '' + i; let S = spr[id]; const n = (P.R + P.h + 8) * 2;
+      if (!S || S.key !== key) { const c = off(n * k, n * k), q = c.getContext('2d'); q.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); rollArt(q, p, i ? 1 : -1); if (S) X.drop(S.c); S = spr[id] = { key, c }; }
+      if (!sheen) { sheen = off(200, 200); const s = sheen.getContext('2d'); s.setTransform(100, 0, 0, 100, 100, 100); const l = s.createLinearGradient(-0.7, -0.75, 0.7, 0.75); l.addColorStop(0, 'rgba(255,240,206,.36)'); l.addColorStop(0.42, 'rgba(255,240,206,0)'); l.addColorStop(0.55, 'rgba(8,12,26,0)'); l.addColorStop(1, 'rgba(8,12,26,.6)'); s.fillStyle = l; s.beginPath(); s.arc(0, 0, 0.99, 0, TAU); s.fill(); }
+      g.save(); g.translate(b.x, b.y); g.save(); g.rotate(b.a); g.drawImage(S.c, -n / 2, -n / 2, n, n); g.restore(); g.drawImage(sheen, -P.R, -P.R, P.R * 2, P.R * 2); g.restore();
+    }
+    // the bearing blocks in front of the shafts; the right ones slide, held by a hydraulic spring
+    function block(g, x, y, sg) {
+      g.fillStyle = 'rgba(6,8,14,.35)'; g.beginPath(); g.roundRect(x - 40 + 8, y - 40 + 10, 80, 80, 12); g.fill(); const c = g.createLinearGradient(x - 40, y - 40, x + 40, y + 40); c.addColorStop(0, rgb(mixc(T.paint[0], [255, 244, 220], 0.34))); c.addColorStop(1, rgb(T.paint[1])); g.fillStyle = c; g.beginPath(); g.roundRect(x - 40, y - 40, 80, 80, 12); g.fill(); g.strokeStyle = 'rgba(10,12,18,.65)'; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = 'rgba(255,244,220,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 38, y + 28); g.lineTo(x - 38, y - 30); g.quadraticCurveTo(x - 38, y - 38, x - 30, y - 38); g.lineTo(x + 28, y - 38); g.stroke();
+      for (const [a, b] of [[-28, -28], [28, -28], [-28, 28], [28, 28]]) bolt(g, x + a, y + b, 5); g.fillStyle = '#24272c'; g.beginPath(); g.arc(x, y, 24, 0, TAU); g.fill(); void sg;
+    }
+    function blocks(g, sim) {
+      for (const p of sim.m.pairs) { const [L, Rr] = p.rolls, y = p.P.y;
+        // rail, spring pack and cylinder between the right block and the wall
+        const x1 = 764, x0 = Rr.x + 40; g.fillStyle = '#23262b'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 12); g.fillStyle = 'rgba(255,250,236,.25)'; g.fillRect(Rr.x - 60, y + 40, x1 - Rr.x + 60, 2.5);
+        const w = Math.max(10, x1 - x0), hot = clamp(p.open / 30, 0, 1); { const c = g.createLinearGradient(0, y - 9, 0, y + 9); c.addColorStop(0, '#f4f4ee'); c.addColorStop(0.5, '#b9bab6'); c.addColorStop(1, '#5b5e61'); g.fillStyle = c; g.fillRect(x0, y - 9, w, 18); }
+        g.strokeStyle = '#17181b'; g.lineWidth = 11; const N = 6; const coil = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(x0 + 4 + (w - 8) * i / N, y + (i % 2 ? 24 : -24)); g.stroke(); }; g.lineJoin = 'round'; coil(); g.strokeStyle = rgb(mixc([214, 160, 34], [232, 66, 36], hot)); g.lineWidth = 7; coil(); g.lineJoin = 'miter';
+        for (const [b, sg] of [[L, -1], [Rr, 1]]) { block(g, b.x, y, sg); g.save(); g.translate(b.x, y); g.rotate(b.a); const h = g.createRadialGradient(-5, -6, 2, 0, 0, 20); h.addColorStop(0, '#c9c6bd'); h.addColorStop(1, '#565a60'); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 18, 0, TAU); g.fill(); g.fillStyle = '#1a1c1f'; g.fillRect(-4, -18, 8, 9); g.fillStyle = '#ffc23a'; g.fillRect(-2.5, 6, 5, 9); g.restore(); }
+      }
+    }
+    return { BX, view: { x0: -196, x1: 852, y0: -96, y1: 1222 }, back, front, behind(g, sim, k) { for (const p of sim.m.pairs) for (const i of [0, 1]) roll(g, p, i, k); }, before() {}, over(g, sim) { blocks(g, sim); } };
+  }
+  // what the test page shows for it
+  const page = (mm) => ({ mod: api, tab: 'Four-roll crusher', fix: 'New teeth', need: 'Stop the rolls first.', rocks: [['kalk', 'Limestone'], ['granitt', 'Granite'], ['dirt', 'With clay']], rockSay: { dirt: 'Dirty limestone. Clay packs between the teeth.', granitt: 'Granite: too hard for rolls. Watch the springs.' },
+    ctl: [['feed', 'Feeder', 0, 420, 20, (v) => v ? v + ' mm/s' : 'Off'], ['v', 'Roll speed', 0.6, 2.6, 0.1, (v) => v.toFixed(1) + ' m/s'], ['gap1', 'Upper gap', 50, 130, 5, mm], ['gap2', 'Lower gap', 20, 80, 5, mm]], gauges: ['Motor A', 'Rolls m/s', 'Output t/h', 'Teeth left'],
+    hello: 'Press Start. It cracks the stone twice, top and below.', fixIt(s) { newTeeth(s); return 'New teeth on all four rolls.'; },
+    advice(s, I) { const M = s.m; if (I.wear > 0.95) return ['The teeth are worn off. Stop and fit new teeth.', 'bad']; if (M.state !== 'run' || M.starting) return null;
+      if (I.cake > 0.55) return ['Clay between the teeth: the rolls lose their grip.', 'bad']; const sp = M.pairs.find(p => p.open > 18); if (sp) return [`Too hard: the ${sp.k ? 'lower' : 'upper'} roll is pushed back.`, 'bad'];
+      if (M.amps > I.ampsMax * 1.05) return ['Motor overloaded. Feed less.', 'bad']; if (I.ride[1] > 1) return ['Too big for the lower pair. Close the upper gap.', 'bad']; if (M.held && M.mid > 0.6) return ['The lower pair cannot keep up. The feeder waits.', 'bad']; if (M.held) return ['The hopper is full. The feeder waits.', '']; if (I.ride[0] > 0) return [`Over ${Math.round(nipMax(0, s.set.gap1) / 10) * 10} mm is too big to grip. It rides on top.`, '']; return null; } });
+  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, page, toothPoly, defaults: { feed: 340, v: 1.5, gap1: 100, gap2: 35 } };
+  return api;
+})();
+
 /* ---- audio.js ---- */
 /*
  * Crusher Run: Quarry Simulator
@@ -7357,6 +8490,7 @@ const Render = (() => {
   function drawScene(g, sim, weather, C, sx, sy, k = RS) { drain(sceneParts(g, sim, weather, C, sx, sy, k)); }
   // (a generator: New paints one part a frame)
   function* sceneParts(g, sim, weather, C, sx, sy, k) {
+    if (sim.isPlant) { g.setTransform(k * C.Z, 0, 0, k * C.Z, C.ox * k + sx, C.oy * k + sy); sim.near(g, C); return; }
     const cam = C, mm = sim.mmpx, G = Machine.G, Z = cam.Z;   // pat(): the cached patterns (a pattern can be used on any canvas)
     const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const gy = cam.oy + Z * 1130; void gy; void pat; void wet; void winter;
@@ -8986,9 +10120,312 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
+  let PlantKit = null;
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   plant_draw.js — drawing for machines that are not the jaw (cone.js, tower.js), in the "New" look.
+   This file is a piece of render.js: the build of the test page puts it inside the Render closure, so it uses the
+   same stones, grains, dust, sprites, sky and ground as the game (drawRock, drawParts, puff, sprite, painted, Look).
+   Not in the game's own bundle yet.
+   ============================================================ */
+  function plantLayers(sim, weather, dt, C) {
+    if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = C.Z;
+    const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
+    if (key === lastKey) return; lastKey = key; layerGen++;
+    drop(layers.bgA); drop(layers.bgB); drop(layers.range);
+    layers.bgA = buildBg(null, weather, 7.5, RS / 2); layers.bgB = buildBg(null, weather, 14.5, RS / 2); layers.range = buildRange(null, weather, lightAt(10, weather), RS * 0.6);
+    if (layers.faceKey !== faceK) { layers.face = keep(faceC, faceK, () => drain(faceGen(null, weather, { gneis: 1 }, 9)), layers.face); layers.faceKey = faceK; }
+    if (layers.gravKey !== gravK) { layers.gravel = keep(gravC, gravK, () => buildGravel(weather), layers.gravel); layers.gravKey = gravK; }
+  }
+  // sim: a plant (sim.paint(P, L, t) draws it, sim.near(g, C) its fixed surroundings), C: camera { Z, ox, oy }
+  function plantFrame(sim, C, weather, opt) {
+    const dt = opt.dt || 0.016; view.hour = opt.hour ?? 10; view.month = null; view.camZ = C.Z; frameNo++;
+    plantLayers(sim, weather, dt, C); spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
+    const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || 0) * RS, sy = (Math.random() - .5) * (opt.shake || 0) * RS;
+    if (frameNo % 60 === 0) sweepPiles();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); QK = RS * clamp(Math.ceil(cam.zSettled * 4) / 4, 0.5, 1.5);
+    drawSceneCached(sim, weather, C, sx, sy, L, dt);
+    // a machine in its own units: at (x, y) of the plant, s plant units per unit of the machine
+    const at = (x, y, s, f) => {
+      const Z = C.Z * s, ox = C.ox + x * C.Z, oy = C.oy + y * C.Z, m = 24 / Z, q0 = QK, z0 = view.camZ;
+      seen.x0 = -ox / Z - m; seen.x1 = (W - ox) / Z + m; seen.y0 = -oy / Z - m; seen.y1 = (H - oy) / Z + m; view.camZ = Z;
+      QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); f(); QK = q0; view.camZ = z0;
+    };
+    sim.paint({ at, L, dt, t: opt.time || 0, weather });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const vk = cv.width + 'x' + cv.height;
+    if (!layers.vig || layers.vigK !== vk) { drop(layers.vig); const v = off(cv.width, cv.height), g = v.getContext('2d'), rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, v.width, v.height); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(10,12,24,0.32)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height); layers.vig = v; layers.vigK = vk; }
+    ctx.drawImage(layers.vig, 0, 0);
+  }
+
+  // ---------- small helpers ----------
+  const pathOf = (g, P) => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+  const mir = (P, s) => s > 0 ? P : P.map(([x, y]) => [-x, y]).reverse();
+  function cyl(g, x0, y0, w, h, col, upright = true) {   // a round bar or tube
+    const c = upright ? g.createLinearGradient(x0, 0, x0 + w, 0) : g.createLinearGradient(0, y0, 0, y0 + h);
+    c.addColorStop(0, rgb(mixc(col, [0, 0, 0], 0.35))); c.addColorStop(0.28, rgb(mixc(col, [255, 250, 236], 0.42))); c.addColorStop(0.55, rgb(col)); c.addColorStop(1, rgb(mixc(col, [4, 8, 20], 0.6))); g.fillStyle = c; g.fillRect(x0, y0, w, h);
+  }
+  // a casting cut through: hatched face in the paint of the machine, a light edge where the sun reaches
+  function cutFace(g, P, col, step = 15) {
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    pathOf(g, P); const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, rgb(mixc(col, [255, 246, 226], 0.2))); c.addColorStop(1, rgb(mixc(col, [10, 14, 30], 0.28))); g.fillStyle = c; g.fill(); g.save(); g.clip();
+    g.fillStyle = pat('noise'); g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(8,10,18,.26)'; g.lineWidth = 2.2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += step) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore();
+    pathOf(g, P); g.strokeStyle = 'rgba(8,8,12,.62)'; g.lineWidth = 2; g.stroke();
+  }
+  // manganese liner cut through: dark steel, polished bright along the working face (face: points along it)
+  function liner(g, P, face) {
+    pathOf(g, P); const a = face[0], b = face[face.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = g.createLinearGradient(a[0], a[1], b[0], b[1]); c.addColorStop(0, '#6a6a68'); c.addColorStop(0.5, '#565654'); c.addColorStop(1, '#4a4a4a'); g.fillStyle = c; g.fill();
+    g.save(); g.clip(); g.fillStyle = pat('noise'); g.fill(); g.lineJoin = 'round';
+    for (const [w, s] of [[30, 'rgba(178,176,168,.2)'], [15, 'rgba(206,204,196,.32)'], [5, 'rgba(236,234,226,.75)']]) { g.strokeStyle = s; g.lineWidth = w; g.beginPath(); face.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+    // scoring down the face
+    const N = makeNoise(41); g.strokeStyle = 'rgba(20,20,22,.4)'; g.lineWidth = 1.6; for (let i = 0; i < l / 9; i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = N.r(), x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, d = 3 + N.r() * 10; g.beginPath(); g.moveTo(x - d, y + (N.r() - 0.5) * 5); g.lineTo(x + d, y + (N.r() - 0.5) * 5); g.stroke(); }
+    g.restore(); pathOf(g, P); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 2; g.stroke();
+  }
+  function hazard(g, x, y, w, h, st = 16) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#e9b11c'; g.fillRect(x, y, w, h); g.fillStyle = '#1b1b1b'; for (let i = -h; i < w + h; i += st * 2) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + st, y + h); g.lineTo(x + i + st + h, y); g.lineTo(x + i + h, y); g.fill(); } g.restore(); }
+  // a slab of concrete on the yard, its front edge and the shade under a machine from xa to xb
+  function slab(g, a, b, xa, xb) {
+    const yt = 1108, ye = 1146, yb = 1166, cc = [186, 178, 162];
+    { const c = g.createLinearGradient(0, ye, 0, yb + 60); c.addColorStop(0, 'rgba(24,20,24,.62)'); c.addColorStop(1, 'rgba(24,20,24,0)'); g.fillStyle = c; g.fillRect(a - 10, ye, b - a + 70, yb + 60 - ye); }
+    const t = g.createLinearGradient(0, yt, 0, ye); t.addColorStop(0, rgb(cc.map(v => v * 0.8))); t.addColorStop(1, rgb(cc)); g.fillStyle = t; g.fillRect(a, yt, b - a, ye - yt); g.fillStyle = pat('noise'); g.fillRect(a, yt, b - a, ye - yt);
+    const f = g.createLinearGradient(0, ye, 0, yb); f.addColorStop(0, rgb(cc.map(v => v * 0.62))); f.addColorStop(1, rgb(cc.map(v => v * 0.42))); g.fillStyle = f; g.fillRect(a, ye, b - a, yb - ye); g.fillStyle = 'rgba(255,250,236,.55)'; g.fillRect(a, ye - 2.5, b - a, 2.5);
+    g.fillStyle = 'rgba(30,26,24,.35)'; for (let x = a + 330; x < b; x += 330) { g.beginPath(); g.moveTo(x + 8, yt); g.lineTo(x + 11, yt); g.lineTo(x + 3, yb); g.lineTo(x, yb); g.fill(); }
+    const s = g.createLinearGradient(0, yt, 0, ye); s.addColorStop(0, 'rgba(20,18,26,.6)'); s.addColorStop(1, 'rgba(20,18,26,.3)'); g.fillStyle = s; g.beginPath(); g.moveTo(xa, yt); g.lineTo(xb, yt); g.lineTo(xb + 90, ye); g.lineTo(xa + 20, ye); g.fill();
+  }
+  // a steel column or beam (I-section seen from the side), painted grey
+  function beam(g, x0, y0, x1, y1, w, col = [96, 102, 108]) {
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2; g.lineCap = 'butt';
+    const c = g.createLinearGradient(x0 + nx, y0 + ny, x0 - nx, y0 - ny); const lit = nx + ny < 0 ? 0 : 1; c.addColorStop(lit ? 1 : 0, rgb(mixc(col, [255, 246, 226], 0.34))); c.addColorStop(0.5, rgb(col)); c.addColorStop(lit ? 0 : 1, rgb(mixc(col, [8, 12, 26], 0.5)));
+    g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = 'rgba(6,8,16,.35)'; g.lineWidth = w * 0.42; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  }
+  function railing(g, x0, x1, y, h) { g.lineCap = 'round'; for (const [c, w, o] of [['#1c1d20', 9, 2], ['#e2ac22', 6.5, 0]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const k of [1, 0.52]) { g.moveTo(x0, y - h * k + o); g.lineTo(x1, y - h * k + o); } const n = Math.max(1, Math.round((x1 - x0) / (h * 1.1))); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; g.moveTo(x + o, y); g.lineTo(x + o, y - h); } g.stroke(); } g.lineCap = 'butt'; }
+  function idlers(g, x0, x1, y, step, spin) { for (let x = x0; x <= x1; x += step) { g.fillStyle = '#54585d'; g.beginPath(); g.arc(x, y, 11, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,248,230,.25)'; g.beginPath(); g.arc(x - 3, y - 3.5, 4.5, 0, TAU); g.fill(); g.strokeStyle = '#26282b'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(spin) * 9, y + Math.sin(spin) * 9); g.stroke(); } }
+  // a rubber belt from (x0,y0) to (x1,y1), t: how far it has run
+  function rubber(g, x0, y0, x1, y1, run) {
+    const l = Math.hypot(x1 - x0, y1 - y0); g.lineCap = 'butt'; g.strokeStyle = '#17181a'; g.lineWidth = 16; g.beginPath(); g.moveTo(x0, y0 + 8); g.lineTo(x1, y1 + 8); g.stroke();
+    g.setLineDash([26, 40]); g.lineDashOffset = -run % 66; g.strokeStyle = '#3a3c3f'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 7); g.lineTo(x1, y1 + 7); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo(x1, y1 + 1); g.stroke(); void l;
+  }
+  const swapCtx = (g, f) => { const k = ctx; ctx = g; try { f(); } finally { ctx = k; } };
+
+  // ============================================================ the cone crusher
+  const ConeArt = (() => {
+    const F = { x: 612, w: 58, top: 318, bot: 836 };                 // main frame: half width, wall, seat, foot
+    // --- fixed things behind: foundation, rear half of the frame, drive housing. World units of the cone
+    function near(g, sim, base = true) {
+      const T = sim.tier, p = T.paint[0];
+      if (base) {
+        slab(g, -1000, 1120, -800, 900);
+        // the tunnel for the belt, and the two piers the frame stands on
+        Look.concrete(g, -545, 545, 826, 1112); { const c = g.createLinearGradient(0, 826, 0, 1120); c.addColorStop(0, 'rgba(8,9,16,.82)'); c.addColorStop(1, 'rgba(14,15,24,.5)'); g.fillStyle = c; g.fillRect(-545, 826, 1090, 292); }
+        Look.concrete(g, -800, -538, 838, 1130); Look.concrete(g, 538, 940, 838, 1130, () => { g.moveTo(538, 838); g.lineTo(700, 838); g.lineTo(700, 1030); g.lineTo(940, 1030); g.lineTo(940, 1130); g.lineTo(538, 1130); g.closePath(); });
+        g.fillStyle = '#cfc7b6'; g.fillRect(700, 1030, 240, 9);
+      }
+      motor(g, sim);
+      sprite2(g, 'coneBack' + T.id, -720, -20, 720, 870, () => back(sim), { light: 0.5 });
+      void p;
+    }
+    // sprite() of the game draws on ctx; here on any canvas
+    function sprite2(g, id, x0, y0, x1, y1, f, o) { swapCtx(g, () => spr(id, x0, y0, x1, y1, f, o)); }
+    const S = {};
+    function spr(id, x0, y0, x1, y1, f, o) {
+      const k = Math.max(QK, RS * 0.5), key = k.toFixed(3); let s = S[id];
+      if (!s || s.key !== key) { if (s) drop(s.c); const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, f); Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); s = S[id] = { key, c }; window.__sprN = (window.__sprN || 0) + 1; }
+      ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
+    }
+    function motor(g, sim) {
+      const p = sim.tier.paint[0], x = 770, y = 905; g.fillStyle = 'rgba(12,10,16,.5)'; g.beginPath(); g.ellipse(x + 90, 1032, 150, 9, 0, 0, TAU); g.fill();
+      g.fillStyle = '#33363a'; g.fillRect(x - 8, 1010, 200, 22); cyl(g, x, y, 176, 108, [84, 116, 142], false); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 0; i < 9; i++) g.fillRect(x + 26 + i * 15, y + 4, 5, 100);
+      cyl(g, x + 158, y - 8, 40, 124, [62, 86, 106], false); g.fillStyle = '#c9c4b6'; g.fillRect(x + 60, y + 14, 44, 26); g.fillStyle = '#4b6c86'; g.fillRect(x + 50, y - 26, 66, 30); void p;
+    }
+    function back(sim) {
+      const g = ctx, p = sim.tier.paint[0], dk = mixc(p, [24, 28, 38], 0.62);
+      // the rear half of the frame, seen from inside: a drum, darker towards the sides and down
+      pathOf(g, [[-F.x, F.top - 40], [F.x, F.top - 40], [F.x, F.bot], [-F.x, F.bot]]); const c = g.createLinearGradient(-F.x, 0, F.x, 0); c.addColorStop(0, rgb(mixc(dk, [0, 0, 0], 0.55))); c.addColorStop(0.3, rgb(dk)); c.addColorStop(0.5, rgb(mixc(dk, [255, 240, 210], 0.1))); c.addColorStop(0.75, rgb(dk)); c.addColorStop(1, rgb(mixc(dk, [0, 0, 0], 0.6))); g.fillStyle = c; g.fill();
+      g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-F.x, 200, F.x * 2, 700);
+      // wear plates bolted on the inside
+      g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; for (const y of [470, 640]) { g.beginPath(); g.moveTo(-F.x, y); g.lineTo(F.x, y); g.stroke(); } for (let i = -4; i <= 4; i++) { const x = Math.sin(i * 0.33) * F.x * 1.02; g.beginPath(); g.moveTo(x, 280); g.lineTo(x, 836); g.stroke(); bolt(g, x + (i < 0 ? 24 : -24), 500, 6); bolt(g, x + (i < 0 ? 24 : -24), 668, 6); }
+      const a = g.createLinearGradient(0, 330, 0, F.bot); a.addColorStop(0, 'rgba(6,8,16,.66)'); a.addColorStop(0.35, 'rgba(6,8,16,.2)'); a.addColorStop(1, 'rgba(6,8,16,.62)'); g.fillStyle = a; g.fillRect(-F.x, 270, F.x * 2, 600); g.restore();
+      g.fillStyle = '#101116'; for (const s of [-1, 1]) g.fillRect(s > 0 ? 556 : -604, 128, 48, 260);
+      // the arms that carry the hub, and the drive shaft's housing through the right one
+      for (const s of [-1, 1]) { const P = mir([[200, 690], [F.x, 662], [F.x, 790], [200, 800]], s); painted(g, P, mixc(p, [20, 24, 34], 0.42), 0.6, 0.1); }
+      cyl(g, 210, 668, F.x - 200, 92, mixc(p, [30, 34, 44], 0.35), false); for (const x of [330, 520]) { g.fillStyle = 'rgba(6,8,16,.4)'; g.fillRect(x, 664, 12, 100); }
+      hub(sim);
+    }
+    function hub(sim) {
+      const g = ctx, p = mixc(sim.tier.paint[0], [40, 44, 52], 0.25);
+      for (const s of [-1, 1]) { cutFace(g, mir([[118, 520], [196, 520], [216, 600], [226, 812], [118, 812]], s), p, 13); g.fillStyle = '#b98a3e'; const x = s > 0 ? 108 : -120; g.fillRect(x, 516, 12, 250); g.fillStyle = 'rgba(255,236,190,.4)'; g.fillRect(x, 516, 3, 250); }
+      g.fillStyle = '#0d0e12'; g.fillRect(-108, 520, 216, 292);
+      // step bearing and foot cover
+      painted(g, [[-190, 806], [190, 806], [150, 850], [-150, 850]], mixc(p, [20, 22, 30], 0.35), 0.8, 0.1); for (const x of [-150, -70, 70, 150]) bolt(g, x, 816, 6);
+    }
+    // the parts that turn, seen through the cut hub: eccentric sleeve, main shaft end, bevel gear and pinion
+    function gears(sim) {
+      const g = ctx, M = sim.m, th = M.theta, a = sim.headB.a, xAt = (y) => -Math.sin(a) * (y + 208), s0 = xAt(530), s1 = xAt(770);
+      // the sleeve fills what the leaning shaft leaves: thick on one side, thin on the other
+      const c = g.createLinearGradient(-106, 0, 106, 0); c.addColorStop(0, '#5d626a'); c.addColorStop(0.3, '#c0c4c8'); c.addColorStop(0.6, '#83888f'); c.addColorStop(1, '#3f4349'); g.fillStyle = c; g.fillRect(-106, 528, 212, 222);
+      g.strokeStyle = 'rgba(10,12,18,.42)'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { const u = Math.sin(th + i * TAU / 5), v = Math.cos(th + i * TAU / 5); if (v < 0) continue; g.globalAlpha = v; g.beginPath(); g.moveTo(u * 104, 530); g.lineTo(u * 104, 748); g.stroke(); } g.globalAlpha = 1;
+      g.fillStyle = '#16171b'; pathOf(g, [[s0 - 74, 528], [s0 + 74, 528], [s1 + 62, 770], [s1 - 62, 770]]); g.fill();
+      const q = g.createLinearGradient(-66, 0, 66, 0); q.addColorStop(0, '#6a6f76'); q.addColorStop(0.3, '#e0e2e2'); q.addColorStop(0.55, '#a2a7ad'); q.addColorStop(1, '#4b5057'); g.fillStyle = q; pathOf(g, [[s0 - 68, 520], [s0 + 68, 520], [s1 + 56, 764], [s1 - 56, 764]]); g.fill();
+      // bevel gear (turns with the sleeve) and the pinion on the drive shaft
+      teeth(-178, 178, 750, 36, th * 178, 16, true); teeth(182, 214, 676, 84, th * 178, 12, false);
+      cyl(g, 214, 702, 30, 34, [150, 154, 160], false);
+    }
+    function teeth(x0, x1, y, h, run, n, flat) {
+      const g = ctx; g.fillStyle = '#33363b'; g.fillRect(x0, y, x1 - x0, h); const R = flat ? (x1 - x0) / 2 : h / 2, cx = (x0 + x1) / 2, cy = y + h / 2;
+      for (let i = 0; i < n * 2; i++) { const a = run / R + i * TAU / (n * 2), u = Math.sin(a), v = Math.cos(a); if (v < 0.05) continue; const w = Math.max(1.5, TAU * R / (n * 2) * 0.55 * v); g.fillStyle = `rgba(${150 + 60 * v | 0},${152 + 60 * v | 0},${156 + 54 * v | 0},1)`; if (flat) g.fillRect(cx + u * R - w / 2, y + 3, w, h - 6); else g.fillRect(x0 + 2, cy + u * R - w / 2, x1 - x0 - 4, w); }
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.strokeRect(x0, y, x1 - x0, h);
+    }
+    // the head: mantle, casting, feed plate and shaft. One picture, turned about the pivot
+    function head(sim) {
+      const b = sim.headB; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.translate(-b.x, -b.y); spr('coneHead', -540, -200, 540, 530, headArt, { light: 0.7, rimA: 0.55 }); ctx.restore();
+    }
+    function headArt() {
+      const g = ctx, M = CG.M;
+      // shaft
+      cyl(g, -68, 380, 136, 140, [150, 155, 162]);
+      // the skirt that keeps dust and stones off the hub
+      pathOf(g, [[-300, 430], [300, 430], [262, 478], [-262, 478]]); g.fillStyle = '#3a3d42'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#22242a'; g.fillRect(-236, 476, 472, 26);
+      // casting, cut through
+      const inn = [[70, -120], [160, 0], [292, 214], [446, 398], [440, 436]];
+      cutFace(g, [...inn.map(([x, y]) => [-x, y]).reverse(), ...inn].map(q => q), [112, 118, 126], 17);
+      const sh = g.createLinearGradient(-86, 0, 86, 0); sh.addColorStop(0, '#5a5f66'); sh.addColorStop(0.3, '#d2d5d6'); sh.addColorStop(0.55, '#989da4'); sh.addColorStop(1, '#464b52'); g.fillStyle = sh; pathOf(g, [[-50, -118], [50, -118], [82, 300], [70, 440], [-70, 440], [-82, 300]]); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke();
+      // backing between casting and liner, then the liner itself
+      for (const s of [1, -1]) { pathOf(g, mir([[160, 0], [292, 214], [446, 398], [456, 398], [302, 208], [170, -8]], s)); g.fillStyle = '#4f86a6'; g.fill();
+        liner(g, mir([M[1], M[2], M[3], [500, 440], [450, 440], [456, 400], [302, 208], [170, -8], [150, -24]], s), mir([[186, -24], M[2], M[3], [500, 440]], s)); }
+      // head nut and feed plate
+      liner(g, [[-190, -20], [-62, -160], [0, -184], [62, -160], [190, -20], [150, -14], [0, -14], [-150, -14]], [[-190, -20], [-62, -160], [0, -184], [62, -160], [190, -20]]);
+      for (const x of [-96, 0, 96]) bolt(g, x, -50, 8);
+    }
+    // the bowl: rear half (behind the stones) and the two cut sides (in front of them)
+    function withBowl(sim, f) { const b = sim.bowlB; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); f(); ctx.restore(); }
+    const outer = [[575, 372], [575, 150], [540, 130], [540, -60], [505, -96], [505, -330]];
+    function bowlBack(sim) {
+      withBowl(sim, () => spr('coneBowlB' + sim.tier.id, -560, -520, 560, 410, () => {
+        const g = ctx, [b0, b1, b2] = sim.bowlP, tx = b2[0] + 4, R = CG.RIM, q = [[tx, CG.THROAT], b2, b1, b0], P = [...q.map(([x, y]) => [-x, y]), ...q.slice().reverse()];
+        // inside of the bowl: rings of liner, round
+        pathOf(g, P); const c = g.createLinearGradient(-520, 0, 520, 0); c.addColorStop(0, '#1c1d21'); c.addColorStop(0.24, '#3c3e42'); c.addColorStop(0.46, '#5a5b5c'); c.addColorStop(0.7, '#3e4045'); c.addColorStop(1, '#17181d'); g.fillStyle = c; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-560, -520, 1120, 930);
+        g.strokeStyle = 'rgba(0,0,0,.36)'; g.lineWidth = 4; for (const [y, w] of [[-250, 340], [b2[1], 334], [30, 350], [b1[1], 370]]) { g.beginPath(); g.ellipse(0, y - 26, w + 40, 34, 0, 0.1, Math.PI - 0.1); g.stroke(); } g.lineWidth = 2; for (let i = -4; i <= 4; i++) { const u = Math.sin(i * 0.36); g.beginPath(); g.moveTo(u * 350, -345); g.lineTo(u * 360, 40); g.lineTo(u * 520, 390); g.stroke(); }
+        const v = g.createLinearGradient(0, -345, 0, 390); v.addColorStop(0, 'rgba(10,12,22,.1)'); v.addColorStop(0.5, 'rgba(8,10,18,.36)'); v.addColorStop(1, 'rgba(6,8,14,.8)'); g.fillStyle = v; g.fillRect(-560, -520, 1120, 930); g.restore();
+        // the hopper's rear wall
+        pathOf(g, [[-R[0], R[1]], [R[0], R[1]], [tx, CG.THROAT], [-tx, CG.THROAT]]); const h = g.createLinearGradient(-R[0], 0, R[0], 0); h.addColorStop(0, '#34373c'); h.addColorStop(0.42, '#7b7e80'); h.addColorStop(1, '#2b2e34'); g.fillStyle = h; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-520, -520, 1040, 200); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 3; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(Math.sin(i * 0.45) * R[0], R[1]); g.lineTo(Math.sin(i * 0.45) * tx, CG.THROAT); g.stroke(); bolt(g, Math.sin(i * 0.45) * (tx + 50), -420, 6); } g.restore();
+      }, { light: 0.4, rimA: 0.35 }));
+    }
+    function bowlFront(sim) {
+      withBowl(sim, () => { for (const s of [-1, 1]) spr('coneBowlF' + s + sim.tier.id, s > 0 ? 300 : -600, -520, s > 0 ? 600 : -300, 410, () => {
+        const g = ctx, p = sim.tier.paint[0], [b0, b1, b2] = sim.bowlP, R = CG.RIM, tx = b2[0] + 4, k = 40;
+        // the hopper plate
+        painted(g, mir([[tx, CG.THROAT + 10], R, [R[0] + 26, R[1]], [tx + 34, CG.THROAT + 10]], s), [104, 106, 106], 1, 0.2); hazard(g, s > 0 ? R[0] - 4 : -R[0] - 44, R[1] - 12, 48, 13, 10);
+        // the casting with its thread
+        cutFace(g, mir([[b0[0] + 34, b0[1] - 8], [b1[0] + k + 8, b1[1] - 6], [b2[0] + k + 4, b2[1]], [tx + 30, CG.THROAT + 6], [outer[5][0], outer[5][1]], outer[4], outer[3], outer[2], outer[1], outer[0]], s), p);
+        g.fillStyle = 'rgba(10,12,20,.55)'; g.beginPath(); for (let y = 158; y < 366; y += 20) { const x = s * 577; g.moveTo(x, y); g.lineTo(x - s * 13, y + 10); g.lineTo(x, y + 20); } g.fill();
+        // backing and liner
+        pathOf(g, mir([[b1[0] + k, b1[1] - 6], [b2[0] + k - 4, b2[1]], [b2[0] + k + 6, b2[1]], [b1[0] + k + 10, b1[1] - 8], [b0[0] + 38, b0[1] - 14], [b0[0] + 28, b0[1] - 8]], s)); g.fillStyle = '#4f86a6'; g.fill();
+        liner(g, mir([[tx, CG.THROAT + 8], b2, b1, b0, [b0[0] + 34, b0[1] - 12], [b1[0] + k, b1[1] - 8], [b2[0] + k - 4, b2[1]], [tx + 32, CG.THROAT + 8]], s), mir([[tx, CG.THROAT + 8], b2, b1, b0], s));
+        for (const [x, y] of [[522, -250], [522, -160]]) bolt(g, s * (x - 34), y, 8);
+      }, { light: 0.8, rimA: 0.5 }); });
+    }
+    // the frame's cut sides, the ring the bowl screws into, and the cylinders that hold the ring down
+    function frameFront(sim) {
+      const g = ctx, p = sim.tier.paint[0], hot = sim.tramp || sim.clearing > 0 || sim.bounceT > 0;
+      spr('coneFrame' + sim.tier.id, -760, 300, 760, 880, () => { const g = ctx; for (const s of [-1, 1]) {
+        cutFace(g, mir([[566, 384], [600, 352], [690, 352], [690, 392], [650, 410], [642, 790], [720, 806], [720, 838], [560, 838], [560, 800], [586, 770], [586, 420]], s), p);
+        g.save(); g.fillStyle = 'rgba(12,14,24,.3)'; pathOf(g, mir([[650, 410], [642, 790], [652, 790], [662, 410]], s)); g.fill(); g.restore(); for (const x of [665, 700]) bolt(g, s * x, 822, 8); }
+        cyl(g, 640, 672, 58, 84, mixc(p, [255, 255, 255], 0.06), false); for (const y of [684, 744]) bolt(g, 688, y, 6);
+      }, { light: 0.8, rimA: 0.5 });
+      for (const i of [0, 1]) {
+        const s = i ? 1 : -1, up = sim.lift[i]; ctx.save(); ctx.translate(0, -up);
+        spr('coneRing' + s + sim.tier.id, s > 0 ? 560 : -760, 100, s > 0 ? 760 : -560, 360, () => { cutFace(ctx, mir([[580, 128], [660, 128], [672, 190], [740, 196], [740, 240], [690, 250], [690, 350], [604, 350], [580, 330]], s), mixc(p, [255, 255, 255], 0.05)); ctx.fillStyle = 'rgba(10,12,20,.5)'; ctx.beginPath(); for (let y = 158; y < 326; y += 20) { const x = s * 579; ctx.moveTo(x, y); ctx.lineTo(x + s * 11, y + 10); ctx.lineTo(x, y + 20); } ctx.fill(); bolt(ctx, s * 638, 158, 8); }, { light: 0.8, rimA: 0.55 });
+        ctx.restore();
+        // cylinder: the bright rod comes out when the ring lifts
+        const x = s * 716, y0 = 470, y1 = 700; cyl(g, x - 11, 240 - up, 22, y0 - 240 + up + 6, [198, 203, 208]); g.fillStyle = '#25272b'; g.fillRect(x - 17, 244 - up, 34, 16); cyl(g, x - 27, y0, 54, y1 - y0, hot && up > 1 ? [206, 70, 42] : [74, 82, 92]); g.fillStyle = '#1c1e22'; g.fillRect(x - 31, y0 - 4, 62, 16); g.fillRect(x - 31, y1 - 10, 62, 14); g.fillStyle = '#2c2f34'; pathOf(g, [[x - 20, y1], [x + 20, y1], [x + (s > 0 ? 4 : 20), 806], [x - (s > 0 ? 20 : 4), 806]]); g.fill();
+        // pressure bottle and hose
+        const bx = s * 752; cyl(g, bx - 15, 520, 30, 120, hot && up > 1 ? [220, 60, 40] : [160, 46, 34]); g.fillStyle = '#d8d4c8'; g.beginPath(); g.arc(bx, 516, 11, 0, TAU); g.fill(); g.strokeStyle = '#17181a'; g.lineWidth = 6; g.beginPath(); g.moveTo(bx, 640); g.quadraticCurveTo(bx, 690, x + s * 24, 680); g.stroke();
+      }
+    }
+    function drive(sim) {
+      const g = ctx, M = sim.m, y = 714, R = 122, x0 = 704, x1 = 772, run = M.theta * 3.6;   // the drive shaft turns 3.6 times as fast as the eccentric
+      cyl(g, 690, 694, 22, 40, [170, 174, 180], false);
+      // V-belts down to the motor
+      const my = 960; for (let i = 0; i < 4; i++) { const x = x0 + 10 + i * 14; g.fillStyle = '#141416'; g.fillRect(x, y, 9, my - y); g.fillStyle = 'rgba(120,122,126,.5)'; const o = (run * R) % 60; for (let q = -1; q < 5; q++) { const yy = y + R * 0.4 + ((q * 60 + o + 60) % 300) * 0.6; if (yy < my - 24) g.fillRect(x + 1.5, yy, 6, 10); } }
+      cyl(g, x0 + 2, my - 34, 60, 68, [120, 124, 130], false);
+      // the pulley, edge on: grooves, and marks that show it turning
+      const c = g.createLinearGradient(0, y - R, 0, y + R), p = sim.tier.paint[0]; c.addColorStop(0, rgb(mixc(p, [10, 14, 30], 0.3))); c.addColorStop(0.22, rgb(mixc(p, [255, 246, 226], 0.45))); c.addColorStop(0.55, rgb(p)); c.addColorStop(1, rgb(mixc(p, [6, 10, 24], 0.65))); g.fillStyle = c; g.fillRect(x0, y - R, x1 - x0, R * 2);
+      g.fillStyle = 'rgba(8,10,18,.55)'; for (let i = 0; i < 4; i++) g.fillRect(x0 + 10 + i * 14, y - R, 7, R * 2);
+      for (let i = 0; i < 3; i++) { const a = run + i * TAU / 3, v = Math.cos(a); if (v > 0) { g.fillStyle = `rgba(255,210,70,${0.35 + 0.6 * v})`; g.fillRect(x0 - 1, y + Math.sin(a) * R - 9 * v, 9, 18 * v); g.fillRect(x1 - 8, y + Math.sin(a) * R - 9 * v, 9, 18 * v); } }
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.strokeRect(x0, y - R, x1 - x0, R * 2);
+    }
+    // --- the product belt and the feed belt
+    function productBack(g, sim) {
+      const y = CG.BELT_Y, [hx, hy] = CG.HEAD; for (const x of [-430, -200, 30, 260, 440]) { g.fillStyle = '#4b4f55'; g.fillRect(x, y + 34, 14, 82); g.fillStyle = '#80858c'; g.fillRect(x, y + 34, 4, 82); }
+      for (const k of [0.16, 0.5, 0.84]) { const x = lerp(CG.INC, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x - 26, 1132, 18, [70, 74, 80]); beam(g, x, yy + 40, x + 60, 1132, 14, [62, 66, 72]); }
+      const c = g.createLinearGradient(0, y + 24, 0, y + 46); c.addColorStop(0, '#8a9097'); c.addColorStop(1, '#2f3236'); g.fillStyle = c; g.fillRect(CG.INC, y + 26, CG.BELT_X0 - CG.INC + 40, 18); beam(g, CG.INC + 4, y + 36, hx, hy + 36, 20, [104, 110, 116]);
+    }
+    function product(sim, run) {
+      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, spin = -run / 11; idlers(g, CG.INC + 40, CG.BELT_X0 + 10, y + 26, 118, spin); if (seen.x0 < CG.INC) for (let k = 0.06; k < 1; k += 0.13) idlers(g, lerp(CG.INC, hx, k), lerp(CG.INC, hx, k), lerp(y, hy, k) + 26, 999, spin);
+      rubber(g, CG.INC, y, CG.BELT_X0 + 30, y, -run); rubber(g, hx, hy, CG.INC + 3, y, -run);
+      for (const [x, yy, r] of [[CG.BELT_X0 + 30, y + 18, 19], [hx, hy + 18, 22]]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - Math.cos(spin) * r * 0.8, yy - Math.sin(spin) * r * 0.8); g.lineTo(x + Math.cos(spin) * r * 0.8, yy + Math.sin(spin) * r * 0.8); g.stroke(); }
+    }
+    // skirts that lead the product onto the belt; the belt scale with its lamp
+    function chute(sim) {
+      spr('coneChute', -640, 820, 640, 1020, () => { const g = ctx; for (const s of [-1, 1]) painted(g, mir([[566, 830], [600, 830], [470, 966], [470, 992], [440, 992], [440, 958]], s), [98, 100, 102], 1, 0.25); }, { light: 0.6, rimA: 0.5 });
+      const g = ctx, x = CG.SCALE; g.fillStyle = '#2b2e33'; g.fillRect(x - 26, CG.BELT_Y + 40, 52, 40); g.fillStyle = sim.tphOut > 5 ? '#9be36a' : '#4c5a44'; g.fillRect(x - 17, CG.BELT_Y + 49, 34, 15);
+    }
+    function feedBack(g, sim) {
+      const y = CG.FEED_Y, x1 = CG.FEED_X; for (const x of [-860, -640]) { beam(g, x, y + 60, x - 14, x < -800 ? 1130 : 840, 30); } beam(g, -650, 720, -866, 140, 14); beam(g, -650, 140, -866, -440, 14);
+      const c = g.createLinearGradient(0, y + 30, 0, y + 92); c.addColorStop(0, '#a0a6ac'); c.addColorStop(0.15, '#666b72'); c.addColorStop(1, '#34373c'); g.fillStyle = c; g.fillRect(-1300, y + 34, 1300 + x1 - 34, 56); g.fillStyle = 'rgba(6,8,16,.5)'; for (let x = -1290; x < x1 - 70; x += 74) { pathOf(g, [[x + 8, y + 82], [x + 34, y + 44], [x + 60, y + 82]]); g.fill(); }
+      railing(g, -1300, x1 - 150, y - 6, 118);
+    }
+    function feed(sim, run) {
+      const g = ctx, y = CG.FEED_Y, x1 = CG.FEED_X; if (seen.y0 > y + 120) return; idlers(g, -1240, x1 - 60, y + 26, 118, run / 11); rubber(g, -1300, y, x1, y, run);
+      g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x1 - 2, y + 24, 24, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); const a = run / 24; g.moveTo(x1 - 2 - Math.cos(a) * 20, y + 24 - Math.sin(a) * 20); g.lineTo(x1 - 2 + Math.cos(a) * 20, y + 24 + Math.sin(a) * 20); g.stroke();
+      spr('coneFeedPlate', -330, -930, 220, -540, () => { const g = ctx; painted(g, [[96, -900], [132, -900], [106, -560], [70, -560]], [104, 106, 106], 1, 0.25); beam(g, 126, -880, -290, -904, 20); beam(g, -290, -904, -306, -640, 22); for (const y of [-850, -760, -670]) bolt(g, 112 - (y + 850) * 0.07, y, 7); }, { light: 0.8 });
+    }
+    function level(sim) {   // the ultrasonic eye over the hopper
+      const g = ctx, x = 236, y = -640; g.strokeStyle = '#5b6067'; g.lineWidth = 10; g.beginPath(); g.moveTo(118, -780); g.lineTo(x, -780); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e2ac22'; g.fillRect(x - 18, y, 36, 34); g.fillStyle = sim.set.auto ? '#8ff07a' : '#50564c'; g.beginPath(); g.arc(x, y + 14, 6, 0, TAU); g.fill();
+    }
+    function plate(sim) {
+      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 583, 953); g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 }); void g;
+    }
+    // steel in the feed must be seen at once: drawn over the dust, with an orange edge
+    function steelMark(sim, b, L, P) {
+      drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+    }
+    function dyn(sim, P, o = {}) {
+      const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
+      if (o.product !== false) { const q = sim.pile(); if (q.R > 20) drawPile(sim, 'cone', q.cx, q.R, q.H, q.R * 0.06, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false); product(sim, run); }
+      gears(sim); bowlBack(sim);
+      const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
+      if (o.feed !== false) feed(sim, sim._run);
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim, L); if (o.fx) o.fx();
+      for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
+    }
+    return { near, dyn, productBack, feedBack, spr, motor };
+  })();
+  // grains with their own shape (six-sided chips of several cuts), lit from above
+  function drawGrains(sim, L) {
+    const hi = rgb(L.col, 0.24);
+    for (const p of sim.parts) {
+      const r = p.r; if (hid(p.x, p.y, r * 2)) continue; ctx.fillStyle = p.c; if (r * view.camZ * RS < 1.3) { ctx.fillRect(p.x - r, p.y - r * 0.85, r * 2, r * 1.7); continue; }
+      const q = p.id % 7, a = p.rot, c = Math.cos(a) * r, s = Math.sin(a) * r, e = p.flat > 0.3 ? 0.55 : 0.86, w = 0.72 + q * 0.05; ctx.beginPath(); ctx.moveTo(p.x + c, p.y + s * e); ctx.lineTo(p.x + c * 0.42 - s * w, p.y + (s * 0.42 + c * w) * e); ctx.lineTo(p.x - c * 0.62 - s * 0.6, p.y + (-s * 0.62 + c * 0.6) * e); ctx.lineTo(p.x - c, p.y - s * e); ctx.lineTo(p.x - c * 0.3 + s * w, p.y - (s * 0.3 + c * w) * e); ctx.lineTo(p.x + c * 0.7 + s * 0.5, p.y + (s * 0.7 - c * 0.5) * e); ctx.closePath(); ctx.fill();
+      if (r > 3) { ctx.fillStyle = 'rgba(12,10,8,.28)'; ctx.fillRect(p.x - r * 0.6, p.y + r * 0.3 * e, r * 1.3, r * 0.4 * e); ctx.fillStyle = hi; ctx.fillRect(p.x - r * 0.62, p.y - r * 0.62 * e, r * 0.95, r * 0.5 * e); }
+    }
+  }
+  // the dust and sparks of one machine at a time share the game's pools; e.x, e.y are moved to plant units first
+  function plantFx(sim, L, ox = 0, oy = 0, s = 1) { for (const e of sim.fx) { if (e._r || e._m) continue; e._m = 1; if (fxp.dust.length > 70 && (e.t === 'dust' || e.t === 'crush' || e.t === 'chip' || e.t === 'impact')) { e._r = 1; continue; }   // a cone breaks ~100 stones a second: enough dust is enough
+     if (e.x !== undefined) { e.rx = e.x; e.ry = e.y; } } const l = sim.fx.filter(e => !e._r), keep2 = l.map(e => [e, e.x, e.y]); for (const e of l) if (e.x !== undefined) { e.x = ox + e.x * s; e.y = oy + e.y * s; } consumeFx({ fx: l, up: sim.up, mmpx: sim.mmpx / s }, L); for (const [e, x, y] of keep2) { e.x = x; e.y = y; } }
+  ConeSim.prototype.near = function (g, C) { void C; ConeArt.near(g, this); ConeArt.feedBack(g, this); ConeArt.productBack(g, this); };
+  ConeSim.prototype.paint = function (P) {
+    sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
+    P.at(0, 0, 1, () => { plantFx(this, P.L); ConeArt.dyn(this, P, { fx() { drawFxBack(P.L); drawFxFront(P.L, P.dt); } }); });
+  };
+  PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
 
 /* ---- game.js ---- */

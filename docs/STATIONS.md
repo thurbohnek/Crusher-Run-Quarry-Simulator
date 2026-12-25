@@ -1,0 +1,47 @@
+# Machines the player owns and runs himself (stations) – contract, 25.12.2026
+Decided by the lead chat on Ørjan's mandate ("many new machines that crush stone, butter smooth, new graphics with a way back to the old").
+
+## Principles
+1. **One machine is simulated in full at a time: the one the player looks at.** The jaw runs as a rate while he is at another machine, the others as a rate while he is at the jaw. This is what keeps it smooth. Never step two full simulations in one frame.
+2. **Nobody loses.** A player who never opens a new machine gets exactly the reports he got before (to the last cent). Running a machine well only adds.
+3. Everything a player already bought stays bought and gets the playable version free.
+4. Both graphics styles: `Look.on` (New) is the reference; Classic must also work and look at home there (flat paint, no Look finish), and must not crash.
+5. Game text in English, through `I18N` like the rest. No Norway, no steel plant names. Real physics feel, real-world machine data where possible (docs/RESEARCH-MECH.md).
+6. Budget on this server: at most ~2.5 ms per physics step and ~4 ms drawing CPU per picture; at most ~150 path fills per picture (bake into sprites/sheets); no hitch over 30 ms when opening or zooming after the first picture.
+
+## A station definition: `Stations.add({...})`, one per machine, in the machine's own file (src/<x>.js; drawing in src/<x>_draw.js)
+```
+{ id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'one line',
+  owned: (s) => bool,              // from s.up
+  kind: 'secondary' | 'line',      // secondary: crushes the jaw's coarse stone; pay = bonus on today's value. line: own stone, own income
+  make: (s, o) => sim,             // s = save, o = { seed, weather, set } (set: what settings() gave last time, may be missing or damaged)
+  ui: { views: {Name:[x0,y0,x1,y1], ...} (first = default) | (sim)=>views,
+        rows:  (sim) => [{ id, lab, min, max, step, get(), set(v), show(v) -> html, auto?: {get(), tog()} }],   // at most 3 sliders
+        btns:  (sim) => [{ t, small, cls?, on() }],                                       // at most 4, first = Start/Stop
+        gauges:(sim) => [{ lab, sub, get(), max, band:[a,b]|null, hot }],                 // at most 4 bars
+        tip:   (sim) => [text, ''|'warn'|'bad'],
+        help:  [3 short sentences for the first visit] } }
+```
+## The sim object
+`isPlant` (true: drawn by `paint(P)`/`near(g,C)`, see plant_draw.js; false: the MachineSim kind built on sim.js) ·
+`step(dt)` with dt = 1/120 · `fx`, `time`, `mmpx`, `weather`, `m` {state:'run'|'stop'|'trip', amps, w, w0} · `start() stop() clear?() steel?()` ·
+`on(fn)` · `emit` · `trimFx?()` · `soundSim?()` (what Sound.update gets) ·
+`load` (motor, 1 = rated) · `level` (0..1.2) · `tphNow` tonnes/h out now · `good` (0..1, how well it is run this moment: throughput in the green, quality of the product, no trips) ·
+`settings()` -> plain JSON to save · `dispose?()`.
+`MachineSim` lays out the shared `Machine.G`. That is allowed ONLY because one machine runs at a time: `dispose()` must put every field of `Machine.G` back exactly, and `make` must work after a jaw or any other machine.
+`Render.station(sim, C, weather, opt)` draws either kind.
+
+## Money (career.js, owner: framework)
+- `D.sta = { id: { t: playedSec, g: goodSec, kg } }` in the shift's tallies; plain JSON. `Career.stationPay(s, D)`.
+- secondary: bonus = up to +8 % of the value of the products of the secondary, by goodSec. line: a daily income unattended, up to +40 % when run well.
+- Missing data = today's numbers.
+
+## Files and owners (do not edit the others' files; ask by leaving a note in your report)
+| Branch | Owner of |
+|---|---|
+| `st-frame` | stations.js, career.js, game.js, shell.html, audio.js, cone.js registration and cone ui, sim.js jaw-as-a-rate, build.js, test/load.js |
+| `st-cone` | cone.js physics (Cone 1800, liner wear), gyratory.js + gyratory_draw.js, plant_draw.js |
+| `st-hsi` | msim.js, impactor.js, rolls.js, bench_draw.js (the frame for MachineSim), sizer.js |
+| `st-mill` | mill.js + mill_draw.js (hammer mill, early cheap machine), vsi.js + vsi_draw.js (rock on rock) |
+| `perf` | phys.js, rocks.js, render.js, look.js, look_machine.js, qualityTick/frame loop in game.js |
+New source files: add the name to `order` (before 'audio') or `DRAW` in build.js, on a line of your own; the lead merges.

@@ -1,0 +1,302 @@
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
+   plant_draw.js — drawing for machines that are not the jaw (cone.js, tower.js), in the "New" look.
+   This file is a piece of render.js: the build of the test page puts it inside the Render closure, so it uses the
+   same stones, grains, dust, sprites, sky and ground as the game (drawRock, drawParts, puff, sprite, painted, Look).
+   Not in the game's own bundle yet.
+   ============================================================ */
+  function plantLayers(sim, weather, dt, C) {
+    if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = C.Z;
+    const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
+    if (key === lastKey) return; lastKey = key; layerGen++;
+    drop(layers.bgA); drop(layers.bgB); drop(layers.range);
+    layers.bgA = buildBg(null, weather, 7.5, RS / 2); layers.bgB = buildBg(null, weather, 14.5, RS / 2); layers.range = buildRange(null, weather, lightAt(10, weather), RS * 0.6);
+    if (layers.faceKey !== faceK) { layers.face = keep(faceC, faceK, () => drain(faceGen(null, weather, { gneis: 1 }, 9)), layers.face); layers.faceKey = faceK; }
+    if (layers.gravKey !== gravK) { layers.gravel = keep(gravC, gravK, () => buildGravel(weather), layers.gravel); layers.gravKey = gravK; }
+  }
+  // sim: a plant (sim.paint(P, L, t) draws it, sim.near(g, C) its fixed surroundings), C: camera { Z, ox, oy }
+  function plantFrame(sim, C, weather, opt) {
+    const dt = opt.dt || 0.016; view.hour = opt.hour ?? 10; view.month = null; view.camZ = C.Z; frameNo++;
+    plantLayers(sim, weather, dt, C); spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
+    const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || 0) * RS, sy = (Math.random() - .5) * (opt.shake || 0) * RS;
+    if (frameNo % 60 === 0) sweepPiles();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); QK = RS * clamp(Math.ceil(cam.zSettled * 4) / 4, 0.5, 1.5);
+    drawSceneCached(sim, weather, C, sx, sy, L, dt);
+    // a machine in its own units: at (x, y) of the plant, s plant units per unit of the machine
+    const at = (x, y, s, f) => {
+      const Z = C.Z * s, ox = C.ox + x * C.Z, oy = C.oy + y * C.Z, m = 24 / Z, q0 = QK, z0 = view.camZ;
+      seen.x0 = -ox / Z - m; seen.x1 = (W - ox) / Z + m; seen.y0 = -oy / Z - m; seen.y1 = (H - oy) / Z + m; view.camZ = Z;
+      QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); f(); QK = q0; view.camZ = z0;
+    };
+    sim.paint({ at, L, dt, t: opt.time || 0, weather });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const vk = cv.width + 'x' + cv.height;
+    if (!layers.vig || layers.vigK !== vk) { drop(layers.vig); const v = off(cv.width, cv.height), g = v.getContext('2d'), rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, v.width, v.height); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(10,12,24,0.32)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height); layers.vig = v; layers.vigK = vk; }
+    ctx.drawImage(layers.vig, 0, 0);
+  }
+
+  // ---------- small helpers ----------
+  const pathOf = (g, P) => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+  const mir = (P, s) => s > 0 ? P : P.map(([x, y]) => [-x, y]).reverse();
+  function cyl(g, x0, y0, w, h, col, upright = true) {   // a round bar or tube
+    const c = upright ? g.createLinearGradient(x0, 0, x0 + w, 0) : g.createLinearGradient(0, y0, 0, y0 + h);
+    c.addColorStop(0, rgb(mixc(col, [0, 0, 0], 0.35))); c.addColorStop(0.28, rgb(mixc(col, [255, 250, 236], 0.42))); c.addColorStop(0.55, rgb(col)); c.addColorStop(1, rgb(mixc(col, [4, 8, 20], 0.6))); g.fillStyle = c; g.fillRect(x0, y0, w, h);
+  }
+  // a casting cut through: hatched face in the paint of the machine, a light edge where the sun reaches
+  function cutFace(g, P, col, step = 15) {
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    pathOf(g, P); const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, rgb(mixc(col, [255, 246, 226], 0.2))); c.addColorStop(1, rgb(mixc(col, [10, 14, 30], 0.28))); g.fillStyle = c; g.fill(); g.save(); g.clip();
+    g.fillStyle = pat('noise'); g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(8,10,18,.26)'; g.lineWidth = 2.2; g.beginPath(); for (let d = -(y1 - y0); d < x1 - x0; d += step) { g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); } g.stroke(); g.restore();
+    pathOf(g, P); g.strokeStyle = 'rgba(8,8,12,.62)'; g.lineWidth = 2; g.stroke();
+  }
+  // manganese liner cut through: dark steel, polished bright along the working face (face: points along it)
+  function liner(g, P, face) {
+    pathOf(g, P); const a = face[0], b = face[face.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = g.createLinearGradient(a[0], a[1], b[0], b[1]); c.addColorStop(0, '#6a6a68'); c.addColorStop(0.5, '#565654'); c.addColorStop(1, '#4a4a4a'); g.fillStyle = c; g.fill();
+    g.save(); g.clip(); g.fillStyle = pat('noise'); g.fill(); g.lineJoin = 'round';
+    for (const [w, s] of [[30, 'rgba(178,176,168,.2)'], [15, 'rgba(206,204,196,.32)'], [5, 'rgba(236,234,226,.75)']]) { g.strokeStyle = s; g.lineWidth = w; g.beginPath(); face.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+    // scoring down the face
+    const N = makeNoise(41); g.strokeStyle = 'rgba(20,20,22,.4)'; g.lineWidth = 1.6; for (let i = 0; i < l / 9; i++) { const k = Math.floor(N.r() * (face.length - 1)), p = face[k], q = face[k + 1], t = N.r(), x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, d = 3 + N.r() * 10; g.beginPath(); g.moveTo(x - d, y + (N.r() - 0.5) * 5); g.lineTo(x + d, y + (N.r() - 0.5) * 5); g.stroke(); }
+    g.restore(); pathOf(g, P); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 2; g.stroke();
+  }
+  function hazard(g, x, y, w, h, st = 16) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#e9b11c'; g.fillRect(x, y, w, h); g.fillStyle = '#1b1b1b'; for (let i = -h; i < w + h; i += st * 2) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + st, y + h); g.lineTo(x + i + st + h, y); g.lineTo(x + i + h, y); g.fill(); } g.restore(); }
+  // a slab of concrete on the yard, its front edge and the shade under a machine from xa to xb
+  function slab(g, a, b, xa, xb) {
+    const yt = 1108, ye = 1146, yb = 1166, cc = [186, 178, 162];
+    { const c = g.createLinearGradient(0, ye, 0, yb + 60); c.addColorStop(0, 'rgba(24,20,24,.62)'); c.addColorStop(1, 'rgba(24,20,24,0)'); g.fillStyle = c; g.fillRect(a - 10, ye, b - a + 70, yb + 60 - ye); }
+    const t = g.createLinearGradient(0, yt, 0, ye); t.addColorStop(0, rgb(cc.map(v => v * 0.8))); t.addColorStop(1, rgb(cc)); g.fillStyle = t; g.fillRect(a, yt, b - a, ye - yt); g.fillStyle = pat('noise'); g.fillRect(a, yt, b - a, ye - yt);
+    const f = g.createLinearGradient(0, ye, 0, yb); f.addColorStop(0, rgb(cc.map(v => v * 0.62))); f.addColorStop(1, rgb(cc.map(v => v * 0.42))); g.fillStyle = f; g.fillRect(a, ye, b - a, yb - ye); g.fillStyle = 'rgba(255,250,236,.55)'; g.fillRect(a, ye - 2.5, b - a, 2.5);
+    g.fillStyle = 'rgba(30,26,24,.35)'; for (let x = a + 330; x < b; x += 330) { g.beginPath(); g.moveTo(x + 8, yt); g.lineTo(x + 11, yt); g.lineTo(x + 3, yb); g.lineTo(x, yb); g.fill(); }
+    const s = g.createLinearGradient(0, yt, 0, ye); s.addColorStop(0, 'rgba(20,18,26,.6)'); s.addColorStop(1, 'rgba(20,18,26,.3)'); g.fillStyle = s; g.beginPath(); g.moveTo(xa, yt); g.lineTo(xb, yt); g.lineTo(xb + 90, ye); g.lineTo(xa + 20, ye); g.fill();
+  }
+  // a steel column or beam (I-section seen from the side), painted grey
+  function beam(g, x0, y0, x1, y1, w, col = [96, 102, 108]) {
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2; g.lineCap = 'butt';
+    const c = g.createLinearGradient(x0 + nx, y0 + ny, x0 - nx, y0 - ny); const lit = nx + ny < 0 ? 0 : 1; c.addColorStop(lit ? 1 : 0, rgb(mixc(col, [255, 246, 226], 0.34))); c.addColorStop(0.5, rgb(col)); c.addColorStop(lit ? 0 : 1, rgb(mixc(col, [8, 12, 26], 0.5)));
+    g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = 'rgba(6,8,16,.35)'; g.lineWidth = w * 0.42; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  }
+  function railing(g, x0, x1, y, h) { g.lineCap = 'round'; for (const [c, w, o] of [['#1c1d20', 9, 2], ['#e2ac22', 6.5, 0]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const k of [1, 0.52]) { g.moveTo(x0, y - h * k + o); g.lineTo(x1, y - h * k + o); } const n = Math.max(1, Math.round((x1 - x0) / (h * 1.1))); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; g.moveTo(x + o, y); g.lineTo(x + o, y - h); } g.stroke(); } g.lineCap = 'butt'; }
+  function idlers(g, x0, x1, y, step, spin) { for (let x = x0; x <= x1; x += step) { g.fillStyle = '#54585d'; g.beginPath(); g.arc(x, y, 11, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,248,230,.25)'; g.beginPath(); g.arc(x - 3, y - 3.5, 4.5, 0, TAU); g.fill(); g.strokeStyle = '#26282b'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(spin) * 9, y + Math.sin(spin) * 9); g.stroke(); } }
+  // a rubber belt from (x0,y0) to (x1,y1), t: how far it has run
+  function rubber(g, x0, y0, x1, y1, run) {
+    const l = Math.hypot(x1 - x0, y1 - y0); g.lineCap = 'butt'; g.strokeStyle = '#17181a'; g.lineWidth = 16; g.beginPath(); g.moveTo(x0, y0 + 8); g.lineTo(x1, y1 + 8); g.stroke();
+    g.setLineDash([26, 40]); g.lineDashOffset = -run % 66; g.strokeStyle = '#3a3c3f'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 7); g.lineTo(x1, y1 + 7); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo(x1, y1 + 1); g.stroke(); void l;
+  }
+  const swapCtx = (g, f) => { const k = ctx; ctx = g; try { f(); } finally { ctx = k; } };
+
+  // ============================================================ the cone crusher
+  const ConeArt = (() => {
+    const F = { x: 612, w: 58, top: 318, bot: 836 };                 // main frame: half width, wall, seat, foot
+    // --- fixed things behind: foundation, rear half of the frame, drive housing. World units of the cone
+    function near(g, sim, base = true) {
+      const T = sim.tier, p = T.paint[0];
+      if (base) {
+        slab(g, -1000, 1120, -800, 900);
+        // the tunnel for the belt, and the two piers the frame stands on
+        Look.concrete(g, -545, 545, 826, 1112); { const c = g.createLinearGradient(0, 826, 0, 1120); c.addColorStop(0, 'rgba(8,9,16,.82)'); c.addColorStop(1, 'rgba(14,15,24,.5)'); g.fillStyle = c; g.fillRect(-545, 826, 1090, 292); }
+        Look.concrete(g, -800, -538, 838, 1130); Look.concrete(g, 538, 940, 838, 1130, () => { g.moveTo(538, 838); g.lineTo(700, 838); g.lineTo(700, 1030); g.lineTo(940, 1030); g.lineTo(940, 1130); g.lineTo(538, 1130); g.closePath(); });
+        g.fillStyle = '#cfc7b6'; g.fillRect(700, 1030, 240, 9);
+      }
+      motor(g, sim);
+      sprite2(g, 'coneBack' + T.id, -720, -20, 720, 870, () => back(sim), { light: 0.5 });
+      void p;
+    }
+    // sprite() of the game draws on ctx; here on any canvas
+    function sprite2(g, id, x0, y0, x1, y1, f, o) { swapCtx(g, () => spr(id, x0, y0, x1, y1, f, o)); }
+    const S = {};
+    function spr(id, x0, y0, x1, y1, f, o) {
+      const k = Math.max(QK, RS * 0.5), key = k.toFixed(3); let s = S[id];
+      if (!s || s.key !== key) { if (s) drop(s.c); const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, f); Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); s = S[id] = { key, c }; window.__sprN = (window.__sprN || 0) + 1; }
+      ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0);
+    }
+    function motor(g, sim) {
+      const p = sim.tier.paint[0], x = 770, y = 905; g.fillStyle = 'rgba(12,10,16,.5)'; g.beginPath(); g.ellipse(x + 90, 1032, 150, 9, 0, 0, TAU); g.fill();
+      g.fillStyle = '#33363a'; g.fillRect(x - 8, 1010, 200, 22); cyl(g, x, y, 176, 108, [84, 116, 142], false); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 0; i < 9; i++) g.fillRect(x + 26 + i * 15, y + 4, 5, 100);
+      cyl(g, x + 158, y - 8, 40, 124, [62, 86, 106], false); g.fillStyle = '#c9c4b6'; g.fillRect(x + 60, y + 14, 44, 26); g.fillStyle = '#4b6c86'; g.fillRect(x + 50, y - 26, 66, 30); void p;
+    }
+    function back(sim) {
+      const g = ctx, p = sim.tier.paint[0], dk = mixc(p, [24, 28, 38], 0.62);
+      // the rear half of the frame, seen from inside: a drum, darker towards the sides and down
+      pathOf(g, [[-F.x, F.top - 40], [F.x, F.top - 40], [F.x, F.bot], [-F.x, F.bot]]); const c = g.createLinearGradient(-F.x, 0, F.x, 0); c.addColorStop(0, rgb(mixc(dk, [0, 0, 0], 0.55))); c.addColorStop(0.3, rgb(dk)); c.addColorStop(0.5, rgb(mixc(dk, [255, 240, 210], 0.1))); c.addColorStop(0.75, rgb(dk)); c.addColorStop(1, rgb(mixc(dk, [0, 0, 0], 0.6))); g.fillStyle = c; g.fill();
+      g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-F.x, 200, F.x * 2, 700);
+      // wear plates bolted on the inside
+      g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; for (const y of [470, 640]) { g.beginPath(); g.moveTo(-F.x, y); g.lineTo(F.x, y); g.stroke(); } for (let i = -4; i <= 4; i++) { const x = Math.sin(i * 0.33) * F.x * 1.02; g.beginPath(); g.moveTo(x, 280); g.lineTo(x, 836); g.stroke(); bolt(g, x + (i < 0 ? 24 : -24), 500, 6); bolt(g, x + (i < 0 ? 24 : -24), 668, 6); }
+      const a = g.createLinearGradient(0, 330, 0, F.bot); a.addColorStop(0, 'rgba(6,8,16,.66)'); a.addColorStop(0.35, 'rgba(6,8,16,.2)'); a.addColorStop(1, 'rgba(6,8,16,.62)'); g.fillStyle = a; g.fillRect(-F.x, 270, F.x * 2, 600); g.restore();
+      g.fillStyle = '#101116'; for (const s of [-1, 1]) g.fillRect(s > 0 ? 556 : -604, 128, 48, 260);
+      // the arms that carry the hub, and the drive shaft's housing through the right one
+      for (const s of [-1, 1]) { const P = mir([[200, 690], [F.x, 662], [F.x, 790], [200, 800]], s); painted(g, P, mixc(p, [20, 24, 34], 0.42), 0.6, 0.1); }
+      cyl(g, 210, 668, F.x - 200, 92, mixc(p, [30, 34, 44], 0.35), false); for (const x of [330, 520]) { g.fillStyle = 'rgba(6,8,16,.4)'; g.fillRect(x, 664, 12, 100); }
+      hub(sim);
+    }
+    function hub(sim) {
+      const g = ctx, p = mixc(sim.tier.paint[0], [40, 44, 52], 0.25);
+      for (const s of [-1, 1]) { cutFace(g, mir([[118, 520], [196, 520], [216, 600], [226, 812], [118, 812]], s), p, 13); g.fillStyle = '#b98a3e'; const x = s > 0 ? 108 : -120; g.fillRect(x, 516, 12, 250); g.fillStyle = 'rgba(255,236,190,.4)'; g.fillRect(x, 516, 3, 250); }
+      g.fillStyle = '#0d0e12'; g.fillRect(-108, 520, 216, 292);
+      // step bearing and foot cover
+      painted(g, [[-190, 806], [190, 806], [150, 850], [-150, 850]], mixc(p, [20, 22, 30], 0.35), 0.8, 0.1); for (const x of [-150, -70, 70, 150]) bolt(g, x, 816, 6);
+    }
+    // the parts that turn, seen through the cut hub: eccentric sleeve, main shaft end, bevel gear and pinion
+    function gears(sim) {
+      const g = ctx, M = sim.m, th = M.theta, a = sim.headB.a, xAt = (y) => -Math.sin(a) * (y + 208), s0 = xAt(530), s1 = xAt(770);
+      // the sleeve fills what the leaning shaft leaves: thick on one side, thin on the other
+      const c = g.createLinearGradient(-106, 0, 106, 0); c.addColorStop(0, '#5d626a'); c.addColorStop(0.3, '#c0c4c8'); c.addColorStop(0.6, '#83888f'); c.addColorStop(1, '#3f4349'); g.fillStyle = c; g.fillRect(-106, 528, 212, 222);
+      g.strokeStyle = 'rgba(10,12,18,.42)'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { const u = Math.sin(th + i * TAU / 5), v = Math.cos(th + i * TAU / 5); if (v < 0) continue; g.globalAlpha = v; g.beginPath(); g.moveTo(u * 104, 530); g.lineTo(u * 104, 748); g.stroke(); } g.globalAlpha = 1;
+      g.fillStyle = '#16171b'; pathOf(g, [[s0 - 74, 528], [s0 + 74, 528], [s1 + 62, 770], [s1 - 62, 770]]); g.fill();
+      const q = g.createLinearGradient(-66, 0, 66, 0); q.addColorStop(0, '#6a6f76'); q.addColorStop(0.3, '#e0e2e2'); q.addColorStop(0.55, '#a2a7ad'); q.addColorStop(1, '#4b5057'); g.fillStyle = q; pathOf(g, [[s0 - 68, 520], [s0 + 68, 520], [s1 + 56, 764], [s1 - 56, 764]]); g.fill();
+      // bevel gear (turns with the sleeve) and the pinion on the drive shaft
+      teeth(-178, 178, 750, 36, th * 178, 16, true); teeth(182, 214, 676, 84, th * 178, 12, false);
+      cyl(g, 214, 702, 30, 34, [150, 154, 160], false);
+    }
+    function teeth(x0, x1, y, h, run, n, flat) {
+      const g = ctx; g.fillStyle = '#33363b'; g.fillRect(x0, y, x1 - x0, h); const R = flat ? (x1 - x0) / 2 : h / 2, cx = (x0 + x1) / 2, cy = y + h / 2;
+      for (let i = 0; i < n * 2; i++) { const a = run / R + i * TAU / (n * 2), u = Math.sin(a), v = Math.cos(a); if (v < 0.05) continue; const w = Math.max(1.5, TAU * R / (n * 2) * 0.55 * v); g.fillStyle = `rgba(${150 + 60 * v | 0},${152 + 60 * v | 0},${156 + 54 * v | 0},1)`; if (flat) g.fillRect(cx + u * R - w / 2, y + 3, w, h - 6); else g.fillRect(x0 + 2, cy + u * R - w / 2, x1 - x0 - 4, w); }
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.strokeRect(x0, y, x1 - x0, h);
+    }
+    // the head: mantle, casting, feed plate and shaft. One picture, turned about the pivot
+    function head(sim) {
+      const b = sim.headB; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.translate(-b.x, -b.y); spr('coneHead', -540, -200, 540, 530, headArt, { light: 0.7, rimA: 0.55 }); ctx.restore();
+    }
+    function headArt() {
+      const g = ctx, M = CG.M;
+      // shaft
+      cyl(g, -68, 380, 136, 140, [150, 155, 162]);
+      // the skirt that keeps dust and stones off the hub
+      pathOf(g, [[-300, 430], [300, 430], [262, 478], [-262, 478]]); g.fillStyle = '#3a3d42'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#22242a'; g.fillRect(-236, 476, 472, 26);
+      // casting, cut through
+      const inn = [[70, -120], [160, 0], [292, 214], [446, 398], [440, 436]];
+      cutFace(g, [...inn.map(([x, y]) => [-x, y]).reverse(), ...inn].map(q => q), [112, 118, 126], 17);
+      const sh = g.createLinearGradient(-86, 0, 86, 0); sh.addColorStop(0, '#5a5f66'); sh.addColorStop(0.3, '#d2d5d6'); sh.addColorStop(0.55, '#989da4'); sh.addColorStop(1, '#464b52'); g.fillStyle = sh; pathOf(g, [[-50, -118], [50, -118], [82, 300], [70, 440], [-70, 440], [-82, 300]]); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke();
+      // backing between casting and liner, then the liner itself
+      for (const s of [1, -1]) { pathOf(g, mir([[160, 0], [292, 214], [446, 398], [456, 398], [302, 208], [170, -8]], s)); g.fillStyle = '#4f86a6'; g.fill();
+        liner(g, mir([M[1], M[2], M[3], [500, 440], [450, 440], [456, 400], [302, 208], [170, -8], [150, -24]], s), mir([[186, -24], M[2], M[3], [500, 440]], s)); }
+      // head nut and feed plate
+      liner(g, [[-190, -20], [-62, -160], [0, -184], [62, -160], [190, -20], [150, -14], [0, -14], [-150, -14]], [[-190, -20], [-62, -160], [0, -184], [62, -160], [190, -20]]);
+      for (const x of [-96, 0, 96]) bolt(g, x, -50, 8);
+    }
+    // the bowl: rear half (behind the stones) and the two cut sides (in front of them)
+    function withBowl(sim, f) { const b = sim.bowlB; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); f(); ctx.restore(); }
+    const outer = [[575, 372], [575, 150], [540, 130], [540, -60], [505, -96], [505, -330]];
+    function bowlBack(sim) {
+      withBowl(sim, () => spr('coneBowlB' + sim.tier.id, -560, -520, 560, 410, () => {
+        const g = ctx, [b0, b1, b2] = sim.bowlP, tx = b2[0] + 4, R = CG.RIM, q = [[tx, CG.THROAT], b2, b1, b0], P = [...q.map(([x, y]) => [-x, y]), ...q.slice().reverse()];
+        // inside of the bowl: rings of liner, round
+        pathOf(g, P); const c = g.createLinearGradient(-520, 0, 520, 0); c.addColorStop(0, '#1c1d21'); c.addColorStop(0.24, '#3c3e42'); c.addColorStop(0.46, '#5a5b5c'); c.addColorStop(0.7, '#3e4045'); c.addColorStop(1, '#17181d'); g.fillStyle = c; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-560, -520, 1120, 930);
+        g.strokeStyle = 'rgba(0,0,0,.36)'; g.lineWidth = 4; for (const [y, w] of [[-250, 340], [b2[1], 334], [30, 350], [b1[1], 370]]) { g.beginPath(); g.ellipse(0, y - 26, w + 40, 34, 0, 0.1, Math.PI - 0.1); g.stroke(); } g.lineWidth = 2; for (let i = -4; i <= 4; i++) { const u = Math.sin(i * 0.36); g.beginPath(); g.moveTo(u * 350, -345); g.lineTo(u * 360, 40); g.lineTo(u * 520, 390); g.stroke(); }
+        const v = g.createLinearGradient(0, -345, 0, 390); v.addColorStop(0, 'rgba(10,12,22,.1)'); v.addColorStop(0.5, 'rgba(8,10,18,.36)'); v.addColorStop(1, 'rgba(6,8,14,.8)'); g.fillStyle = v; g.fillRect(-560, -520, 1120, 930); g.restore();
+        // the hopper's rear wall
+        pathOf(g, [[-R[0], R[1]], [R[0], R[1]], [tx, CG.THROAT], [-tx, CG.THROAT]]); const h = g.createLinearGradient(-R[0], 0, R[0], 0); h.addColorStop(0, '#34373c'); h.addColorStop(0.42, '#7b7e80'); h.addColorStop(1, '#2b2e34'); g.fillStyle = h; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-520, -520, 1040, 200); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 3; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(Math.sin(i * 0.45) * R[0], R[1]); g.lineTo(Math.sin(i * 0.45) * tx, CG.THROAT); g.stroke(); bolt(g, Math.sin(i * 0.45) * (tx + 50), -420, 6); } g.restore();
+      }, { light: 0.4, rimA: 0.35 }));
+    }
+    function bowlFront(sim) {
+      withBowl(sim, () => { for (const s of [-1, 1]) spr('coneBowlF' + s + sim.tier.id, s > 0 ? 300 : -600, -520, s > 0 ? 600 : -300, 410, () => {
+        const g = ctx, p = sim.tier.paint[0], [b0, b1, b2] = sim.bowlP, R = CG.RIM, tx = b2[0] + 4, k = 40;
+        // the hopper plate
+        painted(g, mir([[tx, CG.THROAT + 10], R, [R[0] + 26, R[1]], [tx + 34, CG.THROAT + 10]], s), [104, 106, 106], 1, 0.2); hazard(g, s > 0 ? R[0] - 4 : -R[0] - 44, R[1] - 12, 48, 13, 10);
+        // the casting with its thread
+        cutFace(g, mir([[b0[0] + 34, b0[1] - 8], [b1[0] + k + 8, b1[1] - 6], [b2[0] + k + 4, b2[1]], [tx + 30, CG.THROAT + 6], [outer[5][0], outer[5][1]], outer[4], outer[3], outer[2], outer[1], outer[0]], s), p);
+        g.fillStyle = 'rgba(10,12,20,.55)'; g.beginPath(); for (let y = 158; y < 366; y += 20) { const x = s * 577; g.moveTo(x, y); g.lineTo(x - s * 13, y + 10); g.lineTo(x, y + 20); } g.fill();
+        // backing and liner
+        pathOf(g, mir([[b1[0] + k, b1[1] - 6], [b2[0] + k - 4, b2[1]], [b2[0] + k + 6, b2[1]], [b1[0] + k + 10, b1[1] - 8], [b0[0] + 38, b0[1] - 14], [b0[0] + 28, b0[1] - 8]], s)); g.fillStyle = '#4f86a6'; g.fill();
+        liner(g, mir([[tx, CG.THROAT + 8], b2, b1, b0, [b0[0] + 34, b0[1] - 12], [b1[0] + k, b1[1] - 8], [b2[0] + k - 4, b2[1]], [tx + 32, CG.THROAT + 8]], s), mir([[tx, CG.THROAT + 8], b2, b1, b0], s));
+        for (const [x, y] of [[522, -250], [522, -160]]) bolt(g, s * (x - 34), y, 8);
+      }, { light: 0.8, rimA: 0.5 }); });
+    }
+    // the frame's cut sides, the ring the bowl screws into, and the cylinders that hold the ring down
+    function frameFront(sim) {
+      const g = ctx, p = sim.tier.paint[0], hot = sim.tramp || sim.clearing > 0 || sim.bounceT > 0;
+      spr('coneFrame' + sim.tier.id, -760, 300, 760, 880, () => { const g = ctx; for (const s of [-1, 1]) {
+        cutFace(g, mir([[566, 384], [600, 352], [690, 352], [690, 392], [650, 410], [642, 790], [720, 806], [720, 838], [560, 838], [560, 800], [586, 770], [586, 420]], s), p);
+        g.save(); g.fillStyle = 'rgba(12,14,24,.3)'; pathOf(g, mir([[650, 410], [642, 790], [652, 790], [662, 410]], s)); g.fill(); g.restore(); for (const x of [665, 700]) bolt(g, s * x, 822, 8); }
+        cyl(g, 640, 672, 58, 84, mixc(p, [255, 255, 255], 0.06), false); for (const y of [684, 744]) bolt(g, 688, y, 6);
+      }, { light: 0.8, rimA: 0.5 });
+      for (const i of [0, 1]) {
+        const s = i ? 1 : -1, up = sim.lift[i]; ctx.save(); ctx.translate(0, -up);
+        spr('coneRing' + s + sim.tier.id, s > 0 ? 560 : -760, 100, s > 0 ? 760 : -560, 360, () => { cutFace(ctx, mir([[580, 128], [660, 128], [672, 190], [740, 196], [740, 240], [690, 250], [690, 350], [604, 350], [580, 330]], s), mixc(p, [255, 255, 255], 0.05)); ctx.fillStyle = 'rgba(10,12,20,.5)'; ctx.beginPath(); for (let y = 158; y < 326; y += 20) { const x = s * 579; ctx.moveTo(x, y); ctx.lineTo(x + s * 11, y + 10); ctx.lineTo(x, y + 20); } ctx.fill(); bolt(ctx, s * 638, 158, 8); }, { light: 0.8, rimA: 0.55 });
+        ctx.restore();
+        // cylinder: the bright rod comes out when the ring lifts
+        const x = s * 716, y0 = 470, y1 = 700; cyl(g, x - 11, 240 - up, 22, y0 - 240 + up + 6, [198, 203, 208]); g.fillStyle = '#25272b'; g.fillRect(x - 17, 244 - up, 34, 16); cyl(g, x - 27, y0, 54, y1 - y0, hot && up > 1 ? [206, 70, 42] : [74, 82, 92]); g.fillStyle = '#1c1e22'; g.fillRect(x - 31, y0 - 4, 62, 16); g.fillRect(x - 31, y1 - 10, 62, 14); g.fillStyle = '#2c2f34'; pathOf(g, [[x - 20, y1], [x + 20, y1], [x + (s > 0 ? 4 : 20), 806], [x - (s > 0 ? 20 : 4), 806]]); g.fill();
+        // pressure bottle and hose
+        const bx = s * 752; cyl(g, bx - 15, 520, 30, 120, hot && up > 1 ? [220, 60, 40] : [160, 46, 34]); g.fillStyle = '#d8d4c8'; g.beginPath(); g.arc(bx, 516, 11, 0, TAU); g.fill(); g.strokeStyle = '#17181a'; g.lineWidth = 6; g.beginPath(); g.moveTo(bx, 640); g.quadraticCurveTo(bx, 690, x + s * 24, 680); g.stroke();
+      }
+    }
+    function drive(sim) {
+      const g = ctx, M = sim.m, y = 714, R = 122, x0 = 704, x1 = 772, run = M.theta * 3.6;   // the drive shaft turns 3.6 times as fast as the eccentric
+      cyl(g, 690, 694, 22, 40, [170, 174, 180], false);
+      // V-belts down to the motor
+      const my = 960; for (let i = 0; i < 4; i++) { const x = x0 + 10 + i * 14; g.fillStyle = '#141416'; g.fillRect(x, y, 9, my - y); g.fillStyle = 'rgba(120,122,126,.5)'; const o = (run * R) % 60; for (let q = -1; q < 5; q++) { const yy = y + R * 0.4 + ((q * 60 + o + 60) % 300) * 0.6; if (yy < my - 24) g.fillRect(x + 1.5, yy, 6, 10); } }
+      cyl(g, x0 + 2, my - 34, 60, 68, [120, 124, 130], false);
+      // the pulley, edge on: grooves, and marks that show it turning
+      const c = g.createLinearGradient(0, y - R, 0, y + R), p = sim.tier.paint[0]; c.addColorStop(0, rgb(mixc(p, [10, 14, 30], 0.3))); c.addColorStop(0.22, rgb(mixc(p, [255, 246, 226], 0.45))); c.addColorStop(0.55, rgb(p)); c.addColorStop(1, rgb(mixc(p, [6, 10, 24], 0.65))); g.fillStyle = c; g.fillRect(x0, y - R, x1 - x0, R * 2);
+      g.fillStyle = 'rgba(8,10,18,.55)'; for (let i = 0; i < 4; i++) g.fillRect(x0 + 10 + i * 14, y - R, 7, R * 2);
+      for (let i = 0; i < 3; i++) { const a = run + i * TAU / 3, v = Math.cos(a); if (v > 0) { g.fillStyle = `rgba(255,210,70,${0.35 + 0.6 * v})`; g.fillRect(x0 - 1, y + Math.sin(a) * R - 9 * v, 9, 18 * v); g.fillRect(x1 - 8, y + Math.sin(a) * R - 9 * v, 9, 18 * v); } }
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.strokeRect(x0, y - R, x1 - x0, R * 2);
+    }
+    // --- the product belt and the feed belt
+    function productBack(g, sim) {
+      const y = CG.BELT_Y, [hx, hy] = CG.HEAD; for (const x of [-430, -200, 30, 260, 440]) { g.fillStyle = '#4b4f55'; g.fillRect(x, y + 34, 14, 82); g.fillStyle = '#80858c'; g.fillRect(x, y + 34, 4, 82); }
+      for (const k of [0.16, 0.5, 0.84]) { const x = lerp(CG.INC, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x - 26, 1132, 18, [70, 74, 80]); beam(g, x, yy + 40, x + 60, 1132, 14, [62, 66, 72]); }
+      const c = g.createLinearGradient(0, y + 24, 0, y + 46); c.addColorStop(0, '#8a9097'); c.addColorStop(1, '#2f3236'); g.fillStyle = c; g.fillRect(CG.INC, y + 26, CG.BELT_X0 - CG.INC + 40, 18); beam(g, CG.INC + 4, y + 36, hx, hy + 36, 20, [104, 110, 116]);
+    }
+    function product(sim, run) {
+      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, spin = -run / 11; idlers(g, CG.INC + 40, CG.BELT_X0 + 10, y + 26, 118, spin); if (seen.x0 < CG.INC) for (let k = 0.06; k < 1; k += 0.13) idlers(g, lerp(CG.INC, hx, k), lerp(CG.INC, hx, k), lerp(y, hy, k) + 26, 999, spin);
+      rubber(g, CG.INC, y, CG.BELT_X0 + 30, y, -run); rubber(g, hx, hy, CG.INC + 3, y, -run);
+      for (const [x, yy, r] of [[CG.BELT_X0 + 30, y + 18, 19], [hx, hy + 18, 22]]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - Math.cos(spin) * r * 0.8, yy - Math.sin(spin) * r * 0.8); g.lineTo(x + Math.cos(spin) * r * 0.8, yy + Math.sin(spin) * r * 0.8); g.stroke(); }
+    }
+    // skirts that lead the product onto the belt; the belt scale with its lamp
+    function chute(sim) {
+      spr('coneChute', -640, 820, 640, 1020, () => { const g = ctx; for (const s of [-1, 1]) painted(g, mir([[566, 830], [600, 830], [470, 966], [470, 992], [440, 992], [440, 958]], s), [98, 100, 102], 1, 0.25); }, { light: 0.6, rimA: 0.5 });
+      const g = ctx, x = CG.SCALE; g.fillStyle = '#2b2e33'; g.fillRect(x - 26, CG.BELT_Y + 40, 52, 40); g.fillStyle = sim.tphOut > 5 ? '#9be36a' : '#4c5a44'; g.fillRect(x - 17, CG.BELT_Y + 49, 34, 15);
+    }
+    function feedBack(g, sim) {
+      const y = CG.FEED_Y, x1 = CG.FEED_X; for (const x of [-860, -640]) { beam(g, x, y + 60, x - 14, x < -800 ? 1130 : 840, 30); } beam(g, -650, 720, -866, 140, 14); beam(g, -650, 140, -866, -440, 14);
+      const c = g.createLinearGradient(0, y + 30, 0, y + 92); c.addColorStop(0, '#a0a6ac'); c.addColorStop(0.15, '#666b72'); c.addColorStop(1, '#34373c'); g.fillStyle = c; g.fillRect(-1300, y + 34, 1300 + x1 - 34, 56); g.fillStyle = 'rgba(6,8,16,.5)'; for (let x = -1290; x < x1 - 70; x += 74) { pathOf(g, [[x + 8, y + 82], [x + 34, y + 44], [x + 60, y + 82]]); g.fill(); }
+      railing(g, -1300, x1 - 150, y - 6, 118);
+    }
+    function feed(sim, run) {
+      const g = ctx, y = CG.FEED_Y, x1 = CG.FEED_X; if (seen.y0 > y + 120) return; idlers(g, -1240, x1 - 60, y + 26, 118, run / 11); rubber(g, -1300, y, x1, y, run);
+      g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x1 - 2, y + 24, 24, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); const a = run / 24; g.moveTo(x1 - 2 - Math.cos(a) * 20, y + 24 - Math.sin(a) * 20); g.lineTo(x1 - 2 + Math.cos(a) * 20, y + 24 + Math.sin(a) * 20); g.stroke();
+      spr('coneFeedPlate', -330, -930, 220, -540, () => { const g = ctx; painted(g, [[96, -900], [132, -900], [106, -560], [70, -560]], [104, 106, 106], 1, 0.25); beam(g, 126, -880, -290, -904, 20); beam(g, -290, -904, -306, -640, 22); for (const y of [-850, -760, -670]) bolt(g, 112 - (y + 850) * 0.07, y, 7); }, { light: 0.8 });
+    }
+    function level(sim) {   // the ultrasonic eye over the hopper
+      const g = ctx, x = 236, y = -640; g.strokeStyle = '#5b6067'; g.lineWidth = 10; g.beginPath(); g.moveTo(118, -780); g.lineTo(x, -780); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e2ac22'; g.fillRect(x - 18, y, 36, 34); g.fillStyle = sim.set.auto ? '#8ff07a' : '#50564c'; g.beginPath(); g.arc(x, y + 14, 6, 0, TAU); g.fill();
+    }
+    function plate(sim) {
+      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); g.fillText(`Setting ${T.css[0]}–${T.css[1]} mm`, 583, 953); g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 }); void g;
+    }
+    // steel in the feed must be seen at once: drawn over the dust, with an orange edge
+    function steelMark(sim, b, L, P) {
+      drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+    }
+    function dyn(sim, P, o = {}) {
+      const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
+      if (o.product !== false) { const q = sim.pile(); if (q.R > 20) drawPile(sim, 'cone', q.cx, q.R, q.H, q.R * 0.06, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false); product(sim, run); }
+      gears(sim); bowlBack(sim);
+      const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
+      if (o.feed !== false) feed(sim, sim._run);
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim, L); if (o.fx) o.fx();
+      for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
+    }
+    return { near, dyn, productBack, feedBack, spr, motor };
+  })();
+  // grains with their own shape (six-sided chips of several cuts), lit from above
+  function drawGrains(sim, L) {
+    const hi = rgb(L.col, 0.24);
+    for (const p of sim.parts) {
+      const r = p.r; if (hid(p.x, p.y, r * 2)) continue; ctx.fillStyle = p.c; if (r * view.camZ * RS < 1.3) { ctx.fillRect(p.x - r, p.y - r * 0.85, r * 2, r * 1.7); continue; }
+      const q = p.id % 7, a = p.rot, c = Math.cos(a) * r, s = Math.sin(a) * r, e = p.flat > 0.3 ? 0.55 : 0.86, w = 0.72 + q * 0.05; ctx.beginPath(); ctx.moveTo(p.x + c, p.y + s * e); ctx.lineTo(p.x + c * 0.42 - s * w, p.y + (s * 0.42 + c * w) * e); ctx.lineTo(p.x - c * 0.62 - s * 0.6, p.y + (-s * 0.62 + c * 0.6) * e); ctx.lineTo(p.x - c, p.y - s * e); ctx.lineTo(p.x - c * 0.3 + s * w, p.y - (s * 0.3 + c * w) * e); ctx.lineTo(p.x + c * 0.7 + s * 0.5, p.y + (s * 0.7 - c * 0.5) * e); ctx.closePath(); ctx.fill();
+      if (r > 3) { ctx.fillStyle = 'rgba(12,10,8,.28)'; ctx.fillRect(p.x - r * 0.6, p.y + r * 0.3 * e, r * 1.3, r * 0.4 * e); ctx.fillStyle = hi; ctx.fillRect(p.x - r * 0.62, p.y - r * 0.62 * e, r * 0.95, r * 0.5 * e); }
+    }
+  }
+  // the dust and sparks of one machine at a time share the game's pools; e.x, e.y are moved to plant units first
+  function plantFx(sim, L, ox = 0, oy = 0, s = 1) { for (const e of sim.fx) { if (e._r || e._m) continue; e._m = 1; if (fxp.dust.length > 70 && (e.t === 'dust' || e.t === 'crush' || e.t === 'chip' || e.t === 'impact')) { e._r = 1; continue; }   // a cone breaks ~100 stones a second: enough dust is enough
+     if (e.x !== undefined) { e.rx = e.x; e.ry = e.y; } } const l = sim.fx.filter(e => !e._r), keep2 = l.map(e => [e, e.x, e.y]); for (const e of l) if (e.x !== undefined) { e.x = ox + e.x * s; e.y = oy + e.y * s; } consumeFx({ fx: l, up: sim.up, mmpx: sim.mmpx / s }, L); for (const [e, x, y] of keep2) { e.x = x; e.y = y; } }
+  ConeSim.prototype.near = function (g, C) { void C; ConeArt.near(g, this); ConeArt.feedBack(g, this); ConeArt.productBack(g, this); };
+  ConeSim.prototype.paint = function (P) {
+    sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
+    P.at(0, 0, 1, () => { plantFx(this, P.L); ConeArt.dyn(this, P, { fx() { drawFxBack(P.L); drawFxFront(P.L, P.dt); } }); });
+  };
+  PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };
