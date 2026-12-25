@@ -5656,7 +5656,7 @@ const Look = (() => {
       // Strips end on whole pixels (a = pixels per unit, f0 = offset): no lines between them
       const M = g.getTransform(), a = M.d, f0 = M.f, r0 = Math.round(gy * a + f0), top = Math.round(y0 * a + f0), bot = Math.round(y1 * a + f0);
       for (const dir of [1, -1]) { let r = r0, tv = 0; while (dir > 0 ? r < bot : r > top) {
-        const n = Math.max(1, Math.min(3, Math.round(Math.abs(r - r0) / 40))), st = n / a, y = (r - f0) / a, s = size(y + dir * st / 2), k = metres * q / 512 * s, ky = k * 0.38 * Math.sqrt(s), rr = dir > 0 ? r : r - n;
+        const n = Look.quick ? Math.max(2, Math.min(8, Math.round(Math.abs(r - r0) / 24))) : Math.max(1, Math.min(3, Math.round(Math.abs(r - r0) / 40))), st = n / a, y = (r - f0) / a, s = size(y + dir * st / 2), k = metres * q / 512 * s, ky = k * 0.38 * Math.sqrt(s), rr = dir > 0 ? r : r - n;
         if (rr + n >= top && rr <= bot) { const m = k < 0.42, f = m ? 4 : 1, pt = m ? p1 : p0, ya = (rr - f0) / a, v0 = dir > 0 ? tv : tv - st / ky; pt.setTransform(new DOMMatrix([k * f, 0, 0, ky * f, xv, ya - v0 * ky])); g.fillStyle = pt; g.fillRect(B.x0, ya, wd, st); }
         tv += dir * st / ky; r += dir * n;
       } }
@@ -5770,7 +5770,7 @@ const Look = (() => {
   // small things of a working quarry, and stand-ins where nothing has been bought yet
   function props(g, sim, C) {
     const up = sim.up, mm = sim.mmpx, S = site(sim), W2 = (x) => x * 1000 / mm;
-    const at = (x, z, w, h, draw) => { const y = GY + W2(z), s = size(sim, y); if (C.oy + (y - W2(h / 1000 + 1)) * C.Z > E.H + 120) return; g.save(); g.translate(W2(x), y); g.scale(s / mm, s / mm); if (w) shade(g, w, h); draw(); g.restore(); };
+    const at = (x, z, w, h, draw) => { const y = GY + W2(z), s = size(sim, y); if (C.oy + (y - W2(h / 1000 + 1)) * C.Z > E.H + 320) return; g.save(); g.translate(W2(x), y); g.scale(s / mm, s / mm); if (w) shade(g, w, h); draw(); g.restore(); };
     const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); LookM.litRect(g, x, -y - h, w, h, c); }, poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); LookM.lit(g, p.map(([x, y]) => [x, -y]), c); }, disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, -y, r, 0, TAU); g.fill(); };
     const cone = (x, z) => at(x, z, 420, 700, () => { rect(0, 0, 420, 50, '#26282b'); poly('#ef6b16', [60, 50], [360, 50], [235, 720], [185, 720]); poly('#f2f2ee', [115, 300], [305, 300], [275, 460], [145, 460]); });
     // round signs by the ramp: a speed limit and "wear a helmet", on posts
@@ -6840,7 +6840,8 @@ const Render = (() => {
   // has changed more than ~25–40 %. Once the camera has been still for a moment the exact image is
   // painted again.
   let sceneC = null, farC = null, sceneKey = '', camPrev = '', camStill = 0, planeIdle = 0;
-  const planes = {}, PM = 110;                                  // margin of a plane, in screen units
+  const planes = {}, PM = 110;   // (New: 300, so a zoom out does not repaint them every few frames)
+                                   // margin of a plane, in screen units
   const PLANE_FAR_PX = 1.6e6, PLANE_NEAR_PX = 4e6;
   let gradeTmp = null;
   // soft-light grade on a canvas with transparent parts: grade, then cut back to the original alpha
@@ -6861,7 +6862,7 @@ const Render = (() => {
     return { k, tx: C.ox - P.ox * k, ty: C.oy - P.oy * k };   // yard and the plant: locked to the world
   }
   function paintPlane(name, sim, weather, C, L, baseK) {
-    const near = name === 'near', m = name === 'sky' ? 0 : PM, vw = W + 2 * m, vh = H + 2 * m;
+    const near = name === 'near', m = name === 'sky' ? 0 : Look.on ? 300 : PM, vw = W + 2 * m, vh = H + 2 * m;
     const s = Math.min(near ? RS : RS / 2, Math.sqrt((near ? PLANE_NEAR_PX : PLANE_FAR_PX) * (Look.on ? 0.5 : 1) / (vw * vh)));   // (New: a little softer while it moves)
     let p = planes[name];
     if (!p || p.c.width !== Math.round(vw * s) || p.c.height !== Math.round(vh * s)) { if (p) drop(p.c); p = planes[name] = { c: off(vw * s, vh * s) }; }
@@ -6875,7 +6876,7 @@ const Render = (() => {
     } else if (near) { Look.quick = true; try { drawScene(g, sim, weather, C, m * s, m * s, s); } finally { Look.quick = false; } }
     else {
       g.setTransform(s, 0, 0, s, m * s, m * s);
-      if (name === 'yard') drawYard(g, sim, weather, C, B); else drawFar(g, sim, weather, C, L, B);
+      Look.quick = true; try { if (name === 'yard') drawYard(g, sim, weather, C, B); else drawFar(g, sim, weather, C, L, B); } finally { Look.quick = false; }
       gradeA(p.c, L.col);
     }
     p.cam = { Z: C.Z, ox: C.ox, oy: C.oy }; p.key = baseK.key; p.s = s; p.m = m; p.band = false;
@@ -6891,7 +6892,7 @@ const Render = (() => {
       const vOk = p.band || (M.ty + a0 <= 0 && M.ty + a1y >= H);
       if (M.k < 0.75 || M.k > (Look.on ? 1.7 : 1.4) || M.tx + a0 > 0 || M.tx + a1x < W || !vOk) M = null;
       // New: one plane a frame is renewed before it has to be, so they do not all run out in the same frame
-      else if (Look.on && !planeDone && (M.k < 0.86 || M.k > 1.45 || M.tx + a0 > -34 || M.tx + a1x < W + 34 || !p.band && (M.ty + a0 > -34 || M.ty + a1y < H + 34))) M = null;
+      else if (Look.on && !planeDone && (M.k > 1.5 || M.tx + a0 > -34 || M.tx + a1x < W + 34 || !p.band && (M.ty + a0 > -34 || M.ty + a1y < H + 34))) M = null;
     }
     if (!M) { planeDone = true; paintPlane(name, sim, weather, C, L, baseK); p = planes[name]; p.fam = layerGen; M = { k: 1, tx: 0, ty: 0 }; }
     return { p, M };
@@ -7169,7 +7170,7 @@ const Render = (() => {
   // the second truck, and the grapple with its armourstone. Row A stands 4.8 m in front of the plant, row B 11.3 m.
   function drawYardKit(sim, weather, C) {
     const up = sim.up; if (!(up.early || up.sales || up.stockloader || up.truck2 || up.grapple)) return;
-    const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130 + P(4800), yB = 1130 + P(11300), top = H + PM;
+    const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130 + P(4800), yB = 1130 + P(11300), top = H + (Look.on ? 300 : PM);
     const vis = (y, h) => C.oy + (y - P(h)) * C.Z < top;
     if (!vis(yA, 4200)) return;
     const kA = Look.on ? Look.size(sim, yA) : 1, kB = Look.on ? Look.size(sim, yB) : 1;   // (New: a little bigger the nearer it stands)
@@ -7280,7 +7281,7 @@ const Render = (() => {
   // in front of the plant: the washing plant (in the crew's row) and, nearest to you, the rail siding with its silo and train
   function drawRail(sim, C) {
     const up = sim.up; if (!(up.wash || up.rail)) return;
-    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), E = plantBox(sim), g = ctx, yA = 1130 + P(5600), yC = 1130 + P(18200), top = H + PM;
+    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), E = plantBox(sim), g = ctx, yA = 1130 + P(5600), yC = 1130 + P(18200), top = H + (Look.on ? 300 : PM);
     if (up.wash && C.oy + (yA - P(5400)) * C.Z < top) at(E.x1 - P(17500), yA, 15500, () => {
       // the sand pile and the dewatering screen that drops it, the cyclones on their tower, the sump and the settling tank
       poly('#cdb27a', [-300, 0], [1900, 1650], [2200, 1650], [4300, 0]); poly('#e3cd98', [-300, 0], [1900, 1650], [2100, 1650], [1200, 0]);

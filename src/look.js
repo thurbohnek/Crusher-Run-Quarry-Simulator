@@ -262,7 +262,7 @@ const Look = (() => {
       // Strips end on whole pixels (a = pixels per unit, f0 = offset): no lines between them
       const M = g.getTransform(), a = M.d, f0 = M.f, r0 = Math.round(gy * a + f0), top = Math.round(y0 * a + f0), bot = Math.round(y1 * a + f0);
       for (const dir of [1, -1]) { let r = r0, tv = 0; while (dir > 0 ? r < bot : r > top) {
-        const n = Math.max(1, Math.min(3, Math.round(Math.abs(r - r0) / 40))), st = n / a, y = (r - f0) / a, s = size(y + dir * st / 2), k = metres * q / 512 * s, ky = k * 0.38 * Math.sqrt(s), rr = dir > 0 ? r : r - n;
+        const n = Look.quick ? Math.max(2, Math.min(8, Math.round(Math.abs(r - r0) / 24))) : Math.max(1, Math.min(3, Math.round(Math.abs(r - r0) / 40))), st = n / a, y = (r - f0) / a, s = size(y + dir * st / 2), k = metres * q / 512 * s, ky = k * 0.38 * Math.sqrt(s), rr = dir > 0 ? r : r - n;
         if (rr + n >= top && rr <= bot) { const m = k < 0.42, f = m ? 4 : 1, pt = m ? p1 : p0, ya = (rr - f0) / a, v0 = dir > 0 ? tv : tv - st / ky; pt.setTransform(new DOMMatrix([k * f, 0, 0, ky * f, xv, ya - v0 * ky])); g.fillStyle = pt; g.fillRect(B.x0, ya, wd, st); }
         tv += dir * st / ky; r += dir * n;
       } }
@@ -376,7 +376,7 @@ const Look = (() => {
   // small things of a working quarry, and stand-ins where nothing has been bought yet
   function props(g, sim, C) {
     const up = sim.up, mm = sim.mmpx, S = site(sim), W2 = (x) => x * 1000 / mm;
-    const at = (x, z, w, h, draw) => { const y = GY + W2(z), s = size(sim, y); if (C.oy + (y - W2(h / 1000 + 1)) * C.Z > E.H + 120) return; g.save(); g.translate(W2(x), y); g.scale(s / mm, s / mm); if (w) shade(g, w, h); draw(); g.restore(); };
+    const at = (x, z, w, h, draw) => { const y = GY + W2(z), s = size(sim, y); if (C.oy + (y - W2(h / 1000 + 1)) * C.Z > E.H + 320) return; g.save(); g.translate(W2(x), y); g.scale(s / mm, s / mm); if (w) shade(g, w, h); draw(); g.restore(); };
     const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); LookM.litRect(g, x, -y - h, w, h, c); }, poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); LookM.lit(g, p.map(([x, y]) => [x, -y]), c); }, disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, -y, r, 0, TAU); g.fill(); };
     const cone = (x, z) => at(x, z, 420, 700, () => { rect(0, 0, 420, 50, '#26282b'); poly('#ef6b16', [60, 50], [360, 50], [235, 720], [185, 720]); poly('#f2f2ee', [115, 300], [305, 300], [275, 460], [145, 460]); });
     // round signs by the ramp: a speed limit and "wear a helmet", on posts
