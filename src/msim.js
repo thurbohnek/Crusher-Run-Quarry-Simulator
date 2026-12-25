@@ -162,7 +162,7 @@ class MachineSim extends Sim {
     }
     if (this.stepN % 2 === 0) this.partStep(dt * 2);
     this.updateLoader(dt);
-    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1.1 : 0.8) && this.feederRoom()) { this.callLoader(this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1)); this.extra = false; }
+    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1 : this.mod.deckK || 0.8) && this.feederRoom()) { this.callLoader(this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1)); this.extra = false; }
     // meters: tonnes an hour over the last seconds, the size curve over the last ~20 s
     const k = 1 - Math.exp(-dt / 3); this.outRate += ((this._outAcc || 0) / dt - this.outRate) * k; this._outAcc = 0;
     if (this.stepN % 24 === 0) { this.run(dt); const f = Math.exp(-dt * 24 / 20); this.winKg = 0; for (let i = 0; i < 12; i++) this.winKg += this.win[i] *= f; }
@@ -287,7 +287,10 @@ class MachineSim extends Sim {
   // what lies on the feeder, and stones that have locked together in front of the opening: the feeder jolts them loose
   flow(dt) {
     const F = Machine.G.FEED, y0 = this.mod.lipY ?? -1e9, near = []; let a = 0, n = 0; for (const b of this.rocks) { const r = b.rock; if (r.passed || r.scroll) continue; if (b.x > F.x0) a += r.A; if (b.x < F.x0 - 40) { if (!r.inn) { r.inn = true; n++; } } else if (b.x < F.x0 + 260) near.push(b); }
-    this.deck = a; if (n || !this.m.feedV || near.length < 3) { this.lockT = 0; return; } if (this.jam || this.stopFeed) return; this.lockT = (this.lockT || 0) + dt; if (this.lockT < 2.2) return; const k = Math.min(2, 0.6 + (this.lockT - 2.2) * 0.4); this.jolts = (this.jolts || 0) + 1;
+    this.deck = a; if (n || !this.m.feedV || !near.length) { this.lockT = 0; return; } if (this.jam || this.stopFeed) return; this.lockT = (this.lockT || 0) + dt; if (this.lockT < (near.length < 3 ? 3.2 : 2.2)) return; const top = near.filter(b => b.y - b.rock.rad < y0 + 12 && b.x < F.x0 + 150).sort((a, b) => a.x - b.x)[0];
+    if (top && top.rock.rad > 48 && !top.rock.steel && !top.rock.mat.soil && this.jamDue < 34 && this.mod.lock) { this.lockT = 0; this.mod.lock(this, top); return; }   // (a real one: his to pull loose)
+    if (top) { top.vx = 520; top.vy = -260; }
+    const k = Math.min(2, 0.6 + (this.lockT - 2.2) * 0.4); this.jolts = (this.jolts || 0) + 1;
     for (const b of near) { b.wake(); b.vy -= (40 + this.rng() * 150) * k; b.vx += (b.y < y0 ? 150 : -170) * k * (0.5 + this.rng()); b.w += (this.rng() - 0.5) * 3 * k; }
   }
   start() { const M = this.m; if (this.fitT > 0) return false; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }

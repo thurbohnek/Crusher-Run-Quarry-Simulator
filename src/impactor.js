@@ -19,7 +19,7 @@
    ============================================================ */
 const Impactor = (() => {
   const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
-    feeder: 3600, feedMm: [70, 340, 195], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 220, rpm: 400 };
+    feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000;   // tonnes of granite a set of bars lasts
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
   const H1 = { x: 455, y: 118 }, H2 = { x: -14, y: 372 }, A1 = -112 * Math.PI / 180, A2 = 176 * Math.PI / 180;
@@ -189,14 +189,15 @@ const Impactor = (() => {
   // AUTO: feeds up to about 80 % of the motor, and at once less when the rotor slows down
   function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.96 - sim.avgLoad) * 90, -30, 18); }
   // a slab across the chains in the inlet, or a lump between the last apron and the rotor
+  const SLAB = 'A block is stuck in the inlet. Pull it loose.';
   const lumpAt = (rad) => { const a = 187 * Math.PI / 180, r = R + rad * 0.62 + 6; return [C.x + Math.cos(a) * r, C.y + Math.sin(a) * r]; };
   function jamFind(sim, k) {
     const M = sim.m; M.jk = M.jk ?? (sim.rng() < 0.6 ? 0 : 1);
-    if (!M.jk) { for (const b of sim.rocks) if (b.x > 640 && b.x < 716 && b.y > 60 && b.y < 246 && b.rock.De > 200 * k && !b.rock.steel && !b.rock.mat.soil) { M.jk = 1; sim.stick(b, 'slab', 'pull', 'A block is stuck in the inlet. Pull it loose.'); return; } }
+    if (!M.jk) { for (const b of sim.rocks) if (b.x > 640 && b.x < 716 && b.y > 60 && b.y < 246 && b.rock.De > 200 * k && !b.rock.steel && !b.rock.mat.soil) { M.jk = 1; sim.stick(b, 'slab', 'pull', SLAB); return; } }
     else for (const b of sim.rocks) if (b.x < 330 && b.x > -70 && b.y < C.y - 20 && b.y > 150 && b.rock.De > 125 * k && b.rock.De < 210 && !b.rock.steel && !b.rock.mat.soil) { M.jk = 0; sim.stick(b, 'lump', 'part', 'A lump is wedged under the apron. Drag the apron out.'); const J = sim.jam, [x, y] = lumpAt(b.rock.rad); J.tx = x; J.ty = y; return; }
   }
   function jamPose(sim, J, dt) {
-    const M = sim.m, q = Math.sin(sim.time * 41), k = Math.min(1, dt * 14);
+    const M = sim.m, q = Math.sin(sim.time * 41), k = Math.min(1, dt * 6);
     if (J.kind === 'slab') { J.x += (664 - J.x) * k; J.y += (150 - J.y) * k; J.ox = -J.p * 26 + q * 1.2; J.oy = J.p * 30; J.oa = -J.p * 0.5 + q * 0.012; M.chain = 0.4; return; }
     J.x += (J.tx - J.x) * k; J.y += (J.ty - J.y) * k; J.dx = J.dy = 0; J.ox = -J.p * 16 + q * 2.4; J.oy = q * 1.5; J.oa = q * 0.03; const A = M.ap[1]; A.v = 0; A.open = Math.max(A.open, 0.05 + J.p * 0.25); sim.shake = Math.max(sim.shake || 0, 1.1);
     if (sim.rng() < dt * 9 && M.w > 5) sim.emit('sparks', { x: J.b.x + J.b.rock.rad * 0.7, y: J.b.y });
@@ -311,7 +312,7 @@ const Impactor = (() => {
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamPose, jamFree, grab, feedMin: 60, lipY: 0, free: restart,
+    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamPose, jamFree, grab, feedMin: 60, lipY: 0, deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
     keep: (sim) => ({ wear: sim.m.wear.map(w => +w.toFixed(3)), broken: sim.m.broken.slice() }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
     level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();

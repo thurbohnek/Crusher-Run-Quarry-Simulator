@@ -1,7 +1,7 @@
 // What a player can do to the three machines: steel, trips, starting again, reverse, new wear parts, extreme sliders, damaged saves, the jaw before and after.
 const B = require('./bench_lib'); let bad = 0; const val = (v) => typeof v === 'function' ? v() : v; const ok = (c, t) => { if (!c) bad++; console.log((c ? '  ok  ' : ' FAIL ') + t); };
 const save = (q) => { const s = B.Career.newGame('T'); s.seed = 9; if (q) s.quarry = q; return s; }, go = (m, sec, f) => { for (let i = 0; i < sec * 120; i++) { m.step(1 / 120); m.fx.length = 0; if (f && f(i / 120)) return i / 120; } return sec; };
-const fine = (m, t) => { const b = m.balance(); ok(!m.leaks && Math.abs(b.err) < 0.002 * Math.max(1, b.fed) && m.rocks.every(r => isFinite(r.x + r.y + r.vx + r.vy)), `${t}: no leak, mass balance (${(b.err).toFixed(3)} of ${b.fed.toFixed(0)} kg)`); };
+const fine = (m, t) => { const b = m.balance(); ok(!m.leaks && Math.abs(b.err) < 0.002 * Math.max(1, b.fed) && m.rocks.every(r => isFinite(r.x + r.y + r.vx + r.vy)), `${t}: no leak, mass balance (${JSON.stringify(m.leakAt || '')} ${(b.err).toFixed(3)} of ${b.fed.toFixed(0)} kg)`); };
 const jaw = (n) => { const s = save(); s.tier = 1; const j = new B.Sim(s, { seed: 5 }); j.start(); let h = 0; const M = [B.MATS.gneis], it = []; for (let i = 0; i < 20; i++) it.push(...j.makeLoad(() => M[0], 0.22)); j.callLoader(it, false); for (let i = 0; i < n * 120; i++) j.step(1 / 120); for (const b of j.rocks) h += b.x * 3 + b.y; return h + '|' + JSON.stringify(j.D); };
 const j0 = jaw(12);
 for (const D of B.Stations.all) {
