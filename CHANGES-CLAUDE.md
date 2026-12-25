@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 kveld – nye maskiner man kjører selv, og jevnere bilde (gren `machines`, ikke på main/live)
+- **Sju maskiner ved siden av kjeften:** kjegle (800/1200/1800), slagknuser, VSI, hammermølle, sizer, firevalser og gyratorisk. ⇄-knappen i skiftet bytter. Bare maskinen man ser på er full fysikk; kjeften går videre som snitt. Kontrakt: `docs/STATIONS.md`.
+- **Penger:** kjegle, slagknuser og VSI gir opptil +8 %, de nye maskinene har egen inntekt og opptil +40 %. AUTO gir 60 % av bonusen. Rapporter for dem som ikke bruker maskinene er like `353a970` (`station_pay_test`).
+- **Fart:** fysikken er skrevet om (samme resultat), steiner, spon og støv tegnes fra felles ark (PE-900 nært, Classic: 2524 → 3 figurer på skjermen), lasset tippes fordelt over flere steg, jevn bevegelse på 60 Hz.
+- Classic er nå visuelt lik `457f199`, ikke lenger piksel for piksel.
+- **Mangler:** oversettelse av de nye tekstene (vises på engelsk; `i18n_test` feiler derfor), og prøving på telefon.
+
 ## 2026-12-25 – rammeverk for knusere spilleren kjører selv (gren `st-frame`, ikke på beta ennå)
 - Knapp ⇄ oppe til venstre i skiftet for dem som eier noe mer enn kjeften. Panel med målere, glidebrytere, knapper, tips, utsnitt, knip og dra. Kjeften går videre som en mengde per time mens man er borte. Kjegleknuseren er den første maskinen.
 - Penger: `Career.stationPay`. Den som aldri åpner en maskin, får nøyaktig samme rapport som før (`test/station_pay_test.js`, mot 353a970). Nye kjøp under «Machines you run» vises først når maskinen finnes i bygget.

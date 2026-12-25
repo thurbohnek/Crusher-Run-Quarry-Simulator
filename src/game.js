@@ -1894,7 +1894,7 @@
     if (!st) return; stMsgT -= 0.1; staUi();
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c); klass($('stJawI'), jawLive() ? '' : 'no');
     if ((stPayT -= 0.1) <= 0) {   // what running it has brought so far
-      stPayT = 1; const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('stPay', b > 0 ? '+' + kr(b) + ' for running it well' : 'Run it well for a bonus'); $('stPay').classList.toggle('on', b > 0);
+      stPayT = 1; const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('stPay', b > 0 ? '+' + kr(b) + ' for running it well' : st.sim.set && st.sim.set.auto ? 'Bonus: 60% on AUTO, 100% by hand' : 'Run it well for a bonus'); $('stPay').classList.toggle('on', b > 0);
     }
   }
   // ---------- its picture ----------
@@ -1929,6 +1929,7 @@
     C.Z = Z; C.ox += (g.ox - C.ox) * f; C.oy += (g.oy - C.oy) * f; if (Math.abs(Z / g.Z - 1) < 0.002 && Math.abs(C.ox - g.ox) + Math.abs(C.oy - g.oy) < 0.6) { st.C = { ...g }; st.goal = null; }
   }
   // clock: the shift's own seconds in this picture, the same as at the jaw
+  const AUTO_PAY = 0.6;   // AUTO keeps a machine going; the full bonus is for a player who feeds it himself
   function staStep(dt, clock) {
     sim.skip = 1; sim.rateStep(clock); const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd; st.time += dt * spd; 
     // the steps are cut to fill the picture exactly (never longer than STEP), so the movement is even from picture to picture;
@@ -1936,7 +1937,7 @@
     const cap = Math.max(1, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / (st.ms || 1)))), n = Math.min(cap, Math.ceil(st.acc / STEP - 1e-3)), h = Math.min(STEP, st.acc / Math.max(1, n)), t0 = performance.now();
     if (n > 0 && h > 1e-5) { for (let i = 0; i < n; i++) s.step(h); st.ms = (st.ms || 1) + ((performance.now() - t0) / n - (st.ms || 1)) * 0.1; }
     st.acc = 0;
-    const x = sim.D.sta[st.id]; x.t += clock; x.g += Stations.good(s) * clock; x.kg += Stations.tph(s) / 3.6 * clock * TL;
+    const x = sim.D.sta[st.id]; x.t += clock; x.g += Stations.good(s) * (s.set && s.set.auto ? AUTO_PAY : 1) * clock; x.kg += Stations.tph(s) / 3.6 * clock * TL;
   }
   function staDraw(dt) {
     const s = st.sim, hour = 7 + 8 * shiftT / DAY_LEN; staCam(dt);
