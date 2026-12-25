@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 natt – hele verket samtidig (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
+- Lite kart under toppfeltet viser maskinene man eier, med lampe. Trykk, eller sveip mot naboen, og bildet glir dit. ⇄-knappen og det gamle panelet er borte: hver maskin har samme skjerm som kjeften (målere til høyre, fem knapper nederst, Show all).
+- Maskinene man ikke ser på, kan få problemer: melding, rød lampe, trykk for å gå dit. Mannskapet ordner det etter 45 sekunder. Å la være koster ingenting, å ordne det gir litt av bonusen. Kjeften kan ha en blokk på tvers når man kommer tilbake.
+- Den som bare har kjeften, ser ingenting nytt. Tester: `plant_test`, `station_ui_test` (skrevet om).
+
 ## 2026-12-25 – nye maskiner som vanlige kjøp, lyd og raskere åpning (gren `st-frame`, ikke på beta ennå)
 - Hammermølle fra PE-900, tannvalse og firevalse fra PE-1200, gyrator fra PE-1500. Bare pris og størrelse avgjør. Tidlig spill er uendret. Priser og inntekt er satt så sluttspillet blir like langt som før.
 - Hver maskin har sin egen lyd. Den maskinen man kjørte sist, gjøres klar på forhånd, og en maskin man går fra, står slik man forlot den.

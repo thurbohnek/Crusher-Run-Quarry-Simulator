@@ -347,6 +347,8 @@ const Sound = (() => {
       case 'cash': play(banks.cash, { gain: 0.5, force: true }); break;
       case 'click': play(banks.click, { gain: 0.35, force: true }); break;
       case 'deny': play(banks.contactor[0], { gain: 0.25, rate: 0.6, force: true }); break;
+      case 'alarm': for (let i = 0; i < 2; i++) play(banks.buzz, { gain: 0.32, rate: 1.25, delay: i * 0.32, force: true }); break;   // a machine somewhere in the plant calls
+      case 'fixed': play(pick(banks.clank), { gain: 0.3, rate: 1.5, force: true }); break;
     }
   }
   const GAIN = 2.2;

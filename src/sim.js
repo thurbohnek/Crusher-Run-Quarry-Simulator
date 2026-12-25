@@ -674,7 +674,8 @@ class Sim {
   feederRoom() { const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
   // the block that lies across the feed opening and holds everything back, if any: in the mouth, resting, nearly as wide as the gape
   bridging() {
-    const G = Machine.G; let best = null;
+    const G = Machine.G; let best = null; const w = this.wedge;
+    if (w) { if (w.dead || w.rock.passed || this.onHook(w) || w.x > G.FX + 200 || w.x < G.E0.x - 60) this.wedge = null; else return w; }   // (the slab of wedgeIn rocks with the jaw)
     for (const b of this.rocks) if (!b.rock.steel && !b.rock.passed && b.x > G.E0.x && b.x < G.FX + 60 && b.y > G.TOP - 260 && b.y < G.TOP + 120 && b.rock.rad * 2 > G.GAPE * 0.8 && Math.hypot(b.vx, b.vy) < 120 && (!best || b.rock.De > best.rock.De)) best = b;
     return best;
   }
@@ -831,7 +832,7 @@ class Sim {
     return { ok: true };
   }
   pryStep(dt) {
-    const p = this.pry, b = p.b, mm = this.mmpx;
+    const p = this.pry, b = p.b, mm = this.mmpx; if (b === this.wedge && (p.wt = (p.wt || 0) + dt) > 0.8) this.unwedge(b);
     const c = Math.cos(b.a), sn = Math.sin(b.a);
     const ax = b.x + p.lx * c - p.ly * sn, ay = b.y + p.lx * sn + p.ly * c;
     // stroke: the tip moves at most ~15 cm from where it bit, then you have to take a new bite
@@ -876,6 +877,7 @@ class Sim {
     if (inMouth) for (const o of this.rocks) { if (o === b || !o.rock || o.rock.passed) continue; const orr = o.rock.rad || 20; if (o.y < b.y - r * 0.4 && Math.abs(o.x - b.x) < r * 0.8 + orr * 0.5 && o.y + orr > top - 4) return { ok: false, why: 'covered' }; }
     // the hoist (on the loader) has a rated load: a heavier block is not even tried
     if (b.rock.mass > this.hoistKg() * 0.95) return { ok: false, why: 'heavy', kg: b.rock.mass, cap: this.hoistKg() };
+    this.unwedge(b);
     // slung round the middle: it comes up level and hangs steady under the hook
     const e = this.liftExt(b);
     this.lift = { b, lx: 0, ly: 0, hx: b.x, ax: b.x, ay: b.y + e.hi, t: 0, ph: 'up', x0: b.x, y0: b.y, ty: b.y, line: this.hangLine(b), best: b.y, stuckT: 0, slackT: 0, hangT: 0 };
@@ -1171,8 +1173,26 @@ class Sim {
     r.tps = r.v[0]; return r;
     function D_(s) { return s.D.tonnes / Math.max(5, s.D.runT || 0); }
   }
+  // a block has wedged while he is away (on), or the crew has got it out: nothing comes out meanwhile
+  rateHold(on) { if (this.rate) this.rate.hold = !!on; }
+  unwedge(b) { if (!b || b !== this.wedge || b.dead) return; this.wedge = null; if (b.type === Phys.KINEMATIC) { b.type = Phys.DYNAMIC; b.setMass(b.rock.mass, b.rock.mass * Poly.inertia(b.rock.poly)); b.wake(); } }
+  // he comes to it: a real block lies across the mouth, on both jaws, and what lay there before has gone through. Broken with the ordinary tools
+  wedgeIn() {
+    const G = Machine.G, mats = Object.keys(this.D.byMat).filter(k => MATS[k] && !MATS[k].soil && !MATS[k].steel), mat = MATS[mats.sort((a, b) => this.D.byMat[b] - this.D.byMat[a])[0]] || MATS.gneis;
+    // a slab, wider than the mouth and a good deal thinner
+    const w = G.GAPE * 0.64, h = G.GAPE * 0.38, q = () => 0.86 + this.rng() * 0.18, P = [[-1, 0.25], [-0.8, -0.8], [-0.1, -1.05], [0.62, -0.9], [1, -0.15], [0.86, 0.75], [0.1, 1], [-0.7, 0.85]].map(([a, c]) => ({ x: a * w * q(), y: c * h * q(), f: false }));
+    const x = G.FX - G.GAPE * 0.5, y = G.TOP - h * 1.5; this._src = 'blast'; const b = this.addRock(P, x, y, 0.05, mat, { fol: 0 }); this._src = null; if (!b) return null; b.vx = b.vy = b.w = 0;
+    // its weight comes from the stones that lay there and on the feeder: the plant holds as much stone as before
+    let kg = b.rock.mass; const near = (o) => o.x > G.E0.x - 40 && o.x - o.rock.rad * 0.6 < x + w * 1.05 && o.y > y - h * 4;
+    const L = this.rocks.filter(o => o !== b && !o.rock.passed && !this.onHook(o)).sort((a, c) => near(c) - near(a) || a.x - c.x);
+    for (const o of L) { if (!near(o) && kg <= 0) break; if (o.rock.steel) { if (near(o)) { this.removeRock(o); this.D.scrap++; } continue; } this.removeRock(o); kg -= o.rock.mass; }
+    if (kg < 0) this.deliver(-kg, (this.save.css || 80) * 0.7, mat); else this.D.fedT += kg * this.TLm / 1000;
+    this.wedge = b;
+    b.type = Phys.KINEMATIC; b.invM = b.invI = 0;   // it sits fast on the edges of the mouth until it is broken, levered loose or lifted
+    this.emit('impact', { x: b.x, y: b.y, v: 3, m: 200, mat: mat.key }); return b;
+  }
   rateStep(dt) {
-    const r = this.rate, M = this.m, D = this.D; if (!r) return;
+    const r = this.rate, M = this.m, D = this.D; if (!r || r.hold) return;
     if ((M.state === 'broken' || M.state === 'trip') && M.timer > 0) { M.timer = Math.max(1e-3, M.timer - dt); return; }   // the repair goes on; it is finished with the first step when he is back
     if (!r.on) return;
     const v = r.v; D.tonnes += v[0] * dt; D.kg += v[1] * dt; if (v[2]) D.fillT = (D.fillT || 0) + v[2] * dt; this.pileT = (this.pileT || 0) + v[3] * dt; if (v[4]) this.fillPileT = (this.fillPileT || 0) + v[4] * dt;
