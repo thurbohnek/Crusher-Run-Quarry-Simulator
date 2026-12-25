@@ -1,0 +1,20 @@
+// Private test page of the game: node tools/testpage.cjs [out.html]  (after node build.js). A red TEST button loads ready-made companies.
+// Publish it as a claude.ai artifact (private); it is never part of the game. The page allows play in a browser (rc_kit.dev).
+process.chdir(require('path').join(__dirname, '..'));
+const fs=require('fs');const L=require('../test/load')(['util.js','phys.js','rocks.js','machine.js','sim.js','career.js']);const {Career}=L;
+const base=(n,o,up,g)=>{const s=Career.newGame(n);Object.assign(s,{lastSeen:0,tut:{coachOffice:1,coachShift:1},whatsNew6:'kept'},o);Object.assign(s.up,up);s.stats.days=s.day-1;for(const G of Career.GOALS)if(!G.only&&!['grand','quarry'].includes(G.id)&&g(G))s.goals.done[G.id]=2;s.hist=Array.from({length:14},(_,i)=>({day:s.day-14+i,t:o.prodAvg||200,net:o.net||4000,money:s.money}));delete s.net;return s};
+const rich={breaker:2,hydro:true,sikt:true,kjegle:true,vsi:true,loader:3,truck2:true,lines:2,sales:true,stockloader:true,blast:true,dust:true,autogrease:true,magnet:true,lights:true};
+const S={
+ day12:base('Rockside Ltd',{seed:9,day:12,tier:1,css:90,money:900000,rep:52,prodAvg:700,net:20000},{loader:1},G=>false),
+ rich:base('Granite & Co',{seed:7,day:118,tier:4,css:225,money:900e6,rep:90,prodAvg:6000,net:500000},rich,G=>true)};
+S.day12.stats.totalT=6000;S.rich.stats.totalT=600000;
+for(const k in S)Career.genOffers(S[k]);
+let h=fs.readFileSync('index.html','utf8');
+const pre=`<script>(()=>{try{const P='rc_',st=localStorage;st.setItem(P+'kit.dev','1');const w=st.getItem('rc_test_load');if(w){st.removeItem('rc_test_load');const S=${JSON.stringify(S).replace(/</g,'\\u003c')};for(const k of Object.keys(st))if(/^rc_(save|shift)/.test(k))st.removeItem(k);st.removeItem('rc_look');if(S[w]){st.setItem('rc_look','classic');st.removeItem('rc_look_tip');S[w].lastSeen=Date.now();st.setItem('rc_save_v5',JSON.stringify(S[w]));}}}catch(e){}})();</script>`;
+const post=`<div id="tstM" style="position:fixed;inset:0;z-index:99999;background:rgba(8,10,14,.86);display:none;align-items:center;justify-content:center;font:600 17px/1.35 'Barlow Condensed',sans-serif;color:#eee"><div style="width:min(330px,88vw);display:grid;gap:10px"><b style="font-size:22px;color:#ffd000">Test: choose a company</b>
+<button data-w="none">Start from day 1</button><button data-w="day12">Day 12, PE-600</button><button data-w="rich">Rich: buy all new equipment</button><button data-w="">Close</button><small style="color:#aab">Day 12 and Rich start in the old graphics, like the players of today. Switch in Settings.</small></div></div>
+<button id="tstB" style="position:fixed;left:0;top:46%;z-index:99998;background:#b33;color:#fff;border:0;border-radius:0 8px 8px 0;padding:14px 7px;font:700 12px sans-serif;writing-mode:vertical-rl">TEST</button>
+<style>#tstM button{min-height:48px;border-radius:10px;border:1px solid #555;background:#20242c;color:#fff;font:inherit}</style>
+<script>(()=>{const m=document.getElementById('tstM'),b=document.getElementById('tstB');for(const e of [m,b])for(const t of ['pointerdown','touchstart','mousedown'])e.addEventListener(t,x=>x.stopPropagation());b.onclick=()=>{m.style.display='flex'};m.querySelectorAll('button').forEach(x=>x.onclick=()=>{const w=x.dataset.w;if(!w){m.style.display='none';return;}const set=Storage.prototype.setItem;set.call(localStorage,'rc_test_load',w);Storage.prototype.setItem=function(k,v){if(/^rc_(save|shift)/.test(k))return;return set.call(this,k,v)};location.reload();});})();</script>`;
+h=h.replace('<head>','<head><meta charset="utf-8">'+pre).replace('<title>Crusher Run: Quarry Simulator</title>','<title>Crusher Run beta 24.12</title>\n<meta name="claude:search" content="Private beta of the quarry game Crusher Run, with new graphics to choose in Settings, eight languages, orders from day one, big plant equipment and several quarries. A red TEST button loads ready-made companies.">')+post;
+fs.writeFileSync(process.argv[2] || 'testpage.html',h);console.log(h.length,h.includes('rc_test_load'));

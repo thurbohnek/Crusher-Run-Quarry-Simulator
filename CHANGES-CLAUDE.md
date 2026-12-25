@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – OVERLEVERING: les prosjektdokumentet `claude/CRUSHER-24-DES.md` først
+- Den felles chatten har samlet alt på `main` (beta). En egen Crusher-chat tar over spillet. **`live` er fortsatt `457f199`; ikke push `live` før Ørjan har sagt ja.**
+- Ny grafikk: ingen store rykk ved lysskifte og zoom, lettere stein og grus, glippen bak tennene og ti lignende feil rettet.
+- Testside: `node tools/testpage.cjs`. Kjente småfeil og åpne valg står i prosjektdokumentet.
+
 ## 2026-12-25 – studio-kit 1.4.14: mindre datatrafikk (beta)
 - Oppdateringssjekken lastet ned hele siden hvert 10. minutt, også uten endringer. Nå svarer nettstedet 304 når ingenting er nytt. Prøvd mot en lokal server; ikke i appene ennå.
 ## 2026-12-25 – mindre arbeid per bilde, og roligere oppløsning (gren `perf-core`, ikke pushet)
