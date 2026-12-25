@@ -1027,7 +1027,7 @@ class Sim {
     }
     // feeder: vibration walks the stones down the pan; speed set by the operator (0 = off)
     { const F = G.FEED, on = M.state === 'run' || M.state === 'relief';   // interlocked with the crusher
-      const v = (on ? Sim.feedMm(this.save) : 0) / this.mmpx, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
+      const v = (on && !this.metalStop(dt) ? Sim.feedMm(this.save) : 0) / this.mmpx, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
       // stones that fell asleep on a stopped pan are not woken by the pan starting again (a sleeping pair has no
       // contact to see it), so starting the feeder wakes every stone that sleeps on the feeder side of the mouth
       if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 60 && b.y < G.TOP + 40) { b.awake = true; b.sleepT = 0; }
@@ -1240,6 +1240,19 @@ class Sim {
       else if (L.items.every(it => it.out)) { L.busy = false; L.cd = this.haul ?? 0.4; L.cd0 = L.cd; }
     }
   }
+  // metal detector: a coil around the feeder. Steel on the deck from the coil to the lip stops the feeder until it is out
+  static get COIL() { const F = Machine.G.FEED; return 175 / (F.x1 - F.x0); }   // where on the deck, 0 = the lip at the jaw, 1 = the far end: near enough to be in the picture close up
+  metalStop(dt) {
+    if (!this.up.detector) return false;
+    const F = Machine.G.FEED, xc = F.x0 + (F.x1 - F.x0) * Sim.COIL;
+    // on the deck: past the coil, and not yet fallen into the mouth. A piece the player has let through is left alone
+    const b = this.rocks.find(b => b.rock.steel && !b.rock.passed && !b.rock.pass && b.x < xc + b.rock.rad && b.x > F.x0 - 10 && b.y < F.y0 + (F.y1 - F.y0) * Sim.COIL + 30);
+    if (b) { if (!this.metal) { this.metal = { t: 0 }; this.emit('metal', { x: b.x, y: b.y, first: true }); } else if ((this.metal.t += dt) > 12) { this.metal.t = 0; this.emit('metal', { x: b.x, y: b.y }); } this.metal.b = b; return true; }
+    if (this.metal) { const let_ = this.metal.b && this.metal.b.rock && this.metal.b.rock.pass; this.metal = null; if (!let_) this.emit('metalOk'); }
+    return false;
+  }
+  // the operator turns the feeder up while it is stopped for steel: he wants it through
+  metalPass() { if (!this.metal || !this.metal.b || !this.metal.b.rock) return false; this.metal.b.rock.pass = true; return true; }
   callLoader(items, steel) {
     const L = this.loader; if (L.busy || L.cd > 0) return false;
     const g = this.trGeom(), mm = this.mmpx;

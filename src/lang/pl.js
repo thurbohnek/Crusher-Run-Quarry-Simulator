@@ -1434,5 +1434,12 @@ texts: {
 "Video bonus": "Premia za film",
 "Bonus added": "Premia dodana",
 "▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Obejrzyj film: dwa razy więcej ton (+{n0} t)",
-"Tonnes doubled": "Tony podwojone"
+"Tonnes doubled": "Tony podwojone",
+"Metal detector on the feeder": "Wykrywacz metalu na podajniku",
+"A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.": "Cewka wokół podajnika, przed szczękami. Gdy nadjeżdża stal, zatrzymuje podajnik i miga lampa: wyjmij stal łańcuchem, a podajnik ruszy sam. To właśnie chroni płytę rozporową. Naciśnij + na podajniku, jeśli chcesz przepuścić stal.",
+"METAL DETECTOR": "WYKRYWACZ METALU",
+"Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.": "Wykrywacz metalu: stal na podajniku. Wyjmij ją łańcuchem, a podajnik ruszy ponownie.",
+"The steel is out. The feeder is running again.": "Stal wyjęta. Podajnik znów pracuje.",
+"Or save up for a bigger one": "Albo oszczędzaj na większą",
+"You do not have to buy every size. Skip one and put the money towards the next.": "Nie musisz kupować każdego rozmiaru. Pomiń jeden i odłóż pieniądze na następny."
 } });

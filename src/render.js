@@ -1151,7 +1151,31 @@ const Render = (() => {
     void rh;
   }
   // ---------- vibrating feeder: pan with side plate, grizzly bars at the mouth end, springs and exciter ----------
+  // the metal detector: a frame around the feeder deck (the far leg behind the stones, the near one in front), with a lamp
+  function drawDetector(sim, time, front) {
+    if (!sim.up.detector) return;
+    const F = Machine.G.FEED, k = Sim.COIL, x = F.x0 + (F.x1 - F.x0) * k, y = F.y0 + (F.y1 - F.y0) * k, h = 178, top = y - h, nw = Look.on, hit = !!sim.metal, on = hit && Math.sin(time * 14) > 0;
+    const post = (px, w, y0, y1, dark) => {
+      if (nw) { const g = ctx.createLinearGradient(px, 0, px + w, 0); g.addColorStop(0, dark ? '#8f5a12' : '#ffb52e'); g.addColorStop(0.5, dark ? '#7a4a0c' : '#f09a12'); g.addColorStop(1, dark ? '#4d2f08' : '#a8640a'); ctx.fillStyle = g; } else ctx.fillStyle = dark ? '#8a5a14' : '#e08a1e';
+      ctx.fillRect(px, y0, w, y1 - y0); if (nw) { ctx.fillStyle = 'rgba(8,10,20,.55)'; ctx.fillRect(px + w - 2, y0, 2, y1 - y0); ctx.fillStyle = 'rgba(255,250,230,.45)'; ctx.fillRect(px, y0, 2, y1 - y0); }
+    };
+    if (!front) { post(x + 34, 13, top + 12, y + 6, true); return; }
+    post(x - 26, 16, top + 18, y + 36, false);
+    // the coil housing across the top, with its name and the lamp
+    ctx.fillStyle = nw ? '#101218' : '#26282b'; ctx.fillRect(x - 74, top - 14, 150, 36);
+    if (nw) { const g = ctx.createLinearGradient(0, top - 11, 0, top + 19); g.addColorStop(0, '#ffc046'); g.addColorStop(1, '#c97a0c'); ctx.fillStyle = g; } else ctx.fillStyle = '#e08a1e';
+    ctx.fillRect(x - 71, top - 11, 144, 30);
+    ctx.fillStyle = '#17181c'; ctx.font = '700 20px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('METAL DETECTOR'), x + 1, top + 11, 132);
+    ctx.fillStyle = '#1b1d21'; ctx.fillRect(x - 12, top - 22, 26, 9);
+    if (on) { ctx.fillStyle = 'rgba(255,70,40,.32)'; ctx.beginPath(); ctx.arc(x + 1, top - 32, 38, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = hit ? on ? '#ff5a36' : '#7c1c10' : '#57c66a'; ctx.beginPath(); ctx.arc(x + 1, top - 24, 11, Math.PI, 0); ctx.lineTo(x + 12, top - 20); ctx.lineTo(x - 10, top - 20); ctx.fill();
+  }
   function drawFeeder(sim, time, front) {
+    if (!front) drawDetector(sim, time, false);
+    drawFeeder0(sim, time, front);
+    if (front) drawDetector(sim, time, true);
+  }
+  function drawFeeder0(sim, time, front) {
     if (Look.on) { LookM.feeder(ctx, sim, time, front); return; }
     const G = Machine.G, F = G.FEED, mm = sim.mmpx, v = sim.m.feedV || 0, P = (x) => x / mm;
     const amp = v > 0 ? 1.6 : 0, j = Math.sin(time * TAU * 16) * amp, jx = Math.cos(time * TAU * 16) * amp * 0.6;   // ~16 Hz throw
