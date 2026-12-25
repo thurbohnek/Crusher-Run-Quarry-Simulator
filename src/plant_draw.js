@@ -13,7 +13,7 @@
   let plantZ = 0, plantHold = 0, plantFresh = 0, plantLast = -9, plantLastO = '';
   function plantLayers(sim, weather, dt, C) {
     if (PREP) { cam.zSettled = C.Z; return; }
-    if (plantLast !== frameNo - 1) { cam.zSettled = plantZ = C.Z; plantHold = 0; }   // just opened: sharp at once
+    if (plantLast !== frameNo - 1 || plantLastO !== sim.isPlant + (sim.tier.id ?? '')) { cam.zSettled = plantZ = C.Z; plantHold = 0; }   // just opened: sharp at once
     // while the view zooms, the pictures are stretched; the sharp ones are painted when it has been still for a moment
     if (Math.abs(C.Z / (plantZ || C.Z) - 1) > 1e-4) plantHold = 0.22; else plantHold = Math.max(0, plantHold - dt); if (!plantZ || !cam.zSettled) cam.zSettled = C.Z; plantZ = C.Z; if (cam.zT > 0) cam.zT -= dt; if (plantHold <= 0) cam.zSettled = C.Z;
     const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
@@ -52,7 +52,7 @@
   // ---------- small helpers ----------
   const plin = (g, x0, y0, x1, y1, ...s) => { const l = g.createLinearGradient(x0, y0, x1, y1); for (const [t, c] of s) l.addColorStop(t, c); return l; };
   // a baked picture, kept for the machine that is shown. Another zoom step: at most one is painted anew each frame, the others are stretched until then
-  const plantPics = {}, PIC_PX = 3.2e6; let plantOwner = '';
+  let plantPics = {}; const plantSets = {}, PIC_PX = 3.2e6; let plantOwner = '';
   function plantSpr(id, x0, y0, x1, y1, f, o) {
     const A = (x1 - x0) * (y1 - y0), k = Math.min(Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
     if (s && s.key !== key && s.tag === Look.tag && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
@@ -72,8 +72,11 @@
     g.drawImage(plantPics[id].c, x0, y0, x1 - x0, y1 - y0);
   }
   function nearWork() { if (plantHold > 0 || !nearJobs.size) { if (nearDid && !nearJobs.size) { nearDid = false; layerGen++; } return; } const [id, f] = nearJobs.entries().next().value; nearJobs.delete(id); f(); nearDid = true; if (!nearJobs.size) { nearDid = false; layerGen++; } }
-  // another machine: the pictures of the last one go (each is a few megabytes)
-  function plantOwn(id) { if (plantOwner === id) return; plantOwner = id; for (const k in plantPics) { drop(plantPics[k].c); delete plantPics[k]; } nearJobs.clear(); plantDust.length = 0; }
+  // another machine: each family (game.js, FAM) has room for the pictures of one; the last one's go (a few megabytes each)
+  function plantOwn(id) {
+    if (plantOwner === id) return; plantOwner = id; const f = /^(cone|gyr)/.test(id) ? 'plant' : id, o = plantSets[f];
+    if (!o || o.id !== id) { if (o) for (const k in o.pics) drop(o.pics[k].c); plantSets[f] = { id, pics: {} }; } plantPics = plantSets[f].pics; nearJobs.clear(); plantDust.length = 0;
+  }
   // dust: thin torn tufts that drift with the wind, never a cloud. A list of its own, so the size follows the machine's scale
   const plantDust = [];
   function dustAt(x, y, n, spd, size, col, up = 30) { for (let i = 0; i < n; i++) { if (plantDust.length > 46) plantDust.shift(); const a = Math.random() * TAU, v = spd * (0.3 + Math.random() * 0.8); plantDust.push({ x: x + Math.cos(a) * size * 0.3, y: y + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - up, r: size * (0.6 + Math.random() * 0.8), t: 0, max: 1.1 + Math.random() * 1.7, col, u: Math.random() * 4 | 0, f: Math.random() < 0.5 ? -1 : 1 }); } }

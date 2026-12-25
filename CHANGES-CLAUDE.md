@@ -4,6 +4,10 @@
 - Lite kart under toppfeltet viser maskinene man eier, med lampe. Trykk, eller sveip mot naboen, og bildet glir dit. ⇄-knappen og det gamle panelet er borte: hver maskin har samme skjerm som kjeften (målere til høyre, fem knapper nederst, Show all).
 - Maskinene man ikke ser på, kan få problemer: melding, rød lampe, trykk for å gå dit. Mannskapet ordner det etter 45 sekunder. Å la være koster ingenting, å ordne det gir litt av bonusen. Kjeften kan ha en blokk på tvers når man kommer tilbake.
 - Den som bare har kjeften, ser ingenting nytt. Tester: `plant_test`, `station_ui_test` (skrevet om).
+## 2026-12-25 – slagknuser, firevalseknuser og tannvalseknuser inn i det store anlegget (gren `st-hsi`, ikke pushet)
+- Hver maskin har nå `problem`, `cause(kind)`, `settle()` og `RATE` (docs/PLANT.md punkt 3).
+- Bildene er tegnet på nytt ved siden av kjeften: samme lommer, sveiser, bolter, avskallet maling, fot og lys i New, og kjeftens flate stil i Classic. Målestokk i hjørnet.
+- Etasjer: VSI under slagknuseren, gyratorien over tannvalseknuseren og hammermølla over firevalseknuseren. De vises bare når `plant` har naboen (`['vsi', 'gyr', 'mill']`).
 
 ## 26.12.2026 – the yard (branch st-yard, not merged)
 - Show all: every owned machine beyond the jaw stands on a bench of rock behind the jaw plant, in the order of the plant map (src/yard_draw.js): name board, lamp with its state, belts, piles, dust. Both looks. The old cone/impactor/VSI pictures give way to it.

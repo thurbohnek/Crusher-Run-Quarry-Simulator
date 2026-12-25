@@ -30,7 +30,9 @@ const Render = (() => {
   // move the view, taken from the extra height of a tall board only (the plant never gets smaller than at 9:16)
   let SB = 0, FT = 0, FB = 0;
   function setInsets(t, b) { const k = Math.min(1, (H - WH) / Math.max(1, t + b)); SB = b; FT = t * k; FB = b * k; return (FT - FB) / 2; }
-  function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+  const RC_X = {};   // (what the measuring page on a phone turns off, and its list of what was painted: Render.probe, developer mode)
+  function note(what, mpx) { if (RC_X.log) RC_X.log(what, mpx); }
+  function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); if (RC_X.log) note('nytt lerret', c.width * c.height / 1e6); return c; }
 
   // ---------- procedural textures ----------
   function makeTextures() {
@@ -635,7 +637,7 @@ const Render = (() => {
       planeJob = { name, fam: layerGen, p, gen: planeGen(name, sim, weather, cam, L, baseK, p) };
     }
     let r; Look.quick = true; const t0 = performance.now(); try { do r = planeJob.gen.next(); while (!r.done && (all || performance.now() - t0 < 2)); } finally { Look.quick = false; }
-    flush(planeJob.p.c); if (!r.done) return false;
+    flush(planeJob.p.c); if (RC_X.log) note('kameraflate ' + name, r.done ? planeJob.p.c.width * planeJob.p.c.height / 1e6 : 0); if (!r.done) return false;
     if (planes[name]) drop(planes[name].c); planes[name] = planeJob.p; planeJob = null; return true;
   }
   // still covers the view, not scaled too far? soon: it is about to run out
@@ -684,14 +686,34 @@ const Render = (() => {
   const YARD = { key: null, still: null, live: null, lamps: null };
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
-    if (PREP) { if (sim.isPlant && sim.isPlant !== 'bench') sim.near(ctx, C); return; }   // (only the pictures it is put together from)
+    if (RC_X.scene && !PREP) { ctx.fillStyle = '#6f7f8f'; ctx.fillRect(0, 0, cv.width, cv.height); return; }   // (measuring)
     const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), YARD.key && !sim.isPlant ? YARD.key(sim) : '', layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
+    if (PREP) { if (sim.isPlant && sim.isPlant !== 'bench') sim.near(ctx, C); scenePrep(sim, weather, C, camK, base); return; }   // (the pictures it is put together from, then the surroundings themselves)
+    sceneAt = placeKey(sim, camK, base);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
     if (Look.tag !== sceneTag) { sceneTag = Look.tag; sceneCam = null; }   // (the other look starts afresh)
     sceneShow(sim, weather, C, Math.round(sx * 0.5), Math.round(sy * 0.5), L, dt, camK + '|' + base + '|' + (sim.isPlant ? '' : layers.k), camK, { key: base, u: clamp((view.hour - 7.5) / 7, 0, 1) });
   }
   let sceneTag = null;
+  // Leaving the jaw for another machine, or back: the finished surroundings are kept, so the way back is one copy. A machine that is
+  // made ready beforehand gets its own painted too, a band at a time
+  const kept = new Map(), KEEP = typeof navigator !== 'undefined' && navigator.deviceMemory < 4 ? 3 : 7; let sceneAt = '', sceneWas = '', prepS = null;
+  function placeKey(sim, camK, base) { const b = base.split('|'), g = String(layerGen), i = b.lastIndexOf(g); if (i >= 0) b.splice(i, 1); return [sim.isPlant ? 'm' + (sim.isPlant === 'bench' ? 'b' + sim.tier.id : sim.isPlant + (sim.tier.id ?? '')) : 'jaw|' + layerFor, camK, ...b].join('|'); }
+  function keepScene(k, S) {
+    if (S.B) { for (const c of [...S.A, ...S.B]) if (!S.M.includes(c)) giveBands([c]); S.h += (S.hb - S.h) * S.t; S.A = S.M.slice(); S.B = null; S.hb = S.t = 0; }   // (as it looks now, without the two hours it was mixed from)
+    const o = kept.get(k); if (o === S) return; if (o) freeScene(o); kept.delete(k); kept.set(k, S); for (const [k0, S0] of kept) { if (kept.size <= KEEP) break; if (k0 === sceneAt || k0 === k || k0.startsWith('jaw')) continue; kept.delete(k0); freeScene(S0); } }
+  function scenePrep(sim, weather, C, camK, base) {
+    const at = placeKey(sim, camK, base); if (kept.has(at)) return; const bench = sim.isPlant === 'bench', old = { bgA: layers.bgA, bgB: layers.bgB, range: layers.range, face: layers.face, gravel: layers.gravel };
+    // the far scene it will stand in: the machines' own (stationPrep has it ready), or the jaw's
+    if (bench ? !layers.bgA || !layers.face || layers.skyKey === 'plant' : !(prePl || layers.skyKey === 'plant')) return;
+    if (!bench) { const f = faceC.get('plant' + weather.kind), g = gravC.get(gravKeyOf(weather)); if (!f || !g) return; if (prePl) { layers.bgA = prePl.bgA; layers.bgB = prePl.bgB; layers.range = prePl.range; } layers.face = f; layers.gravel = g; }
+    try {
+      if (!prepS || prepS.at !== at) { if (prepS) { prepS.J.gen && prepS.J.gen.return(); giveBands(prepS.J.S); } prepS = { at, J: newJob('prep', sim, weather, C, view.hour, '', camK) }; }
+      const J = prepS.J; if (sceneWork(1e5, J)) { keepScene(at, { q: J.q, h: J.hour, A: J.S, M: J.S.slice(), B: null, hb: 0, t: 0 }); prepS = null; }
+    } finally { Object.assign(layers, old); }
+    made();
+  }
   // ---------- the surroundings (26.12.2026): finished pictures, never painted anew in one go ----------
   // They used to be painted again at every step of the light, 20 to 40 times a shift, each time the whole screen: that was felt as
   // small jerks. Now the surroundings are painted for a few hours of the day only (knots: morning, noon, afternoon, and where it gets
@@ -726,8 +748,15 @@ const Render = (() => {
   function nextKnot(h) { const K = [11, 15, 19.2], m = view.month; if (m != null) K.push(SUNRISE[m] + 0.5, SUNSET[m] - 0.5, SUNSET[m] + 0.8); let b = 99; for (const k of K) if (k > h + 0.25 && k < b && k <= 19.2) b = k; return b < 99 ? b : 0; }
   function dropSJob() { if (!sJob) return; sJob.gen && sJob.gen.return(); giveBands(sJob.S); sJob = null; Look.bandY = 0; Look.bandH = 0; }
   // works on the job for about ms; true when it is finished
-  function sceneWork(ms) {
-    const J = sJob, px = J.q.w * J.q.bh * (Look.on ? 3.4 : 1.3); if (ms < 1e6) { if (!room(px)) return false; spend(px); } const t0 = performance.now(), h0 = view.hour; view.hour = J.hour;
+  // a plant that came back with its finished surroundings may lack the pictures they are put together from: one of them a picture
+  let nearG = null;
+  function nearReady(J) {
+    if (J.near || !J.sim.isPlant || J.sim.isPlant === 'bench' || !J.sim.near) return true; if (!nearG) nearG = off(8, 8).getContext('2d');
+    PREP = { until: 0 }; try { swapCtx(nearG, () => J.sim.near(nearG, J.C)); J.near = true; } catch (e) { if (e !== STOP) throw e; } finally { PREP = null; } return !!J.near;
+  }
+  function sceneWork(ms, J = sJob) {
+    if (ms < 1e5 && !nearReady(J)) return false;
+    const px = J.q.w * J.q.bh * (Look.on ? 3.4 : 1.3); if (ms < 1e5) { if (!room(px)) return false; spend(px); } const t0 = performance.now(), h0 = view.hour; view.hour = J.hour;
     try { for (;;) {
       if (!J.gen) { const c = bandC(J.q.w, J.q.bh + TOPM + BOTM); J.S.push(c); J.gen = bandGen(J.sim, J.weather, J.C, J.L, J.u, J.q, J.S.length - 1, c); }
       Look.bandY = (J.S.length - 1) * J.q.bh - TOPM; Look.bandH = J.q.h; const r = J.gen.next(); note('omgivelser', 0);
@@ -735,8 +764,9 @@ const Render = (() => {
       else if (performance.now() - t0 > ms) return false;
     } } finally { view.hour = h0; Look.bandY = 0; Look.bandH = 0; }
   }
-  function startJob(kind, sim, weather, C, hour, key, camK) { dropSJob(); const h0 = view.hour; view.hour = hour; sJob = { kind, key, camK, sim, weather, C: Object.assign({}, C), hour, L: lightAt(hour, weather), u: clamp((hour - 7.5) / 7, 0, 1), q: bandsOf(), S: [], gen: null }; view.hour = h0; }
-  function takeJob(key, camK, C) { const old = SC; SC = { q: sJob.q, h: sJob.hour, A: sJob.S, M: sJob.S.slice(), B: null, hb: 0, t: 0 }; sJob = null; if (old) freeScene(old); sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; }
+  const startJob = (...a) => { dropSJob(); sJob = newJob(...a); };
+  function newJob(kind, sim, weather, C, hour, key, camK) { const h0 = view.hour; view.hour = hour; const J = { kind, key, camK, sim, weather, C: Object.assign({}, C), hour, L: lightAt(hour, weather), u: clamp((hour - 7.5) / 7, 0, 1), q: bandsOf(), S: [], gen: null }; view.hour = h0; return J; }
+  function takeJob(key, camK, C) { const old = SC; sceneWas = sceneAt; SC = { q: sJob.q, h: sJob.hour, A: sJob.S, M: sJob.S.slice(), B: null, hb: 0, t: 0 }; sJob = null; if (old) freeScene(old); sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; }
   function freeScene(S) { giveBands(S.M.filter((c, i) => c !== S.A[i])); giveBands(S.A); giveBands(S.B); }
   // puts the shown picture on the screen, at x, y and k times its size
   function putScene(x, y, kx, ky = kx) {
@@ -752,6 +782,8 @@ const Render = (() => {
   const dropPlanes = () => { dropPlaneJob(); for (const n in planes) { drop(planes[n].c); delete planes[n]; } };
   function sceneShow(sim, weather, C, sx, sy, L, dt, key, camK, baseK) {
     const show = () => { if (SC.q.w === cv.width && SC.q.h === cv.height) putScene(sx, sy, 1); else putScene(sx, sy, cv.width / SC.q.w, cv.height / SC.q.h); };
+    { const place = (k) => k.slice(0, k.indexOf('|')); if (SC && sceneWas && place(sceneWas) !== place(sceneAt)) { dropSJob(); dropPlanes(); if (sceneH === H) keepScene(sceneWas, SC); else freeScene(SC); SC = null; } }   // another place: this one is kept for the way back
+    if (!SC && kept.has(sceneAt)) { const S = kept.get(sceneAt); kept.delete(sceneAt); if (S.q.w === cv.width && S.q.h === cv.height) { SC = S; sceneWas = sceneAt; sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; } else freeScene(S); }
     if (!SC || !sceneCam || sceneH !== H) {   // the first picture (or a screen of another shape): at once. Another resolution only stretches the old one for a moment
       startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return;
     }
@@ -1208,7 +1240,7 @@ const Render = (() => {
   // (painted once; its shaking moves the whole pan)
   function feederPan(sim, time, front) {
     const F = Machine.G.FEED, mm = sim.mmpx, amp = (sim.m.feedV || 0) > 0 ? 1.6 : 0, t = time * TAU * 16, up = 300 / mm + 14; if (F.x0 - 60 > seen.x1) return;
-    bake(front ? 'feedF' : 'feedB', [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
+    bake((front ? 'feedF' : 'feedB') + (atStation || PREP ? 'm' : ''), [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
   }
   function feederArt(sim, time, front) {
     if (Look.on) { LookM.feeder(ctx, sim, time, front); return; }
@@ -1416,7 +1448,7 @@ const Render = (() => {
     let S = pileSpr[id]; const V = R * R * Hh, old = S && S.look !== Look.on ? (drop(S.c), drop(S.spare), S = null) : S;
     if (!S || S.key !== key || S.stale && aggTiles.has(S.stale) || S.job || Math.abs(V / S.V - 1) > 0.02 || Math.abs(top / R - S.tr) > 0.01) {
       if (!S || pileFrame !== frameNo && room(TILE_PX * 2)) {
-        pileFrame = frameNo; spend(TILE_PX * 2); let J = S && S.job;
+        pileFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); let J = S && S.job;
         if (!J || J.key !== key) { const w = Math.ceil(pw), h = Math.ceil(ph), o = J ? J.c : S && S.spare; J = { key, w, h, i: 0, V, R, Hh, top, bx0, by0, s, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; if (S) S.spare = null; aggStale = ''; }
         const art = () => drawPileArt(sim, id, 0, J.R, J.Hh, J.top, sz, Lq, wet, colIn, col, zs, 0); let done = false;
         do done = tileStep(J, J.s, J.bx0, J.by0, art); while (!S && !done);
@@ -2010,7 +2042,7 @@ const Render = (() => {
     if (jobs.size) jobT = idle(pump);
   }
   // and a little in every picture, so what a running game waits for (the weather of a new day, a stockpile's new colour) gets done
-  const JOB_MS = 4; function workNow() { if (!jobs.size) return; const t0 = performance.now(); work(() => performance.now() - t0 < JOB_MS); }
+  const JOB_MS = 4; function workNow() { if (!jobs.size) return; const t0 = performance.now(); work(() => performance.now() - t0 < JOB_MS); note('himmel, fjell eller maskinlag', 0); }
   function* skyGen(save, weather, k) {
     const bg = Look.on ? (h) => Look.skyGen(save, weather, h, k / 2) : function* (h) { return buildBg(save, weather, h, k / 2); };
     const a = yield* bg(7.5); settle(a); yield; const b = yield* bg(14.5); settle(b); yield;
@@ -2112,7 +2144,7 @@ const Render = (() => {
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   let atStation = false;
   function frame(sim, save, weather, opt) {
-    if (atStation) { atStation = false; sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }   // back from another machine: its picture must not be pushed about under the jaw
+    if (atStation) { atStation = false; lastKey = ''; upT = 0; if (jawQK) QK = jawQK; zoomRest(); sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }   // back from another machine: its picture must not be pushed about under the jaw
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
@@ -2188,8 +2220,10 @@ const Render = (() => {
     }
     ctx.drawImage(layers.vig, 0, 0, cv.width, cv.height);
     if (night && YARD.lamps) { WT(); YARD.lamps(sim, opt); }
-    drawScaleBar(sim, cam);
+    drawScaleBar(sim, cam); jawQK = QK;
   }
+  const zoomRest = () => { cam.zT = 0; };
+  let jawQK = 0;   // the detail the jaw's pictures have (another machine has its own)
   // night: a blue-black veil over everything; with floodlight masts the hopper and the belt stay lit
   const LAMPS = [{ x: -560, y: -620, ax: 230, ay: 320 }, { x: 1080, y: -520, ax: 620, ay: 380 }];
   function lampPos(sim, i) { const l = LAMPS[i]; return i === 1 ? { x: Machine.G.FEED.x0 + 560, y: l.y, ax: l.ax, ay: l.ay } : l; }
@@ -2295,7 +2329,7 @@ const Render = (() => {
     const k = Look.on ? Math.min(kMax(), QK) : QK, fin = (c) => { if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 }); };
     if (S && S.key !== key && S.look === Look.on) {
       if (!(S.qk === QK && wearOnly(S.key, key) && frameNo - S.at < 720) && sprFrame !== frameNo && room(TILE_PX * 2)) {
-        sprFrame = frameNo; spend(TILE_PX * 2); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
+        sprFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
         const J = S.job, done = tileStep(J, k, x0, y0, draw, fin); ctx.drawImage(J.c, 0, 0, 1, 1, S.x0 + S.w / 2, S.y0 + S.h / 2, 0.5, 0.5);   // (used once, so that it is rastered now; the old picture covers it)
         if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo };
       }
@@ -2323,6 +2357,7 @@ const Render = (() => {
   function bake(id, key, x0, y0, x1, y1, draw, dx = 0, dy = 0, px = 1.6e6) {
     id += Look.tag; let S = bakes[id]; const k = Math.min(QK, Math.sqrt(px / ((x1 - x0) * (y1 - y0))));
     if (!S || S.key !== key || (S.k !== k && bakeFrame !== frameNo)) {
+      if (RC_X.log) note('fast del ' + id, (x1 - x0) * k * (y1 - y0) * k / 1e6);
       if (S && S.key === key) bakeFrame = frameNo; const w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k), c = S && S.c.width === w && S.c.height === h ? S.c : (S && drop(S.c), off(w, h)), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
       const keep = ctx, see = Object.assign({}, seen); Object.assign(seen, FULL); ctx = g; try { draw(); } finally { ctx = keep; Object.assign(seen, see); }
       S = bakes[id] = { key, k, c, x0, y0, w: w / k, h: h / k };
@@ -2504,13 +2539,11 @@ const Render = (() => {
   // back: how far (s of plant time) the picture lies behind the last physics step; things are drawn where they were then
   let back = 0;
   // for measuring on a phone (tools/perfpage.js, developer mode only): parts of the picture left out. Always empty for players
-  const RC_X = {};
   // what is painted anew behind the scenes in this picture, for the same page (log is set there only)
   // how many pixels of hidden pictures have been painted in this picture: what can wait does, so it all does not fall in one (ROOM)
   const ROOM = 2.6e5; let spent = 0, spentF = -1;
   function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
   const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
-  function note(what, mpx) { if (RC_X.log) RC_X.log(what, mpx); }
   const PGW = 1024, PGH = 2048, PAGES = 3, BIG = 340, pages = [], cells = []; let cellSwept = 0;
   function newCell(c, x, y, n, row) { const l = { c, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
   function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r); }
@@ -2988,7 +3021,7 @@ const Render = (() => {
     const sky = sim.isPlant ? 'plant|' + skyKeyOf(null, weather) : '';
     if (sky && !(prePl && prePl.key === sky) && !(layers.skyKey === 'plant' && plKey === sky)) {   // the far scene of the cone, the gyratory, the mill and the VSI
       if (prepSky && prepSky.key !== sky) prepSky = null; if (!prepSky) prepSky = { key: sky, gen: skyGen(null, weather, RS) };
-      const r = prepSky.gen.next(); if (r.done) { dropSky(prePl); prePl = Object.assign({ key: sky }, r.value); prepSky = null; } return false;
+      const t0 = performance.now(); let r; do r = prepSky.gen.next(); while (!r.done && performance.now() - t0 < 5); if (r.done) { dropSky(prePl); prePl = Object.assign({ key: sky }, r.value); prepSky = null; } return false;
     }
     if (sim.isPlant) {
       const faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather); if (!faceC.has(faceK)) { addOnce('face|' + faceK, () => faceGen(null, weather, { gneis: 1 }, 9), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); }); stepJob('face|' + faceK); return false; }
@@ -3002,7 +3035,7 @@ const Render = (() => {
     return ok;
   }
   const addOnce = (key, gen, done) => { if (!jobs.has(key)) jobs.set(key, { gen: gen(), done }); };
-  function stepJob(key) { const j = jobs.get(key); if (!j) return false; const r = j.gen.next(); if (r.done) { jobs.delete(key); j.done(r.value); } return true; }
+  function stepJob(key) { const j = jobs.get(key); if (!j) return false; const t0 = performance.now(); let r; do r = j.gen.next(); while (!r.done && performance.now() - t0 < 5); if (r.done) { jobs.delete(key); j.done(r.value); } return true; }
   // the sky and the hills of the place that is left are kept for the way back: one set for the jaw, one for the machines
   let prePl = null, plKey = '', prepSky = null; const dropSky = (o) => { if (o) { drop(o.bgA); drop(o.bgB); drop(o.range); } };
   function stashSky() {

@@ -1882,7 +1882,7 @@
     cv.style.transform = `translate(${dir[0] * 100}%,${dir[1] * 100}%)`; void cv.offsetWidth; mapUi();
     const go = () => { const t = `transform ${SLIDE}ms cubic-bezier(.25,.7,.3,1)`; old.style.transition = cv.style.transition = t; old.style.transform = `translate(${-dir[0] * 100}%,${-dir[1] * 100}%)`; cv.style.transform = 'none'; };
     const end = () => { clearTimeout(slideT); old.classList.add('hidden'); old.style.transform = cv.style.transform = old.style.transition = cv.style.transition = ''; stBusy = false; };
-    requestAnimationFrame(go); clearTimeout(slideT); slideT = setTimeout(end, SLIDE + 60);
+    requestAnimationFrame(() => requestAnimationFrame(go)); clearTimeout(slideT); slideT = setTimeout(end, SLIDE + 80);   // (one picture later: what the new machine had to paint is on the graphics chip first)
   }
   // a flick: from the edge of the screen, or when the picture is at its limit and cannot follow the finger. true = it went somewhere
   let flick = null;
