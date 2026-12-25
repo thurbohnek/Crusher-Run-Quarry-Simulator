@@ -30,7 +30,9 @@ const Render = (() => {
   // move the view, taken from the extra height of a tall board only (the plant never gets smaller than at 9:16)
   let SB = 0, FT = 0, FB = 0;
   function setInsets(t, b) { const k = Math.min(1, (H - WH) / Math.max(1, t + b)); SB = b; FT = t * k; FB = b * k; return (FT - FB) / 2; }
-  function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+  const RC_X = {};   // (what the measuring page on a phone turns off, and its list of what was painted: Render.probe, developer mode)
+  function note(what, mpx) { if (RC_X.log) RC_X.log(what, mpx); }
+  function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); if (RC_X.log) note('nytt lerret', c.width * c.height / 1e6); return c; }
 
   // ---------- procedural textures ----------
   function makeTextures() {
@@ -637,7 +639,7 @@ const Render = (() => {
       planeJob = { name, fam: layerGen, p, gen: planeGen(name, sim, weather, cam, L, baseK, p) };
     }
     let r; Look.quick = true; const t0 = performance.now(); try { do r = planeJob.gen.next(); while (!r.done && (all || performance.now() - t0 < 2)); } finally { Look.quick = false; }
-    flush(planeJob.p.c); if (!r.done) return false;
+    flush(planeJob.p.c); if (RC_X.log) note('kameraflate ' + name, r.done ? planeJob.p.c.width * planeJob.p.c.height / 1e6 : 0); if (!r.done) return false;
     if (planes[name]) drop(planes[name].c); planes[name] = planeJob.p; planeJob = null; return true;
   }
   // still covers the view, not scaled too far? soon: it is about to run out
@@ -686,6 +688,7 @@ const Render = (() => {
   const YARD = { key: null, still: null, live: null };
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
+    if (RC_X.scene && !PREP) { ctx.fillStyle = '#6f7f8f'; ctx.fillRect(0, 0, cv.width, cv.height); return; }   // (measuring)
     const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), YARD.key && !sim.isPlant ? YARD.key(sim) : '', layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (PREP) { if (sim.isPlant && sim.isPlant !== 'bench') sim.near(ctx, C); scenePrep(sim, weather, C, camK, base); return; }   // (the pictures it is put together from, then the surroundings themselves)
@@ -1228,7 +1231,7 @@ const Render = (() => {
   // (painted once; its shaking moves the whole pan)
   function feederPan(sim, time, front) {
     const F = Machine.G.FEED, mm = sim.mmpx, amp = (sim.m.feedV || 0) > 0 ? 1.6 : 0, t = time * TAU * 16, up = 300 / mm + 14; if (F.x0 - 60 > seen.x1) return;
-    bake((front ? 'feedF' : 'feedB') + (base ? '' : 'm'), [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
+    bake((front ? 'feedF' : 'feedB') + (atStation ? 'm' : ''), [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
   }
   function feederArt(sim, time, front) {
     if (Look.on) { LookM.feeder(ctx, sim, time, front); return; }
@@ -1435,7 +1438,7 @@ const Render = (() => {
     let S = pileSpr[id]; const V = R * R * Hh, old = S && S.look !== Look.on ? (drop(S.c), drop(S.spare), S = null) : S;
     if (!S || S.key !== key || S.stale && aggTiles.has(S.stale) || S.job || Math.abs(V / S.V - 1) > 0.02 || Math.abs(top / R - S.tr) > 0.01) {
       if (!S || pileFrame !== frameNo && room(TILE_PX * 2)) {
-        pileFrame = frameNo; spend(TILE_PX * 2); let J = S && S.job;
+        pileFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); let J = S && S.job;
         if (!J || J.key !== key) { const w = Math.ceil(pw), h = Math.ceil(ph), o = J ? J.c : S && S.spare; J = { key, w, h, i: 0, V, R, Hh, top, bx0, by0, s, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; if (S) S.spare = null; aggStale = ''; }
         const art = () => drawPileArt(sim, id, 0, J.R, J.Hh, J.top, sz, Lq, wet, colIn, col, zs, 0); let done = false;
         do done = tileStep(J, J.s, J.bx0, J.by0, art); while (!S && !done);
@@ -2029,7 +2032,7 @@ const Render = (() => {
     if (jobs.size) jobT = idle(pump);
   }
   // and a little in every picture, so what a running game waits for (the weather of a new day, a stockpile's new colour) gets done
-  const JOB_MS = 4; function workNow() { if (!jobs.size) return; const t0 = performance.now(); work(() => performance.now() - t0 < JOB_MS); }
+  const JOB_MS = 4; function workNow() { if (!jobs.size) return; const t0 = performance.now(); work(() => performance.now() - t0 < JOB_MS); note('himmel, fjell eller maskinlag', 0); }
   function* skyGen(save, weather, k) {
     const bg = Look.on ? (h) => Look.skyGen(save, weather, h, k / 2) : function* (h) { return buildBg(save, weather, h, k / 2); };
     const a = yield* bg(7.5); settle(a); yield; const b = yield* bg(14.5); settle(b); yield;
@@ -2315,7 +2318,7 @@ const Render = (() => {
     const k = Look.on ? Math.min(kMax(), QK) : QK, fin = (c) => { if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 }); };
     if (S && S.key !== key && S.look === Look.on) {
       if (!(S.qk === QK && wearOnly(S.key, key) && frameNo - S.at < 720) && sprFrame !== frameNo && room(TILE_PX * 2)) {
-        sprFrame = frameNo; spend(TILE_PX * 2); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
+        sprFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
         const J = S.job, done = tileStep(J, k, x0, y0, draw, fin); ctx.drawImage(J.c, 0, 0, 1, 1, S.x0 + S.w / 2, S.y0 + S.h / 2, 0.5, 0.5);   // (used once, so that it is rastered now; the old picture covers it)
         if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo };
       }
@@ -2343,6 +2346,7 @@ const Render = (() => {
   function bake(id, key, x0, y0, x1, y1, draw, dx = 0, dy = 0, px = 1.6e6) {
     id += Look.tag; let S = bakes[id]; const k = Math.min(QK, Math.sqrt(px / ((x1 - x0) * (y1 - y0))));
     if (!S || S.key !== key || (S.k !== k && bakeFrame !== frameNo)) {
+      if (RC_X.log) note('fast del ' + id, (x1 - x0) * k * (y1 - y0) * k / 1e6);
       if (S && S.key === key) bakeFrame = frameNo; const w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k), c = S && S.c.width === w && S.c.height === h ? S.c : (S && drop(S.c), off(w, h)), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
       const keep = ctx, see = Object.assign({}, seen); Object.assign(seen, FULL); ctx = g; try { draw(); } finally { ctx = keep; Object.assign(seen, see); }
       S = bakes[id] = { key, k, c, x0, y0, w: w / k, h: h / k };
@@ -2524,13 +2528,11 @@ const Render = (() => {
   // back: how far (s of plant time) the picture lies behind the last physics step; things are drawn where they were then
   let back = 0;
   // for measuring on a phone (tools/perfpage.js, developer mode only): parts of the picture left out. Always empty for players
-  const RC_X = {};
   // what is painted anew behind the scenes in this picture, for the same page (log is set there only)
   // how many pixels of hidden pictures have been painted in this picture: what can wait does, so it all does not fall in one (ROOM)
   const ROOM = 2.6e5; let spent = 0, spentF = -1;
   function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
   const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
-  function note(what, mpx) { if (RC_X.log) RC_X.log(what, mpx); }
   const PGW = 1024, PGH = 2048, PAGES = 3, BIG = 340, pages = [], cells = []; let cellSwept = 0;
   function newCell(c, x, y, n, row) { const l = { c, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
   function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r); }
