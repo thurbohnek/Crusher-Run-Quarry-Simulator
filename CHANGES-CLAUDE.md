@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – slagknuser, firevalseknuser og tannvalseknuser finjustert (gren `st-hsi`, ikke pushet)
+- Stein setter seg fast på hver sin måte: blokk i innløpet, klump under prallplata, klump oppå valsene, blokk som stopper tennene. Spilleren løsner den med fingeren (`tap(x, y, phase)` på sim-objektet). Gjør han ikke noe, løser mannskapet det på omtrent 10 sekunder.
+- Stål kommer av seg selv nå og da. Detektoren holder materen i 7 sekunder. Trykk på stålet for å løfte det av; på AUTO gjør mannskapet det.
+- Fullere trakt og kammer, tydeligere utslag på `good`, kort sakte film når spilleren løsner stein. «Drop steel» er byttet med «Big load», og to av maskinene har «Slow motion».
+
 ## 2026-12-25 kveld – nye maskiner man kjører selv, og jevnere bilde (gren `machines`, ikke på main/live)
 - **Sju maskiner ved siden av kjeften:** kjegle (800/1200/1800), slagknuser, VSI, hammermølle, sizer, firevalser og gyratorisk. ⇄-knappen i skiftet bytter. Bare maskinen man ser på er full fysikk; kjeften går videre som snitt. Kontrakt: `docs/STATIONS.md`.
 - **Penger:** kjegle, slagknuser og VSI gir opptil +8 %, de nye maskinene har egen inntekt og opptil +40 %. AUTO gir 60 % av bonusen. Rapporter for dem som ikke bruker maskinene er like `353a970` (`station_pay_test`).
