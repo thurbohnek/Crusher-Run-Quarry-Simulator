@@ -183,7 +183,8 @@ class ConeSim {
   // ---------- the bowl: setting, bounce, steel, clearing ----------
   bowlStep(dt) {
     const T = this.tier, k = 1 / this.mmpx, M = this.m;
-    this.lift0 += clamp(this.cssLift(this.set.css) - this.lift0, -26 * k * dt, 26 * k * dt);   // the ring is turned by hydraulic motors: 26 mm up or down a second
+    this.ease = this.set.auto ? clamp((this.ease || 0) + (this.loadS > 0.88 ? 1.2 : -0.5) * dt, 0, this.tier.cssStd * 0.14) : Math.max(0, (this.ease || 0) - 4 * dt);   // AUTO gives the bowl a little air when the motor nears its limit
+    this.lift0 += clamp(this.cssLift(this.set.css + this.ease) - this.lift0, -26 * k * dt, 26 * k * dt);   // the ring is turned by hydraulic motors: 26 mm up or down a second
     this.clearing = Math.max(0, this.clearing - dt);
     const top = 92 * k * (T.mmpx / 1.2);
     for (const s of [0, 1]) {
