@@ -75,7 +75,7 @@ button{font-family:inherit;color:inherit}
 .far .gauges{left:calc(var(--u)*10);right:calc(var(--u)*10);top:auto;bottom:calc(var(--u)*150 + var(--sab))}
 .far .gcol{flex-direction:row;width:auto;align-items:stretch}.far .gcol .gauge{flex:1 1 0;min-width:0}.far .fc{justify-content:flex-start;gap:calc(var(--u)*14)}.far .fc button{flex:0 1 max(48px,calc(var(--u)*84))}
 .far .toast{bottom:calc(var(--u)*418 + var(--sab))}
-.feedctl{pointer-events:auto}
+.feedctl{pointer-events:auto;touch-action:none}
 .fc{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*6);margin:calc(var(--u)*3) 0}
 .fc button{appearance:none;flex:1 1 0;min-width:40px;height:max(40px,calc(var(--u)*48));border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:#25282d;color:var(--ink);font-size:calc(var(--u)*30);font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
 .gauge{background:rgba(14,15,17,.82);border:calc(var(--u)*2) solid var(--line);border-radius:calc(var(--u)*10);padding:calc(var(--u)*7) calc(var(--u)*9);display:flex;gap:calc(var(--u)*8);align-items:center}
@@ -167,31 +167,29 @@ button{font-family:inherit;color:inherit}
 .narrow .tb small{text-transform:none;letter-spacing:.02em;line-height:1.05;text-align:center}
 
 /* ---------- another machine than the jaw (stations.js): the switch, the strip under the HUD and the operator's panel ---------- */
-.stabtn{top:calc(var(--u)*196 + var(--sat));border-color:rgba(255,208,0,.75);color:var(--amber);min-height:42px;border-radius:999px;padding:0 calc(var(--u)*22)}.stabtn::before{display:none}
-#wrap.sta #gauges,#wrap.sta #tools,#wrap.sta #goal,#wrap.sta #bView,#wrap.sta #hoist,#wrap.sta #bSta{display:none!important}
-.sttop{position:absolute;z-index:4;left:calc(var(--u)*12);right:calc(var(--u)*12);display:flex;gap:calc(var(--u)*8);align-items:center}
-.sttop button{appearance:none;flex:none;height:max(42px,calc(var(--u)*62));min-width:max(42px,calc(var(--u)*62));padding:0 calc(var(--u)*16);border:calc(var(--u)*2) solid rgba(241,236,226,.3);border-radius:999px;background:rgba(14,15,17,.86);font-weight:700;font-size:max(13px,calc(var(--u)*23));letter-spacing:.02em;white-space:nowrap;cursor:pointer;touch-action:manipulation}
-.sttop #stJaw,.sttop #stMore{border-color:rgba(255,208,0,.75);color:var(--amber)}
-.sttop #stJaw i{display:inline-block;width:.62em;height:.62em;border-radius:50%;background:var(--green);margin-left:.4em}.sttop #stJaw i.no{background:var(--red);animation:blink .6s steps(2) infinite}
-.stviews{display:flex;gap:calc(var(--u)*8);flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}.stviews button:first-child{margin-left:auto}.stviews button{padding:0 calc(var(--u)*13)}.stviews button.on{background:var(--ink);color:#15171a}
-.stpanel{position:absolute;z-index:4;left:0;right:0;bottom:0;padding:calc(var(--u)*8) calc(var(--u)*14) calc(var(--u)*12 + var(--sab));background:rgba(14,15,17,.94);border-top:calc(var(--u)*2) solid rgba(255,208,0,.45);display:flex;flex-direction:column;gap:calc(var(--u)*8)}
-.sthd{display:flex;justify-content:space-between;align-items:baseline;gap:calc(var(--u)*12);font-size:max(12px,calc(var(--u)*22));line-height:1.1}.sthd b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sthd span{color:var(--muted);white-space:nowrap}.sthd span.on{color:var(--green);font-weight:700}
-.sttip{min-height:2.35em;display:flex;align-items:center;font-size:max(12.5px,calc(var(--u)*24));line-height:1.16;font-weight:600;border-left:calc(var(--u)*6) solid var(--green);padding-left:calc(var(--u)*12)}.sttip.warn{border-color:var(--amber);color:#ffe08a}.sttip.bad{border-color:var(--red);color:#ffb3a3}
-.stbars{display:flex;gap:calc(var(--u)*12)}.stbars div{flex:1 1 0;min-width:0}.stbars p{display:flex;justify-content:space-between;gap:.3em;font-size:max(10.5px,calc(var(--u)*19));line-height:1.15;color:var(--muted);white-space:nowrap;overflow:hidden}.stbars p b{color:var(--ink);font-variant-numeric:tabular-nums}
-.stbars s{display:block;position:relative;height:max(9px,calc(var(--u)*17));margin-top:2px;border-radius:calc(var(--u)*4);background:#2a2d31;overflow:hidden}.stbars u{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.42)}.stbars u.hot{width:2px;background:var(--red)}.stbars i{position:absolute;left:0;top:26%;bottom:26%;width:100%;transform-origin:0 0;transform:scaleX(0);background:#d8d1c2}
-.strow{display:grid;grid-template-columns:max(66px,calc(var(--u)*140)) max(46px,calc(var(--u)*80)) 1fr max(46px,calc(var(--u)*80));align-items:center;gap:calc(var(--u)*10)}
-.strow .lab{letter-spacing:.06em}.strow .v{font-size:max(16px,calc(var(--u)*30));font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}.strow .v small{font-size:.65em;color:var(--muted)}
-.strow button{appearance:none;height:max(42px,calc(var(--u)*66));border-radius:calc(var(--u)*10);border:calc(var(--u)*2) solid rgba(241,236,226,.3);background:#25282d;font-weight:700;font-size:max(20px,calc(var(--u)*34));line-height:1;cursor:pointer;touch-action:none}
-.strow button.auto{font-size:max(12px,calc(var(--u)*21));color:var(--muted)}.strow button.auto.on{background:var(--green);color:#132008;border-color:#c7f0a6}
-.strow input[type=range]{height:max(42px,calc(var(--u)*66));margin:0;touch-action:none}
-.stbtns{display:flex;gap:calc(var(--u)*10)}.stbtns .tb{flex:1 1 0;min-width:0;min-height:max(46px,calc(var(--u)*78));padding:calc(var(--u)*6) calc(var(--u)*4);justify-content:center}.stbtns .tb small{text-transform:none;letter-spacing:.02em}
-.stpick{position:absolute;z-index:6;left:calc(var(--u)*12);width:min(calc(100% - var(--u)*24),calc(var(--u)*560));max-height:62%;overflow-y:auto;background:rgba(14,15,17,.97);border:calc(var(--u)*2) solid var(--amber);border-radius:calc(var(--u)*14);padding:calc(var(--u)*8);display:flex;flex-direction:column;gap:calc(var(--u)*6);box-shadow:0 calc(var(--u)*8) calc(var(--u)*26) rgba(0,0,0,.6);touch-action:pan-y}
-.stpick button{appearance:none;flex:none;min-height:max(46px,calc(var(--u)*72));display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*14);text-align:left;border:0;border-radius:calc(var(--u)*9);background:#22252a;padding:calc(var(--u)*6) calc(var(--u)*16);font-weight:700;font-size:max(14px,calc(var(--u)*26));cursor:pointer}.stpick button.on{outline:calc(var(--u)*3) solid var(--amber)}.stpick .chip{flex:none}
-.sthelp{position:absolute;z-index:6;left:4%;width:92%;background:#1b1d21;border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*14);padding:calc(var(--u)*18) calc(var(--u)*22);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
+#wrap.sta #gauges,#wrap.sta #tools,#wrap.sta #hoist{display:none!important}
+/* the map of the plant: the machines where they stand, joined by belts, each with a lamp. Always under the strip */
+.plantmap{position:absolute;z-index:4;left:calc(var(--u)*12);display:grid;grid-template-columns:repeat(var(--c),max(46px,calc(var(--u)*78)));grid-template-rows:repeat(var(--r),max(42px,calc(var(--u)*66)));gap:0 0;pointer-events:none}
+.plantmap>svg{position:absolute;left:0;top:0;width:calc(var(--c)*max(46px,var(--u)*78));height:calc(var(--r)*max(42px,var(--u)*66));fill:none;stroke:rgba(18,19,22,.75);stroke-width:7;stroke-linejoin:round}
+.plantmap button{appearance:none;position:relative;margin:2px 3px;padding:0;border:calc(var(--u)*2) solid rgba(241,236,226,.32);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.84);color:var(--ink);pointer-events:auto;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center}
+.plantmap button::before{content:"";position:absolute;inset:-2px -3px}
+.plantmap button svg{width:max(24px,calc(var(--u)*40));height:max(24px,calc(var(--u)*40));fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.plantmap button.on{border-color:var(--amber);color:var(--amber);background:rgba(44,38,10,.92)}
+.plantmap i{position:absolute;right:3px;top:3px;width:max(8px,calc(var(--u)*13));height:max(8px,calc(var(--u)*13));border-radius:50%;background:#7ed957;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 6px #7ed95788}
+.plantmap .amber i{background:#ffb52e;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 7px #ffb52e}.plantmap .red{border-color:#ff7a62}.plantmap .red i{background:#ff4a30;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 9px #ff4a30;animation:blink .6s steps(2) infinite}
+.plantmap span{grid-column:1/-1;grid-row:calc(var(--r) + 1);justify-self:start;margin:3px 0 0 3px;font-size:max(11.5px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
+.notice.trouble{border-color:var(--red);cursor:pointer}.notice.trouble .nt{color:#ff9c88}
+/* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
+.gauge .lv{display:block;position:relative;height:max(7px,calc(var(--u)*12));margin:2px 0 3px;border-radius:calc(var(--u)*4);background:#2a2d31;overflow:hidden}.lv u{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.5)}.lv i{position:absolute;left:0;top:25%;bottom:25%;width:100%;transform-origin:0 0;transform:scaleX(0);background:#e6dfd0}
+#stG .gauge .gv b small{font-size:.62em;color:var(--muted);margin-left:.1em}#stG .sub:empty{display:none}#stG .sub{letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stG .sub.low{color:#ffb3a3}
+#stRpm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stG .gcol{gap:calc(var(--u)*6)}#stG .fc{margin:calc(var(--u)*2) 0}
+/* Show all: four panels in the row the jaw has two in, so the motor stands on end and the buttons share what there is */
+.far #stG .gcol{gap:calc(var(--u)*5)}.far #stG .gauge{padding-left:3px;padding-right:3px}.far #stG #stMotor{flex:0 0 max(62px,calc(var(--u)*130));flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.far #stG .fc{gap:2px}.far #stG .fc button{flex:1 1 0;min-width:40px;max-width:calc(var(--u)*92)}
+/* the picture that is left slides away over this */
+#stSlide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#cv,#stSlide{will-change:auto}
+.sthelp{position:absolute;z-index:6;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:#1b1d21;border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*14);padding:calc(var(--u)*18) calc(var(--u)*22);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
 .sthelp b{font-size:calc(var(--u)*32);color:var(--amber);line-height:1.1}.sthelp ol{margin:0;padding-left:1.3em;display:grid;gap:calc(var(--u)*8)}.sthelp li{font-size:max(13px,calc(var(--u)*25));line-height:1.25}
-.stfade{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-size:calc(var(--u)*44);color:var(--amber);background:#0d0e10;opacity:0;pointer-events:none;transition:opacity .15s linear}.stfade.on{opacity:1;pointer-events:auto}
-#wrap.sta .toast,#wrap.sta .notice{bottom:calc(var(--stP,300px) + var(--u)*12)}
-#wrap.sta .otbtn{top:calc(var(--stT,120px) + var(--u)*16)}
 
 /* ---------- overlays ---------- */
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:rgba(12,13,15,.97);z-index:5;
@@ -291,6 +289,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 
 <div id="wrap">
   <canvas id="cv"></canvas>
+  <canvas id="stSlide" class="hidden" aria-hidden="true"></canvas>
   <i id="safeP" aria-hidden="true"></i>
 
   <div class="hud hidden" id="hud">
@@ -312,11 +311,9 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button>
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>
   <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/28</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span><span class="ordr hidden" id="ordRow"><span id="ordName"></span><i><u id="ordBar"></u></i></span></div>
-  <button class="viewbtn stabtn hidden" id="bSta">⇄ Machines</button>
-  <div class="stfade" id="stFade" aria-hidden="true"></div>
-  <div class="sttop hidden" id="stTop"><button id="stJaw">‹ Jaw<i id="stJawI"></i></button><button id="stMore" class="hidden" aria-label="Choose a machine">⇄</button><div class="stviews" id="stViews"></div><button id="stQ" aria-label="How to run it">?</button></div>
-  <div class="stpanel hidden" id="stPanel"><div class="sthd"><b id="stName"></b><span id="stPay"></span></div><div class="sttip" id="stTip" role="status"></div><div class="stbars" id="stBars"></div><div id="stRows" style="display:grid;gap:calc(var(--u)*6)"></div><div class="stbtns" id="stBtns"></div></div>
-  <div class="stpick hidden" id="stPick" role="menu"></div>
+  <div class="plantmap hidden" id="plantMap" role="navigation" aria-label="The plant"></div>
+  <div class="gauges hidden" id="stG"><div class="gcol" id="stCol"></div></div>
+  <div class="tools hidden" id="stTools"></div>
   <div class="sthelp hidden" id="stHelp"><b id="stHelpT"></b><ol id="stHelpL"></ol><div class="row" style="justify-content:flex-end"><button class="btn sm pri" id="stHelpOk">Got it</button></div></div>
   <div class="toast" id="toast"></div>
   <div class="notice hidden" id="notice" role="alert"></div>
