@@ -1138,6 +1138,48 @@ class Sim {
     // time the jaw ran with nothing to crush (for the advice after the shift)
     if (this.stepN % 20 === 0 && M.state === 'run') { D.runT = (D.runT || 0) + dt * 20; if (!this.loader.busy && !this.rocks.some(b => !b.rock.passed && !b.rock.steel)) D.idleT = (D.idleT || 0) + dt * 20; }
     if (M.beltSlip > 0) D.slipT = (D.slipT || 0) + dt;
+    if (this.stepN % 60 === 0 && (M.state === 'run' || M.state === 'relief') && !this.demo) this.rateNote();
+  }
+  // ---------- the jaw as a rate: while the player runs another machine (stations.js, game.js) ----------
+  // No physics then: every stone stays where it lies, and what the jaw makes goes on at the average of its last 20 s of running.
+  // What goes in is what comes out, so the hopper is as full when he comes back and tonnes, costs and wear add up.
+  rateSum() { const D = this.D; return { v: [D.tonnes, D.kg, D.fillT || 0, this.pileT || 0, this.fillPileT || 0, this.m.energyJ, D.armourFaceT || 0, D.crushes, D.grinds || 0, D.slipT || 0], h: Array.from(D.hist), m: Object.assign({}, D.byMat), wM: this.save.wearM.slice(), wF: this.save.wearF.slice() }; }
+  rateNote() { const R = this._rate || (this._rate = []); R.push(this.rateSum()); if (R.length > 41) R.shift(); }   // two a second
+  // base: an ordinary shift, for the seconds the jaw has not run yet today: { tps, hist: [shares], byMat: {shares} } or null
+  rateBegin(base) {
+    const M = this.m, R = this._rate || [], on = M.state === 'run' || M.state === 'relief', r = this.rate = { on, acc: 0, tps: 0, from: this.rateSum() };
+    if (!on) return r;
+    const n = Math.max(0, R.length - 1), T = n / 2, miss = base && base.tps > 0 ? (20 - T) / 20 : 0, per = miss ? 1 / 20 : T ? 1 / T : 0, a = R[0], b = R[R.length - 1];   // per second
+    const d = (f, g) => n ? (f - g) * per : 0; r.v = n ? b.v.map((x, i) => d(x, a.v[i])) : new Array(10).fill(0); r.h = n ? b.h.map((x, i) => d(x, a.h[i])) : new Array(12).fill(0); r.m = {};
+    if (n) for (const k in b.m) r.m[k] = d(b.m[k], a.m[k] || 0);
+    r.wM = n ? b.wM.map((x, i) => Math.max(0, d(x, a.wM[i]))) : null; r.wF = n ? b.wF.map((x, i) => Math.max(0, d(x, a.wF[i]))) : null;
+    // no better than the day has been: a short good spell cannot be stretched over a whole shift
+    const best = Math.max(base ? base.tps : 0, R.length ? D_(this) : 0) * 1.1, k = r.v[0] > best && best > 0 ? best / r.v[0] : 1;
+    if (k < 1) { r.v = r.v.map(x => x * k); r.h = r.h.map(x => x * k); for (const q in r.m) r.m[q] *= k; if (r.wM) { r.wM = r.wM.map(x => x * k); r.wF = r.wF.map(x => x * k); } }
+    if (miss) {
+      const t = base.tps * miss; r.v[0] += t; r.v[1] += t * 1000 / this.TLm; r.v[3] += t; r.v[5] += t * 0.25 * 3.6e6 / this.TLm; r.v[7] += t * 0.5;
+      base.hist.forEach((x, i) => { r.h[i] += t * x; }); for (const q in base.byMat) r.m[q] = (r.m[q] || 0) + t * base.byMat[q];
+    }
+    r.tps = r.v[0]; return r;
+    function D_(s) { return s.D.tonnes / Math.max(5, s.D.runT || 0); }
+  }
+  rateStep(dt) {
+    const r = this.rate, M = this.m, D = this.D; if (!r) return;
+    if ((M.state === 'broken' || M.state === 'trip') && M.timer > 0) { M.timer = Math.max(1e-3, M.timer - dt); return; }   // the repair goes on; it is finished with the first step when he is back
+    if (!r.on) return;
+    const v = r.v; D.tonnes += v[0] * dt; D.kg += v[1] * dt; if (v[2]) D.fillT = (D.fillT || 0) + v[2] * dt; this.pileT = (this.pileT || 0) + v[3] * dt; if (v[4]) this.fillPileT = (this.fillPileT || 0) + v[4] * dt;
+    M.energyJ += v[5] * dt; D.kWh = M.energyJ / 3.6e6 * this.TLm; if (v[6]) { D.armourFaceT = (D.armourFaceT || 0) + v[6] * dt; D.armourT = (D.armourT || 0) + v[6] * dt; }
+    r.acc += v[7] * dt; { const c = Math.floor(r.acc); r.acc -= c; D.crushes += c; } if (v[9]) D.slipT = (D.slipT || 0) + v[9] * dt;
+    D.fedT += (v[0] + v[2]) * dt; D.runT = (D.runT || 0) + dt;
+    for (let i = 0; i < r.h.length; i++) D.hist[i] += r.h[i] * dt; for (const k in r.m) D.byMat[k] = (D.byMat[k] || 0) + r.m[k] * dt;
+    const wM = this.save.wearM, wF = this.save.wearF; if (r.wM && wM.length === r.wM.length) for (let i = 0; i < wM.length; i++) { wM[i] += r.wM[i] * dt; wF[i] += r.wF[i] * dt; }
+  }
+  // back at the jaw. The notes of before still count (a jaw that stood blocked does not get a fresh start by a visit to another machine):
+  // they are moved up by what the rate has added
+  rateEnd() {
+    const r = this.rate; if (!r) return; this.rate = null; if (!this._rate) return;
+    const a = r.from, b = this.rateSum(), up = (L, f) => L.forEach((x, i) => { L[i] += b[f][i] - a[f][i]; });
+    for (const n of this._rate) { for (const f of ['v', 'h', 'wM', 'wF']) up(n[f], f); for (const k in b.m) n.m[k] = (n.m[k] || 0) + b.m[k] - (a.m[k] || 0); }
   }
   // early start: the driver has already tipped a load; the stones lie on the feeder pan at 07:00
   preload(items) {
