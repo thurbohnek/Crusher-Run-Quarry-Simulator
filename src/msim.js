@@ -51,7 +51,7 @@ class MachineSim extends Sim {
     W.add(ch); M.chute = ch;
     mod.build(this, o);
     // it is running when the player comes to it, with a load on the feeder, unless he had stopped it
-    this.gs = 0.7; this.avgLoad = 0.5; this.lv = 0;
+    this.gs = 0.7; this.avgLoad = 0.5; this.lv = 0; this.deck = 0;
     if (o.on !== false) { M.state = 'run'; M.w = (M.wR || 1) * 0.9; M.starting = false; }
     this._feeding = true; const c = this.batch(0.7); this.preload(c); this._feeding = false;
     { let k = 1e9; const w = F.x1 - F.x0, h = F.y1 - F.y0; for (const b of this.rocks) k = Math.min(k, b.x - b.rock.rad - F.x0); k = Math.max(0, k - 40); for (const b of this.rocks) { b.x -= k; b.y -= k * h / w; } for (const p of this.parts) if (p.x - k > F.x0 + 10) { p.x -= k; p.y -= k * h / w; } }   // (its front stones close to the lip)
@@ -160,7 +160,7 @@ class MachineSim extends Sim {
     }
     if (this.stepN % 2 === 0) this.partStep(dt * 2);
     this.updateLoader(dt);
-    if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.feederRoom()) this.callLoader(this.batch());
+    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * 0.62 && this.feederRoom()) this.callLoader(this.batch());
     // meters: tonnes an hour over the last seconds, the size curve over the last ~20 s
     const k = 1 - Math.exp(-dt / 3); this.outRate += ((this._outAcc || 0) / dt - this.outRate) * k; this._outAcc = 0;
     if (this.stepN % 24 === 0) { this.run(dt); const f = Math.exp(-dt * 24 / 20); this.winKg = 0; for (let i = 0; i < 12; i++) this.winKg += this.win[i] *= f; }
@@ -221,6 +221,7 @@ class MachineSim extends Sim {
   settings() { const o = { auto: !!this.set.auto, on: this.m.state !== 'stop' || this.fitT > 0 && !!this.fitRun }; for (const [id] of this.mod.sliders) o[id] = +this.set[id].toFixed(2); return Object.assign(o, this.mod.keep(this)); }
   // how well it is run just now, how full it is, the feeder on AUTO, and a machine nobody is watching started again
   run(dt) {
+    this.flow(dt * 24);
     const M = this.m, mod = this.mod, S = this.set, T = this.tier; this.lv = (this.lv || 0) + (mod.level(this) - (this.lv || 0)) * Math.min(1, dt * 24 * 1.5);
     const ok = M.state === 'run' && !M.starting && !(M.back > 0), out = clamp(this.tph / T.goodTph, 0, 1);
     this.gs += ((ok ? (0.65 * out + 0.35 * mod.quality(this)) * (1 - 0.5 * clamp((mod.worn(this) - 0.8) / 0.2, 0, 1)) : 0) - this.gs) * (1 - Math.exp(-dt * 24 / (ok ? 4 : 1.2)));
@@ -228,6 +229,12 @@ class MachineSim extends Sim {
     if (!S.auto) { this.idle = 0; return; }
     if (ok) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]);
     this.idle = M.state === 'trip' ? (this.idle || 0) + dt * 24 : 0; if (this.idle > 9) { this.idle = 0; (mod.free || ((s) => s.start()))(this); }
+  }
+  // what lies on the feeder, and stones that have locked together in front of the opening: the feeder jolts them loose
+  flow(dt) {
+    const F = Machine.G.FEED, y0 = this.mod.lipY ?? -1e9, near = []; let a = 0, n = 0; for (const b of this.rocks) { const r = b.rock; if (r.passed || r.scroll) continue; if (b.x > F.x0) a += r.A; if (b.x < F.x0 - 40) { if (!r.inn) { r.inn = true; n++; } } else if (b.x < F.x0 + 260) near.push(b); }
+    this.deck = a; if (n || !this.m.feedV || near.length < 3) { this.lockT = 0; return; } this.lockT = (this.lockT || 0) + dt; if (this.lockT < 2.2) return; const k = Math.min(2, 0.6 + (this.lockT - 2.2) * 0.4); this.jolts = (this.jolts || 0) + 1;
+    for (const b of near) { b.wake(); b.vy -= (40 + this.rng() * 150) * k; b.vx += (b.y < y0 ? 150 : -170) * k * (0.5 + this.rng()); b.w += (this.rng() - 0.5) * 3 * k; }
   }
   start() { const M = this.m; if (this.fitT > 0) return false; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }
   stop() { const M = this.m; if (M.state === 'run') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
