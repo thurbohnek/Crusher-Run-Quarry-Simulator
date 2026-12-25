@@ -660,6 +660,7 @@ const Render = (() => {
       const { p, M } = planeFor(name, sim, weather, C, L, baseK), k = h * M.k / p.s;
       place(f, p.c, k, (M.tx - M.k * p.m) * h, (M.ty - M.k * p.m) * h);
     }
+    if (Look.on) Look.night(f, sim, C, L, RS / 2);
     ctx.setTransform(1, 0, 0, 1, sx * 0.5, sy * 0.5); ctx.drawImage(farC, 0, 0, cv.width, cv.height);
     if (DB.sc) return;
     const { p, M } = planeFor('near', sim, weather, C, L, baseK), k = RS * M.k / p.s;
@@ -668,7 +669,7 @@ const Render = (() => {
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
     const nu = Look.on ? 20 : 40, u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * nu) / nu;   // (New: more to paint, so half as often)
-    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
+    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen, Look.tag, Look.on ? Math.round(L.dark * 12) : ''].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
     const key = camK + '|' + base;
@@ -690,6 +691,7 @@ const Render = (() => {
       if (!DB.yard) drawYard(f, sim, weather, C);
       // light grade baked in (cheap at half size)
       f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'soft-light'; f.fillStyle = rgb(L.col, 0.22); f.fillRect(0, 0, hw, hh); f.globalCompositeOperation = 'source-over';
+      if (Look.on) Look.night(f, sim, C, L, RS / 2);
       const g = sceneC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);
       g.drawImage(farC, 0, 0, sceneC.width, sceneC.height);
       if (!DB.sc) drawScene(g, sim, weather, C, 0, 0);
@@ -809,7 +811,7 @@ const Render = (() => {
       g.strokeStyle = '#15171a'; g.lineWidth = 5; g.beginPath(); g.moveTo(x + 18, y + h); g.lineTo(x + 18, 864); g.moveTo(x + 50, y + h); g.lineTo(x + 50, 864); g.stroke();
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 4, y + 5, w, h);
       const c = g.createLinearGradient(x, 0, x + w, 0); c.addColorStop(0, '#d9dcd8'); c.addColorStop(1, '#a9adaa'); g.fillStyle = c; g.fillRect(x, y, w, h);
-      g.strokeStyle = '#5b5f60'; g.lineWidth = 2; g.strokeRect(x + 3, y + 3, w - 6, h - 6);
+      g.strokeStyle = '#5b5f60'; g.lineWidth = 2; g.strokeRect(x + 3, y + 3, w - 6, h - 6); if (Look.on) LookM.glossy(g, x, y, w, h);
       g.fillStyle = '#10201a'; g.fillRect(x + 11, y + 12, 44, 24); g.fillStyle = '#6fe08a'; g.font = '700 17px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText('Hz', x + 33, y + 30);
       for (const [dx, col] of [[17, '#46d06a'], [33, '#e9b11c'], [49, '#c0281e']]) { g.fillStyle = col; g.beginPath(); g.arc(x + dx, y + 49, 4.5, 0, TAU); g.fill(); }
       g.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 0; i < 5; i++) g.fillRect(x + 13, y + 68 + i * 7, 40, 3);
@@ -830,7 +832,7 @@ const Render = (() => {
     const up = sim.up; if (!up.blast && !up.lines) return;
     const mm = sim.mmpx, E = plantBox(sim), Wm = (E.x1 - E.x0) * mm, mid = (E.x0 + E.x1) / 2 * mm, k = o ? o.k : 0.55 * C.Z / mm, kp = o ? o.kp : 0.3;
     const put = (frac, v, draw) => { const x = 360 + (mid + frac * Wm / kp - C.cx * mm) * sf, y = faceTop + v * 1000 * sf; if (x < B.x0 - 14000 * k || x > B.x1 + 14000 * k) return; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
-    const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); };
+    const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); if (Look.on) LookM.lit(g, p.map(([x, y]) => [x, -y]), c); };
     const shade = (r) => { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, r, 260, 0, 0, TAU); g.fill(); };
     if (up.blast) put(-0.3, 14.1, () => {
       shade(3600);
@@ -875,9 +877,9 @@ const Render = (() => {
     const kA = Look.on ? Look.size(sim, yA) : 1, kB = Look.on ? Look.size(sim, yB) : 1;   // (New: a little bigger the nearer it stands)
     const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); if (Look.on) { const s = Look.size(sim, y); ctx.scale(s / mm, s / mm); Look.shade(ctx, w); } else { ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); } draw(); ctx.restore(); };
     const near = (x, y, s, draw) => { if (s === 1) { draw(); return; } ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y); draw(); ctx.restore(); };
-    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, -y - h, w, h); };                 // y: up from the ground, mm
-    const poly = (c, ...p) => { ctx.fillStyle = c; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)); ctx.closePath(); ctx.fill(); };
-    const grad = (x, y, w, h, a, b) => { const g = ctx.createLinearGradient(0, -y - h, 0, -y); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(x, -y - h, w, h); };
+    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(ctx, x, -y - h, w, h, c); };                 // y: up from the ground, mm
+    const poly = (c, ...p) => { ctx.fillStyle = c; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)); ctx.closePath(); ctx.fill(); if (Look.on) LookM.lit(ctx, p.map(([x, y]) => [x, -y]), c); };
+    const grad = (x, y, w, h, a, b) => { const g = ctx.createLinearGradient(0, -y - h, 0, -y); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(ctx, x, -y - h, w, h, a === '#ffe9ae' ? 'rgba' : a); };
     const label = (t, x, y, fs, c, maxW) => { ctx.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; const w = ctx.measureText(t).width; if (w > maxW) ctx.font = `700 ${fs * maxW / w}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = c; ctx.fillText(t, x, -y); };
     const cabin = (w, a, b) => {
       for (const x of [150, w - 450]) rect(x, 0, 300, 260, '#6b6a66');
@@ -885,7 +887,7 @@ const Render = (() => {
       rect(-70, 2680, w + 140, 130, '#4a4e52');
     };
     const window_ = (x, y, w, h) => { rect(x - 60, y - 60, w + 120, h + 120, '#f3f1ea'); grad(x, y, w, h, '#ffe9ae', '#e8bf6a'); rect(x + w / 2 - 25, y, 50, h, '#f3f1ea'); };
-    const wheel = (x, r, rim) => { ctx.fillStyle = '#17181a'; ctx.beginPath(); ctx.arc(x, -r, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b2d30'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(x, -r, r * 0.86, 0, TAU); ctx.stroke(); ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(x, -r, r * 0.5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(x, -r, r * 0.2, 0, TAU); ctx.fill(); };
+    const wheel = (x, r, rim) => { if (Look.on) { LookM.wheelArt(ctx, x, -r, r, rim); return; } ctx.fillStyle = '#17181a'; ctx.beginPath(); ctx.arc(x, -r, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b2d30'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(x, -r, r * 0.86, 0, TAU); ctx.stroke(); ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(x, -r, r * 0.5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(x, -r, r * 0.2, 0, TAU); ctx.fill(); };
     let x = E.x0 + P(900);
     if (up.sales) { at(x, yA, 5600, () => {
       cabin(5600, '#f0ede4', '#c9c4b6');
@@ -929,8 +931,8 @@ const Render = (() => {
     const mm = sim.mmpx, g = ctx, P = (v) => v / mm;
     const K = {
       P, at: (x, y, w, draw, sh = 230) => { g.save(); g.translate(x, y); if (Look.on) { const s = Look.size(sim, y); g.scale(s / mm, s / mm); if (w) Look.shade(g, w, 3000); draw(); g.restore(); return; } g.scale(1 / mm, 1 / mm); if (w) { g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(w / 2, 30, w * 0.54, sh, 0, 0, TAU); g.fill(); } draw(); g.restore(); },
-      rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); },
-      poly: (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); },
+      rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(g, x, -y - h, w, h, c); },
+      poly: (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); if (Look.on) LookM.lit(g, p.map(([x, y]) => [x, -y]), c); },
       line: (c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.stroke(); },
       disc: (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, -y, r, 0, TAU); g.fill(); },
       // a round thing seen from the side: lit from the left, dark at the right edge
@@ -1028,7 +1030,7 @@ const Render = (() => {
     if (Look.on) Look.under(g, sim, weather, C, lightAt(view.hour, weather));
     // hopper side walls above the frame
     // supports of the operator platform on the left
-    for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
+    if (Look.on) LookM.legs(g, [-700, -380, -90], G.PLAT_L + 24, 690); else for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
     // motor plinth and foundation continue to the left
     if (Look.on) { Look.concrete(g, -700, 2, 690, 1130); LookM.motor(g); } else {
     g.fillStyle = '#6c6860'; g.fillRect(-700, 690, 690, 440); g.fillStyle = pat('noise'); g.fillRect(-700, 690, 690, 440);
@@ -1040,6 +1042,7 @@ const Render = (() => {
     drawRefs(g, sim);
     if (sim.up.lights) for (let i = 0; i < LAMPS.length; i++) {
       const l = lampPos(sim, i), base = i === 0 ? G.PLAT_L : 1130;
+      if (Look.on) { LookM.lamp(g, l.x, l.y, base); continue; }
       g.fillStyle = '#4b4f54'; g.fillRect(l.x - 9, l.y, 18, base - l.y);
       g.fillStyle = '#2f3236'; g.fillRect(l.x - 40, l.y - 26, 80, 30);
       g.fillStyle = '#e9e3d2'; g.fillRect(l.x - 34, l.y - 20, 30, 18); g.fillRect(l.x + 4, l.y - 20, 30, 18);
@@ -1056,7 +1059,7 @@ const Render = (() => {
       g.fillStyle = '#e9b11c'; g.fillRect(xA + 40, rY - 30, 160, 30); g.fillStyle = '#1b1b1b'; for (let i = 0; i < 4; i++) g.fillRect(xA + 52 + i * 40, rY - 30, 18, 30);   // wheel stop
     }
     // stacker conveyor: from the head of the crusher belt up to the left, over the stockpile
-    { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
+    if (Look.on) LookM.stacker(g, stackerGeom(sim), mm); else { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
       const P0 = st.p0, P1 = st.head, along = (k) => ({ x: P0.x + (P1.x - P0.x) * k, y: P0.y + (P1.y - P0.y) * k });
       for (let k = 0.12; k < 0.95; k += 0.16) { const q = along(k); g.fillStyle = '#34373a'; g.fillRect(q.x - 8, q.y + 30, 16, 1130 - q.y - 30); g.fillRect(q.x - 60, 1120, 120, 12); }
       g.lineCap = 'round';
@@ -1118,13 +1121,15 @@ const Render = (() => {
     const x1 = h.x + Pm(300), y1 = h.y + Pm(500) + vib;      // feed end (right, under the head)
     const ca = Math.cos(a), sa = Math.sin(a);
     const pt = (u, v) => ({ x: x1 - u * ca + v * sa * 0, y: y1 + u * sa + v });
+    const sh = (x0, y0, x1, y1, a, b, c) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(0.4, b); g.addColorStop(1, c); return g; };   // New: light across a part
     // legs
     ctx.strokeStyle = '#3c3e41'; ctx.lineWidth = Math.max(3, Pm(120));
     for (const u of [0.1, 0.9]) { const p = pt(W * u, H); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, ground); ctx.stroke(); }
     // box
     const A = pt(0, 0), B = pt(W, 0), C = pt(W, H), D = pt(0, H);
-    ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.lineTo(D.x, D.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = Look.on ? sh(0, A.y, 0, D.y + (B.y - A.y), '#ffe08a', '#f0b01e', '#8a5c06') : '#c9a227'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.lineTo(D.x, D.y); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2; ctx.stroke();
+    if (Look.on) { ctx.strokeStyle = 'rgba(255,250,226,.9)'; ctx.lineWidth = Pm(45); ctx.beginPath(); ctx.moveTo(A.x, A.y + Pm(25)); ctx.lineTo(B.x, B.y + Pm(25)); ctx.stroke(); }
     // three decks
     ctx.strokeStyle = '#2a2b2d'; ctx.lineWidth = Math.max(2, Pm(40));
     for (const f of [0.28, 0.55, 0.82]) { const p = pt(0, H * f), q = pt(W, H * f); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
@@ -1151,8 +1156,8 @@ const Render = (() => {
     if (sim.up.kjegle && !sim.up.cone) {
       // cone crusher beside the screen; the coarse stream goes through it and back to the screen
       const cx = spots[0].x - Pm(5200), gy = ground;
-      ctx.fillStyle = '#6a7378'; ctx.beginPath(); ctx.moveTo(cx - Pm(900), gy); ctx.lineTo(cx - Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(900), gy); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#4c5458'; ctx.beginPath(); ctx.moveTo(cx - Pm(500), gy - Pm(1900)); ctx.lineTo(cx, gy - Pm(2500)); ctx.lineTo(cx + Pm(500), gy - Pm(1900)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = Look.on ? sh(cx - Pm(900), 0, cx + Pm(900), 0, '#c3cad0', '#7d868d', '#2c3138') : '#6a7378'; ctx.beginPath(); ctx.moveTo(cx - Pm(900), gy); ctx.lineTo(cx - Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(900), gy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = Look.on ? sh(cx - Pm(500), 0, cx + Pm(500), 0, '#a9b1b8', '#5d666d', '#1f2329') : '#4c5458'; ctx.beginPath(); ctx.moveTo(cx - Pm(500), gy - Pm(1900)); ctx.lineTo(cx, gy - Pm(2500)); ctx.lineTo(cx + Pm(500), gy - Pm(1900)); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#2b2c2e'; ctx.lineWidth = Math.max(2, Pm(200)); ctx.beginPath(); ctx.moveTo(cx + Pm(400), gy - Pm(2400)); ctx.lineTo(spots[1].x, spots[1].y); ctx.stroke();
       sign(cx, gy - Pm(2700), 'CONE');
     }
@@ -1160,7 +1165,7 @@ const Render = (() => {
       // horizontal shaft impactor: a boxy housing with the rotor and blow bars behind an inspection door
       const cx = spots[0].x - Pm(5200), gy = ground, w = Pm(2600), hh = Pm(2300);
       ctx.fillStyle = '#3a3e42'; ctx.fillRect(cx - w / 2 - Pm(200), gy - Pm(700), w + Pm(400), Pm(700));
-      const hg = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); hg.addColorStop(0, '#d9a62a'); hg.addColorStop(0.5, '#e9b83c'); hg.addColorStop(1, '#a87a12');
+      const hg = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); hg.addColorStop(0, Look.on ? '#ffdf86' : '#d9a62a'); hg.addColorStop(0.5, Look.on ? '#f0b01e' : '#e9b83c'); hg.addColorStop(1, Look.on ? '#7c5204' : '#a87a12');
       ctx.fillStyle = hg; ctx.beginPath(); ctx.moveTo(cx - w / 2, gy - Pm(700)); ctx.lineTo(cx - w / 2, gy - hh); ctx.lineTo(cx + w * 0.2, gy - hh - Pm(500)); ctx.lineTo(cx + w / 2, gy - hh); ctx.lineTo(cx + w / 2, gy - Pm(700)); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#2a2b2d'; ctx.beginPath(); ctx.arc(cx, gy - Pm(1450), Pm(600), 0, TAU); ctx.fill();
       const t = performance.now() / 1000; ctx.strokeStyle = '#8d9196'; ctx.lineWidth = Math.max(1.5, Pm(90));
@@ -1172,7 +1177,7 @@ const Render = (() => {
       // vertical shaft impactor: a drum on a stand with the motor beside it, making sand from the fines
       const cx = sim.up.cone ? h.x - Pm(sim.up.cone > 1 ? 15600 : 14600) : spots[0].x - Pm(8600), gy = ground;
       ctx.fillStyle = '#3a3e42'; ctx.fillRect(cx - Pm(900), gy - Pm(1600), Pm(120), Pm(1600)); ctx.fillRect(cx + Pm(780), gy - Pm(1600), Pm(120), Pm(1600));
-      const dg = ctx.createLinearGradient(cx - Pm(800), 0, cx + Pm(800), 0); dg.addColorStop(0, '#5b6670'); dg.addColorStop(0.4, '#8a96a0'); dg.addColorStop(1, '#3e474f');
+      const dg = ctx.createLinearGradient(cx - Pm(800), 0, cx + Pm(800), 0); dg.addColorStop(0, Look.on ? '#8d99a4' : '#5b6670'); dg.addColorStop(0.4, Look.on ? '#c4ced7' : '#8a96a0'); dg.addColorStop(1, Look.on ? '#2b323a' : '#3e474f');
       ctx.fillStyle = dg; ctx.fillRect(cx - Pm(800), gy - Pm(3300), Pm(1600), Pm(1700));
       ctx.beginPath(); ctx.moveTo(cx - Pm(800), gy - Pm(3300)); ctx.lineTo(cx - Pm(250), gy - Pm(3800)); ctx.lineTo(cx + Pm(250), gy - Pm(3800)); ctx.lineTo(cx + Pm(800), gy - Pm(3300)); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#2a2b2d'; ctx.fillRect(cx - Pm(120), gy - Pm(4400), Pm(240), Pm(650));
@@ -1356,10 +1361,12 @@ const Render = (() => {
   // scalper: a chute out of the side of the frame, and the heap of soil and fines under it
   function drawScalper(sim, L) {
     const F = sim.fillShape(), ground = 1130;
+    if (Look.on) sprite('scal', QK, 1080, 800, 1200, 1140, () => LookM.scalper(ctx)); else {
     const tg = ctx.createLinearGradient(0, 820, 0, 900); tg.addColorStop(0, '#6a6e72'); tg.addColorStop(1, '#34373a');
     ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(1090, 820); ctx.lineTo(1190, 870); ctx.lineTo(1190, 900); ctx.lineTo(1090, 862); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#e9b11c'; ctx.fillRect(1090, 812, 8, 52);
     ctx.fillStyle = '#2c2e31'; ctx.fillRect(1150, 880, 10, ground - 880);
+    }
     if (F.R > 2) drawPile(sim, 'fill', F.cx, F.R, F.H, Math.max(F.top, F.R * 0.04), [1, 6, 50], L, sim.weather && sim.weather.wet > 0.5, [118, 98, 74]);
     sign(F.cx + Math.max(F.R, 120) + 40, ground, 'FILL 0/63');
   }
@@ -1367,6 +1374,7 @@ const Render = (() => {
   function drawTracks(sim) {
     if (!sim.up.mobile) return;
     const mm = sim.mmpx, P = (v) => v / mm, gy = 1130, x0 = -700, x1 = 1100, h = P(1050), r = h / 2;
+    if (Look.on) { sprite('trk', QK + '|' + mm, x0 - 6, gy - h - 6, x1 + 6, gy + 6, () => LookM.tracks(ctx, P, gy, x0, x1, h, r)); return; }
     ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.moveTo(x0 + r, gy); ctx.lineTo(x1 - r, gy); ctx.arc(x1 - r, gy - r, r, Math.PI / 2, -Math.PI / 2, true); ctx.lineTo(x0 + r, gy - h); ctx.arc(x0 + r, gy - r, r, -Math.PI / 2, Math.PI / 2, true); ctx.closePath(); ctx.fill();
     const t = performance.now() / 1000 * 0;
     ctx.fillStyle = '#2e2e2e'; for (let x = x0 + r * 0.4 + (t % 1) * P(220); x < x1 - r * 0.4; x += P(220)) { ctx.fillRect(x, gy - P(90), P(150), P(90)); ctx.fillRect(x, gy - h, P(150), P(80)); }
@@ -1379,6 +1387,7 @@ const Render = (() => {
   // operator platform on the left side of the mouth (over the flywheel side), with railing and the scrap skip
   function drawPlatform(sim) {
     const G = Machine.G, mm = sim.mmpx, y = G.PLAT_L, rh = 1000 / mm;
+    if (Look.on) { if (seen.x0 < 0) sprite('plat', [QK, mm, Math.round((sim.save.guard ?? 1) * 28), sim.m.guard ? 1 : 0, I18N.paint].join('|'), -800, Math.min(y - rh, -170) - 40, 0, 190, () => LookM.platform(ctx, sim, y, rh)); return; }
     // guard plate on the rim over the flywheel and eccentric shaft (dented by blows, or torn off)
     const hp = sim.save.guard ?? 1;
     if (sim.m.guard) {
@@ -1528,14 +1537,16 @@ const Render = (() => {
     const dirt = wet ? 'rgba(70,56,40,' : 'rgba(120,104,84,';
     ctx.save(); ctx.translate(H.x, gy); ctx.scale(1 / mm, 1 / mm);
     const lw = (v) => ctx.lineWidth = v;
-    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-    const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); };
+    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); if (Look.on) LookM.litRect(ctx, x, y, w, h, c); };
+    const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); if (Look.on) LookM.lit(ctx, pts, c); };
     const lin = (x0, y0, x1, y1, stops) => { const gr = ctx.createLinearGradient(x0, y0, x1, y1); stops.forEach(([t, c]) => gr.addColorStop(t, c)); return gr; };
+    let cap = null;   // New: the still parts are being painted into sprites, what turns or blinks is only noted down
     // a tyre with lugs, a dished steel rim and wheel nuts; mud on the lower half.
     // The shading (the gradients, lit from a fixed side) is cached per tyre size and zoom step in three
     // sprites; only the lugs and the wheel nuts, which turn, are drawn each frame.
     const zs = Math.pow(2, Math.ceil(Math.log2(view.camZ || 0.3) * 4) / 4);
     const tyre = (x, r, rimCol, lug = 'chevron') => {
+      if (cap) { cap.tyres.push([x, r, rimCol, lug]); if (cap.tyres.length === cap.n) ctx = cap.b; return; }
       const cy = -r;
       const rr = r * (lug === 'chevron' ? 0.52 : 0.58);
       const T = tyreSpr(r, rimCol, lug, dirt, zs / mm, rr);
@@ -1554,11 +1565,12 @@ const Render = (() => {
       ctx.drawImage(T[2], x - D, cy - D, D * 2, D * 2);
     };
     // grime: a dusty wash rising from the bottom of a box
-    const grime = (x, y0, w, y1, a = 0.45) => { const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, dirt + '0)'); gr.addColorStop(1, dirt + a + ')'); ctx.fillStyle = gr; ctx.fillRect(x, y0, w, y1 - y0); };
+    const grime = (x, y0, w, y1, a = 0.45) => { const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, dirt + '0)'); gr.addColorStop(1, dirt + a + ')'); ctx.fillStyle = gr; if (Look.on) ctx.globalCompositeOperation = 'source-atop'; ctx.fillRect(x, y0, w, y1 - y0); if (Look.on) ctx.globalCompositeOperation = 'source-over'; };   // (New: only on the truck itself)
     const glass = (pts) => { const ys = pts.map(p => p[1]), xs = pts.map(p => p[0]); const gr = ctx.createLinearGradient(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); gr.addColorStop(0, 'rgba(176,206,222,.92)'); gr.addColorStop(0.45, 'rgba(92,124,146,.9)'); gr.addColorStop(0.5, 'rgba(210,228,236,.9)'); gr.addColorStop(0.56, 'rgba(84,112,132,.92)'); gr.addColorStop(1, 'rgba(48,64,78,.95)'); poly(pts, gr); };
-    const beacon = (x, y) => { const on = (performance.now() / 300 | 0) % 2; rect(x - 90, y - 140, 180, 140, on ? '#ffb020' : '#c77a10'); if (on) { const bg = ctx.createRadialGradient(x, y - 70, 0, x, y - 70, 700); bg.addColorStop(0, 'rgba(255,170,40,.35)'); bg.addColorStop(1, 'rgba(255,170,40,0)'); ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, y - 70, 700, 0, TAU); ctx.fill(); } };
+    const beacon = (x, y) => { if (cap) { cap.beacon = [x, y]; return; } const on = (performance.now() / 300 | 0) % 2; rect(x - 90, y - 140, 180, 140, on ? '#ffb020' : '#c77a10'); if (on) { const bg = ctx.createRadialGradient(x, y - 70, 0, x, y - 70, 700); bg.addColorStop(0, 'rgba(255,170,40,.35)'); bg.addColorStop(1, 'rgba(255,170,40,0)'); ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, y - 70, 700, 0, TAU); ctx.fill(); } };
     let exX = 0, exY = 0;
     const frameY = hy + 120;
+    const under = () => {
     if (lv === 0) {
       // ---- dump trailer: box-section chassis, tandem bogie on flotation tyres, drawbar to the tractor hitch
       const R = sp.wheel;
@@ -1650,6 +1662,16 @@ const Render = (() => {
       rect(fx + 150, -4600, 140, 1200, '#2b2b2b'); exX = fx + 220; exY = -4620;
       grime(-250, frameY, Lb + 2500, frameY + 360, 0.6); grime(fx + 900, -2000, 1200, frameY + 360, 0.45);
     }
+    };
+    const box = [-560, lv > 1 ? -5250 : -3750, Lb + (lv === 0 ? 4300 : lv === 1 ? 4400 : 2750), 120], bbox = [-420, -Hb - 460, Lb + 2320, 260];
+    const T3 = Look.on && !at && LookM.truckArt([lv, mm, zs, RS, wet ? 1 : 0].join('|'), () => {
+      const keep = ctx, k = zs * RS / mm, out = {};
+      out.b = LookM.truckSprite('', box, k, 2.5e6, (gb) => { out.a = LookM.truckSprite('', box, k, 2.5e6, (ga) => { cap = { tyres: [], n: lv === 0 ? 4 : 3, b: gb }; ctx = ga; try { under(); } finally { ctx = keep; out.tyres = cap.tyres; out.beacon = cap.beacon; out.ex = [exX, exY]; cap = null; } }); });
+      out.bed = LookM.truckSprite('', bbox, k, 2.5e6, (g) => { ctx = g; try { bed(); } finally { ctx = keep; } });
+      return out;
+    });
+    const off_ = Look.on && !at && (H.x - 700 / mm > seen.x1 || H.x + box[2] / mm < seen.x0);   // out of the picture: only its load is got ready
+    if (T3) { [exX, exY] = T3.ex; if (!off_) { LookM.put(ctx, T3.a); for (const q of T3.tyres) tyre(...q); LookM.put(ctx, T3.b); if (T3.beacon) beacon(...T3.beacon); } } else under();
     // exhaust: black smoke when the engine works (backing up the ramp, revving for the tip)
     if (!at && Math.random() < rev * 0.5) puff(H.x + exX / mm, gy + exY / mm, 1, 30 + rev * 40, 8 + rev * 8, rev > 1 ? [40, 38, 36] : [90, 90, 92]);
     // tipping ram from the chassis to the front of the bed
@@ -1672,6 +1694,9 @@ const Render = (() => {
       for (const it of hid) { if (loadMs >= LOAD_MS) break; loadSprite(it, wet); } }
     // the body (side plate in front of the load), in its own tilted frame, millimetres
     ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(-tl); ctx.scale(1 / mm, 1 / mm);
+    if (T3) { if (!off_) LookM.put(ctx, T3.bed); } else bed();
+    ctx.restore();
+    function bed() {
     if (lv === 0) {
       const Rc = [168, 44, 32], RcL = [204, 74, 56], RcD = [112, 26, 18];
       poly([[-80, 60], [Lb, 60], [Lb + 40, -Hb], [-80, -Hb * 0.9]], lin(0, -Hb, 0, 60, [[0, rgb(RcL)], [0.2, rgb(Rc)], [1, rgb(RcD)]]));
@@ -1693,17 +1718,18 @@ const Render = (() => {
       ctx.strokeStyle = 'rgba(240,232,210,.28)'; lw(18); for (let i = 0; i < 12; i++) { const x = (i * 0.618 % 1) * Lb, y = -Hb * (0.1 + (i * 0.41 % 1) * 0.7); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 200 + i * 15, y + 30); ctx.stroke(); }
     }
     ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(0, 60, 90, 0, TAU); ctx.fill(); ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(0, 60, 40, 0, TAU); ctx.fill();
-    ctx.restore();
+    }
   }
 
   // the fixed (not turning) layers of a tyre: [black tyre + lit sidewall, rim + ring + hub, centre + mud]
   // k: sprite pixels per millimetre. Kept for the last few sizes only.
   const tyreC = new Map();
   function tyreSpr(r, rimCol, lug, dirt, k, rr) {
-    const key = [r, rimCol.join(','), lug, dirt, k, RS].join('|');
+    const key = [r, rimCol.join(','), lug, dirt, k, RS, Look.tag].join('|');
     let T = tyreC.get(key); if (T) return T;
     const D = r * 1.06, n = clamp(Math.ceil(D * 2 * k * RS), 4, 384), f = n / (D * 2);   // (only shading: soft is fine seen very close)
     const mk = (draw) => { const c = off(n, n), g = c.getContext('2d'); g.setTransform(f, 0, 0, f, D * f, D * f); draw(g); return c; };
+    if (Look.on) T = [0, 1, 2].map(i => mk((g) => LookM.tyreArt(i, g, r, rr, rimCol, dirt))); else
     T = [
       mk((g) => { g.fillStyle = '#121212'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
         const sw = g.createRadialGradient(-r * 0.25, -r * 0.3, r * 0.2, 0, 0, r); sw.addColorStop(0, '#3a3a3a'); sw.addColorStop(0.75, '#1c1c1c'); sw.addColorStop(1, '#0c0c0c');
@@ -1738,7 +1764,7 @@ const Render = (() => {
     return inn;
   }
   // sprites of the load: at most LOAD_MS of painting a frame (the rest wait, drawn flat meanwhile)
-  const LOAD_MS = 8; let loadMs = 0;
+  const LOAD_MS = 8; let loadMs = 0, lightNow = null;
   function loadSprite(it, wet) {
     const t = performance.now();
     it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet; it.cvLook = Look.on;
@@ -1746,9 +1772,11 @@ const Render = (() => {
   }
   function drawLoadRock(it, x, y, a, wet) {
     if ((!it.cv || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on) && loadMs < LOAD_MS) loadSprite(it, wet);
+    if (hid(x, y, it.rad * 1.5 + 8)) return;   // (the truck itself also stands outside the close-up)
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
     else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
+    if (Look.on) { LookM.looseStone(ctx, it, a, (view.camZ || 0.3) * RS, lightNow); ctx.restore(); return; }
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill('evenodd');
     ctx.restore();
   }
@@ -1758,7 +1786,7 @@ const Render = (() => {
     const P = (v) => v / sim.mmpx, Pb = { x: Bx - P(800), y: ground - P(1500) }, H = { x: Bx - P(5300), y: ground - P(3300) };
     const E = { x: Bx - P(3600), y: ground - P(4700) };
     const Y = '#e3a620', YD = '#b7840f', YL = '#f4c24a', K = '#1f1f1f', GR = '#4a4d50';
-    const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(Bx + P(x), ground - P(y)) : ctx.moveTo(Bx + P(x), ground - P(y))); ctx.closePath(); ctx.fill(); };
+    const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(Bx + P(x), ground - P(y)) : ctx.moveTo(Bx + P(x), ground - P(y))); ctx.closePath(); ctx.fill(); if (Look.on) LookM.lit(ctx, pts.map(([x, y]) => [Bx + P(x), ground - P(y)]), col === 'rgba(120,150,170,.85)' ? '#a9c3cf' : col); };
     // undercarriage: track frame, rollers, sprocket and idler
     ctx.fillStyle = K; ctx.beginPath(); ctx.moveTo(Bx - P(1350), ground - P(180)); ctx.arc(Bx - P(1180), ground - P(380), P(380), Math.PI * 0.5, Math.PI * 1.5); ctx.lineTo(Bx + P(1180), ground - P(760)); ctx.arc(Bx + P(1180), ground - P(380), P(380), -Math.PI * 0.5, Math.PI * 0.5); ctx.closePath(); ctx.fill();
     ctx.fillStyle = GR; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(Bx - P(800) + i * P(400), ground - P(170), P(110), 0, TAU); ctx.fill(); }
@@ -1781,6 +1809,7 @@ const Render = (() => {
       ctx.fillStyle = col; ctx.beginPath();
       ctx.moveTo(a.x + nx * w0, a.y + ny * w0); ctx.quadraticCurveTo(cx + nx * (w0 + w1) / 2, cy + ny * (w0 + w1) / 2, b.x + nx * w1, b.y + ny * w1);
       ctx.lineTo(b.x - nx * w1, b.y - ny * w1); ctx.quadraticCurveTo(cx - nx * (w0 + w1) / 2, cy - ny * (w0 + w1) / 2, a.x - nx * w0, a.y - ny * w0); ctx.closePath(); ctx.fill();
+      if (Look.on && col[0] === '#') { const u = ny < 0 ? 1 : -1, g = ctx.createLinearGradient(mx + nx * w0 * u, my + ny * w0 * u, mx - nx * w0 * u, my - ny * w0 * u); g.addColorStop(0, 'rgba(255,244,210,.6)'); g.addColorStop(0.35, 'rgba(255,244,210,0)'); g.addColorStop(1, 'rgba(14,20,44,.5)'); ctx.fillStyle = g; ctx.fill(); }
     };
     const side = Math.sign((E.x - Pb.x) * (H.y - Pb.y) - (E.y - Pb.y) * (H.x - Pb.x)) || 1;
     const cyl = (a, b, w, col) => { ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
@@ -1914,8 +1943,8 @@ const Render = (() => {
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
-    spriteBudget = lookNew ? 1e4 : 4; lookNew = false; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
-    const L = lightAt(view.hour, weather);
+    litBudget = 4; spriteBudget = lookNew ? 1e4 : 4; lookNew = false; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
+    const L = lightNow = lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
     if (++frameNo % 60 === 0) sweepPiles();
@@ -1988,7 +2017,7 @@ const Render = (() => {
   function drawDark(sim, cam, dk) {
     dk = Math.round(dk * 50) / 50;
     const lit = sim.up && sim.up.lights;
-    const key = [cv.width, cv.height, cam.Z.toFixed(4), cam.ox.toFixed(1), cam.oy.toFixed(1), dk, lit ? 1 : 0, Machine.G.FEED.x0].join('|');
+    const key = [Look.tag, cv.width, cv.height, cam.Z.toFixed(4), cam.ox.toFixed(1), cam.oy.toFixed(1), dk, lit ? 1 : 0, Machine.G.FEED.x0].join('|');
     if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) { drop(darkC); darkC = off(cv.width, cv.height); darkK = ''; }
     if (key !== darkK) { darkK = key; paintDark(sim, cam, dk, lit); }
     drawDarkTop(sim, cam, dk, lit);
@@ -1996,7 +2025,7 @@ const Render = (() => {
   function paintDark(sim, cam, dk, lit) {
     const g = darkC.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.6) * dk})`; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.6) * dk * (Look.on ? 0.8 : 1)})`; g.fillRect(0, 0, cv.width, cv.height);
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
     if (lit) {
       g.globalCompositeOperation = 'destination-out';
@@ -2024,7 +2053,9 @@ const Render = (() => {
         const l = lampPos(sim, i), h = toS(l.x, l.y), a = toS(l.ax, l.ay);
         const beam = ctx.createLinearGradient(h.x, h.y, a.x, a.y); beam.addColorStop(0, `rgba(255,236,190,${0.16 * dk})`); beam.addColorStop(1, 'rgba(255,236,190,0)');
         const dx = a.x - h.x, dy = a.y - h.y, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len, w = len * 0.55;
-        ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(a.x + nx * w, a.y + ny * w); ctx.lineTo(a.x - nx * w, a.y - ny * w); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = beam; if (Look.on) ctx.globalAlpha = 0.16;
+        for (let q = Look.on ? 5 : 1; q > 0; q--) { const w2 = Look.on ? w * q / 5 : w; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(a.x + nx * w2, a.y + ny * w2); ctx.lineTo(a.x - nx * w2, a.y - ny * w2); ctx.closePath(); ctx.fill(); }   // (New: a soft edge)
+        ctx.globalAlpha = 1;
         const gl = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 26 * RS * cam.Z); gl.addColorStop(0, `rgba(255,250,230,${0.9 * dk})`); gl.addColorStop(1, 'rgba(255,250,230,0)');
         ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(h.x, h.y, 26 * RS * cam.Z, 0, TAU); ctx.fill();
       }
@@ -2210,6 +2241,7 @@ const Render = (() => {
   }
   function drawBelt(sim, time) {
     const G = Machine.G, y = G.BELT_Y;
+    if (Look.on) { LookM.belt(ctx, sim, time); return; }
     const x0 = G.BELT_X0 - 20, x1 = G.BELT_X1 + 24;
     ctx.fillStyle = '#161616'; ctx.fillRect(x0, y, x1 - x0, 22);
     ctx.fillStyle = '#262626'; const off = 46 - (time * sim.beltV) % 46;
@@ -2223,6 +2255,7 @@ const Render = (() => {
   function drawMagnet(sim, time) {
     if (!sim.up.magnet) return;
     const G = Machine.G, x0 = G.BELT_X0 - 20, y0 = G.BELT_Y - 92;
+    if (Look.on) { sprite('mag', QK + '|' + I18N.paint, x0 - 14, y0 - 50, x0 + 184, y0 + 60, () => LookM.magnet(ctx, x0, y0)); return; }
     ctx.fillStyle = '#d8a520'; ctx.fillRect(x0, y0, 170, 40); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 6, y0 + 40, 182, 10);
     ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + 85, y0 + 26);
     ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0 + 20, y0); ctx.lineTo(x0 + 30, y0 - 40); ctx.moveTo(x0 + 150, y0); ctx.lineTo(x0 + 140, y0 - 40); ctx.stroke();
@@ -2238,7 +2271,7 @@ const Render = (() => {
     sprSweepT = 0.25; sprSim = sim;
     const live = new Set(), held = new Set();
     for (const b of sim.rocks) { live.add(b.rock); if (b.rock.pcv) held.add(b.rock.pcv); }
-    for (const r of sprOwn) if (!live.has(r)) { if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
+    for (const r of sprOwn) if (!live.has(r)) { if (r.lc) { Rocks.giveCanvas(r.lc); r.lc = null; } if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
   }
   function drawRockShadows(sim, L) {
     if (Look.on) return;   // (New: each stone's shadow is drawn with it, so it falls on the stones behind)
@@ -2249,14 +2282,39 @@ const Render = (() => {
       ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + ox + p[i].x * c - p[i].y * s, y = b.y + oy + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill();
     }
   }
+  // New: the shadow and the broken faces are some ten paths a stone. A stone that is not turning gets them painted into a picture
+  // of its own (a few stones a frame), and is then one copy; one that tumbles is drawn path by path. The picture is used while
+  // the stone has turned less than ~5 degrees, and painted again when the light or the zoom has moved a little.
+  let litBudget = 0;
+  function drawLit(b, r, L) {
+    if (!r.cv || r.pcv) return false;
+    const spx = view.camZ * RS; if (Math.abs(b.a - r.pa) < 0.05) r.still++; else { r.pa = b.a; r.still = 0; }   // (they shake all the time: around the same angle is still)
+    if (r.rad * spx < (lowQ ? 1.5 : 1)) return false;
+    const dl = r.lc ? Math.abs(L.lx - r.lx) + Math.abs(L.ly - r.ly) + Math.abs(L.contrast - r.lcon) : 9, z = r.lc ? spx / r.lspx : 0;
+    let use = r.lc && r.lcn === r.cvn && Math.abs(b.a - r.la) < 0.09 && dl < 0.3 && z > 0.5 && z < 2;
+    if ((!use || dl > 0.04 || z < 0.92 || z > 1.08) && r.still > 7 && litBudget > 0) {
+      litBudget--; use = true;
+      const k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(4, Math.ceil((r.rad * 2 + 8 + 2 * Math.min(11, 3 + r.rad * 0.13)) * k)));
+      if (r.lc && r.lc.width !== n) { Rocks.giveCanvas(r.lc); r.lc = null; } if (!r.lc) r.lc = Rocks.takeCanvas(n);
+      const g = r.lc.getContext('2d'), sz = r.cv.width / (r.cvk || QK), c = Math.cos(b.a) * k, q = Math.sin(b.a) * k, o = n / 2;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n);
+      // (the shadow is worked out in the world; here the world is turned back by the stone's own angle)
+      g.setTransform(c, -q, q, c, o - (b.x * c + b.y * q), o - (b.y * c - b.x * q)); LookM.stoneShadow(g, b, L);
+      g.setTransform(k, 0, 0, k, o, o); g.drawImage(r.cv, -sz / 2, -sz / 2, sz, sz); LookM.facets(g, b, r, L, spx);
+      r.la = b.a; r.lcn = r.cvn; r.lx = L.lx; r.ly = L.ly; r.lcon = L.contrast; r.lspx = spx; r.lk = k;
+    }
+    if (!use) return false;
+    const s = r.lc.width / r.lk; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.drawImage(r.lc, -s / 2, -s / 2, s, s); ctx.restore();
+    return true;
+  }
   function drawRock(b, L, weather) {
     const r = b.rock;
     const wet = weather && weather.wet > 0.5;
     // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
-    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet || !!r.cvLook !== Look.on) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; r.cvLook = Look.on; if (r.cv) sprOwn.add(r); }
+    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet || !!r.cvLook !== Look.on) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; r.cvLook = Look.on; r.cvn = (r.cvn || 0) + 1; if (r.cv) sprOwn.add(r); }
     else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
     if (hid(b.x, b.y, r.rad * 1.2)) return;
-    if (Look.on) LookM.stoneShadow(ctx, b, L);
+    if (Look.on) { if (drawLit(b, r, L)) return; LookM.stoneShadow(ctx, b, L); }
     if (!r.cv && r.pcv) {
       const ps = r.pcv.width / (r.pcvk || QK);
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
@@ -2310,12 +2368,40 @@ const Render = (() => {
     // a nipped stone glows dust at its contact
     ctx.restore();
   }
+  // New: the loose grains are stamped from one sheet of small pictures (colour × size × sixteen directions), so a grain is one copy
+  // instead of two paths and five changes of state, and the graphics chip can take them all in one go. A new colour or size is
+  // painted for all directions at once (the sheet must not change many times); when it is full it starts over.
+  const GN = 1024; let grainC = null, grainAt = new Map(), grainX = 0, grainY = 0, grainH = 0, grainL = '';
+  function grainSet(col, step, soil, L) {
+    const r = Math.pow(2, step / 2), n = Math.ceil(r * 2.5) + 3;
+    if (!grainC) grainC = off(GN, GN); const g = grainC.getContext('2d');
+    if (grainX + n * 8 > GN) { grainX = 0; grainY += grainH; grainH = 0; }
+    if (grainY + n * 2 > GN) { grainAt.clear(); grainX = grainY = grainH = 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, GN, GN); }
+    const S = { x: grainX, y: grainY, n, r };
+    for (let i = 0; i < 16; i++) {
+      const a = (i + 0.5) / 16 * TAU; g.setTransform(1, 0, 0, 1, S.x + (i & 7) * n + n / 2, S.y + (i >> 3) * n + n / 2); g.fillStyle = col;
+      if (soil) { g.beginPath(); g.ellipse(0, 0, r * 1.1, r * 0.85, a, 0, TAU); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(r * 0.25, r * 0.3, r * 0.7, r * 0.45, 0, 0, TAU); g.fill(); continue; }
+      g.rotate(a); g.beginPath(); g.moveTo(-r, -r * 0.6); g.lineTo(r * 0.7, -r); g.lineTo(r, r * 0.5); g.lineTo(-r * 0.4, r); g.closePath(); g.fill();
+      g.fillStyle = rgb(L.col, 0.2); g.fillRect(-r * 0.5, -r * 0.7, r, r * 0.4);
+    }
+    grainX += n * 8; grainH = Math.max(grainH, n * 2); return S;
+  }
   function drawParts(sim, L) {
+    const spx = view.camZ * RS, stamp = Look.on, shine = rgb(L.col, 0.2);
+    if (stamp) { const k = L.col.map(v => Math.round(v / 24)).join(); if (k !== grainL) { grainL = k; grainAt.clear(); grainX = grainY = grainH = 0; if (grainC) { const g = grainC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, GN, GN); } } }
     for (const p of sim.parts) {
       const r = p.r; if (hid(p.x, p.y, r * 2)) continue;
+      if (stamp && r >= 1.6 && !p.chunk && !p.fine) {
+        const px = r * spx; if (px < 1) { ctx.fillStyle = p.c; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 1.8, r * 1.6); continue; }
+        if (px < 23) {
+          const step = Math.ceil(Math.log2(px) * 2 - 0.01), soil = !!p.soil, key = p.c + step + (soil ? 's' : ''); let S = grainAt.get(key); if (!S) grainAt.set(key, S = grainSet(p.c, step, soil, L));
+          const i = Math.floor(p.rot / TAU * 16) & 15, n = S.n, d = n * r / S.r; ctx.drawImage(grainC, S.x + (i & 7) * n, S.y + (i >> 3) * n, n, n, p.x - d / 2, p.y - d / 2, d, d); continue;
+        }
+      }
       ctx.fillStyle = p.c;
       if (p.chunk && p.poly) {   // a whole stone riding the stacker
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill();
+        if (Look.on) { LookM.chunk(ctx, p.poly, p.rot, r, L); ctx.restore(); continue; }
         ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
         ctx.restore(); continue;
       }
@@ -2331,7 +2417,7 @@ const Render = (() => {
       if (r < 1.6) { ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2); continue; }
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.6); ctx.lineTo(r * 0.7, -r); ctx.lineTo(r, r * 0.5); ctx.lineTo(-r * 0.4, r); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = rgb(L.col, 0.2); ctx.fillRect(-r * 0.5, -r * 0.7, r, r * 0.4);
+      ctx.fillStyle = shine; ctx.fillRect(-r * 0.5, -r * 0.7, r, r * 0.4);
       ctx.restore();
     }
   }
@@ -2407,6 +2493,12 @@ const Render = (() => {
       const cm = camFor(sim), top = Math.min(l.ay - 2 * hr, -cm.oy / cm.Z - link * 2);
       const hy = l.ay - hr * 1.6;   // the bottom link of the hoist chain, just above the hook
       let n = Math.ceil((hy - top) / link); if (n > 400) n = 400;
+      if (Look.on) {
+        const c = Math.cos(b.a), sn = Math.sin(b.a); let pl = null, pr = null, bl = Infinity, brr = Infinity;
+        for (const q of b.rock.poly) { const wx = b.x + q.x * c - q.y * sn, wy = b.y + q.x * sn + q.y * c, dx = wx - b.x; if (wy + dx < bl) { bl = wy + dx; pl = { x: wx, y: wy }; } if (wy - dx < brr) { brr = wy - dx; pr = { x: wx, y: wy }; } }
+        for (const p of [pl, pr]) if (p) LookM.chain(ctx, { x: l.ax, y: l.ay }, p, link * 0.8, lw * 0.9);
+        LookM.chain(ctx, { x: l.ax, y: hy }, { x: l.hx, y: hy - n * link }, link, lw); LookM.hook(ctx, l.ax, l.ay, hr, mm, hy);
+      } else {
       ctx.save(); ctx.lineCap = 'round';
       // shadow line behind the links reads as one chain from afar
       ctx.strokeStyle = 'rgba(20,22,24,.55)'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(l.hx, hy - n * link); ctx.lineTo(l.ax, hy); ctx.stroke();
@@ -2423,6 +2515,7 @@ const Render = (() => {
       ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = Math.max(3, 14 / mm); ctx.beginPath(); ctx.arc(l.ax, l.ay - hr * 0.6, hr * 0.6, 0.3, Math.PI * 1.35); ctx.stroke();
       ctx.fillStyle = '#d99f18'; ctx.fillRect(l.ax - hr * 0.45, hy - hr * 0.5, hr * 0.9, hr * 0.7);
       ctx.restore();
+      }
     }
     const br = opt.breaker;
     if (br && sim.up.breaker) {
@@ -2432,6 +2525,7 @@ const Render = (() => {
       const l1 = 360, l2 = 330, dx = tx - B.x, dy = ty - B.y, d = clamp(Math.hypot(dx, dy), 60, l1 + l2 - 1);
       const base = Math.atan2(dy, dx), cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), a1 = base + Math.acos(clamp(cosA, -1, 1));
       const ex = B.x + Math.cos(a1) * l1, ey = B.y + Math.sin(a1) * l1, a2 = Math.atan2(ty - ey, tx - ex);
+      if (Look.on) { LookM.breaker(ctx, sim, B, { x: ex, y: ey }, { x: tx, y: ty }, a2, s, br.on); return; }
       ctx.save(); ctx.lineCap = 'round';
       ctx.fillStyle = '#3a3936'; ctx.fillRect(B.x - 26, B.y - 12, 52, 34);
       ctx.strokeStyle = '#d99f18'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(ex, ey); ctx.stroke();
@@ -2478,7 +2572,7 @@ const Render = (() => {
       const d = fxp.dust[i]; d.life += dt; if (d.life > d.max) { fxp.dust.splice(i, 1); continue; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy = d.vy * 0.97 - 8 * dt;
       const k = d.life / d.max, r = d.r * (1 + k * 2.4);
-      if (Look.on) { const q = r * (1.25 + k * 0.9), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * Math.min(1, 70 / fxp.dust.length) * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
+      if (Look.on) { const q = r * (1.2 + k * 0.6), u = d.v ?? (d.v = Math.random() * 4 | 0); ctx.globalAlpha = 0.3 * Math.min(1, 70 / fxp.dust.length) * (1 - k) * (k < 0.12 ? k * 8.3 : 1); ctx.drawImage(tintedPuff(d.col, L, u), d.x - q, d.y - q * 0.85 - k * 26, q * 2, q * 1.7); continue; }
       ctx.globalAlpha = 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1);
       ctx.drawImage(tintedPuff(d.col, L), d.x - r, d.y - r, r * 2, r * 2);
     }
@@ -2522,7 +2616,7 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  LookM.bind({ off, pat, makeNoise, seen });
+  LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
   return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

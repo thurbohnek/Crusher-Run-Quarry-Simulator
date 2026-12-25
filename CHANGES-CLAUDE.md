@@ -2,6 +2,18 @@
 
 ## 2026-12-25 – studio-kit 1.4.14: mindre datatrafikk (beta)
 - Oppdateringssjekken lastet ned hele siden hvert 10. minutt, også uten endringer. Nå svarer nettstedet 304 når ingenting er nytt. Prøvd mot en lokal server; ikke i appene ennå.
+## 2026-12-25 – mindre arbeid per bilde, og roligere oppløsning (gren `perf-core`, ikke pushet)
+- **Oppløsningen** endres høyst to ganger i et skift, fordi hver endring maler alle lag på nytt. Opp går den helst i pause eller på kontoret. Et nivå som ikke gikk, huskes på telefonen i 1–7 dager, for Classic og New hver for seg (`rc_q`, ikke i skylagringen).
+- **Strømsparing** (fast 30 eller 48 Hz) gjør ikke lenger bildet uskarpt. Før et steg ned stopper tegningen i 7 bilder, for å se om det er telefonen selv som går sakte.
+- **New:** gruskorn stemples fra ett felles ark, og steiner som ligger omtrent i ro tegnes som ett bilde. `fill`-kall per bilde med PE-400 i gang: 2078 → 589.
+- **Begge:** lasten på en lastebil utenfor bildet tegnes ikke. Tekstene i HUD-en skrives bare når de endrer seg. Classic er fortsatt lik `457f199` piksel for piksel (`look_test`).
+- `quality_test.js` har nå simulerte telefoner. Ikke testet på telefon.
+
+## 2026-12-25 – New-grafikken: resten av utstyret i samme stil (gren `machine-look`, ikke pushet)
+- Traktor, henger, dumpere, hjullaster, gravemaskin, brakker, plattform, lysmaster, transportbånd, magnet, scalper, beltevogn, pigghammer, kjetting og det store anlegget har nå volum, lyse kanter og skygge i New. Steiner på lasteplan og bånd har bruddflater.
+- Lastebilen er malt én gang per zoomtrinn. Bare hjul, varsellys og tipp tegnes hvert bilde. Utenfor bildet tegnes den ikke.
+- Natt i New: himmel, fjell og bruddvegg er mørke i seg selv, så lampene ikke lyser opp en daghimmel. Lyskjeglene har myk kant.
+- Classic er fortsatt lik `457f199` piksel for piksel. Ikke testet på telefon.
 
 ## 2026-12-24 – New-grafikken gjelder nå selve maskinen (gren `machine-look`, ikke pushet)
 - Ørjan byttet på sin egen telefon og så ingen forskjell: i nærbildet var det bare bakgrunnen som skiftet. Nå er knuseren, steinene og støvet tegnet på nytt i New (`src/look_machine.js`).
