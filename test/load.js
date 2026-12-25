@@ -4,7 +4,17 @@ module.exports = function load(files) {
   const ctx = { console, Math, Date, performance: require('perf_hooks').performance, Set, Map, JSON, Object, Array, Infinity, NaN, isFinite, parseInt, parseFloat, Number, String, Boolean, Error };
   vm.createContext(ctx);
   let code = files.map(f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8')).join('\n');
-  code += '\n;this.__exports = {' + 'TAU,clamp,lerp,makeRng,Poly,Phys' + (files.includes('rocks.js') ? ',Rocks,MATS' : '') + (files.includes('machine.js') ? ',Machine,TIERS' : '') + (files.includes('sim.js') ? ',Sim,TL,DAY_LEN' : '') + (files.includes('career.js') ? ',Career,UPGRADES,PRODUCTS' : '') + (files.includes('machine.js') ? ',Machine,TIERS' : '') + '};';
+  // everything a file set defines: the names that are not there come out undefined
+  const names = ['TAU', 'clamp', 'lerp', 'makeRng', 'Poly', 'Phys', 'fmt', 'Rocks', 'MATS', 'Machine', 'TIERS', 'Sim', 'TL', 'DAY_LEN', 'Career', 'UPGRADES', 'PRODUCTS', 'Stations', 'ConeSim', 'CONES', 'CG', 'MachineSim'].concat(module.exports.extra);
+  code += '\n;this.__exports = {' + names.map(n => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(',') + '};';
   vm.runInContext(code, ctx, { filename: 'bundle.js' });
-  return ctx.__exports;
+  const X = ctx.__exports; for (const k in X) if (X[k] === undefined) delete X[k];
+  return X;
+};
+// more names to export (a test of a new machine: load.extra.push('MillSim'))
+module.exports.extra = [];
+// the game's own files without the drawing, in build order, with every machine there is: load(load.all())
+module.exports.all = () => {
+  const b = fs.readFileSync(path.join(__dirname, '../build.js'), 'utf8'), m = /const order = (\[[\s\S]*?\])/.exec(b);
+  return eval(m[1]).filter(n => !['i18n', 'audio', 'look', 'look_machine', 'render', 'game'].includes(n) && fs.existsSync(path.join(__dirname, '../src', n + '.js'))).map(n => n + '.js');
 };

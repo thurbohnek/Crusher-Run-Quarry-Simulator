@@ -4,8 +4,30 @@
  * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
-/* stations.js — the list of machines a player can own and run himself, besides the jaw. The contract is in docs/STATIONS.md */
+/* ============================================================
+   stations.js — the machines a player can own and run himself, besides the jaw. The contract is in docs/STATIONS.md.
+   A machine's own file calls Stations.add({...}) (cone_station.js is an example). The money is in career.js, the screen in game.js.
+
+   About ui (what game.js does with it):
+   - t, small, cls of a button, and lab and sub of a gauge, may be a text or a function that returns one.
+   - on() of a button and tog() of an AUTO may return a message: 'text' or ['text', 'warn' | 'bad']. It is shown on the tip line
+     for a few seconds.
+   - a row may have big: the step of its − and + (step is the slider's); with auto, the − button is the AUTO button.
+   - gauges: get() 0..max. Over hot it turns red; under band[0] amber.
+   ============================================================ */
 const Stations = (() => {
   const all = [];
-  return { all, add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); }, get: (id) => all.find(x => x.id === id) || null, owned: (s) => all.filter(d => d.owned(s)) };
+  const on = (d, s) => { try { return !!d.owned(s); } catch (e) { return false; } };
+  // what a sim says about itself, whatever state it is in: never NaN, never an exception
+  const num = (v, lo, hi, d = 0) => { const x = typeof v === 'number' && isFinite(v) ? v : d; return x < lo ? lo : x > hi ? hi : x; };
+  return {
+    all,
+    add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); },
+    get: (id) => all.find(x => x.id === id) || null,
+    owned: (s) => s && s.up ? all.filter(d => on(d, s)) : [],
+    good: (sim) => sim.m && sim.m.state === 'run' ? num(sim.good, 0, 1) : 0,
+    tph: (sim) => num(sim.tphNow, 0, 1e5),
+    // settings a sim wants kept: plain JSON of a sensible size, or null
+    settings(sim) { try { const t = JSON.stringify(sim.settings()); return t && t[0] === '{' && t.length < 2000 ? JSON.parse(t) : null; } catch (e) { return null; } }
+  };
 })();
