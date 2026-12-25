@@ -531,5 +531,12 @@ texts: {
 "Video bonus": "Video-Bonus",
 "Bonus added": "Bonus gutgeschrieben",
 "▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Video ansehen: doppelte Tonnen (+{n0} t)",
-"Tonnes doubled": "Tonnen verdoppelt"
+"Tonnes doubled": "Tonnen verdoppelt",
+"Metal detector on the feeder": "Metalldetektor am Aufgeber",
+"A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.": "Eine Spule um den Aufgeber, vor dem Brecher. Kommt Stahl, stoppt sie den Aufgeber und eine Lampe blinkt: Hol den Stahl mit der Kette heraus, dann läuft der Aufgeber von selbst wieder an. Das schützt die Druckplatte. Drück + am Aufgeber, wenn du den Stahl durchlassen willst.",
+"METAL DETECTOR": "METALLDETEKTOR",
+"Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.": "Metalldetektor: Stahl auf dem Aufgeber. Hol ihn mit der Kette heraus, dann läuft der Aufgeber wieder an.",
+"The steel is out. The feeder is running again.": "Der Stahl ist draußen. Der Aufgeber läuft wieder.",
+"Or save up for a bigger one": "Oder spar auf einen größeren",
+"You do not have to buy every size. Skip one and put the money towards the next.": "Du musst nicht jede Größe kaufen. Lass eine aus und leg das Geld für die nächste zurück."
 } });

@@ -1429,5 +1429,12 @@ texts: {
 "Video bonus": "Bônus do vídeo",
 "Bonus added": "Bônus adicionado",
 "▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Ver um vídeo: o dobro de toneladas (+{n0} t)",
-"Tonnes doubled": "Toneladas em dobro"
+"Tonnes doubled": "Toneladas em dobro",
+"Metal detector on the feeder": "Detector de metais no alimentador",
+"A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.": "Uma bobina em volta do alimentador, antes das mandíbulas. Quando vem aço, ela para o alimentador e uma lâmpada pisca: tire o aço com a corrente e o alimentador volta sozinho. É isso que salva a abanadeira. Aperte + no alimentador se quiser deixar o aço passar.",
+"METAL DETECTOR": "DETECTOR METAL",
+"Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.": "Detector de metais: aço no alimentador. Tire com a corrente e o alimentador volta a andar.",
+"The steel is out. The feeder is running again.": "O aço saiu. O alimentador está andando de novo.",
+"Or save up for a bigger one": "Ou junte para um maior",
+"You do not have to buy every size. Skip one and put the money towards the next.": "Você não precisa comprar todos os tamanhos. Pule um e guarde o dinheiro para o próximo."
 } });

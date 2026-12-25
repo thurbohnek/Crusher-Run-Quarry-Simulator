@@ -16,15 +16,15 @@
 // world units: 1 = 1 mm; x = 0 is the shaft; y down
 const VG = { R: 380, EYE: 104, RT: -190, RB: 30, YM: -80, XW: 860, ROOF: -300, SH: 130, LIP: 640, NB: 43, DY: 10, HOP: [[300, -600], [112, -408]], TUBE: -214, HUB: 150, FEED_Y: -706, FEED_X: -336, FEED_X0: -860, CAS: [[232, -486], [470, -318]], OUTY: 905 };
 const VSI760 = { id: 'vsi', name: 'VSI 760', mmpx: 1, kw: 160, kg: 9800, K: 10, store: 4, tipR: [45, 75], tip: 60, casR: [0, 40], tph: [30, 180], feedMm: [9, 45], rust: 0.05, paint: [[198, 192, 176], [120, 34, 30]], feedV: 900,
-  aimLoad: 0.72, aimLevel: 0.5, wearJob: 'tips', pileR: 430, belt: { x0: 520, y: 1000, inc: -640, hx: -1160, hy: 790, scale: -590 }, LIFE: 22, STEELS: [260, 560], OUTCAP: 205, BIN: 15 };   // LIFE: tonnes of gneiss a set of tips lasts (EST, shortened); BIN: kg in the slice when the hopper is full
+  aimLoad: 0.86, aimLevel: 0.6, wearJob: 'tips', pileR: 430, belt: { x0: 520, y: 1000, inc: -640, hx: -1160, hy: 790, scale: -590 }, LIFE: 22, STEELS: [260, 560], OUTCAP: 205, BIN: 15 };   // LIFE: tonnes of gneiss a set of tips lasts (EST, shortened); BIN: kg in the slice when the hopper is full
 class VsiSim extends MillBase {
   constructor(s, o = {}) {
     const T = VSI760, S = o.set && typeof o.set === 'object' ? o.set : {}, n = MillBase.num; super(T, s, o);
     this.set = { tip: n(S.tip, T.tip, T.tipR[0], T.tipR[1]), cas: n(S.cas, 20, T.casR[0], T.casR[1]), tph: n(S.tph, 90, 0, T.tph[1]), auto: S.auto !== false };
     const W = Array.isArray(S.wear) ? S.wear : [], B = Array.isArray(S.broken) ? S.broken : []; this.wear = [0, 1, 2].map(i => n(W[i], 0, 0, 1.1)); this.broken = [0, 1, 2].map(i => B[i] ? 1 : 0); this.wearK = [0, 1, 2].map(() => 0.88 + this.rng() * 0.24); this.pileT = n(S.pile, 0, 0, 90);
-    this.bed = [new Float64Array(VG.NB), new Float64Array(VG.NB)]; const b0 = n(S.bed, 0, 0, 1); this.bedM = new Float64Array(VG.NB); for (let j = 0; j < VG.NB; j++) { this.bedM[j] = VsiSim.bedMax(VG.ROOF + (j + 0.5) * VG.DY); this.bed[0][j] = this.bed[1][j] = this.bedM[j] * b0; } this.bal.in += this.bedKg();
+    this.bed = [new Float64Array(VG.NB), new Float64Array(VG.NB)]; const b0 = Math.max(0.82, n(S.bed, 0, 0, 1)); this.bedM = new Float64Array(VG.NB); for (let j = 0; j < VG.NB; j++) { this.bedM[j] = VsiSim.bedMax(VG.ROOF + (j + 0.5) * VG.DY); this.bed[0][j] = this.bed[1][j] = this.bedM[j] * b0; } this.bal.in += this.bedKg();
     this.bin = 0; this.binMix = []; this.pit = []; this.pitKg = 0; this.lid = 0; this.cas = [[], []]; this.outDebt = 0; this.rotDebt = 0; this.casDebt = 0; this.bareT = 0; this.jet = 0; this.wetT = 0; this.nextWet = 80 + this.rng() * 90; this.nextSteel = lerp(T.STEELS[0], T.STEELS[1], this.rng()); this.binRun = 0;
-    this.drive0();
+    this.world = new Phys.World(); this.flash = []; this.crust = 0; this.drive0();
   }
   wRated() { return this.tier.tip * 1000 / VG.R; }
   wWanted() { return this.set.tip * 1000 / VG.R; }
@@ -34,7 +34,7 @@ class VsiSim extends MillBase {
   get bedFill() { let a = 0, b = 0; for (let j = 0; j < VG.NB; j++) { a += this.bed[0][j] + this.bed[1][j]; b += this.bedM[j] * 2; } return clamp(a / b, 0, 1); }
   bedKg() { let a = 0; for (let j = 0; j < VG.NB; j++) a += this.bed[0][j] + this.bed[1][j]; return a * VsiSim.KGA; }
   bedAt(s, y) { const t = (y - VG.ROOF) / VG.DY - 0.5, j = clamp(Math.floor(t), 0, VG.NB - 2), f = clamp(t - j, 0, 1), b = this.bed[s]; return b[j] * (1 - f) + b[j + 1] * f; }
-  unbalance() { const m = (this.wear[0] + this.wear[1] + this.wear[2]) / 3; let u = 0; for (let i = 0; i < 3; i++) u += Math.abs(this.wear[i] - m) * 0.55 + this.broken[i] * 0.46; if (this.broken[0] + this.broken[1] + this.broken[2] === 3) u = 0.5; return u; }
+  unbalance() { const m = (this.wear[0] + this.wear[1] + this.wear[2]) / 3; let u = 0; for (let i = 0; i < 3; i++) u += Math.abs(this.wear[i] - m) * 0.55 + this.broken[i] * 0.46; if (this.broken[0] + this.broken[1] + this.broken[2] === 3) u = 0.5; return u + (this.jam && this.jam.kind === 'crust' ? 0.12 + 0.05 * this.jam.hp : 0); }
   // ---------- feed belt and hopper ----------
   feedStep(dt) {
     const T = this.tier; if (this.level > 1.0) this.holdFeed = true; else if (this.level < 0.8) this.holdFeed = false;
@@ -49,7 +49,7 @@ class VsiSim extends MillBase {
   }
   binStep(dt) {
     const T = this.tier, M = this.m, open = M.state === 'run' && M.w > 0.7 * M.w0 && this.lid < 0.01 && !this.svc && this.pitKg < 12, c = this.set.cas / 100, cap = 200 / 3.6 / this.K, want = Math.min(cap, (this.bin / T.BIN) * 1.7 * cap); if (!open || this.bin <= 0) return;
-    this.binRun += want * dt * 36; this.rotDebt = Math.min(0.7, this.rotDebt + want * (1 - c) * dt); this.casDebt = Math.min(0.7, this.casDebt + want * c * dt);
+    this.binRun += want * dt * 36; const J = this.jam, plug = J && J.kind === 'plug' && J.set ? 0.45 : 1; this.rotDebt = Math.min(0.7, this.rotDebt + want * (1 - c) * plug * dt); this.casDebt = Math.min(0.7, this.casDebt + want * c * dt);
     const Q = this.binMix; while (Q.length && (this.rotDebt > 0 || this.casDebt > 0)) {
       const p = Q.shift(); this.bin -= p.kg; const s = this.rng() < 0.5 ? -1 : 1; p.vr = (this.rng() - 0.5) * 14; this.parts.push(p); p.gone = 0;
       if (this.casDebt > this.rotDebt && !p.mat.steel) { this.casDebt -= p.kg; p.st = 5; p.s = s; p.q = 0; p.o = (this.rng() - 0.5) * 60; p.vx = 0; p.vy = 0; p.x = s * VG.CAS[0][0]; p.y = VG.CAS[0][1]; }
@@ -57,6 +57,29 @@ class VsiSim extends MillBase {
     }
     if (this.bin < 0) this.bin = 0;
   }
+  // ---------- stuck stone: a lump in the feed tube, or stone and mud caked on the rotor ----------
+  makeJam() {
+    if (this.jamN % 2 === 0) {
+      const P = [[-112, -40], [-60, -96], [40, -104], [106, -52], [96, 24], [58, 84], [-34, 92], [-92, 34]].map(([x, y]) => ({ x: x * (0.95 + this.rng() * 0.08), y: y * (0.9 + this.rng() * 0.15), f: false })), b = this.addRock(P, -1040, VG.FEED_Y - 92, 0.2, this.pickMat(), {}); if (!b) return false; this.jamKg = this.tier.BIN * 0.22; b.rock.mass = this.jamKg; this.take(this.jamKg); this.jam = { kind: 'plug', b, x: b.x, y: b.y, r: 105, hp: 4, hp0: 4, t: 0, hit: 0 }; return true;
+    }
+    this.crust = 1; this.jam = { kind: 'crust', x: 0, y: VG.RT, r: 120, hp: 5, hp0: 5, t: 0, hit: 0, set: 1, kg: 0 }; return true;
+  }
+  jamHold(dt) {
+    const J = this.jam; if (!J) return; if (J.kind === 'crust') { J.x = Math.sin(this.vis + 0.5) * 285; J.y = VG.RT - 34; J.front = Math.cos(this.vis + 0.5); return; }
+    const b = J.b, x1 = VG.FEED_X; if (!J.set) { if (b.x < x1) { b.x += this.feedV * dt; b.y = VG.FEED_Y - 92; J.vy = 0; } else { J.vy += this.g * dt; b.y += J.vy * dt; b.x += (0 - b.x) * Math.min(1, dt * 7); b.a += (0 - b.a) * Math.min(1, dt * 6); if (b.y > -418) { b.y = -418; b.x = 0; b.a = 0; J.set = 1; J.t = 0; this.kick = 1.3; this.emit('impact', { x: 0, y: -418, v: 6, m: 150 }); this.emit('dust', { x: 0, y: -400, amount: 0.8, mat: b.rock.mat.key }); } } } else { b.x = 0; b.y = -418 + J.hit * 8; }
+    J.x = b.x; J.y = b.y;
+  }
+  onJam(J, x, y) { return J.kind === 'crust' ? Math.abs(x) < VG.R + 80 && y > VG.RT - 130 && y < VG.RB + 90 : Math.hypot(x - J.x, y - J.y) < J.r + 70; }
+  jamBlow(J, x, y) {
+    if (J.kind === 'crust') { x = J.x; y = J.y; this.emit('sledge', { x, y, E: 260, mat: 'jord' }); this.chunks(x, y - 20, 7, 0.4); return; }
+    const r = J.b.rock, p = J.b.toLocal(x, y); this.emit('sledge', { x, y, E: 420, mat: r.mat.key }); if (J.hp > 0) this.addCrack(r, clamp(p.x, -80, 80) * 0.7, clamp(p.y, -70, 70) * 0.7, this.rng() * 3, 0.55 + 0.15 * (J.hp0 - J.hp)); r.dirty = true;
+  }
+  chunks(x, y, n, kg) { const m = this.pickMat(); this.take(kg); for (let i = 0; i < n; i++) { const p = this.grain(x + (this.rng() - 0.5) * 90, y - this.rng() * 30, (this.rng() - 0.5) * 900, -200 - 500 * this.rng(), kg / n, 12 + 22 * this.rng(), m, 0.1); p.hitT = this.time; } }
+  jamGone(J) {
+    if (J.kind === 'crust') { this.crust = 0; this.chunks(J.x, J.y, 8, 0.4); this.emit('split', { x: J.x, y: J.y }); return; }
+    const r = J.b.rock, n = 26; let left = this.jamKg; this.removeRock(J.b); this.emit('split', { x: 0, y: -418, mat: r.mat.key }); for (let i = 0; i < n; i++) { const kg = i === n - 1 ? left : this.jamKg / n; left -= kg; const p = this.grain((this.rng() - 0.5) * 170, -430 + (this.rng() - 0.5) * 130, 0, 200, kg, 20 + 24 * this.rng(), r.mat, 0.2, 6); p.s = this.rng() < 0.5 ? -1 : 1; p.x = clamp(p.x, -78, 78); }
+  }
+  crewWork() { return this.broken.some(Boolean) || Math.max(...this.wear) > 0.97 ? () => this.newTips() : null; }
   // ---------- a blow: v m/s, eff: how much of it breaks stone. The pieces share the mass exactly ----------
   blow(p, v, eff, s) {
     if (p.mat.steel || p.size < 1.6) return; const E = 0.5 * v * v * eff, N = 0.6 * Rocks.bondJ(p.mat, 1, p.size, p.size * 0.5), k = E / N; this.D.hits = (this.D.hits || 0) + 1; p.flat *= 0.45;   // knocked round
@@ -70,6 +93,7 @@ class VsiSim extends MillBase {
   hitBed(p, s) {
     const j = clamp(Math.floor((p.y - VG.ROOF) / VG.DY), 0, VG.NB - 1), b = this.bed[s > 0 ? 1 : 0], d = b[j], v = Math.abs(p.vx) * this.mmpx / 1000 * (p.vk || 1); p.vk = 1; p.hot = 0;
     if (p.mat.steel) { this.emit('sparks', { x: p.x, y: p.y }); this.emit('impact', { x: p.x, y: p.y, v: 8, m: 20, steel: true }); }
+    if (this.flash.length < 14) this.flash.push({ x: p.x, y: p.y, r: 8 + p.r, s, t: 0 }); if (p.size > 34) this.kick = Math.max(this.kick, 0.16);
     const bare = d < 14; if (bare) { this.bareT = 1; if (this.rng() < 0.12) this.emit('impact', { x: p.x, y: p.y, v: 5, m: 1.5, steel: true, mat: p.mat.key }); }
     this.blow(p, v, bare ? 0.36 : 0.62, s); p.vx = -s * (120 + 420 * this.rng()); p.vy = -260 * this.rng() + 160 * this.rng(); p.vr = (this.rng() - 0.5) * 30;
     // some of it stays in the bed until the bed is as thick as it can lie
@@ -84,7 +108,7 @@ class VsiSim extends MillBase {
   }
   // ---------- grains ----------
   tick(dt) {
-    this.drive(dt); this.serviceStep(dt); this.feedStep(dt); this.binStep(dt); const u = clamp(this.m.w / this.wRated(), 0, 1.3); this.vp = 900 + 2300 * u; this.jet *= Math.exp(-dt * 6); this.bareT = Math.max(0, this.bareT - dt); if (this.stepN % 6 === 0) this.bedStep(dt * 6); this.partStep(dt);
+    this.drive(dt); this.serviceStep(dt); this.feedStep(dt); this.binStep(dt); this.jamHold(dt); for (const f of this.flash) f.t += dt; while (this.flash.length && this.flash[0].t > 0.28) this.flash.shift(); const u = clamp(this.m.w / this.wRated(), 0, 1.3); this.vp = 700 + 1750 * u; this.jet *= Math.exp(-dt * 6); this.bareT = Math.max(0, this.bareT - dt); if (this.stepN % 6 === 0) this.bedStep(dt * 6); this.partStep(dt);
   }
   portAt(s) { for (let i = 0; i < 3; i++) if (Math.sin(this.vis + i * TAU / 3) * s > 0.62) return i; return -1; }
   partStep(dt) {
@@ -145,30 +169,32 @@ class VsiSim extends MillBase {
   inside() { return super.inside() + this.bedKg() + this.binMix.reduce((a, p) => a + (p.mat.steel ? 0 : p.kg), 0) + this.pit.reduce((a, p) => a + p.kg, 0) - this.parts.reduce((a, p) => a + (p.mat.steel && !p.counted ? p.kg : 0), 0); }
   meters(dt) { const lv = this.bin / this.tier.BIN; this.level += (lv - this.level) * Math.min(1, dt * 4); this.baseMeters(dt); }
   // much sand and cubical stone in many tonnes, without shaking
-  value() { const c = this.cubic ?? 0.7, f = clamp((this.passing(4) ?? 0.2) / 0.21, 0.5, 1.3); return this.tphNow / 158 * lerp(0.6, 1.25, clamp((c - 0.6) / 0.35, 0, 1)) * f * (1 - 0.6 * clamp(this.vib, 0, 1)) * (1 - clamp((this.load - 1.02) * 2, 0, 0.5)); }
+  value() { const c = this.cubic ?? 0.7, f = clamp((this.passing(4) ?? 0.2) / 0.21, 0.5, 1.3); return this.tphNow / 126 * lerp(0.6, 1.25, clamp((c - 0.6) / 0.35, 0, 1)) * f * (1 - 0.6 * clamp(this.vib, 0, 1)) * (1 - clamp((this.load - 1.02) * 2, 0, 0.5)); }
   tip() {
-    const M = this.m, S = this.svc, w = Math.max(...this.wear), b = this.broken.filter(Boolean).length;
-    if (S) return S.kind === 'clear' ? ['Emptying the chute under the rotor.', 'warn'] : [M.w > 0 ? 'Slowing down before the lid can open.' : 'The lid is up. New tips are being fitted.', 'warn'];
-    if (M.state === 'trip') return [M.why === 'vibration' ? 'Stopped by vibration: the rotor is out of balance. Press Tips.' : M.why === 'stall' ? 'Stone piled up under the rotor and stopped it. Press Start.' : 'The motor got too hot from overload. Press Start.', 'bad'];
+    const M = this.m, S = this.svc, J = this.jam, w = Math.max(...this.wear), b = this.broken.filter(Boolean).length, crew = this.set.auto ? ' The crew is on its way.' : '';
+    if (S) return S.kind === 'clear' ? ['Emptying the chute.', 'warn'] : [M.w > 0 ? 'Slowing down for new tips.' : 'The lid is up. Fitting new tips.', 'warn'];
+    if (M.state === 'trip') return [M.why === 'vibration' ? 'It shook too much. Press Tips.' : M.why === 'stall' ? 'Stone piled up under the rotor. Press Start.' : 'The motor got too hot. Press Start.', 'bad'];
     if (M.state === 'stop') return ['Standing still. Press Start.', 'warn'];
-    if (M.runup > 0 && M.w < 0.9 * M.w0) return ['Running up. The gate opens when the speed is there.', ''];
-    if (this.pitKg > 5) return ['The stone does not get away fast enough and piles up. Feed less!', 'bad'];
-    if (b) return ['A tip is broken and the rotor shakes. Press Tips, or slow it down.', 'bad'];
-    if (this.load > 1.05) return ['The motor is overloaded. Feed less, slow down or use more cascade.', 'warn'];
-    if (w > 0.85) return ['The tips are nearly worn out. Press Tips before one breaks.', 'warn'];
-    if (this.vib > 0.3) return ['The tips wear unevenly and the rotor shakes.', 'warn'];
-    if (this.holdFeed) return ['Hopper full. The feed waits.', 'warn'];
+    if (M.runup > 0 && M.w < 0.9 * M.w0) return ['Running up. The stone comes at full speed.', ''];
+    if (J && J.set) return J.kind === 'plug' ? ['A lump blocks the rotor. Tap it to break it!', 'bad'] : ['Stone has caked on the rotor. Tap to knock it off!', 'bad'];
+    if (this.pitKg > 5) return ['Stone piles up below. Feed less!', 'bad'];
+    if (b) return ['A tip is broken and the rotor shakes. Press Tips.' + crew, 'bad'];
+    if (this.load > 1.05) return ['Too much for the motor. Feed less.', 'warn'];
+    if (w > 0.85) return ['The tips are nearly worn out. Press Tips.', 'warn'];
+    if (this.vib > 0.3) return ['Uneven tips make the rotor shake. Press Tips.', 'warn'];
+    if (this.rush > 0) return ['Well done! The stone runs again.', ''];
     if (this.wetT > 0) return ['Wet stone: the chute takes less now.', 'warn'];
-    if (this.bedFill < 0.6) return ['The stone bed is building up. Until then the wall takes the blows.', ''];
-    if (this.time > 15 && this.load < 0.5 && this.level < 0.3) return ['The rotor has room for more stone.', ''];
-    return ['Stone breaks stone: sand and cubical chips.', ''];
+    if (!this.set.auto && this.load < 0.82) return ['There is room for more. Feed more.', ''];
+    if (this.good > 0.95) return ['Full speed! It cannot run better.', '']; return ['Stone breaks stone: sand and square chips.', ''];
   }
 }
 VsiSim.KGA = 1.7e3 * 1e-9 * 30 * VG.DY;   // kg for one unit of thickness in one step of the bed: packed stone, a slice 30 mm deep (EST)
 
+for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize']) VsiSim.prototype[k] = Sim.prototype[k];
+
 if (typeof Stations !== 'undefined') Stations.add({
   id: 'vsi', name: 'VSI sand crusher', short: 'VSI', blurb: 'A fast rotor throws stone against stone: sand and cubical chips', owned: (s) => !!(s.up && s.up.vsi), kind: 'secondary',
-  make: (s, o) => new VsiSim(s, o || {}),
+  make: (s, o) => new VsiSim(s, o || {}).warm(3.5),
   ui: {
     views: { Whole: [-1000, -840, 1180, 1190], Chamber: [-900, -640, 900, 420], Rotor: [-40, -520, 900, 420] },
     rows: (s) => [MillBase.feedRow(s, 5),
@@ -177,6 +203,6 @@ if (typeof Stations !== 'undefined') Stations.add({
     btns: (s) => [MillBase.startBtn(s), { t: 'Tips', small: 'new set', cls: () => s.svc && s.svc.kind === 'tips' ? 'green' : s.broken.some(Boolean) || Math.max(...s.wear) > 0.85 ? 'call' : '', on: () => { return s.newTips() ? 'The rotor stops for new tips.' : ''; } }, MillBase.slowBtn(s)],
     gauges: (s) => [{ lab: 'Motor', sub: 'load', get: () => s.load, max: 1.5, band: [0.6, 1], hot: 1.05 }, { lab: 'Hopper', sub: 'level', get: () => s.level, max: 1.2, band: [0.12, 0.85], hot: 1 }, { lab: 'Shaking', sub: 'rotor', get: () => s.vib, max: 1, band: null, hot: 0.3 }, { lab: 'Wear', sub: 'tips', get: () => Math.min(1, Math.max(...s.wear)), max: 1, band: null, hot: 0.85 }],
     tip: (s) => s.tip(),
-    help: ['The rotor throws small stones against a bed of stone, so stone breaks stone.', 'More speed makes more sand; the cascade sends extra stone past the rotor for more tonnes.', 'Worn or broken tips put the rotor out of balance: change them before it shakes itself to a stop.']
+help: ['The rotor throws stone against a bed of stone, so stone breaks stone.', 'More speed makes more sand. The cascade lets stone past the rotor for more tonnes.', 'Is something stuck? Tap it until it breaks loose.']
   }
 });

@@ -1436,5 +1436,12 @@ texts: {
 "Video bonus": "Бонус за видео",
 "Bonus added": "Бонус начислен",
 "▶ Watch a video: twice the tonnes (+{n0} t)": "▶ Смотреть видео: вдвое больше тонн (+{n0} т)",
-"Tonnes doubled": "Тонны удвоены"
+"Tonnes doubled": "Тонны удвоены",
+"Metal detector on the feeder": "Металлодетектор на питателе",
+"A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.": "Катушка вокруг питателя, перед щёками. Когда идёт сталь, она останавливает питатель и мигает лампа: достань сталь цепью, и питатель запустится сам. Именно это спасает распорную плиту. Нажми + на питателе, если хочешь пропустить сталь.",
+"METAL DETECTOR": "МЕТАЛЛОДЕТЕКТОР",
+"Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.": "Металлодетектор: на питателе сталь. Достань её цепью, и питатель запустится снова.",
+"The steel is out. The feeder is running again.": "Сталь убрана. Питатель снова работает.",
+"Or save up for a bigger one": "Или накопи на дробилку больше",
+"You do not have to buy every size. Skip one and put the money towards the next.": "Не обязательно покупать каждый размер. Пропусти один и отложи деньги на следующий."
 } });
