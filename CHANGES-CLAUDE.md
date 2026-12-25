@@ -8,6 +8,13 @@
 - **New:** gruskorn stemples fra ett felles ark, og steiner som ligger omtrent i ro tegnes som ett bilde. `fill`-kall per bilde med PE-400 i gang: 2078 → 589.
 - **Begge:** lasten på en lastebil utenfor bildet tegnes ikke. Tekstene i HUD-en skrives bare når de endrer seg. Classic er fortsatt lik `457f199` piksel for piksel (`look_test`).
 - `quality_test.js` har nå simulerte telefoner. Ikke testet på telefon.
+## 2026-12-25 – New-grafikken: feilsøk på glipper og løse deler (gren `look-qa`, ikke pushet)
+- Kjeften: utslitte plater viser en slipt flate i stedet for løse hvite streker. Leddplaten står tett mot mellomleggene, setet henger i en brakett, strekkstaget er festet i begge ender. Svingkjeften får ny maling med en gang.
+- Leppa over kjeften var kuttet ved x = 0, svinghjulet lå foran fundamentet på den minste knuseren, og fundamentet hadde en skjøt.
+- Materen har bein under den frie enden. Pigghammeren står på en stolpe. Høyre lysmast står bak rammen. Ingen løs fundamentbit foran beltene.
+- Skilt: SCRAP får plass på kassa, typeskiltet på PE-600 og firmanavnet på PE-1500 er ikke lenger skjult av materen, ingen halve bolter under skilt.
+- Lasset på lastebilen er en tett haug. Før så man himmelen mellom steinene.
+- `look_test` og `look_ui_test` består (Classic lik piksel for piksel). Ikke testet på telefon.
 
 ## 2026-12-25 – New-grafikken: resten av utstyret i samme stil (gren `machine-look`, ikke pushet)
 - Traktor, henger, dumpere, hjullaster, gravemaskin, brakker, plattform, lysmaster, transportbånd, magnet, scalper, beltevogn, pigghammer, kjetting og det store anlegget har nå volum, lyse kanter og skygge i New. Steiner på lasteplan og bånd har bruddflater.
