@@ -28,6 +28,7 @@ Decided by the lead chat on Ørjan's mandate ("many new machines that crush ston
 `on(fn)` · `emit` · `trimFx?()` · `soundSim?()` (what Sound.update gets) ·
 `load` (motor, 1 = rated) · `level` (0..1.2) · `tphNow` tonnes/h out now · `good` (0..1, how well it is run this moment: throughput in the green, quality of the product, no trips) ·
 `settings()` -> plain JSON to save · `dispose?()`.
+`tap?(x, y, phase)` -> bool: a finger in the picture, x, y in the machine's own units ((screen − C.ox) / C.Z), phase 'down' | 'move' | 'hold' | 'up' (send 'up' also when the touch is cancelled or a second finger comes). Called before panning: true on 'down' means the machine takes this finger until 'up', false means it moves the picture.
 `MachineSim` lays out the shared `Machine.G`. That is allowed ONLY because one machine runs at a time: `dispose()` must put every field of `Machine.G` back exactly, and `make` must work after a jaw or any other machine.
 `Render.station(sim, C, weather, opt)` draws either kind.
 

@@ -9,7 +9,7 @@ function run(s, secs, f) {
     if (i % 60 === 0) { r.bal = Math.max(r.bal, Math.abs(s.bal.in - s.bal.out - s.inside()) / Math.max(1, s.bal.in)); r.idle = s.tphNow < 5 ? r.idle + 0.5 : 0; if (i > 1800) r.idleMax = Math.max(r.idleMax, r.idle); }
     if (i % 12 === 0) for (const b of s.rocks) {
       const q = b.rock; q._in = s.world.pointQuery(b.x, b.y, z => !z.body.rock).length ? (q._in || 0) + 1 : 0; if (q._in === 12) r.inSteel++; if (!isFinite(b.x + b.y + b.a) || Math.abs(b.x) > (gyr ? 1100 : 1500) || b.y > 1100) r.away++;
-      const low = gyr ? 60 : -130; if (b.y < low || s.m.state !== 'run' || s.m.w < 0.8 * s.m.w0) { q._y = b.y; q._t = s.time; } else if (q._y === undefined || b.y > q._y + 12) { q._y = b.y; q._t = s.time; } else if (s.time - q._t > 14) { r.hang++; q._t = s.time; }
+      const low = gyr ? 60 : -130; if (b.y < low || q.jam || s.m.state !== 'run' || s.m.w < 0.8 * s.m.w0) { q._y = b.y; q._t = s.time; } else if (q._y === undefined || b.y > q._y + 12) { q._y = b.y; q._t = s.time; } else if (s.time - q._t > 14) { r.hang++; q._t = s.time; }
     }
     if (i > 1800) { r.load += s.load; r.lvl += s.level; r.good += s.good; r.tph += s.tphNow; r.n++; r.bod = Math.max(r.bod, s.rocks.length); }
   }
@@ -41,6 +41,14 @@ if (only !== 'cone' && GyrSim) {
   { let d = 0; const s = mk({ seed: 9 }), r = run(s, 140, (s, t) => { if (Math.abs(t - 2) < DT / 2) s.steel(); d = Math.max(d, s.drop); }); base(n0 + ' with steel', r); ok(s.bal.steelIn >= 1 && s.bal.steelOut >= 1 && s.D.tramps >= 1 && s.m.state === 'run', `${n0}: steel lets the mantle down ${(d * s.mmpx).toFixed(0)} mm and comes out (${s.bal.steelIn} in, ${s.bal.steelOut} out)`); }
   { let hits = 0, tr = 0; const s = mk({ seed: 4 }), r = run(s, full ? 400 : 150, (s) => { if (s.stuck && s.brk.on <= 0 && s.breaker()) tr++; }); base(n0 + ' with the breaker', r); hits = s.D.blows; ok(!s.D.bridges || hits > 0, `${n0}: ${s.D.bridges} bridges, breaker sent out ${tr} times, ${hits} blows`); }
   { const s = mk({ seed: 6 }), r = run(s, 120, (s, t) => { s.set.auto = false; s.set.tph = 0; void t; }); ok(s.tphNow < 5 && s.pocket.kg < GG.POCKET.cap * 0.2, `${n0}: no trucks: the machine runs empty`); s.callTruck(); run(s, 12); ok(s.D.trucks >= 1, n0 + ': a truck can be called'); void r; }
+}
+// stone that is stuck: the player's finger frees it at once, a finger elsewhere moves the picture, and the crew does it when nobody helps
+for (const [n, f] of [...CONES.map(T => [T.name, () => new ConeSim({ size: T.id, seed: 5 })]), [`Gyratory`, () => new GyrSim({ seed: 7 })]]) {
+  if (only && (only === 'gyr') !== (n === 'Gyratory')) continue; const find = (s, max) => { for (let i = 0; i < max * 120 && !s.jam; i++) { s.step(DT); s.fx.length = 0; } return s.jam; }, gone = (s, b, max, g) => { let i = 0; for (; i < max * 120 && s.jam && s.jam.b === b; i++) { if (g) g(i); s.step(DT); s.fx.length = 0; } return i * DT; };
+  { const s = f(), j = find(s, 200); ok(!!j, n + ': something gets stuck'); if (j) { const b = j.b; ok(!s.tap(b.x + 900, b.y + 700, 'down') && !s.tap(0, 0, 'move') && !s.tap(0, 0, 'up'), n + ': a finger elsewhere is not taken'); ok(s.tap(b.x, b.y, 'down'), n + ': a finger on it is'); const t = gone(s, b, 9, () => s.tap(b.x, b.y, 'hold')); s.tap(0, 0, 'up'); ok(t > 0.3 && t < 4, `${n}: held, it is free after ${t.toFixed(1)} s`); const m = Math.abs(s.bal.in - s.bal.out - s.inside()) / s.bal.in; ok(m < 1e-6, n + ': and no kilo is lost'); } }
+  { const s = f(), j = find(s, 200); if (j) { const b = j.b; let k = 0; const t = gone(s, b, 12, (i) => { if (i % 45 === 0) { s.tap(b.x, b.y, 'down'); k++; } if (i % 45 === 12) s.tap(b.x, b.y, 'up'); }); ok(t < 6, `${n}: with quick taps (${k}) after ${t.toFixed(1)} s`); } }
+  { const s = f(), j = find(s, 200); if (j) { const t = gone(s, j.b, 60); ok(t > 5 && t < 30, `${n}: left alone, the crew frees it after ${t.toFixed(0)} s`); } }
+  { const s = f(), N = full ? 900 : 300; let k = 0, was = 0; for (let i = 0; i < N * 120; i++) { s.step(DT); s.fx.length = 0; const j = s.jam ? 1 : 0; if (j && !was) k++; was = j; } const per = k / N * 150; ok(per >= 1 && per <= 5.5, `${n}: stuck ${per.toFixed(1)} times in 150 s`); }
 }
 // damaged settings
 for (const [n, f, id] of [['cone', (set) => new ConeSim({ size: 1, seed: 1, set })], ['gyratory', (set) => new GyrSim({ seed: 1, set })]]) {

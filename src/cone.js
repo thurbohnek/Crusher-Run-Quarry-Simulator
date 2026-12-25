@@ -43,7 +43,7 @@ class ConeSim {
     this.mat = MATS[o.mat || 'gneis'];
     this.SZ = ConeSim.SZ;
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, T.tph[1] * 1.15, o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
-    this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
+    this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0; this.slab = null; this.slabT = 20 + this.rng() * 14; this.kick = 0; this.slowT = 0; this.loadS = 0; this.load = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
     this.source = o.source || 'belt';                     // 'belt': its own feed belt; 'ext': something above drops stones in (offer)
     this.debt = 0; this.pileT = 0; this.lift = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
     this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0 };
@@ -123,6 +123,40 @@ class ConeSim {
   setCss(v) { this.set.css = clamp(v, this.tier.css[0], this.tier.css[1]); }
   start() { const M = this.m; if (M.state !== 'stop') return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
   stop() { const M = this.m; if (M.state !== 'run') return false; M.state = 'stop'; this.emit('stop'); return true; }
+  // ---------- a flat slab across the feed opening ----------
+  // A few times a shift a long flat stone comes down the wrong way and lies like a lid over one side: that side runs empty. The player
+  // gets a pry bar under it (tap or hold); the crew does it too, but slowly. While it lies there it is held in place, not simulated.
+  slabPose(s) { const y = this.bowlB.y, k = s ? 1 : -1; return { x: k * 254, y: -92 + y, a: k * -0.34 }; }
+  slabStep(dt) {
+    let S = this.slab; const on = this.m.state === 'run' && this.clearing <= 0;
+    if (!S) { if (on && !this.tramp && this.level > 0.45 && this.source === 'belt' && (this.slabT -= dt) <= 0) this.slabDue = 1; return; }
+    const b = S.b; if (b.dead) { this.slab = null; this.slabT = 30 + this.rng() * 22; return; } S.t += dt;
+    const go = (x, y, a, T) => { b.vx = (x - b.x) / T; b.vy = (y - b.y) / T; b.w = Math.atan2(Math.sin(2 * (a - b.a)), Math.cos(2 * (a - b.a))) / 2 / T; };
+    if (S.ph === 'fall') {
+      if (b.y < -330) { if (S.t > 9) { this.slab = null; this.slabT = 20; } else S.in = 0; return; } if ((S.in += dt) < 0.16) return;
+      S.s = b.x > 0 ? 1 : 0; S.ph = 'seat'; S.t = 0; b.rock.jam = 1; b.type = Phys.KINEMATIC; b.invM = b.invI = 0;
+    }
+    const s = S.s, k = s ? 1 : -1, P = this.slabPose(s);
+    if (S.ph === 'seat') { go(P.x, P.y, P.a, Math.max(dt, 0.2 - S.t)); if (S.t >= 0.2) { S.ph = 'jam'; S.t = 0; this.D.slabs = (this.D.slabs || 0) + 1; this.kick = 3; this.emit('impact', { x: b.x, y: b.y, v: 2.6, m: 120, mat: this.mat.key }); this.emit('thud', { x: b.x, y: b.y, m: 100, v: 2, mat: this.mat.key }); this.event('jam'); } }
+    else if (S.ph === 'jam') {
+      if (S.down > 0) { S.down -= dt; S.work += dt * 0.85; S.hand = 1; } else if (S.t > 10) { S.work += dt * 0.28; S.hand = 0; } else S.work = Math.max(0, S.work - dt * 0.12);
+      S.push = (S.push || 0) + ((S.down > 0 || S.t > 10 ? 1 : 0) - (S.push || 0)) * Math.min(1, dt * 14); if (this.clearing > 0) S.work = 1;
+      if (S.down > 0 && this.rng() < dt * 7) this.emit('grind', { x: b.x + k * 90, y: b.y, mass: 0.3 });
+      const w = clamp(S.work, 0, 1), sh = S.push * Math.sin(this.time * 34) * 0.012; go(P.x + k * 6 * w, P.y - 26 * w, P.a - k * (0.24 * w * w + sh), Math.max(dt, 0.05));
+      if (S.work >= 1) { S.ph = 'tip'; S.t = 0; this.D.freed2 = (this.D.freed2 || 0) + 1; if (S.hand && S.down > 0) { this.slowT = 0.3; this.kick = 4; this.gift = 9; } this.emit('split', { x: b.x, y: b.y, mat: this.mat.key }); this.event('unjam', { hand: !!S.hand }); }
+    } else { go(k * 268, 6 + this.bowlB.y * 0.6, k * 0.98, Math.max(dt, 0.34 - S.t)); if (S.t >= 0.34) { b.rock.jam = 0; b.type = Phys.DYNAMIC; b.setMass(b.rock.mass, b.rock.mass * Poly.inertia(b.rock.poly)); b.w = 0; b.vx = k * 60; b.vy = 260; this.slab = null; this.slabT = 32 + this.rng() * 24; } }
+  }
+  addSlab(v) {
+    const u = this.rng, L = 118, h = 24, p = [[-L, -h * 0.5], [-L * 0.8, -h], [L * 0.55, -h * 0.94], [L, -h * 0.3], [L * 0.93, h * 0.7], [L * 0.2, h], [-L * 0.88, h * 0.8]].map(([x, y]) => ({ x: x + (u() - 0.5) * 8, y: y + (u() - 0.5) * 5, f: false })), c = Poly.centroid(p), b = this.addRock(p.map(q => ({ x: q.x - c.x, y: q.y - c.y, f: false })), CG.FEED_X0, CG.FEED_Y - 40, 0.03, this.mat, { fol: 0 });
+    if (!b) return; b.vx = v; this.take(b.rock.mass); this.slab = { b, ph: 'fall', t: 0, in: 0, s: 0, work: 0, down: 0, push: 0 };
+  }
+  // the player's finger in the picture (x, y in the machine's units). true: it was meant for the slab, the picture must not move with it
+  tap(x, y, phase) {
+    const S = this.slab; if (phase === 'up') { const h = this.held; this.held = false; if (S) S.down = Math.min(S.down, 0.12); return !!h; }
+    if (phase === 'down') { this.held = !!S && S.ph === 'jam' && Math.hypot(Math.max(0, Math.abs(x - S.b.x) - 110), Math.max(0, Math.abs(y - S.b.y) - 40)) < 80; if (this.held) { S.work += 0.2; S.down = 1.5; this.emit('grind', { x: S.b.x, y: S.b.y, mass: 0.4 }); } return this.held; }
+    if (this.held && S && S.ph === 'jam') S.down = 1.5; return !!this.held;
+  }
+  get jam() { const S = this.slab; return S && S.ph === 'jam' ? { x: S.b.x, y: S.b.y - 50, work: clamp(S.work, 0, 1), b: S.b, hand: S.down > 0 } : null; }
   // the clearing stroke: the cylinders push the bowl right up and the chamber empties; possible when the head stands or runs
   clear() { if (this.clearing > 0) return false; this.clearing = 3.4; if (this.m.state === 'trip') this.m.state = 'stop'; this.emit('clearing', { hydro: true }); return true; }
   on(fn) { this.listeners.push(fn); }
@@ -167,7 +201,7 @@ class ConeSim {
   feedWanted() {
     const T = this.tier; if (!this.set.auto) return this.set.tph;
     // level control: the feeder follows the level in the hopper (a real option on these machines)
-    const e = (this.target ?? 0.76) - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
+    const e = (this.target ?? 0.78) - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
     return clamp(want, 0, T.tph[1] * 1.15) * clamp(1 + (0.94 - this.load) * 5, 0, 1);   // and it holds back when the motor nears its limit
   }
   feedStep(dt) {
@@ -184,6 +218,7 @@ class ConeSim {
       const f = kg * fl; for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 2, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
       this.debt -= kg;
     }
+    if (this.slabDue) { this.slabDue = 0; this.addSlab(v); }
     if (this.steelDue) { this.steelDue = 0; this.addSteel(CG.FEED_X0, CG.FEED_Y - 40, v); }
   }
   take(kg) { this.bal.in += kg; this.inKg.push([this.time, kg]); }
@@ -207,7 +242,7 @@ class ConeSim {
     for (const [b0, cm] of tM) {
       if (cm.vn < 1 || done.has(b0) || b0.dead || cm.y < -150) continue;
       const s = cm.x > 0 ? 1 : 0, prev = new Map([[b0, null]]); let q = [b0], end = null;
-      for (let d = 0; d < 4 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tB.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || prev.has(o) || (o.x > 0 ? 1 : 0) !== s) continue; prev.set(o, b); nq.push(o); } } q = nq; }
+      for (let d = 0; d < 4 && q.length && !end; d++) { const nq = []; for (const b of q) { if (tB.has(b)) { end = b; break; } for (const arb of b.touch) { const o = arb.A.body === b ? arb.B.body : arb.A.body; if (!o.rock || o.dead || o.rock.jam || prev.has(o) || (o.x > 0 ? 1 : 0) !== s) continue; prev.set(o, b); nq.push(o); } } q = nq; }
       if (!end) continue;
       const chain = []; for (let b = end; b; b = prev.get(b)) chain.push(b);
       const cf = tB.get(end), ang = Math.atan2(cf.y - cm.y, cf.x - cm.x); let w = null, wF = Infinity; const steel = chain.find(b => b.rock.steel);
@@ -346,13 +381,20 @@ class ConeSim {
   passing(x) { const S = this.SZ; let t = 0, a = 0; for (let i = 0; i < this.hist.length; i++) t += this.hist[i]; if (t < 0.5) return null; for (let i = 0; i < S.length; i++) { const lo = i ? S[i - 1] : 0; if (x >= S[i]) a += this.hist[i]; else { a += this.hist[i] * clamp((x - lo) / (S[i] - lo), 0, 1); break; } } return a / t; }
   sizeAt(q) { if (this.passing(1) == null) return null; let lo = 0, hi = 300; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (this.passing(m) < q) lo = m; else hi = m; } return hi; }
   inside() { let k = 0; for (const b of this.rocks) if (!b.rock.steel) k += b.rock.mass; for (const p of this.parts) if (!p.counted) k += p.kg; for (const p of this.fly) if (!p.counted && !p.mat.steel) k += p.kg; return k; }
+  // every stroke is heard and seen: a full chamber grinds and breathes dust at the gap, an empty one only clacks
+  strokes() {
+    const M = this.m, w = M.w / M.w0; if (w < 0.4) return; const c = Math.sin(M.theta), was = this._c ?? c; this._c = c; for (const s of [0, 1]) if (s ? was > 0 && c <= 0 : was < 0 && c >= 0) {
+      const f = clamp(this.fill[s], 0, 1.1), k = s ? 1 : -1, y = 250; if (f > 0.5) { if (this.rng() < 0.55 * f) this.emit('grind', { x: k * 400, y, mass: 0.12 + 0.3 * f }); if (this.rng() < 0.3 * f) this.emit('dust', { x: k * (420 + this.rng() * 60), y: y + this.rng() * 90, amount: 0.3 + f * 0.5, mat: this.mat.key }); }
+      else if (f < 0.25 && this.rng() < 0.25) this.emit('impact', { x: k * 400, y, v: 0.5, m: 20, steel: true });
+    }
+  }
   // ---------- the watchman ----------
   // nothing may hang: a stone that has not come further down for some seconds while the head swings is broken where it sits, and one
   // whose middle is inside the steel is put back in the chamber (seen only when the clearing stroke ends on a packed chamber)
   watch(dt) {
     const M = this.m, on = M.state === 'run' && M.w > 0.8 * M.w0 && this.clearing <= 0 && !this.tramp;
     for (const b of this.rocks.slice()) {
-      const r = b.rock; if (b.dead) continue;
+      const r = b.rock; if (b.dead || r.jam || this.slab && this.slab.b === b) continue;
       if (b.y > CG.THROAT && this.world.pointQuery(b.x, b.y, q => q.body === this.headB || q.body === this.bowlB).length) { if ((r.inT = (r.inT || 0) + dt) > 0.4) { r.inT = 0; const s = b.x > 0 ? 1 : -1; b.x = s * 200; b.y = -190; b.vx = b.vy = b.w = 0; b.dirty = true; this.D.back = (this.D.back || 0) + 1; } } else r.inT = 0;
       if (!on || b.y < -150) { r.lowY = b.y; r.hangT = 0; continue; }
       if (r.lowY === undefined || b.y > r.lowY + 9) { r.lowY = b.y; r.hangT = 0; } else if ((r.hangT = (r.hangT || 0) + dt) > (r.steel ? 6 : 7)) {
@@ -364,15 +406,17 @@ class ConeSim {
   // 0..1: a full chamber (the green on the gauge), a motor under its limit, the ring at rest, cubical stone, a gap that is not worn wide, and nothing tripped lately
   rate(dt) {
     const M = this.m, run = M.state === 'run' && this.clearing <= 0, up = (v, a, b) => clamp((v - a) / (b - a), 0, 1); if (!run) this.calmT = M.state === 'trip' ? -12 : Math.min(this.calmT, 0); else this.calmT += dt;
-    const c = this.cubic, g = !run ? 0 : up(this.level, 0.3, 0.6) * (1 - up(this.level, 1, 1.12)) * (1 - 0.7 * up(this.load, 1.02, 1.25)) * (1 - 0.6 * up(this.bounceRate || 0, 1, 4)) * (0.65 + 0.35 * up(c ?? 0.6, 0.6, 0.85)) * (1 - 0.5 * up(this.cssTrue / this.tier.cssStd, 1.12, 1.6)) * up(this.calmT, 0, 4) * (this.tramp ? 0.5 : 1);
+    const c = this.cubic, g = !run ? 0 : up(this.level, 0.25, 0.83) * (1 - up(this.level, 1.02, 1.14)) * (0.88 + 0.12 * up(this.loadS, 0.45, 0.8)) * (1 - 0.7 * up(this.loadS, 1.02, 1.2)) * (this.jam ? 0.75 : 1) * (1 - 0.6 * up(this.bounceRate || 0, 1, 4)) * (0.65 + 0.35 * up(c ?? 0.6, 0.6, 0.85)) * (1 - 0.5 * up(this.cssTrue / this.tier.cssStd, 1.12, 1.6)) * up(this.calmT, 0, 4) * (this.tramp ? 0.5 : 1);
     this.good += (g - this.good) * Math.min(1, dt / 1.5);
   }
   // ---------- one step ----------
   step(dt) {
-    this.time += dt; this.stepN++;
-    this.drive(dt); this.bowlStep(dt); this.pose(dt); this.feedStep(dt);
+    if (this.slowT > 0) { this.slowT -= dt; dt *= 0.4; }   // the moment the slab lets go
+    this.time += dt; this.stepN++; this.kick *= Math.exp(-dt * 9); this.gift = Math.max(0, (this.gift || 0) - dt); this.loadS += (this.load - this.loadS) * Math.min(1, dt / 1.2);
+    this.drive(dt); this.bowlStep(dt); this.pose(dt); this.feedStep(dt); this.slabStep(dt); this.strokes();
     for (const b of this.rocks) { b.canSleep = false; if (!b.awake) b.wake(); if (!b.rock.steel) b.shapes[0].friction = b.y > -470 && b.y < 440 ? 0.34 : 0.72; }   // the swinging head keeps shaking the packed stones: they slip past each other instead of arching
-    this.world.step(dt); this.crushStep(dt);
+    this.world.step(dt); for (const b of this.rocks) if (b.vy < -620 && b.y > -560) b.vy = -620;   // (a squeezed stone hops, it does not fly out of the hopper)
+    this.crushStep(dt);
     for (const e of this.world.events) { if (e.speed < 170) continue; const a = e.A.body.rock, b = e.B.body.rock, m = Math.min(a ? a.mass : 1e9, b ? b.mass : 1e9); this.emit('impact', { x: e.x, y: e.y, v: e.speed * this.mmpx / 1000, m, steel: !a || !b || a.steel || b.steel, belt: e.A.tag === 'belt' || e.B.tag === 'belt', mat: (a || b).mat.key }); }
     this.world.events.length = 0;
     for (let i = this.rocks.length - 1; i >= 0; i--) {

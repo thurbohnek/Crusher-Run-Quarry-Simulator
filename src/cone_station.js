@@ -39,18 +39,21 @@
   }
   function tip(s) {
     const M = s.m;
-    if (M.state === 'trip') return ['Motor tripped: ' + (M.why === 'heat' ? 'too much load for too long.' : 'the head stalled in a packed chamber.') + ' Press Clear, then Start.', 'bad'];
-    if (s.clearing > 0) return ['Clearing. Coarse stone falls straight through.', 'warn'];
-    if (M.state === 'stop') return ['Standing still. Press Start.', 'warn'];
-    if (s.tramp) return ['Steel! The hydraulics let go so it can pass.', 'bad'];
+    if (M.state === 'trip') return ['The motor has tripped. Press Clear, then Start.', 'bad'];
+    if (s.clearing > 0) return ['Bowl up. The chamber empties.', 'warn'];
+    if (M.state === 'stop') return ['Stopped. Press Start.', 'warn'];
+    if (s.tramp) return ['Steel! The bowl lifts to let it pass.', 'warn'];
+    if (s.jam) return [s.jam.hand ? 'Hold on until it tips.' : 'A slab lies across the opening. Hold a finger on it to pry it loose.', s.jam.hand ? '' : 'bad'];
     if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
-    if (M.w < 0.72 * M.w0) return ['The head is losing speed. Stop the feed or open the setting.', 'bad'];
-    if (s.bounceRate > 2) return ['The bowl is jumping (ring bounce). Open the setting or feed less.', 'bad'];
-    if (s.load > 1.02) return ['The motor is overloaded. Open the setting or feed less.', 'warn'];
-    if (s.holdFeed) return ['Hopper full. The feed waits.', 'warn'];
-    if (s.time > 8 && s.level < LV[0]) return ['Chamber below the green: stones break one by one, coarse and flat. Feed more.', 'warn'];
-    if (s.level > LV[1]) return ['Hopper nearly full. Feed less.', 'warn'];
-    if (s.level >= LV[0]) return s.load < 0.6 ? ['Chamber full, motor to spare: a smaller setting gives a finer product.', ''] : ['Chamber full: stone crushes stone. Well run.', ''];
+    if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the setting.', 'bad'];
+    if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight. Open the setting.', 'bad'];
+    if (s.loadS > 1.04) return ['Too much for the motor. Open the setting a little.', 'warn'];
+    if (s.holdFeed) return ['Hopper full. The feed waits.', ''];
+    if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Feed more.', 'warn'];
+    if (s.wear > 0.8) return ['The liners are nearly worn out. Change them.', 'warn'];
+    if (s.cssTrue > s.tier.cssStd * 1.2 && s.set.css >= s.tier.cssStd) return ['Worn liners leave a wide gap. Close the setting a little.', 'warn'];
+    if (s.level > 1.04) return ['Nearly too full. Feed a little less.', 'warn'];
+    if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. A little more feed pays even better.', ''];
     return ['Filling the chamber.', ''];
   }
   Stations.add({
@@ -70,13 +73,13 @@
         ...(s.reline ? [{ t: 'New liners', small: () => `${Math.round((s.wear || 0) * 100)}% worn`, cls: () => s.wear > 0.85 ? 'call' : '', on: () => { s.reline(); return 'New liners in the head and the bowl.'; } }] : [])
       ],
       gauges: (s) => [
-        { lab: 'Motor', sub: '', get: () => s.load || 0, max: 1.5, band: null, hot: 1.02 },
+        { lab: 'Motor', sub: '', get: () => s.loadS || 0, max: 1.5, band: null, hot: 1.02 },
         { lab: 'Level', sub: '', get: () => s.level, max: 1.2, band: LV, hot: 1.05 },
-        { lab: 'Output', sub: () => n(s.tphOut) + ' t/h', get: () => s.tphOut / s.tier.tph[1], max: 1, band: null, hot: 9 },
-        { lab: 'Cubic', sub: '', get: () => s.cubic || 0, max: 1, band: null, hot: 9 }
+        { lab: 'Output', sub: () => n(s.tphOut) + ' t/h', get: () => s.tphOut / (s.tier.tph[1] * 0.72), max: 1, band: null, hot: 9 },
+        { lab: 'Efficiency', sub: '', get: () => s.good || 0, max: 1, band: null, hot: 9 }
       ],
       tip,
-      help: ['Stone falls in at the top and is squeezed between the swinging head and the bowl.', 'Keep the chamber in the green: a full chamber gives cubical stones. AUTO does it for you.', 'A smaller setting gives a finer product, but loads the motor. If it trips, press Clear, then Start.']
+      help: ['Stone is squeezed between the swinging head and the bowl. Keep the chamber full: that is what pays.', 'A slab lies across the opening? Hold a finger on it to pry it loose.', 'A smaller setting pays better but works the motor harder. If it trips: Clear, then Start.']
     }
   });
 })();

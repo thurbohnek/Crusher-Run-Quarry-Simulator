@@ -26,7 +26,7 @@
     if (C.cx === undefined) C = Object.assign({ cx: (360 - C.ox) / C.Z, cy: (CY - C.oy) / C.Z }, C);   // (the far hills ask for the middle of the view)
     const dt = opt.dt || 0.016; view.hour = opt.hour ?? 10; view.month = null; view.camZ = C.Z; frameNo++;
     plantLayers(sim, weather, dt, C); spriteBudget = 4; litBudget = 5; plantFresh = 0; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
-    const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || 0) * RS, sy = (Math.random() - .5) * (opt.shake || 0) * RS;
+    const L = lightAt(view.hour, weather), sx = (Math.random() - .5) * (opt.shake || sim.kick || 0) * RS, sy = (Math.random() - .5) * (opt.shake || sim.kick || 0) * RS;
     if (frameNo % 60 === 0) sweepPiles();
     ctx.setTransform(1, 0, 0, 1, 0, 0); QK = RS * clamp(Math.ceil(cam.zSettled * 4) / 4, 0.5, 1.5);
     plantOwn(sim.isPlant + (sim.tier.id ?? ''));
@@ -148,6 +148,18 @@
     const l = Math.hypot(x1 - x0, y1 - y0); g.lineCap = 'butt'; g.strokeStyle = '#17181a'; g.lineWidth = 16; g.beginPath(); g.moveTo(x0, y0 + 8); g.lineTo(x1, y1 + 8); g.stroke();
     g.setLineDash([26, 40]); g.lineDashOffset = -run % 66; g.strokeStyle = '#3a3c3f'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 7); g.lineTo(x1, y1 + 7); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo(x1, y1 + 1); g.stroke(); void l;
   }
+  // the call to use a hand: a round sign with the tool on it over what is stuck, a ring that fills as the work goes on. Always the same size on the screen
+  function plantCall(j, tool, t) {
+    if (!j) return; const R = Math.min(120, 40 / (view.camZ || 0.5)), y = j.y - R * 1.55 - (j.hand ? R * 1.1 : Math.abs(Math.sin(t * 3.4)) * R * 0.28); if (hid(j.x, y, R)) return;
+    ctx.save(); ctx.translate(j.x, clamp(y, seen.y0 + R * 2.2, 1e9)); ctx.scale(R / 100, R / 100); plantSpr('call' + tool, -112, -112, 112, 150, () => {
+      const g = ctx; g.fillStyle = 'rgba(8,10,18,.35)'; g.beginPath(); g.arc(5, 8, 104, 0, TAU); g.fill(); g.fillStyle = '#16181c'; g.beginPath(); g.moveTo(-34, 84); g.lineTo(34, 84); g.lineTo(0, 142); g.fill(); g.beginPath(); g.arc(0, 0, 104, 0, TAU); g.fill(); g.fillStyle = '#ffcb1f'; g.beginPath(); g.arc(0, 0, 78, 0, TAU); g.fill();
+      g.strokeStyle = '#16181c'; g.fillStyle = '#16181c'; g.lineCap = 'round'; g.lineJoin = 'round'; if (tool === 'bar') { g.beginPath(); g.moveTo(-60, 8); g.lineTo(2, -22); g.lineTo(12, -2); g.lineTo(-50, 28); g.fill(); g.lineWidth = 13; g.beginPath(); g.moveTo(-30, 40); g.lineTo(56, -40); g.stroke(); g.beginPath(); g.moveTo(-4, 24); g.lineTo(22, 56); g.lineTo(-30, 56); g.fill(); }
+      else { g.beginPath(); g.rect(-24, -62, 48, 62); g.fill(); g.beginPath(); g.moveTo(-11, 4); g.lineTo(11, 4); g.lineTo(5, 38); g.lineTo(0, 48); g.lineTo(-5, 38); g.fill(); g.lineWidth = 8; for (const [a, b, c, d] of [[-24, 34, -44, 22], [24, 34, 44, 22], [-20, 52, -36, 60], [20, 52, 36, 60]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } }
+    }, { light: 0 });
+    if (j.work > 0.01) { ctx.strokeStyle = '#8df06a'; ctx.lineWidth = 17; ctx.beginPath(); ctx.arc(0, 0, 91, -Math.PI / 2, -Math.PI / 2 + TAU * j.work); ctx.stroke(); } ctx.restore();
+  }
+  // its outline, pulsing, so it is plain which stone is meant
+  function plantMark(b, t, w) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,203,31,${0.6 + 0.35 * Math.sin(t * 7)})`; ctx.lineWidth = w; ctx.stroke(); ctx.restore(); }
   const swapCtx = (g, f) => { const k = ctx; ctx = g; try { f(); } finally { ctx = k; } };
 
   // ============================================================ the cone crusher
@@ -325,8 +337,14 @@
       const g = ctx, x = 236, y = -640; g.strokeStyle = '#5b6067'; g.lineWidth = 10; g.beginPath(); g.moveTo(118, -780); g.lineTo(x, -780); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e2ac22'; g.fillRect(x - 18, y, 36, 34); g.fillStyle = sim.set.auto ? '#8ff07a' : '#50564c'; g.beginPath(); g.arc(x, y + 14, 6, 0, TAU); g.fill();
     }
     function plate(sim) {
-      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 566, 872, 736, 996, () => { const g = ctx; g.fillStyle = '#d6cfbe'; g.fillRect(570, 880, 160, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(574, 884, 152, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; g.font = '700 25px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(T.name.toUpperCase(), 583, 911); g.font = '600 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 583, 934); { const t = `${I18N.t('Setting')} ${T.css[0]}–${T.css[1]} mm`; g.font = `600 ${Math.min(18, 18 * 138 / g.measureText(t).width)}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.fillText(t, 583, 953); } g.fillText(`${(T.kg / 1000).toFixed(1)} t`, 583, 972); }, { light: 0 });
-      const n = Math.ceil((1 - sim.wear) * 5 - 0.001); for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? n > 2 ? '#5f9e3e' : n > 1 ? '#d99a1c' : '#c93a22' : '#a29c8e'; g.fillRect(648 + i * 15, 962, 12, 11); }   // what is left of the liners
+      const g = ctx, T = sim.tier; spr('conePlate' + T.id, 552, 866, 706, 996, () => { const g = ctx, f = '"Barlow Condensed", "Arial Narrow", sans-serif', put = (t, b, z, y) => { g.font = `${b} ${z}px ${f}`; const w = g.measureText(t).width; if (w > 126) g.font = `${b} ${z * 126 / w}px ${f}`; g.fillText(t, 565, y); }; g.fillStyle = '#d6cfbe'; g.fillRect(556, 876, 144, 108); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(560, 880, 136, 100); g.fillStyle = '#2a2721'; g.textAlign = 'left';
+        put(T.name.toUpperCase(), 700, 26, 905); put(`${T.kw} kW · ${(T.kg / 1000).toFixed(T.kg < 1e4 ? 1 : 0)} t`, 600, 19, 927); put(`${T.css[0]}–${T.css[1]} mm`, 600, 19, 948); }, { light: 0 });
+      const n = Math.ceil((1 - sim.wear) * 5 - 0.001); for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? n > 2 ? '#5f9e3e' : n > 1 ? '#d99a1c' : '#c93a22' : '#a29c8e'; g.fillRect(566 + i * 25, 958, 21, 13); }   // what is left of the liners
+    }
+    // the pry bar: its tip in the gap between the slab and the bowl; as the work goes on it leans over and lifts the slab
+    function pry(sim) {
+      const S = sim.slab; if (!S || S.ph !== 'jam' || !(S.push > 0.04) && !(S.down > 0)) return; const b = S.b, k = S.s ? 1 : -1, c = Math.cos(b.a), s = Math.sin(b.a), x = b.x + k * 112 * c - 16 * s, y = b.y + k * 112 * s + 20 * c, a = -k * (0.1 + 0.62 * clamp(S.work, 0, 1) + 0.03 * Math.sin(sim.time * 34));
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); plantSpr('conePry', -30, -400, 30, 20, () => { const g = ctx; g.lineJoin = 'round'; cyl(g, -8, -392, 16, 372, [150, 156, 164]); pathOf(g, [[-8, -24], [8, -24], [5, 14], [-2, 16]]); g.fillStyle = '#c9cdd1'; g.fill(); g.strokeStyle = '#14161a'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#e8b01c'; g.fillRect(-10, -396, 20, 110); g.fillStyle = 'rgba(20,14,4,.4)'; g.fillRect(3, -396, 7, 110); g.fillStyle = '#1b1b1b'; g.fillRect(-10, -300, 20, 8); }, { light: 0.4 }); ctx.restore();
     }
     // steel in the feed must be seen at once: drawn over the dust, with an orange edge
     function steelMark(sim, b, L, P) {
@@ -340,7 +358,7 @@
       if (o.feed !== false) feed(sim, sim._run);
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
-      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim);
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); pry(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, 'bar', sim.time); }
     }
     return { near, backPic, dyn, productBack, feedBack, spr, motor };
   })();
