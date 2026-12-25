@@ -29,47 +29,51 @@ const PRODUCTS = {
 };
 const SIEVE = [4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600, 9999];
 
+// need: what the machine physically cannot do without ('sec' = a cone or an impact crusher, 'T1' = a PE-600 or bigger).
+// econ: 6 = only in the longer economy. There are no other locks: the price is the lock (docs/PLANT.md, Career.offer)
 const UPGRADES = [
-  { id: 'breaker', group: 'Equipment', name: 'Pedestal-mounted hydraulic breaker', price: 290000, desc: 'Fixed boom at the feed opening. Breaks oversize blocks and clears bridging while the crusher runs, with nobody swinging a sledgehammer.', req: (s) => true },
-  { id: 'breaker2', group: 'Equipment', name: 'Heavier hydraulic breaker (2,000 J)', price: 520000, desc: 'Bigger hammer and longer boom. Needed once the blocks are a metre across.', req: (s) => s.up.breaker >= 1 && s.tier >= 2 },
-  { id: 'hydro', group: 'Equipment', name: 'Hydraulic setting and overload protection', price: 0, desc: 'Replaces the toggle plate and shims with cylinders. Passes steel and clears overloads automatically, and empties the chamber in seconds. Belongs to this crusher.', req: (s) => s.tier >= 1 },
-  { id: 'vfd', group: 'Equipment', name: 'Frequency converter for the feeder', price: 38000, desc: 'Variable speed drive on the feeder motors. Replaces the five fixed steps with a slider, so you can set the feed rate to the millimetre per second.', req: (s) => !s.up.vfd },
-  { id: 'early', group: 'Equipment', name: 'Early start for the driver', price: 25000, desc: 'The driver starts at 06:00 and has the feeder and hopper loaded when you arrive. Crushing from the first minute. Costs half an hour extra pay per day.', req: (s) => !s.up.early },
-  { id: 'autogrease', group: 'Equipment', name: 'Automatic lubrication system', price: 32000, desc: 'A pump and lines to every bearing. The eccentric bearings get their grease every day without you remembering it. The grease itself still costs.', req: (s) => !s.up.autogrease },
-  { id: 'lights', group: 'Equipment', name: 'Floodlight masts', price: 48000, desc: 'Two masts with LED floods over the hopper and the belt. Work in the dark: winter mornings, and overtime after sunset.', req: (s) => !s.up.lights },
-  { id: 'magnet', group: 'Equipment', name: 'Overband magnet', price: 95000, desc: 'Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.', note: (s) => s.tier >= 1 && !s.up.hydro ? 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.' : s.up.hydro ? '' : 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.', req: (s) => true },
-  { id: 'detector', group: 'Equipment', name: 'Metal detector on the feeder', price: 45000, desc: 'A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.', req: (s) => !s.up.detector },
-  { id: 'loader2', group: 'Equipment', name: 'Dump truck 25 t', price: 650000, desc: 'A dump truck instead of the tractor. Bigger loads, and the feeder stays full.', req: (s) => s.up.loader < 1 },
-  { id: 'loader4', group: 'Equipment', name: 'Rigid hauler 60 t', price: 2400000, desc: 'A rigid-frame quarry hauler, loaded by a big face shovel: 60 t a load, the only truck that keeps a PE-1500 fed. The bigger shovel also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.', req: (s) => (s.econ || 1) > 1 && s.up.loader === 2 && s.tier >= 3 },
-  { id: 'truck2', group: 'Equipment', name: 'Second truck and driver', price: 420000, desc: 'Two trucks on the haul road: one tips while the other is loading at the bench. The feed never waits for the haul. A bigger crusher needs it. Extra driver and diesel per day.', req: (s) => !s.up.truck2 && (s.up.loader >= 1 || s.tier >= 1) },
-  { id: 'loader3', group: 'Equipment', name: 'Dump truck 40 t', price: 1450000, desc: 'A big dump truck for a big quarry and a big crusher.', req: (s) => s.up.loader === 1 && s.tier >= 2 },
-  { id: 'grapple', group: 'Quarry', name: 'Sorting grapple for armourstone', price: 520000, desc: 'An excavator with a sorting grapple at the face. It picks the blocks too big for your jaw out of each load and stacks them as armourstone 1–6 t for breakwaters and river banks. Blocks you set aside with the chain go to the stack too. Under Workshop you choose how big a block must be to be sorted out.', req: (s) => (s.econ || 1) > 1 && s.tier >= 2 && !s.up.grapple },
-  { id: 'blast', group: 'Quarry', name: 'Electronic detonators and new blast plan', price: 120000, desc: 'More even blasting: fewer oversize blocks, more rock that fits the jaw. Drilling and blasting costs a little more per tonne.', req: (s) => !s.up.blast },
-  { id: 'scalper', group: 'Quarry', name: 'Scalper (pre-screen under the grizzly)', price: 165000, desc: 'The soil, sand and grit that fall through the grizzly go down a chute to their own pile instead of into your product. Dirty loads no longer spoil the price; the scalpings are sold as cheap fill.', req: (s) => !s.up.scalper },
-  { id: 'mobile', group: 'Quarry', name: 'Tracked chassis (mobile crusher)', price: 0, desc: 'Puts the jaw on crawler tracks so it walks to the face. Much shorter haul, about 40% less haulage cost, and you pick the bench you crush from. Belongs to this crusher.', req: (s) => !s.up.mobile && s.tier >= 1 && s.tier <= 3 },
-  { id: 'dust', group: 'Quarry', name: 'Water spray dust suppression', price: 65000, desc: 'Nozzles over the feed opening and the conveyor. Much less dust, fewer complaints from the neighbours.', req: (s) => !s.up.dust },
-  { id: 'sales', group: 'Plant', name: 'Sales office', price: 180000, desc: 'A part-time salesperson with a phone and a price list. One more request every day, and customers pay about 6% more. Costs a little per day.', req: (s) => !s.up.sales },
-  { id: 'stockloader', group: 'Plant', name: 'Wheel loader for the stockpile', price: 380000, desc: 'Loads customers\' trucks straight from the pile and keeps the stock area tidy. You can sell about half as much again at spot price, and the pile never grows over the plant. Driver and diesel cost per day.', req: (s) => !s.up.stockloader },
-  { id: 'sikt', group: 'Plant', name: 'Screening plant (3 decks)', price: 420000, desc: 'Screens the product into 0/32, 32/63 and 63/120. Pays better than unscreened.', req: (s) => !s.up.sikt },
-  { id: 'kjegle', group: 'Plant', name: 'Cone crusher (secondary)', price: 1450000, desc: 'Crushes coarse material down to aggregate and chippings: 0/4, 4/8, 8/16 and 16/32. This is where the good prices are. Handles hard, abrasive rock with little wear.', req: (s) => s.up.sikt && !s.up.kjegle && !s.up.hsi },
-  { id: 'hsi', group: 'Plant', name: 'Impact crusher (HSI, secondary)', price: 980000, desc: 'Horizontal shaft impactor instead of a cone: blow bars throw the rock against aprons. Cubical chippings that pay about 7% more and a finer product. Cheap in marble and schist, but the blow bars wear fast in hard gneiss, granite and gabbro.', req: (s) => s.up.sikt && !s.up.kjegle && !s.up.hsi },
-  { id: 'vsi', group: 'Plant', name: 'VSI sand crusher (tertiary)', price: 1250000, desc: 'Vertical shaft impactor: rock-on-rock crushing of the fines into manufactured sand 0/2, the best paid product in the quarry. Takes part of the 0/4 and 4/8.', req: (s) => (s.up.kjegle || s.up.hsi) && !s.up.vsi },
-  { id: 'line', group: 'Plant', name: 'New crushing line with crew', price: 2600000, desc: 'An extra line deeper in the quarry, with its own operator. Produces about 60% of what you manage yourself.', req: (s) => s.tier >= 2 && s.up.lines < 2 },
+  { id: 'breaker', group: 'Equipment', name: 'Pedestal-mounted hydraulic breaker', price: 290000, desc: 'Fixed boom at the feed opening. Breaks oversize blocks and clears bridging while the crusher runs, with nobody swinging a sledgehammer.' },
+  { id: 'breaker2', group: 'Equipment', name: 'Heavier hydraulic breaker (2,000 J)', price: 520000, desc: 'Bigger hammer and longer boom. Needed once the blocks are a metre across.' },
+  { id: 'hydro', group: 'Equipment', name: 'Hydraulic setting and overload protection', price: 0, desc: 'Replaces the toggle plate and shims with cylinders. Passes steel and clears overloads automatically, and empties the chamber in seconds. Belongs to this crusher.', need: ['T1'] },
+  { id: 'vfd', group: 'Equipment', name: 'Frequency converter for the feeder', price: 38000, desc: 'Variable speed drive on the feeder motors. Replaces the five fixed steps with a slider, so you can set the feed rate to the millimetre per second.' },
+  { id: 'early', group: 'Equipment', name: 'Early start for the driver', price: 25000, desc: 'The driver starts at 06:00 and has the feeder and hopper loaded when you arrive. Crushing from the first minute. Costs half an hour extra pay per day.' },
+  { id: 'autogrease', group: 'Equipment', name: 'Automatic lubrication system', price: 32000, desc: 'A pump and lines to every bearing. The eccentric bearings get their grease every day without you remembering it. The grease itself still costs.' },
+  { id: 'lights', group: 'Equipment', name: 'Floodlight masts', price: 48000, desc: 'Two masts with LED floods over the hopper and the belt. Work in the dark: winter mornings, and overtime after sunset.' },
+  { id: 'magnet', group: 'Equipment', name: 'Overband magnet', price: 95000, desc: 'Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.', note: (s) => s.tier >= 1 && !s.up.hydro ? 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.' : s.up.hydro ? '' : 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.' },
+  { id: 'detector', group: 'Equipment', name: 'Metal detector on the feeder', price: 45000, desc: 'A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.' },
+  { id: 'loader2', group: 'Equipment', name: 'Dump truck 25 t', price: 650000, desc: 'A dump truck instead of the tractor. Bigger loads, and the feeder stays full.' },
+  { id: 'loader4', group: 'Equipment', name: 'Rigid hauler 60 t', price: 2400000, desc: 'A rigid-frame quarry hauler, loaded by a big face shovel: 60 t a load, the only truck that keeps a PE-1500 fed. The bigger shovel also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.', econ: 6, note: (s) => s.tier < 3 ? 'It brings bigger blocks than your jaw can take: many must be broken first.' : '' },
+  { id: 'truck2', group: 'Equipment', name: 'Second truck and driver', price: 420000, desc: 'Two trucks on the haul road: one tips while the other is loading at the bench. The feed never waits for the haul. A bigger crusher needs it. Extra driver and diesel per day.' },
+  { id: 'loader3', group: 'Equipment', name: 'Dump truck 40 t', price: 1450000, desc: 'A big dump truck for a big quarry and a big crusher.', note: (s) => s.tier < 2 ? 'It brings bigger blocks than your jaw can take: many must be broken first.' : '' },
+  { id: 'grapple', group: 'Quarry', name: 'Sorting grapple for armourstone', price: 520000, desc: 'An excavator with a sorting grapple at the face. It picks the blocks too big for your jaw out of each load and stacks them as armourstone 1–6 t for breakwaters and river banks. Blocks you set aside with the chain go to the stack too. Under Workshop you choose how big a block must be to be sorted out.', econ: 6 },
+  { id: 'blast', group: 'Quarry', name: 'Electronic detonators and new blast plan', price: 120000, desc: 'More even blasting: fewer oversize blocks, more rock that fits the jaw. Drilling and blasting costs a little more per tonne.' },
+  { id: 'scalper', group: 'Quarry', name: 'Scalper (pre-screen under the grizzly)', price: 165000, desc: 'The soil, sand and grit that fall through the grizzly go down a chute to their own pile instead of into your product. Dirty loads no longer spoil the price; the scalpings are sold as cheap fill.' },
+  { id: 'mobile', group: 'Quarry', name: 'Tracked chassis (mobile crusher)', price: 0, desc: 'Puts the jaw on crawler tracks so it walks to the face. Much shorter haul, about 40% less haulage cost, and you pick the bench you crush from. Belongs to this crusher.', need: ['T1'] },
+  { id: 'dust', group: 'Quarry', name: 'Water spray dust suppression', price: 65000, desc: 'Nozzles over the feed opening and the conveyor. Much less dust, fewer complaints from the neighbours.' },
+  { id: 'sales', group: 'Plant', name: 'Sales office', price: 180000, desc: 'A part-time salesperson with a phone and a price list. One more request every day, and customers pay about 6% more. Costs a little per day.' },
+  { id: 'stockloader', group: 'Plant', name: 'Wheel loader for the stockpile', price: 380000, desc: 'Loads customers\' trucks straight from the pile and keeps the stock area tidy. You can sell about half as much again at spot price, and the pile never grows over the plant. Driver and diesel cost per day.' },
+  { id: 'sikt', group: 'Plant', name: 'Screening plant (3 decks)', price: 420000, desc: 'Screens the product into 0/32, 32/63 and 63/120. Pays better than unscreened.' },
+  { id: 'kjegle', group: 'Plant', name: 'Cone crusher (secondary)', price: 1450000, desc: 'Crushes coarse material down to aggregate and chippings: 0/4, 4/8, 8/16 and 16/32. This is where the good prices are. Handles hard, abrasive rock with little wear.', need: ['sikt'] },
+  { id: 'hsi', group: 'Plant', name: 'Impact crusher (HSI, secondary)', price: 980000, desc: 'Horizontal shaft impactor instead of a cone: blow bars throw the rock against aprons. Cubical chippings that pay about 7% more and a finer product. Cheap in marble and schist, but the blow bars wear fast in hard gneiss, granite and gabbro.', need: ['sikt'] },
+  { id: 'vsi', group: 'Plant', name: 'VSI sand crusher (tertiary)', price: 1250000, desc: 'Vertical shaft impactor: rock-on-rock crushing of the fines into manufactured sand 0/2, the best paid product in the quarry. Takes part of the 0/4 and 4/8.', need: ['sec'] },
+  { id: 'line', group: 'Plant', name: 'New crushing line with crew', price: 2600000, desc: 'An extra line deeper in the quarry, with its own operator. Produces about 60% of what you manage yourself.' },
   // machines with a stone stream of their own (stations.js): a daily income with the crew at them, more when you run them yourself.
   // LINES in Career has the income. Not offered before the machine itself is in the game
-  { id: 'mill', group: 'Machines you run', name: 'Hammer mill', price: 250000, desc: 'A small mill with swinging hammers, on its own heap of soft stone. It makes garden gravel and lime for the farms.', req: (s) => s.tier >= 2 && built('mill') && !s.up.mill },
-  { id: 'sizer', group: 'Machines you run', name: 'Twin-shaft sizer', price: 1800000, desc: 'Two slow shafts with big teeth that snap the rock instead of squeezing it. Little dust and few fines, and it does not mind wet, sticky stone.', req: (s) => big(s) && built('sizer') && !s.up.sizer },
-  { id: 'rolls', group: 'Machines you run', name: 'Four-roll crusher', price: 4000000, desc: 'Two pairs of rolls, one above the other. The upper gap breaks the stone, the lower gap sets the size: an even grain with hardly any waste.', req: (s) => big(s) && built('rolls') && !s.up.rolls },
-  { id: 'gyr', group: 'Machines you run', name: 'Gyratory crusher', price: 11000000, desc: 'The giant of the big mines: a cone on a spindle inside a deep bowl, and trucks tip straight into it. It crushes on all sides at once and never stops for air.', req: (s) => big(s) && s.tier >= 4 && built('gyr') && !s.up.gyr },
+  { id: 'mill', group: 'Machines you run', name: 'Hammer mill', price: 250000, desc: 'A small mill with swinging hammers, on its own heap of soft stone. It makes garden gravel and lime for the farms.' },
+  { id: 'sizer', group: 'Machines you run', name: 'Twin-shaft sizer', price: 1800000, desc: 'Two slow shafts with big teeth that snap the rock instead of squeezing it. Little dust and few fines, and it does not mind wet, sticky stone.', econ: 6 },
+  { id: 'rolls', group: 'Machines you run', name: 'Four-roll crusher', price: 4000000, desc: 'Two pairs of rolls, one above the other. The upper gap breaks the stone, the lower gap sets the size: an even grain with hardly any waste.', econ: 6 },
+  { id: 'gyr', group: 'Machines you run', name: 'Gyratory crusher', price: 11000000, desc: 'The giant of the big mines: a cone on a spindle inside a deep bowl, and trucks tip straight into it. It crushes on all sides at once and never stops for air.', econ: 6 },
   // the big plant (24.12.2026): the longer economy only, after the PE-1200. One item per picture in the yard (render.js drawBigPlant)
-  { id: 'cone1', group: 'Big plant', name: 'Hydraulic cone crusher, 250 kW', price: 3500000, desc: 'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.', req: (s) => big(s) && !!(s.up.kjegle || s.up.hsi) },
-  { id: 'power', group: 'Big plant', name: 'Transformer station and grid line', price: 3000000, desc: 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.', req: (s) => big(s) },
-  { id: 'screen2', group: 'Big plant', name: 'Large triple-deck screen with long stackers', price: 3000000, desc: 'A screen twice the size, and long conveyors that build a pile for each size. Clean, sharp sizes: customers pay 5% more for everything that is screened. What is too big goes back round, which gives the cone 15% more capacity.', req: (s) => big(s) && s.up.sikt },
-  { id: 'wash', group: 'Big plant', name: 'Washing plant for sand', price: 3500000, desc: 'Washes the cheap crusher dust 0/4 into sand 0/2, the best paid product in the quarry. About 8 of 10 tonnes become sand, the rest is silt. Concrete works buy washed sand, so you can sell three times as much of it.', req: (s) => big(s) && !!(s.up.kjegle || s.up.hsi) },
-  { id: 'cone2', group: 'Big plant', name: 'Large hydraulic cone crusher, 600 kW', price: 12000000, desc: 'The biggest cone in the catalogue, with automatic setting. Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best. Chippings pay 8% more, and flakiness goes down 6. Needs the 250 kW cone, the transformer station and the large screen first.', req: (s) => big(s) && s.up.cone >= 1 && !!s.up.power && !!s.up.screen2 },
-  { id: 'rail', group: 'Big plant', name: 'Rail siding and loading silo', price: 6500000, desc: 'Your own track, a silo and trains of hopper wagons. The rock reaches customers a long way off: 60% more sold at spot price, one more request every day, about 6% better paid, and room for six orders instead of four.', req: (s) => big(s) && !!s.up.stockloader }
+  { id: 'cone1', group: 'Big plant', name: 'Hydraulic cone crusher, 250 kW', price: 3500000, desc: 'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.', econ: 6, need: ['sikt'] },
+  { id: 'power', group: 'Big plant', name: 'Transformer station and grid line', price: 3000000, desc: 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.', econ: 6 },
+  { id: 'screen2', group: 'Big plant', name: 'Large triple-deck screen with long stackers', price: 3000000, desc: 'A screen twice the size, and long conveyors that build a pile for each size. Clean, sharp sizes: customers pay 5% more for everything that is screened. What is too big goes back round, which gives the cone 15% more capacity.', econ: 6, need: ['sikt'] },
+  { id: 'wash', group: 'Big plant', name: 'Washing plant for sand', price: 3500000, desc: 'Washes the cheap crusher dust 0/4 into sand 0/2, the best paid product in the quarry. About 8 of 10 tonnes become sand, the rest is silt. Concrete works buy washed sand, so you can sell three times as much of it.', econ: 6, need: ['sec'] },
+  { id: 'cone2', group: 'Big plant', name: 'Large hydraulic cone crusher, 600 kW', price: 12000000, desc: 'The biggest cone in the catalogue, with automatic setting. Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best. Chippings pay 8% more, and flakiness goes down 6. It runs on high voltage and fills the large screen, so it needs both.', econ: 6, need: ['sikt', 'power', 'screen2'] },
+  { id: 'rail', group: 'Big plant', name: 'Rail siding and loading silo', price: 6500000, desc: 'Your own track, a silo and trains of hopper wagons. The rock reaches customers a long way off: 60% more sold at spot price, one more request every day, about 6% better paid, and room for six orders instead of four.', econ: 6, need: ['stockloader'] }
 ];
-// the big plant is for a company on the longer economy with a PE-1200 or bigger
+// for sale on its own right now: nothing missing, not owned, in this economy (Career.offer sells it with what it needs)
+for (const u of UPGRADES) u.req = (s) => { const o = Career.offer(s, u.id); return o.state === 'buy' && o.parts.length === 1; };
+// a grown-up plant on the longer economy
 function big(s) { return (s.econ || 1) > 1 && s.tier >= 3; }
 function built(id) { return typeof Stations !== 'undefined' && !!Stations.get(id); }
 
@@ -89,11 +93,11 @@ const GOALS = [
   { id: 'plates', name: 'Turn or replace the jaw plates', how: 'Workshop → turn a plate when the bottom teeth are 30–50% worn, replace when both ends are gone.', check: (s, D, f) => !!f.plates, rep: 1 },
   { id: 'upgrade1', name: 'Buy your first upgrade', how: 'Equipment. Small things first: the frequency converter, early start or automatic lubrication.', check: (s) => (s.stats.upgrades || 0) >= 1, rep: 2 },
   { id: 'week', name: 'Run the quarry for two weeks', how: 'Ten working days without going bust.', check: (s) => s.stats.days >= 10, rep: 2 },
-  { id: 'tier1', name: 'Buy the PE-600×900', how: 'Equipment → New crusher. Save up, or borrow against the machines in the Bank.', check: (s) => s.tier >= 1, rep: 4 },
+  { id: 'tier1', name: 'Buy the PE-600×900', how: 'Equipment → Crushers. Save up, or borrow against the machines in the Bank.', check: (s) => s.tier >= 1, rep: 4 },
   { id: 'sikt', name: 'Install the screening plant', how: 'Equipment → Plant. Screened products pay better and open new orders.', check: (s) => s.up.sikt, rep: 3 },
   { id: 't5000', name: 'Deliver 5,000 tonnes in total', how: 'Keep going.', check: (s) => s.stats.totalT >= 5000, rep: 3 },
   { id: 'tier2', name: 'Buy the PE-900×1200', how: 'A primary crusher for a proper quarry.', check: (s) => s.tier >= 2, rep: 5 },
-  { id: 'kjegle', name: 'Install a secondary crusher', how: 'Equipment → Plant: a cone or an impact crusher. Chippings and fine aggregate: the best prices.', check: (s) => !!(s.up.kjegle || s.up.hsi), rep: 4 },
+  { id: 'kjegle', name: 'Install a secondary crusher', how: 'Equipment → Crushers: a cone or an impact crusher. Chippings and fine aggregate: the best prices.', check: (s) => !!(s.up.kjegle || s.up.hsi), rep: 4 },
   { id: 't50000', name: 'Deliver 50,000 tonnes in total', how: 'Two crushing lines help.', check: (s) => s.stats.totalT >= 50000, rep: 4 },
   { id: 'tier3', name: 'Buy the PE-1200×1500', get how() { const s = Career.goalSave(); return s && (s.econ || 1) > 1 ? 'Metre-sized blocks and 400–800 t/h.' : 'The biggest jaw in the catalogue.'; }, check: (s) => s.tier >= 3, rep: 6 },
   { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
@@ -103,7 +107,7 @@ const GOALS = [
   // the longer economy (econ 6) only: never counted or shown for a company on the old economy (Career.goalsOf)
   { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 400 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => s.tier >= 4, rep: 5 },
   { id: 'armour1', only: (s) => (s.econ || 1) > 1, name: 'Deliver 500 t of armourstone', how: 'Quarry → Sorting grapple. Sort the big blocks out at the face and sell them to the harbour and river works.', check: (s) => (s.stats.armourT || 0) >= 500, rep: 4 },
-  { id: 'cone2', only: (s) => (s.econ || 1) > 1, name: 'Install the 600 kW cone', how: 'Equipment → Big plant. It needs the 250 kW cone, the transformer station and the large screen first.', check: (s) => (s.up.cone || 0) >= 2, rep: 4 },
+  { id: 'cone2', only: (s) => (s.econ || 1) > 1, name: 'Install the 600 kW cone', how: 'Equipment → Crushers. It needs the transformer station and the large screen too.', check: (s) => (s.up.cone || 0) >= 2, rep: 4 },
   { id: 'quarry2', only: (s) => (s.econ || 1) > 1, name: 'Own two quarries', how: 'Quarries → buy a second one. A manager runs the first while you build up the new one.', check: (s) => Career.ownCount(s) >= 2, rep: 5 },
   { id: 'quarry4', only: (s) => (s.econ || 1) > 1, name: 'Own all four quarries', how: 'Four quarries, four kinds of rock, one company.', check: (s) => Career.ownCount(s) >= 4, rep: 8 },
   { id: 'grand2', only: (s) => !!s.grand2, get name() { const s = Career.goalSave(); return 'Grand Project II' + (s ? ': ' + Career.grandInfo(s).name : ''); }, get how() { const s = Career.goalSave(); return `At ${fmt.n(s && s.grand2 ? s.grand2.target : 2000000)} t delivered in total, the next grand project comes to your quarry: three big lots at a premium.`; }, check: (s) => !!(s.grand2 && s.grand2.done), rep: 8 }
@@ -495,11 +499,11 @@ const Career = (() => {
   const ARMOUR_JOBS = [['Port Authority', 'armourstone for the breakwater toe'], ['River Board', 'bank protection after the spring floods'], ['Coastal Defence Works', 'rock revetment for the sea wall'], ['Lakeside Marina', 'armourstone for the new jetty'], ['Rail Infrastructure', 'scour protection at a river bridge']];
   // ---------- armourstone (econ 6): which blocks the grapple sorts out of each load ----------
   const SORTS = [{ k: 'over', name: 'Blocks that do not fit the jaw' }, { k: 'big', name: 'Every block of a tonne or more' }, { k: 'off', name: 'Off: everything goes to the jaw' }];
-  function sortMm(s) { if (!s.up.grapple) return Infinity; const m = s.armourSort || 'over', f = TIERS[s.tier].feed; return m === 'off' ? Infinity : m === 'big' ? Math.min(f, 880) : f; }   // ~1 t for a block of 0.88 m
+  function sortMm(s) { if (!s.up.grapple) return Infinity; const m = s.armourSort || 'over', f = Math.max(TIERS[s.tier].feed, 750); return m === 'off' ? Infinity : m === 'big' ? Math.min(f, 880) : f; }   // ~1 t for a block of 0.88 m
   function blockT(mm) { return 2.7 * 0.55 * Math.pow(mm / 1000, 3); }   // a blasted block is about 55% of its cube
   function armourShare(s) {
-    const x = sortMm(s); if (!isFinite(x)) return 0;
-    const bl = Sim.blastSpec(s), x50 = 0.3 * Sim.QUARRY * bl.f, xc = x50 / Math.pow(Math.LN2, 1 / bl.n);
+    const x = sortMm(s), bl = Sim.blastSpec(s); if (!isFinite(x) || x >= bl.maxMm) return 0;   // (a small truck brings no such blocks)
+    const x50 = 0.3 * Sim.QUARRY * bl.f, xc = x50 / Math.pow(Math.LN2, 1 / bl.n);
     return Math.min(0.5, Math.exp(-Math.pow(x / xc, bl.n)));
   }
   function advise(s, key) {
@@ -710,11 +714,17 @@ const Career = (() => {
   // what a machine is worth is what it cost: things bought before the upgrade to econ 6 keep their old value
   // (no windfall in loans, trade-in or a rescue sale from the upgrade itself)
   function paidK(s, id) { const V = s.oldKit === false ? null : s.veteran; return V && (id === 'tier' ? V.tier === s.tier : (V.owned || []).includes(id)) ? 1 : ek(s); }
-  function valueOf(s, u) { return priceOf(s, u) / ek(s) * paidK(s, u.id); }
+  function valueOf(s, u) { return listOf(s, u) / ek(s) * paidK(s, u.id); }
+  // sizes of the same thing, small to big: only the biggest one stands there. One may be skipped: up.skip names those that were never
+  // bought, so that nobody borrows on them or sells them
+  const CHAINS = [['breaker', 'breaker2'], ['loader2', 'loader3', 'loader4'], ['kjegle', 'cone1', 'cone2']], chainOf = (id) => CHAINS.find(C => C.includes(id));
+  const skipped = (up) => Array.isArray(up.skip) ? up.skip : [];
+  function setSkip(up, L) { if (L.length) up.skip = L; else delete up.skip; }
+  function bought(s, id) { return owned(s, id) && !skipped(s.up).includes(id); }
   function tierValue(s) { return (TIERS[s.tier].price || 180000) * paidK(s, 'tier'); }
   function machineValue(s) {   // the machines at the quarry you run: those under a manager are not security for a loan
     let v = tierValue(s);
-    for (const u of UPGRADES) if (owned(s, u.id)) v += valueOf(s, u) * 0.6;
+    for (const u of UPGRADES) if (bought(s, u.id)) v += valueOf(s, u) * 0.6;
     return v;
   }
   function loanLimit(s) { return Math.round((200000 + machineValue(s) * 0.55) / 10000) * 10000; }
@@ -728,6 +738,7 @@ const Career = (() => {
     }
     return !!u[id];
   }
+  const TRADE = 0.32;   // what an old machine fetches in part exchange, of what it cost
   // The economy (14.12.2026): a new company pays ECON_NEW× for crushers, equipment and moving quarry, and the grand project
   // needs ten times the tonnes, so the road to the finale takes about five times as many shifts. A company started
   // before that keeps econ 1 (the old prices and goals) for good.
@@ -736,42 +747,77 @@ const Career = (() => {
   function tierPrice(s, T) { return (T.price || 180000) * ek(s); }
   function moveCost(s, q) { return q.move * ek(s); }
   function starDays(s) { return ek(s) > 1 ? [360, 520] : [220, 320]; }
-  function priceOf(s, u) {
+  // what it costs on its own, and before anything goes in part exchange
+  function listOf(s, u) {
     const k = ek(s);
     if (u.id === 'hydro') return [0, 240000, 620000, 1100000, 1600000][s.tier] * k;
     if (u.id === 'line') return u.price * (s.up.lines + 1) * k;
     if (u.id === 'mobile') return [0, 380000, 720000, 1300000, 1300000][s.tier] * k;
-    // the 250 kW cone replaces an impact crusher too: that one is traded in, like an old jaw
-    if (u.id === 'cone1' && s.up.hsi && !s.up.kjegle) return u.price * k - Math.round(valueOf(s, UPGRADES.find(x => x.id === 'hsi')) * 0.32);
     return u.price * k;
   }
+  // a cone takes the place of an impact crusher and the other way round: the old one is traded in like an old jaw, for half the new price at most
+  function tradeOf(s, id) {
+    const u = UPGRADES.find(x => x.id === id), cone = CHAINS[2].includes(id), old = id === 'hsi' && s.up.kjegle ? CHAINS[2][s.up.cone || 0] : cone && s.up.hsi && !s.up.kjegle ? 'hsi' : null;
+    return old ? { id: old, kr: Math.min(Math.round(valueOf(s, UPGRADES.find(x => x.id === old)) * TRADE), Math.round(listOf(s, u) / 2)) } : null;
+  }
+  function priceOf(s, u) { const T = tradeOf(s, u.id); return listOf(s, u) - (T ? T.kr : 0); }
+  const has = (s, n) => n === 'sec' ? !!(s.up.kjegle || s.up.hsi) : n === 'T1' ? s.tier >= 1 : owned(s, n);
+  // everything about buying one item, whatever the company has: { state, price, parts: [{ id, price }], trade }
+  //   buy: for sale. parts: what is bought, in order; what it cannot do without comes first, and price is the sum
+  //   own · small: a bigger one stands there already · econ: only in the longer economy · no: not in this build, or not for this jaw
+  // id: an item in UPGRADES, or 'T0'…'T4' for a jaw. Nothing in s changes
+  function offer(s, id) {
+    const O = (state, more) => Object.assign({ id, state, price: 0, parts: [], trade: null }, more), jaw = /^T(\d)$/.exec(id);
+    if (jaw) {
+      const T = TIERS[+jaw[1]]; if (!T) return O('no'); if (T.id === s.tier) return O('own'); if (T.id < s.tier) return O('small'); if (T.econ && ek(s) < T.econ) return O('econ');
+      const kr = Math.round(tierValue(s) * TRADE), price = tierPrice(s, T) - kr; return O('buy', { price, parts: [{ id, price }], trade: { id: 'T' + s.tier, kr } });
+    }
+    const u = UPGRADES.find(x => x.id === id), C = chainOf(id); if (!u || (LINES[id] && !built(id))) return O('no');
+    if (owned(s, id)) return O(C && C.slice(C.indexOf(id) + 1).some(x => owned(s, x)) ? 'small' : 'own');
+    if (id === 'line' && s.up.lines >= 2) return O('own');
+    if (u.econ && ek(s) < u.econ) return O('econ');
+    if (id === 'mobile' && s.tier > 3) return O('no');   // too heavy to walk
+    const t = Object.assign({}, s, { up: Object.assign({}, s.up), veteran: s.veteran && Object.assign({}, s.veteran) }), parts = [], trade = tradeOf(s, id);
+    const add = (x) => {
+      const j = /^T(\d)$/.exec(x); if (j) { const T = TIERS[+j[1]], price = tierPrice(t, T) - Math.round(tierValue(t) * TRADE); parts.push({ id: x, price }); putTier(t, T); return; }
+      const v = UPGRADES.find(q => q.id === x); for (const n of v.need || []) if (!has(t, n)) add(n === 'sec' ? 'kjegle' : n);
+      parts.push({ id: x, price: priceOf(t, v) }); putUp(t, x);
+    };
+    add(id); return O('buy', { price: parts.reduce((a, p) => a + p.price, 0), parts, trade });
+  }
+  // buys an item with everything it cannot do without, or nothing at all
   function buyUpgrade(s, id) {
-    const u = UPGRADES.find(x => x.id === id); if (!u || owned(s, id) || !u.req(s)) return 'no';
-    const p = priceOf(s, u); if (s.money < p) return 'money';
-    s.money -= p; s.stats.upgrades = (s.stats.upgrades || 0) + 1;
-    const up = s.up;
-    if (id === 'vfd') up.vfd = true; else if (id === 'early') up.early = true; else if (id === 'autogrease') up.autogrease = true; else if (id === 'lights') up.lights = true; else if (id === 'sales') up.sales = true; else if (id === 'stockloader') up.stockloader = true; else if (id === 'breaker') up.breaker = 1; else if (id === 'breaker2') up.breaker = 2; else if (id === 'hydro') up.hydro = true; else if (id === 'magnet') up.magnet = true;
-    else if (id === 'loader2') up.loader = 1; else if (id === 'loader3') up.loader = 2; else if (id === 'loader4') up.loader = 3; else if (id === 'blast') up.blast = true; else if (id === 'dust') up.dust = true;
-    else if (id === 'sikt') up.sikt = true; else if (id === 'kjegle') up.kjegle = true; else if (id === 'line') up.lines++;
-    else if (id === 'cone1') { up.kjegle = true; up.hsi = false; up.cone = 1; } else if (id === 'cone2') up.cone = 2;
-    else up[id] = true;
-    if (LINES[id] && s.veteran && s.veteran.owned) s.veteran.owned = s.veteran.owned.filter(x => x !== id);   // bought again after a rescue: at today's price, with today's income
+    const o = offer(s, id); if (o.state !== 'buy' || /^T/.test(id)) return 'no'; if (!(s.money >= o.price)) return 'money';
+    s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
     return 'ok';
+  }
+  function putUp(s, id) {
+    const up = s.up, C = chainOf(id), skip = skipped(up).filter(x => x !== id).concat(C ? C.slice(0, C.indexOf(id)).filter(x => !owned(s, x)) : []);
+    if (id === 'breaker') up.breaker = 1; else if (id === 'breaker2') up.breaker = 2;
+    else if (id === 'loader2') up.loader = 1; else if (id === 'loader3') up.loader = 2; else if (id === 'loader4') up.loader = 3;
+    else if (id === 'line') up.lines++;
+    else if (CHAINS[2].includes(id)) { up.kjegle = true; up.hsi = false; if (id !== 'kjegle') up.cone = CHAINS[2].indexOf(id); }
+    else if (id === 'hsi') { up.hsi = true; up.kjegle = false; if (up.cone) up.cone = 0; }
+    else up[id] = true;
+    setSkip(up, id === 'hsi' ? skip.filter(x => !CHAINS[2].includes(x)) : skip);
+    if (s.veteran && s.veteran.owned) s.veteran.owned = s.veteran.owned.filter(x => x !== id);   // bought again after a rescue: at today's price, with today's value and income
   }
   // any bigger crusher can be bought, not only the next one: whoever saves up may skip a size (to: the wanted tier)
   function buyTier(s, to) {
     const next = to == null ? nextTier(s) : biggerTiers(s).find(T => T.id === to); if (!next) return 'no';
-    const trade = Math.round(tierValue(s) * 0.32);
-    const p = tierPrice(s, next) - trade; if (s.money < p) return 'money';
-    s.money -= p; s.tier = next.id;
+    const trade = Math.round(tierValue(s) * TRADE);
+    const p = tierPrice(s, next) - trade; if (!(s.money >= p)) return 'money';
+    s.money -= p; putTier(s, next); return 'ok';
+  }
+  function putTier(s, next) {
+    s.tier = next.id;
     s.wearM = null; s.wearF = null; s.plates0 = 0; s.hiMn = false; s.turnedM = s.turnedF = false; s.up.hydro = !!next.hydroStd; s.up.mobile = false; s.bench = 'mixed'; s.spareToggle = 0;
     s.css = Math.round((next.css[0] + next.css[1]) / 2 / 5) * 5; s.bearing = 1; s.vbelt = 1;
-    return 'ok';
   }
   function nextTier(s) { const n = TIERS[s.tier + 1]; return n && (!n.econ || ek(s) >= n.econ) ? n : null; }   // the PE-1500 is only in the longer economy
   function biggerTiers(s) { return TIERS.filter((T, i) => i > s.tier && (!T.econ || ek(s) >= T.econ)); }
-  function tierOffers(s) { const trade = Math.round(tierValue(s) * 0.32); return biggerTiers(s).map(next => ({ next, trade, price: tierPrice(s, next) - trade })); }
-  function tierOffer(s) { const next = nextTier(s); if (!next) return null; const trade = Math.round(tierValue(s) * 0.32); return { next, trade, price: tierPrice(s, next) - trade }; }
+  function tierOffers(s) { const trade = Math.round(tierValue(s) * TRADE); return biggerTiers(s).map(next => ({ next, trade, price: tierPrice(s, next) - trade })); }
+  function tierOffer(s) { const next = nextTier(s); if (!next) return null; const trade = Math.round(tierValue(s) * TRADE); return { next, trade, price: tierPrice(s, next) - trade }; }
 
   // ---------- maintenance ----------
   function turnPlates(s, which) {
@@ -802,9 +848,13 @@ const Career = (() => {
   // SECOND: works on the coarse stone of the jaw; its output is in the accounts already (classify), running it well adds a bonus.
   // D.sta (the shift's tallies): { id: { t: seconds at it, g: seconds × how well it ran (0..1), kg } }. Missing or damaged = 0
   const LINES = { mill: { name: 'Hammer mill', day: 5000 }, sizer: { name: 'Twin-shaft sizer', day: 37000 }, rolls: { name: 'Four-roll crusher', day: 85000 }, gyr: { name: 'Gyratory crusher', day: 245000 } };
+  // The whole income needs a quarry that is opened up: from the jaw in FULL on. With a smaller one there is less rock for the crew, so buying it
+  // that early is no short way to the grand project (test/late_game.js, ORDER=T1,mill,sizer,T3 and the like)
+  const FULL = { mill: 2, sizer: 3, rolls: 3, gyr: 4 }, SMALL = [1, 0.4, 0.3, 0.25, 0.2];
+  function lineShare(s, id) { return SMALL[Math.max(0, FULL[id] - s.tier)]; }
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
-  function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
+  function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function ranWell(D, id) { const x = obj(D.sta) && D.sta[id]; if (!obj(x)) return 0; const w = Math.min(+x.g, +x.t) / RUN.full; return w > 0 ? Math.min(1, w) : 0; }
   // [{ id, name, line, base, bonus, well }]: only machines with something to pay
   function stationPay(s, D, prod) {
@@ -1026,10 +1076,14 @@ const Career = (() => {
     // equipment is sold at half price, most valuable first, until the overdraft is covered,
     // but never a piece that another machine you keep depends on
     const sold = []; let cover = 0;
-    const own = UPGRADES.filter(u => owned(s, u.id)).map(u => ({ u, v: Math.round(valueOf(s, u) * 0.5) })).sort((a, b) => b.v - a.v);
+    const own = UPGRADES.filter(u => bought(s, u.id)).map(u => ({ u, v: Math.round(valueOf(s, u) * 0.5) })).sort((a, b) => b.v - a.v);
     const up = JSON.parse(JSON.stringify(s.up));
     // the smallest piece that covers what is left, else the biggest that may be sold, and so on
-    const free = (x) => { if ((x.u.id === 'kjegle' && up.cone >= 1) || (x.u.id === 'cone1' && up.cone >= 2)) return false; const t = JSON.parse(JSON.stringify(up)); sellUp(t, x.u.id); const s1 = Object.assign({}, s, { up }), s2 = Object.assign({}, s, { up: t }); return !own.some(y => y !== x && !sold.includes(y) && owned(s2, y.u.id) && y.u.req(s1) && !y.u.req(s2)); };
+    const free = (x) => {
+      const C = chainOf(x.u.id); if (C && C.slice(C.indexOf(x.u.id) + 1).some(id => owned({ up }, id))) return false;   // the smaller one went when the bigger one came: the biggest goes first
+      const t = JSON.parse(JSON.stringify(up)); sellUp(t, x.u.id); const s2 = Object.assign({}, s, { up: t });
+      return !UPGRADES.some(y => owned(s2, y.id) && (y.need || []).some(n => !has(s2, n)));
+    };
     while (cover < debt) {
       const can = own.filter(x => !sold.includes(x) && free(x)); if (!can.length) break;
       const x = can.filter(c => c.v >= debt - cover).sort((a, b) => a.v - b.v)[0] || can[0];
@@ -1039,10 +1093,12 @@ const Career = (() => {
     return { debt, sold, cover, up, loan: Math.max(0, debt - cover) + 40000, share: Math.min(0.5, 0.2 + n * 0.1), days: 40 + n * 20, rep: 15 };
   }
   function sellUp(up, id) {
-    if (id === 'breaker2') up.breaker = Math.min(up.breaker, 1); else if (id === 'breaker') up.breaker = 0;
-    else if (id === 'loader4') up.loader = Math.min(up.loader, 2); else if (id === 'loader3') up.loader = Math.min(up.loader, 1); else if (id === 'loader2') up.loader = 0;
-    else if (id === 'line') up.lines = Math.max(0, up.lines - 1); else if (id === 'cone2') up.cone = Math.min(up.cone || 0, 1); else if (id === 'cone1') up.cone = 0;
-    else up[id] = false;
+    const C = chainOf(id), SK = skipped(up);
+    if (C) {   // back to the biggest size below it that was bought
+      let n = C.indexOf(id) - 1; while (n >= 0 && SK.includes(C[n])) n--;
+      if (C === CHAINS[0]) up.breaker = Math.min(up.breaker, n + 1); else if (C === CHAINS[1]) up.loader = Math.min(up.loader, n + 1); else { if (n < 0) up.kjegle = false; if (up.cone) up.cone = Math.max(0, n); }
+      if (SK.length) setSkip(up, SK.filter(x => !C.includes(x) || C.indexOf(x) < n));
+    } else if (id === 'line') up.lines = Math.max(0, up.lines - 1); else up[id] = false;
   }
   function rescue(s) {
     if (!s.over) return 'no';
@@ -1093,7 +1149,7 @@ const Career = (() => {
     if (!s || ek(s) !== 1 || s.over) return 'no';
     // the stars of a grand project delivered on the old economy are kept as they were
     if (s.goals && s.goals.done.grand && !s.finalStars) { const d = Math.max(1, (s.goals.done.grand || s.day) - 1), SD = starDays(s); s.finalStars = d <= SD[0] ? 3 : d <= SD[1] ? 2 : 1; s.finalDays = d; }
-    s.veteran = { day: s.day, totalT: Math.round(s.stats.totalT), tier: s.tier, owned: UPGRADES.filter(u => owned(s, u.id)).map(u => u.id) };
+    s.veteran = { day: s.day, totalT: Math.round(s.stats.totalT), tier: s.tier, owned: UPGRADES.filter(u => bought(s, u.id)).map(u => u.id) };
     s.econ = ECON_NEW;
     const c = cos(s); if (!c.own.includes('bronze')) c.own.push('bronze');
     s.whatsNew6 = 'upgraded';
@@ -1354,8 +1410,8 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
-    endDay, stationPay, lineDay, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
+    machineValue, loanLimit, owned, bought, offer, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
     lineK, priceK, CONE_CAP, SCREENED, big, developed, parked, ownCount, managed, MANAGERS, managerPrice, hireManager, siteLook, buyPrice, quarriesForSale, estateOf, buyQuarry, switchQuarry, needsForQuarry, netAvg,

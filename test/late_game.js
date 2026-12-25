@@ -5,6 +5,8 @@
 // RICH=1: start on day 118 with 51.6 million and everything that could be bought before.
 // node test/late_game.js [days] [seeds] [skill 0..1, the share of the bot's tonnes a player gets] [old: without the big plant and more quarries]
 // NOMACH=1: without the machines you run (hammer mill, sizer, four-roll, gyratory: they earn their income with the crew at them)
+// ORDER=mill,T3,gyr,…: buy this first, in this order, whatever else could be had (sizes may be skipped, a package is bought at its sum);
+// then as usual. The line "finale" says when the grand project comes: 2,000,000 t, a PE-1200 or bigger and a secondary crusher
 const load = require('./load'), L = load(load.all()); const { Career, UPGRADES, TIERS, Stations } = L, MACH = ['mill', 'sizer', 'rolls', 'gyr'], NOMACH = !!process.env.NOMACH;
 if (!NOMACH) for (const id of MACH) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 const TALLY = require('./late_tallies.json');
@@ -13,6 +15,7 @@ const NEW = ['cone1', 'cone2', 'power', 'screen2', 'wash', 'rail'];
 const PRIO = ['vfd', 'T1', 'autogrease', 'blast', 'truck2', 'T2', 'sikt', 'loader2', 'dust', 'kjegle', 'line1', 'T3', 'loader3', 'line2', 'sales', 'stockloader', 'scalper', 'breaker', 'magnet', 'early', 'hydro', 'breaker2', 'vsi', 'T4', 'loader4', 'grapple', 'lights']
   .flatMap(x => OLD || NOMACH ? [x] : x === 'kjegle' ? ['kjegle', 'mill'] : x === 'line2' ? ['line2', 'sizer'] : x === 'vsi' ? ['vsi', 'rolls'] : x === 'loader4' ? ['loader4', 'gyr'] : [x])
   .concat(OLD ? [] : ['cone1', 'screen2', 'power', 'wash', 'rail', 'cone2']);
+const ORDER = (process.env.ORDER || '').split(',').filter(Boolean);
 const left = (s, news) => { let v = 0; for (const u of UPGRADES) { if (!news && NEW.includes(u.id) || (OLD || NOMACH) && MACH.includes(u.id)) continue; if (u.id === 'line') { for (let k = s.up.lines; k < 2; k++) v += u.price * (k + 1) * 6; continue; } if (['hsi', 'mobile', 'hydro'].includes(u.id) || Career.owned(s, u.id)) continue; v += u.price * 6; } for (let i = s.tier + 1; i < 5; i++) v += TIERS[i].price * 6 * 0.95; return v; };
 function play(seed) {
   const s = Career.newGame('Bot'); s.seed = 1000 + seed * 77; if (process.env.RICH) {   // a company like the one that asked for more: day 118, 51.6 million, everything of before bought
@@ -29,6 +32,8 @@ function play(seed) {
     for (let g = 0; g < 6; g++) {
       const id = PRIO.find(id => id[0] === 'T' ? s.tier < +id[1] : id === 'line1' ? s.up.lines < 1 : id === 'line2' ? s.up.lines < 2 : id === 'kjegle' ? !s.up.kjegle : id === 'hydro' ? s.tier >= 1 && !s.up.hydro : !Career.owned(s, id));
       const keep = Math.max(60000, (s.prodAvg || 0) * 60);
+      const want = s.quarry ? null : ORDER.find(x => { const o = Career.offer(s, x.replace(/^line\d/, 'line')); return o.state === 'buy' && !(x === 'line1' && s.up.lines); });
+      if (want) { const k = want.replace(/^line\d/, 'line'), need = Career.offer(s, k).price + keep - s.money; if (need > 0 && (need * 1.05 > Career.loanLimit(s) - s.loan - 1e4 || Career.takeLoan(s, need * 1.03) !== 'ok')) break; if ((k[0] === 'T' ? Career.buyTier(s, +k[1]) : Career.buyUpgrade(s, k)) !== 'ok') throw new Error(want); mark(want); continue; }
       if (id) {
         const u = id[0] === 'T' ? null : UPGRADES.find(u => u.id === (/^line/.test(id) ? 'line' : id)); if (u && !u.req(s)) { PRIO.push(PRIO.splice(PRIO.indexOf(id), 1)[0]); break; }
         const p = u ? Career.priceOf(s, u) : Career.tierOffer(s).price; const need = p + keep - s.money; if (need > 0) { if (need > Career.loanLimit(s) - s.loan - 1e4 || Career.takeLoan(s, need * 1.03) !== 'ok') break; }
@@ -46,7 +51,7 @@ function play(seed) {
     const L0 = TALLY.filter(x => x.tier === s.tier), t = L0[d % L0.length], k = SKILL * (0.9 + 0.2 * ((d * 7919 + seed) % 100) / 100) * (s.up.truck2 || s.tier < 2 ? 1 : 0.6) * (s.up.loader >= s.tier - 1 ? 1 : 0.7), m = (x) => x * k;
     s.css = t.css; s.blastPlan = t.plan;
     const D = { tonnes: m(t.tonnes), fedT: m(t.fedT), kWh: m(t.kWh), fillT: s.up.scalper ? m(t.fillT) : 0, leftT: 0, hist: t.hist.map(m), byMat: Object.fromEntries(Object.entries(Career.deposit(s)).map(([a, b]) => [a, m(t.tonnes) * b / 100])), armourT: s.up.grapple ? m(t.tonnes) * Career.armourShare(s) : 0, toggles: 0, scrap: 0, crushes: 0, blows: 0, dumps: 0, runT: 100 };
-    const day = s.day, m0 = s.money, r = Career.endDay(s, D, null); prod = Object.assign({}, r.prod); if (r.linesT) for (const q in prod) prod[q] *= 1 + r.linesT / Math.max(1, r.tonnes); Career.goalsAfterShift(s, r); s.greased = false; netSum += s.money - m0; made++;
+    const day = s.day, m0 = s.money, r = Career.endDay(s, D, null); prod = Object.assign({}, r.prod); if (r.linesT) for (const q in prod) prod[q] *= 1 + r.linesT / Math.max(1, r.tonnes); Career.goalsAfterShift(s, r); s.greased = false; if (!when.finale && s.stats.totalT >= 2e6 && s.tier >= 3 && (s.up.kjegle || s.up.hsi)) mark('finale'); netSum += s.money - m0; made++;
     const pay = Career.managed(s).reduce((a, x) => a + x.pay, 0);
     if (process.env.TRACE && seed === 0 && (day % +process.env.TRACE === 0)) console.log('day', day, 'q', s.quarry || 0, 'tier', s.tier, 't', Math.round(r.tonnes), 'net', Math.round(r.netDay), 'managers', pay, 'money', Math.round(s.money));
     log.push({ day, net: r.netDay - (r.grants || 0), pay, money: s.money, left: left(s, !OLD) });

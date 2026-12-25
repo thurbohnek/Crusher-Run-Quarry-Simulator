@@ -29,7 +29,7 @@ function rich(C = Career, more = {}) {
 // ---------- 1. the early and middle game: the same as before ----------
 for (const [tier, days] of [[0, 25], [1, 25], [2, 40]]) {
   const run = (X) => { X.reseed(7); const C = X.Career, s = C.newGame('Same Ltd'), out = []; s.seed = 4242; s.tier = tier; s.up.sikt = tier > 0; s.up.kjegle = tier > 1; s.up.loader = tier; s.money = 3e6; C.genOffers(s);
-    for (let d = 0; d < days; d++) { if (d % 3 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id); if (d === 10) for (const u of X.UPGRADES) if (u.req(s) && !C.owned(s, u.id)) out.push(u.id + C.priceOf(s, u) + C.buyUpgrade(s, u.id)); if (d === 8) C.takeLoan(s, 1e5); const r = C.endDay(s, D([300, 900, 2500][tier]), null); C.goalsAfterShift(s, r); const g = C.nextGoal(s); out.push(JSON.stringify(r), JSON.stringify(s), g && g.id, C.loanLimit(s), JSON.stringify(C.canMake(s)), JSON.stringify(C.quarriesDone)); }
+    for (let d = 0; d < days; d++) { if (d % 3 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id); if (d === 10) for (const u of OLD.UPGRADES) if (u.req(s) && !C.owned(s, u.id)) out.push(u.id + C.priceOf(s, u) + C.buyUpgrade(s, u.id)); if (d === 8) C.takeLoan(s, 1e5); const r = C.endDay(s, D([300, 900, 2500][tier]), null); C.goalsAfterShift(s, r); const g = C.nextGoal(s); out.push(JSON.stringify(r), JSON.stringify(s), g && g.id, C.loanLimit(s), JSON.stringify(C.canMake(s)), JSON.stringify(C.quarriesDone)); }
     return out; };
   const a = run(OLD), b = run(NEW), i = a.findIndex((x, k) => x !== b[k]);
   ok(i < 0 && a.length === b.length, `crusher ${tier}, ${days} shifts on the longer economy: identical to ${BASE}` + (i >= 0 ? `\n   ${a[i].slice(0, 200)}\n   ${b[i].slice(0, 200)}` : ''));
@@ -40,8 +40,8 @@ for (const [tier, days] of [[0, 25], [1, 25], [2, 40]]) {
 // ---------- 2. the big plant ----------
 {
   const s = rich(), ids = ['cone1', 'power', 'screen2', 'wash', 'cone2', 'rail'];
-  ok(!['cone1', 'power', 'screen2', 'wash', 'cone2', 'rail'].some(id => U(id).req(rich(Career, { econ: 1 })) || U(id).req(rich(Career, { tier: 2 }))), 'not for sale on the old economy, nor before the PE-1200');
-  ok(!U('cone2').req(s) && Career.buyUpgrade(s, 'cone2') === 'no', 'the 600 kW cone is not for sale before the 250 kW one, the power and the screen');
+  ok(!['cone1', 'power', 'screen2', 'wash', 'cone2', 'rail'].some(id => U(id).req(rich(Career, { econ: 1 })) ) && ['cone1', 'power', 'screen2', 'wash', 'rail'].every(id => U(id).req(rich(Career, { tier: 0 }))), 'not for sale on the old economy; on the longer one with any jaw');
+  { const x = rich(), o = Career.offer(x, 'cone2'); x.money = o.price; ok(!U('cone2').req(s) && o.parts.map(p => p.id).join() === 'power,screen2,cone2' && Career.buyUpgrade(x, 'cone2') === 'ok' && x.money === 0 && x.up.cone === 2 && x.up.power && x.up.screen2, 'the 600 kW cone is sold with the power and the screen it needs; the 250 kW one may be skipped'); }
   const make = (x) => { const o = Career.classify(x, D(9000).hist, 9000); return o; }, before = make(s), p0 = Career.demand(s, 'f816', 130), f0 = Career.flakiness(s, { granitt: 1 });
   s.money = 500e6; for (const id of ids) { const p = Career.priceOf(s, U(id)), m = s.money; ok(Career.buyUpgrade(s, id) === 'ok' && Career.owned(s, id) && m - s.money === p && p === U(id).price * 6, `${id} bought for ${Math.round(p / 1e5) / 10} million, owned`); }
   const after = make(s), low = (o) => (o.f63120 || 0) + (o.f3263 || 0), chips = (o) => o.f48 + o.f816 + o.f1632;
