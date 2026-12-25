@@ -18,8 +18,8 @@
    the rotor turns to the left.
    ============================================================ */
 const Impactor = (() => {
-  const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 250, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
-    feeder: 3600, feedMm: [70, 340, 180], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
+  const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
+    feeder: 3600, feedMm: [70, 340, 195], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 220, rpm: 400 };
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000;   // tonnes of granite a set of bars lasts
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
   const H1 = { x: 455, y: 118 }, H2 = { x: -14, y: 372 }, A1 = -112 * Math.PI / 180, A2 = 176 * Math.PI / 180;
@@ -75,10 +75,11 @@ const Impactor = (() => {
   // ---------- before the physics step ----------
   function drive(sim, dt) {
     const M = sim.m, S = sim.set, set = S.tip * 1000 / (R * T.mmpx) * (M.creep ? 0.05 : 1);
+    if (sim.jam) { M.heat = Math.min(M.heat, 0.5); if (sim.jam.kind === 'lump') { M.pendingJ += M.T0 * M.w * 0.42 * dt; } }
     M.barsLeft = M.broken.filter(b => !b).length;
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
-    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > 0.8 * set && !M.creep;
+    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.jam ? 2 : 0.8) * set && !M.creep;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // a broken or uneven set of bars throws the rotor out of balance
     const mean = M.wear.reduce((a, b) => a + b, 0) / NB; let un = 0; M.wear.forEach((w, i) => { un += Math.abs(w - mean) * 0.6 + M.broken[i] * 1.2; });
@@ -113,7 +114,7 @@ const Impactor = (() => {
     const M = sim.m, dth = M.w * dt, period = STEP / M.w; let left = 14;
     M.R = R - Math.min(...M.wear.map((w, i) => M.broken[i] ? 9 : w)) * WEARPX;
     for (const b of sim.rocks.slice()) {
-      if (b.dead || b.y > OUT_Y || b.x > 760) continue; const dx = b.x - C.x, dy = b.y - C.y, rr = b.rock.rad + M.R; if (dx * dx + dy * dy > rr * rr) continue;
+      if (b.dead || b.rock.held || b.y > OUT_Y || b.x > 760) continue; const dx = b.x - C.x, dy = b.y - C.y, rr = b.rock.rad + M.R; if (dx * dx + dy * dy > rr * rr) continue;
       if (sim.time < (b.rock.freeT || 0) || !firstTouch(M, b) || _q.rel > dth) continue;
       // which bar?
       const ang = Math.atan2(_q.y - C.y, _q.x - C.x); let i = Math.round((ang + M.th + _q.rel) / STEP) % NB; if (i < 0) i += NB; if (M.broken[i] || _q.r > barR(M.wear[i]) + 1) continue;
@@ -130,14 +131,14 @@ const Impactor = (() => {
     const pen = clamp((barR(M.wear[i]) - q.rmin) / 26, 0.12, 1), m = r.mass, eff = 0.35 + 0.65 * pen;
     M.pendingJ += 0.8 * m * vb * dv * eff * T.slices; M.hits++; M.cnt.bar++;
     const t = m * sim.TLm / 1000, k = (dv / 35) ** 2 * eff;
-    const g = dv * m; if (g > 25) sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key });
+    const g = dv * m; if (g > 25) { sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key }); if (m > 12) { sim.shake = Math.max(sim.shake || 0, Math.min(2.6, m * dv / 420)); sim.emit('dust', { x, y, amount: 0.7, mat: r.mat.key }); } }
     if (r.steel) { steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb); return; }
     M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.55);
     if (r.mat.soil) { b.vx = tx * 1800 + nx * 700; b.vy = ty * 1800 + ny * 700; sim.crumble(b, x, y, 1, 200); return; }
     // a stone between a bar and the lip of an apron has nowhere to go: it is sheared off there
     let need = 1; for (const A of M.ap) { const c = Math.cos(A.b.a), s = Math.sin(A.b.a), px = A.H.x + A.tip.x * c - A.tip.y * s, py = A.H.y + A.tip.x * s + A.tip.y * c, gap = Math.hypot(px - C.x, py - C.y); if (q.rmax > gap - 3 && Math.hypot(b.x - px, b.y - py) < r.rad + 46) { need = 0.3; r.lip = A; } }
     const out = 0.22 + 0.3 * sim.rng(); throwAt(b, vb * (0.86 + 0.2 * sim.rng()) * (0.55 + 0.45 * pen), tx, ty, nx, ny, out); b.w = (sim.rng() - 0.6) * 26;
-    const E = 0.5 * m * dv * dv * 0.6 * eff;
+    const E = 0.5 * m * dv * dv * 0.45 * eff;
     if (!hurt(sim, b, E, x, y, need, 1 + 0.02 * dv) && need < 1 && E < 60 * m) r.lip.v = Math.max(r.lip.v, 3);   // cannot break it: the apron gives way
   }
   // blow energy adds up in a stone until it is enough to halve it (Bond); a hard blow gives more and smaller pieces
@@ -167,7 +168,7 @@ const Impactor = (() => {
     const M = sim.m;
     for (const A of M.ap) { A.b.a = A.a; A.b.w = 0; }
     for (const b of sim.rocks) {
-      if (b.x > 690 || b.rock.passed) continue; const r = b.rock;
+      if (b.x > 690 || b.rock.passed || b.rock.held) continue; const r = b.rock;
       // the chains in the inlet let the feed in and stop what is thrown back at it
       if (b.x > 600 && b.y < 250 && b.vx > 60) { b.vx *= 0.35; r.vk = 1; M.chain = Math.min(1, (M.chain || 0) + 0.25); }
       // nothing may lie still in the housing while the rotor runs: the whole machine shakes
@@ -186,7 +187,22 @@ const Impactor = (() => {
   // chippings for asphalt and concrete are wanted: most of it under 63 mm, not too much of it dust
   function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.35) / 0.4, 0, 1) * clamp(1.6 - sim.under(4) * 2.4, 0.3, 1); }
   // AUTO: feeds up to about 80 % of the motor, and at once less when the rotor slows down
-  function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.8 - sim.avgLoad) * 60, -30, 9); }
+  function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.96 - sim.avgLoad) * 90, -30, 18); }
+  // a slab across the chains in the inlet, or a lump between the last apron and the rotor
+  const lumpAt = (rad) => { const a = 187 * Math.PI / 180, r = R + rad * 0.62 + 6; return [C.x + Math.cos(a) * r, C.y + Math.sin(a) * r]; };
+  function jamFind(sim, k) {
+    const M = sim.m; M.jk = M.jk ?? (sim.rng() < 0.6 ? 0 : 1);
+    if (!M.jk) { for (const b of sim.rocks) if (b.x > 640 && b.x < 716 && b.y > 60 && b.y < 246 && b.rock.De > 200 * k && !b.rock.steel && !b.rock.mat.soil) { M.jk = 1; sim.stick(b, 'slab', 'pull', 'A block is stuck in the inlet. Pull it loose.'); return; } }
+    else for (const b of sim.rocks) if (b.x < 330 && b.x > -70 && b.y < C.y - 20 && b.y > 150 && b.rock.De > 125 * k && b.rock.De < 210 && !b.rock.steel && !b.rock.mat.soil) { M.jk = 0; sim.stick(b, 'lump', 'part', 'A lump is wedged under the apron. Drag the apron out.'); const J = sim.jam, [x, y] = lumpAt(b.rock.rad); J.tx = x; J.ty = y; return; }
+  }
+  function jamPose(sim, J, dt) {
+    const M = sim.m, q = Math.sin(sim.time * 41), k = Math.min(1, dt * 14);
+    if (J.kind === 'slab') { J.x += (664 - J.x) * k; J.y += (150 - J.y) * k; J.ox = -J.p * 26 + q * 1.2; J.oy = J.p * 30; J.oa = -J.p * 0.5 + q * 0.012; M.chain = 0.4; return; }
+    J.x += (J.tx - J.x) * k; J.y += (J.ty - J.y) * k; J.dx = J.dy = 0; J.ox = -J.p * 16 + q * 2.4; J.oy = q * 1.5; J.oa = q * 0.03; const A = M.ap[1]; A.v = 0; A.open = Math.max(A.open, 0.05 + J.p * 0.25); sim.shake = Math.max(sim.shake || 0, 1.1);
+    if (sim.rng() < dt * 9 && M.w > 5) sim.emit('sparks', { x: J.b.x + J.b.rock.rad * 0.7, y: J.b.y });
+  }
+  function jamFree(sim, J) { const b = J.b; if (J.kind === 'slab') { b.vx = -420; b.vy = 260; b.w = -3; } else { sim.emit('snap', { x: b.x, y: b.y, mass: b.rock.mass, mat: b.rock.mat.key }); sim.emit('split', { x: b.x, y: b.y, mass: 40, mat: b.rock.mat.key }); sim.shatter(b, 5, b.x + 20, b.y, { fines: 0.05, kick: 320, spin: 12, lift: 0 }); } }
+  function grab(sim, J, x, y, near) { const A = sim.m.ap[1], X = A.H.x - x, Y = A.H.y - y; return J.kind === 'lump' && X < near + 30 && X > -near - 90 && -Y > -near && -Y < A.L + near; }
   const restart = (sim) => { if (!sim.m.broken.some(b => b)) sim.start(); };   // (nobody starts it again with a broken bar)
   function newBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; }
   const OUT_Y = 1072;
@@ -198,7 +214,6 @@ const Impactor = (() => {
   function art(X) {
     const { off, drop, rgb, mixc, lin, poly, nut, slab, pocketBox, cut, plates, bar } = X, BX = { x: -300, y: -130, w: 1400, h: 1400 }; let rot = null, vis = 0, lastTh = 0;
     function back(g) {
-      const L = Machine.G;
       if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
       X.motor(g, -296, 566, 112, 112);
       const IN = HOUSE.slice(0, 5).concat([[96, 1092], [566, 1092]], HOUSE.slice(8, 12), [[568, 448], [722, 272], [722, 10]]);
@@ -206,13 +221,13 @@ const Impactor = (() => {
         // scoured lighter in a ring where the stone flies, shade under the rotor and in the sun's lee of the roof
         const s = q.createRadialGradient(C.x, C.y, R * 0.98, C.x, C.y, R * 1.55); s.addColorStop(0, 'rgba(226,218,200,.26)'); s.addColorStop(0.4, 'rgba(226,218,200,.12)'); s.addColorStop(1, 'rgba(226,218,200,0)'); q.fillStyle = s; q.fillRect(-100, 0, 820, 1100);
         X.shadow(q, C.x + 16, C.y + 28, R * 0.82, R * 1.16, 0.8); } });
-      if (X.on) X.Look.pit(g); else { g.fillStyle = '#26282b'; g.fillRect(L.BELT_X0 - 60, 1080, L.BELT_X1 - L.BELT_X0 + 140, 190); }
+      X.pit(g);
     }
     function front(g) {
       const P = X.paint(T), ru = T.rust;
       // right: one welded frame under the feeder, with pockets between the ribs
       const body = [[706, 268], [1100, 268], [1100, 1090], [566, 1090], [566, 1062], [672, 890], [672, 645], [618, 565], [560, 440]]; slab(g, body, P, { w: 12 });
-      for (const [y0, y1, x0] of [[318, 428, 748], [462, 578, 748], [612, 728, 946], [762, 878, 946], [912, 1034, 748]]) for (const [a, b] of x0 > 800 ? [[x0, 1078]] : [[x0, 900], [930, 1078]]) pocketBox(g, a, y0, b, y1, P);
+      for (const [y0, y1, x0] of [[318, 428, 748], [462, 578, 748], [612, 728, 748], [762, 878, 748], [912, 1034, 748]]) for (const [a, b] of y0 === 612 || y0 === 762 ? [[x0, 900]] : [[x0, 900], [930, 1078]]) pocketBox(g, a, y0, b, y1, P);
       // roof and left wall, a shell with bolted ribs
       const shell = [[712, 10], [560, 10], [-90, 392], [-90, 880], [96, 1075], [84, 1090], [-60, 1090], [-176, 950], [-176, 338], [528, -76], [712, -76]]; slab(g, shell, P, { w: 11 });
       for (const [y0, y1] of [[430, 560], [590, 720], [750, 880]]) pocketBox(g, -166, y0, -130, y1, P, 7);
@@ -222,7 +237,7 @@ const Impactor = (() => {
       for (const x of [780, 860, 960, 1040]) nut(g, x, 1062, 8, ru); for (const y of [296, 446, 596, 746, 896]) nut(g, 915, y, 6.5, ru);
       // the hinge blocks of the aprons on the outside
       for (const H of [H1, H2]) { g.save(); g.translate(H.x, H.y); g.rotate(H === H1 ? -0.53 : -Math.PI / 2); slab(g, [[-44, -74], [44, -74], [30, -34], [-30, -34]], P, { w: 6 }); g.restore(); }
-      X.plate(g, 800, 630, 0.82, [T.name, `${T.kw} kW · 4 bars`, 'Feed 340 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 806, 756, 0.82); X.stripes(g, 706, 268, 1100, 282);
+      X.plate(g, 950, 630, 0.82, [T.name, `${T.kw} kW · 4 bars`, 'Feed 340 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 975, 756, 0.82); X.stripes(g, 706, 268, 1100, 282);
     }
     // ---------- the rotor: painted once for each amount of blur, then only turned ----------
     function rotorArt(g, wear, broken) {
@@ -296,18 +311,18 @@ const Impactor = (() => {
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], feedMin: 60, lipY: 0, free: restart,
+    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamPose, jamFree, grab, feedMin: 60, lipY: 0, free: restart,
     keep: (sim) => ({ wear: sim.m.wear.map(w => +w.toFixed(3)), broken: sim.m.broken.slice() }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
-    level: (sim) => info(sim).load, quality, auto };
+    level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact crusher', short: 'Impact', kind: 'secondary', blurb: 'Four bars throw the stone against two aprons. Fast, fierce and good for chippings.',
   owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), make: (s, o = {}) => new MachineSim(s, { machine: Impactor, seed: o.seed, weather: o.weather, set: o.set }),
-  ui: { views: { Machine: [-236, -100, 772, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
+  ui: { views: { Machine: [-226, -100, 826, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 20, max: 45, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 20, 45); }, show: (v) => `${Math.round(v)} m/s` },
       { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.set.gap, set: (v) => { m.set.gap = clamp(v, 25, 120); }, show: (v) => `${Math.round(v)} mm` }],
-    btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, m.steelBtn('test the aprons')],
+    btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, m.loadBtn(), m.slowBtn()],
     gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 45, max: 1 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 300, max: 1 }, { lab: 'Blow bars', get: () => clamp(1 - Impactor.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }],
-    tip: (m) => { const M = m.m, w = Impactor.info(m).wear, S = m.set;
+    tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m, w = Impactor.info(m).wear, S = m.set;
       if (M.vib > 0.3) return ['A bar is broken and the rotor shakes. Fit new bars.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Fit new bars.' : 'The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', '']; if (w > 0.95) return ['The blow bars are worn out. Fit new bars.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
-      if (M.tipV < S.tip * 0.88) return ['The rotor is losing speed. Feed less.', 'bad']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.4) return ['A lot of dust. Slow the rotor or open the gap.', 'warn']; if (m.winKg > 60 && m.under(63) < 0.55) return ['Coarse stone. Close the gap or speed up the rotor.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return ['It runs well.', '']; },
-    help: ['The feeder drops the coarse stone from the jaw on a fast rotor, and the bars throw it against the aprons.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'AUTO keeps the motor busy without overloading it. Fit new bars when they are worn.'] } });
+      if (M.tipV < S.tip * 0.88) return ['The rotor is losing speed. Feed less.', 'bad']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.4) return ['A lot of dust. Slow the rotor or open the gap.', 'warn']; if (m.winKg > 60 && m.under(63) < 0.55) return ['Coarse stone. Close the gap or speed up the rotor.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return m.zone > 0.6 ? ['Well fed! This pays best.', ''] : ['It runs well.', '']; },
+    help: ['The feeder drops the coarse stone from the jaw on a fast rotor, and the bars throw it against the aprons.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'When stone sticks, free it with your finger: pull the block, or drag the apron. The crew is slower.'] } });

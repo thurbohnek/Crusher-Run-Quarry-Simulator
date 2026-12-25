@@ -682,9 +682,12 @@ const Render = (() => {
     const { p, M } = planeFor('near', sim, weather, C, L, baseK), k = RS * M.k / p.s;
     place(ctx, p.c, k, (M.tx - M.k * p.m) * RS + sx * 0.5, (M.ty - M.k * p.m) * RS + sy * 0.5);
   }
+  // the machines he owns, standing in the yard (yard_draw.js fills this in; docs/STATIONS.md tells how to draw there cheaply)
+  const YARD = { key: null, still: null, live: null };
   const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
-    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
+    if (PREP) { if (sim.isPlant && sim.isPlant !== 'bench') sim.near(ctx, C); return; }   // (only the pictures it is put together from)
+    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), YARD.key && !sim.isPlant ? YARD.key(sim) : '', layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
     if (Look.tag !== sceneTag) { sceneTag = Look.tag; sceneCam = null; }   // (the other look starts afresh)
@@ -1173,12 +1176,37 @@ const Render = (() => {
       const fl = () => { if (lay && lay !== g) flush(lay.canvas); };
       at(() => drawBigPlant(sim, C)); fl(); yield; if (lay) { at(() => Look.props(lay, sim, C)); fl(); yield; } at(() => drawYardKit(sim, weather, C)); fl(); yield; at(() => drawRail(sim, C)); if (lay) { fl(); yield; Look.kitDone(g, k); }
     } else { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } }
+    if (YARD.still) { yield; yield* YARD.still(g, sim, C, weather, lightAt(view.hour, weather)); }
     void can; void shovel; void cone;   // the operator himself is the size reference now
     void rh;
   }
   // ---------- vibrating feeder: pan with side plate, grizzly bars at the mouth end, springs and exciter ----------
-  // (painted once; its shaking moves the whole pan)
+  // the metal detector: a frame around the feeder deck (the far leg behind the stones, the near one in front), with a lamp
+  function drawDetector(sim, time, front) {
+    if (!sim.up.detector) return;
+    const F = Machine.G.FEED, k = Sim.COIL, x = F.x0 + (F.x1 - F.x0) * k, y = F.y0 + (F.y1 - F.y0) * k, h = 178, top = y - h, nw = Look.on, hit = !!sim.metal, on = hit && Math.sin(time * 14) > 0;
+    const post = (px, w, y0, y1, dark) => {
+      if (nw) { const g = ctx.createLinearGradient(px, 0, px + w, 0); g.addColorStop(0, dark ? '#8f5a12' : '#ffb52e'); g.addColorStop(0.5, dark ? '#7a4a0c' : '#f09a12'); g.addColorStop(1, dark ? '#4d2f08' : '#a8640a'); ctx.fillStyle = g; } else ctx.fillStyle = dark ? '#8a5a14' : '#e08a1e';
+      ctx.fillRect(px, y0, w, y1 - y0); if (nw) { ctx.fillStyle = 'rgba(8,10,20,.55)'; ctx.fillRect(px + w - 2, y0, 2, y1 - y0); ctx.fillStyle = 'rgba(255,250,230,.45)'; ctx.fillRect(px, y0, 2, y1 - y0); }
+    };
+    if (!front) { post(x + 34, 13, top + 12, y + 6, true); return; }
+    post(x - 26, 16, top + 18, y + 36, false);
+    // the coil housing across the top, with its name and the lamp
+    ctx.fillStyle = nw ? '#101218' : '#26282b'; ctx.fillRect(x - 74, top - 14, 150, 36);
+    if (nw) { const g = ctx.createLinearGradient(0, top - 11, 0, top + 19); g.addColorStop(0, '#ffc046'); g.addColorStop(1, '#c97a0c'); ctx.fillStyle = g; } else ctx.fillStyle = '#e08a1e';
+    ctx.fillRect(x - 71, top - 11, 144, 30);
+    ctx.fillStyle = '#17181c'; ctx.font = '700 20px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('METAL DETECTOR'), x + 1, top + 11, 132);
+    ctx.fillStyle = '#1b1d21'; ctx.fillRect(x - 12, top - 22, 26, 9);
+    if (on) { ctx.fillStyle = 'rgba(255,70,40,.32)'; ctx.beginPath(); ctx.arc(x + 1, top - 32, 38, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = hit ? on ? '#ff5a36' : '#7c1c10' : '#57c66a'; ctx.beginPath(); ctx.arc(x + 1, top - 24, 11, Math.PI, 0); ctx.lineTo(x + 12, top - 20); ctx.lineTo(x - 10, top - 20); ctx.fill();
+  }
   function drawFeeder(sim, time, front) {
+    if (!front) drawDetector(sim, time, false);
+    feederPan(sim, time, front);
+    if (front) drawDetector(sim, time, true);
+  }
+  // (painted once; its shaking moves the whole pan)
+  function feederPan(sim, time, front) {
     const F = Machine.G.FEED, mm = sim.mmpx, amp = (sim.m.feedV || 0) > 0 ? 1.6 : 0, t = time * TAU * 16, up = 300 / mm + 14; if (F.x0 - 60 > seen.x1) return;
     bake(front ? 'feedF' : 'feedB', [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
   }
@@ -2054,7 +2082,7 @@ const Render = (() => {
     if (key === lastKey) return;
     lastKey = key; const lg = [skyK, faceK, gravK, machBase(sim, save), upStr, RS].join('|'); if (lg !== layerFor) layerGen++; layerFor = lg; layers.tag = Look.tag;   // (more or less detail does not make the surroundings old)
     if (layers.skyKey !== skyK) {
-      drop(layers.bgA); drop(layers.bgB); drop(layers.range);
+      if (layers.skyKey === 'plant') stashSky(); else { drop(layers.bgA); drop(layers.bgB); drop(layers.range); }
       finishJob('sky|' + skyK);   // painted (or begun) while the office showed?
       if (!(preSky && preSky.key === skyK)) preSky = Object.assign({ key: skyK }, drain(skyGen(save, weather, RS)));   // (the range is drawn at most at 0.6 × RS: half-size far scene, ≤ 1.2 scale)
       layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; layers.skyKey = skyK;
@@ -2109,6 +2137,7 @@ const Render = (() => {
     WT();
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
+    if (YARD.live && !RC_X.yard) { YARD.live(sim, cam, L, opt.time || 0); WT(); }
     drawFlywheel(sim);
     drawPlatform(sim);
     LT();
@@ -2948,11 +2977,41 @@ const Render = (() => {
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
+  // ---------- a machine made ready before it is opened: its pictures are painted one at a time, while nothing depends on the time ----------
+  // stationPrep(sim, C, weather, opt) runs one of its frames on a hidden canvas and leaves it as soon as one new picture is ready (the
+  // caches call made()); again and again until a whole frame needs nothing new. Returns true when done. Nothing of the running game is touched
+  let PREP = null; const STOP = {};
+  const made = () => { if (PREP && performance.now() >= PREP.until) throw STOP; };
+  function stationPrep(sim, C, weather, opt) {
+    const sky = sim.isPlant ? 'plant|' + skyKeyOf(null, weather) : '';
+    if (sky && !(prePl && prePl.key === sky) && !(layers.skyKey === 'plant' && plKey === sky)) {   // the far scene of the cone, the gyratory, the mill and the VSI
+      if (prepSky && prepSky.key !== sky) prepSky = null; if (!prepSky) prepSky = { key: sky, gen: skyGen(null, weather, RS) };
+      const r = prepSky.gen.next(); if (r.done) { dropSky(prePl); prePl = Object.assign({ key: sky }, r.value); prepSky = null; } return false;
+    }
+    if (sim.isPlant) {
+      const faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather); if (!faceC.has(faceK)) { addOnce('face|' + faceK, () => faceGen(null, weather, { gneis: 1 }, 9), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); }); stepJob('face|' + faceK); return false; }
+      if (!gravC.has(gravK)) { addOnce('grav|' + gravK, () => gravelGen(weather), (c) => { settle(c); keep(gravC, gravK, () => c, layers.gravel); }); stepJob('grav|' + gravK); return false; }
+    }
+    const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return true;
+    const c = off(8, 8), k0 = { ctx, QK, fr: frameNo, sb: spriteBudget, lb: litBudget, lq: lowQ, ln: lightNow, nw: lookNew, zs: cam.zSettled, zt: cam.zT, sn: Object.assign({}, seen), vw: Object.assign({}, view) };
+    PREP = { until: performance.now() + (opt && opt.ms || 0) }; let ok = false;
+    try { ctx = c.getContext('2d'); K.frame(sim, C, weather, opt || {}); ok = true; } catch (e) { if (e !== STOP) { PREP = null; throw e; } }
+    finally { PREP = null; ctx = k0.ctx; QK = k0.QK; frameNo = k0.fr + 1; spriteBudget = k0.sb; litBudget = k0.lb; lowQ = k0.lq; lightNow = k0.ln; lookNew = k0.nw; cam.zSettled = k0.zs; cam.zT = k0.zt; Object.assign(seen, k0.sn); Object.assign(view, k0.vw); drop(c); }
+    return ok;
+  }
+  const addOnce = (key, gen, done) => { if (!jobs.has(key)) jobs.set(key, { gen: gen(), done }); };
+  function stepJob(key) { const j = jobs.get(key); if (!j) return false; const r = j.gen.next(); if (r.done) { jobs.delete(key); j.done(r.value); } return true; }
+  // the sky and the hills of the place that is left are kept for the way back: one set for the jaw, one for the machines
+  let prePl = null, plKey = '', prepSky = null; const dropSky = (o) => { if (o) { drop(o.bgA); drop(o.bgB); drop(o.range); } };
+  function stashSky() {
+    if (!layers.bgA) return; const o = { bgA: layers.bgA, bgB: layers.bgB, range: layers.range }; layers.bgA = layers.bgB = layers.range = null;
+    if (layers.skyKey === 'plant') { if (prePl !== o) dropSky(prePl); prePl = Object.assign({ key: plKey }, o); } else { dropSky(preSky); preSky = Object.assign({ key: layers.skyKey }, o); } layers.skyKey = null;
+  }
   let PlantKit = null, BenchKit = null;   // set by plant_draw.js (isPlant machines) and bench_draw.js (MachineSim)
   // a machine the player runs himself (stations.js), either kind. C: camera { Z, ox, oy } · opt: { dt, hour, time, shake }
   function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; K.frame(sim, C, weather, opt || {}); return true; }
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

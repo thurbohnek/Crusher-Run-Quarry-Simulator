@@ -136,16 +136,26 @@
     }
     function dyn(sim, P) {
       const L = P.L, g = ctx, k = sim.slowT > 0 ? 0.125 : 1, wob = sim.vib > 0.03 ? Math.sin(sim.time * 57) * sim.vib * 9 : 0, up = -sim.lid * 230; MK.product(sim, L); belts(sim); spr('vsiShaft', -180, 30, 180, 790, shaft, { light: 0.7, rimA: 0.45 }); pit(sim); bed(sim);
-      g.save(); g.translate(0, up); spr('vsiLidB', -540, -620, 540, -200, lidBack, { light: 0.4, rimA: 0.3 }); hopper(sim); g.restore();
+      g.save(); g.translate(0, up); spr('vsiLidB', -540, -620, 540, -200, lidBack, { light: 0.4, rimA: 0.3 }); hopper(sim); { const J = sim.jam; if (J && J.kind === 'plug') drawRock(J.b, L, P.weather); } g.restore();
       const out = (p) => p.st === 0 || p.st === 1 || p.st === 2 || p.st === 3, inn = (p) => p.st === 6 || p.st === 7; g.save(); g.translate(wob, Math.abs(wob) * 0.25); rotor(sim); MK.stones(sim.parts, inn); g.restore(); jets(sim, k); MK.stones(sim.parts, out); MK.stones(sim.parts, (p) => p.st === 5);
-      g.save(); g.translate(wob, Math.abs(wob) * 0.25); rotorTop(sim); g.restore(); glow(sim); drawFxBack(L); drawFxFront(L, P.dt * k);
+      g.save(); g.translate(wob, Math.abs(wob) * 0.25); rotorTop(sim); crust(sim); g.restore(); glow(sim); drawFxBack(L); drawFxFront(L, P.dt * k);
       spr('vsiGuard', 130, 650, 650, 760, guard, { light: 0.6, rimA: 0.4 }); MK.tiles('vsiCase', [-980, -300, 980, 1010], KR, casing, { light: 0.8, rimA: 0.5 }, 1.2); posts(sim); g.save(); g.translate(0, up); MK.tiles('vsiLidF', [-980, -640, 980, -190], LR, lidFront, { light: 0.8, rimA: 0.5 }, 1.2); gates(sim); g.restore();
+      { const J = sim.jam; if (J && J.kind === 'plug') { if (J.b.y < -590 || J.b.x < -300) drawRock(J.b, L, P.weather); MK.mark(sim, P.t); } else MK.mark(sim, P.t); }
       MK.feedBelt(VG.FEED_Y, VG.FEED_X - 24, -1900, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4 || p.st === 9); for (const p of sim.parts) if (p.mat.steel && p.st !== 0) mark(p, P.t);
       spr('vsiPlate', 690, 900, 890, 1020, (q) => MK.plate(q, 704, 906, [T.name, T.kw + ' kW · 45–75 m/s', 'Feed 45 mm', '9.8 t']), 0); MK.lamp(sim, 1189, 884);
     }
-    // the jets: stones on their way out are too fast to see, so each draws a line behind it; where they hit, the bed lights up
+    // mud and stone caked on the top of the rotor: it goes round with it and gets smaller for every blow
+    function crust(sim) {
+      const J = sim.jam; if (!J || J.kind !== 'crust') return; const g = ctx, f = J.front ?? 1, k = 0.45 + 0.55 * J.hp / J.hp0; g.save(); g.translate(J.x, VG.RT - 8 + J.hit * 5); g.scale(k * (0.72 + 0.28 * Math.abs(f)), k); if (f < 0) g.globalAlpha = 0.75;
+      spr('vsiCrust', -110, -92, 110, 10, (q) => { q.fillStyle = '#3c3022'; q.beginPath(); q.moveTo(-104, 4); q.quadraticCurveTo(-106, -34, -66, -48); q.quadraticCurveTo(-40, -86, 4, -76); q.quadraticCurveTo(52, -84, 66, -46); q.quadraticCurveTo(104, -34, 102, 4); q.fill(); q.fillStyle = '#6a563c'; q.beginPath(); q.moveTo(-96, -4); q.quadraticCurveTo(-96, -32, -60, -43); q.quadraticCurveTo(-36, -78, 2, -70); q.quadraticCurveTo(46, -76, 58, -44); q.quadraticCurveTo(30, -50, 8, -36); q.quadraticCurveTo(-40, -30, -96, -4); q.fill(); const N = makeNoise(3); for (let i = 0; i < 30; i++) { const x = (N.r() - 0.5) * 176, y = -4 - N.r() * (66 - Math.abs(x) * 0.5), r = 4 + N.r() * 8, v = 120 + N.r() * 70 | 0; q.fillStyle = `rgb(${v * 0.5 | 0},${v * 0.47 | 0},${v * 0.42 | 0})`; q.beginPath(); q.arc(x + 1.5, y + 2, r, 0, 6.3); q.fill(); q.fillStyle = `rgb(${v},${v - 6},${v - 16})`; q.beginPath(); q.moveTo(x - r, y); q.lineTo(x - r * 0.1, y - r * 0.8); q.lineTo(x + r * 0.9, y - r * 0.1); q.lineTo(x + r * 0.2, y + r * 0.7); q.fill(); } }, 0);
+      g.strokeStyle = `rgba(255,170,50,${0.5 + 0.4 * Math.sin(sim.rt * 6)})`; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-104, 4); g.quadraticCurveTo(-106, -34, -66, -48); g.quadraticCurveTo(-40, -86, 4, -76); g.quadraticCurveTo(52, -84, 66, -46); g.quadraticCurveTo(104, -34, 102, 4); g.stroke(); g.restore();
+    }
+    // the jets: stones on their way out are too fast to see, so each draws a tail behind it; where they hit, the bed lights up
     function jets(sim, k) {
-      const g = ctx; g.lineCap = 'round'; for (const [w, c] of [[7, 'rgba(236,226,202,.16)'], [2.4, 'rgba(255,248,230,.62)']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const p of sim.parts) if (p.hot && p.st === 0) { const s = Math.sign(p.vx), l = Math.min(Math.abs(p.x) - 384, 150 * (k < 1 ? 0.5 : 1)); g.moveTo(p.x, p.y); g.lineTo(p.x - s * l, p.y - p.vy / Math.abs(p.vx) * l); } g.stroke(); } g.lineCap = 'butt'; MK.streaks(sim.parts, 0.012 * k, 'rgba(226,218,200,.3)', 2.6e5);
+      const g = ctx; g.lineCap = 'round'; const H = sim.parts.filter(p => p.hot && p.st === 0);
+      for (const [w, c, q] of [[17, 'rgba(255,214,140,.13)', 1], [8, 'rgba(255,232,186,.3)', 0.72], [3, 'rgba(255,250,236,.85)', 0.45]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const p of H) { const s = Math.sign(p.vx), l = Math.min(Math.abs(p.x) - 384, 230 * (k < 1 ? 0.6 : 1)) * q; if (l < 2) continue; g.moveTo(p.x, p.y); g.lineTo(p.x - s * l, p.y - p.vy / Math.abs(p.vx) * l); } g.stroke(); }
+      if (sim.flash.length) { g.beginPath(); for (const f of sim.flash) { const u = f.t / 0.28, a = 10 + u * 34 + f.r, n = f.s > 0 ? Math.PI : 0; for (const d of [-0.9, -0.3, 0.35, 0.95]) { const c = Math.cos(n + d), q = Math.sin(n + d); g.moveTo(f.x + c * a * 0.55, f.y + q * a * 0.55); g.lineTo(f.x + c * a * (1.05 - u * 0.4), f.y + q * a * (1.05 - u * 0.4)); } } g.strokeStyle = 'rgba(255,226,160,.6)'; g.lineWidth = 3.5; g.stroke(); }
+      g.lineCap = 'butt'; MK.streaks(sim.parts, 0.014 * k, 'rgba(232,224,206,.4)', 2.6e5);
     }
     function glow(sim) { if (sim.bareT > 0) { const g = ctx; g.fillStyle = `rgba(255,190,90,${0.22 * sim.bareT})`; two((s) => { if (sim.bedAt(s > 0 ? 1 : 0, VG.YM) < 14) g.fillRect(s > 0 ? XW - 5 : -XW, VG.YM - 50, 5, 100); }); } }
     function mark(p, t) { const g = ctx; g.strokeStyle = `rgba(255,140,30,${0.6 + 0.4 * Math.sin(t * 12)})`; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, p.r + 9, 0, TAU); g.stroke(); }
@@ -153,4 +163,4 @@
   })();
   VsiSim.prototype.pileSizes = function () { return [3, 9, 24]; };
   VsiSim.prototype.near = function (g) { VsiArt.near(g, this); };
-  VsiSim.prototype.paint = function (P) { MK.fx(this); P.at(this.vib > 0.2 ? Math.sin(this.time * 43) * this.vib * 2.5 : 0, 0, 1, () => VsiArt.dyn(this, P)); };
+  VsiSim.prototype.paint = function (P) { MK.fx(this); sweepSprites({ rocks: this.rocks }, P.dt); const [jx, jy] = MK.jolt(this); P.at(jx + (this.vib > 0.2 ? Math.sin(this.time * 43) * this.vib * 2.5 : 0), jy, 1, () => MK.lens(() => VsiArt.dyn(this, P))); };

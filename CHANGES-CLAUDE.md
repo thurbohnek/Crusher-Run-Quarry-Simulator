@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-25 – nye maskiner som vanlige kjøp, lyd og raskere åpning (gren `st-frame`, ikke på beta ennå)
+- Hammermølle fra PE-900, tannvalse og firevalse fra PE-1200, gyrator fra PE-1500. Bare pris og størrelse avgjør. Tidlig spill er uendret. Priser og inntekt er satt så sluttspillet blir like langt som før.
+- Hver maskin har sin egen lyd. Den maskinen man kjørte sist, gjøres klar på forhånd, og en maskin man går fra, står slik man forlot den.
+- En finger på maskinen går først til maskinens egen `tap(x, y, phase)`; to fingre zoomer alltid.
+## 2026-12-25 – slagknuser, firevalseknuser og tannvalseknuser finjustert (gren `st-hsi`, ikke pushet)
+- Stein setter seg fast på hver sin måte: blokk i innløpet, klump under prallplata, klump oppå valsene, blokk som stopper tennene. Spilleren løsner den med fingeren (`tap(x, y, phase)` på sim-objektet). Gjør han ikke noe, løser mannskapet det på omtrent 10 sekunder.
+- Stål kommer av seg selv nå og da. Detektoren holder materen i 7 sekunder. Trykk på stålet for å løfte det av; på AUTO gjør mannskapet det.
+- Fullere trakt og kammer, tydeligere utslag på `good`, kort sakte film når spilleren løsner stein. «Drop steel» er byttet med «Big load», og to av maskinene har «Slow motion».
+
 ## 2026-12-25 kveld – nye maskiner man kjører selv, og jevnere bilde (gren `machines`, ikke på main/live)
 - **Sju maskiner ved siden av kjeften:** kjegle (800/1200/1800), slagknuser, VSI, hammermølle, sizer, firevalser og gyratorisk. ⇄-knappen i skiftet bytter. Bare maskinen man ser på er full fysikk; kjeften går videre som snitt. Kontrakt: `docs/STATIONS.md`.
 - **Penger:** kjegle, slagknuser og VSI gir opptil +8 %, de nye maskinene har egen inntekt og opptil +40 %. AUTO gir 60 % av bonusen. Rapporter for dem som ikke bruker maskinene er like `353a970` (`station_pay_test`).
@@ -27,8 +36,9 @@
 ## 2026-12-25 kveld – tilbakemelding fra en iPhone-spiller (gren `player-fixes`, ikke på main/live)
 - **Overband magnet:** butikkteksten sier at den henger over båndet etter kjeften og ikke redder toggle plate, og hva som hjelper (hydraulikk nevnes bare fra PE-600). Melding når den tar stål, forklaring når toggle plate ryker, rettet formannstips. Større magnet med lampe på PE-400 i begge utseender; større knusere er uendret.
 - **Double Pay:** den som eier det ser «Bonus video: +$X», «Bonus added» og «Video bonus», ikke «double today's pay». Videoen for tiden borte sier «twice the tonnes».
-- 12 nye tekster på alle sju språk. Ny test: `test/magnet_test.js`.
-- Metalldetektor på materen er **ikke bygget**: venter på at Ørjan godkjenner prisen.
+- 19 nye tekster på alle sju språk. Ny test: `test/magnet_test.js`.
+- **Metalldetektor på materen** (fra PE-400, grunnpris 45 000 = $25,110 i nye firmaer, $4,185 i gamle; Ørjan lot chatten velge): stopper materen når stål når spolen, lampe og melding, starter igjen når stålet er ute. + på materen slipper stålet gjennom.
+- **Kjøp av større knuser:** alle større størrelser kan kjøpes, ikke bare neste (`Career.tierOffers`, `buyTier(s, id)`). Test: `test/detector_test.js`.
 
 ## 2026-12-25 – overlevering av kjegleknuseren: les `docs/KJEGLEKNUSER.md`
 - Forklarer kjøpet i spillet mot den spillbare på grenen `playable`, testsidene, planen, fellene og hva Ørjan må svare på. Bare dokumentasjon, ingen kode endret.

@@ -16,7 +16,7 @@
     function pic(id, k, now, make) {
       let s = S[id]; if (!s || s.look !== Look.tag || s.rs !== RS) { if (s) for (const v of s.v) drop(v.c); s = S[id] = { look: Look.tag, rs: RS, v: [] }; }
       let v = s.v.find(x => x.k === k); if (v) return v; if (s.v.length && !now && turnF === frameNo) return s.v.reduce((a, b) => Math.abs(a.k - k) < Math.abs(b.k - k) ? a : b);
-      if (!now) turnF = frameNo; v = { k, c: make() }; s.v.push(v); if (s.v.length > 3) drop(s.v.shift().c); return v;
+      if (!now) turnF = frameNo; v = { k, c: make() }; s.v.push(v); if (s.v.length > 3) drop(s.v.shift().c); made(); return v;
     }
     function spr(id, x0, y0, x1, y1, f, o, cap = 1.5, now) {
       const k = level(cap), v = pic(id, k, now, () => { const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); swapCtx(g, () => f(g)); if (Look.on && o !== 0) Look.finish(c, k, o || { light: 0.8, rimA: 0.5 }); return c; }); ctx.drawImage(v.c, x0, y0, x1 - x0, y1 - y0);
@@ -62,14 +62,16 @@
       sx += n * 8; sh = Math.max(sh, n * 2); return T;
     }
     const colOf = (p) => { const m = p.mat; if (m._gc) return m._gc[p.ci]; const f = (t) => /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(t), hx = (t) => [1, 3, 5].map(i => parseInt(t.substr(i, 2), 16)); m._gc = [0, 1, 2, 3].map(i => m.soil ? hx(m.soilC[i]) : f(m.grav[i]).slice(1, 4).map(Number)); return m._gc[p.ci]; };
+    // these machines are stepped right up to the moment of the picture, so nothing is drawn behind its place (back belongs to the jaw)
+    function lens(f) { const b = back; back = 0; try { f(); } finally { back = b; } }
     function stones(list, test) {
       const spx = view.camZ * RS; if (tag !== Look.tag) { tag = Look.tag; wipe(); first = frameNo; } if (bf !== frameNo) { bf = frameNo; budget = frameNo - first < 3 ? 30 : 1; }
       for (let i = 0; i < list.length; i++) {
-        const p = list[i], r = p.r; if (test && !test(p) || p.x + r < seen.x0 || p.x - r > seen.x1 || p.y + r < seen.y0 || p.y - r > seen.y1) continue; const px = r * spx;
-        if (px < 1.1) { ctx.fillStyle = p.c; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 1.9, r * 1.6); continue; }
+        const p = list[i], r = p.r; if (test && !test(p)) continue; const x = p.x, y = p.y; if (x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1) continue; const px = r * spx;
+        if (px < 1.1) { ctx.fillStyle = p.c; ctx.fillRect(x - r, y - r * 0.8, r * 1.9, r * 1.6); continue; }
         const st = Math.min(10, Math.ceil(Math.log2(px) * 2 - 0.01)), fl = p.flat > 0.42 ? 1 : 0, mk = p.mat._gk || (p.mat._gk = Object.keys(MATS).indexOf(p.mat.key) + 1), key = mk * 1024 + p.ci * 256 + fl * 128 + st; let T = sets.get(key);
-        if (!T) { if (budget > 0) { budget--; T = bake(colOf(p), p.ci, st, fl, p.soil); sets.set(key, T); } else { for (let d = 0; d < 9 && !T; d++) for (let c = 0; c < 4 && !T; c++) { const q = mk * 1024 + ((p.ci + c) & 3) * 256 + fl * 128 + st; T = (d <= 10 - st && sets.get(q + d)) || (d < st && sets.get(q - d)); } if (!T) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.8, 0, 6); ctx.fill(); continue; } } }
-        const q = Math.round(p.rot / TAU * 16) & 15, d = T.n * r / T.r; ctx.drawImage(sheet, T.x + (q & 7) * T.n, T.y + (q >> 3) * T.n, T.n, T.n, p.x - d / 2, p.y - d / 2, d, d);
+        if (!T) { if (budget > 0) { budget--; T = bake(colOf(p), p.ci, st, fl, p.soil); sets.set(key, T); } else { for (let d = 0; d < 9 && !T; d++) for (let c = 0; c < 4 && !T; c++) { const q = mk * 1024 + ((p.ci + c) & 3) * 256 + fl * 128 + st; T = (d <= 10 - st && sets.get(q + d)) || (d < st && sets.get(q - d)); } if (!T) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, 6); ctx.fill(); continue; } } }
+        const q = Math.round(p.rot / TAU * 16) & 15, d = T.n * r / T.r; ctx.drawImage(sheet, T.x + (q & 7) * T.n, T.y + (q >> 3) * T.n, T.n, T.n, x - d / 2, y - d / 2, d, d);
       }
     }
     // ---------- dust, chips and sparks: thin tufts in the colour of the stone in shade, never a bright cloud ----------
@@ -79,7 +81,7 @@
         if (e.t === 'dust') { if (q < 34 && Math.random() < 0.6) puff(e.x, e.y, 1, 46, 9 + e.amount * 12, col); }
         else if (e.t === 'crush') { if (q < 40) puff(e.x, e.y, 1 + (e.mass > 2 ? 1 : 0), 70, 12, col); for (let i = Math.min(5, 1 + e.mass); i > 0; i--) chip(e.x, e.y, m ? m.fresh : col); }
         else if (e.t === 'chip') { chip(e.x, e.y, m ? m.fresh : col); if (q < 26 && Math.random() < 0.3) puff(e.x, e.y, 1, 40, 8, col); }
-        else if (e.t === 'sparks') spark(e.x, e.y, 9); else if (e.t === 'toggle') { spark(e.x, e.y, 26); puff(e.x, e.y, 3, 110, 18, [96, 92, 88]); } else if (e.t === 'sledge') spark(e.x, e.y, 7);
+        else if (e.t === 'sparks') { if (fxp.sparks.length < 46) spark(e.x, e.y, e.n || 9); } else if (e.t === 'toggle') { spark(e.x, e.y, 26); puff(e.x, e.y, 3, 110, 18, [96, 92, 88]); } else if (e.t === 'sledge') { if (e.onSteel || !m) spark(e.x, e.y, 7); else { for (let i = 0; i < 9; i++) chip(e.x, e.y, m.fresh); puff(e.x, e.y, 2, 90, 14, col); } } else if (e.t === 'split') { for (let i = 0; i < 16; i++) chip(e.x, e.y, m ? m.fresh : col); puff(e.x, e.y, 5, 150, 24, col); }
       }
       if (fxp.dust.length > 60) fxp.dust.splice(0, fxp.dust.length - 60);
     }
@@ -111,11 +113,24 @@
     function lamp(sim, x, y) { const M = sim.m, bad = M.state === 'trip', col = bad ? '#ff4a30' : sim.svc || sim.vib > 0.25 ? '#ffb52e' : M.state === 'run' ? '#7be060' : '#6c7068'; ctx.fillStyle = '#1d1f22'; ctx.fillRect(x - 9, y - 6, 18, 8); if ((bad || sim.svc) && sim.time % 0.8 > 0.4) ctx.globalAlpha = 0.35; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y - 6, 8, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1; }
     function plate(g, x, y, l) { g.fillStyle = '#d6cfbe'; g.fillRect(x, y, 172, 104); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 164, 96); g.fillStyle = '#2a2721'; g.textAlign = 'left'; l.forEach((t, i) => { g.font = (i ? '600 18px' : '700 23px') + ' "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(I18N.t(t), x + 13, y + 30 + i * 21 + (i ? 3 : 0), 148); }); for (const [a, b] of [[9, 9], [163, 9], [9, 95], [163, 95]]) bolt(g, x + a, y + b, 3); }
     function steelGlow(b, t, L, w) { drawRock(b, L, w); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.6 + 0.4 * Math.sin(t * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
+    // stuck stone: a pulsing edge round the block and a sign over it that shows what the finger must do. Same size on the screen in every view
+    function mark(sim, t) {
+      const g = ctx, J = sim.jam, F = sim.freed, z = 1 / view.camZ;
+      if (F) { const k = F.t / 1.1, q = F.r + 30 * z + 130 * k * z; g.globalAlpha = (1 - k) * 0.9; g.strokeStyle = '#a5ec7c'; g.lineWidth = 7 * z * (1 - k) + 1; g.beginPath(); g.arc(F.x, F.y, q, 0, TAU); g.stroke(); const y = F.y - F.r - (50 + 60 * k) * z; g.fillStyle = '#17301a'; g.beginPath(); g.arc(F.x, y, 29 * z, 0, TAU); g.fill(); g.strokeStyle = '#a5ec7c'; g.lineWidth = 7 * z; g.lineCap = 'round'; g.beginPath(); g.moveTo(F.x - 12 * z, y); g.lineTo(F.x - 3 * z, y + 10 * z); g.lineTo(F.x + 14 * z, y - 11 * z); g.stroke(); g.lineCap = 'butt'; g.globalAlpha = 1; }
+      if (!J || !J.set) return; const p = 0.5 + 0.5 * Math.sin(t * 6), b = J.b;
+      if (b) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); pathOf(g, b.rock.poly.map(q => [q.x, q.y])); g.lineJoin = 'round'; g.strokeStyle = `rgba(255,150,30,${0.22 + 0.2 * p})`; g.lineWidth = 15 * z; g.stroke(); g.strokeStyle = `rgba(255,190,60,${0.75 + 0.25 * p})`; g.lineWidth = 4.5 * z; g.stroke(); g.restore(); }
+      const w = seen.x1 - seen.x0, h = seen.y1 - seen.y0, up = J.up || (b && !J.drag ? 85 : J.r), R = 33 * z, x = clamp(J.x, seen.x0 + w * 0.1, seen.x1 - w * 0.1), y = clamp(J.y - up - 56 * z - p * 9 * z, seen.y0 + h * 0.2, seen.y1 - h * 0.44), hit = J.hit * 5 * z;
+      g.fillStyle = 'rgba(12,13,17,.92)'; g.beginPath(); g.moveTo(x - 13 * z, y + 26 * z); g.lineTo(x + 13 * z, y + 26 * z); g.lineTo(x, y + 48 * z); g.fill(); g.beginPath(); g.arc(x, y, R + hit, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 6 * z; g.beginPath(); g.arc(x, y, R - 5 * z, 0, TAU); g.stroke(); g.strokeStyle = '#ffb52e'; g.beginPath(); g.arc(x, y, R - 5 * z, -Math.PI / 2, -Math.PI / 2 + TAU * J.hp / J.hp0); g.stroke();
+      g.save(); g.translate(x, y); g.scale(z, z); if (J.drag) { g.fillStyle = '#fff'; g.translate(0, -5 * p); g.beginPath(); g.moveTo(0, -19); g.lineTo(14, -3); g.lineTo(5.5, -3); g.lineTo(5.5, 15); g.lineTo(-5.5, 15); g.lineTo(-5.5, -3); g.lineTo(-14, -3); g.fill(); }
+      else { g.rotate(-0.75 + 0.75 * Math.max(0, Math.sin(t * 6))); g.fillStyle = '#c89a5c'; g.fillRect(-3, -5, 6, 24); g.fillStyle = '#fff'; g.fillRect(-14, -17, 28, 13); g.fillStyle = '#b9bdc2'; g.fillRect(-14, -9, 28, 5); } g.restore();
+    }
+    // a heavy blow moves the whole picture a little, and it settles at once
+    const jolt = (sim) => { const k = sim.kick * sim.kick, a = sim.rt * 95; return [Math.sin(a) * k * 5, Math.cos(a * 1.3) * k * 4]; };
     // a stone. One that flies or tumbles fast is one copy of its picture (its facets cannot be seen); the game's own drawing does the rest
-    function rock(b, L, w) { const r = b.rock; if (r.cv && !r.pcv && !r.dirty && r.cvk === QK && !!r.cvLook === Look.on && (r.rad * view.camZ * RS < 30 && Math.abs(b.w || b.va || 0) > 5 || Math.abs(b.vx) + Math.abs(b.vy) > 1700)) { if (hid(b.x, b.y, r.rad * 1.2)) return; const z = r.cv.width / r.cvk; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.drawImage(r.cv, -z / 2, -z / 2, z, z); ctx.restore(); return; } drawRock(b, L, w); }
+const rock = (b, L, w) => drawRock(b, L, w);
     // a disc or pulley seen from the end, turned with the shaft
     function pulley(id, x, y, r, a, col) { spin(x, y, a, () => spr(id, -r - 2, -r - 2, r + 2, r + 2, (g) => { const c = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r); c.addColorStop(0, rgb(mixc(col, [0, 0, 0], 0.25))); c.addColorStop(0.8, rgb(mixc(col, [255, 246, 226], 0.18))); c.addColorStop(1, rgb(mixc(col, [0, 0, 0], 0.5))); g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.fillStyle = 'rgba(8,10,16,.75)'; for (let i = 0; i < 5; i++) { g.save(); g.rotate(i * TAU / 5); g.beginPath(); g.arc(r * 0.56, 0, r * 0.17, 0, TAU); g.fill(); g.restore(); } g.fillStyle = '#aab0b5'; g.beginPath(); g.arc(0, 0, r * 0.2, 0, TAU); g.fill(); g.fillStyle = '#ffc52e'; g.fillRect(r * 0.76, -5, r * 0.18, 10); }, 0)); }
-    return { spr, tiles, spin, flat, cut, wear, conc, yard, bar, shadeV, shadeH, stones, fx, streaks, product, productNear, feedNear, feedBelt, cabinet, lamp, plate, steelGlow, pulley, band2, rock, free };
+    return { spr, tiles, spin, flat, cut, wear, conc, yard, bar, shadeV, shadeH, stones, fx, streaks, product, productNear, feedNear, feedBelt, cabinet, lamp, plate, steelGlow, pulley, band2, rock, free, mark, jolt, lens };
   })();
 
   // ============================================================ the hammer mill
@@ -190,7 +205,7 @@
       const open = sim.gateA * 0.42, rap = sim.rap > 0 ? Math.sin(sim.time * 190) * 3 : 0, n = sim.nSlot, pt = sim.pitch, w = HM.BAR / 28; ctx.save(); ctx.translate(HG.x, HG.y + rap); ctx.rotate(-open); ctx.translate(-HG.x, -HG.y);
       MK.tiles('millCage', [-520, 320, 520, 820], CR, cage, { light: 0.5, rimA: 0.4 });
       for (let i = 0; i <= n; i++) { const a = HM.GA + i * pt, ca = Math.cos(a), sa = Math.sin(a); ctx.save(); ctx.transform(ca, sa, -sa * w, ca * w, C.x + ca * HM.GR, C.y + sa * HM.GR); spr('millBar', -2, -16, HM.GT + 2, 16, barArt, { light: 0, rimA: 0.3 }); ctx.restore(); }
-      for (let i = 0; i < n; i++) { const c = sim.clog[i]; if (c < 0.12) continue; const a = HM.GA + (i + 0.5) * pt, ca = Math.cos(a), sa = Math.sin(a), q = sim.set.gap / 32 * Math.min(1, 0.35 + c * 0.75); ctx.save(); ctx.transform(ca, sa, -sa * q, ca * q, C.x + ca * HM.GR, C.y + sa * HM.GR); ctx.globalAlpha = Math.min(1, c * 1.6); spr('millMud', -12, -22, 48, 22, mudArt, 0); ctx.restore(); }
+      for (let i = 0; i < n; i++) { const c = sim.clog[i]; if (c < 0.12) continue; const a = HM.GA + (i + 0.5) * pt, ca = Math.cos(a), sa = Math.sin(a), q = sim.gapPx / 32 * Math.min(1, 0.35 + c * 0.75); ctx.save(); ctx.transform(ca, sa, -sa * q, ca * q, C.x + ca * HM.GR, C.y + sa * HM.GR); ctx.globalAlpha = Math.min(1, c * 1.6); spr('millMud', -12, -22, 48, 22, mudArt, 0); ctx.restore(); }
       ctx.restore();
     }
     // ---------- the cut housing in front of the stones ----------
@@ -226,7 +241,7 @@
       MK.pulley('millPul', MO.x, MO.y, r1 + 8, sim.vis * r0 / r1, [112, 118, 124]);
     }
     function trap(sim, L, w) {
-      ctx.fillStyle = '#17191d'; ctx.fillRect(480, 286, 82, 136); for (const t of sim.trap) { drawRock({ x: t.x, y: t.y, a: t.a, rock: t.rock }, L, w); } const g = ctx, a = -sim.trapOpen * 1.1; MK.spin(470, 296, a, () => { g.fillStyle = '#8e8c86'; g.fillRect(-7, 0, 14, 118); g.fillStyle = '#d8d5cb'; g.fillRect(-7, 0, 4, 118); g.fillStyle = '#17181b'; g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill(); });
+      ctx.fillStyle = '#17191d'; ctx.fillRect(480, 286, 82, 136); for (const t of sim.trap) { drawRock(t, L, w); } const g = ctx, a = -sim.trapOpen * 1.1; MK.spin(470, 296, a, () => { g.fillStyle = '#8e8c86'; g.fillRect(-7, 0, 14, 118); g.fillStyle = '#d8d5cb'; g.fillRect(-7, 0, 4, 118); g.fillStyle = '#17181b'; g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill(); });
     }
     function dyn(sim, P) {
       const L = P.L, w = P.weather, k = sim.slowT > 0 ? 0.125 : 1; MK.product(sim, L); drive(sim); hopperBack(); grate(sim); rotor(sim);
@@ -235,11 +250,11 @@
       drawFxBack(L); drawFxFront(L, P.dt * k); flaps(sim, P.dt);
       MK.tiles('millFront', [-620, -300, 640, 870], FR, front, { light: 0.8, rimA: 0.5 }); spr('millHopF', -460, -750, 330, -160, hopperFront, { light: 0.8, rimA: 0.5 }); spr('millChute', -620, 840, 620, 1000, chute, { light: 0.6, rimA: 0.5 });
       MK.feedBelt(HM.FEED_Y, HM.FEED_X + 24, 1500, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4); for (const b of sim.rocks) if (b.y < HM.FEED_Y + 30 && b.x > HM.FEED_X - 20) drawRock(b, L, w);
-      spr('millPlate', 690, 1016, 880, 1124, (g) => MK.plate(g, 700, 1018, [sim.tier.name, '55 kW · 950 rpm', 'Grate 16–60 mm', '3.2 t'].map((t, i) => i ? t : t.toUpperCase())), 0); MK.lamp(sim, 645, 884);
+      MK.mark(sim, P.t); spr('millPlate', 690, 1016, 880, 1124, (g) => MK.plate(g, 700, 1018, [sim.tier.name, '250 kW · 700 rpm', 'Grate 20–80 mm', '14.5 t'].map((t, i) => i ? t : t.toUpperCase())), 0); MK.lamp(sim, 645, 884);
     }
     return { near, dyn };
   })();
   MillBase.prototype.freeArt = () => MK.free();
   HammerMill.prototype.pileSizes = function () { const g = this.set.gap; return [g * 0.25, g * 0.6, g]; };
   HammerMill.prototype.near = function (g) { MillArt.near(g, this); };
-  HammerMill.prototype.paint = function (P) { sweepSprites({ rocks: this.rocks.concat(this.fly, this.trap) }, P.dt); MK.fx(this); P.at(this.vib > 0.2 ? Math.sin(this.time * 47) * this.vib * 2.5 : 0, 0, 1, () => MillArt.dyn(this, P)); };
+  HammerMill.prototype.paint = function (P) { sweepSprites({ rocks: this.rocks.concat(this.fly, this.trap) }, P.dt); MK.fx(this); const [jx, jy] = MK.jolt(this); P.at(jx + (this.vib > 0.2 ? Math.sin(this.time * 47) * this.vib * 2.5 : 0), jy, 1, () => MK.lens(() => MillArt.dyn(this, P))); };

@@ -8,6 +8,7 @@ class CanvasRenderingContext2D {
   getTransform() { const [a, b, c, d, e, f] = this.m; return { a, b, c, d, e, f }; }
   translate(x, y) { const m = this.m; if (!isFinite(x + y)) throw new Error('bad translate'); m[4] += m[0] * x + m[2] * y; m[5] += m[1] * x + m[3] * y; } scale(x, y) { const m = this.m; m[0] *= x; m[1] *= x; m[2] *= y; m[3] *= y; }
   rotate(r) { const c = Math.cos(r), s = Math.sin(r), [a, b, C, d] = this.m; if (!isFinite(r)) throw new Error('bad angle'); this.m = [a * c + C * s, b * c + d * s, C * c - a * s, d * c - b * s, this.m[4], this.m[5]]; }
+  transform(a, b, c, d, e, f) { const [A, B, C, D, E, F] = this.m; this.m = [A * a + C * b, B * a + D * b, A * c + C * d, B * c + D * d, A * e + C * f + E, B * e + D * f + F]; }
   createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; } getImageData(x, y, w, h) { return this.createImageData(w, h); } measureText(t) { return { width: String(t).length * 5 }; }
 }
 const P = CanvasRenderingContext2D.prototype, G = { addColorStop(t, c) { if (!(t >= 0 && t <= 1) || /NaN|undefined/.test(c)) throw new Error('bad stop ' + t + ' ' + c); }, setTransform() {} }, N = { fill: 0, stroke: 0, img: 0, off: 0 }; let screen = null;
