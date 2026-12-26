@@ -1,5 +1,6 @@
 // The jaw's own stones and the hopper under its belt: every one of them falls inside the rim and is seen until it is there, for every jaw.
 // Without a browser. node test/hopper_test.js
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { load } = require('./fake_canvas'); const w = load(); let fails = 0, k0 = 0;
 for (const t of [0, 1, 2, 3, 4]) {
   if (!t) w.full({ tier: 0, view: 'all', look: 'new', secs: 40, warm: 10 }); else   // (the smallest jaw gets its loads broken up by the crew)

@@ -1,5 +1,6 @@
 // Every machine the player can own, as smooth as the jaw: made ready beforehand in small pieces, opened, run, and back to the jaw again.
 // Counts and our own time only (no browser, fake_canvas.js). node test/station_smooth_test.js [looks] [ids]
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { load } = require('./fake_canvas'), vm = require('vm'); const [looks = 'new,classic', ids = ''] = process.argv.slice(2); const w = load(); w.IDS = ids; w.MIN = 5400; if (process.argv[4]) w.WHO3 = {}; let fails = 0;
 w.cpu = process.threadCpuUsage ? () => { const c = process.threadCpuUsage(); return (c.user + c.system) / 1000; } : () => performance.now();
 console.log('                 | made ready: pieces  longest ms | first picture ms  Mpx | running: draw ms  longest  shapes  copies  sources  pictures over 0.3 Mpx  most | sheet copies/picture, us a stone, stones, a minute: dearest job, longest draw ms | back: ms  Mpx');

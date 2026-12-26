@@ -1,6 +1,7 @@
 // Two fingers in the real game, 384×832: in on a machine in "Show all" until its own picture takes over, out again to the yard with it in the
 // middle, a drag sideways, and in on the jaw. For a small company and for one with everything, both looks.
 // node test/yard_pinch.js [dir for strips of pictures] [cases] [looks]   (needs rock-crusher.html: node build.js)
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { chromium } = require('playwright'), fs = require('fs'), load = require('./load'), L = load(load.all()), { Career } = L, [dir = '', cases = 'rolls,all', looks = 'new,classic'] = process.argv.slice(2);
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; }; if (dir) fs.mkdirSync(dir, { recursive: true });
 const ALL = { sikt: true, kjegle: true, cone: 2, vsi: true, gyr: true, sizer: true, mill: true, rolls: true, early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, screen2: true, power: true, wash: true, rail: true, loader: 3 };

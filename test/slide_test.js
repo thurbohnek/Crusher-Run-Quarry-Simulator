@@ -2,6 +2,7 @@
 // opened as they are. What the first picture of each costs (our own time and hidden canvases painted), and the worst of the next 60.
 // Ready ones must cost next to nothing; a cold one is painted at once, before the slide begins (it is a wait, not a jerk).
 // Without a browser. node test/slide_test.js [looks] [x: list what is painted] [rounds]
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { load } = require('./fake_canvas'), vm = require('vm'), [looks = 'new,classic', list = '', rounds = '2'] = process.argv.slice(2), w = load(); let fails = 0; if (list) w.LIST = {};
 w.cpu = () => { const c = process.threadCpuUsage(); return (c.user + c.system) / 1000; };
 for (const look of looks.split(',')) {

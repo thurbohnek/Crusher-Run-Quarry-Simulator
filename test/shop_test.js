@@ -6,6 +6,18 @@ const co = (o = {}, up = {}) => { const s = Career.newGame('Shop'); s.seed = 5; 
 const ALL = ['T1', 'T2', 'T3', 'T4', ...UPGRADES.map(u => u.id)], buy = (s, id) => /^T\d/.test(id) ? Career.buyTier(s, +id[1]) : Career.buyUpgrade(s, id);
 // the plant fits together: what stands there has what it needs
 const whole = (s) => { const u = s.up; return !((u.kjegle || u.hsi) && !u.sikt) && !(u.kjegle && u.hsi) && !((u.vsi || u.wash) && !u.kjegle && !u.hsi) && !(u.cone && !u.kjegle) && !(u.cone === 2 && (!u.power || !u.screen2)) && !(u.screen2 && !u.sikt) && !(u.rail && !u.stockloader) && !(s.tier === 0 && (u.hydro || u.mobile)); };
+// ---------- this release (docs/CONE-SHIFT.md 1, 4): the cone is for the player, impact crusher and VSI as before, the rest is coming ----------
+const { Stations } = L, SOON = ['mill', 'sizer', 'rolls', 'gyr'], OPEN0 = Stations.OPEN;
+{ const st = (s, id) => Career.offer(s, id).state, e = []; for (const econ of [1, 6]) for (const up of [{}, { sikt: true }, { sikt: true, kjegle: true }, { sikt: true, hsi: true }]) for (const id of SOON) for (const bare of [false, true]) { const s = co({ econ, tier: 3, money: 1e12 }, up), a = JSON.stringify(s); if (Career.offer(s, id, bare).state !== 'soon' || Career.buyUpgrade(s, id, bare) !== 'no' || JSON.stringify(s) !== a || UPGRADES.find(u => u.id === id).req(s)) e.push(id); }
+  ok(!e.length, 'hammer mill, sizer, four-roll and gyratory cannot be bought in any way ' + e);
+  // the rules of 353a970: impact crusher with the screens and no cone, VSI with a cone or an impact crusher
+  let n = 0; for (const econ of [1, 6]) for (let m = 0; m < 16; m++) { const up = { sikt: !!(m & 1), kjegle: !!(m & 2), hsi: !!(m & 4), vsi: !!(m & 8) }; if ((up.kjegle && up.hsi) || ((up.kjegle || up.hsi) && !up.sikt)) continue; const s = co({ econ, tier: 1, money: 1e12 }, up), old = { hsi: up.sikt && !up.kjegle && !up.hsi, vsi: (up.kjegle || up.hsi) && !up.vsi };
+    for (const id of ['hsi', 'vsi']) { const o = Career.offer(s, id), b = Career.offer(s, id, true), P = { hsi: 980000, vsi: 1250000 }[id] * econ; n++; if ((o.state === 'buy') !== old[id] || (old[id] && (o.price !== P || b.price !== P || o.parts.length !== 1))) e.push(id + JSON.stringify(up)); if (!old[id] && !Career.owned(s, id) && Career.buyUpgrade(s, id) !== 'no') e.push('sold ' + id); if (Career.kitMissing(s, id).length || Career.kitOffer(s, id, 'auto')) e.push('kit ' + id); } }
+  ok(!e.length, `impact crusher and VSI: for sale in the same ${n} cases and at the same price as before, whole, with the crew ${e}`);
+  const s = co({ money: 1e12, tier: 2 }, { sikt: true }); Career.buyUpgrade(s, 'hsi', true); ok(!s.up.kit && st(s, 'kjegle') === 'buy' && Career.buyUpgrade(s, 'cone1') === 'ok' && !s.up.hsi && s.up.cone === 1 && st(s, 'hsi') === 'other', 'an impact crusher makes way for a cone, not the other way round');
+  for (const o of [undefined, ['cone']]) { Stations.OPEN = o; ok(st(co(), 'gyr') === 'soon' && st(co(), 'kjegle') === 'buy', '   the same with ' + (o ? 'Stations.OPEN' : 'the list in career.js')); } }
+// what follows is tried with every machine open, as in a later release; the random careers also as in this one
+Stations.OPEN = ['cone', 'hsi', 'vsi', ...SOON];
 { const s = co(), st = ALL.map(id => Career.offer(s, id)); ok(st.every(o => o.state === 'buy' && o.price > 0 && Number.isFinite(o.price)), 'day 1 on the longer economy: all ' + st.length + ' items are for sale at a price');
   const a = J(s); for (const id of ALL) Career.offer(s, id); ok(JSON.stringify(a) === JSON.stringify(s), 'asking for a price changes nothing in the company'); }
 { const s = co({ econ: 1 }), st = (x) => ALL.filter(id => Career.offer(s, id).state === x); ok(st('econ').join() === 'T4,loader4,grapple,sizer,rolls,gyr,cone1,power,screen2,wash,cone2,rail', 'original economy: ' + st('econ').length + ' items point to the longer one'); ok(ALL.filter(id => st('econ').includes(id)).every(id => { s.money = 1e12; return buy(s, id) === 'no'; }), '   and cannot be bought'); ok(Career.priceOf(s, UPGRADES.find(u => u.id === 'kjegle')) === 1450000, '   at the old prices'); }
@@ -17,7 +29,7 @@ for (const econ of [1, 6]) { let e = []; for (const id of ALL) { const s = co({ 
 // a rescue sells what was bought, never more, never something another machine needs
 { const s = co({ money: 1e12 }); buy(s, 'loader4'); ok(s.up.loader === 3 && s.up.skip.length === 2, '60 t hauler straight from the tractor'); s.money = -5e6; s.over = true; const T = Career.rescueTerms(s); ok(T.sold.map(x => x.u.id).join() === 'loader4' && T.up.loader === 0 && !T.up.skip, 'rescue: it is sold once and the tractor is back'); }
 // long random careers: buy anything, go bust, be rescued, move between quarries, save and load
-{ let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; let e = new Set(), n = 0, resc = 0;
+for (const open of [Stations.OPEN, ['cone']]) { Stations.OPEN = open; let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; let e = new Set(), n = 0, resc = 0;
   for (let c = 0; c < 60; c++) { const s = co({ econ: c % 4 ? 6 : 1, seed: c }); let spent = 0;
     for (let i = 0; i < 60; i++) { const id = ALL[Math.floor(rnd() * ALL.length)]; s.money = rnd() < 0.7 ? 1e9 : 1e6; const m = s.money, v0 = Career.machineValue(s), o = Career.offer(s, id), k = buy(s, id); n++; spent = m - s.money;
       if (k === 'ok' && !(spent > 0 && spent === o.price)) e.add(id + ' price'); if (k === 'ok' && (Career.machineValue(s) - v0) * 0.55 > spent) e.add(id + ' loan profit'); if (!whole(s)) e.add(id + ' not whole');
@@ -25,6 +37,7 @@ for (const econ of [1, 6]) { let e = []; for (const id of ALL) { const s = co({ 
       try { const m2 = Career.canMake(s); for (const k2 of [...m2, 'f02', 'armour']) Career.advise(s, k2); Career.genOffers(s); for (const of of s.offers) Career.checklist(s, of); Career.forecast(s); Career.stationPay(s, { hist: Array(12).fill(1), tonnes: 12 }); } catch (x) { e.add(x.message); } }
     const q = J(s); q.up.skip = c % 2 ? 'x' : { a: 1 }; for (const id of ALL) { const o = Career.offer(q, id); if (!Number.isFinite(o.price) || o.price < 0) e.add('damaged ' + id); } }
   ok(!e.size, `${n} random purchases and ${resc} rescues: no negative price, no profit, never a plant that does not fit together ${[...e].slice(0, 6).join(' | ')}`); }
+Stations.OPEN = ['cone', 'hsi', 'vsi', ...SOON];
 { const s = co({ tier: 0, money: 1e12 }); buy(s, 'gyr'); buy(s, 'mill'); ok(Career.lineShare(s, 'gyr') < 0.25 && Career.lineDay(s, 'gyr') > 0, 'a gyratory beside a PE-400 earns ' + Career.lineDay(s, 'gyr') + ' a shift'); buy(s, 'T4'); ok(Career.lineShare(s, 'gyr') === 1 && Career.lineDay(s, 'gyr') === 245000 * 6, '   and the whole income with the PE-1500'); }
 { const s = co({ tier: 0, money: 1e12 }); buy(s, 'grapple'); s.armourSort = 'over'; ok(Career.sortMm(s) === 750, 'the grapple beside a PE-400 still takes only real armourstone');  }
 // a cone without a breaker in its list, swapped bare for an impact crusher that has one: no breaker for nothing

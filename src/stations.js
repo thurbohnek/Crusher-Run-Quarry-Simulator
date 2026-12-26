@@ -19,7 +19,7 @@
    - gauges: get() 0..max. Over hot it turns red; under band[0] amber.
    ============================================================ */
 const Stations = (() => {
-  const all = [];
+  const all = [], OPEN = ['cone'];   // OPEN: the machines that can be owned and run in this release (docs/CONE-SHIFT.md); the code of the others waits
   const on = (d, s) => { try { return !!d.owned(s); } catch (e) { return false; } };
   // what a sim says about itself, whatever state it is in: never NaN, never an exception
   const num = (v, lo, hi, d = 0) => { const x = typeof v === 'number' && isFinite(v) ? v : d; return x < lo ? lo : x > hi ? hi : x; };
@@ -41,7 +41,7 @@ const Stations = (() => {
     next(s, id, dx) { const P = this.places(s), at = P[id]; return at && dx && Object.keys(P).find(k => P[k][0] === at[0] + dx) || null; },
     add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); },
     get: (id) => all.find(x => x.id === id) || null,
-    owned: (s) => s && s.up ? all.filter(d => on(d, s)) : [],
+    owned: (s) => s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)) : [], OPEN,
     good: (sim) => sim.m && sim.m.state === 'run' ? num(sim.good, 0, 1) : 0,
     tph: (sim) => num(sim.tphNow, 0, 1e5),
     // settings a sim wants kept: plain JSON of a sensible size, or null

@@ -1,5 +1,6 @@
 // One stone followed in the real game from the jaw to the finished heap: close pictures along the line, 384×832, to be looked at.
 // node test/yard_follow.js <dir> [cases] [looks]   (needs rock-crusher.html: node build.js)
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { chromium } = require('playwright'), fs = require('fs'), load = require('./load'), { Career } = load(load.all()), [dir = '/tmp/follow', cases = 'own,cone,all', looks = 'new,classic'] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
 const ALL = { sikt: true, kjegle: true, cone: 2, vsi: true, gyr: true, sizer: true, mill: true, rolls: true, sales: true, stockloader: true, loader: 3 }, CASES = { own: [0, { sikt: true, kjegle: true, gyr: true }], cone: [2, { sikt: true, kjegle: true, loader: 2 }], rolls: [0, { rolls: true }], all: [4, ALL] };
 (async () => { const b = await chromium.launch({ args: ['--mute-audio'] }), HTML = fs.readFileSync('rock-crusher.html', 'utf8'); let bad = 0;

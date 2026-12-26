@@ -2,6 +2,7 @@
 // screen, driving one (panels, tools, views, pan, pinch, its own touch), a notice -> tap -> the problem is there -> fixed, the crew, the
 // slab in the jaw, pause, Back, 2×, leaving the app, overtime, the end of the shift and the report. Three phones and a tablet, both looks.
 // node test/station_ui_test.js [shots dir] [WxH …]   (needs rock-crusher.html: node build.js)
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { chromium } = require('playwright'); const fs = require('fs'), load = require('./load'), L = load(load.all()), { Career } = L;
 const SHOTS = process.argv[2] && !/^\d+x/.test(process.argv[2]) ? process.argv[2] : '', SIZES = process.argv.slice(2).filter(a => /^\d+x\d+$/.test(a)).map(a => a.split('x').map(Number)); if (!SIZES.length) SIZES.push([360, 640], [390, 844], [412, 915], [800, 1280]);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });

@@ -1,5 +1,24 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 kl. 18.10 – «What's new» i Settings (gren `cone-shift`)
+- Øverst i Settings, og som knapp på engangskortet etter oppdateringen. Listen er `NEWS` i game.js: neste oppdatering legges øverst.
+
+## 2026-12-26 kveld – én maskin per skift: kjeften eller kjeglen (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
+- Regler: `docs/CONE-SHIFT.md`. På kontoret velger man Jaw eller Cone. Kjeglen knuser steinen kjeften har laget (32/63, 63/120 og grovere, etter størrelse på kjeglen). Bare kjeglen kan kjøpes og kjøres (`Stations.OPEN`); kart, bytting i skiftet og tunet er slått av.
+- Et kjefteskift med kjegle: mannskapet kjører kjeglen ved siden av (som før, på øret likt), steinen spares, eller den selges. Den som hadde kjegle fra før, merker ingen forskjell før han endrer det selv.
+- Tonn og verdi i kjegleskiftet er det maskinen selv har veid. Står den, står tallene.
+- Show all ved kjeften er igjen som på `main`.
+- Kjeften: ligger det for høyt med stein over gapet for lenge, kommer et varsel, så klatrer motoren og reléet løser ut. Trykker man to ganger på Tip load, tippes det oppå en full mater.
+- Nye valgfrie felter: `at`, `coarse`, `pile`, `coneRun` (per brudd). Versjon 5 er uendret. Tester: `cone_money_test`, `cone_shift_test`, `cone_run_test`.
+
+
+## 2026-12-26 kl. 17.10 – Big holes og støv (gren `cone-shift`)
+- «Big holes»: en blokk er høyst tre tideler av et lass (før seks), og sprengningen gir mer stein mellom de største. Før tok to–tre kjemper hele lasset og kjeften sto tom.
+- Støv fra store steiner er små dotter rundt steinen, ikke en sky over hele kjeften. Færre nye dotter per bilde, færre i lufta.
+## 2026-12-26 kveld – butikken: én kjegle, resten kommer (gren `st-shop`, ikke pushet, ikke prøvd på telefon)
+- Kjegleknuseren er ett kort med tre størrelser (800, 1200, 1800): største stein, tonn i timen, hvilken kjeft den passer til, to priser og deler.
+- Hammermølle, sizer, firevalse og gyratory: bilde og «Coming soon», ingen pris, og `Career.offer` selger dem ikke (`Stations.OPEN`, ellers listen i career.js).
+- Slagknuser og VSI selges i de samme tilfellene og til samme pris som på main (353a970), kjøres av mannskapet: «Run it yourself: coming soon». Slagknuser kan byttes i kjegle, ikke omvendt.
 
 ## 26.12.2026 – one unbroken stream of stone (gren `machines`)
 - The jaw's belt delivers into a transfer hopper with a feeder; every belt starts under an outlet, skirt or chute and ends over a hopper, screen, bin or heap (`L.parts` in src/yard_draw.js says where the openings are, `yard_test` checks them all).

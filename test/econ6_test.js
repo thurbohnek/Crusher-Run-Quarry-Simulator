@@ -79,6 +79,7 @@ if (OLD) {
   const to = Career.tierOffer(s); ok(to && to.next.name === 'PE-1500×2000', 'econ 6 with the PE-1200: the PE-1500×2000 is offered at ' + (to && to.price));
   ok(Career.buyTier(s) === 'ok' && s.tier === 4 && s.up.hydro, 'PE-1500 bought: hydraulic setting as standard');
   ok(!Career.tierOffer(s), 'nothing bigger after the PE-1500');
+  ok(['mill', 'sizer', 'rolls', 'gyr'].every(id => Career.offer(s, id).state !== 'buy' && Career.buyUpgrade(s, id) === 'no'), 'the machines that are coming are not for sale');
   const L4 = UPGRADES.find(u => u.id === 'loader4'), G = UPGRADES.find(u => u.id === 'grapple');
   ok(L4.req(s) && Career.priceOf(s, L4) === 2400000 * 6 && Career.buyUpgrade(s, 'loader4') === 'ok' && s.up.loader === 3 && Career.owned(s, 'loader3') && Career.owned(s, 'loader4'), '60 t hauler bought (needs the 40 t first)');
   ok(NEW.Sim.truckBuckets(3) > NEW.Sim.truckBuckets(2) && NEW.Sim.blastSpec({ up: { loader: 3 }, blastPlan: 'xcoarse' }).maxMm > NEW.Sim.blastSpec({ up: { loader: 2 }, blastPlan: 'xcoarse' }).maxMm, 'the 60 t hauler: bigger loads and bigger blocks');
