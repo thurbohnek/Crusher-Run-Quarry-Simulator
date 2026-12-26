@@ -187,7 +187,7 @@ const Career = (() => {
     if (x.at !== undefined && x.at !== 'cone') delete x.at; if (x.coarse !== undefined && !['crew', 'save', 'sell'].includes(x.coarse)) delete x.coarse; if (x.pile !== undefined && !PILE[x.pile]) delete x.pile;
     const c = x.coneRun; if (c !== undefined && !(obj(c) && c.t > 0 && Number.isFinite(c.t) && Array.isArray(c.hist) && c.hist.length === 7 && c.hist.every(v => v >= 0 && Number.isFinite(v)))) delete x.coneRun;
   }
-  const PILE = { f3263: { mm: [32, 63], size: 0 }, f63120: { mm: [63, 120], size: 1 }, spreng: { mm: [120, 216], size: 2 } }, CONE_T = [780, 2050, 5400];   // size: the smallest cone it fits; CONE_T: a careful guess of a cone shift, tonnes
+  const PILE = { f3263: { mm: [32, 63], size: 0 }, f63120: { mm: [63, 120], size: 1 }, spreng: { mm: [120, 216], size: 2 } }, CONE_T = [1300, 3400, 8800];   // size: the smallest cone it fits; CONE_T: a careful guess of a cone shift, tonnes
   const coneSize = (s) => s.up.kjegle ? clamp(s.up.cone || 0, 0, 2) : -1, hasCone = (s) => !!(s && s.up && s.up.kjegle && s.up.sikt);
   // what a jaw shift does with the coarse stone. The crew needs the feed control; who bought the cone before he could run it himself has the whole kit, so for him nothing changes
   function coarseMode(s) { if (!hasCone(s)) return 'crew'; const crew = kitOf(s, 'cone').auto; return s.coarse === 'crew' ? crew ? 'crew' : 'save' : s.coarse || (crew ? 'crew' : 'save'); }
@@ -502,7 +502,7 @@ const Career = (() => {
   function canMake(s) { const m = canMake0(s); return s.up.grapple ? m.concat(['armour']) : m; }   // armourstone: econ 6, sorted at the face
   function canMake0(s) {
     const m = coarseMode(s); if (m === 'sell') return ['f032', 'f3263', 'f63120'];
-    if (s.up.kjegle || s.up.hsi) return (m === 'save' ? ['f032'] : []).concat(s.up.vsi || s.up.wash ? ['f02'] : []).concat(['f04', 'f48', 'f816', 'f1632', 'f3263', 'f63120']);
+    if (s.up.kjegle || s.up.hsi) return [].concat(s.up.vsi || s.up.wash ? ['f02'] : []).concat(['f04', 'f48', 'f816', 'f1632', 'f3263', 'f63120']);
     if (s.up.sikt) return ['f032', 'f3263', 'f63120'];
     return ['k063', 'k090', 'k0120', 'k0250'];
   }
@@ -520,7 +520,10 @@ const Career = (() => {
     const H = Array.from(hist);
     if (!s.up.sikt) { add(allInKey(d95(H)), tonnes); return out; }
     const fine = H[0] + H[1] + H[2] + H[3], b3263 = H[4], b63120 = H[5] + H[6], over = H.slice(7).reduce((a, b) => a + b, 0);
-    if (!s.up.kjegle && !s.up.hsi || coarseMode(s) !== 'crew') { add('f032', fine); add('f3263', b3263); add('f63120', b63120); add('spreng', over); return out; }
+    const mode = coarseMode(s);
+    // saved for his own cone: what the jaw makes fine is split into chippings as always with a cone in the plant, the coarse stone goes on the piles
+    if (mode === 'save') { const v = fineEnd(s, H[0], H[1], D, add); add('f816', H[2]); add('f1632', H[3]); add('f3263', b3263); add('f63120', b63120); add('spreng', over); Object.defineProperty(out, '_sec', { value: 0, enumerable: false }); Object.defineProperty(out, '_vsi', { value: v, enumerable: false }); return out; }
+    if (!s.up.kjegle && !s.up.hsi || mode === 'sell') { add('f032', fine); add('f3263', b3263); add('f63120', b63120); add('spreng', over); return out; }
     // the secondary takes the coarse stream (with capacity), its product is screened with the jaw fines.
     // An impactor has a bigger reduction ratio: more capacity and a finer, more cubical product than a cone
     const hsi = s.up.hsi && !s.up.kjegle, cone = hsi ? 0 : s.up.cone || 0, cap = [260, 520, 1300, 2600, 3600][s.tier] * (hsi ? 1.25 : CONE_CAP[cone]) * (s.up.screen2 ? 1.15 : 1);
@@ -942,6 +945,7 @@ const Career = (() => {
   const FULL = { mill: 2, sizer: 3, rolls: 3, gyr: 4 }, SMALL = [1, 0.4, 0.3, 0.25, 0.2];
   function lineShare(s, id) { return SMALL[Math.max(0, FULL[id] - s.tier)]; }
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
+  const OWN = [2.4, 1, 0.8];   // by size: with less, jaw and cone shifts in turn earn less than the crew does with both at once (test/late_game.js CONE=mix)
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
   function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function crewDay(s, id) { return Math.round(lineDay(s, id) * (s.up[id] ? kitShare(s, id) : 1)); }   // what the crew alone makes with it, as it is equipped
@@ -954,7 +958,9 @@ const Career = (() => {
   function stationPay(s, D, prod) {
     const out = [], day = Number.isFinite(D.dayF) ? clamp(D.dayF, 0, 1) : 1;   // dayF: how much of the shift was worked. A shift ended at 07:01 earns no day's income
     for (const id in LINES) { const b = s.up[id] ? lineDay(s, id) : 0; if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day * kitRun(s, id, D)), bonus: Math.round(b * RUN.line * well), well }); } }
-    if (!(D.at === 'cone')) for (const id in SECOND) {
+    if (D.at === 'cone') {   // a shift at the cone gives no stone from the face: what he makes there himself pays better (OWN; test/cone_money.js)
+      prod = prod || coneMade(s, D); const v = CONE_KEYS.reduce((a, k) => a + (prod[k] || 0) * spotPrice(s, k, s.day), 0), bonus = Math.round(v * OWN[coneSize(s)] || 0); if (bonus > 0) out.push({ id: 'cone', name: SECOND.cone, line: false, base: 0, bonus, well: 1 });
+    } else for (const id in SECOND) {
       const well = ranWell(D, id); if (!well || !(id === 'cone' ? s.up.kjegle : id === 'hsi' ? s.up.hsi && !s.up.kjegle : s.up.vsi)) continue;
       prod = prod || classify(s, D.hist, D.tonnes, D); const pr = (k) => spotPrice(s, k, s.day), sp = id === 'cone' ? CONE_SPLIT[s.up.cone || 0] : HSI_SPLIT;
       const v = id === 'vsi' ? (prod._vsi || 0) * pr('f02') : (prod._sec || 0) * ['f04', 'f48', 'f816', 'f1632'].reduce((a, k, i) => a + sp[i] * pr(k), 0);
@@ -1010,7 +1016,7 @@ const Career = (() => {
     const sales = [];
     for (const k in s.stock) {
       const have = s.stock[k]; if (have < 0.5) { delete s.stock[k]; continue; }
-      if (mode === 'save' && PILE[k]) continue;   // kept for the cone
+      if (mode === 'save' && PILE[k] && PILE[k].size <= coneSize(s)) continue;   // kept for the cone. What is too coarse for it is sold like before
       const reserved = s.contracts.filter(c => c.key === k).reduce((a, c) => a + (c.t - c.made), 0);
       const sellable = Math.max(0, have - reserved * 0.5);
       const sell = Math.min(sellable, demand(s, k, day));
@@ -1061,7 +1067,7 @@ const Career = (() => {
     if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + pl(D.scrap, 'piece') + ')', D.scrap * 450]);
     for (const x of sta) {
       if (x.base > 0) { income += x.base; rep.lines.push([x.name + ', run by its crew', x.base]); }
-      if (x.bonus > 0) { income += x.bonus; rep.lines.push([x.name + ', run well by you', x.bonus]); }
+      if (x.bonus > 0) { income += x.bonus; rep.lines.push([CN && x.id === 'cone' ? 'Cone run by you: bonus' : x.name + ', run well by you', x.bonus]); }
     }
     const ownIncome = income;
     // the other quarries of the company: the managers' results count as income of the day

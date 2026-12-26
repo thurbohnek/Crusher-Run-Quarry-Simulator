@@ -6,6 +6,8 @@
 // node test/late_game.js [days] [seeds] [skill 0..1, the share of the bot's tonnes a player gets] [old: without the big plant and more quarries]
 // NOMACH=1: without the machines you run (hammer mill, sizer, four-roll, gyratory: they earn their income with the crew at them)
 // BARE=1: every machine without its kit, the parts after everything else (BARE=2: never)
+// CONE=mix: a bare cone he runs himself, the coarse stone saved, a cone shift when there is one's work on the piles; CONE=left: the crew runs it, and he
+// takes a shift at the cone when enough is left over; CONE=sell: the coarse stone sold, no cone shift (docs/CONE-SHIFT.md). Without it: the crew, as before
 // ORDER=mill,T3,gyr,…: buy this first, in this order, whatever else could be had (sizes may be skipped, a package is bought at its sum);
 // then as usual. The line "finale" says when the grand project comes: 2,000,000 t, a PE-1200 or bigger and a secondary crusher
 const load = require('./load'), L = load(load.all()); const { Career, UPGRADES, TIERS, Stations } = L, MACH = ['mill', 'sizer', 'rolls', 'gyr'], NOMACH = !!process.env.NOMACH;
@@ -16,7 +18,7 @@ const NEW = ['cone1', 'cone2', 'power', 'screen2', 'wash', 'rail'];
 const PRIO = ['vfd', 'T1', 'autogrease', 'blast', 'truck2', 'T2', 'sikt', 'loader2', 'dust', 'kjegle', 'line1', 'T3', 'loader3', 'line2', 'sales', 'stockloader', 'scalper', 'breaker', 'magnet', 'early', 'hydro', 'breaker2', 'vsi', 'T4', 'loader4', 'grapple', 'lights']
   .flatMap(x => OLD || NOMACH ? [x] : x === 'kjegle' ? ['kjegle', 'mill'] : x === 'line2' ? ['line2', 'sizer'] : x === 'vsi' ? ['vsi', 'rolls'] : x === 'loader4' ? ['loader4', 'gyr'] : [x])
   .concat(OLD ? [] : ['cone1', 'screen2', 'power', 'wash', 'rail', 'cone2']);
-const BARE = +process.env.BARE || 0;
+const CONE = process.env.CONE || '', BARE = CONE === 'mix' ? 2 : +process.env.BARE || 0; let coneDays = 0;
 const ORDER = (process.env.ORDER || '').split(',').filter(Boolean);
 const left = (s, news) => { let v = 0; for (const u of UPGRADES) { if (!news && NEW.includes(u.id) || (OLD || NOMACH) && MACH.includes(u.id)) continue; if (u.id === 'line') { for (let k = s.up.lines; k < 2; k++) v += u.price * (k + 1) * 6; continue; } if (['hsi', 'mobile', 'hydro'].includes(u.id) || Career.owned(s, u.id)) continue; v += u.price * 6; } for (let i = s.tier + 1; i < 5; i++) v += TIERS[i].price * 6 * 0.95; return v; };
 function play(seed) {
@@ -51,10 +53,12 @@ function play(seed) {
       if (s.money < Career.buyPrice(s, next.i) + keep) break;
       if (Career.buyQuarry(s, next.i) !== 'ok') throw new Error('buyQuarry'); mark('quarry ' + Career.QUARRIES[next.i].name); if (Career.switchQuarry(s, next.i) !== 'ok') throw new Error('switch'); prod = {};
     }
+    if (CONE && Career.hasCone(s)) s.coarse = CONE === 'mix' ? 'save' : CONE === 'sell' ? 'sell' : 'crew'; const pile = CONE === 'mix' || CONE === 'left' ? Career.hasCone(s) ? Career.pilesFor(s).reduce((a, p) => a + p.t, 0) : 0 : 0, atCone = pile >= Career.coneT(s) * 0.8 && pile > 0; s.at = atCone ? 'cone' : 'jaw'; if (atCone) coneDays++;
     const L0 = TALLY.filter(x => x.tier === s.tier), t = L0[d % L0.length], k = SKILL * (0.9 + 0.2 * ((d * 7919 + seed) % 100) / 100) * (s.up.truck2 || s.tier < 2 ? 1 : 0.6) * (s.up.loader >= s.tier - 1 ? 1 : 0.7), m = (x) => x * k;
     s.css = t.css; s.blastPlan = t.plan;
     const D = { tonnes: m(t.tonnes), fedT: m(t.fedT), kWh: m(t.kWh), fillT: s.up.scalper ? m(t.fillT) : 0, leftT: 0, hist: t.hist.map(m), byMat: Object.fromEntries(Object.entries(Career.deposit(s)).map(([a, b]) => [a, m(t.tonnes) * b / 100])), armourT: s.up.grapple ? m(t.tonnes) * Career.armourShare(s) : 0, toggles: 0, scrap: 0, crushes: 0, blows: 0, dumps: 0, runT: 100 };
-    const day = s.day, m0 = s.money, r = Career.endDay(s, D, null); prod = Object.assign({}, r.prod); if (r.linesT) for (const q in prod) prod[q] *= 1 + r.linesT / Math.max(1, r.tonnes); Career.goalsAfterShift(s, r); s.greased = false; if (!when.finale && s.stats.totalT >= 2e6 && s.tier >= 3 && (s.up.kjegle || s.up.hsi)) mark('finale'); netSum += s.money - m0; made++;
+    if (atCone) { const c = Career.coneDay(s, Math.min(pile, Career.coneT(s)) * (0.6 + 0.4 * SKILL)); Object.assign(D, { byMat: Career.deposit(s), kWh: [720, 2000, 4800][Career.coneSize(s)] * 0.8, fedT: 0, armourT: 0, armourFaceT: 0, fillT: 0, runT: 150, workT: 150 }, c.D); }
+    const day = s.day, m0 = s.money, r = Career.endDay(s, D, null); if (!atCone) prod = Object.assign({}, r.prod); if (r.linesT) for (const q in prod) prod[q] *= 1 + r.linesT / Math.max(1, r.tonnes); Career.goalsAfterShift(s, r); s.greased = false; if (!when.finale && s.stats.totalT >= 2e6 && s.tier >= 3 && (s.up.kjegle || s.up.hsi)) mark('finale'); netSum += s.money - m0; made++;
     const pay = Career.managed(s).reduce((a, x) => a + x.pay, 0);
     if (process.env.TRACE && seed === 0 && (day % +process.env.TRACE === 0)) console.log('day', day, 'q', s.quarry || 0, 'tier', s.tier, 't', Math.round(r.tonnes), 'net', Math.round(r.netDay), 'managers', pay, 'money', Math.round(s.money));
     log.push({ day, net: r.netDay - (r.grants || 0), pay, money: s.money, left: left(s, !OLD) });
@@ -70,4 +74,5 @@ for (const [a, b] of [[1, 20], [21, 40], [41, 60], [61, 90], [91, 120], [121, 16
   console.log(`${String(a).padStart(3)}-${String(b).padEnd(7)} ${M(avg(R.flat().map(x => x.net))).padStart(9)} ${M(avg(R.flat().map(x => x.pay))).padStart(14)} ${M(avg(last.map(x => x.money))).padStart(16)} ${M(avg(last.map(x => x.left))).padStart(16)}`); }
 const ids = [...new Set(runs.flatMap(r => Object.keys(r.when)))].map(id => [id, runs.map(r => r.when[id]).filter(Boolean)]).sort((a, b) => avg(a[1]) - avg(b[1]));
 console.log('bought on day: ' + ids.map(([id, d]) => `${id} ${Math.round(avg(d))}${d.length < runs.length ? ` (${d.length} of ${runs.length})` : ''}`).join(', '));
+if (coneDays) console.log('cone shifts: ' + Math.round(coneDays / runs.length) + ' a company');
 module.exports = runs;
