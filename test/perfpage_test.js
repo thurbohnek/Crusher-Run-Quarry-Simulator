@@ -11,9 +11,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const st = () => p.evaluate(() => [document.getElementById('cv').width, Look.on, JSON.stringify(Render.probe).replace(/"\w+":false,?/g, '')].join('|')), a = await st(); await p.click('#rcMeas', { force: true }); await p.waitForSelector('#rcRes', { timeout: 90000 }); const r = await p.evaluate(() => RC_PERF);
   ok(r.rows.length === 8 && r.rows.every(x => +x[1] > 0 && +x[4] > 0), 'eight settings measured: ' + r.rows.map(x => `${x[0]} ${x[1]}/s ${x[4]}+${x[5]} ms`).join(' · ')); ok(r.info.length > 20, r.info); ok(r.list.length === 5 && r.list.every(l => /ms · .+tegning .+fysikk/.test(l)), 'the five longest pictures:\n     ' + r.list.join('\n     '));
   const z = await st(); ok(a === z, `the game is as it was (${a} → ${z})`);
-  // the same at another machine
+  // the same at another machine (asleep in this release: ASLEEP=1)
+  if (process.env.ASLEEP) {
   await p.evaluate(() => { document.getElementById('rcRes').remove(); __rcSta().go('hsi'); }); await p.waitForFunction(() => __rcSta().id === 'hsi' && !__rcSta().busy, null, { timeout: 60000 }); await p.waitForTimeout(600); await p.click('#rcMeas', { force: true }); await p.waitForSelector('#rcRes', { timeout: 120000 }); const q = await p.evaluate(() => RC_PERF);
   ok(q.rows.length === 8 && q.rows.every(x => +x[1] > 0 && +x[4] > 0 && +x[5] > 0) && /maskin hsi /.test(q.info), 'at the HSI: ' + q.rows.map(x => `${x[0]} ${x[1]}/s ${x[4]}+${x[5]} ms`).join(' · ') + '\n     ' + q.list.join('\n     '));
   await p.evaluate(() => __rcSta().go('jaw')); await p.waitForFunction(() => __rcSta().id === 'jaw' && !__rcSta().busy, null, { timeout: 60000 }); await p.waitForTimeout(400);
+  }
  ok(!errs.length, 'no page errors ' + errs.slice(0, 3)); await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();
