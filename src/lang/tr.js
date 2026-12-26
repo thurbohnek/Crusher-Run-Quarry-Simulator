@@ -12,7 +12,7 @@ I18N.add('tr', { name: 'Türkçe', beta: true, and: ' ve ', dec: ',', tho: '.',
 days: ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'], days3: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
 months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
 months3: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
-date: '{d} {M} {y} {D}', date3: '{d} {M} {D}', plural: 'one',
+date: '{d} {M} {y} {D}', date3: '{d} {M} {D}', plural: 'one', pct: true, up: true,
 texts: {
 // ---------- names that stay ----------
 'Crusher': 'Crusher',

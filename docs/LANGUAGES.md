@@ -25,6 +25,8 @@ When English texts have changed: `node test/i18n_new.js pl --update` adds the ne
 | `date`, `date3` | the order: `{D}` day name, `{d}` number, `{M}` month, `{y}` year |
 | `plural` | `'one'` (de en es it pt: 1 / the rest), `'one2'` (fr: 0 and 1 / the rest), `'pl'`, `'ru'` (three forms) |
 | `units` | only when units are written in other letters: `{ t: 'т', mm: 'мм', m: 'м', km: 'км', kg: 'кг', kW: 'кВт', kWh: 'кВт·ч', h: 'ч', min: 'мин', 'mm/s': 'мм/с', 't/h': 'т/ч', A: 'А' }`. Used for numbers that stand alone; inside a text you write the unit yourself |
+| `pct` | `true` when the percent sign stands before the number: `66 %` → `%66` (Turkish). In a text you write it yourself |
+| `up` | `true` when capitals follow the rules of the language (Turkish i → İ): names the player typed stay as typed in labels in capitals |
 | `forms` | words in another case, see below |
 
 ## Placeholders
