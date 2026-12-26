@@ -21,7 +21,7 @@
   function make(s, o = {}) {
     const size = sizeOf(s), T = CONES[size], q = o.set && typeof o.set === 'object' ? o.set : {}, own = q.size === size;   // another cone since last time: its own setting
     let mat = 'gneis', mats = null; try { mats = MillBase.matsOf(s); } catch (e) { /* the usual rock */ } try { const d = Career.deposit(s); mat = Object.keys(d).sort((a, b) => d[b] - d[a]).find(k => MATS[k] && !MATS[k].soil) || mat; } catch (e) { /* the usual rock */ }
-    const sim = new ConeSim({ size, seed: o.seed, mat, mats, plant: o.plant, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
+    const sim = new ConeSim({ size, seed: o.seed, mat, mats, plant: o.plant, feed: o.feed, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
     if (own && fin(q.rpm)) sim.setRpm(clamp(q.rpm, T.rpm * 0.7, T.rpm * 1.25));
     if (own && q.auto === false && fin(q.tph)) { sim.set.auto = false; sim.set.tph = clamp(q.tph, 0, T.tph[1] * 1.1); }
     // what stations.js asks of a machine, where cone.js does not say it itself

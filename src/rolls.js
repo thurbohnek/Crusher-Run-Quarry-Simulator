@@ -152,7 +152,7 @@ const Rolls = (() => {
         g.lineJoin = 'round'; for (const [c, l, o] of [['#101216', 17, 0], [rgb(mixc([226, 166, 30], [236, 62, 34], hot)), 12, 0], ['rgba(255,250,224,.55)', 3, -3]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); for (let i = 0; i <= 7; i++) g.lineTo(x0 + 8 + (w - 16) * i / 7 + o, y + (i % 2 ? 26 : -26) + o); g.stroke(); } g.lineJoin = 'miter';
         for (const b of [L, Rr]) { g.save(); g.translate(b.x, y); X.part('block', '', -44, -44, 96, 100, blockArt); g.rotate(b.a); X.part('axle', '', -20, -20, 40, 40, (c) => { for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, v = Math.pow(Math.abs(Math.cos(a - 0.93)), 5); c.fillStyle = rgb(mixc([92, 98, 106], [240, 240, 234], v)); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 19, a, a + TAU / 24 + 0.02); c.fill(); } c.fillStyle = '#14161b'; c.fillRect(-4, -19, 8, 10); c.fillStyle = '#ffc52e'; c.fillRect(-2.5, 6, 5, 9); }, { finish: false }); g.restore(); } }
     }
-    return { BX, storey: { id: 'mill', up: true }, lit: [120, 120, 1150, 1180], back, front, before() {}, over: blocks,
+    return { BX, lit: [120, 120, 1150, 1180], back, front, before() {}, over: blocks,
       behind(g, sim) { for (const p of sim.m.pairs) for (const i of [0, 1]) { const b = p.rolls[i], n = p.P.R + p.P.h + 8; g.save(); g.translate(b.x, b.y); g.rotate(b.a); X.part('roll' + p.k + i, Math.round(p.wear * 10) + '|' + Math.round(p.cake * 6), -n, -n, n * 2, n * 2, (c) => rollArt(c, p, i ? 1 : -1), { finish: false }); g.restore(); X.sheen(b.x, b.y, p.P.R); } } };
   }
   // a hard lump that rides on top of the upper pair: the teeth cannot get hold of it before somebody presses it down

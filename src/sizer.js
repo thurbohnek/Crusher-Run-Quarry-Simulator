@@ -156,7 +156,7 @@ const Sizer = (() => {
       const P = X.paint(T); g.fillStyle = '#15171c'; g.beginPath(); g.arc(0, 0, 76, 0, TAU); g.fill(); const h = g.createRadialGradient(-20, -24, 6, 0, 0, 74); h.addColorStop(0, rgb(mixc(P, [255, 244, 220], X.on ? 0.45 : 0.15))); h.addColorStop(0.6, rgb(P)); h.addColorStop(1, rgb(mixc(P, [10, 12, 24], 0.5))); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 72, 0, TAU); g.fill();
       for (let i = 0; i < 8; i++) nut(g, Math.cos(i / 8 * TAU) * 57, Math.sin(i / 8 * TAU) * 57, 6); g.fillStyle = '#14161b'; g.beginPath(); g.arc(0, 0, 38, 0, TAU); g.fill(); g.fillStyle = '#a9adb2'; g.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 34 : 28; g.lineTo(Math.cos(i / 24 * TAU) * r, Math.sin(i / 24 * TAU) * r); } g.closePath(); g.fill(); g.fillStyle = '#23262b'; g.beginPath(); g.arc(0, 0, 10, 0, TAU); g.fill(); g.fillStyle = '#ffc52e'; g.fillRect(80, -7, 20, 14);
     }
-    return { BX, storey: { id: 'gyr', up: true }, lit: [200, 130, 1200, 1180], back, front,
+    return { BX, lit: [200, 130, 1200, 1180], back, front,
       behind(g, sim) { const M = sim.m, n = RT + 8; for (const [i, b] of M.rolls.entries()) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); X.part('shaft' + i, String(M.wk), -n, -n, n * 2, n * 2, (c) => shaft(c, i ? 1 : -1, M.wear), { finish: false }); g.restore(); X.sheen(b.x, b.y, RB); } },
       before() {},
       over(g, sim) { const M = sim.m; X.part('skip', '', SKIP.x0 - 20, SKIP.y0 + 40, SKIP.x1 - SKIP.x0 + 40, SKIP.y1 - SKIP.y0 - 20, skipFront);

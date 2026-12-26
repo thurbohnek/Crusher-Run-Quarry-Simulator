@@ -74,8 +74,8 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
       await p.evaluate(() => { delete __rcSta().sim.tap; }); await p.tap('#bView'); await p.waitForTimeout(200); await still(); if (/Close-up/.test(await text(p, 'bView'))) { await p.tap('#bView'); await p.waitForTimeout(200); await still(); }
     }
     // a flick: from the edge, and the other way back
-    ok(await flickTo(p, touch, 'jaw', 8, h * 0.55, w * 0.5, 0), T + 'a flick to the right: the machine at the left (the jaw)'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'cone', w - 8, h * 0.62, -w * 0.5, 0), T + 'a flick to the left: the cone again');
-    await flick(p, touch, w - 8, h * 0.93 - 90, -w * 0.5, 0); ok(await sta(p) === 'cone', T + 'nothing further out: it stays');
+    ok(await flickTo(p, touch, 'jaw', w - 8, h * 0.55, -w * 0.5, 0), T + 'a flick to the left: the machine at the right (the jaw)'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'cone', 8, h * 0.62, w * 0.5, 0), T + 'a flick to the right: the cone again');
+    await flick(p, touch, 8, h * 0.93 - 90, w * 0.5, 0); ok(await sta(p) === 'cone', T + 'nothing further out: it stays');
     // pause, back
     const back = async () => { await p.waitForTimeout(300); return p.evaluate(() => Studio.hooks.back()); };
     ok(await back() === true && await p.$('#bRes') && await vis(p, 'ovMain'), T + 'Android back: the pause menu'); const s0 = await sta(p, 'x => x.sim.time'); await p.waitForTimeout(500); ok(await sta(p, 'x => x.sim.time') === s0, T + 'paused: the cone stands'); await shot('5pause'); await back(); await p.waitForTimeout(300); ok(!(await vis(p, 'ovMain')) && await sta(p) === 'cone', T + 'back again: goes on at the cone');
@@ -123,8 +123,11 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
       const r = await p.evaluate(() => { const s = __rcSta().sim, f = s.tap; window.__tp = []; if (typeof f !== 'function') return null; s.tap = function (x, y, k) { const q = f.call(this, x, y, k); window.__tp.push([k, Math.round(x), Math.round(y), !!q]); return q; }; const pl = s.plant instanceof Set ? [...s.plant] : null; return { above: s.above || '', below: s.below || '', pl }; });
       await p.touchscreen.tap(w * 0.36, h * 0.55); await p.waitForTimeout(150); const tp = await p.evaluate(() => { delete __rcSta().sim.tap; return window.__tp; }); ok(r && tp.length && tp[0][0] === 'down' && isFinite(tp[0][1]), T + `${id}: its own tap() gets the finger ${JSON.stringify(tp[0])}, storeys ${JSON.stringify(r)}`);
     }
-    // a flick up and down in a column, and across
-    await go(p, 'mill'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'rolls', w * 0.3, h * 0.75, 0, -h * 0.35), T + 'a flick upwards: the machine below'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'mill', w * 0.3, h * 0.45, 0, h * 0.35), T + 'and down: the one above'); await p.waitForTimeout(300); ok(await flickTo(p, touch, (up.hsi ? 'hsi' : 'cone'), 8, h * 0.6, w * 0.5, 0), T + 'across to the next column');
+    // the stone of the stage before; the jaw stops: the cone waits, amber
+    if (!up.hsi) { await go(p, 'vsi'); await p.waitForTimeout(400); ok(/Stone from: Cone crusher \+ Twin-shaft sizer · \d+ mm · bin \d+ %|Stone from: .*Cone/.test(await text(p, 'mapStone')) && /Load \d+ %/.test(await text(p, 'stLoad')), T + await text(p, 'mapStone') + ', ' + await text(p, 'stLoad'));
+      await go(p, 'cone'); await p.evaluate(() => { const P = __rcSta().plant; for (const id of ['jaw', 'gyr']) P.m[id].prob = { kind: 'stop', t: -60 }; P.m.cone.feed.bin = 0.02; }); ok(await until(p, async () => /^Waiting for stone from the jaw and the gyratory/.test(await text(p, 'mapStone')) && await lamp(p, 'cone') === 'amber'), T + await text(p, 'mapStone')); await shot('wait'); await p.evaluate(() => { const P = __rcSta().plant; for (const id of ['jaw', 'gyr']) P.m[id].prob = null; }); ok(await until(p, async () => /^Stone from/.test(await text(p, 'mapStone'))), T + 'and stone again'); }
+    // a flick along the line
+    await go(p, 'mill'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'sizer', w - 8, h * 0.6, -w * 0.5, 0), T + 'a flick to the left: the stage before'); ok(await flickTo(p, touch, 'mill', 8, h * 0.6, w * 0.5, 0), T + 'and back');
     ok(await sta(p, 'x => x.kept.length') <= 4, T + 'machines kept in memory: ' + await sta(p, 'x => x.kept.map(k => k.id).join()'));
     await p.evaluate(() => __rcSkip(8)); await until(p, () => p.$('#bOtNo')); await p.click('#bOtNo'); await p.waitForTimeout(700); const rep = await text(p, 'ovMain'); ok(/Shift over/.test(rep) && await p.evaluate(() => JSON.stringify(Machine.G)) === G1, T + 'the shift ends, the jaw\'s layout is back'); ok(!p.errs.length, T + 'no errors ' + p.errs.slice(0, 3).join(' | ')); await p.context().close();
   }

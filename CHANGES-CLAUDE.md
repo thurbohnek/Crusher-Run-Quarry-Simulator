@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – slagknuser, firevalseknuser og tannvalseknuser: utstyr kjøpes, og fast stein løsnes med verktøy (gren `st-hsi`, ikke pushet)
+- `kit` (`breaker`, `auto`, `vfd`, `hydro`, `guard`) på sim-objektet, `KIT` på definisjonen. Mangler `kit`, har maskinen alt. Uten utstyr kjører spilleren den selv.
+- Fast stein blir liggende til den er løsnet med riktig verktøy fra `src/hand.js` (slegge, hammer, spett, kjetting). Feil verktøy sier hvorfor. Fingeren alene løsner ikke stein lenger, bare stål på materen.
+- Leiren mellom valsetennene er nå enkeltbiter, ikke en malt flate.
+
 ## 2026-12-26 – hele anlegget samlet (gren `machines`, ikke på `main` eller `live`)
 - Rammen, maskinene, butikken, tomta, ytelsen, magnet/metalldetektor og alle sju språk er flettet sammen.
 - Crusher sizes viser alle 14 knuserne i samme målestokk, med høyde og vekt.
