@@ -15,7 +15,7 @@
     const STAGE = { gyr: 1, cone: 2, hsi: 2, sizer: 2, mill: 3, rolls: 3, vsi: 3 };                                     // where Stations.STAGE says nothing
     // DES: how high each is drawn below, REAL: how high it is (mm; OTHERS in game.js), WID: how wide it is drawn, TOP: where the stone goes in
     const DES = { gyr: 5900, sizer: 2700, hsi: 2950, vsi: 3000, mill: 3500, rolls: 3100, cone: 2750 }, REAL = { gyr: 6200, sizer: 2100, hsi: 2900, vsi: 2500, mill: 2900, rolls: 3000, cone: [1900, 2500, 4000] }, WID = { gyr: 5600, sizer: 3600, hsi: 3900, vsi: 4000, mill: 3300, rolls: 3340, cone: 3300 };
-    const PLINTH = 120, BIN = 620;                                                                             // 
+    const PLINTH = 120, FLOOR = 2300, BIN = 620;                                                                             // 
     // ---------- what stands where ----------
     let lay = null, layKey = '';
     const stageOf = (id) => typeof Stations !== 'undefined' && Stations.STAGE && Stations.STAGE[id] || STAGE[id];
@@ -24,10 +24,10 @@
       const up = sim.up, mm = sim.mmpx, st = sim.stacker(), F = Machine.G.FEED, tr = sim.trGeom(), ids = owned(up);
       const key = [ids.join(), ['cone', 'sikt', 'screen2', 'power', 'sales', 'early', 'stockloader', 'grapple', 'truck2', 'wash', 'rail', 'blast', 'lines', 'loader'].map(k => +(up[k] || 0)).join(), sim.tier.id, mm, Look.tag].join('|'); if (key === layKey) return lay;
       const order = ['cone', 'hsi', 'sizer', 'mill', 'rolls', 'vsi'], stage = (n) => order.filter(id => ids.includes(id) && stageOf(id) === n), G = ids.includes('gyr'), groups = [stage(2), stage(3)].filter(g => g.length), head = st.head.x * mm, hH = (1130 - st.head.y) * mm;
-      const L = { ids, n: ids.length, groups, m: {}, G: [], belts: [], heaps: [], rot: [], dust: [], screens: [], at: {}, top: 4000, binY: 0, shift: 0, piles: null }, size = (id) => { const c = clamp(up.cone || 0, 0, 2), H = id === 'cone' ? REAL.cone[c] : REAL[id], k = H / DES[id]; return { id, H, k, wide: WID[id] * k }; };
+      const L = { ids, n: ids.length, groups, m: {}, G: [], belts: [], heaps: [], lifts: [], rot: [], dust: [], screens: [], at: {}, top: 4000, binY: 0, shift: 0, piles: null }, size = (id) => { const c = clamp(up.cone || 0, 0, 2), H = id === 'cone' ? REAL.cone[c] : REAL[id], k = H / DES[id]; return { id, H, k, wide: WID[id] * k }; };
       const belt = (id, x0, y0, xb, yb, o = {}) => L.belts.push(Object.assign({ id, x0, y0, x1: xb, y1: yb, fine: id === 'jaw' ? 0 : stageOf(id) - 1 }, o));
       // the picture's right side: the truck on the ramp; with many machines only as far as the feeder
-      const xTruck = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600; L.B = ids.length > 3 ? Math.min(xTruck, F.x1 * mm + 500) : xTruck; const RISE = ids.length > 3 ? 0.95 : 0.78;   // how steep the belts go up
+      const xTruck = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600; L.B = xTruck; const RISE = 0.98;   // how steep the belts go up
       let from = 'jaw', edge = head - 900, low = 320;                  // edge, low: where the stone of the stage before can be taken
       if (G) {   // the gyratory: a house with the trucks' road up behind the jaw. The jaw's stone falls in front of it and goes along
         const m = L.m.gyr = Object.assign(size('gyr'), { x: head - 7800, y: PLINTH, w: 2800, bin: 6200 }); L.gyr = { x: m.x, w: 2800, top: 6200, deck: 6200, foot: 19500 }; L.heaps.push({ x: head - 1200, h: 2300, big: 1 }); belt('gyr', head - 700, 330, m.x - 3300, 330, { flat: 1 }); edge = m.x - 3300; from = 'gyr'; L.top = 10400; L.dust.push({ id: 'gyr', x: m.x, y: 6500 });
@@ -35,17 +35,17 @@
       groups.forEach((g, gi) => {
         const M = g.map(size), maxH = Math.max(...M.map(m => m.H)), direct = !gi && !G && !up.sikt && maxH + PLINTH <= hH - 650, grp = { ids: g, direct, screen: !!up.sikt };
         // the bins stand level with each other; over them the belt that shares the stone out, over the first one the screen
-        const binTop = direct ? hH - 420 : maxH + PLINTH + BIN, share = g.length > 1, beltY = binTop + (share && !direct ? 330 : 0), topY = direct ? hH : beltY + (up.sikt ? 1480 : 620); let c = 0;
+        const floor = direct ? PLINTH : FLOOR, binTop = direct ? hH - 420 : maxH + floor + BIN, share = g.length > 1, beltY = binTop + (share && !direct ? 330 : 0), topY = direct ? hH : beltY + (up.sikt ? 1480 : 620); let c = 0;
         if (direct) c = head - 350;
-        else { if (!gi && !G) { L.heaps.push({ x: head - 1200, h: 2500, surge: 1 }); edge = head - 2000; } c = edge - (topY - low) / RISE - (up.sikt ? 1100 : 400); belt(from, edge, low, c + (up.sikt ? 1100 : 400), topY, { legs: topY > 5200 ? 3 : 2 }); }
-        M.forEach((m, i) => { if (i) c -= (M[i - 1].wide + m.wide) / 2 + 750; Object.assign(m, { x: c, y: PLINTH, w: m.wide / 2 + 260, bin: binTop, over: topY, alone: !share }); L.m[m.id] = m; for (const [x, y, r2, dir, kind] of ROT[m.id] || []) L.rot.push({ id: m.id, x: m.x + x * m.k, y: m.y + y * m.k, k: m.k, dir, kind }); L.dust.push({ id: m.id, x: m.x, y: binTop + 150 }); });
+        else { if (!gi && !G) { L.heaps.push({ x: head - 1200, h: 2500, surge: 1 }); edge = head - 700; } if (gi) { const x = edge - 1000; L.lifts.push({ x, top: topY + 700, id: from, to: topY - 100 }); c = x - (up.sikt ? 2200 : 1500) - Math.max(0, M[0].wide / 2 - 1500); } else { c = edge - (topY - low) / RISE - (up.sikt ? 1100 : 400); belt(from, edge, low, c + (up.sikt ? 1100 : 400), topY, { legs: 3 }); } }
+        M.forEach((m, i) => { if (i) c -= (M[i - 1].wide + m.wide) / 2 + 700; Object.assign(m, { x: c, y: floor, w: m.wide / 2 + 260, bin: binTop, over: topY, alone: !share, first: !i }); L.m[m.id] = m; for (const [x, y, r2, dir, kind] of ROT[m.id] || []) L.rot.push({ id: m.id, x: m.x + x * m.k, y: m.y + y * m.k, k: m.k, dir, kind }); L.dust.push({ id: m.id, x: m.x, y: binTop + 150 }); });
         const a = M[0], z = M[M.length - 1]; if (share) belt(g[0], a.x + 200, beltY, z.x - 100, beltY, { flat: 1, share: 1, fine: gi ? 1 : 0 }); if (up.sikt) L.screens.push({ x: a.x, y: beltY + 380, id: g[0], w: Math.min(3000, a.wide + 700) });
         // under the machines runs the belt that takes the crushed stone on
-        belt(g[0], a.x + a.w - 200, 330, z.x - z.w - 100, 330, { flat: 1 }); edge = z.x - z.w - 100; low = 330; from = g[0]; grp.x0 = z.x - z.w; grp.x1 = a.x + a.w; grp.top = topY; L.top = Math.max(L.top, topY + 1700); L.G.push(grp); if (direct) L.binY = hH - 420;
+        low = direct ? 330 : 700; belt(g[0], a.x + a.w - 200, low, z.x - z.w - 100, low, { flat: 1 }); edge = z.x - z.w - 100; from = g[0]; grp.x0 = z.x - z.w; grp.x1 = a.x + a.w; grp.top = topY; L.top = Math.max(L.top, topY + 2900); L.G.push(grp); if (direct) L.binY = hH - 420;
       });
       // the finished stone: heaps to the left, under one long belt
       const pileCx = head - 1300; let left = head - 13300; L.A = head - (up.sikt ? 12600 : 8600);
-      if (ids.length) { const x = edge - 3700 / 0.72, P = up.sikt ? [x - 900, x - 8200, x - 15000] : [x - 1000]; if (up.sikt) { belt(from, edge, low, x, 4300, { legs: 2 }); belt(from, x - 150, 4150, P[2] - 300, 4150, { flat: 1, high: 1 }); } else belt(from, edge, low, x, 4300, { legs: 2 }); L.piles = P; L.shift = P[0] - pileCx; left = up.sikt ? P[2] - 5200 : P[0] - 12300; L.A = ids.length > 3 ? edge - 1300 : P[0] - 5200; }
+      if (ids.length) { const x = edge - 3700 / 0.72, P = up.sikt ? [x - 900, x - 8200, x - 15000] : [x - 1000]; if (up.sikt) { belt(from, edge, low, x, 4300, { legs: 2 }); belt(from, x - 150, 4150, P[2] - 300, 4150, { flat: 1, high: 1 }); } else belt(from, edge, low, x, 4300, { legs: 2 }); L.piles = P; L.shift = P[0] - pileCx; left = up.sikt ? P[2] - 5200 : P[0] - 12300; L.A = ids.length > 3 ? edge - 1300 : P[0] - 4600; }
       else if (up.sikt) left = head - 13500;
       // the rest of what he has bought: to the left of the piles, and to the right of the ramp
       const put = (id, w, gap = 900) => { left -= w + gap; L.at[id] = { x: left, w }; }; L.xr = F.x1 * mm + 21600; const putR = (id, w, gap = 1200) => { L.at[id] = { x: L.xr, w }; L.xr += w + gap; };
@@ -55,8 +55,7 @@
       if (up.grapple) putR('grapple', 17500); if (up.truck2) putR('truck2', tr.spec.L + 3600); if (up.blast) putR('blast', 9500); for (let i = 0; i < Math.min(2, up.lines || 0); i++) putR('line' + i, 16800);
       L.xl = left - 1500; if (L.xr === F.x1 * mm + 21600) L.xr -= 6000;
       { const H = 1130 * mm; L.lamp = { x: 1165 * mm, y: H + 330 + H * 0.12, r: 95 + H * 0.045 }; }
-      // the boards are as big as they have to be to be read in "Show all"
-      L.FAS = Math.round(1000 * clamp((L.B - L.A) / 46000, 0.7, 1.3)); layKey = key; return lay = L;
+      layKey = key; return lay = L;
     }
     const yardAt = (sim, id) => { const L = sim.isPlant ? null : layout(sim), a = L && L.at[id]; return a ? a.x : null; };
     // ---------- what render.js asks ----------
@@ -147,24 +146,33 @@
       const n = p.sand ? 40 : 170, z = p.big ? 130 : p.sand ? 40 : 75; for (const d of [0, 1]) { g.fillStyle = d ? 'rgba(255,248,230,.3)' : 'rgba(24,22,32,.3)'; g.beginPath(); for (let i = 0; i < n; i++) { const x = p.x + (N.r() * 2 - 1) * r, y = -N.r() * h, s = z * (0.5 + N.r()); g.moveTo(x - s, y); g.lineTo(x - s * 0.2, y - s * 0.7); g.lineTo(x + s, y - s * 0.1); g.lineTo(x + s * 0.3, y + s * 0.5); } g.fill(); } g.restore();
     }
     const nameOf = (id) => { const d = typeof Stations !== 'undefined' && Stations.get(id); return I18N.t(d ? d.short : id).toUpperCase(); };
-    // the board over a machine: its name and the socket of its lamp. Returns where the lamp sits
-    function boardAt(m, L) { const z = L.FAS / 1000, w = m.id === 'gyr' ? 5200 : m.wide + (m.alone ? clamp(3300 * z - m.wide, 600, 1500) : 620); return { x: m.x - w / 2, y: (m.id === 'gyr' ? m.H + 1500 : m.over + 420), w, z, lx: m.x - w / 2 + 520 * z }; }
-    function board(K, m, L) {
-      const { x, y, w, z } = boardAt(m, L), H = L.FAS; for (const u of [0.18, 0.82]) K.rect(x + w * u - 60, m.id === 'gyr' ? m.H : m.over - 500, 120, y - (m.id === 'gyr' ? m.H : m.over - 500), '#565d67'); K.rect(x, y, w, H, '#24282d'); K.rect(x, y + H - 80 * z, w, 80 * z, '#f0b01e'); K.disc(x + 520 * z, y + H * 0.46, 400 * z, '#0d0f12');
-      const t = nameOf(m.id), g = K.g; let fs = 1120 * z; const F = () => g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; F(); const W0 = w - 1160 * z, tw = g.measureText(t).width; if (tw > W0) { fs *= W0 / tw; F(); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fbf6e8'; g.fillText(t, x + 980 * z + W0 / 2, -(y + H * 0.44)); g.textBaseline = 'alphabetic';
-    }
+    // the board over a machine: its name and its lamp. It is as big on the screen at every distance (BW × BH at most, bW: as wide as its name), and never wider than
+    // the machine. u: mm per screen unit
+    const BW = 172, BH = 28, bW = {}, roofOf = (m) => m.id === 'gyr' ? 6200 + 1900 : m.over + (m.alone || m.first ? 1500 : 900);
+    function boardAt(m, u) { const W0 = bW[m.id] || 100, w = Math.min(W0 * u, m.wide + 350), h = w * BH / W0; return { x: m.x - w / 2, y: roofOf(m), w, h }; }
     // a screen over a machine: the same yellow box as the jaw's, on springs, with its three decks
     function screen(K, s) {
       const w = s.w, a = 0.17, P = (u, v) => [s.x + w / 2 - u * w, s.y + v + (1 - u) * w * a]; for (const u of [0.06, 0.94]) K.rect(P(u, 0)[0] - 70, s.y - 260, 140, P(u, 0)[1] - s.y + 260, '#d9dcd8');
       K.poly(Look.on ? '#f0b01e' : '#c9a227', P(0, 0), P(1, 0), P(1, 780), P(0, 780)); for (const v of [200, 420, 630]) K.line('#2a2b2d', 55, P(0.01, v), P(0.99, v)); K.rect(s.x - 260, s.y + 780 + w * a * 0.5, 520, 260, '#3b4f63'); K.poly('#55585c', [s.x - 420, s.y + 60], [s.x + 420, s.y + 60 + w * a * 0.5], [s.x + 260, s.y - 380], [s.x - 260, s.y - 380]);
     }
     function tower(K, m, L) {
-      const g = K.g, x0 = m.x - m.w, x1 = m.x + m.w, T = m.over; K.rect(x0 - 60, 0, m.w * 2 + 120, PLINTH, '#8f887b');
-      for (const x of [x0, x1 - 170]) K.rect(x, PLINTH, 170, T - PLINTH, '#5b626c'); K.line('#474d56', 90, [x0 + 90, m.y + m.H + 100], [x1 - 90, T - 60]); K.line('#474d56', 90, [x1 - 90, m.y + m.H + 100], [x0 + 90, T - 60]);
-      g.save(); g.translate(m.x, -m.y); g.scale(m.k, m.k); ART[m.id](K, m, K.up); g.restore();
-      // the bin in front of it, level with its neighbours', with a chute down into the machine
-      const a = m.y + m.H * 0.97, b = m.bin, w = Math.min(1150, m.w * 0.62), t = Math.min(b - 200, Math.max(a + 160, b - 900)); K.poly('#4c5159', [m.x - w * 0.36, a], [m.x + w * 0.36, a], [m.x + w * 0.36, t], [m.x - w * 0.36, t]); K.poly('#6a717b', [m.x - w, b], [m.x + w, b], [m.x + w * 0.36, t], [m.x - w * 0.36, t]); K.poly('#a19b90', [m.x - w * 0.82, b - 60], [m.x - w * 0.2, b + 150], [m.x + w * 0.5, b + 90], [m.x + w * 0.82, b - 60]);
-      for (const x of [x0 - 30, x1 - 110]) K.rect(x, PLINTH, 140, T - PLINTH, '#7b838f'); K.rect(x0 - 80, T - 130, m.w * 2 + 160, 130, '#4a5059'); board(K, m, L);
+      const g = K.g, x0 = m.x - m.w, x1 = m.x + m.w, T = m.over, R = roofOf(m), f = m.y;
+      for (const x of [x0 - 60, x1 - 200]) K.rect(x, 0, 260, 260, '#8f887b'); for (const x of [x0, x1 - 170]) K.rect(x, 200, 170, T - 200, '#5b626c');
+      if (f > 1000) {   // the steel floor it stands on, with the belt that takes the stone on underneath
+        K.line('#474d56', 80, [x0 + 90, 300], [m.x - 500, f - 150]); K.line('#474d56', 80, [x1 - 90, 300], [m.x + 500, f - 150]); K.poly('#4c5159', [m.x - 620, f - 150], [m.x + 620, f - 150], [m.x + 260, 980], [m.x - 260, 980]); K.rect(x0 - 160, f - 230, m.w * 2 + 320, 230, '#5a616b'); K.rect(x0 - 160, f - 60, m.w * 2 + 320, 60, '#f0b01e');
+      } else K.rect(x0 - 60, 0, m.w * 2 + 120, PLINTH, '#8f887b');
+      K.line('#474d56', 90, [x0 + 90, f + m.H + 100], [x1 - 90, T - 60]); K.line('#474d56', 90, [x1 - 90, f + m.H + 100], [x0 + 90, T - 60]);
+      g.save(); g.translate(m.x, -f); g.scale(m.k, m.k); ART[m.id](K, m, K.up); g.restore();
+      // the bin over it, level with its neighbours', with a chute down into the machine
+      const a = f + m.H * 0.97, b = m.bin, w = Math.min(1150, m.w * 0.62), t = Math.min(b - 200, Math.max(a + 160, b - 900)); K.poly('#4c5159', [m.x - w * 0.36, a], [m.x + w * 0.36, a], [m.x + w * 0.36, t], [m.x - w * 0.36, t]); K.poly('#6a717b', [m.x - w, b], [m.x + w, b], [m.x + w * 0.36, t], [m.x - w * 0.36, t]); K.poly('#a19b90', [m.x - w * 0.82, b - 60], [m.x - w * 0.2, b + 150], [m.x + w * 0.5, b + 90], [m.x + w * 0.82, b - 60]);
+      for (const x of [x0 - 30, x1 - 110]) K.rect(x, f, 140, T - f, '#7b838f'); if (f > 1000) K.rail(x0 - 120, x1 + 120, f); K.rect(x0 - 80, T - 130, m.w * 2 + 160, 130, '#4a5059');
+      // the roof over the top floor
+      for (const x of [x0 + 40, x1 - 160]) K.rect(x, T, 120, R - T - 300, '#6b727d'); K.poly('#aeb6bd', [x0 - 320, R - 380], [x1 + 320, R - 380], [x1 + 320, R - 260], [m.x + 200, R], [m.x - 200, R], [x0 - 320, R - 260]); K.rect(x0 - 320, R - 400, m.w * 2 + 640, 60, '#6d757e');
+    }
+    // a bucket elevator: a tall steel casing with a head house, the way to the next stage where there is little room
+    function lift(K, q) {
+      const { x, top } = q; K.rect(x - 700, 0, 1400, 500, '#8f887b'); K.poly('#55595e', [x + 500, 1000], [x + 1150, 1000], [x + 1150, 760], [x + 500, 380]); K.rect(x - 480, 300, 960, top - 700, '#8d979f'); for (let y = 1500; y < top - 900; y += 1500) K.rect(x - 520, y, 1040, 110, '#6b747c'); K.rect(x - 90, 900, 180, top - 1900, '#23272c');
+      K.poly('#7b868f', [x - 700, top - 500], [x + 640, top - 500], [x + 640, top], [x + 300, top + 380], [x - 420, top + 380], [x - 700, top]); K.poly('#6a717b', [x - 700, top - 60], [x - 700, top - 480], [x - 1500, q.to + 150], [x - 1500, q.to + 420]); K.line('#c9a227', 70, [x + 560, 0], [x + 560, top - 500]); for (let y = 400; y < top - 600; y += 420) K.line('#a88618', 40, [x + 470, y], [x + 650, y]);
     }
     // the gyratory's house, and the trucks' road up to its hopper: a wall of concrete blocks, then a bank of earth down behind the jaw
     function house(K, L, weather) {
@@ -172,7 +180,7 @@
       { const c = g.createLinearGradient(0, -T, 0, 0); c.addColorStop(0, rgb(mixc(earth, [255, 240, 210], 0.12))); c.addColorStop(1, rgb(mixc(earth, [60, 60, 84], 0.42))); g.fillStyle = c; g.beginPath(); g.moveTo(xd - 200, 0); g.lineTo(xd - 200, -T); g.lineTo(xd + 400, -T); g.lineTo(xd + foot, 0); g.closePath(); g.fill(); g.save(); g.clip(); for (let i = 0; i < 150; i++) { const px = xd + N.r() * foot, py = N.r() * T, q = 60 + N.r() * N.r() * 260; g.fillStyle = N.r() < 0.5 ? 'rgba(255,240,208,.14)' : 'rgba(30,26,40,.16)'; g.beginPath(); g.ellipse(px, -py, q * 1.6, q * 0.7, 0.28, 0, TAU); g.fill(); } g.restore(); g.strokeStyle = rgb(mixc(earth, [255, 242, 214], 0.5)); g.lineWidth = 130; g.beginPath(); g.moveTo(xd - 200, -T); g.lineTo(xd + 400, -T); g.lineTo(xd + foot, -40); g.stroke(); }
       g.fillStyle = Look.on ? '#968f83' : '#8b867c'; g.fillRect(xw, -T, deck, T); for (let y = 0, r = 0; y < T - 10; y += h, r++) for (let bx = xw + (r % 2 ? -bw / 2 : 0); bx < xd; bx += bw) { const v = N.r(), a = Math.max(xw, bx), b = Math.min(xd, bx + bw); g.fillStyle = v < 0.5 ? `rgba(255,246,226,${v * 0.24})` : `rgba(26,24,38,${(v - 0.5) * 0.24})`; g.fillRect(a, -y - h, b - a, h); g.fillStyle = 'rgba(20,18,26,.4)'; g.fillRect(a, -y - 40, b - a, 40); g.fillRect(b - 40, -y - h, 40, h); }
       { const c = g.createLinearGradient(0, -T, 0, 0); c.addColorStop(0, 'rgba(255,240,208,.12)'); c.addColorStop(1, 'rgba(24,20,34,.34)'); g.fillStyle = c; g.fillRect(xw, -T, deck, T); } K.rect(xw, T - 30, deck, 150, '#a08f72'); K.rect(xw + 120, T + 120, 380, 300, '#f0b01e'); K.rect(x - w, 0, w * 2, T, '#a29a8d');
-      g.save(); g.translate(x, -PLINTH); g.scale(1.03, 1.03); ART.gyr(K, null, K.up); g.restore(); board(K, L.m.gyr, L);
+      g.save(); g.translate(x, -PLINTH); g.scale(1.03, 1.03); ART.gyr(K, null, K.up); g.restore(); for (const u of [-1500, 1400]) K.rect(x + u, T, 110, 1900, '#565d67');
       // the truck, backed up to the edge, nose to the left
       g.save(); g.translate(xw + 7500, -T - 120); g.scale(-0.92, 0.92); const Y = Look.on ? '#efb01c' : '#dba41e', D = '#a87a10', wheel = (x) => { if (Look.on) LookM.wheelArt(g, x, -900, 900, '#e8b024'); else { K.disc(x, 900, 900, '#17181a'); K.disc(x, 900, 460, Y); } };
       K.rect(700, 950, 6300, 420, '#2a2d33'); K.poly('#a19b90', [2700, 3300], [3700, 4150], [5400, 4350], [6900, 3500]); K.poly('#c4beb2', [3700, 4150], [5400, 4350], [4700, 3700], [3300, 3500]); K.poly(Y, [2000, 3750], [2500, 3380], [7500, 3380], [6900, 1700], [3300, 1500], [2500, 2300]); for (let i = 0; i < 5; i++) K.rect(3200 + i * 800, 1750, 150, 1450, 'rgba(60,36,0,.4)'); K.poly(Y, [500, 3950], [2700, 3780], [2700, 3560], [500, 3740]);
@@ -192,7 +200,7 @@
       for (const id in dep || {}) { const m = MATS[id]; if (!m || m.steel || m.soil) continue; const w = dep[id]; c = c.map((v, i) => v + mixc(m.base, m.fresh, 0.45)[i] * w); t += w; } stoneK = k; return stoneC = t > 0 ? c.map(v => v / t) : [160, 156, 148];
     }
     // everything he runs, from x to x (mm)
-    function spans(L) { const o = L.belts.map(b => [Math.min(b.x0, b.x1) - 700, Math.max(b.x0, b.x1) + 700]).concat(L.G.map(g => [g.x0 - 900, g.x1 + 900]), [[L.lamp.x - 600, L.lamp.x + 600]]); if (L.gyr) o.push([L.gyr.x - L.gyr.w - 900, L.gyr.x + L.gyr.w + L.gyr.deck + L.gyr.foot]); return o; }
+    function spans(L) { const o = L.belts.map(b => [Math.min(b.x0, b.x1) - 700, Math.max(b.x0, b.x1) + 700]).concat(L.G.map(g => [g.x0 - 900, g.x1 + 900]), [[L.lamp.x - 600, L.lamp.x + 600]], L.lifts.map(q => [q.x - 1900, q.x + 1300])); if (L.gyr) o.push([L.gyr.x - L.gyr.w - 900, L.gyr.x + L.gyr.w + L.gyr.deck + L.gyr.foot]); return o; }
     function* paint(E, sim, L, weather) {
       const mm = sim.mmpx, col = stone(sim), set = (t, i) => { t.setTransform(E.a, 0, 0, E.a, E.e - E.X + EDGE - i * E.w, E.fy - E.top + EDGE); t.translate(0, 1130); t.scale(1 / mm, 1 / mm); };
       while (E.T.length < E.n) {
@@ -202,6 +210,7 @@
           set(t, i); const part = (f) => swapCtx(t, () => { const K = kitPen(sim); K.g = t; K.up = sim.up; t.save(); f(K); t.restore(); }), over = (b) => sees(Math.min(b.x0, b.x1) - 900, Math.max(b.x0, b.x1) + 900), gnd = () => 0;
           note('gård', cw * ch / 1e6); if (L.gyr) { part((K) => house(K, L, weather)); flush(c); yield; }
           part((K) => { mast(K, L); for (const h of L.heaps) heap(K, h, col); for (const b of L.belts) if (over(b) && !b.flat || b.high) conv(K, b, gnd); }); flush(c); yield;
+          part((K) => { for (const q of L.lifts) if (sees(q.x - 1800, q.x + 1300)) lift(K, q); });
           for (const id of L.ids) if (id !== 'gyr') { const m = L.m[id]; if (sees(m.x - m.w - 1500, m.x + m.w + 1500)) { part((K) => tower(K, m, L)); flush(c); yield; } }
           part((K) => { for (const q of L.screens) if (sees(q.x - q.w, q.x + q.w)) screen(K, q); for (const b of L.belts) if (over(b) && b.flat && !b.high) conv(K, b, gnd); });
           if (Look.on) Look.finish(c, E.a, { light: 0, rim: 1.1 * Math.min(1, 0.06 / (E.a / mm)), rimA: 0.4, cut: true }); flush(c); ok = true;
@@ -226,8 +235,11 @@
 
     // ============================================================ each picture: copies from one small sheet
     let sheet = null, shK = '', cell = {}, last = null; const LEN = 18000, STEP = 3000;
-    function build(s) {
-      const R = 800, w = Math.ceil((LEN + STEP) * s) + 4, rot = Math.ceil(R * 2 * s) + 2, hB = Math.ceil(420 * s) + 2; if (sheet) drop(sheet); sheet = off(w, rot * 2 + hB * 3 + 6); const g = sheet.getContext('2d'), N = makeNoise(12); cell = { s };
+    function build(s, names) {
+      const R = 800, w = Math.max(Math.ceil((LEN + STEP) * s) + 4, 3 * Math.ceil(BW * RS + 2), 8 * (Math.ceil(R * 2 * s) + 2)), rot = Math.ceil(R * 2 * s) + 2, hB = Math.ceil(420 * s) + 2; if (sheet) drop(sheet); sheet = off(w, rot * 2 + hB * 3 + 8 + Math.ceil(names.length / 3) * (Math.ceil(BH * RS) + 2)); const g = sheet.getContext('2d'), N = makeNoise(12); cell = { s, rs: RS };
+      // the name boards, with the socket of the lamp
+      names.forEach(([id, t], i) => { const bw = Math.ceil(BW * RS), bh = Math.ceil(BH * RS), x = (i % 3) * (bw + 2), y = rot * 2 + hB * 3 + 6 + Math.floor(i / 3) * (bh + 2), F = (z) => g.font = `700 ${z}px "Barlow Condensed", "Arial Narrow", sans-serif`; cell['b' + id] = { x, y, w: bw, h: bh }; g.setTransform(RS, 0, 0, RS, x, y); F(25); const tw = g.measureText(t).width, w1 = bW[id] = Math.min(BW, Math.round(tw + 44)), W0 = w1 - 38; cell['b' + id].w = Math.round(w1 * RS); g.fillStyle = '#20242a'; g.fillRect(0, 0, w1, BH); g.fillStyle = '#f0b01e'; g.fillRect(0, 0, w1, 2.2); g.fillStyle = '#0d0f12'; g.beginPath(); g.arc(16, 15.6, 9.6, 0, TAU); g.fill();
+        if (tw > W0) F(25 * W0 / tw); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fbf6e8'; g.fillText(t, 31 + W0 / 2, BH / 2 + 2.2); });
       // the stones on a belt: a pattern that comes again every 3 m
       cell.belt = { h: hB }; for (let f = 0; f < 3; f++) for (const [dx, dy, col] of [[20, 26, '#2c2a2c'], [0, 0, '#9d978b'], [-18, -22, '#cfc9bc']]) { const M = makeNoise(4 + f), n = [9, 15, 26][f], zf = [1, 0.62, 0.36][f]; g.setTransform(s, 0, 0, s, 0, f * hB); g.fillStyle = col; g.beginPath(); for (let i = 0; i < n; i++) { const x = 120 + (i + M.r() * 0.4) * (STEP - 80) / n, z = (70 + M.r() * 95) * zf * (col === '#cfc9bc' ? 0.6 : 1), y = 390 - z * 0.7; for (let X = x; X < LEN + STEP; X += STEP) { g.moveTo(X + dx - z, y + dy + z * 0.5); g.lineTo(X + dx - z * 0.7, y + dy - z * 0.5); g.lineTo(X + dx + z * 0.2, y + dy - z * 0.8); g.lineTo(X + dx + z, y + dy); g.lineTo(X + dx + z * 0.6, y + dy + z * 0.6); g.closePath(); } } g.fill(); }
       const LP = rot / 2; let ln = 0; const lamp = (id, draw) => { const x = ln++ * rot, y = hB * 3 + 2 + rot; cell[id] = { x, y, n: rot }; g.setTransform(LP, 0, 0, LP, x + LP, y + LP); draw(); };
@@ -250,7 +262,7 @@
     function enter(sim, opt) {
       last = null; last = sim; const L = sim.isPlant ? null : layout(sim); if (!L || !L.n) return null; const mm = sim.mmpx;
       // (while the view moves the old sheet is stretched; it is made again when it has come to rest)
-      const want = view.camZ * RS / mm, s = Math.min(0.12, Math.pow(2, Math.ceil(Math.log2(want) * 2) / 2)), k = [s, Look.tag].join('|'); if (!sheet || k !== shK && (camStill > 0.2 || !shK.endsWith('|' + Look.tag) || want > 3 * cell.s)) { shK = k; build(s); }
+      const want = view.camZ * RS / mm, s = Math.min(0.12, Math.pow(2, Math.ceil(Math.log2(want) * 2) / 2)), nm = L.ids.map(id => [id, nameOf(id)]), k = [s, RS, nm.join(), Look.tag].join('|'); if (!sheet || k !== shK && (camStill > 0.2 || !shK.endsWith('|' + Look.tag) || cell.rs !== RS || nm.some(([id]) => !cell['b' + id]) || want > 3 * cell.s)) { shK = k; build(s, nm); }
       ctx.save(); ctx.translate(0, 1130); ctx.scale(1 / mm, 1 / mm); return L;
     }
     const copy = (id, x, y, r) => { const c = cell[id]; ctx.drawImage(sheet, c.x, c.y, c.n, c.n, x - r, y - r, r * 2, r * 2); };
@@ -267,7 +279,7 @@
     function lamps(sim, opt) { const L = enter(sim, opt); if (L) { lights(L, sim, opt); ctx.restore(); } }
     function lights(L, sim, opt) {
       ctx.globalAlpha = 1; const blink = (st) => st === 'run' || clock % (st === 'stop' ? 0.9 : 1.5) < (st === 'stop' ? 0.55 : 1.05);
-      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.06 : 1, b = boardAt(m, L); copy(blink(st) ? 'l' + st : 'off', b.lx, -(b.y + L.FAS * 0.46), L.FAS * 0.45 * k); }
+      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.06 : 1, b = boardAt(m, sim.mmpx / view.camZ), c = cell['b' + id]; ctx.drawImage(sheet, c.x, c.y, c.w, c.h, b.x, -b.y - b.h, b.w, b.h); copy(blink(st) ? 'l' + st : 'off', b.x + b.h * 16 / BH, -b.y - b.h * 0.46, b.h * 0.5 * k); }
       { const { x, y, r } = L.lamp, st = state(opt, 'jaw'); copy(blink(st) ? 'l' + st : 'off', x, -y, r * 1.5); }
     }
     // x, y: on the screen in the same units as zoomAt (720 wide). The machine under the finger, 'jaw', or null
@@ -277,7 +289,7 @@
       const box = (id, x0, y0, x1, y1) => { const a = X(x0), b = X(x1), t = Y(y1), u = Y(y0), px = Math.max(6, (min - (b - a)) / 2), py = Math.max(6, (min - (u - t)) / 2); if (x < a - px || x > b + px || y < t - py || y > u + py) return; const d = Math.hypot(Math.max(0, a - x, x - b), Math.max(0, t - y, y - u)) + Math.hypot(x - (a + b) / 2, y - (t + u) / 2) * 0.01; if (d < bd) { bd = d; best = id; } };
       box('jaw', -900, 0, F.x1 * mm, (1130 - Math.min(F.y1, 150)) * mm); for (const id of L.ids) { const m = L.m[id]; box(id, m.x - m.w, 0, m.x + m.w, topOf(m, L)); } return best;
     }
-    const topOf = (m, L) => boardAt(m, L).y + L.FAS;
+    const topOf = (m) => roofOf(m) + 600;
     // the machine whose own box is at x, y, and how much of the screen's width it fills: game.js goes to it when it is big enough
     function near(x, y) {
       const sim = last; if (!sim || sim.isPlant) return null; const L = layout(sim), C = camFor(sim), mm = sim.mmpx, X = (x - C.ox) / C.Z * mm, Y = (1130 - (y - C.oy) / C.Z) * mm;
@@ -285,8 +297,8 @@
     }
     // "Show all" with one machine in the middle, a little closer than the whole plant
     function around(sim, id) {
-      const L = layout(sim), m = L.m[id]; showAll(sim); if (!m) return; const mm = sim.mmpx, z = camBase(sim).Z, Z = Math.min(z * 1.5, 0.3 * 720 * mm / m.wide), gy = Look.LINE(); lookAt(sim, m.x / mm, 1130 + (CY - gy) / Z, Z);
+      const L = layout(sim), m = L.m[id]; showAll(sim, id); void m;
     }
     const binLine = (sim) => { const L = sim.isPlant ? null : layout(sim); return L && L.binY ? 1130 - L.binY / sim.mmpx : 0; };
-    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, near, around, layout, reach, yardAt, binLine };
+    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, near, around, layout, boardAt, reach, yardAt, binLine };
   })();
