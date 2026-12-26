@@ -5,14 +5,14 @@
 //  - an older version of the game can read a save with several quarries, play on and move, and nothing is lost
 // node test/estate_test.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), cp = require('child_process');
-const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js'], BASE = process.env.BASE || 'ad07808';
+const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'hand.js', 'sim.js', 'career.js'], BASE = process.env.BASE || 'ad07808';
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
 const mem = {}, LS = { getItem: (k) => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
 function loadFrom(read) {
   let seed = 1; const M = Object.create(Math); M.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const D0 = Date; class FD extends D0 { constructor(...a) { super(...(a.length ? a : [1765000000000])); } static now() { return 1765000000000; } }
   const ctx = { console, Math: M, Date: FD, performance: require('perf_hooks').performance, Set, Map, JSON, Object, Array, Infinity, NaN, isFinite, parseInt, parseFloat, Number, String, Boolean, Error, localStorage: LS };
-  vm.createContext(ctx); vm.runInContext(FILES.map(read).join('\n') + '\n;this.__x = { Career, UPGRADES, PRODUCTS, TIERS, Sim, MATS };', ctx); ctx.__x.reseed = (s) => { seed = s; }; ctx.__x.ctx = ctx; return ctx.__x;
+  vm.createContext(ctx); vm.runInContext(FILES.map(f => { try { return read(f); } catch (e) { if (f === 'hand.js') return ''; throw e; } }).join('\n') + '\n;this.__x = { Career, UPGRADES, PRODUCTS, TIERS, Sim, MATS };', ctx); ctx.__x.reseed = (s) => { seed = s; }; ctx.__x.ctx = ctx; return ctx.__x;
 }
 const NEW = loadFrom(f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8')), OLD = loadFrom(f => cp.execSync(`git show ${BASE}:src/${f}`, { cwd: path.join(__dirname, '..'), maxBuffer: 1 << 26 }).toString());
 const { Career, UPGRADES, PRODUCTS } = NEW, U = (id) => UPGRADES.find(u => u.id === id), J = (x) => JSON.parse(JSON.stringify(x)), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
