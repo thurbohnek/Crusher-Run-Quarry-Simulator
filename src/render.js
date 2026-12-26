@@ -557,7 +557,7 @@ const Render = (() => {
     cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
   function panBy(sim, dx, dy) { const c = camBase(sim); cam.cx = c.cx - dx / c.Z; cam.cy = c.cy - dy / c.Z; }
-  let jumped = false;   // the button changed the view at once (not a finger)
+  let jumped = false, rush = '';   // the button changed the view at once (not a finger)
   function resetView() { jumped = isZoomed(); cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
   // overview: the whole plant from the stockpile to the tipping ramp
   function showAll(sim) { jumped = true;
@@ -800,13 +800,13 @@ const Render = (() => {
       if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
       show(); return;
     }
-    // a jump (Show all, Close-up), not a finger: when the old picture would cover less than two thirds of the screen the new one is painted at once, one longer
-    // picture under the finger's tap as it always was, and not half a second of drawn-out edges
-    if (jumped && !sim.isPlant && sceneCk !== camK) { jumped = false; const k = C.Z / sceneCam.Z, x = (C.ox - sceneCam.ox * k) * RS, y = (C.oy - sceneCam.oy * k) * RS, W1 = cv.width, H1 = cv.height, a = Math.max(0, Math.min(W1, x + W1 * k) - Math.max(0, x)) * Math.max(0, Math.min(H1, y + H1 * k) - Math.max(0, y)) / (W1 * H1); if (a < 0.66) { dropSJob(); startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return; } }
-    if (sceneCk === camK || camStill >= 0.12) {   // the view is still, but it is another picture: painted behind the old one (or the planes)
+    // a jump (Show all, Close-up), not a finger: the new picture is painted from the first frame, a band in each, and does not wait for the view to rest or for a quiet moment:
+    // a tenth of a second and not half a second of drawn-out edges
+    if (jumped && !sim.isPlant && sceneCk !== camK) { jumped = false; rush = camK; } if (rush !== camK) rush = '';
+    if (sceneCk === camK || camStill >= 0.12 || rush) {   // the view is still, but it is another picture: painted behind the old one (or the planes)
       // (mq: the machine's own layers are being painted in another detail, and a piece of one stands in the surroundings: those first)
-      if (!mq && (!sJob || sJob.key !== key)) startJob('now', sim, weather, C, view.hour, key, camK);
-      if (!mq && sceneWork(3)) { takeJob(key, camK, C); show(); return; }
+      if ((!mq || rush) && (!sJob || sJob.key !== key)) startJob('now', sim, weather, C, view.hour, key, camK);
+      if ((!mq || rush) && sceneWork(rush ? 2e5 : 3)) { rush = ''; takeJob(key, camK, C); show(); return; }
     } else dropSJob();
     if (sceneCk === camK) { show(); return; }
     planeIdle = 0;
