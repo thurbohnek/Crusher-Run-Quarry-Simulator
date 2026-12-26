@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 kl. 18.10 – «What's new» i Settings (gren `cone-shift`)
+- Øverst i Settings, og som knapp på engangskortet etter oppdateringen. Listen er `NEWS` i game.js: neste oppdatering legges øverst.
+
 ## 2026-12-26 kveld – én maskin per skift: kjeften eller kjeglen (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
 - Regler: `docs/CONE-SHIFT.md`. På kontoret velger man Jaw eller Cone. Kjeglen knuser steinen kjeften har laget (32/63, 63/120 og grovere, etter størrelse på kjeglen). Bare kjeglen kan kjøpes og kjøres (`Stations.OPEN`); kart, bytting i skiftet og tunet er slått av.
 - Et kjefteskift med kjegle: mannskapet kjører kjeglen ved siden av (som før, på øret likt), steinen spares, eller den selges. Den som hadde kjegle fra før, merker ingen forskjell før han endrer det selv.

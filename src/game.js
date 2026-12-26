@@ -1069,22 +1069,42 @@
     Look.told(); Look.set(v); try { localStorage.setItem('rc_look', v); } catch (e) {} stillT = 0; studioEv('look', { k: v });
     if (mode === 'office' && save) Render.prewarm(save, Career.weather(save, save.day));
   }
+  // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
+  const NEWS = [
+    { when: 'December 2026', items: [
+      ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.'],
+      ['More languages', 'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.'],
+      ['A new look', 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.'],
+      ['Easier orders', 'Every order shows what it needs, and you are told in the shift when one is finished.'],
+      ['Magnet and metal detector', 'The game now explains what each of them does, and shows it when the magnet takes steel.'],
+      ['Fuller loads with Big holes', 'More stone in every load, and less dust in front of the jaw.'],
+      ['Keep an eye on the jaw', 'Fill it too high for too long and the motor trips. You get a warning first.'],
+      ['Coming soon', 'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.']
+    ] }
+  ];
+  function newsCard() {
+    if ($('newsCard')) return; const d = document.createElement('div'); d.id = 'newsCard'; $('ovMain').parentNode.appendChild(d);
+    d.innerHTML = `<div class="pad"><h2>What's new</h2>${NEWS.map(n => `<p class="lab">${n.when}</p><ul class="wn">${n.items.map(([a, b]) => `<li><b>${a}</b><br><span>${b}</span></li>`).join('')}</ul>`).join('')}<button class="btn pri" id="newsOk">Back</button></div>`;
+    $('newsOk').onclick = () => d.remove(); studioEv('news', {}); I18N.flush();
+  }
   let lookSeen = false;
   function lookCheck() {   // once for everybody who played before: there are two looks, and one can switch any time
     let seen = lookSeen; try { seen = seen || localStorage.getItem('rc_look_card') === '1'; } catch (e) {}
     if (seen || !save || mode !== 'office' || fin || !(save.stats.days >= 1) || (window.RC_NOTOUR && DEV())) return;
-    if ($('adCard') || $('wnCard') || $('lookCard') || !$('coach').classList.contains('hidden')) { setTimeout(lookCheck, 1000); return; }
+    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { setTimeout(lookCheck, 1000); return; }
     lookSeen = true; try { localStorage.setItem('rc_look_card', '1'); } catch (e) {}
     const d = document.createElement('div'); d.id = 'lookCard'; $('ovMain').parentNode.appendChild(d);
     const draw = () => {
-      d.innerHTML = `<div class="pad"><h2>🌐 Language</h2><p class="lead">New: the game speaks more languages. Tap yours.</p>${langRow()}<h2>Two looks</h2><p class="lead">Choose how the quarry looks. Tap a picture to switch.</p>${lookRow()}<p class="muted">You can switch any time: in Settings, or in the pause menu in the middle of a shift.</p><button class="btn pri" id="lookOk">Continue</button></div>`;
+      d.innerHTML = `<div class="pad"><h2>🌐 Language</h2><p class="lead">New: the game speaks more languages. Tap yours.</p>${langRow()}<h2>Two looks</h2><p class="lead">Choose how the quarry looks. Tap a picture to switch.</p>${lookRow()}<p class="muted">You can switch any time: in Settings, or in the pause menu in the middle of a shift.</p><button class="btn" id="lookNews">What's new</button><button class="btn pri" id="lookOk">Continue</button></div>`;
+      $('lookNews').onclick = newsCard;
       d.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); draw(); }); wireLang(d, draw);
       $('lookOk').onclick = () => { Look.told(); d.remove(); if (mode === 'office') renderOffice(); }; I18N.flush();
     }; draw();
   }
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
-    return `<h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p></div>
+    return `<h3>What's new</h3><div class="row"><button class="btn sm" id="sNews">See what's new</button></div>
+      <h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p></div>
       <h3>🌐 Language</h3>${langRow()}
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
@@ -1109,6 +1129,7 @@
   const shopRefresh = () => { if (!setRedraw || !$('sSnd') || shopHTML() === setShop) return; const ov = $('ovMain'), top = ov.scrollTop; setRedraw(); ov.scrollTop = top; };
   if (window.Studio && Studio.on) { Studio.on('adsReady', shopRefresh); Studio.on('iapReady', shopRefresh); }
   function wireSettings(redraw) {
+    $('sNews').onclick = newsCard;
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });
@@ -1362,7 +1383,7 @@
   function whatsNewCheck() {
     if (!save || !Career.whatsNewDue(save)) return;
     if (mode !== 'office' || fin) return;   // never in a shift, on the report or in the finale
-    if ($('adCard') || $('wnCard') || $('lookCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
+    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
     save.whatsNew6 = 'seen'; Career.store(save); studioEv('whatsnew', { day: save.day });
     upgradeDialog('new');
   }
@@ -1550,6 +1571,8 @@
   }
   function backStep() {   // true = back was used on this screen; false = a root screen (the app may go to the background)
     if (kitDlg()) return true;   // a studio kit dialog is open: leave the game as it is
+    if ($('newsOk')) { $('newsOk').click(); return true; }
+    if ($('langOk')) { $('langOk').click(); return true; }
     if ($('lookOk')) { $('lookOk').click(); return true; }
     if ($('wnLater')) { $('wnLater').click(); return true; }
     if ($('adCardOk')) { $('adCardOk').click(); return true; }
