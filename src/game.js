@@ -490,7 +490,7 @@
         <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       </div>
       <div class="pad" id="tabBody"></div>
-      <div class="foot">${todayHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
+      <div class="foot${Career.hasCone(save) ? " td" : ""}">${todayHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     { const tb = $('tabsBar'), on = tb.querySelector('.on'), fade = () => tb.classList.toggle('more', tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4);   // a fading edge shows the row scrolls
@@ -1895,7 +1895,7 @@
     if (sim.up.hydro) { const rel = M.state === 'relief'; const el = $('gHyd'); put('gHyd', rel ? 'RELIEF · OPEN' : cssNow !== cssWant ? 'SETTING → ' + cssWant + ' mm' : 'HYDRAULIC'); el.classList.toggle('hot', rel); }
     const hour = 7 + 8 * shiftT / DAY_LEN, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
     put('hClock', String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
-    if (st) coneBooks(); const prod = Career.made(save, sim.D), now = st ? Career.plantNow(save, sim.D, prod, 1) : { other: 0, t: 0 }, tonnes = sim.D.tonnes;
+    const cn = atSta(); if (cn) coneBooks(); const prod = Career.made(save, sim.D), now = cn ? Career.plantNow(save, sim.D, prod, 1) : { other: 0, t: 0 }, tonnes = sim.D.tonnes;
     if (I18N.srcOf($('hTon')) !== tt(tonnes) + ' ') $('hTon').innerHTML = `${tt(tonnes)} <small>t</small>`;
     const d95 = Career.d95(Array.from(sim.D.hist));
     const main = Object.entries(prod).sort((a, b) => b[1] - a[1])[0];
@@ -2202,7 +2202,8 @@
     const buyAuto = () => [offer && offer.hint || 'Feed control is not fitted. Buy it in the office or in the pause menu.', 'warn'];
     if (hand) {
       for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
-      if (au) all.push({ t: 'Feed', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price) : 'AUTO', badgeOn: buyAuto, locked: !kit.auto, small: () => au.auto.get() && kit.auto ? 'by itself' : fr.get() > 0 ? 'on' : 'off', on: () => { if (kit.auto) return au.auto.tog(); if (fr.get() > 0) { st.fed = fr.get(); fr.set(0); } else fr.set(st.fed || (fr.min + fr.max) / 2); } });
+      // as Tip load at the jaw: a tap is a load, the AUTO badge is the driver who keeps coming (feed control)
+      if (au) all.push({ t: 'Tip load', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price) : 'AUTO', badgeOn: () => kit.auto ? au.auto.tog() : buyAuto(), locked: !kit.auto, small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
       extra.push(help);
     } else {
       while (all.length < 3 && !all.some(b => b.help)) all.push(help);
@@ -2212,7 +2213,7 @@
     if (power) all.push(power);
     const row = (T, all, more) => { T.innerHTML = ''; T.style.gridTemplateColumns = `repeat(${all.length},1fr)`; return all.map(b => {
       const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
-      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto'; q.textContent = b.badge; if (b.locked) q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); }; e.prepend(q); b.q = q; }
+      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto'; q.textContent = b.badge; q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); staUi(); }; e.prepend(q); b.q = q; }
       e.onclick = () => { if (paused || !st) return; Sound.ui('click'); if (more) staMore(false); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; }); };
     st.btns = row($('stTools'), all).concat(extra.length ? row($('stMore'), extra, true) : []); st.auto = au; staMore(false); show('stMoreB', extra.length > 0);
     staUi();

@@ -219,6 +219,11 @@ button{font-family:inherit;color:inherit}
 /* Show all: four panels in the row the jaw has two in, so the motor stands on end and the buttons share what there is */
 .far #stG{bottom:calc(var(--tb,0px) + var(--u)*10)}.far #stG .gcol{gap:calc(var(--u)*5)}.far #stG .gauge{padding-left:3px;padding-right:3px}.far #stG #stMotor{flex:0 0 max(62px,calc(var(--u)*130));flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .far #stG .fc{gap:2px}.far #stG .fc button{flex:1 1 0;min-width:40px;max-width:calc(var(--u)*92)}
+/* the office: the jaw or the cone today */
+.today{display:flex;flex-direction:column;gap:calc(var(--u)*8);margin-bottom:calc(var(--u)*10)}.tdr{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*10)}
+.tdb{appearance:none;text-align:left;padding:calc(var(--u)*10) calc(var(--u)*16);min-height:max(46px,calc(var(--u)*84));border-radius:calc(var(--u)*12);border:calc(var(--u)*3) solid rgba(241,236,226,.25);background:#1e2024;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:1px}
+.tdb b{font-size:max(15px,calc(var(--u)*28));line-height:1.1}.tdb span{font-size:max(11.5px,calc(var(--u)*20));line-height:1.15;color:var(--muted)}.tdb.on{border-color:var(--amber);background:#2f2a12}.tdb.on b{color:var(--amber)}.tdb.on span{color:var(--ink)}.tdb[aria-disabled=true]{opacity:.55}
+.tds{display:flex;gap:calc(var(--u)*8)}.tds .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px;white-space:normal;line-height:1.1;font-size:max(12px,calc(var(--u)*21))}.tds .btn[aria-disabled=true]{opacity:.5}.tdn{font-size:max(11.5px,calc(var(--u)*20));line-height:1.25;color:var(--muted)}
 /* what a machine has besides the jaw's five tools */
 .stmore{position:absolute;z-index:4;left:calc(var(--u)*10);right:calc(var(--u)*10);bottom:calc(var(--u)*204 + var(--sab));display:grid;gap:calc(var(--u)*8);padding:calc(var(--u)*8);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.92)}.stmore .tb{height:max(56px,calc(var(--u)*104))}
 .stmoreb{position:absolute;z-index:4;left:calc(var(--u)*12);bottom:calc(var(--u)*146 + var(--sab));min-height:40px;min-width:62px;padding:0 calc(var(--u)*16);border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:rgba(20,21,24,.88);color:var(--ink);font-size:max(12px,calc(var(--u)*21));font-weight:700}.stmoreb.on{border-color:var(--amber);color:var(--amber)}
@@ -3179,7 +3184,7 @@ class Sim {
   }
   static blastSpec(save) {
     const P = Sim.BLAST[save.blastPlan || 'normal'] || Sim.BLAST.normal, el = save.up && save.up.blast;
-    const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(save.up && save.up.loader) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.6, 0.4) };
+    const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(save.up && save.up.loader) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.3, 0.4) };   // (maxMm: one block is at most three tenths of a load: with 0.6 two or three giants were the whole load and the jaw ran empty)
   }
   static truckBuckets(lv) { return [24, 60, 96, 144][lv || 0]; }
   // minutes of haul from the bench and back, as game seconds; a second truck waits ready while the first is away
@@ -3749,7 +3754,7 @@ Sim.BLAST = {
   fine: { f: 0.75, kr: 7, name: 'Fine', desc: 'Tight pattern, more explosive. Small rock, few blocks, costs more per tonne.' },
   normal: { f: 1.0, kr: 0, name: 'Normal', desc: 'Standard pattern for the bench.' },
   coarse: { f: 1.8, n: 1.25, kr: -5, name: 'Coarse', desc: 'Wider pattern, less explosive. Cheaper, but many blocks need breaking: for a big jaw.' },
-  xcoarse: { f: 2.8, n: 1.15, kr: -9, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
+  xcoarse: { f: 2.4, n: 1.45, kr: -9, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
 };
 Hand.give(Sim);
 
@@ -3921,7 +3926,7 @@ const Career = (() => {
     if (!obj(out.goals.done) || !obj(out.goals.flags)) return null;
     if (!('econ' in s)) out.econ = 1;   // a company started before the longer economy keeps its prices and goals
     if (!healEstate(out)) return null;
-    healSta(out);
+    healSta(out); healCone(out);
     out.loan = Math.max(0, Math.round(out.loan || 0));   // loans are in whole units (older saves could hold a fraction)
     // a setting that is no setting (the button on an armourstone order could save null): the middle of this crusher's range
     { const [lo, hi] = TIERS[out.tier].css; if (!Number.isFinite(out.css) || out.css <= 0) out.css = Math.round((lo + hi) / 2 / 5) * 5; else out.css = clamp(out.css, lo, hi); }
@@ -3936,6 +3941,57 @@ const Career = (() => {
     if (obj(x.sta.set)) for (const k in x.sta.set) { const v = x.sta.set[k]; if (/^\w{1,12}$/.test(k) && obj(v) && JSON.stringify(v).length < 2000) set[k] = v; }
     if (obj(x.sta.seen)) for (const k in x.sta.seen) if (/^\w{1,12}$/.test(k) && x.sta.seen[k]) seen[k] = 1;
     const last = x.sta.last; x.sta = { set, seen }; if (typeof last === 'string' && /^\w{1,12}$/.test(last)) x.sta.last = last;   // last: the machine he ran last, made ready first
+  }
+  // ---------- one machine a shift: the jaw or the cone (docs/CONE-SHIFT.md) ----------
+  // All optional: at 'cone' (missing = the jaw), coarse 'crew' | 'save' | 'sell' (what a jaw shift does with the coarse stone; missing = see coarseMode),
+  // pile (the pile he picked for the cone), coneRun { size, t, hist } (what his own cone shifts give). A damaged one is dropped
+  function healCone(x) {
+    if (x.at !== undefined && x.at !== 'cone') delete x.at; if (x.coarse !== undefined && !['crew', 'save', 'sell'].includes(x.coarse)) delete x.coarse; if (x.pile !== undefined && !PILE[x.pile]) delete x.pile;
+    const c = x.coneRun; if (c !== undefined && !(obj(c) && c.t > 0 && Number.isFinite(c.t) && Array.isArray(c.hist) && c.hist.length === 7 && c.hist.every(v => v >= 0 && Number.isFinite(v)))) delete x.coneRun;
+  }
+  const PILE = { f3263: { mm: [32, 63], size: 0 }, f63120: { mm: [63, 120], size: 1 }, spreng: { mm: [120, 216], size: 2 } }, CONE_T = [1300, 3400, 8800];   // size: the smallest cone it fits; CONE_T: a careful guess of a cone shift, tonnes
+  const coneSize = (s) => s.up.kjegle ? clamp(s.up.cone || 0, 0, 2) : -1, hasCone = (s) => !!(s && s.up && s.up.kjegle && s.up.sikt);
+  // what a jaw shift does with the coarse stone. The crew needs the feed control; who bought the cone before he could run it himself has the whole kit, so for him nothing changes
+  function coarseMode(s) { if (!hasCone(s)) return 'crew'; const crew = kitOf(s, 'cone').auto; return s.coarse === 'crew' ? crew ? 'crew' : 'save' : s.coarse || (crew ? 'crew' : 'save'); }
+  // the stone that waits for the cone: [{ key, t, fits, need: the size of cone it takes }]
+  function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(0, +s.stock[key] || 0), fits: PILE[key].size <= coneSize(s), need: PILE[key].size })); }
+  const MIN_PILE = 5;
+  function pilesFor(s) { const P = piles(s).filter(p => p.fits && p.t >= MIN_PILE).sort((a, b) => (b.key === s.pile) - (a.key === s.pile) || b.t - a.t); return P; }   // in the order he uses them
+  // why he cannot run the cone today, or ''
+  function coneNo(s) {
+    if (!hasCone(s)) return 'You have no cone crusher.'; if (pilesFor(s).length) return '';
+    const big = piles(s).filter(p => !p.fits && p.t >= MIN_PILE)[0]; return big ? `The stone you have is too coarse for this cone. Close the jaw a little, or get a bigger cone.` : 'Run the jaw first: the cone crushes stone you have made.';
+  }
+  const machineToday = (s) => s.at === 'cone' && !coneNo(s) ? 'cone' : 'jaw';
+  // chippings on to the sand crusher and the washing plant: the same for the crew's day and his own
+  function fineEnd(s, f04, f48, D, add) {
+    let vsiT = 0;
+    if (s.up.vsi) { const cap3 = [90, 180, 420, 800, 1100][s.tier], take = Math.min(cap3, f04 * 0.55 + f48 * 0.35) * kitRun(s, 'vsi', D), k = take / Math.max(1e-9, f04 * 0.55 + f48 * 0.35); add('f02', vsiT = take * 0.96); f04 -= f04 * 0.55 * k; f48 -= f48 * 0.35 * k; add('f04', take * 0.04); }
+    if (s.up.wash) { const take = Math.min([100, 200, 500, 1300, 1900][s.tier], f04 * 0.85); add('f02', take * WASH_YIELD); f04 -= take; }   // the rest is silt for the settling pond
+    add('f04', f04); add('f48', f48); return vsiT;
+  }
+  // what a cone shift has made. D.hist: tonnes under 4, 8, 16, 32, 63, 120 mm and over, weighed by the machine itself
+  function coneMade(s, D) {
+    const out = {}, add = (k, t) => { if (t > 0.01) out[k] = (out[k] || 0) + t; }, H = Array.from(D.hist || []).map(v => v > 0 ? v : 0); while (H.length < 7) H.push(0);
+    const v = fineEnd(s, H[0], H[1], D, add); add('f816', H[2]); add('f1632', H[3]); add('f3263', H[4]); add('f63120', H[5]); add('spreng', H.slice(6).reduce((a, b) => a + b, 0));
+    Object.defineProperty(out, '_sec', { value: 0, enumerable: false }); Object.defineProperty(out, '_vsi', { value: v, enumerable: false }); return out;
+  }
+  const made = (s, D) => D && D.at === 'cone' ? coneMade(s, D) : classify(s, D.hist, D.tonnes, D);
+  // the stock as it is while a cone shift eats of it
+  function stockNow(s, D) { const st = Object.assign({}, s.stock); if (D && D.at === 'cone' && obj(D.fed)) for (const k in D.fed) if (st[k]) st[k] = Math.max(0, st[k] - (+D.fed[k] || 0)); return st; }
+  // a cone shift to expect: { t, fed, prod }. cap: at most so many tonnes (default: what lies there)
+  function coneT(s) { const c = s.coneRun; return c && c.size === coneSize(s) ? c.t : CONE_T[Math.max(0, coneSize(s))]; }
+  function coneDay(s, cap) {
+    const c = s.coneRun, z = Math.max(0, coneSize(s)), sp = CONE_SPLIT[z], h = c && c.size === z ? c.hist : [sp[0], sp[1], sp[2], sp[3], 0.1, 0, 0].map((v, i) => i < 4 ? v * 0.9 : v), W = h.reduce((a, b) => a + b, 0) || 1;
+    const fed = {}; let left = Math.min(coneT(s), cap === undefined ? Infinity : cap), t = 0; for (const p of pilesFor(s)) { const q = Math.min(p.t, left); if (q > 0) { fed[p.key] = q; left -= q; t += q; } } if (cap !== undefined && cap !== Infinity) t = Math.min(coneT(s), cap);
+    const D = { at: 'cone', tonnes: t, fed, hist: h.map(v => v / W * t) }; return { t, fed, D, prod: coneMade(s, D) };
+  }
+  const CONE_KEYS = ['f02', 'f04', 'f48', 'f816', 'f1632'], viaCone = (s, key) => hasCone(s) && coarseMode(s) !== 'crew' && CONE_KEYS.includes(key) && (key !== 'f02' || !!(s.up.vsi || s.up.wash));
+  // jaw and cone shifts in turn, as he must when he saves the stone: what one shift gives on average
+  function mixed(s, t = paceT(s)) {
+    const J = outlook(s, s.css, t); if (coarseMode(s) !== 'save') return J;
+    const fit = Object.keys(PILE).filter(k => PILE[k].size <= coneSize(s)), C = fit.reduce((a, k) => a + (J[k] || 0), 0), E = coneT(s); if (C < 1) return J;
+    const wj = E / (C + E), wc = C / (C + E), K = coneDay(s, E).prod, out = {}; for (const k in J) out[k] = J[k] * wj; for (const k in K) out[k] = (out[k] || 0) + K[k] * wc; return out;
   }
   const ECON_NEW = 6;
   function load() {
@@ -4085,7 +4141,7 @@ const Career = (() => {
   // reads the quarry you run as an ordinary company and carries s.estate along untouched (healEstate puts right what
   // it may have changed: it can move the company to another quarry).
   const SITE = ['tier', 'css', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'up', 'blastPlan', 'strip', 'bench', 'spareToggle', 'guard', 'bearing', 'vbelt', 'greased', 'lastGrease',
-    'stock', 'contracts', 'offers', 'offersDay', 'frames', 'tender', 'prodAvg', 'lastHist', 'lastCss', 'lastMain', 'lastFI', 'carryT', 'armourSort', 'grand', 'feedMm', 'feedLv', 'oldKit', 'sta'];
+    'stock', 'contracts', 'offers', 'offersDay', 'frames', 'tender', 'prodAvg', 'lastHist', 'lastCss', 'lastMain', 'lastFI', 'carryT', 'armourSort', 'grand', 'feedMm', 'feedLv', 'oldKit', 'sta', 'at', 'coarse', 'pile', 'coneRun'];
   // never more than about a third of what playing there gives
   const MANAGERS = [{ name: 'Foreman', share: 0.15 }, { name: 'Quarry manager', share: 0.22, price: 2000000 }, { name: 'Manager and full crew', share: 0.3, price: 5000000 }];
   const NETS = 20;
@@ -4160,7 +4216,7 @@ const Career = (() => {
     for (const i in E.parked) {
       const x = E.parked[i];
       if (!QUARRIES[i] || !obj(x) || !TIERS[x.tier] || !obj(x.up) || !obj(x.stock) || !Array.isArray(x.contracts) || !Array.isArray(x.offers)) return false;
-      x.up = Object.assign(newGame().up, x.up); x.since = Number.isFinite(x.since) ? Math.min(x.since, s.day) : s.day; x.qT = Number.isFinite(x.qT) ? x.qT : 0; x.mgr = MANAGERS[x.mgr] ? x.mgr : 0; healSta(x);
+      x.up = Object.assign(newGame().up, x.up); x.since = Number.isFinite(x.since) ? Math.min(x.since, s.day) : s.day; x.qT = Number.isFinite(x.qT) ? x.qT : 0; x.mgr = MANAGERS[x.mgr] ? x.mgr : 0; healSta(x); healCone(x);
       x.net = Array.isArray(x.net) ? x.net.filter(Number.isFinite).slice(-NETS) : [];
     }
     const now = s.quarry || 0;
@@ -4207,7 +4263,8 @@ const Career = (() => {
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
   function canMake(s) { const m = canMake0(s); return s.up.grapple ? m.concat(['armour']) : m; }   // armourstone: econ 6, sorted at the face
   function canMake0(s) {
-    if (s.up.kjegle || s.up.hsi) return (s.up.vsi || s.up.wash ? ['f02'] : []).concat(['f04', 'f48', 'f816', 'f1632', 'f3263', 'f63120']);
+    const m = coarseMode(s); if (m === 'sell') return ['f032', 'f3263', 'f63120'];
+    if (s.up.kjegle || s.up.hsi) return [].concat(s.up.vsi || s.up.wash ? ['f02'] : []).concat(['f04', 'f48', 'f816', 'f1632', 'f3263', 'f63120']);
     if (s.up.sikt) return ['f032', 'f3263', 'f63120'];
     return ['k063', 'k090', 'k0120', 'k0250'];
   }
@@ -4225,16 +4282,16 @@ const Career = (() => {
     const H = Array.from(hist);
     if (!s.up.sikt) { add(allInKey(d95(H)), tonnes); return out; }
     const fine = H[0] + H[1] + H[2] + H[3], b3263 = H[4], b63120 = H[5] + H[6], over = H.slice(7).reduce((a, b) => a + b, 0);
-    if (!s.up.kjegle && !s.up.hsi) { add('f032', fine); add('f3263', b3263); add('f63120', b63120); add('spreng', over); return out; }
+    const mode = coarseMode(s);
+    // saved for his own cone: what the jaw makes fine is split into chippings as always with a cone in the plant, the coarse stone goes on the piles
+    if (mode === 'save') { const v = fineEnd(s, H[0], H[1], D, add); add('f816', H[2]); add('f1632', H[3]); add('f3263', b3263); add('f63120', b63120); add('spreng', over); Object.defineProperty(out, '_sec', { value: 0, enumerable: false }); Object.defineProperty(out, '_vsi', { value: v, enumerable: false }); return out; }
+    if (!s.up.kjegle && !s.up.hsi || mode === 'sell') { add('f032', fine); add('f3263', b3263); add('f63120', b63120); add('spreng', over); return out; }
     // the secondary takes the coarse stream (with capacity), its product is screened with the jaw fines.
     // An impactor has a bigger reduction ratio: more capacity and a finer, more cubical product than a cone
     const hsi = s.up.hsi && !s.up.kjegle, cone = hsi ? 0 : s.up.cone || 0, cap = [260, 520, 1300, 2600, 3600][s.tier] * (hsi ? 1.25 : CONE_CAP[cone]) * (s.up.screen2 ? 1.15 : 1);
     const coarse = b3263 + b63120 + over, keep32 = cone ? Math.min(b3263, wanted(s, 'f3263')) : 0, keep63 = cone ? Math.min(b63120 + over, wanted(s, 'f63120')) : 0, toSec = Math.min(coarse - keep32 - keep63, cap) * kitRun(s, hsi ? 'hsi' : 'cone', D), left = coarse - toSec;
-    const sp = hsi ? HSI_SPLIT : CONE_SPLIT[cone]; let vsiT = 0;
-    let f04 = H[0] + toSec * sp[0], f48 = H[1] + toSec * sp[1];
-    if (s.up.vsi) { const cap3 = [90, 180, 420, 800, 1100][s.tier], take = Math.min(cap3, f04 * 0.55 + f48 * 0.35) * kitRun(s, 'vsi', D), k = take / Math.max(1e-9, f04 * 0.55 + f48 * 0.35); add('f02', vsiT = take * 0.96); f04 -= f04 * 0.55 * k; f48 -= f48 * 0.35 * k; add('f04', take * 0.04); }
-    if (s.up.wash) { const take = Math.min([100, 200, 500, 1300, 1900][s.tier], f04 * 0.85); add('f02', take * WASH_YIELD); f04 -= take; }   // the rest is silt for the settling pond
-    add('f04', f04); add('f48', f48); add('f816', H[2] + toSec * sp[2]); add('f1632', H[3] + toSec * sp[3]);
+    const sp = hsi ? HSI_SPLIT : CONE_SPLIT[cone], vsiT = fineEnd(s, H[0] + toSec * sp[0], H[1] + toSec * sp[1], D, add);
+    add('f816', H[2] + toSec * sp[2]); add('f1632', H[3] + toSec * sp[3]);
     if (left > 0) { const k = (left - keep32 - keep63) / Math.max(1e-9, coarse - keep32 - keep63); add('f3263', keep32 + (b3263 - keep32) * k); add('f63120', keep63 + (b63120 + over - keep63) * k); }
     Object.defineProperty(out, '_sec', { value: toSec, enumerable: false }); Object.defineProperty(out, '_vsi', { value: vsiT, enumerable: false });
     return out;
@@ -4355,7 +4412,7 @@ const Career = (() => {
     // A company that keeps the original economy (econ 1) keeps its requests as they were too: it was promised that nothing
     // changes, and econ6_test compares it with the old code. Drop `bySize` to give it the new sizes
     const bySize = ek(s) > 1, per = {}, makes = canMake(s), prods = bySize ? [] : makes.slice();
-    if (bySize) for (const k of makes) { per[k] = k === 'armour' ? avg * armourShare(s) : bestCss(s, k, avg).t; if (per[k] >= avg * ORDER.least) prods.push(k); }
+    if (bySize) for (const k of makes) { per[k] = k === 'armour' ? avg * armourShare(s) : viaCone(s, k) ? mixed(s, avg)[k] || 0 : bestCss(s, k, avg).t; if (per[k] >= avg * ORDER.least) prods.push(k); }
     if (!prods.length) prods.push(...makes);
     const n = Math.max(0, Math.min((s.up.sales ? 4 : 3) + (s.up.rail ? 1 : 0), (s.up.sales ? 5 : 4) + (s.up.rail ? 1 : 0) - s.offers.length));
     for (let i = 0; i < n; i++) {
@@ -4403,7 +4460,7 @@ const Career = (() => {
   const hasOrder = (s) => s.contracts.some(c => canFinish(s, c));
   function ensureOffer(s) {
     if (ek(s) === 1 || hasOrder(s) || s.offers.some(o => !o.need && canFinish(s, o))) return false;
-    const r = makeRng(s.seed + s.day * 577), out = outlook(s), [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)], days = 2 + Math.floor(r() * 2), f = 1.1 + r() * 0.6, pr = 1.1 + r() * 0.08;
+    const r = makeRng(s.seed + s.day * 577), out = mixed(s), [cust, job] = CUSTOMERS[Math.floor(r() * CUSTOMERS.length)], days = 2 + Math.floor(r() * 2), f = 1.1 + r() * 0.6, pr = 1.1 + r() * 0.08;
     for (const key of Object.keys(out).filter(k => canMake(s).includes(k)).sort((a, b) => out[b] - out[a])) {
       const o = { id: freeId(s, s.day * 10 + 7), cust, job, key, t: Math.max(30, Math.round(out[key] * f / 10) * 10), price: Math.round(PRODUCTS[key].price * priceK(s, key) * pr), days, need: false, made: 0 };
       if (canFinish(s, o)) { s.offers.push(o); return true; }
@@ -4655,6 +4712,7 @@ const Career = (() => {
   const FULL = { mill: 2, sizer: 3, rolls: 3, gyr: 4 }, SMALL = [1, 0.4, 0.3, 0.25, 0.2];
   function lineShare(s, id) { return SMALL[Math.max(0, FULL[id] - s.tier)]; }
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
+  const OWN = [2.4, 1, 0.8];   // by size: with less, jaw and cone shifts in turn earn less than the crew does with both at once (test/late_game.js CONE=mix)
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
   function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function crewDay(s, id) { return Math.round(lineDay(s, id) * (s.up[id] ? kitShare(s, id) : 1)); }   // what the crew alone makes with it, as it is equipped
@@ -4667,7 +4725,9 @@ const Career = (() => {
   function stationPay(s, D, prod) {
     const out = [], day = Number.isFinite(D.dayF) ? clamp(D.dayF, 0, 1) : 1;   // dayF: how much of the shift was worked. A shift ended at 07:01 earns no day's income
     for (const id in LINES) { const b = s.up[id] ? lineDay(s, id) : 0; if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day * kitRun(s, id, D)), bonus: Math.round(b * RUN.line * well), well }); } }
-    for (const id in SECOND) {
+    if (D.at === 'cone') {   // a shift at the cone gives no stone from the face: what he makes there himself pays better (OWN; test/cone_money.js)
+      prod = prod || coneMade(s, D); const v = CONE_KEYS.reduce((a, k) => a + (prod[k] || 0) * spotPrice(s, k, s.day), 0), bonus = Math.round(v * OWN[coneSize(s)] || 0); if (bonus > 0) out.push({ id: 'cone', name: SECOND.cone, line: false, base: 0, bonus, well: 1 });
+    } else for (const id in SECOND) {
       const well = ranWell(D, id); if (!well || !(id === 'cone' ? s.up.kjegle : id === 'hsi' ? s.up.hsi && !s.up.kjegle : s.up.vsi)) continue;
       prod = prod || classify(s, D.hist, D.tonnes, D); const pr = (k) => spotPrice(s, k, s.day), sp = id === 'cone' ? CONE_SPLIT[s.up.cone || 0] : HSI_SPLIT;
       const v = id === 'vsi' ? (prod._vsi || 0) * pr('f02') : (prod._sec || 0) * ['f04', 'f48', 'f816', 'f1632'].reduce((a, k, i) => a + sp[i] * pr(k), 0);
@@ -4680,11 +4740,12 @@ const Career = (() => {
   function abrasive(byMat) { let t = 0, a = 0; for (const k in byMat) { if (!MATS[k] || MATS[k].soil) continue; t += byMat[k]; a += byMat[k] * MATS[k].ai; } return t ? a / t : 0.3; }
   // dry: only the money is wanted (dryDay below), so it stops before tomorrow is set up
   function endDay(s, D, sim, dry) {
-    const day = s.day;
+    const day = s.day, CN = !!D && D.at === 'cone', mode = coarseMode(s), idle = !CN && mode !== 'crew';   // CN: he ran the cone today; idle: the cone and what comes after it stood still
     const T = TIERS[s.tier];
     const rep = { day, date: dateStr(day), lines: [], costs: [], deliveries: [], events: [] };
     // production into stock
-    const prod = classify(s, D.hist, D.tonnes, D);
+    if (CN) s.stock = stockNow(s, D);   // the stone he fed is out of its pile; what the machine made goes on the others
+    const prod = made(s, D), eaten = CN ? Object.values(D.fed || {}).reduce((a, b) => a + (+b || 0), 0) : 0;
     const qm = quality(D.byMat), sta = stationPay(s, D, prod);
     rep.fi = Object.keys(prod).some(k => CHIPS.includes(k)) ? flakiness(s, D.byMat) : null;
     { let tot = 0; for (const k in D.byMat) tot += D.byMat[k]; const soil = tot ? (D.byMat.jord || 0) / tot : 0; rep.soil = soil;
@@ -4694,8 +4755,8 @@ const Career = (() => {
     if ((D.armourT || 0) > 0.05) { prod.armour = (prod.armour || 0) + D.armourT; rep.armourT = D.armourT; }
     for (const k in prod) s.stock[k] = (s.stock[k] || 0) + prod[k];
     // extra lines (crew) produce 60 % of your average into the same products
-    const ln = lineOutput(s, D.hist, D.tonnes), linesT = ln.t;
-    const secT = (prod._sec || 0) + (ln.prod._sec || 0);   // tonnes through the secondary crushers, for the liners of the big cones
+    const ln = CN ? s.prodAvg > 0 ? lineOutput(s, s.lastHist || gradingAt(s, s.css), s.prodAvg) : { t: 0, prod: {} } : lineOutput(s, D.hist, D.tonnes), linesT = ln.t;
+    const secT = (prod._sec || 0) + (ln.prod._sec || 0) + eaten;   // tonnes through the secondary crushers, for the liners of the big cones
     for (const k in ln.prod) s.stock[k] = (s.stock[k] || 0) + ln.prod[k];
     // contracts get stock first
     let income = 0, oneOff = 0;   // oneOff: the completion bonuses of the grand projects, not an ordinary day's result (managers)
@@ -4722,6 +4783,7 @@ const Career = (() => {
     const sales = [];
     for (const k in s.stock) {
       const have = s.stock[k]; if (have < 0.5) { delete s.stock[k]; continue; }
+      if (mode === 'save' && PILE[k] && PILE[k].size <= coneSize(s)) continue;   // kept for the cone. What is too coarse for it is sold like before
       const reserved = s.contracts.filter(c => c.key === k).reduce((a, c) => a + (c.t - c.made), 0);
       const sellable = Math.max(0, have - reserved * 0.5);
       const sell = Math.min(sellable, demand(s, k, day));
@@ -4731,29 +4793,33 @@ const Career = (() => {
     // costs
     const fedT = Math.max(0, D.fedT - (D.leftT || 0)) + linesT * 1.08;
     const bl = Sim.blastSpec(s), blastKr = (fedT + (D.armourFaceT || 0)) * (28 + bl.kr);   // blocks sorted out at the face were blasted too
-    const loaderKr = [4400, 6900, 11200, 15800][s.up.loader] * Q(s).haul * (1 + s.up.lines * 0.8) * (s.up.mobile ? 0.6 : 1) * (s.up.truck2 ? 1.85 : 1);
-    const energyKr = (D.kWh * (1 + s.up.lines * 0.6)) * 1.35 * (s.up.power ? 0.6 : 1) + (s.up.sikt ? 600 : 0) + (s.up.kjegle ? 2400 : 0) + (s.up.hsi ? 2100 : 0) + (s.up.vsi ? 1800 : 0) + (s.up.scalper ? 150 : 0) + (s.up.power ? 0.6 : 1) * ((s.up.kjegle ? [0, 4200, 9800][s.up.cone || 0] : 0) + (s.up.screen2 ? 1300 : 0) + (s.up.wash ? 2600 : 0));
-    const royalty = (D.tonnes + linesT) * 8;
+    const loaderKr = [4400, 6900, 11200, 15800][s.up.loader] * Q(s).haul * ((CN ? 0 : 1) + s.up.lines * 0.8) * (s.up.mobile ? 0.6 : 1) * (s.up.truck2 ? 1.85 : 1);
+    const energyKr = (D.kWh * (1 + (CN ? 0 : s.up.lines * 0.6)) + (CN ? linesT * 0.25 : 0)) * 1.35 * (s.up.power ? 0.6 : 1) + (s.up.sikt ? 600 : 0) + (s.up.kjegle && !CN && !idle ? 2400 : 0) + (s.up.hsi ? 2100 : 0) + (s.up.vsi && !idle ? 1800 : 0) + (s.up.scalper ? 150 : 0) + (s.up.power ? 0.6 : 1) * ((s.up.kjegle && !CN && !idle ? [0, 4200, 9800][s.up.cone || 0] : 0) + (s.up.screen2 ? 1300 : 0) + (s.up.wash && !idle ? 2600 : 0));
+    const royalty = ((CN ? 0 : D.tonnes) + linesT) * 8;
     const fixed = [1400, 2600, 5200, 9800, 14000][s.tier] + (s.up.sikt ? 800 : 0) + (s.up.kjegle ? 1900 : 0) + (s.up.hsi ? 1500 : 0) + (s.up.vsi ? 1200 : 0) + s.up.lines * 6500 + (s.up.kjegle ? [0, 2400, 6200][s.up.cone || 0] : 0) + (s.up.screen2 ? 1200 : 0) + (s.up.wash ? 2200 : 0) + (s.up.power ? 1800 : 0);
     const crew = s.up.lines * 7800;
     if (s.up.autogrease && !s.greased) s.greased = true;   // the pump greases before the costs are summed
-    const grease = s.greased ? [150, 220, 380, 600, 820][s.tier] : 0;
+    const grease = s.greased && !CN ? [150, 220, 380, 600, 820][s.tier] : 0;
     const interest = Math.round(s.loan * LOAN_RATE / 250 + Math.max(0, -s.money) * 0.18 / 250);
     const repairs = D.toggles * (s.spareToggle >= 0 ? 0 : 0);
-    const wearKr = (D.tonnes + linesT) * 9;            // liners, screens, hydraulic oil, service
+    const wearKr = CN ? D.tonnes * 3 + linesT * 9 : (D.tonnes + linesT) * 9;            // liners, screens, hydraulic oil, service
     const wage = 3400;                                  // your own day's pay (operator)
     // blow bars and aprons in the impactor wear with the abrasiveness of the rock
     if (s.up.hsi && !s.up.kjegle && prod._sec) { let t = 0, a = 0; for (const k in D.byMat) { if (!MATS[k] || MATS[k].soil) continue; t += D.byMat[k]; a += D.byMat[k] * MATS[k].ai; } const ai = t ? a / t : 0.3; rep.costs.push(['Blow bars and aprons, impact crusher (' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock)', -Math.round(prod._sec * (2 + 60 * ai))]); }
-    if (s.up.kjegle && s.up.cone && secT > 0.5) { const ai = abrasive(D.byMat); rep.costs.push(['Cone liners, ' + n0(secT) + ' t of ' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock', -Math.round(secT * (1.5 + 6 * ai))]); }
-    if (s.up.wash) rep.costs.push(['Washing plant: water, silt and an operator', -4200]);
+    if (s.up.kjegle && (s.up.cone || CN) && secT > 0.5) { const ai = abrasive(D.byMat); rep.costs.push(['Cone liners, ' + n0(secT) + ' t of ' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock', -Math.round(secT * (1.5 + 6 * ai))]); }
+    if (s.up.wash && !idle) rep.costs.push(['Washing plant: water, silt and an operator', -4200]);
     if (s.up.rail) rep.costs.push(['Rail siding and trains', -9500]);
     if (s.strip) rep.costs.push(['Stripping overburden (' + n0(fedT) + ' t)', -Math.round(fedT * 4)]);
-    rep.costs.push(['Drilling and blasting, ' + (Sim.BLAST[s.blastPlan || 'normal'] || Sim.BLAST.normal).name.toLowerCase() + ' plan (' + n0(fedT) + ' t)', -blastKr], ['Haulage from the bench (' + (s.up.truck2 ? 'two trucks, ' : '') + (s.up.mobile ? 'short haul, ' : '') + 'drivers and diesel)', -loaderKr], ['Electricity (' + n0(D.kWh) + ' kWh)', -energyKr],
+    if (CN) rep.costs.push(['Wheel loader at the cone (driver and diesel)', -Math.round([2400, 3800, 6200, 8800][s.up.loader] * Q(s).haul)]);
+    if (CN && D.spillT > 0.5) rep.costs.push(['Clearing up spilled stone (' + n0(D.spillT) + ' t)', -Math.round(D.spillT * 45)]);
+    if (!CN || linesT > 0) rep.costs.push(['Drilling and blasting, ' + (Sim.BLAST[s.blastPlan || 'normal'] || Sim.BLAST.normal).name.toLowerCase() + ' plan (' + n0(fedT) + ' t)', -blastKr], ['Haulage from the bench (' + (s.up.truck2 ? 'two trucks, ' : '') + (s.up.mobile ? 'short haul, ' : '') + 'drivers and diesel)', -loaderKr]);
+    rep.costs.push(['Electricity (' + n0(D.kWh) + ' kWh)', -energyKr],
       ['Wear parts and service (per tonne)', -wearKr], ['Your own wages', -wage],
       ['Landowner royalty (per tonne)', -royalty], ['Insurance, permits, office', -fixed]);
     if (D.otHours > 0.05) { rep.otHours = D.otHours; rep.costs.push(['Overtime ' + D.otHours.toFixed(1) + ' h (50% premium)', -Math.round(D.otHours * (wage / 8 + loaderKr / 8 * (1 + s.up.lines * 0.3)) * 1.5)]); }
     if (crew) rep.costs.push(['Crew, extra lines', -crew]);
     if (s.up.early) rep.costs.push(['Driver early start (½ h)', -Math.round([4400, 6900, 11200, 15800][s.up.loader] / 16)]);
+    if (CN) rep.costs = rep.costs.filter(c => c[1] !== 0 || c[0].startsWith('Your own'));
     if (s.up.sales) rep.costs.push(['Sales office', -900]);
     if (s.up.stockloader) rep.costs.push(['Wheel loader, stockpile (driver and diesel)', -1400]);
     if (s.up.lights && D.darkT > 0.05) rep.costs.push(['Floodlights (' + D.darkT.toFixed(1) + ' h)', -Math.round(D.darkT * 24 * 1.35)]);
@@ -4768,7 +4834,7 @@ const Career = (() => {
     if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + pl(D.scrap, 'piece') + ')', D.scrap * 450]);
     for (const x of sta) {
       if (x.base > 0) { income += x.base; rep.lines.push([x.name + ', run by its crew', x.base]); }
-      if (x.bonus > 0) { income += x.bonus; rep.lines.push([x.name + ', run well by you', x.bonus]); }
+      if (x.bonus > 0) { income += x.bonus; rep.lines.push([CN && x.id === 'cone' ? 'Cone run by you: bonus' : x.name + ', run well by you', x.bonus]); }
     }
     const ownIncome = income;
     // the other quarries of the company: the managers' results count as income of the day
@@ -4788,19 +4854,21 @@ const Career = (() => {
     s.money += income - costs;
     if (s.estate || big(s)) noteNet(s, ownIncome - oneOff - costs);
     rep.income = income;
-    if (D.tonnes > 5) { const tot = D.hist.reduce ? Array.from(D.hist).reduce((x, y) => x + y, 0) : 0; if (tot > 0) { s.lastHist = Array.from(D.hist).map(v => v / tot); s.lastCss = s.css; } }
-    rep.prod = prod; rep.qm = qm; { const mk = Object.entries(prod).sort((a, b) => b[1] - a[1])[0]; if (mk) s.lastMain = mk[0]; } rep.tonnes = D.tonnes; rep.linesT = linesT; rep.d95 = d95(Array.from(D.hist));
+    if (CN) { if (D.tonnes > MIN_PILE && (D.runT || 0) > 30) { const h = Array.from(D.hist), W = h.reduce((a, b) => a + b, 0) || 1, z = coneSize(s), o = s.coneRun && s.coneRun.size === z ? s.coneRun : null, full = D.tonnes / clamp((D.workT || D.runT) / 150, 0.2, 1.2); s.coneRun = { size: z, t: Math.round(o ? o.t * 0.7 + full * 0.3 : full), hist: h.map(v => +(v / W).toFixed(4)) }; } }
+    else if (D.tonnes > 5) { const tot = D.hist.reduce ? Array.from(D.hist).reduce((x, y) => x + y, 0) : 0; if (tot > 0) { s.lastHist = Array.from(D.hist).map(v => v / tot); s.lastCss = s.css; } }
+    rep.prod = prod; rep.qm = qm; { const mk = Object.entries(prod).sort((a, b) => b[1] - a[1])[0]; if (mk && !CN) s.lastMain = mk[0]; } rep.tonnes = D.tonnes; rep.linesT = linesT; rep.d95 = CN ? 0 : d95(Array.from(D.hist)); if (CN) { rep.at = 'cone'; rep.fed = Object.assign({}, D.fed); rep.spillT = D.spillT || 0; }
     // wear & maintenance
-    if (!s.greased) { s.bearing = Math.max(0, s.bearing - 0.07); if (day - s.lastGrease > 2) rep.events.push({ good: false, text: 'The bearings were not greased. The temperature is rising and the bearings are wearing.' }); }
+    if (CN) s.lastGrease = (s.lastGrease || 0) + 1;   // the jaw stood still: nothing on it wears, and the day does not count
+    else if (!s.greased) { s.bearing = Math.max(0, s.bearing - 0.07); if (day - s.lastGrease > 2) rep.events.push({ good: false, text: 'The bearings were not greased. The temperature is rising and the bearings are wearing.' }); }
     else { s.lastGrease = day; s.bearing = Math.min(1, s.bearing + 0.01); }
-    s.greased = false;
-    s.vbelt = Math.max(0, s.vbelt - 0.01 - Math.min(0.2, (D.slipT || 0) * 0.02));
+    if (!CN) s.greased = false;
+    if (!CN) s.vbelt = Math.max(0, s.vbelt - 0.01 - Math.min(0.2, (D.slipT || 0) * 0.02));
     // stats
-    rep.prevT = s.hist.length ? s.hist[s.hist.length - 1].t : null; rep.newBest = s.stats.days >= 1 && D.tonnes > s.stats.bestDay;
-    s.stats.totalT += D.tonnes + linesT + (D.armourT || 0); s.stats.totalKr += income; s.stats.days++; s.stats.bestDay = Math.max(s.stats.bestDay, D.tonnes);
+    { const h = s.hist.filter(h => (h.at === 'cone') === CN); rep.prevT = h.length ? h[h.length - 1].t : null; } rep.newBest = !CN && s.stats.days >= 1 && D.tonnes > s.stats.bestDay;
+    s.stats.totalT += (CN ? 0 : D.tonnes) + linesT + (D.armourT || 0); s.stats.totalKr += income; s.stats.days++; if (!CN) s.stats.bestDay = Math.max(s.stats.bestDay, D.tonnes);
     s.stats.crushes += D.crushes; s.stats.blows += D.blows; s.stats.splits = (s.stats.splits || 0) + (D.splits || 0) + (D.spalls || 0);
-    s.prodAvg = s.prodAvg ? s.prodAvg * 0.7 + D.tonnes * 0.3 : D.tonnes;
-    s.hist.push({ day, t: Math.round(D.tonnes + linesT), net: Math.round(income - costs), money: Math.round(s.money) });
+    if (!CN) s.prodAvg = s.prodAvg ? s.prodAvg * 0.7 + D.tonnes * 0.3 : D.tonnes;
+    { const h = { day, t: Math.round(D.tonnes + linesT), net: Math.round(income - costs), money: Math.round(s.money) }; if (CN) h.at = 'cone'; s.hist.push(h); }
     if (s.hist.length > 60) s.hist.shift();
     // money trouble: the bank allows −100 000 on the credit line; five days below that ends the company
     if (s.money < -100000) s.neg++; else s.neg = 0;
@@ -4988,8 +5056,17 @@ const Career = (() => {
     if (s.bearing < 0.3) o.push({ id: 'bearing', text: `The bearings are worn (${pc(s.bearing)}). The jaw loses force.` });
     return o;
   }
+  function coneAdvice(s, rep, D, run) {
+    if (D.trips >= 2) return `The cone tripped ${D.trips} times. Slow the feeder when the motor climbs into the red, or open the setting a little.`;
+    if ((D.spillT || 0) > Math.max(3, rep.tonnes * 0.02)) return `${n0(D.spillT)} t went over the rim. Slow the feeder before the hopper is full: spilled stone is lost, and it costs to clear up.`;
+    if (!pilesFor(s).length) return 'The piles are used up. Run the jaw next: a wider setting gives more coarse stone for the cone.';
+    if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) return `The cone ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Tip the next load before the hopper is empty.`;
+    const c = rep.prod || {}, back = (c.f3263 || 0) + (c.f63120 || 0) + (c.spreng || 0); if (back > rep.tonnes * 0.3) return 'A lot came out coarser than chippings. Close the setting a little: finer stone pays better.';
+    const stockT = CHIPS.concat('f04').reduce((a, k) => a + (s.stock[k] || 0), 0); if (stockT > Math.max(400, rep.tonnes * 2)) return 'You make more chippings than the market takes in a day. The rest is in stock: take an order for it, or run the jaw tomorrow.';
+    return rep.netDay > 0 ? 'A clean shift at the cone.' : 'The day did not pay. A bigger pile fills the whole shift: run the jaw a few days first.';
+  }
   function advice(s, rep, D) {
-    const run = Math.max(1, D.runT || 0), tips = [];
+    const run = Math.max(1, D.runT || 0), tips = []; if (D.at === 'cone') return coneAdvice(s, rep, D, run);
     if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? s.tier >= 1 ? 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.' : 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.' : 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.');
     const worn = wornParts(s);
     if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
@@ -5005,7 +5082,8 @@ const Career = (() => {
     { // made more than the market takes: every tonne was paid for, only some of them were sold
       const sales = rep.sales || [], sold = sales.reduce((a, x) => a + x.t, 0) + (rep.deliveries || []).reduce((a, d) => a + d.take, 0), top = sales[0];
       if (rep.netDay - (rep.grants || 0) < 0 && top && rep.tonnes > sold * 1.25) tips.push(`You made ${n0(rep.tonnes)} t, but only ${n0(sold)} t were sold today: the market takes just so much of one product. The rest is in stock. An order sells more, at a better price: see Orders.`); }
-    const stockT = Object.values(s.stock).reduce((a, b) => a + b, 0);
+    const sv = coarseMode(s) === 'save', wait = sv ? pilesFor(s).reduce((a, p) => a + p.t, 0) : 0; if (sv && wait >= coneT(s) * 0.8) tips.push(`${n0(wait)} t of coarse stone waits for the cone: enough for a whole shift. Choose Cone in the office.`);
+    const stockT = Object.entries(s.stock).reduce((a, [k, b]) => a + (sv && PILE[k] ? 0 : b), 0);
     if (stockT > Math.max(400, (s.prodAvg || 0) * 2.5)) tips.push('Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.');
     if (rep.fi && rep.fi > 22 && s.contracts.some(c => c.fi)) tips.push(s.up.kjegle && !isOpen('hsi') ? `Your chippings measure FI ${rep.fi}. A VSI makes them more cubical.` : `Your chippings measure FI ${rep.fi}. An impact crusher or VSI makes them more cubical.`);
     if (tips.length) return tips[0];
@@ -5064,10 +5142,13 @@ const Career = (() => {
     return null;
   }
   // how many shifts until each of these orders is full, with the plant as it is now (99 = not in sight)
+  // stone saved for the cone: jaw and cone shifts in turn, the cone when there is a good shift's work (or what he has chosen for today)
   function shiftsToFill(s, orders, out, max = 60) {
     const stock = Object.assign({}, s.stock), L = orders.map(o => ({ o, key: o.key, t: o.t, made: o.made || 0 })), res = new Map(orders.map(o => [o, 99]));
     for (let n = 1; n <= max && L.length; n++) {
-      for (const k in out) stock[k] = (stock[k] || 0) + out[k];
+      const at = coarseMode(s) !== 'save' ? null : Object.assign({}, s, { stock }), pile = at ? pilesFor(at).reduce((a, p) => a + p.t, 0) : 0;
+      if (at && pile > MIN_PILE && (n === 1 ? machineToday(s) === 'cone' : pile >= coneT(s) * 0.8)) { const c = coneDay(at); for (const k in c.fed) stock[k] -= c.fed[k]; for (const k in c.prod) stock[k] = (stock[k] || 0) + c.prod[k]; }
+      else for (const k in out) stock[k] = (stock[k] || 0) + out[k];
       for (const { c, take } of fillOrders(stock, L)) c.made += take;
       for (let i = L.length - 1; i >= 0; i--) if (isFull(L[i])) { res.set(L[i].o, n); L.splice(i, 1); }
     }
@@ -5080,9 +5161,9 @@ const Career = (() => {
     const P = PRODUCTS[o.key], mine = s.contracts.includes(o), rows = [], book = mine ? s.contracts : s.contracts.concat([o]);
     const nm = (id) => UPGRADES.find(u => u.id === id).name.replace(/ \(.*\)$/, ''), low = (x) => /^[A-Z]{2}/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1);
     const left = Math.max(0, o.t - (o.made || 0)), days = o.frameOf ? o.frameOf.weeks * 5 : mine ? o.due - s.day + 1 : o.days + 1;
-    const fromStock = left - 0.5 <= (fillOrders(Object.assign({}, s.stock), book).find(x => x.c === o) || { take: 0 }).take;
+    const fromStock = left - 0.5 <= (fillOrders(Object.assign({}, s.stock), book).find(x => x.c === o) || { take: 0 }).take, own = !fromStock && viaCone(s, o.key);   // own: he makes it himself at the cone
     const out = outlook(s), now = usable(out, o.key), pace = paceT(s), best = bestCss(s, o.key);
-    const kit = o.key === 'armour' ? (fromStock || s.up.grapple ? [] : ['grapple']) : fromStock || now > 0.5 || canProduce(s, o.key, pace * 40) ? [] : missingKit(s, o.key), no = mine ? 'Cancel it' : 'Decline it';
+    const kit = o.key === 'armour' ? (fromStock || s.up.grapple ? [] : ['grapple']) : fromStock || own || now > 0.5 || canProduce(s, o.key, pace * 40) ? [] : missingKit(s, o.key), no = mine ? 'Cancel it' : 'Decline it';
     let state = 'ok', next = null; const todo = (st, text, act) => { if (state === 'ok') state = st; if (!next) next = { text, act: act || null }; };
     let big = false;   // too many tonnes: cancelled for lateness long before it is full
     // 1. equipment
@@ -5096,7 +5177,12 @@ const Career = (() => {
     } else rows.push({ k: 'kit', ok: true, text: fromStock ? 'Everything is in stock already' : 'You have the equipment' });
     // 2. the setting
     let css = s.css, sort = null;
-    if (!fromStock && kit && !kit.length) {
+    if (own) {
+      const P = pilesFor(s).reduce((a, p) => a + p.t, 0), today = machineToday(s) === 'cone';
+      if (today) rows.push({ k: 'set', ok: true, text: `You make it at the cone today: ${n0(P)} t of coarse stone waits` });
+      else if (P >= MIN_PILE) { rows.push({ k: 'set', ok: false, text: `The cone makes it. ${n0(P)} t of coarse stone waits`, act: { at: 'cone' } }); todo('do', 'Run the cone today.', { at: 'cone' }); }
+      else { rows.push({ k: 'set', ok: false, text: 'The cone makes it, but there is no stone for it yet' }); todo('do', coarseMode(s) === 'sell' ? 'Save the coarse stone for the cone (Overview), and run the jaw.' : 'Run the jaw first, then the cone.'); }
+    } else if (!fromStock && kit && !kit.length) {
       if (o.key === 'armour') {
         // the sorting that gives the most: the player's own unless it gives nothing
         const alt = SORTS.map(x => ({ x, t: pace * armourShare(Object.assign({}, s, { armourSort: x.k })) })).filter(a => a.t > 0.5)[0];
@@ -5118,7 +5204,7 @@ const Career = (() => {
       }
     }
     // 3. tonnes and 4. the deadline, at your pace (with the advised setting, if that is the step to take)
-    const s1 = sort ? Object.assign({}, s, { armourSort: sort }) : s, plan = css === s.css && !sort ? out : outlook(s1, css), per = usable(plan, o.key), n = shiftsToFill(s, book, plan).get(o), can = n < 99;
+    const s1 = sort ? Object.assign({}, s, { armourSort: sort }) : s, plan = css === s.css && !sort ? out : outlook(s1, css), per = own ? usable(mixed(s), o.key) : usable(plan, o.key), n = shiftsToFill(s, book, plan).get(o), can = n < 99;
     const ahead = book.slice(0, book.indexOf(o)).some(c => takes(o.key).some(k => takes(c.key).includes(k)));
     if (state !== 'cant') {
       const late = n - days, lost = late >= LATE_MAX && !o.grand;
@@ -5140,18 +5226,18 @@ const Career = (() => {
       const fix = bad && has && !s.up.vsi && !fiFails(o, flakiness(Object.assign({}, s, { up: Object.assign({}, s.up, { vsi: true }) }), deposit(s)));
       rows.push({ k: 'fi', ok: !bad, text: bad ? `Too flat: FI ${fi}, wanted ${o.fi} or less. Paid 20% less${fix ? '; a VSI fixes it' : '; fresh plates help'}` : `Shape is fine: FI ${fi}, limit ${o.fi}`, act: fix ? { buy: 'vsi' } : null });
     }
-    if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the jaw full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
+    if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the ${own ? 'cone' : 'jaw'} full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
     return { state, big, rows, next, css, sort, per, shifts: n, days, left, kit };
   }
   // ---------- the shift so far, as endDay would settle it ----------
   function madeSoFar(s, D) {
-    const prod = Object.assign({}, classify(s, D.hist, D.tonnes, D)), ln = lineOutput(s, D.hist, D.tonnes).prod;
+    const cn = D.at === 'cone', prod = Object.assign({}, made(s, D)), ln = cn ? s.prodAvg > 0 ? lineOutput(s, s.lastHist || gradingAt(s, s.css), s.prodAvg).prod : {} : lineOutput(s, D.hist, D.tonnes).prod;
     for (const k in ln) prod[k] = (prod[k] || 0) + ln[k]; if (D.armourT > 0.05) prod.armour = (prod.armour || 0) + D.armourT;
     return prod;
   }
   // every order in the book with what it has if the shift ended now: { c, made, full }
   function orderBook(s, D) {
-    const prod = madeSoFar(s, D), stock = Object.assign({}, s.stock); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
+    const prod = madeSoFar(s, D), stock = stockNow(s, D); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
     const got = new Map(fillOrders(stock, s.contracts).map(x => [x.c, x.take]));
     return s.contracts.map(c => { const made = c.made + (got.get(c) || 0); return { c, made, full: isFull(c, made), fits: usable(prod, c.key) > 0.5 }; });
   }
@@ -5161,11 +5247,13 @@ const Career = (() => {
   function spotNow(s, D) {
     const prod = madeSoFar(s, D), top = Object.entries(prod).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; if (!top || !(D.tonnes > 1)) return null;
     const k = 1 + Math.max(5, paceT(s) * 0.04) / D.tonnes, byMat = {}; for (const m in D.byMat) byMat[m] = D.byMat[m] * k;
-    const more = Object.assign({}, D, { tonnes: D.tonnes * k, hist: Array.from(D.hist).map(v => v * k), byMat, kWh: D.kWh * k, fedT: Math.max(0, D.fedT - (D.leftT || 0)) * k, leftT: 0 });
+    const more = Object.assign({}, D, { tonnes: D.tonnes * k, hist: Array.from(D.hist).map(v => v * k), byMat, kWh: D.kWh * k, fedT: Math.max(0, D.fedT - (D.leftT || 0)) * k, leftT: 0 }); if (D.at === 'cone') { more.fed = {}; for (const f in D.fed) more.fed[f] = D.fed[f] * k; }
     return { key: top[0], takes: demand(s, top[0], s.day), loses: dryDay(s, more).netDay < dryDay(s, D).netDay };
   }
+  const blankDay = () => ({ tonnes: 0, hist: [], byMat: {}, kWh: 0, crushes: 0, blows: 0, spalls: 0, splits: 0, trips: 0, toggles: 0, fedT: 0, jamT: 0, scrap: 0, runT: 0 });
   // an ordinary shift (your average, at the setting you have) with the book as it is: what it would leave
   function forecast(s) {
+    if (machineToday(s) === 'cone') { const c = coneDay(s); return dryDay(s, Object.assign(blankDay(), c.D, { byMat: deposit(s), kWh: c.t * 1.2, runT: 100 })).netDay; }
     const T = paceT(s), dep = deposit(s), W = Object.values(dep).reduce((a, b) => a + b, 0), soil = s.up.scalper ? 0 : s.strip ? 0.05 : 0.2, byMat = { jord: T * soil };
     for (const k in dep) byMat[k] = T * (1 - soil) * dep[k] / W;
     return dryDay(s, { tonnes: T, hist: gradingAt(s, s.css).map(v => v * T), byMat, kWh: T * 0.25, crushes: 0, blows: 0, spalls: 0, splits: 0, trips: 0, toggles: 0, fedT: T, jamT: 0, scrap: 0, runT: 100, armourT: T * armourShare(s) }).netDay;
@@ -5175,12 +5263,13 @@ const Career = (() => {
   function orderAlert(s, D, frac) {
     if (!s.contracts.length) return null;
     const prod = madeSoFar(s, D);
-    const stock = Object.assign({}, s.stock); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
+    const stock = stockNow(s, D); for (const k in prod) stock[k] = (stock[k] || 0) + prod[k];
     const got = fillOrders(stock, s.contracts), of = (c) => (got.find(x => x.c === c) || { take: 0 }).take;
     const open = s.contracts.filter(c => !isFull(c, c.made + of(c))).sort((a, b) => a.due - b.due);
     if (!open.length) return null;
     const made = Object.entries(prod).sort((a, b) => b[1] - a[1])[0]; if (!made) return null;
     // nothing made today suits any open order, though the plant could
+    if (D.at === 'cone' && !open.some(c => usable(prod, c.key) > 0.5)) return null;   // (the setting of the jaw has nothing to do with today)
     if (!open.some(c => usable(prod, c.key) > 0.5)) {
       const c = open.find(x => bestCss(s, x.key).css !== null && x.key !== 'armour'); if (!c) return null;
       const b = bestCss(s, c.key).css, up = b > s.css;
@@ -5231,7 +5320,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
@@ -5262,7 +5351,7 @@ const Career = (() => {
    - gauges: get() 0..max. Over hot it turns red; under band[0] amber.
    ============================================================ */
 const Stations = (() => {
-  const all = [];
+  const all = [], OPEN = ['cone'];   // OPEN: the machines that can be owned and run in this release (docs/CONE-SHIFT.md); the code of the others waits
   const on = (d, s) => { try { return !!d.owned(s); } catch (e) { return false; } };
   // what a sim says about itself, whatever state it is in: never NaN, never an exception
   const num = (v, lo, hi, d = 0) => { const x = typeof v === 'number' && isFinite(v) ? v : d; return x < lo ? lo : x > hi ? hi : x; };
@@ -5284,7 +5373,7 @@ const Stations = (() => {
     next(s, id, dx) { const P = this.places(s), at = P[id]; return at && dx && Object.keys(P).find(k => P[k][0] === at[0] + dx) || null; },
     add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); },
     get: (id) => all.find(x => x.id === id) || null,
-    owned: (s) => s && s.up ? all.filter(d => on(d, s)) : [],
+    owned: (s) => s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)) : [], OPEN,
     good: (sim) => sim.m && sim.m.state === 'run' ? num(sim.good, 0, 1) : 0,
     tph: (sim) => num(sim.tphNow, 0, 1e5),
     // settings a sim wants kept: plain JSON of a sensible size, or null
@@ -5367,9 +5456,9 @@ const Plant = (() => {
    how fast the liners wear, and for Cone 1800 the setting and feed ranges at the coarse end.
    ============================================================ */
 const CONES = [
-  { id: 0, name: 'Cone 800', head: 800, mmpx: 0.8, kw: 90, kg: 5400, css: [10, 32], cssStd: 20, feedMm: [25, 96], tph: [40, 170], rpm: 340, stroke: 24, Fc: 1150e3, ring: 7.2, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.16 },
-  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 250, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 },
-  { id: 2, name: 'Cone 1800', head: 1800, mmpx: 1.8, kw: 600, kg: 68700, css: [19, 64], cssStd: 44, feedMm: [57, 216], tph: [175, 1150], rpm: 240, stroke: 53, Fc: 5300e3, ring: 7.2, paint: [[178, 58, 40], [122, 34, 24]], rust: 0.03 }
+  { id: 0, name: 'Cone 800', head: 800, mmpx: 0.8, kw: 90, kg: 5400, css: [10, 32], cssStd: 20, feedMm: [25, 96], tph: [40, 170], rpm: 340, K: 7.8, stroke: 24, Fc: 1150e3, ring: 7.2, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.16 },
+  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 250, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, K: 6.9, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 },
+  { id: 2, name: 'Cone 1800', head: 1800, mmpx: 1.8, kw: 600, kg: 68700, css: [19, 64], cssStd: 44, feedMm: [57, 216], tph: [175, 1150], rpm: 240, K: 6.6, stroke: 53, Fc: 5300e3, ring: 7.2, paint: [[178, 58, 40], [122, 34, 24]], rust: 0.03 }
 ];
 // all in world units (1 unit = mmpx mm); 0,0 = the machine's axis at the top of the crushing face; y down
 const CG = {
@@ -5377,8 +5466,11 @@ const CG = {
   M: [[62, -160], [190, -20], [330, 200], [500, 400]],    // the mantle, from the feed plate down (right side)
   OPEN: 178, PAR: 0.84,                                   // feed opening; how much of the lower face is parallel to the bowl
   THROAT: -345, RIM: [430, -500],                         // top of the bowl, rim of the hopper
-  BELT_Y: 1000, BELT_X0: 470, SCALE: -640, INC: -700, HEAD: [-3400, 221],   // product belt: tail, belt scale, foot of the incline, and far outside the picture its head: it carries on to the next stage
-  FEED_Y: -650, FEED_X: -350, FEED_X0: -840,              // feed belt
+  // everything goes from left to right: pile, dumper, hopper, feeder, cone, belt, heap
+  BELT_Y: 1000, BELT_X0: -470, SCALE: 640, INC: 1040, HEAD: [2320, 480], HEAP: 2700,   // product belt: tail, belt scale, foot of the incline, head; the middle of the heap under it
+  FEED_Y: -780, FEED_X: -170, FEED_X0: -1520,             // the feeder under the hopper
+  HOP: { L: [-1650, -1470], l: [-1520, -780], R: [-740, -1400], r: [-930, -1080] },   // the feed hopper: left wall from rim to belt, right wall from rim to the gate over the belt
+  TERR: -960, EDGE: -1580, LIP: [-1690, -1500], AWAY: -5600,   // the ground the dumper drives on, the retaining wall under its edge, the lip of the dumper's skip when it stands at the hopper, where it comes from
   GROUND: 1130, OUT: 424
 };
 
@@ -5444,20 +5536,21 @@ class ConeSim {
     this.isPlant = 'cone'; this.mmpx = T.mmpx; this.rng = makeRng(o.seed ?? (Date.now() & 0xffffff));
     this.g = 9810 / this.mmpx; this.beltV = 1250 / this.mmpx; this.feedV = 1150 / this.mmpx;
     this.world = new Phys.World({ gy: this.g, velIters: 6, posIters: 2 }); this.world.sleepLin = 12 / this.mmpx;
-    this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false };
+    this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false, t: 0, ph: '', x: 0, tilt: 0, load: [], kg: 0 };
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
-    this.K = 4.2;                                         // EST: the picture is a slice; the whole ring is about this many slices
+    this.K = T.K; this.KE = 4.2;                            // EST: the picture is a slice; the whole ring is about K slices. Chosen so that a full chamber at the standard setting takes the rated tonnes. KE: the same for the work on the motor
     this.mat = MATS[o.mat || 'gneis']; this.mats = o.mats && o.mats.length ? o.mats : [[this.mat, 1]];   // mats: [[rock, share], ...] of what the face gives
-    this.feed = o.feed || null;                              // the stone of the stage before: { top: mm, tph, empty }, kept up to date from outside
+    this.pile = o.pile || null;                              // the pile he crushes from: { mm: [lo, hi], left: tonnes }. The game's own object, `left` is counted down here. None: endless
+    this.scale = o.scale > 0 ? o.scale : 1;                  // kilos of the shift behind each kilo the machine takes in this picture's time (the game: TL / its time factor)
     this.SZ = ConeSim.SZ;
-    this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, T.tph[1] * 1.15, o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
+    this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, ConeSim.maxTph(T), o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0; this.stuck = null; this.dug = 0; this.kit = o.kit; this.nextJam = this.gapT() * 0.5; this.steelT = 50 + this.rng() * 60; this.kick = 0; this.slowT = 0; this.loadS = 0; this.load = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
     this.source = o.source || 'belt';                     // 'belt': its own feed belt; 'ext': something above drops stones in (offer)
     this.debt = 0; this.pileT = 0; this.bowlUp = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
-    this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0 };
-    this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 };
+    this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0, loads: 0, fedKg: 0, madeKg: 0, spillKg: 0 }; this.grade = new Float64Array(7); this.lying = []; this.driver = 0; this.lam = this.lam0 = 0.085 * T.mmpx ** 3 / 1.728 * 1.6;   // fedKg, madeKg, spillKg: kilos of the shift
+    this.bal = { in: 0, out: 0, spill: 0, steelIn: 0, steelOut: 0 };
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
-    if (!this.has('auto') && !(this.set.tph > 0)) this.set.tph = Math.round(T.tph[1] * 1.1 / 10) * 10 * 0.4;   // a bare machine starts on the second of its five steps
+    if (!(q.tph >= 0) && !(this.set.tph > 0)) this.set.tph = ConeSim.maxTph(T) * 0.4;   // the second of the five steps
     this.build(); this.drive0();
   }
   pickMat() { const l = this.mats; if (l.length < 2) return l[0][0]; let t = 0; for (const e of l) t += e[1]; let r = this.rng() * t; for (const e of l) if ((r -= e[1]) <= 0) return e[0]; return l[0][0]; }
@@ -5470,7 +5563,7 @@ class ConeSim {
     return this.wornOut && this.wear > 0.9 ? { kind: 'worn', text: 'the liners are worn out', x: 470, y: 250 } : null;
   }
   // a stone that was never there: out of the picture and out of the books
-  unput(b) { this.bal.in -= b.rock.mass; this.removeRock(b); }
+  unput(b) { this.take(-b.rock.mass); this.removeRock(b); }
   cause(kind) {
     if (kind === 'worn') { this.wear = Math.max(this.wear, 0.96); this.wornOut = true; return true; }
     if (kind === 'trip') { if (this.level < 0.7) this.settle(); const M = this.m; M.state = 'trip'; M.why = 'heat'; M.w = 0; M.heat = 0.9; this.D.trips++; this.calmT = -12; this.emit('trip'); this.event('trip', { why: 'heat' }); return true; }
@@ -5484,7 +5577,7 @@ class ConeSim {
   }
   // in order and with a full chamber, at once: for the moment the player arrives
   settle() {
-    const M = this.m; M.state = 'run'; M.w = M.w0; M.heat = M.stallT = M.runup = M.pendingJ = M.block = 0; this.clearing = 0; this.bowlUp[0] = this.bowlUp[1] = 0; this.tramp = this.metal = null; this.steelDue = 0; this.holdFeed = false;
+    const M = this.m; M.state = 'run'; M.w = M.w0; M.heat = M.stallT = M.runup = M.pendingJ = M.block = 0; this.clearing = 0; this.bowlUp[0] = this.bowlUp[1] = 0; this.tramp = this.metal = null; this.steelDue = 0;
     if (this.stuck) { const b = this.stuck.b; this.stuck = null; if (!b.dead) this.unput(b); this.nextJam = this.gapT(); } for (const b of this.rocks.slice()) if (b.rock.lodge) this.unput(b); this.dug = 0; this.pry = this.lift = null;
     for (const b of this.rocks.slice()) if (b.rock.steel) { this.removeRock(b); this.bal.steelIn--; } if (this.wornOut) { this.wear = 0; this.wornOut = false; }
     this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
@@ -5494,7 +5587,7 @@ class ConeSim {
     for (let i = 0; i < 900 && !full && this.rocks.length < 54; i++) {
       const low = i < 360, s = i % 2 ? 1 : -1; let x, y, r; if (low ? dn > 44000 : up > 72000) continue;
       if (low) { y = lerp(330, -20, i / 360); const f = this.faceX(y), g = this.gapAt(s * 9, y); r = Math.min(g * 0.42, T.feedMm[1] * k * 0.52 * (0.55 + 0.45 * this.rng())); x = s * (f + g * (0.5 + (this.rng() - 0.5) * 0.3)); if (r < 11) continue; }
-      else { const f = Stone.fed(T.feedMm, this.feed, 0.5); y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(f[0] * 1.4, f[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
+      else { const f = this.mm(); y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(f[0] * 1.4, f[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
       if (put(x, y, r)) if (low) dn += r * r * 2.3; else up += r * r * 2.3;
     }
     if (this.rocks.length > n0) for (let i = 0; i < 70; i++) this.world.step(1 / 240); for (const b of this.rocks) { if (Math.hypot(b.vx, b.vy) > 200) b.vx = b.vy = 0; b.rock.hangT = 0; } this.world.events.length = 0;
@@ -5531,12 +5624,12 @@ class ConeSim {
     }
     W.add(bowl);
     if (this.source === 'belt') {
-      const f = new Phys.Body(Phys.STATIC); f.tag = 'feed';
-      this.feedShape = f.addShape([{ x: CG.FEED_X0 - 250, y: CG.FEED_Y }, { x: CG.FEED_X, y: CG.FEED_Y }, { x: CG.FEED_X - 10, y: CG.FEED_Y + 40 }, { x: CG.FEED_X0 - 250, y: CG.FEED_Y + 40 }], { friction: 0.85, restitution: 0.02, surfaceVel: { x: 0, y: 0 }, tag: 'belt' });
-      f.addShape([{ x: 96, y: -900 }, { x: 136, y: -900 }, { x: 110, y: -560 }, { x: 70, y: -560 }], { friction: 0.4, restitution: 0.02 });   // the plate that stops the throw of the belt
+      const f = new Phys.Body(Phys.STATIC); f.tag = 'feed'; const y = CG.FEED_Y, d = y + 650;
+      this.feedShape = f.addShape([{ x: -760, y }, { x: CG.FEED_X, y }, { x: CG.FEED_X - 10, y: y + 40 }, { x: -760, y: y + 40 }], { friction: 0.85, restitution: 0.02, surfaceVel: { x: 0, y: 0 }, tag: 'belt' });
+      f.addShape([{ x: 96, y: d - 900 }, { x: 136, y: d - 900 }, { x: 110, y: d - 560 }, { x: 70, y: d - 560 }], { friction: 0.4, restitution: 0.02 });   // the plate that stops the throw of the belt
       W.add(f);
     }
-    this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
+    this.buildYard(); this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
   }
   // how far the bowl is screwed up for a setting (mm)
   cssLift(css) { return (css + this.wearMm) / this.mmpx / -this.n.y; }
@@ -5546,7 +5639,7 @@ class ConeSim {
   // new manganese in bowl and head. The game decides what it costs
   reline() { this.wear = 0; this.wornOut = false; this.emit('reline'); this.event('reline'); return true; }
   settings() { const s = this.set; return { css: +s.css.toFixed(1), rpm: Math.round(s.rpm), tph: Math.round(s.tph), auto: !!s.auto, wear: +this.wear.toFixed(5) }; }
-  dispose() { for (const b of this.rocks.slice()) this.removeRock(b); this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; this.grid.clear(); }
+  dispose() { for (const b of this.rocks.slice()) this.removeRock(b); this.hop.length = this.loader.load.length = this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; this.grid.clear(); }
   get tphNow() { return this.tphOut; }
   // gap across the parallel zone now (mm), side 0 = left, 1 = right
   gapNow(side) { return Math.max(1, ((this.liftOf(side)) * -this.n.y + this.strokePx / 2 - this.swing(side)) * this.mmpx); }
@@ -5583,7 +5676,6 @@ class ConeSim {
   jamStep(dt) {
     this.stuckStep(dt); this.ghostStep(); if (this.source !== 'belt') return; const on = this.m.state === 'run' && this.clearing <= 0;
     for (const b of this.rocks) if (b.rock.lodge) { const q = b.rock.lodge; q.t += dt; if (this.stuck) { b.rock.lodge = null; break; } if (b.y > (q.kind === 'slab' ? -330 : -440) || q.t > 9) this.lodge(b, q.kind, this.stuckPose(q.kind, b.x > 0 ? 1 : 0)); break; }
-    if (on && !this.stuck && this.nextJam <= 0 && this.level > 0.4 && !this.rocks.some(b => b.rock.lodge)) { const kind = this.rng() < 0.55 ? 'block' : 'slab', b = this.addStuck(kind, CG.FEED_X0 - 40, CG.FEED_Y - (kind === 'slab' ? 40 : 112)); if (b) { b.vx = this.feedV; b.rock.lodge = { kind, t: 0 }; } }
     if (on && !this.has('guard') && (this.steelT -= dt) <= 0) { this.steelT = 95 + this.rng() * 70; this.steelDue = 1; }
   }
   inChamber(b) { return b.y > -420 && b.y < 400; }
@@ -5600,7 +5692,7 @@ class ConeSim {
     if (M.runup > 0 && !this.has('hydro') && !this.tramp) { M.pendingJ *= 0.1; M.block = 0; }   // a machine cleared by hand starts gently: the loosened stones give way until it is up to speed (not with steel in it)
     const fr = (0.10 + 0.05 * M.w / M.w0) * M.T0 * Math.sign(M.w), bl = M.block > 0 && M.w > 0 ? M.block * M.T0 : 0;
     M.w = Math.max(0, M.w + (Tm - fr - bl) / M.I * dt);
-    if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ * this.K / M.I)); M.pendingJ = 0; }
+    if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ * this.KE / M.I)); M.pendingJ = 0; }
     if (!on && M.w < 0.05) M.w = 0;
     M.power = on ? Math.max(0, Tm) * M.w : 0; M.energyJ += M.power * dt;
     const ir = on ? Math.abs(Tm) / M.T0 : 0; M.amps += ((on ? (0.3 + 0.7 * ir) * this.tier.kw * 1.72 : 0) - M.amps) * Math.min(1, dt * 6);
@@ -5614,8 +5706,7 @@ class ConeSim {
   // ---------- the bowl: setting, bounce, steel, clearing ----------
   bowlStep(dt) {
     const T = this.tier, k = 1 / this.mmpx, M = this.m;
-    this.ease = this.set.auto && this.has('hydro') ? clamp((this.ease || 0) + (this.loadS > 0.88 ? 1.2 : -0.5) * dt, 0, this.tier.cssStd * 0.14) : Math.max(0, (this.ease || 0) - 4 * dt);   // AUTO gives the bowl a little air when the motor nears its limit
-    const turn = this.has('hydro') ? 26 : 5, want0 = this.cssLift(this.set.css + this.ease); if (this.has('hydro') || M.state !== 'run') this.lift0 += clamp(want0 - this.lift0, -turn * k * dt, turn * k * dt); else if (Math.abs(want0 - this.lift0) > 0.5) this.set.css = clamp(this.lift0 * this.mmpx * -this.n.y - this.wearMm, T.css[0], T.css[1]);   // the ring is turned by hydraulic motors: 26 mm up or down a second
+    const turn = this.has('hydro') ? 26 : 5, want0 = this.cssLift(this.set.css); if (this.has('hydro') || M.state !== 'run') this.lift0 += clamp(want0 - this.lift0, -turn * k * dt, turn * k * dt); else if (Math.abs(want0 - this.lift0) > 0.5) this.set.css = clamp(this.lift0 * this.mmpx * -this.n.y - this.wearMm, T.css[0], T.css[1]);   // the ring is turned by hydraulic motors: 26 mm up or down a second
     this.clearing = Math.max(0, this.clearing - dt);
     const top = 92 * k * (T.mmpx / 1.2);
     for (const s of [0, 1]) {
@@ -5630,29 +5721,103 @@ class ConeSim {
     this.bounceRate = (this.bounceRate || 0) * Math.exp(-dt / 3); this.bounceT = Math.max(0, (this.bounceT || 0) - dt);
   }
   // ---------- feeding ----------
-  feedWanted() {
-    const T = this.tier; if (!this.set.auto) return this.set.tph;
-    // level control: the feeder follows the level in the hopper (a real option on these machines)
-    const e = (this.target ?? 0.78) - this.level, want = (this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 1.1; this._base = clamp((this._base ?? T.tph[1] * 0.45) + e * T.tph[1] * 0.05 / 120, T.tph[0], T.tph[1]);
-    return clamp(want, 0, T.tph[1] * 1.15) * clamp(1 + (0.94 - this.load) * 5, 0, 1);   // and it holds back when the motor nears its limit
+  // Nothing here looks after the machine. The dumper tips real stones into the hopper over the feeder, the feeder pulls them out at the speed that is set, and
+  // what is too much heaps up over the cone, rolls over the rim and lies on the ground. The hopper, the feeder and the spill are bodies in a world of
+  // their own at half the rate of the chamber; a stone goes over to the chamber's world as it leaves the belt.
+  static maxTph(T) { return Math.round(T.tph[1] * 1.4 / 50) * 50; }     // the feeder at full: two fifths more than the machine is rated for
+  mm() { const T = this.tier, p = this.pile; return p && p.mm ? Stone.fed(T.feedMm, { top: p.mm[1] }) : T.feedMm; }      // (never drawn smaller than three quarters of what the machine is built for: too many stones)
+  // a score of shapes for each kind of rock, used by all the stones that wait: { poly (radius about 50), tex }
+  static shapes(mat) {
+    const L = ConeSim._lib || (ConeSim._lib = new Map()); let a = L.get(mat.key); if (a) return a; L.set(mat.key, a = []); const u = makeRng(97 + mat.key.length);
+    for (let i = 0; i < 20; i++) { const fol = u() * Math.PI, poly = Poly.simplify(Rocks.genBlockPoly(50, mat, u, fol), 5, 0.03); if (Poly.area(poly) < 0) poly.reverse(); a.push({ i, mat, poly, rad: Poly.radius(poly), tex: Rocks.genTex(mat, Poly.radius(poly), u, fol) }); } return a;
   }
+  stoneOf(kind) {
+    if (kind === 'steel') { const poly = this.addSteelPoly(); return { steel: 1, poly, r: Poly.radius(poly), A: Math.abs(Poly.area(poly)), kg: 40, fine: 0, mat: MATS.steel }; }
+    const u = this.rng, m = this.mm(), d = lerp(m[0], m[1], Math.pow(u(), 1.15)), mat = this.pickMat(), L = ConeSim.shapes(mat), sh = L[(u() * L.length) | 0], k = d / 2 / this.mmpx / 0.88 / 50, poly = sh.poly.map(q => ({ x: q.x * k, y: q.y * k, f: q.f })), pr = Rocks.props(poly, mat, this.mmpx);
+    return { sh, k, poly, r: sh.rad * k, A: Math.abs(Poly.area(poly)), kg: pr.mass, fine: pr.mass * (this.set.fines ?? 0.08), mat };
+  }
+  bigOf(kind) { const b = this.addStuck(kind, 0, 0), r = b.rock, q = { rock: r, lodge: kind, poly: r.poly, r: r.rad, A: r.A, kg: r.mass, fine: 0, mat: r.mat }; this.unput(b); return q; }
+  buildYard() {
+    const W = this.hw = new Phys.World({ gy: this.g, velIters: 5, posIters: 1 }), b = new Phys.Body(Phys.STATIC), o = { friction: 0.4, restitution: 0.03 }, q = (f, ...p) => b.addShape(p.map(([x, y]) => ({ x, y })), f), H = CG.HOP, y = CG.FEED_Y, G = CG.GROUND; W.sleepLin = 14; this.hop = [];
+    q(o, [H.L[0] - 40, H.L[1]], H.L, H.l, [H.l[0] - 40, H.l[1]]); q({ friction: 0.2, restitution: 0.02 }, [H.L[0] - 150, H.L[1] - 50], H.L, [H.L[0], H.L[1] + 30], [H.L[0] - 150, H.L[1] - 20]); q(o, H.R, [H.R[0] + 40, H.R[1]], [H.r[0] + 40, H.r[1]], H.r); q(o, [H.l[0] - 40, y - 60], [H.l[0], y - 60], [H.l[0], y + 40], [H.l[0] - 40, y + 40]);
+    this.pan = q({ friction: 0.95, restitution: 0.02, surfaceVel: { x: 0, y: 0 } }, [H.l[0] - 40, y], [CG.FEED_X, y], [CG.FEED_X - 40, y + 130], [H.l[0] - 40, y + 130]);
+    q(o, [CG.AWAY, CG.TERR], [CG.EDGE, CG.TERR], [CG.EDGE, G], [CG.AWAY, G]); q({ friction: 0.8, restitution: 0.02 }, [CG.EDGE, G], [CG.HEAP, G], [CG.HEAP, G + 60], [CG.EDGE, G + 60]);
+    for (const s of [-1, 1]) { const m = (...p) => { const P = p.map(([x, y]) => [x * s, y]); q(o, ...(s > 0 ? P : P.reverse())); }; m([470, -470], [600, -330], [600, 130], [470, 130]); m([470, 130], [660, 130], [770, 230], [770, 838], [470, 838]); m([470, 838], [800, 838], [800, G], [470, G]); }
+    W.add(b);
+  }
+  // ---------- the dumper ----------
+  // true: it is on its way with a load. It needs its place at the hopper, not room in the hopper: he may tip on top of a full one
+  callLoad() {
+    const L = this.loader; if (L.busy) return false; if (this.pile && !(this.pile.left > 1e-6)) { this.noPile(); return false; }
+    L.busy = true; L.ph = 'in'; L.pt = 0; L.t = 0; L.x = CG.AWAY; L.tilt = 0; L.load = []; L.kg = 0; L.A = 0; L.full = false; L.line = []; this.emit('truck', { x: CG.LIP[0], y: CG.LIP[1] }); return true;
+  }
+  noPile() { if (!this._empty) { this._empty = true; this.event('pileEmpty'); } }
+  // one stone after the other is laid in the skip while the dumper is still far away: s along its floor from the lip, h above it
+  loadOne() {
+    const L = this.loader, left = this.pile ? this.pile.left * 1000 / this.K / this.scale : Infinity; if (L.full) return; let it;
+    if (!L.big && this.nextJam < 9 && !this.stuck && L.load.length === 12) { it = this.bigOf(this.rng() < 0.55 ? 'block' : 'slab'); L.big = 1; } else if (this.steelDue && L.load.length > 20) { this.steelDue = 0; it = this.stoneOf('steel'); } else it = this.stoneOf();
+    const w = it.r * 0.84; let best = null; for (let s = 40 + w; s < ConeSim.SKIP - w; s += 24) { let h = w; for (const o of L.line) { const dx = s - o.s, rr = (w + o.w) * 0.9; if (dx < rr && dx > -rr) h = Math.max(h, o.h + Math.sqrt(rr * rr - dx * dx)); } if (!best || h < best.h) best = { s, h }; }
+    if (!best || L.A > ConeSim.LOAD || L.load.length > 150 || L.kg >= left) { L.full = true; return; }
+    if (!it.steel && L.kg + it.kg + it.fine > left) { const k = (left - L.kg) / (it.kg + it.fine); it.kg *= k; it.fine *= k; }
+    it.s = best.s; it.h = best.h; it.w = w; it.a = this.rng() * TAU; it.v = 0; L.line.push(it); L.load.push(it); if (!it.steel) L.kg += it.kg + it.fine; L.A += it.A;
+  }
+  loadStep(dt) {
+    const L = this.loader; if (!L.busy) return; L.pt += dt; const t = L.pt; if (L.ph === 'in') { this.loadOne(); this.loadOne(); }
+    if (L.ph === 'in') { const k = clamp(t / 1.5, 0, 1); L.x = lerp(CG.AWAY, 0, 1 - (1 - k) * (1 - k)); L.x = CG.AWAY * (1 - k) * (1 - k); L.t = k; if (k >= 1) { L.full = true; L.ph = 'tip'; L.pt = 0; this.D.loads++; L.big = 0; this.take(L.kg); for (const it of L.load) if (it.steel) { this.bal.steelIn++; this.emit('steelIn'); } this.emit('dump', { x: CG.LIP[0], y: CG.LIP[1], mass: 80 }); this.emit('dust', { x: CG.LIP[0] + 100, y: CG.LIP[1] + 60, amount: 2, mat: this.mat.key }); } }
+    else if (L.ph === 'tip') {
+      L.tilt = Math.min(1.02, L.tilt + dt * 1.05); L.t = 1 + L.tilt / 1.02; const a = L.tilt, c = Math.cos(a), sn = Math.sin(a), go = clamp((a - 0.42) / 0.25, 0, 1);
+      let w = 0; for (const it of L.load) { if (go > 0) { it.v = Math.min(1500, it.v + go * (sn - 0.38 * c) * this.g * dt * 0.8 + 260 * dt); it.s -= it.v * dt; } if (it.s > 18) { L.load[w++] = it; continue; } const p = this.skipPos(it); this.toHop(it, p.x, p.y, it.v * c * 0.85, it.v * sn * 0.85); } L.load.length = w;
+      if (!w && a >= 1.02) { L.ph = 'down'; L.pt = 0; }
+    } else if (L.ph === 'down') { L.tilt = Math.max(0, L.tilt - dt * 2.4); L.t = 2 + clamp(t / 0.4, 0, 1); if (t > 0.25) { L.ph = 'out'; L.pt = 0; } }
+    else { L.tilt = Math.max(0, L.tilt - dt * 2.4); const k = clamp(t / 1.2, 0, 1); L.x = CG.AWAY * k * k; L.t = 3 + k; if (k >= 1) { L.busy = false; L.ph = ''; L.t = 0; L.line = []; } }
+  }
+  skipPos(it) { const L = this.loader, c = Math.cos(L.tilt), s = Math.sin(L.tilt); return { x: CG.LIP[0] + L.x - it.s * c + it.h * s, y: CG.LIP[1] - it.s * s - it.h * c }; }
+  toHop(it, x, y, vx, vy) { const b = new Phys.Body(Phys.DYNAMIC, x, y, it.a || 0); b.addShape(it.poly, { friction: 0.5, restitution: 0.04 }); b.setMass(it.kg, it.kg * Poly.inertia(it.poly)); b.linDamp = 0.1; b.angDamp = 1.8; b.vx = vx; b.vy = vy; b.user = it; this.hw.add(b); this.hop.push(b); return b; }
+  // ---------- the feeder, the hopper's stones, what has gone over the rim ----------
   feedStep(dt) {
-    if (this.source !== 'belt') return;
-    const T = this.tier, on = this.m.state === 'run' && !this.holdFeed && this.clearing <= 0, v = on ? this.feedV : 0;
-    this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
-    const hi = this.has('auto') ? 1.1 : 1.2, block = !!this.stuck && this.stuck.kind === 'block'; if (this.level > hi || block) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < hi - 0.15) this.holdFeed = false;
-    if (!on || this.rocks.length > 96) return; if (this.feed && this.feed.empty) { this.feedNow = 0; return; }
-    const w = this.feedWanted(), mm = Stone.fed(T.feedMm, this.feed, 0.5); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
-    const fl = this.set.fines ?? 0.08;
-    while (this.debt > 0) {
-      const d = lerp(mm[0], mm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
-      const b = this.offer(d, x, y, v, 0); if (!b) break; let kg = b.rock.mass;
-      const f = kg * fl; for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 2, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
-      this.debt -= kg;
-    }
-    if (this.steelDue) { this.steelDue = 0; this.addSteel(CG.FEED_X0, CG.FEED_Y - 40, v); }
+    if (this.source !== 'belt') return; const L = this.loader, T = this.tier, w = this.set.tph, on = w > 0 && this.m.state !== 'trip';
+    if (this.set.auto && this.has('auto')) { this.driver += w / 3.6 / this.K * dt; if (this.driver > 0 && !L.busy && w > 0 && this.callLoad()) this.driver = Math.max(-1e4, this.driver - this.lastLoad()); } else this.driver = 0;
+    this.loadStep(dt);
+    // the speed that gives the rate he has set, from how heavy the bed on the belt is; weighed all the time
+    const flow = w / 3.6 / this.K, v = on ? Math.min(1050, flow / Math.max(this.lam0 * 0.35, this.lam)) : 0;
+    this.fv = (this.fv || 0) + (v - (this.fv || 0)) * Math.min(1, dt * 5); if (this.fv < 0.5) this.fv = 0; this.pan.surfaceVel.x = this.feedShape.surfaceVel.x = this.fv; this.feedV = this.fv; this.m.feedV = this.fv > 1 ? 1 : 0; this.feedNow = this.tphIn;
+    if (this.stepN % 2) this.yardStep(dt * 2);
   }
-  take(kg) { this.bal.in += kg; this.inKg.push([this.time, kg]); }
+  lastLoad() { return this._loadKg || ConeSim.LOAD * 3.1e-4 * this.tier.mmpx ** 3 / 1.728; }
+  yardStep(dt) {
+    this.hw.step(dt); const H = this.hop; let w = 0, bed = 0;
+    for (const e of this.hw.events) if (e.speed > 420 && this.time - (this.hitT || 0) > 0.06) { this.hitT = this.time; const a = e.A.body.user, b = e.B.body.user, p = a || b; if (p) this.emit('impact', { x: e.x, y: e.y, v: e.speed * this.mmpx / 1000, m: Math.min(a ? a.kg : 1e9, b ? b.kg : 1e9), mat: p.mat.key }); } this.hw.events.length = 0;
+    for (const b of H) {
+      const p = b.user;
+      if (!p.down) {
+        if (b.x > CG.FEED_X - 2 && b.y < CG.FEED_Y + 60) { this.hw.remove(b); this.toCone(b, p); continue; }
+        if (b.y > CG.FEED_Y + 150 || b.x < CG.EDGE - 90 && b.y > CG.TERR - 420) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;
+      } else if (b.type === Phys.DYNAMIC && !b.awake) { p.still = (p.still || 0) + dt; if (p.still > 1) { b.type = Phys.STATIC; b.invM = b.invI = 0; } }      // lies where it lies
+      if (!isFinite(b.x + b.y) || b.y > 1300) { this.hw.remove(b); if (!p.down) this.spilt(b, p); continue; } H[w++] = b;
+    } H.length = w; this.lam += (bed / (CG.FEED_X - CG.HOP.r[0]) - this.lam) * Math.min(1, dt * 2.5);   // kilos on each unit of the belt
+    // the ground beside the machine: only so many lie there as bodies; the oldest, at the bottom of the heap, go first
+    let n = 0; for (const b of H) if (b.user.down) n++; if (n > ConeSim.LYING) for (let i = 0; i < H.length && n > ConeSim.LYING; i++) if (H[i].user.down && H[i].type === Phys.STATIC) { this.hw.remove(H[i]); H.splice(i--, 1); n--; }
+  }
+  // over the edge: no longer in the machine, lost from the day
+  spilt(b, p) { p.down = 1; const kg = p.steel ? 0 : p.kg + p.fine; p.fine = 0; if (p.steel) this.bal.steelOut++; this.bal.spill += kg; this.D.spillKg += kg * this.K * this.scale; this.D.spill++; if (this.time - (this.spillT ?? -9) > 2.5) { this.spillT = this.time; this.event('spill', { x: b.x }); } }
+  // off the end of the feeder into the chamber's own world, as the same stone
+  toCone(b, p) {
+    if (!p.steel) this.inKg.push([this.time, p.kg + p.fine]); let q;
+    if (p.steel) { q = this.addRock(p.poly, b.x, b.y, b.a, MATS.steel); this.metal = q; } else { const o = p.rock || p.sh; q = this.addRock(p.poly, b.x, b.y, b.a, p.mat, { tex: p.rock ? p.rock.tex : ConeSim.texAt(p.sh.tex, p.k) }); }
+    if (!q) { if (!p.steel) this.take(-(p.kg + p.fine)); return; } if (!p.steel) { q.setMass(p.kg, p.kg * Poly.inertia(q.rock.poly)); q.rock.mass = p.kg; } q.vx = b.vx; q.vy = b.vy; q.w = b.w; if (p.lodge) q.rock.lodge = { kind: p.lodge, t: 0 };
+    for (let i = 0; i < 2 && p.fine > 0; i++) this.grain(b.x + (this.rng() - 0.5) * p.r, b.y + p.r * 0.5 - this.rng() * 8, b.vx, 0, p.fine / 2, lerp(1, this.tier.feedMm[0] * 0.5, this.rng()), p.mat, 0.12);
+  }
+  static texAt(t, k) { void k; return t; }
+  // from the chamber over the rim: the same stone on its way down beside the machine
+  overRim(b) { const r = b.rock; this.removeRock(b); if (this.metal === b) this.metal = null; const p = { rock: r, poly: r.poly, r: r.rad, A: r.A, kg: r.mass, fine: 0, mat: r.mat, steel: r.steel ? 1 : 0, a: b.a }, q = this.toHop(p, b.x, b.y, b.vx, b.vy); q.w = b.w; this.spilt(q, p); }
+  // stone into the machine: off the pile and into the books. Negative: given back
+  take(kg) { this.bal.in += kg; const d = kg * this.K * this.scale; this.D.fedKg += d; if (this.pile) { this.pile.left = Math.max(0, this.pile.left - d / 1000); if (!(this.pile.left > 1e-6)) this.noPile(); } if (kg > 0) this._loadKg = kg > 40 ? kg : this._loadKg; }
+  // how full the hopper over the feeder is, 1 = level with its rim
+  waiting() { let a = 0; for (const b of this.hop) if (!b.user.down && b.x < CG.HOP.R[0]) a += b.user.A; return a / 400000; }
+  // kilos of the shift that are still in the machine and its hopper: at the end they go back on the pile
+  leftKg() { return this.inside() * this.K * this.scale; }
+  // what came out this shift, weighed on the belt: tonnes that pass 4, 8, 16, 32, 63, 120 mm and the rest
+  grading() { return { mm: [4, 8, 16, 32, 63, 120], t: Array.from(this.grade, v => v / 1000), total: this.D.madeKg / 1000 }; }
   offer(dmm, x, y, vx, vy, mat = this.pickMat()) {
     const R = dmm / 2 / this.mmpx / 0.88, fol = this.rng() * Math.PI, p = Rocks.genBlockPoly(R, mat, this.rng, fol), b = this.addRock(p, x, y, this.rng() * TAU, mat, { fol });
     if (b) { b.vx = vx; b.vy = vy; this.take(b.rock.mass); } return b;
@@ -5660,7 +5825,7 @@ class ConeSim {
   // a digger tooth: thicker than the setting, so only the hydraulics can let it through
   addSteelPoly(mmpx = this.mmpx) { const k = this.tier.mmpx / 1.2 / mmpx, l = 215 * k, h = 66 * k; return [[-l / 2, -h / 2], [l * 0.28, -h * 0.4], [l / 2, -h * 0.1], [l / 2, h * 0.14], [l * 0.28, h * 0.42], [-l / 2, h / 2]].map(([a, b]) => ({ x: a, y: b, f: false })); }
   addSteel(x, y, vx = 0) { const b = this.addRock(this.addSteelPoly(), x, y, 0.1, MATS.steel); b.vx = vx; this.bal.steelIn++; this.emit('steelIn'); return b; }
-  steel() { if (this.source === 'belt') { this.steelDue = 1; } else this.addSteel(0, CG.THROAT - 260); }
+  steel() { this.metal = this.addSteel(CG.FEED_X + 40, CG.FEED_Y - 50, 200); }
   // ---------- crushing ----------
   crushStep(dt) {
     const M = this.m, tM = new Map(), tB = new Map(), head = this.headB, bowl = this.bowlB, T = this.tier, w01 = clamp(M.w / M.w0, 0, 1.1);
@@ -5690,8 +5855,8 @@ class ConeSim {
     // the packed bed itself: the more of the open gap the stroke takes up, the harder it is to squeeze (EST)
     for (const s of [0, 1]) {
       const open = this.gapOpen(s), comp = T.stroke / open, cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, f = this.fill[s], hard = this.mat.is50 / 7.4;
-      const bed = Math.pow(clamp(f, 0, 1.2), 1.4) * Math.exp(5.4 * (comp - 0.545)) * Math.pow(hard, 0.8) * cl; this.bed = bed;
-      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * dt / this.K;
+      const bed = (1 + ConeSim.OVER * clamp(this.level - 0.98, 0, 0.6)) * Math.pow(clamp(f, 0, 1.2), 1.4) * Math.exp(5.4 * (comp - 0.545)) * Math.pow(hard, 0.8) * cl; this.bed = bed;
+      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * dt / this.KE;
       this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.035);
     }
   }
@@ -5786,23 +5951,26 @@ class ConeSim {
       const hub = p.y > 470 && p.y < 800 ? 250 : 0; if (Math.abs(p.x) < hub) { p.x = Math.sign(p.x || 1) * hub; p.vx = Math.sign(p.x) * 90; }
       if (p.y > CG.BELT_Y - r * 0.7) { p.st = 2; p.y = CG.BELT_Y - r * 0.7 - (p.lay = this.rng() * Math.min(26, 6 + this.tphOut / this.tier.tph[1] * 34)); p.va = 0; if (p.poly) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, belt: true }); }
     } else if (p.st === 2) {
-      p.x -= this.beltV * dt; if (p.x < CG.INC) { const H = CG.HEAD, k = (CG.INC - p.x) / (CG.INC - H[0]); p.y = CG.BELT_Y - r * 0.7 - (p.lay || 0) - k * (CG.BELT_Y - H[1]); if (k >= 1) { if (this.atHead && !p.counted) this.atHead(p); p.gone = 1; return; } }
-      if (!p.counted && !this.atHead && p.x < CG.SCALE) { p.counted = 1; this.weigh(p); }
-    }
+      p.x += this.beltV * dt; if (p.x > CG.INC) { const H = CG.HEAD, k = (p.x - CG.INC) / (H[0] - CG.INC); p.y = CG.BELT_Y - r * 0.7 - (p.lay || 0) - k * (CG.BELT_Y - H[1]); if (k >= 1) { p.st = 3; p.vx = this.beltV * 0.86; p.vy = -this.beltV * 0.36; p.va = 3; } }
+      if (!p.counted && p.x > CG.SCALE) { p.counted = 1; this.weigh(p); }
+    } else { p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > this.heapTop(p.x)) p.gone = 1; }
   }
+  // the heap at the belt's head: it grows with what is made, up to the head of the belt
+  heap() { const t = this.D.madeKg / 1000, k = t > 0 ? Math.min(1, Math.cbrt(t / (this.tier.tph[1] * 3))) : 0; return { cx: CG.HEAP, R: 900 * k, H: 520 * k }; }
+  heapTop(x) { const h = this.heap(); return CG.GROUND - Math.max(0, h.H * (1 - Math.abs(x - h.cx) / Math.max(1, h.R))); }
   weigh(p) {
     if (p.mat.steel) { this.bal.steelOut++; this.emit('steelOut'); this.event('steelOut'); return; }
-    this.bal.out += p.kg; this.pileT += p.kg * this.K / 1000; this.outKg.push([this.time, p.kg]);
+    this.bal.out += p.kg; const d = p.kg * this.K * this.scale; this.D.madeKg += d; let g = 0; while (g < 6 && p.size > ConeSim.SIEVE[g]) g++; this.grade[g] += d; this.pileT += p.kg * this.K / 1000; this.outKg.push([this.time, p.kg]);
     let i = 0; while (i < this.SZ.length && p.size > this.SZ[i]) i++; this.hist[i] += p.kg; this.flatKg += p.kg * p.flat; this.shapeKg += p.kg;
     this.wear = Math.min(1, this.wear + p.kg / this.tier.kg * p.mat.ai * ConeSim.WEAR);
   }
   // ---------- meters ----------
   meters(dt) {
     const f = [0, 0], M = CG.M; let head = 0;
-    for (const b of this.rocks) { if (b.y > 400 || b.y < -520 || Math.abs(b.x) > 480) continue; if (b.y > -40) f[b.x > 0 ? 1 : 0] += b.rock.A; else head += b.rock.A; }
+    for (const b of this.rocks) { if (b.y > 400 || b.y < -900 || Math.abs(b.x) > 480) continue; if (b.y > -40) f[b.x > 0 ? 1 : 0] += b.rock.A; else head += b.rock.A; }
     for (const p of this.parts) if (p.st === 0 && p.y > 0 && p.y < 400) f[p.x > 0 ? 1 : 0] += p.r * p.r * 3;
     for (const s of [0, 1]) this.fill[s] += (clamp(f[s] / 28500, 0, 1.3) - this.fill[s]) * Math.min(1, dt * 5);
-    const lv = clamp((f[0] + f[1]) / 57000, 0, 1) * 0.5 + clamp(head / 88000, 0, 1.4) * 0.5; this.level += (lv - this.level) * Math.min(1, dt * 4); void M;
+    const lv = clamp((f[0] + f[1]) / 57000, 0, 1) * 0.5 + clamp(head / 88000, 0, 2.2) * 0.5; this.level += (lv - this.level) * Math.min(1, dt * 4); void M;
     const T0 = 6; for (const [q, key] of [[this.outKg, 'tphOut'], [this.inKg, 'tphIn']]) { while (q.length && q[0][0] < this.time - T0) q.shift(); let s = 0; for (const e of q) s += e[1]; const t = s / Math.min(T0, Math.max(1.5, this.time)) * 3.6 * this.K; this[key] += (t - this[key]) * Math.min(1, dt * 3); }
     const k = Math.exp(-dt / 9); for (let i = 0; i < this.hist.length; i++) this.hist[i] *= k; this.flatKg *= k; this.shapeKg *= k;
   }
@@ -5810,7 +5978,7 @@ class ConeSim {
   // share by weight that passes a sieve of x mm; and the sieve that a share passes
   passing(x) { const S = this.SZ; let t = 0, a = 0; for (let i = 0; i < this.hist.length; i++) t += this.hist[i]; if (t < 0.5) return null; for (let i = 0; i < S.length; i++) { const lo = i ? S[i - 1] : 0; if (x >= S[i]) a += this.hist[i]; else { a += this.hist[i] * clamp((x - lo) / (S[i] - lo), 0, 1); break; } } return a / t; }
   sizeAt(q) { if (this.passing(1) == null) return null; let lo = 0, hi = 300; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (this.passing(m) < q) lo = m; else hi = m; } return hi; }
-  inside() { let k = 0; for (const b of this.rocks) if (!b.rock.steel) k += b.rock.mass; for (const p of this.parts) if (!p.counted) k += p.kg; for (const p of this.fly) if (!p.counted && !p.mat.steel) k += p.kg; return k; }
+  inside() { let k = 0; for (const b of this.hop) if (!b.user.down && !b.user.steel) k += b.user.kg + b.user.fine; const L = this.loader; if (L.ph === 'tip') for (const it of L.load) if (!it.steel) k += it.kg + it.fine; for (const b of this.rocks) if (!b.rock.steel) k += b.rock.mass; for (const p of this.parts) if (!p.counted) k += p.kg; for (const p of this.fly) if (!p.counted && !p.mat.steel) k += p.kg; return k; }
   // every stroke is heard and seen: a full chamber grinds and breathes dust at the gap, an empty one only clacks
   strokes() {
     const M = this.m, w = M.w / M.w0; if (w < 0.4) return; const c = Math.sin(M.theta), was = this._c ?? c; this._c = c; for (const s of [0, 1]) if (s ? was > 0 && c <= 0 : was < 0 && c >= 0) {
@@ -5854,6 +6022,7 @@ class ConeSim {
       if (b.y > CG.OUT + Math.min(10, r.rad * 0.4) && Math.abs(b.x) < 640) {   // through: from here on it only falls and rides, so it leaves the physics
         const min = r.minW, sz = ConeSim.sieve(min, r.De, r.th * this.mmpx); this.removeRock(b); this.fly.push({ rock: r, poly: r.poly, x: b.x, y: b.y, a: b.a, va: b.w, w: b.w, vx: clamp(b.vx, -150, 150), vy: b.vy, kg: r.mass, mat: r.mat, size: sz, flat: min / Math.max(1, r.De) < 0.62 ? 1 : 0, st: 1 }); if (this.tramp && this.tramp.b === b) this.tramp = null; continue;
       }
+      if (Math.abs(b.x) > 492 && b.y > -478 && b.y < 0 && !r.jam && !(this.lift && this.lift.b === b)) { this.overRim(b); continue; }
       if (Math.abs(b.x) > 1450 || b.y > 700 || (b.y > 0 && Math.abs(b.x) > 690)) { b.x = (this.rng() - 0.5) * 200; b.y = CG.THROAT - 100; b.vx = b.vy = 0; b.dirty = true; this.D.spill++; }   // over the rim: put back
     }
     const F = this.fly; let w = 0; for (const p of F) { if (p.st !== 2) p.a += p.va * dt; this.outStep(p, p.rock.minW / this.mmpx * 0.5, dt); if (!p.gone) F[w++] = p; else if (this.onGone) this.onGone(p.rock); } F.length = w;
@@ -5871,11 +6040,16 @@ for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 
 ConeSim.KIT = ['auto', 'vfd', 'hydro', 'guard'];                 // no breaker: a cone never sees a block the sledge cannot manage
 ConeSim.RATE = { slab: 0.16, block: 0.16, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: how often a problem comes while nobody is looking, per minute of play
 // the first view is the one the station opens with: as close as the jaw's, the chamber clear of the panels at the right
-ConeSim.near = [-590, -760, 700, 1160];
-ConeSim.VIEWS = { Whole: [-790, -760, 850, 1160], Chamber: [-600, -420, 600, 500], Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
+ConeSim.near = [-800, -900, 700, 1160];
+ConeSim.far = [-4300, -2250, 3650, 1200];              // the same scene from further away
+ConeSim.SKIP = 1180; ConeSim.LOAD = 470000; ConeSim.LYING = 110; ConeSim.OVER = 2.4; ConeSim.SIEVE = [4, 8, 16, 32, 63, 120];   // the dumper's skip and its load (areas in the picture); stones that lie on the ground at most; how hard an overfull hopper presses (EST)
+ConeSim.VIEWS = { Close: ConeSim.near, Whole: ConeSim.far, Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
 // the operator's tools (hand.js). The sledge comes down over the rim as far as the throat; deeper down it is the bar or the chain, with the machine standing
 giveStuck(ConeSim);
-Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -420, x1: 420, y: -310 }, bot: 400, reach: 3200, worker: () => ({ x: 480, y: -560 }), hang: () => CG.RIM[1] - 150, sling: -60, inMouth: (b) => !b.rock.jam && !b.rock.steel && Math.abs(b.x) < 450 && b.y > -470, free: (b, how) => this.handFree(b, how) })); } }); Hand.give(ConeSim);
+Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -420, x1: 420, y: -310 }, bot: 400, reach: 3200, worker: () => ({ x: 480, y: -560 }), hang: () => CG.RIM[1] - 150, sling: -60, inMouth: (b) => !b.rock.jam && !b.rock.steel && Math.abs(b.x) < 450 && b.y > -470, free: (b, how) => this.handFree(b, how) })); } }); { const tap0 = ConeSim.prototype.tap; ConeSim.prototype.tap = function (x, y, ph) {   // steel can be picked off in the hopper and on the feeder too
+  if (tap0.call(this, x, y, ph)) return true; if (ph !== 'down' || this.has('guard')) return false; const b = this.hop.find(b => b.user.steel && !b.user.down && Math.hypot(b.x - x, b.y - y) < b.user.r + 90); if (!b) return false;
+  this.hw.remove(b); this.hop.splice(this.hop.indexOf(b), 1); this.bal.steelOut++; this.emit('scrap', { x: b.x, y: b.y }); this.event('steelOff'); return true; }; }
+Hand.give(ConeSim);
 
 /* ---- cone_station.js ---- */
 /*
@@ -5900,14 +6074,13 @@ Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { r
   function make(s, o = {}) {
     const size = sizeOf(s), T = CONES[size], q = o.set && typeof o.set === 'object' ? o.set : {}, own = q.size === size;   // another cone since last time: its own setting
     let mat = 'gneis', mats = null; try { mats = MillBase.matsOf(s); } catch (e) { /* the usual rock */ } try { const d = Career.deposit(s); mat = Object.keys(d).sort((a, b) => d[b] - d[a]).find(k => MATS[k] && !MATS[k].soil) || mat; } catch (e) { /* the usual rock */ }
-    const sim = new ConeSim({ size, seed: o.seed, mat, mats, kit: o.kit, feed: o.feed, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
+    const sim = new ConeSim({ size, seed: o.seed, mat, mats, kit: o.kit, pile: o.pile, scale: o.scale, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
     if (own && fin(q.rpm)) sim.setRpm(clamp(q.rpm, T.rpm * 0.7, T.rpm * 1.25));
-    if (own && q.auto === false && fin(q.tph)) { sim.set.auto = false; sim.set.tph = clamp(q.tph, 0, T.tph[1] * 1.1); }
+    if (own && q.auto === false) sim.set.auto = false;
     // what stations.js asks of a machine, where cone.js does not say it itself
     if (!('good' in sim)) Object.defineProperty(sim, 'good', { get: () => good(sim) });
     if (!('tphNow' in sim)) Object.defineProperty(sim, 'tphNow', { get: () => sim.tphOut });
     const more = sim.settings; sim.settings = () => Object.assign({ css: sim.set.css, rpm: sim.set.rpm, auto: !!sim.set.auto, tph: Math.round(sim.set.tph || 0) }, more ? more.call(sim) : {}, { size });
-    if (sim.settle) sim.settle();                       // the first picture is a machine at work
     return sim;
   }
   const M0 = (s) => s.m.state;
@@ -5926,24 +6099,29 @@ Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { r
     if (!s.has('guard') && s.rocks.some(b => b.rock.steel && b.y < -180)) return ['Steel on the belt! Tap it before it goes in.', 'bad'];
     if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
     if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the setting.', 'bad'];
-    if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight. Open the setting.', 'bad'];
-    if (s.loadS > 1.04) return ['Too much for the motor. Open the setting a little.', 'warn'];
-    if (s.holdFeed) return ['Hopper full. The feed waits.', ''];
-    if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Feed more.', 'warn'];
+    if (s.time - (s.spillT ?? -9) < 4) return ['Stone runs over the rim. Slow the feeder!', 'bad'];
+    if (s.level > 1.12) return ['Far too full: it will trip. Stop the feeder.', 'bad'];
+    if (s.loadS > 1.04) return ['Too much for the motor. Slow the feeder or open the setting.', 'bad'];
+    if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight or too full.', 'bad'];
+    if (s.level > 0.99) return ['Nearly too full. Slow the feeder a little.', 'warn'];
+    if (s.pile && !(s.pile.left > 1e-6)) return ['The pile is used up. Run the machine empty.', 'warn'];
+    if (!s.loader.busy && s.waiting() < 0.12) return [s.set.auto ? 'The dumper is on its way.' : 'The hopper is empty. Tip a load.', s.set.auto ? '' : 'warn'];
+    if (!(s.set.tph > 0)) return ['The feeder stands still.', 'warn'];
+    if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Speed up the feeder.', 'warn'];
     if (s.wear > 0.8) return ['The liners are nearly worn out. Change them.', 'warn'];
     if (s.cssTrue > s.tier.cssStd * 1.2 && s.set.css >= s.tier.cssStd) return ['Worn liners leave a wide gap. Close the setting a little.', 'warn'];
-    if (s.level > 1.04) return ['Nearly too full. Feed a little less.', 'warn'];
-    if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. A little more feed pays even better.', ''];
+    if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. Running well.', ''];
     return ['Filling the chamber.', ''];
   }
   Stations.add({
     id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT, SAY: { block: 'A block is stuck in the hopper.' },
     owned: (s) => !!s.up.kjegle, make,
     ui: {
-      views: { Close: ConeSim.near, Whole: [-1500, -860, 960, 1200], Side: [90, -170, 640, 460] },
+      views: { Close: ConeSim.near, Whole: ConeSim.far, Side: [90, -170, 640, 460] },
       rows: (s) => [
-        { id: 'feed', lab: 'Feed', min: 0, max: Math.round(s.tier.tph[1] * 1.1 / 10) * 10, step: 5, big: 10, get: () => s.set.auto ? (s.feedNow || 0) : s.set.tph, set: (v) => { s.set.auto = false; s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
-          auto: { get: () => s.set.auto, tog: () => { s.set.auto = !s.set.auto; if (!s.set.auto) s.set.tph = Math.round((s.feedNow || 0) / 5) * 5; return s.set.auto ? 'Auto: the feeder follows the level in the hopper.' : 'Manual feed: keep the level in the green.'; } } },
+        // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
+        { id: 'feed', lab: 'Feeder', min: 0, max: ConeSim.maxTph(s.tier), step: s.has('vfd') ? 5 : ConeSim.maxTph(s.tier) / 5, big: s.has('vfd') ? 10 : ConeSim.maxTph(s.tier) / 5, get: () => s.set.tph, set: (v) => { s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
+          auto: { get: () => s.set.auto, tog: () => { if (!s.has('auto')) return ['Feed control is not fitted.', 'warn']; s.set.auto = !s.set.auto; return s.set.auto ? 'The driver keeps coming. Watch the level: he does not.' : 'The driver waits. Press Feed for each load.'; } } },
         { id: 'css', lab: 'Setting', min: s.tier.css[0], max: s.tier.css[1], step: 1, get: () => s.set.css, set: (v) => s.setCss(v), show: (v) => `${n(v)} <small>mm</small>` },
         { id: 'rpm', lab: 'Speed', min: Math.round(s.tier.rpm * 0.7 / 10) * 10, max: Math.round(s.tier.rpm * 1.25 / 10) * 10, step: 10, get: () => s.set.rpm, set: (v) => s.setRpm(v), show: (v) => `${n(v)} <small>rpm</small>` }
       ],
@@ -5954,12 +6132,12 @@ Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { r
       ],
       gauges: (s) => [
         { lab: 'Motor', sub: '', get: () => s.loadS || 0, max: 1.5, band: null, hot: 1.02 },
-        { lab: 'Level', sub: '', get: () => s.level, max: 1.2, band: LV, hot: 1.05 },
+        { lab: 'Level', sub: '', get: () => s.level, max: 1.5, band: LV, hot: 1.05 },
         { lab: 'Output', sub: () => n(s.tphOut) + ' t/h', get: () => s.tphOut / (s.tier.tph[1] * 0.72), max: 1, band: null, hot: 9 },
         { lab: 'Efficiency', sub: '', get: () => s.good || 0, max: 1, band: null, hot: 9 }
       ],
       tip,
-      help: ['Stone is squeezed between the swinging head and the bowl. Keep the chamber full: that is what pays.', 'A block stuck in the hopper? Split it with the sledge. A slab further down? Stop, then the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
+      help: ['Tip loads into the hopper and set the feeder so that the chamber stays full, but not over the rim. Nobody stops it for you.', 'A block stuck in the hopper? Split it with the sledge. A slab further down? Stop, then the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
     }
   });
 })();
@@ -5999,7 +6177,7 @@ class GyrSim {
     this.world = new Phys.World({ gy: this.g, velIters: 7, posIters: 2 }); this.world.sleepLin = 12 / this.mmpx;
     this.save = { tier: 1, feeder: 3 }; this.up = {}; this.weather = o.weather || { kind: 'sun', wet: 0, wind: 0.3 }; this.loader = { busy: false };
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
-    this.minMw = 15; this.K = 3.6;                                           // EST: the picture is a slice; the whole ring is about this many slices
+    this.minMw = 15; this.K = this.KE = 3.6;                                           // EST: the picture is a slice; the whole ring is about this many slices
     this.SZ = GyrSim.SZ; this.mat = MATS[o.mat || 'gneis']; this.mats = o.mats && o.mats.length ? o.mats : [[this.mat, 1]];
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, 95, 170, T.rpm), tph: num(q.tph, 0, T.tph[1], o.tph ?? 1600), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.F = [0, 0]; this.fill = [0, 0]; this.high = [0, 0]; this.level = 0; this.drop = 0; this.clearing = 0; this.tramp = null; this.sumJ = 0; this.good = 0; this.calmT = 0; this.load = 0; this.loadS = 0; this.ease = 0; this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.kick = 0; this.slowT = 0; this.stuck = null; this.dug = 0; this.kit = o.kit; this.nextJam = this.gapT() * 0.5; this.archT = 0;
@@ -12500,12 +12678,13 @@ const Render = (() => {
 
   // ---------- effects ----------
   function consumeFx(sim, L) {
+    puffs = 0;
     for (const e of sim.fx) {
       if (e._r) continue; e._r = 1;
       const mat = e.mat ? MATS[e.mat] : null;
       const col = mat ? mixc(mat.fresh, [214, 206, 190], 0.5) : [214, 206, 190];
-      if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1; puff(e.x, e.y, Math.min(14, 2 + e.amount * 5 * k), 60 + e.amount * 30 * k, 14 + e.amount * 10 * k, col); }   // water spray keeps most of it down
-      else if (e.t === 'crush') { puff(e.x, e.y, 3 + Math.min(10, e.mass * 0.6), 80, 20, col); if (Look.on) for (let i = Math.min(7, 2 + e.mass * 0.5); i > 0; i--) chip(e.x, e.y, col); else fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
+      if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1, m = Math.min(1.1, e.amount) * k; puff(e.x, e.y, 1 + m * 3, 55 + m * 25, 11 + m * 8, col); }   // water spray keeps most of it down
+      else if (e.t === 'crush') { puff(e.x, e.y, 2 + Math.min(3, e.mass * 0.3), 75, 15, col); if (Look.on) for (let i = Math.min(7, 2 + e.mass * 0.5); i > 0; i--) chip(e.x, e.y, col); else fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
       else if (e.t === 'sledge') { for (let i = 0; i < 8; i++) chip(e.x, e.y, col); if (e.onSteel) spark(e.x, e.y, 16); }
       else if (e.t === 'breaker') { if (e.hit) chip(e.x, e.y, col); }
       else if (e.t === 'sparks') spark(e.x, e.y, 10);
@@ -12518,7 +12697,10 @@ const Render = (() => {
       else if (e.t === 'magnet') { spark(e.x, e.y, 6); magNew = true; }
     }
   }
+  // A big block breaks in many places at once. Its dust is a puff round the stone, never a cloud that hides the jaw: a few new wisps a picture, fewer the more there are in the air
+  let puffs = 0; const PUFFS = 7, AIR = 46;
   function puff(x, y, n, spd, size, col) {
+    n = Math.min(n, PUFFS - puffs, (AIR - fxp.dust.length) * 0.4 + 1); puffs += Math.max(0, Math.ceil(n));
     for (let i = 0; i < n; i++) { if (fxp.dust.length > (Look.on ? 110 : 260)) fxp.dust.shift(); const a = Math.random() * TAU, s = spd * (0.3 + Math.random()); fxp.dust.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, r: size * (0.5 + Math.random()), life: 0, max: 1.2 + Math.random() * 2, col }); }
   }
   function chip(x, y, col) { if (fxp.chips.length > 140) fxp.chips.shift(); const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, s = 200 + Math.random() * 600; fxp.chips.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 1 + Math.random() * 2.5, rot: Math.random() * 6, vr: (Math.random() - .5) * 30, life: 0, max: 0.5 + Math.random() * 0.6, col }); }
@@ -14084,7 +14266,7 @@ const rock = (b, L, w) => drawRock(b, L, w);
     // ---------- what stands where ----------
     let lay = null, layKey = '';
     const stageOf = (id) => typeof Stations !== 'undefined' && Stations.STAGE && Stations.STAGE[id] || STAGE[id];
-    function owned(up) { return typeof Stations === 'undefined' ? [] : Stations.owned({ up }).map(d => d.id).filter(id => DES[id]); }
+    function owned(up) { return typeof Stations === 'undefined' || !Stations.YARD ? [] : Stations.owned({ up }).map(d => d.id).filter(id => DES[id]); }
     function layout(sim) {
       const up = sim.up, mm = sim.mmpx, st = sim.stacker(), F = Machine.G.FEED, tr = sim.trGeom(), ids = owned(up);
       const key = [ids.join(), ['cone', 'sikt', 'screen2', 'power', 'sales', 'early', 'stockloader', 'grapple', 'truck2', 'wash', 'rail', 'blast', 'lines', 'loader'].map(k => +(up[k] || 0)).join(), sim.tier.id, mm, Look.tag].join('|'); if (key === layKey) return lay;
@@ -14693,10 +14875,7 @@ const SHOP_PICS = {
   function goalCard() {
     const el = $('goal'); if (!save || mode !== 'shift') { el.classList.add('hidden'); placeGoal(); return; }
     ordOnly = false;
-    if (save.up.gyr && !sim.D.tonnes && !otOn) {   // the jaw has not made anything yet, but the plant is at work
-      const nm = 'The gyratory feeds the plant'; el.classList.remove('hidden', 'done', 'ord'); $('ordRow').classList.add('hidden'); $('goalLab').textContent = 'Plant'; $('goalName').textContent = nm; $('goalHow').textContent = 'Its stone is sold by itself during the shift. Orders are filled from the jaw, after the shift.'; placeGoal(); if (goalShown !== nm) { goalShown = nm; goalOpen(6000); } return;
-    }
-    const g = Career.nextGoal(save), A = ordA && !(g && LEARN.includes(g.id)) ? ordA : null;   // the first goals teach the controls: nothing over them
+    const g = st ? null : Career.nextGoal(save), A = ordA && !(g && LEARN.includes(g.id)) ? ordA : null;   // the first goals teach the controls: nothing over them
     el.classList.toggle('ord', !!A);
     if (A) {
       el.classList.remove('hidden', 'done'); $('ordRow').classList.add('hidden'); $('goalLab').textContent = 'Order'; $('goalName').textContent = A.text; $('goalHow').textContent = A.how; placeGoal();
@@ -14967,16 +15146,32 @@ const SHOP_PICS = {
         <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       </div>
       <div class="pad" id="tabBody"></div>
-      <div class="foot">${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
+      <div class="foot">${todayHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     { const tb = $('tabsBar'), on = tb.querySelector('.on'), fade = () => tb.classList.toggle('more', tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4);   // a fading edge shows the row scrolls
       if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20; fade(); tb.onscroll = fade; }
-    $('bShift').onclick = startShift;
+    $('bShift').onclick = startShift; wireToday(ov);
     if ($('bReq')) $('bReq').onclick = () => { if (tapOk()) goRequests(); };
     const body = $('tabBody');
     ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, quarries: tabQuarries, bank: tabBank, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
     I18N.flush(); ov.scrollTop = keep; roTab = tab;
+  }
+  // ---------- today: the jaw or the cone, what happens to the coarse stone, which pile (docs/CONE-SHIFT.md). Only with a cone ----------
+  const COARSE = [['crew', 'Crew crushes it', 'The crew runs the cone while you run the jaw.'], ['save', 'Save it for me', 'Stone your cone can take goes on the piles, for a shift at the cone.'], ['sell', 'Sell it', 'The coarse stone is sold as it is.']];
+  function todayHTML() {
+    if (!Career.hasCone(save)) return '';
+    const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 5), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto, open = tab === 'overview';
+    const pick = (k, t, d, off) => `<button class="tdb ${at === k ? 'on' : ''}" data-at="${k}" ${off ? 'aria-disabled="true"' : ''} aria-pressed="${at === k}"><b>${t}</b><span>${d}</span></button>`;
+    return `<div class="today" id="today"><span class="lab">Today</span><div class="tdr">${pick('jaw', 'Jaw', 'Crush rock from the face')}${pick('cone', 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `Crush ${tt(c.t)} t into chippings`, !!no)}</div>`
+      + (!open ? '' : at === 'cone' ? `<div class="tds" id="tdPile">${P.map((p, i) => `<button class="btn sm ${i ? '' : 'pri'}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${CONES3[p.need]}`).join(' · ')}</span>` : '')
+        : `<div class="tds" id="tdCoarse">${COARSE.map(([k, t]) => `<button class="btn sm ${m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('')}</div><span class="tdn">${COARSE.find(x => x[0] === m)[2]}${m === 'save' && P.length ? ` ${tt(P.reduce((a, p) => a + p.t, 0))} t waits.` : ''}</span>`) + '</div>';
+  }
+  function wireToday(ov) {
+    const go = () => { Career.store(save); Sound.ui('click'); renderOffice(); setTimeout(prepIdle, 300); };
+    ov.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const k = b.dataset.at, no = k === 'cone' ? Career.coneNo(save) : ''; if (no) { toast(no, 4200, 'bad'); return; } if (k === 'cone') save.at = 'cone'; else delete save.at; go(); });
+    ov.querySelectorAll('[data-pile]').forEach(b => b.onclick = () => { save.pile = b.dataset.pile; go(); });
+    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toast('The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; go(); });
   }
   // no order in the book that can be finished: said at the Start button, with what an ordinary shift would leave
   function noOrderHTML() {
@@ -15143,12 +15338,12 @@ const SHOP_PICS = {
   // ---------- what an order needs: the checklist from Career.checklist, green or red, with a button that fixes it ----------
   const verdict = (k) => k.big ? '<span class="chip off">Too big for you now</span>' : ({ ok: '<span class="chip run">You can make it</span>', do: '<span class="chip warn">Change one thing</span>', late: '<span class="chip warn">Tight on time</span>', cant: '<span class="chip off">Not with this plant</span>' }[k.state]);
   function needsHTML(k) {
-    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:' + a.sort}">${a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Fix it'}</button>`;
+    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.at ? 'at:' + a.at : a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:' + a.sort}">${a.at ? 'Run the cone' : a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Fix it'}</button>`;
     return `<div class="need"><div class="lab">What you need</div>${k.rows.map(r => `<div class="nr ${r.ok ? 'ok' : 'no'}"><i aria-label="${r.ok ? 'in order' : 'missing'}">${r.ok ? '✓' : '✕'}</i><span>${esc(r.text)}</span>${btn(r.act)}</div>`).join('')}
       <div class="nx"><b>Next</b><span>${esc(k.next.text)}</span></div></div>`;
   }
   function wireNeeds(el, redraw) {
-    el.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { if (!tapOk()) return;
+    el.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { if (!tapOk()) return; if (b.dataset.fix === 'at:cone') { save.at = 'cone'; Career.store(save); Sound.ui('click'); renderOffice(); return; }
       const [a, v] = b.dataset.fix.split(':'); studioEv('order-fix', { k: b.dataset.fix });
       if (a === 'buy') { Sound.ui('click'); goShop(v); return; }
       if (a === 'css') { save.css = +v; toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
@@ -15214,7 +15409,7 @@ const SHOP_PICS = {
   function tabWorkshop(el) {
     const T = TIERS[save.tier];
     // the same forecast as the order checklist (Career.outlook), so the two never disagree
-    const makes = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; const q = save.up.kjegle ? 'cone' : 'hsi', ld = save.up.kjegle || save.up.hsi ? ` · ${save.up.kjegle ? 'cone' : 'impact crusher'} load ${Math.round(Career.stageLoad(save)[q] * 100)} %` : ''; return save.up.sikt ? 'makes mostly ' + PRODUCTS[m[0]].name + ld : 'makes ' + PRODUCTS[m[0]].name; };
+    const makes = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return save.up.sikt ? 'makes mostly ' + PRODUCTS[m[0]].name : 'makes ' + PRODUCTS[m[0]].name; };
     el.innerHTML = `
       <h3>Before the shift</h3>
       <div class="card"><div class="hd"><div><div class="t">Grease the bearings</div><div class="d">${save.up.autogrease ? 'The automatic lubrication system does this for you every day.' : 'The eccentric bearings need grease every day. Without it, the temperature rises and the bearings wear.'}</div></div>
@@ -15615,8 +15810,11 @@ const SHOP_PICS = {
   }
 
   // ---------- shift ----------
-  function startShift() {
-    qWait = 2500;
+  function startShift() { shiftAt(Career.machineToday(save)); }
+  // one machine a shift: the jaw, or the cone on the stone the jaw has made (docs/CONE-SHIFT.md). At the cone `sim` only keeps the day's tallies (sim.D):
+  // the jaw is neither stepped nor drawn
+  function shiftAt(at) {
+    const atCone = at === 'cone'; qWait = 2500;
     armBack();
     Sound.init(); Sound.setOn(save.sound);
     weather = Career.weather(save, save.day);
@@ -15625,11 +15823,12 @@ const SHOP_PICS = {
     mode = 'shift'; qShift();
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
-    st = null; plant = Plant.make(save.seed * 7 + save.day * 911); fixing = null; mapKey = ''; mapBuild(); for (let i = 1; i < 5; i++) setTimeout(() => { if (mode === 'shift' && !st) staPrep(); }, 1500 + 1500 * i); setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard();
+    st = null; coneRun = null; if (!atCone) prepDrop(); if (atCone) { sim.D.at = 'cone'; try { coneOpen(); } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'cone shift' }); if (st) { st.broken = true; staClose(true); staHome(); } toast('The cone is being serviced today. You run the jaw.', 4200, 'bad'); shiftAt('jaw'); return; } }
+    if (!st) setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard();
     Sound.ui('shiftStart');
-    { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
+    if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
-    { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
+    if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
       if (save.up.early) { const e = []; for (let i = 0; i < Sim.truckBuckets(save.up.loader) * (save.up.truck2 ? 2 : 1); i++) e.push(...sim.makeLoad(pickMat, x50)); sortAtFace(e); items.push(...e); }
@@ -15639,13 +15838,12 @@ const SHOP_PICS = {
       carry0 = save.carryT || 0; save.carryT = 0;
     }
     Career.clearShift(); checkpoint(); cpT = 0;
-    if (DEV()) { const q = new URLSearchParams(location.search).get('station'); if (q) setTimeout(() => staGo(q), 500); }   // developer mode: ?station=cone opens the shift at that machine (if it is owned)
-    if (sim.up.hydro) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
+    if (sim.up.hydro && !atCone) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
     $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
     setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
     { const m = Career.month(save.day), dk = Render.darkness(7, m); if (dk > 0.3 && !save.up.lights) setTimeout(() => hint('dark', 'Dark mornings this time of year. The crusher\'s own work light is weak: floodlight masts (Equipment) light up the hopper and the belt.', 6000), 3000); }
-    { const worn = Career.wornParts(save); if (worn.length) setTimeout(() => toast(worn.map(w => w.text).slice(0, 2).join(' ') + ' See the Workshop.', 6000, 'bad'), 1800); }
-    if (weather.kind === 'rain') setTimeout(() => toast('Rain today: wet rock slides more easily, and the fines clump.', 3600), 2600);
+    { const worn = atCone ? [] : Career.wornParts(save); if (worn.length) setTimeout(() => toast(worn.map(w => w.text).slice(0, 2).join(' ') + ' See the Workshop.', 6000, 'bad'), 1800); }
+    if (weather.kind === 'rain' && !atCone) setTimeout(() => toast('Rain today: wet rock slides more easily, and the fines clump.', 3600), 2600);
   }
   // 15:00 — the shift is over, but you may stay on overtime (e.g. to get a stuck block out)
   const OT_MAX = 1.5;   // until 19:00
@@ -15654,7 +15852,7 @@ const SHOP_PICS = {
   function askOvertime() {
     staHelp(false); staTapEnd();
     otAsked = true; paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
-    const stuck = sim.m.state !== 'run' || sim.m.block > 0.5;
+    const stuck = st ? !!staTrouble(st.sim) : sim.m.state !== 'run' || sim.m.block > 0.5;
     Sound.ui('shiftEnd');
     // without floodlights the day ends when it gets dark
     const sunset = Render.sunset(Career.month(save.day)), lastH = save.up.lights ? 19 : Math.min(19, sunset + 0.4);
@@ -15672,7 +15870,7 @@ const SHOP_PICS = {
   $('bOT').onclick = () => { if (mode === 'shift') endShift(false); };
   function endShift(early, note) {
     if (mode !== 'shift') return;
-    if (st) staClose(true); if (sim.rate) staHome(); prepDrop(); plant = fixing = null; show('plantMap', false); mapKey = ''; sim.D.dayF = Math.min(1, shiftT / DAY_LEN);
+    if (st) { coneBooks(); staClose(true); staHome(); prepDrop(); } sim.D.dayF = Math.min(1, shiftT / DAY_LEN);
     mode = 'report'; clearNotices();
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     $('bOT').classList.add('hidden');
@@ -15686,7 +15884,7 @@ const SHOP_PICS = {
   function closeDay(D, early, note) {
     const rep = Career.endDay(save, D, sim);
     if (rep.fi) save.lastFI = rep.fi;
-    save.carryT = D.leftT || 0;
+    if (D.at !== 'cone') save.carryT = D.leftT || 0;   // (the rock on the jaw's feeder waits through a day at the cone)
     lastReport = rep;
     if (note) rep.events.unshift(note);
     const got = Career.goalsAfterShift(save, rep);   // a milestone grant becomes a report line, and rep.money the new balance
@@ -15879,6 +16077,7 @@ const SHOP_PICS = {
       <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:max(10px,.5em);color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
       ${(rep.finished || []).map(x => `<div class="card fin"><i>✓</i><div><div class="t">Order finished: ${esc(x.c.cust)}</div><div class="d">${tt(x.c.t)} t of ${PRODUCTS[x.c.key].name}${x.kr ? ` · ${kr(x.kr)} today` : ''}</div></div></div>`).join('')}
       ${noBook ? `<p class="noord">${save.contracts.length ? 'You have no order you can finish.' : 'You have no orders left.'} ${Career.forecast(save) < 0 ? 'Without a new one you will probably lose money tomorrow.' : 'Without a new one you will earn little tomorrow.'}</p>` : ''}
+      ${rep.at === 'cone' ? `<h3>Fed to the cone</h3><div class="ledger" id="repFed">${Object.entries(rep.fed || {}).map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('')}${rep.spillT > 0.5 ? row('Spilled over the rim', tt(rep.spillT) + ' t', 'neg') : ''}</div>` : ''}
       <h3>Produced</h3>
       <div class="ledger">${prod.length ? prod.map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('') : row('Nothing came out of the crusher', '')}${rep.linesT ? row('From extra lines', tt(rep.linesT) + ' t') : ''}</div>
       ${rep.deliveries.length ? `<h3>Delivered on orders</h3><div class="ledger">${rep.deliveries.map(d => row(`${esc(d.c.cust)}: ${tt(d.take)} t`, kr(d.kr), 'pos')).join('')}</div>` : ''}
@@ -16047,7 +16246,7 @@ const SHOP_PICS = {
   function checkpoint() {
     if (mode !== 'shift' || !sim || sim.demo || !save) return;
     try {
-      staKeep();
+      staKeep(); coneBooks();
       const D = JSON.parse(JSON.stringify(Object.assign({}, sim.D, { dayF: Math.min(1, shiftT / DAY_LEN), hist: Array.from(sim.D.hist), leftT: sim.leftNow(), otHours: otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0 })));
       Career.store(save);   // first the save (wear, goals so far), then the checkpoint that belongs to it
       Career.storeShift(save, { t: shiftT / DAY_LEN, carry0, D });
@@ -16061,7 +16260,7 @@ const SHOP_PICS = {
     const little = (cp.D.tonnes || 0) < 1;   // next to nothing crushed: starting over is the better default
     const h = 7 + 8 * Math.min(Math.max(0, cp.t || 0), OT_MAX), at = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
     ov.innerHTML = `<div class="pad"><span class="lab">${esc(save.company)} · day ${save.day}</span><h2>Shift interrupted</h2>
-      <p class="lead">You left the quarry at ${at}, with ${tt(cp.D.tonnes || 0)} t crushed so far.</p>
+      <p class="lead">You left the quarry at ${at}, with ${tt(cp.D.tonnes || 0)} t crushed ${cp.D.at === 'cone' ? 'at the cone ' : ''}so far.</p>
       <p class="muted">End the shift there and what you crushed counts, but the fixed costs run for the whole day, just like End shift now. Or start the day again from 07:00: today's crushing is dropped, and money and equipment stay as they are.</p>
       <div class="row"><button class="btn${little ? '' : ' pri'}" id="bLeftEnd">End the shift at ${at}</button><button class="btn${little ? ' pri' : ''}" id="bLeftRedo">Start the day again</button></div></div>`;
     $('bLeftEnd').onclick = () => {
@@ -16352,14 +16551,14 @@ const SHOP_PICS = {
     if (sim.up.hydro) { const rel = M.state === 'relief'; const el = $('gHyd'); put('gHyd', rel ? 'RELIEF · OPEN' : cssNow !== cssWant ? 'SETTING → ' + cssWant + ' mm' : 'HYDRAULIC'); el.classList.toggle('hot', rel); }
     const hour = 7 + 8 * shiftT / DAY_LEN, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
     put('hClock', String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
-    const prod = Career.classify(save, sim.D.hist, sim.D.tonnes), now = mapKey ? Career.plantNow(save, sim.D, prod, Math.min(1, shiftT / DAY_LEN)) : { other: 0, t: 0 }, tonnes = sim.D.tonnes + now.t;   // (the other machines' share as they earn it)
+    const cn = atSta(); if (cn) coneBooks(); const prod = Career.made(save, sim.D), now = cn ? Career.plantNow(save, sim.D, prod, 1) : { other: 0, t: 0 }, tonnes = sim.D.tonnes;
     if (I18N.srcOf($('hTon')) !== tt(tonnes) + ' ') $('hTon').innerHTML = `${tt(tonnes)} <small>t</small>`;
     const d95 = Career.d95(Array.from(sim.D.hist));
     const main = Object.entries(prod).sort((a, b) => b[1] - a[1])[0];
     // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
     // of the day (the D95 is the jaw's, it says nothing about a screened product)
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
-    put('hProd', !main ? now.t > 0 ? 'Gyratory feeds' : 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
+    put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val + now.other));
     if (atSta()) { staHud(); return; }
@@ -16380,7 +16579,7 @@ const SHOP_PICS = {
     put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
     put('bView', Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all');
-    updateTools(); hoistUi(); mapUi();
+    updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
 
@@ -16460,7 +16659,7 @@ const SHOP_PICS = {
   // under the strip and the overtime pill, whichever is lower
   function staPlace() {
     { const o = $('bOT'); o.style.top = ''; if (!o.classList.contains('hidden') && !$('goal').classList.contains('hidden')) { const W = wrap.getBoundingClientRect(), g = $('goal').getBoundingClientRect().bottom, k = W.width / 720; if (g && o.getBoundingClientRect().top < g + 4 * k) o.style.top = (g - W.top + 8 * k) + 'px'; } }   // the overtime pill keeps under an unfolded strip
-    const b = $('plantMap'); if (b.classList.contains('hidden')) return;
+    const b = $('plantMap'); if (b.classList.contains('hidden')) { if (st) staLayout(); return; }
     const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.classList.contains('hidden') ? 0 : e.getBoundingClientRect().bottom - w.top; };
     b.style.top = Math.max(bot('hud') + 8 * u, bot('goal') + 8 * u, bot('bView') + 10 * u, bot('bOT') + 10 * u) + 'px'; if (st) staLayout();
   }
@@ -16563,12 +16762,12 @@ const SHOP_PICS = {
   const FAM = { cone: 'plant', gyr: 'plant', mill: 'mill', vsi: 'vsi' }, famOf = (id) => FAM[id] || 'bench', kept = {}; let prepN = 0;
   const copyG = () => JSON.parse(JSON.stringify(Machine.G));
   const withG = (p, f) => { const g = copyG(); putBack(Machine.G, p.G); try { return f(); } finally { putBack(Machine.G, g); } };   // (its own layout while its code runs)
-  const prepKey = (id) => [id, save.seed, save.day, save.quarry || 0, JSON.stringify(save.up)].join('|'), lookKey = () => Look.tag + H + Render.RS;
+  const prepKey = (id) => [id, conePlan().map(p => p.key + Math.round(p.t)).join(), save.seed, save.day, save.quarry || 0, JSON.stringify(save.up)].join('|'), lookKey = () => Look.tag + H + Render.RS;
   function prepDrop(f) { for (const k in kept) if (!f || k === f) { const p = kept[k]; delete kept[k]; try { withG(p, () => p.sim.dispose && p.sim.dispose()); } catch (e) { console.error(e); } if (k === 'mill' && kept.vsi) kept.vsi.done = false; if (k === 'vsi' && kept.mill) kept.mill.done = false; } }
-  const staMake = (def, w) => { const s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
-    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id], plant: Object.keys(Stations.places(save)), feed: feedOf(def.id), kit: kitOf(def.id) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
+  const staMake = (def, w, P = conePlan()) => { const s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
+    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id], plant: ['jaw'], pile: P.length ? { mm: P[0].mm.slice(), left: P[0].t } : { mm: [32, 63], left: 0 }, scale: TL, kit: kitOf(def.id) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
   function staPrep() {   // one more machine, if there is a family without: the ones he ran last first
-    if (!save || saver) return; const L = mine(), last = (save.sta && save.sta.last) || ''; for (const f in kept) if (!L.some(d => d.id === kept[f].id) || kept[f].key !== prepKey(kept[f].id)) prepDrop(f);
+    if (!save || saver) return; const L = Career.machineToday(save) === 'cone' ? mine() : [], last = (save.sta && save.sta.last) || ''; for (const f in kept) if (!L.some(d => d.id === kept[f].id) || kept[f].key !== prepKey(kept[f].id)) prepDrop(f);
     const def = L.slice().sort((a, b) => (b.id === last) - (a.id === last)).find(d => !kept[famOf(d.id)] && !(st && famOf(st.id) === famOf(d.id))); if (!def) return;
     const g = copyG(), w = mode === 'shift' ? weather : Career.weather(save, save.day);
     try { const s2 = staMake(def, w); kept[famOf(def.id)] = { id: def.id, key: prepKey(def.id), def, sim: s2, w, G: copyG(), look: '', done: false }; } catch (e) { console.error(e); } finally { putBack(Machine.G, g); }
@@ -16590,20 +16789,19 @@ const SHOP_PICS = {
   }
   function prepTick() { if (!paused && !stBusy && ++prepN % 30 === 0 && Object.values(kept).some(p => !p.done)) prepStep(); }
   let stFit0 = null;
-  function staOpen(id) {
+  function staOpen(id, P) {
     const def = Stations.get(id); if (!def || !mine().includes(def)) return;
     if (tCur || tq.length) { tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null; }
     setTool(null); brVis = null; sl = null; br = null; sim.pry = null; pid = null; panP = null; pinching = false; touches.clear(); callTool(''); help = null; helpT = 0;
-    if (!sim.rate) { sim.rateBegin(save.prodAvg > 0 && save.lastHist ? { tps: save.prodAvg * 0.85 / DAY_LEN, hist: save.lastHist, byMat: (() => { const d = Career.deposit(save), t = Object.values(d).reduce((a, b) => a + b, 0) || 1, o = {}; for (const k in d) o[k] = d[k] / t; return o; })() } : null); if (plant && Plant.of(plant, 'jaw').prob) sim.rateHold(true); }
     const G = copyG(), f = famOf(id); let s2 = null, heard = false; if (kept[f] && kept[f].key !== prepKey(id)) prepDrop(f);
-    try { if (kept[f]) { const p = kept[f]; delete kept[f]; s2 = p.sim; heard = p.heard; putBack(Machine.G, p.G); } else s2 = staMake(def, weather); }
+    try { if (kept[f]) { const p = kept[f]; delete kept[f]; s2 = p.sim; heard = p.heard; putBack(Machine.G, p.G); } else s2 = staMake(def, weather, P); }
     catch (e) { putBack(Machine.G, G); toast('This machine is being serviced today. Try again tomorrow.', 3200, 'bad'); throw e; }
-    s2.feed = feedOf(id); s2.kit = kitOf(id); if (!s2.kit.auto && s2.set) s2.set.auto = false; kitUp(s2); st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], tips: {}, tip: '', tipAt: 0, back: heard };
+    s2.kit = kitOf(id); if (!s2.kit.auto && s2.set) s2.set.auto = false; kitUp(s2); st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], tips: {}, tip: '', tipAt: 0, back: heard };
     if (s2.on && !heard) s2.on((t) => { const k = { trip: 6, tramp: 7, bounce: 5, relief: 5 }[t]; if (k) shake = Math.max(shake, k); if (t === 'trip') buzz(160); });
-    staMem().last = id; const D = sim.D; D.sta = D.sta || {}; if (!D.sta[id]) { D.sta[id] = { t: 0, g: 0, kg: 0 }; studioEv('station', { k: id, day: save.day }); }
+    studioEv('station', { k: id, day: save.day });
     wrap.classList.add('sta'); wrap.classList.remove('far'); show('stG', true); show('stTools', true);
-    if (plant) plantArrive(id); staBuild(); I18N.flush(); staLayout();
-    const V = viewsOf(def, s2); st.k = def.timeK || clamp(Math.sqrt(720 / staFit(V.near).Z * s2.mmpx / 3000), 0.6, 1);   // time as at the jaw: slower the closer the picture is
+    staBuild(); I18N.flush(); staLayout();
+    const V = viewsOf(def, s2); st.k = def.timeK || clamp(Math.sqrt((V.near[2] - V.near[0]) * s2.mmpx / 3000), 0.6, 1);   // time as at the jaw: slower the closer the picture is
     staView('near', true); hudT = 0; stillT = 0; staDraw(0.016); acc = 0;
     if (!(save.sta && save.sta.seen[id]) && !(window.RC_NOTOUR && DEV())) { staMem().seen[id] = 1; staHelp(true); }
   }
@@ -16641,7 +16839,7 @@ const SHOP_PICS = {
     for (const i of [1, 0, 2]) {   // the setting where the jaw has its plates, then the feeder, then the speed
       const r0 = R[i]; if (!r0) continue; const r = { ...r0 }, steps = i === 0 && !kit.vfd, byHand = !kit.hydro && GAPS.test(r0.id); if (steps) r.big = r.step = (r.max - r.min) / 5;   // (without the variable speed: five fixed steps)
       const d = document.createElement('div'); d.className = 'gauge feedctl'; d.dataset.row = r.id;
-      d.innerHTML = `<div class="gv"><span class="lab"></span><b class="v"></b>${i === 0 && !steps ? `<div class="fslw"><input type="range" class="fsl" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"></div>` : ''}<div class="fc"><button class="m" aria-label="Less">−</button><button class="p" aria-label="More">+</button></div>${i === 0 && st.level ? '<s class="lv"><u></u><i></i></s>' : ''}${i === 0 ? '<span class="lab" id="stLoad"></span>' : ''}<span class="lab sub"></span></div>`; box.append(d);
+      d.innerHTML = `<div class="gv"><span class="lab"></span><b class="v"></b>${i === 0 && !steps ? `<div class="fslw"><input type="range" class="fsl" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"></div>` : ''}<div class="fc"><button class="m" aria-label="Less">−</button><button class="p" aria-label="More">+</button></div>${i === 0 && st.level ? '<s class="lv"><u></u><i></i></s>' : ''}<span class="lab sub"></span></div>`; box.append(d);
       r.lab0 = r.lab; r.l = d.querySelector('.lab'); r.v = d.querySelector('.v'); r.sub = d.querySelector('.sub'); r.inp = d.querySelector('input'); r.i = i; r.drag = 0; write(r.l, r.lab);
       const set = (v) => { if (byHand && s.m.state === 'run') { staSay(['Stop the machine first. Without hydraulics the gap is changed by hand.', 'warn']); return; } r.set(clamp(Math.round((v - r.min) / r.step) * r.step + r.min, r.min, r.max)); r.drag = 0.6; staUi(); };
       const hold = (b, k) => { let t = 0, n = 0; const end = () => { clearTimeout(t); t = 0; }, go = () => { set(r.get() + (r.big || r.step) * k); n++; t = setTimeout(go, n < 2 ? 380 : 110); }; b.onpointerdown = (e) => { e.preventDefault(); if (paused) return; end(); n = 0; go(); }; b.onpointerup = b.onpointerleave = b.onpointercancel = end; stLoops.push(end); };
@@ -16660,7 +16858,8 @@ const SHOP_PICS = {
     const buyAuto = () => [offer && offer.hint || 'Feed control is not fitted. Buy it in the office or in the pause menu.', 'warn'];
     if (hand) {
       for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
-      if (au) all.push({ t: 'Feed', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price) : 'AUTO', badgeOn: buyAuto, locked: !kit.auto, small: () => au.auto.get() && kit.auto ? 'by itself' : fr.get() > 0 ? 'on' : 'off', on: () => { if (kit.auto) return au.auto.tog(); if (fr.get() > 0) { st.fed = fr.get(); fr.set(0); } else fr.set(st.fed || (fr.min + fr.max) / 2); } });
+      // as Tip load at the jaw: a tap is a load, the AUTO badge is the driver who keeps coming (feed control)
+      if (au) all.push({ t: 'Tip load', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price) : 'AUTO', badgeOn: () => kit.auto ? au.auto.tog() : buyAuto(), locked: !kit.auto, small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
       extra.push(help);
     } else {
       while (all.length < 3 && !all.some(b => b.help)) all.push(help);
@@ -16670,7 +16869,7 @@ const SHOP_PICS = {
     if (power) all.push(power);
     const row = (T, all, more) => { T.innerHTML = ''; T.style.gridTemplateColumns = `repeat(${all.length},1fr)`; return all.map(b => {
       const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
-      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto'; q.textContent = b.badge; if (b.locked) q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); }; e.prepend(q); b.q = q; }
+      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto'; q.textContent = b.badge; q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); staUi(); }; e.prepend(q); b.q = q; }
       e.onclick = () => { if (paused || !st) return; Sound.ui('click'); if (more) staMore(false); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; }); };
     st.btns = row($('stTools'), all).concat(extra.length ? row($('stMore'), extra, true) : []); st.auto = au; staMore(false); show('stMoreB', extra.length > 0);
     staUi();
@@ -16681,7 +16880,7 @@ const SHOP_PICS = {
   // what the machine says: a message after a button at once, its own warnings when they have lasted a moment and not over and over
   function staSay(m) { const [t, c] = Array.isArray(m) ? m : [m, '']; if (typeof t !== 'string' || !t || !st) return; st.tips[t] = st.time; st.tipAt = st.time + 2; toastNow(t, 3400, c === 'bad' ? 'bad' : ''); if (tCur) tCur.sta = true; }
   function staTips(dt) {
-    const U = st.def.ui; if (!U.tip) return; const [t, c] = st.sim.feed && st.sim.feed.empty ? [$('mapStone').textContent, 'warn'] : U.tip(st.sim) || ['', '']; if (t !== st.tip) { st.tip = t; stTipT = 0; return; } if (!c || !t) return;
+    const U = st.def.ui; if (!U.tip) return; const [t, c] = U.tip(st.sim) || ['', '']; if (t !== st.tip) { st.tip = t; stTipT = 0; return; } if (!c || !t) return;
     if ((stTipT += dt) < 1.1 || st.time < st.tipAt || nCur || (tCur && tCur.msg === t)) return; if (st.tips[t] !== undefined && st.time - st.tips[t] < (c === 'bad' ? 14 : 40)) return;
     st.tips[t] = st.time; st.tipAt = st.time + 4; toast(t, 3600, c === 'bad' ? 'bad' : ''); if (tCur) tCur.sta = true;
   }
@@ -16691,14 +16890,14 @@ const SHOP_PICS = {
     for (const r of st.rows) {
       const v = r.get(), h = r.show ? r.show(v) : String(Math.round(v)); if (r.h !== h) { r.h = h; r.v.innerHTML = h; }
       if (r.drag > 0) r.drag -= 0.1; else if (r.inp && Math.abs(+r.inp.value - v) >= r.step) r.inp.value = v;
-      if (r.i === 0) { write(r.sub, Math.round(Stations.tph(s)) + ' t/h out'); put('stLoad', loadText(st.id)); if (r.bar) { const b = st.level, x = +b.get() || 0; r.bar.style.transform = `scaleX(${clamp(x / b.max, 0, 1).toFixed(3)})`; r.bar.style.background = x > b.hot ? '#ff6a50' : b.band && x < b.band[0] ? '#ffb52e' : ''; } }
+      if (r.i === 0) { write(r.sub, Math.round(Stations.tph(s)) + ' t/h out'); if (r.bar) { const b = st.level, x = +b.get() || 0; r.bar.style.transform = `scaleX(${clamp(x / b.max, 0, 1).toFixed(3)})`; r.bar.style.background = x > b.hot ? '#ff6a50' : b.band && x < b.band[0] ? '#ffb52e' : ''; } }
       else if (r.i === 1 && st.wear) { const b = st.wear, x = clamp((+b.get() || 0) / b.max, 0, 1), worn = /wear|worn|liner/i.test(val(b.lab) + (val(b.sub) || '')) && !b.band ? 1 - x : x; write(r.sub, 'Wear parts ' + Math.round(worn * 100) + ' %'); klass(r.sub, 'lab sub' + (worn < 0.2 ? ' low' : '')); }
       else write(r.sub, '');
     }
     for (const b of st.btns) { write(b.e.querySelector('span'), String(val(b.t))); write(b.e.querySelector('small'), val(b.small) || ''); if (b.q && !b.locked) b.q.classList.toggle('on', !!st.auto.auto.get()); klass(b.e, 'tb ' + (val(b.cls) || '')); }
   }
   function staHud() {
-    if (!st) return; staUi(); staTips(0.1); mapUi();
+    if (!st) return; staUi(); staTips(0.1);
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c);
     {   // More: over the scale bar, in Show all over the row of panels; the toasts over it
       const b = $('stMoreB'); if (b.getClientRects().length) {
@@ -16706,7 +16905,7 @@ const SHOP_PICS = {
         if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; wrap.style.setProperty('--mt', y + h + 8 + 'px'); } }
     }
     put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } }
-    const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('hProd', b > 0 ? '+' + kr(b) + ' for running it well' : st.sim.set && st.sim.set.auto ? 'Bonus: 60% on AUTO' : 'Run it well for a bonus');
+    const R = coneRun, q = R && R.P[R.i]; if (q) put('hProd', st.sim.pile.left > 0.5 ? `${tt(st.sim.pile.left)} t of ${PNAME[q.key]} left` : 'Pile used up');
   }
   // ---------- its picture ----------
   // near: the machine's first view, close up like the jaw. far: its widest one
@@ -16733,7 +16932,7 @@ const SHOP_PICS = {
   function staZoom(x, y, f) {
     const V = staViews(), C = st.C, lo = staFit(V.far, st, true).Z * 0.85, Z = clamp(C.Z * f, lo, staFit(V.near).Z * 3.5);
     // pinched out past the widest view: back to the whole yard, with this machine in the middle
-    st.out = C.Z * f < lo ? (st.out || 1) * C.Z * f / lo : 1; if (st.out < OUT && !stBusy) { staGo('jaw', null, true); return; }
+    st.out = C.Z * f < lo ? (st.out || 1) * C.Z * f / lo : 1; st.out = 1;
     f = Z / C.Z;
     st.C = { Z, ox: x - (x - C.ox) * f, oy: y - (y - C.oy) * f }; staFree(); staClamp();
   }
@@ -16762,7 +16961,7 @@ const SHOP_PICS = {
   // a block on its way up: the view eases down until it hangs in sight under the map, and back when the hoist is empty
   function staHoist(dt) {
     const s = st.sim, L = s.hand && s.lift; if (!L) { if (st.hoisted) { st.hoisted = false; staView('near'); } return; }
-    if (L.ph !== 'up' && !(L.ph === 'hang' && L.hangT < 0.8)) return; const w = wrap.getBoundingClientRect(), top = ($('plantMap').getBoundingClientRect().bottom - w.top) * 720 / (w.width || 1) + 14, d = top - (st.C.oy + s.liftBox().y0 * st.C.Z);
+    if (L.ph !== 'up' && !(L.ph === 'hang' && L.hangT < 0.8)) return; const w = wrap.getBoundingClientRect(), top = st.top + 14, d = top - (st.C.oy + s.liftBox().y0 * st.C.Z);
     if (d > 0) { st.hoisted = true; staFree(); st.C.oy += Math.min(d, 900 * dt); }
   }
   function staCam(dt) {   // eased towards the chosen view
@@ -16770,16 +16969,39 @@ const SHOP_PICS = {
     const g = st.goal, C = st.C; if (!g) return; const k = 1 - Math.exp(-dt * 8), Z = Math.exp(Math.log(C.Z) + (Math.log(g.Z) - Math.log(C.Z)) * k), f = Math.abs(g.Z - C.Z) > 1e-5 ? (Z - C.Z) / (g.Z - C.Z) : k;
     C.Z = Z; C.ox += (g.ox - C.ox) * f; C.oy += (g.oy - C.oy) * f; if (Math.abs(Z / g.Z - 1) < 0.002 && Math.abs(C.ox - g.ox) + Math.abs(C.oy - g.oy) < 0.6) { st.C = { ...g }; st.goal = null; }
   }
-  // clock: the shift's own seconds in this picture, the same as at the jaw
-  const AUTO_PAY = 0.6;   // AUTO keeps a machine going; the full bonus is for a player who feeds it himself
-  function staStep(dt, clock) {
-    staHold(dt); sim.skip = 1; sim.rateStep(clock); const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd; st.time += dt * spd; 
+  // returns the seconds of the shift this picture was: the clock follows the machine, so its tonnes and the time can never drift apart
+  function staStep(dt) {
+    staHold(dt); sim.skip = 1; const s = st.sim, spd = st.k * (save.speed === 2 ? 2 : 1); st.acc += dt * spd;
     // the steps are cut to fill the picture exactly (never longer than STEP), so the movement is even from picture to picture;
-    // a phone that cannot keep up gets a slower machine, not a growing pile of steps
+    // a phone that cannot keep up gets a slower machine and a slower clock, not a growing pile of steps
     const cap = Math.max(1, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / (st.ms || 1)))), n = Math.min(cap, Math.ceil(st.acc / STEP - 1e-3)), h = Math.min(STEP, st.acc / Math.max(1, n)), t0 = performance.now();
-    if (n > 0 && h > 1e-5) { const tools = s.hand && (s.pry || s.lift); for (let i = 0; i < n; i++) { if (tools) s.handStep(h); s.step(h); } if (s.hand) for (const e of s.fx) if (!e._h) { e._h = 1; liftFx(e); } st.ms = (st.ms || 1) + ((performance.now() - t0) / n - (st.ms || 1)) * 0.1; }
-    st.acc = 0;
-    const x = sim.D.sta[st.id]; if (s.feed && s.feed.empty) return; x.t += clock; x.g += Stations.good(s) * (s.set && s.set.auto ? AUTO_PAY : 1) * clock; x.kg += Stations.tph(s) / 3.6 * clock * TL;
+    st.acc = 0; if (!(n > 0 && h > 1e-5)) return 0;
+    const tools = s.hand && (s.pry || s.lift); for (let i = 0; i < n; i++) { if (tools) s.handStep(h); s.step(h); } if (s.hand) for (const e of s.fx) if (!e._h) { e._h = 1; liftFx(e); } st.ms = (st.ms || 1) + ((performance.now() - t0) / n - (st.ms || 1)) * 0.1;
+    st.time += n * h; coneTally(n * h); return n * h;
+  }
+  // ---------- the cone's day ----------
+  // coneRun: { P: his piles in the order they are used [{ key, t, mm }], i: the one that is being fed }. The machine itself counts what goes in and comes out (cone.js: pile.left,
+  // D.fedKg, D.madeKg, D.spillKg, grading()); here it becomes the tallies of the shift
+  let coneRun = null;
+  const PNAME = { f3263: '32/63', f63120: '63/120', spreng: 'over 120 mm' }, CONES3 = ['Cone 800', 'Cone 1200', 'Cone 1800'];
+  const conePlan = () => Career.pilesFor(save).map(p => ({ key: p.key, t: p.t, mm: Career.PILE[p.key].mm }));
+  function coneOpen() { const P = conePlan(); if (!P.length) throw new Error('no pile'); staOpen('cone', P); coneRun = { P, i: 0, fed0: P.map(() => 0) }; }
+  function coneTally(dt) {
+    const s = st.sim, D = sim.D, R = coneRun, run = s.m.state === 'run'; if (!R) return; D.runT = (D.runT || 0) + dt; D.dayF = Math.min(1, shiftT / DAY_LEN);
+    if (run) { D.workT = (D.workT || 0) + dt; D.kWh += s.tier.kw * clamp(+s.loadS || +s.load || 0, 0.15, 1.6) * dt * TL / 3600; if (!(s.level > 0.12)) D.idleT = (D.idleT || 0) + dt; }
+    if (s.pile && !(s.pile.left > 1e-6) && !R.out) {   // this pile is used up: the next one that fits, or the last load is in
+      const q = R.P[R.i + 1]; if (q) { const was = R.P[R.i]; R.i++; s.pile.mm = q.mm.slice(); s.pile.left = q.t; s._empty = false; toast(`The ${PNAME[was.key]} is used up. The dumper brings ${PNAME[q.key]} now.`, 4200); }
+      else { R.out = 1; toast('The last load is in: your piles are used up. Run the machine empty, then end the shift.', 5200); }
+    }
+    if (R.out === 1 && s.D.fedKg > 0 && (R.chk = (R.chk || 0) - dt) <= 0) { R.chk = 1; if (s.leftKg() < s.D.fedKg * 0.02 + 300) { R.out = 2; notice({ title: 'The piles are used up', text: ['There is no more stone for the cone. Run the jaw to make some.'], kind: 'warn', snd: 'click', ms: 25, btns: endBtns() }); } }
+  }
+  // what the machine has weighed so far, as the day's tallies. What is still in it goes back on the pile
+  function coneBooks() {
+    if (!st || !coneRun) return; const s = st.sim, D = sim.D, g = s.grading(), all = coneRun.P.reduce((a, p) => a + p.t, 0); let eaten = clamp((s.D.fedKg - s.leftKg()) / 1000, 0, all);
+    D.hist = Array.from(g.t); D.tonnes = g.total; D.spillT = s.D.spillKg / 1000; D.trips = s.D.trips; D.crushes = s.D.crushes; D.fedT = 0; D.dumps = s.D.loads || 0; D.fed = {};
+    if (D.tonnes + D.spillT > all) { const k = all / (D.tonnes + D.spillT); D.hist = D.hist.map(v => v * k); D.tonnes *= k; D.spillT *= k; } eaten = Math.max(eaten, D.tonnes + D.spillT);
+    for (const p of coneRun.P) { const q = Math.min(p.t, eaten); if (q > 0) { D.fed[p.key] = q; eaten -= q; } }
+    const dep = Career.deposit(save), W = Object.values(dep).reduce((a, b) => a + b, 0) || 1; D.byMat = {}; for (const k in dep) D.byMat[k] = D.tonnes * dep[k] / W;
   }
   function staDraw(dt) {
     const s = st.sim, hour = 7 + 8 * shiftT / DAY_LEN; staCam(dt);
@@ -16852,7 +17074,7 @@ const SHOP_PICS = {
       const spd = timeK * (mode === 'shift' ? (save.speed === 2 ? 2 : 1) : 1);
       sim.skip = waiting ? 14 : 1;   // the clock and the repair run ahead, everything you see moves at its own pace
       sdt = dt * spd;
-      if (st) staStep(dt, sdt); else {   // another machine: the jaw goes on as a rate (never two full simulations in one picture)
+      if (st) sdt = staStep(dt); else {
       acc += sdt; let n = 0;
       const maxN = Math.max(2, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / stepMs))), t0 = performance.now();
       while (acc >= STEP && n < maxN) { sim.step(STEP); acc -= STEP; n++; simTime += STEP; }
@@ -16879,13 +17101,12 @@ const SHOP_PICS = {
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
         for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
         if (!st) cssTick(sdt);
-        plantTick(sdt * (sim.skip || 1));
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
         if (shiftT >= DAY_LEN && !otAsked) askOvertime();
         else if (otAsked && shiftT >= DAY_LEN * otEnd) { endShift(false, { good: true, text: otEnd < OT_MAX - 0.01 ? 'It got dark, so the crew went home.' : 'It was 19:00, so the crew went home.' }); }
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
-        goalT -= dt; if (goalT <= 0) { goalT = 0.5; goalsTick(sim.D); }
+        goalT -= dt; if (goalT <= 0) { goalT = 0.5; if (!st) goalsTick(sim.D); }
         if (!st) helpT += sdt * (sim.skip || 1); if (helpT >= 0.5) { helpTick(helpT); helpT = 0; }
         noticeTick(dt); ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
       }
@@ -16894,10 +17115,9 @@ const SHOP_PICS = {
     if (sim && mode === 'shift' && !paused && !st) hoistView(dt);
     if (st) staDraw(dt);
     else if (sim) {
-      if (mode === 'shift') prepTick();
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
-      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime - back, back, shake, plant: yard, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
+      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime - back, back, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
       Sound.update(sim, { hour, beltLoad, active: (mode === 'shift' && !paused) || mode === 'finale' }, dt);
       sim.fx.length = 0;
