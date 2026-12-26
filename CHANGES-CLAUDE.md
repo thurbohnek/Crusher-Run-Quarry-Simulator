@@ -4,6 +4,13 @@
 - `kit` (`breaker`, `auto`, `vfd`, `hydro`, `guard`) på sim-objektet, `KIT` på definisjonen. Mangler `kit`, har maskinen alt. Uten utstyr kjører spilleren den selv.
 - Fast stein blir liggende til den er løsnet med riktig verktøy fra `src/hand.js` (slegge, hammer, spett, kjetting). Feil verktøy sier hvorfor. Fingeren alene løsner ikke stein lenger, bare stål på materen.
 - Leiren mellom valsetennene er nå enkeltbiter, ikke en malt flate.
+
+## 26.12.2026 – the plant on one line (branch st-yard, not merged)
+- Everything stands on the jaw's ground line; below it only the cut through the ground, in both looks. Stone runs right to left through the stages (`Yard.layout`, src/yard_draw.js): belts, elevators, steel floors, screens on top, finished piles, then office, loader, sand works, railway; truck, excavator, drill rig and mobile lines to the right of the ramp.
+- One backdrop for both looks (`Look.far`, `Look.ground`): it follows one law of distance, no swaps. The ground line stays at 61 % of the height while the view is far.
+- Show all opens at a scale that can be read (26 units a metre) round the jaw or the machine he left; pinching further out shows it all. Pinching in on a machine opens it at 55 % of the width.
+- Tests: `yard_test`, `yard_shot` (nothing below the line, pixel by pixel), `yard_pinch` (the real game). `look_test` now compares Classic with 14bdd0f, as the surroundings are meant to be different.
+
 ## 2026-12-26 – én linje, balanse mellom trinnene, håndverktøy ved alle maskiner (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
 - `src/hand.js`: slegge, hydraulisk hammer, brekkstang og kjetting er løftet ut av kjeftens kode og kan brukes ved alle maskiner med en `hand` (se `docs/STATIONS.md`). Kjeften bruker samme kode og oppfører seg som før.
 - Kartet er én rad i samme rekkefølge som linjen: fint til venstre, grovt til høyre. Steinen henger sammen: størrelse fra trinnet før, en silo foran hver maskin, gult lys når den venter på stein.
