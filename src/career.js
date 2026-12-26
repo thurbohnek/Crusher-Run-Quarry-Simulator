@@ -462,7 +462,7 @@ const Career = (() => {
   // a coarse product, crushing that finer would only cost. Nothing is left while chippings are short
   function wanted(s, k) { let have = 0, take = 0; for (const c of CHIPS) { have += s.stock[c] || 0; take += demand(s, c, s.day); } return clamp(have / Math.max(1, take * 1.5) - 0.5, 0, 1) * Math.max(0, s.contracts.reduce((a, c) => a + (c.key === k ? Math.max(0, c.t - c.made) / Math.max(1, c.due - s.day) : 0), 0) + demand(s, k, s.day) - (s.stock[k] || 0)); }
   // split the day's measured gradation into saleable products
-  function classify(s, hist, tonnes) {
+  function classify(s, hist, tonnes, D) {   // D: the shift's tallies, for how well he ran a machine without its whole kit (kitRun)
     const out = {};
     const add = (k, t) => { if (t > 0.01) out[k] = (out[k] || 0) + t; };
     const H = Array.from(hist);
@@ -472,10 +472,10 @@ const Career = (() => {
     // the secondary takes the coarse stream (with capacity), its product is screened with the jaw fines.
     // An impactor has a bigger reduction ratio: more capacity and a finer, more cubical product than a cone
     const hsi = s.up.hsi && !s.up.kjegle, cone = hsi ? 0 : s.up.cone || 0, cap = [260, 520, 1300, 2600, 3600][s.tier] * (hsi ? 1.25 : CONE_CAP[cone]) * (s.up.screen2 ? 1.15 : 1);
-    const coarse = b3263 + b63120 + over, keep32 = cone ? Math.min(b3263, wanted(s, 'f3263')) : 0, keep63 = cone ? Math.min(b63120 + over, wanted(s, 'f63120')) : 0, toSec = Math.min(coarse - keep32 - keep63, cap), left = coarse - toSec;
+    const coarse = b3263 + b63120 + over, keep32 = cone ? Math.min(b3263, wanted(s, 'f3263')) : 0, keep63 = cone ? Math.min(b63120 + over, wanted(s, 'f63120')) : 0, toSec = Math.min(coarse - keep32 - keep63, cap) * kitRun(s, hsi ? 'hsi' : 'cone', D), left = coarse - toSec;
     const sp = hsi ? HSI_SPLIT : CONE_SPLIT[cone]; let vsiT = 0;
     let f04 = H[0] + toSec * sp[0], f48 = H[1] + toSec * sp[1];
-    if (s.up.vsi) { const cap3 = [90, 180, 420, 800, 1100][s.tier], take = Math.min(cap3, f04 * 0.55 + f48 * 0.35), k = take / Math.max(1e-9, f04 * 0.55 + f48 * 0.35); add('f02', vsiT = take * 0.96); f04 -= f04 * 0.55 * k; f48 -= f48 * 0.35 * k; add('f04', take * 0.04); }
+    if (s.up.vsi) { const cap3 = [90, 180, 420, 800, 1100][s.tier], take = Math.min(cap3, f04 * 0.55 + f48 * 0.35) * kitRun(s, 'vsi', D), k = take / Math.max(1e-9, f04 * 0.55 + f48 * 0.35); add('f02', vsiT = take * 0.96); f04 -= f04 * 0.55 * k; f48 -= f48 * 0.35 * k; add('f04', take * 0.04); }
     if (s.up.wash) { const take = Math.min([100, 200, 500, 1300, 1900][s.tier], f04 * 0.85); add('f02', take * WASH_YIELD); f04 -= take; }   // the rest is silt for the settling pond
     add('f04', f04); add('f48', f48); add('f816', H[2] + toSec * sp[2]); add('f1632', H[3] + toSec * sp[3]);
     if (left > 0) { const k = (left - keep32 - keep63) / Math.max(1e-9, coarse - keep32 - keep63); add('f3263', keep32 + (b3263 - keep32) * k); add('f63120', keep63 + (b63120 + over - keep63) * k); }
@@ -714,7 +714,7 @@ const Career = (() => {
   // what a machine is worth is what it cost: things bought before the upgrade to econ 6 keep their old value
   // (no windfall in loans, trade-in or a rescue sale from the upgrade itself)
   function paidK(s, id) { const V = s.oldKit === false ? null : s.veteran; return V && (id === 'tier' ? V.tier === s.tier : (V.owned || []).includes(id)) ? 1 : ek(s); }
-  function valueOf(s, u) { return listOf(s, u) / ek(s) * paidK(s, u.id); }
+  function valueOf(s, u) { return listOf(s, u) / ek(s) * paidK(s, u.id) * (kitId(u.id) && owned(s, u.id) ? kitWorth(kitOf(s, u.id), kitId(u.id)) : 1); }
   // sizes of the same thing, small to big: only the biggest one stands there. One may be skipped: up.skip names those that were never
   // bought, so that nobody borrows on them or sells them
   const CHAINS = [['breaker', 'breaker2'], ['loader2', 'loader3', 'loader4'], ['kjegle', 'cone1', 'cone2']], chainOf = (id) => CHAINS.find(C => C.includes(id));
@@ -755,18 +755,52 @@ const Career = (() => {
     if (u.id === 'mobile') return [0, 380000, 720000, 1300000, 1300000][s.tier] * k;
     return u.price * k;
   }
-  // a cone takes the place of an impact crusher and the other way round: the old one is traded in like an old jaw, for half the new price at most
-  function tradeOf(s, id) {
-    const u = UPGRADES.find(x => x.id === id), cone = CHAINS[2].includes(id), old = id === 'hsi' && s.up.kjegle ? CHAINS[2][s.up.cone || 0] : cone && s.up.hsi && !s.up.kjegle ? 'hsi' : null;
-    return old ? { id: old, kr: Math.min(Math.round(valueOf(s, UPGRADES.find(x => x.id === old)) * TRADE), Math.round(listOf(s, u) / 2)) } : null;
+  // ---------- the kit of a machine (docs/PLANT.md C): bought bare it is worked by hand, and the parts are bought one by one ----------
+  // up.kit = { cone: { auto, vfd, hydro, guard }, … }, by station (stations.js). No entry for a machine he owns = the whole kit: what was bought
+  // before there were kits, and everything bought fully equipped. The jaw has its own upgrades
+  const PARTS = {
+    auto: { w: 0.35, name: 'Feed control', text: 'Keeps the chamber full by itself: the AUTO button.' },
+    vfd: { w: 0.15, name: 'Variable-speed feeder', text: 'A slider for the feed instead of five fixed steps.' },
+    hydro: { w: 0.3, name: 'Hydraulic adjustment', text: 'Change the gap while it runs. An overload clears itself.' },
+    guard: { w: 0.2, name: 'Magnet and metal detector', text: 'Takes steel off before it goes in.' } };
+  const FOUR = ['auto', 'vfd', 'hydro', 'guard'];
+  // the VSI has no gap to set; the trucks tip straight into the gyratory, so there is no feeder and no belt for a magnet
+  const KIT_OF = { cone: FOUR, hsi: FOUR, vsi: ['auto', 'vfd', 'guard'], mill: FOUR, sizer: FOUR, rolls: FOUR, gyr: ['auto', 'hydro'] };
+  const BARE = 0.7, LOOSE = 1.1;   // a bare machine: of the price, and of what the crew makes with it alone. LOOSE: what the parts cost one by one against the difference
+  const kitId = (id) => CHAINS[2].includes(id) ? 'cone' : KIT_OF[id] ? id : null, partW = (m, p) => PARTS[p].w / KIT_OF[m].reduce((a, x) => a + PARTS[x].w, 0);
+  // what is fitted: always all four keys. A part this machine does not have is true: nothing is locked for want of it. id: a station or an item
+  function kitOf(s, id) { const m = kitId(id) || id, K = s && s.up && obj(s.up.kit) ? s.up.kit[m] : null, o = {}; for (const p of FOUR) o[p] = !obj(K) || !KIT_OF[m] || !KIT_OF[m].includes(p) || !!K[p]; return o; }
+  function kitMissing(s, id) { const m = kitId(id) || id, K = kitOf(s, m); return KIT_OF[m] ? KIT_OF[m].filter(p => !K[p]) : []; }
+  function kitWorth(K, m) { const no = KIT_OF[m].filter(p => !K[p]); return no.length ? 1 - (1 - BARE) * no.reduce((a, p) => a + partW(m, p), 0) : 1; }   // BARE … 1
+  function kitShare(s, id) { const m = kitId(id) || id; return KIT_OF[m] ? kitWorth(kitOf(s, m), m) : 1; }   // of the whole income, when the crew runs it alone
+  function kitRun(s, id, D) { const k = kitShare(s, id); return k < 1 && D ? k + (1 - k) * ranWell(D, id) : k; }   // well run by himself it does what a full one does
+  // the kit a new machine starts with: a cone takes over that of the cone or impact crusher before it, and so on. full = everything
+  function kitNext(s, id, bare) { const m = kitId(id); if (!m || !bare) return null; const old = m === 'cone' || m === 'hsi' ? (s.up.kjegle ? 'cone' : s.up.hsi ? 'hsi' : null) : null; if (old) return kitMissing(s, old).length ? kitOf(s, old) : null; const o = {}; for (const p of KIT_OF[m]) o[p] = false; return o; }
+  function setKit(up, m, K) { const all = Object.assign({}, obj(up.kit) ? up.kit : {}); if (K) { all[m] = {}; for (const p of KIT_OF[m]) all[m][p] = !!K[p]; } else delete all[m]; if (Object.keys(all).length) up.kit = all; else delete up.kit; }   // (a new object: copies of the company share the old one)
+  // a missing part of a machine he owns: { id, part, price, name, text, hint }, or null
+  function kitOffer(s, id, part) {
+    const m = kitId(id) || id, buy = m === 'cone' ? CHAINS[2][s.up.cone || 0] : m; if (!KIT_OF[m] || !owned(s, buy) || !kitMissing(s, m).includes(part)) return null;
+    const P = PARTS[part], base = listOf(s, UPGRADES.find(u => u.id === buy)) / ek(s), price = Math.ceil(base * (1 - BARE) * LOOSE * partW(m, part) / 100) * 100 * ek(s);
+    return { id: m, part, price, name: P.name, text: P.text, hint: `${P.name} is not fitted. Buy it in the office: Equipment → Crushers.` };
   }
-  function priceOf(s, u) { const T = tradeOf(s, u.id); return listOf(s, u) - (T ? T.kr : 0); }
+  function buyKit(s, id, part) {
+    const o = kitOffer(s, id, part); if (!o) return 'no'; if (!(s.money >= o.price)) return 'money';
+    s.money -= o.price; const K = kitOf(s, o.id); K[part] = true; setKit(s.up, o.id, KIT_OF[o.id].every(p => K[p]) ? null : K); s.stats.upgrades = (s.stats.upgrades || 0) + 1; return 'ok';
+  }
+  // a cone takes the place of an impact crusher and the other way round: the old one is traded in like an old jaw, for half the new price at most
+  function tradeOf(s, id, bare) {
+    const u = UPGRADES.find(x => x.id === id), cone = CHAINS[2].includes(id), old = id === 'hsi' && s.up.kjegle ? CHAINS[2][s.up.cone || 0] : cone && s.up.hsi && !s.up.kjegle ? 'hsi' : null;
+    return old ? { id: old, kr: Math.min(Math.round(valueOf(s, UPGRADES.find(x => x.id === old)) * TRADE), Math.round(newOf(s, u, bare) / 2)) } : null;
+  }
+  // bare: a machine at the price without the parts it will not have
+  function newOf(s, u, bare) { const K = kitNext(s, u.id, bare); return K ? Math.round(listOf(s, u) * kitWorth(K, kitId(u.id))) : listOf(s, u); }
+  function priceOf(s, u, bare) { const T = tradeOf(s, u.id, bare); return newOf(s, u, bare) - (T ? T.kr : 0); }
   const has = (s, n) => n === 'sec' ? !!(s.up.kjegle || s.up.hsi) : n === 'T1' ? s.tier >= 1 : owned(s, n);
   // everything about buying one item, whatever the company has: { state, price, parts: [{ id, price }], trade }
   //   buy: for sale. parts: what is bought, in order; what it cannot do without comes first, and price is the sum
   //   own · small: a bigger one stands there already · econ: only in the longer economy · no: not in this build, or not for this jaw
-  // id: an item in UPGRADES, or 'T0'…'T4' for a jaw. Nothing in s changes
-  function offer(s, id) {
+  // id: an item in UPGRADES, or 'T0'…'T4' for a jaw. bare: the machines without their kits (a kit he has already comes along). Nothing in s changes
+  function offer(s, id, bare) {
     const O = (state, more) => Object.assign({ id, state, price: 0, parts: [], trade: null }, more), jaw = /^T(\d)$/.exec(id);
     if (jaw) {
       const T = TIERS[+jaw[1]]; if (!T) return O('no'); if (T.id === s.tier) return O('own'); if (T.id < s.tier) return O('small'); if (T.econ && ek(s) < T.econ) return O('econ');
@@ -777,21 +811,22 @@ const Career = (() => {
     if (id === 'line' && s.up.lines >= 2) return O('own');
     if (u.econ && ek(s) < u.econ) return O('econ');
     if (id === 'mobile' && s.tier > 3) return O('no');   // too heavy to walk
-    const t = Object.assign({}, s, { up: Object.assign({}, s.up), veteran: s.veteran && Object.assign({}, s.veteran) }), parts = [], trade = tradeOf(s, id);
+    const t = Object.assign({}, s, { up: Object.assign({}, s.up), veteran: s.veteran && Object.assign({}, s.veteran) }), parts = [], trade = tradeOf(s, id, bare);
     const add = (x) => {
       const j = /^T(\d)$/.exec(x); if (j) { const T = TIERS[+j[1]], price = tierPrice(t, T) - Math.round(tierValue(t) * TRADE); parts.push({ id: x, price }); putTier(t, T); return; }
       const v = UPGRADES.find(q => q.id === x); for (const n of v.need || []) if (!has(t, n)) add(n === 'sec' ? 'kjegle' : n);
-      parts.push({ id: x, price: priceOf(t, v) }); putUp(t, x);
+      parts.push({ id: x, price: priceOf(t, v, bare) }); putUp(t, x, bare);
     };
     add(id); return O('buy', { price: parts.reduce((a, p) => a + p.price, 0), parts, trade });
   }
   // buys an item with everything it cannot do without, or nothing at all
-  function buyUpgrade(s, id) {
-    const o = offer(s, id); if (o.state !== 'buy' || /^T/.test(id)) return 'no'; if (!(s.money >= o.price)) return 'money';
-    s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
+  function buyUpgrade(s, id, bare) {
+    const o = offer(s, id, bare); if (o.state !== 'buy' || /^T/.test(id)) return 'no'; if (!(s.money >= o.price)) return 'money';
+    s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id, bare); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
     return 'ok';
   }
-  function putUp(s, id) {
+  function putUp(s, id, bare) {
+    const m = kitId(id), K = kitNext(s, id, bare);
     const up = s.up, C = chainOf(id), skip = skipped(up).filter(x => x !== id).concat(C ? C.slice(0, C.indexOf(id)).filter(x => !owned(s, x)) : []);
     if (id === 'breaker') up.breaker = 1; else if (id === 'breaker2') up.breaker = 2;
     else if (id === 'loader2') up.loader = 1; else if (id === 'loader3') up.loader = 2; else if (id === 'loader4') up.loader = 3;
@@ -799,6 +834,7 @@ const Career = (() => {
     else if (CHAINS[2].includes(id)) { up.kjegle = true; up.hsi = false; if (id !== 'kjegle') up.cone = CHAINS[2].indexOf(id); }
     else if (id === 'hsi') { up.hsi = true; up.kjegle = false; if (up.cone) up.cone = 0; }
     else up[id] = true;
+    if (m) { if (m === 'hsi' || m === 'cone') setKit(up, m === 'hsi' ? 'cone' : 'hsi', null); setKit(up, m, K); }
     setSkip(up, id === 'hsi' ? skip.filter(x => !CHAINS[2].includes(x)) : skip);
     if (s.veteran && s.veteran.owned) s.veteran.owned = s.veteran.owned.filter(x => x !== id);   // bought again after a rescue: at today's price, with today's value and income
   }
@@ -855,14 +891,15 @@ const Career = (() => {
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
   function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
+  function crewDay(s, id) { return Math.round(lineDay(s, id) * (s.up[id] ? kitShare(s, id) : 1)); }   // what the crew alone makes with it, as it is equipped
   function ranWell(D, id) { const x = obj(D.sta) && D.sta[id]; if (!obj(x)) return 0; const w = Math.min(+x.g, +x.t) / RUN.full; return w > 0 ? Math.min(1, w) : 0; }
   // [{ id, name, line, base, bonus, well }]: only machines with something to pay
   function stationPay(s, D, prod) {
     const out = [], day = Number.isFinite(D.dayF) ? clamp(D.dayF, 0, 1) : 1;   // dayF: how much of the shift was worked. A shift ended at 07:01 earns no day's income
-    for (const id in LINES) { const b = s.up[id] ? lineDay(s, id) : 0; if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day), bonus: Math.round(b * RUN.line * well), well }); } }
+    for (const id in LINES) { const b = s.up[id] ? lineDay(s, id) : 0; if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day * kitRun(s, id, D)), bonus: Math.round(b * RUN.line * well), well }); } }
     for (const id in SECOND) {
       const well = ranWell(D, id); if (!well || !(id === 'cone' ? s.up.kjegle : id === 'hsi' ? s.up.hsi && !s.up.kjegle : s.up.vsi)) continue;
-      prod = prod || classify(s, D.hist, D.tonnes); const pr = (k) => spotPrice(s, k, s.day), sp = id === 'cone' ? CONE_SPLIT[s.up.cone || 0] : HSI_SPLIT;
+      prod = prod || classify(s, D.hist, D.tonnes, D); const pr = (k) => spotPrice(s, k, s.day), sp = id === 'cone' ? CONE_SPLIT[s.up.cone || 0] : HSI_SPLIT;
       const v = id === 'vsi' ? (prod._vsi || 0) * pr('f02') : (prod._sec || 0) * ['f04', 'f48', 'f816', 'f1632'].reduce((a, k, i) => a + sp[i] * pr(k), 0);
       const bonus = Math.round(v * quality(D.byMat || {}) * RUN.second * well); if (bonus > 0) out.push({ id, name: SECOND[id], line: false, base: 0, bonus, well });
     }
@@ -877,7 +914,7 @@ const Career = (() => {
     const T = TIERS[s.tier];
     const rep = { day, date: dateStr(day), lines: [], costs: [], deliveries: [], events: [] };
     // production into stock
-    const prod = classify(s, D.hist, D.tonnes);
+    const prod = classify(s, D.hist, D.tonnes, D);
     const qm = quality(D.byMat), sta = stationPay(s, D, prod);
     rep.fi = Object.keys(prod).some(k => CHIPS.includes(k)) ? flakiness(s, D.byMat) : null;
     { let tot = 0; for (const k in D.byMat) tot += D.byMat[k]; const soil = tot ? (D.byMat.jord || 0) / tot : 0; rep.soil = soil;
@@ -1099,6 +1136,7 @@ const Career = (() => {
       if (C === CHAINS[0]) up.breaker = Math.min(up.breaker, n + 1); else if (C === CHAINS[1]) up.loader = Math.min(up.loader, n + 1); else { if (n < 0) up.kjegle = false; if (up.cone) up.cone = Math.max(0, n); }
       if (SK.length) setSkip(up, SK.filter(x => !C.includes(x) || C.indexOf(x) < n));
     } else if (id === 'line') up.lines = Math.max(0, up.lines - 1); else up[id] = false;
+    const m = kitId(id); if (m && !(m === 'cone' ? up.kjegle : up[m])) setKit(up, m, null);
   }
   function rescue(s) {
     if (!s.over) return 'no';
@@ -1323,7 +1361,7 @@ const Career = (() => {
   }
   // ---------- the shift so far, as endDay would settle it ----------
   function madeSoFar(s, D) {
-    const prod = Object.assign({}, classify(s, D.hist, D.tonnes)), ln = lineOutput(s, D.hist, D.tonnes).prod;
+    const prod = Object.assign({}, classify(s, D.hist, D.tonnes, D)), ln = lineOutput(s, D.hist, D.tonnes).prod;
     for (const k in ln) prod[k] = (prod[k] || 0) + ln[k]; if (D.armourT > 0.05) prod.armour = (prod.armour || 0) + D.armourT;
     return prod;
   }
@@ -1410,7 +1448,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, bought, offer, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
