@@ -639,7 +639,7 @@ class Sim {
   }
   static blastSpec(save) {
     const P = Sim.BLAST[save.blastPlan || 'normal'] || Sim.BLAST.normal, el = save.up && save.up.blast;
-    const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(save.up && save.up.loader) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.6, 0.4) };
+    const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(save.up && save.up.loader) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.3, 0.4) };   // (maxMm: one block is at most three tenths of a load: with 0.6 two or three giants were the whole load and the jaw ran empty)
   }
   static truckBuckets(lv) { return [24, 60, 96, 144][lv || 0]; }
   // minutes of haul from the bench and back, as game seconds; a second truck waits ready while the first is away
@@ -1209,6 +1209,6 @@ Sim.BLAST = {
   fine: { f: 0.75, kr: 7, name: 'Fine', desc: 'Tight pattern, more explosive. Small rock, few blocks, costs more per tonne.' },
   normal: { f: 1.0, kr: 0, name: 'Normal', desc: 'Standard pattern for the bench.' },
   coarse: { f: 1.8, n: 1.25, kr: -5, name: 'Coarse', desc: 'Wider pattern, less explosive. Cheaper, but many blocks need breaking: for a big jaw.' },
-  xcoarse: { f: 2.8, n: 1.15, kr: -9, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
+  xcoarse: { f: 2.4, n: 1.45, kr: -9, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
 };
 Hand.give(Sim);

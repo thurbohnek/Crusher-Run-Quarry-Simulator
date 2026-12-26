@@ -2796,12 +2796,13 @@ const Render = (() => {
 
   // ---------- effects ----------
   function consumeFx(sim, L) {
+    puffs = 0;
     for (const e of sim.fx) {
       if (e._r) continue; e._r = 1;
       const mat = e.mat ? MATS[e.mat] : null;
       const col = mat ? mixc(mat.fresh, [214, 206, 190], 0.5) : [214, 206, 190];
-      if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1; puff(e.x, e.y, Math.min(14, 2 + e.amount * 5 * k), 60 + e.amount * 30 * k, 14 + e.amount * 10 * k, col); }   // water spray keeps most of it down
-      else if (e.t === 'crush') { puff(e.x, e.y, 3 + Math.min(10, e.mass * 0.6), 80, 20, col); if (Look.on) for (let i = Math.min(7, 2 + e.mass * 0.5); i > 0; i--) chip(e.x, e.y, col); else fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
+      if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1, m = Math.min(1.1, e.amount) * k; puff(e.x, e.y, 1 + m * 3, 55 + m * 25, 11 + m * 8, col); }   // water spray keeps most of it down
+      else if (e.t === 'crush') { puff(e.x, e.y, 2 + Math.min(3, e.mass * 0.3), 75, 15, col); if (Look.on) for (let i = Math.min(7, 2 + e.mass * 0.5); i > 0; i--) chip(e.x, e.y, col); else fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
       else if (e.t === 'sledge') { for (let i = 0; i < 8; i++) chip(e.x, e.y, col); if (e.onSteel) spark(e.x, e.y, 16); }
       else if (e.t === 'breaker') { if (e.hit) chip(e.x, e.y, col); }
       else if (e.t === 'sparks') spark(e.x, e.y, 10);
@@ -2814,7 +2815,10 @@ const Render = (() => {
       else if (e.t === 'magnet') { spark(e.x, e.y, 6); magNew = true; }
     }
   }
+  // A big block breaks in many places at once. Its dust is a puff round the stone, never a cloud that hides the jaw: a few new wisps a picture, fewer the more there are in the air
+  let puffs = 0; const PUFFS = 7, AIR = 46;
   function puff(x, y, n, spd, size, col) {
+    n = Math.min(n, PUFFS - puffs, (AIR - fxp.dust.length) * 0.4 + 1); puffs += Math.max(0, Math.ceil(n));
     for (let i = 0; i < n; i++) { if (fxp.dust.length > (Look.on ? 110 : 260)) fxp.dust.shift(); const a = Math.random() * TAU, s = spd * (0.3 + Math.random()); fxp.dust.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, r: size * (0.5 + Math.random()), life: 0, max: 1.2 + Math.random() * 2, col }); }
   }
   function chip(x, y, col) { if (fxp.chips.length > 140) fxp.chips.shift(); const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, s = 200 + Math.random() * 600; fxp.chips.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 1 + Math.random() * 2.5, rot: Math.random() * 6, vr: (Math.random() - .5) * 30, life: 0, max: 0.5 + Math.random() * 0.6, col }); }
