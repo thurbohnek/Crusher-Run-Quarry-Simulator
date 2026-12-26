@@ -1224,4 +1224,4 @@ Sim.BLAST = {
   xcoarse: { f: 2.4, n: 1.45, kr: -9, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
 };
 Hand.give(Sim);
-Sim.HEAP = 1.2; Sim.WARN = 4; Sim.PRESS = 22;   // (HEAP: with the feeder at full)
+Sim.HEAP = 0.9; Sim.WARN = 4; Sim.PRESS = 22;   // (HEAP: with the feeder at full)
