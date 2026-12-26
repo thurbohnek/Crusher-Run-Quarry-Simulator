@@ -209,6 +209,7 @@
         : heat ? 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.'
           : 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
     else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); if (sim.up.magnet) toast('The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.', 6500); shake = 14; }
+    else if (type === 'heap') { toast('Too much rock over the jaw. Slow the feeder with −, or the motor trips.', 4200, 'bad'); }
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
     else if (type === 'relief') toast(o && o.steel ? 'The hydraulics opened the jaws and let the steel through.' : 'Overload: the hydraulics opened the jaws for a moment.', 2800);
@@ -1642,10 +1643,12 @@
       const t = Career.blockT(items[i].mm); sim.D.armourT = (sim.D.armourT || 0) + t; sim.D.armourFaceT = (sim.D.armourFaceT || 0) + t; items.splice(i, 1);
     }
   }
+  let tipAnyway = 0;
   function feed() {
     if (sim.loader.busy) return false;
     if (sim.loader.cd > 0) { if (!autoFeed) toast(`The truck is on its way back from the bench (${plantMin(sim.loader.cd)}).` + (save.up.truck2 ? '' : ' A second truck keeps the loads coming.'), 1800); return false; }
-    if (!sim.feederRoom()) { toast('The back of the feeder is full. Wait until the rock has moved forward.', 2200); return false; }
+    // a full feeder: AUTO waits for room, he may tip on top of it. The first tap says what it leads to
+    if (!sim.feederRoom()) { if (sim.loader.busy) return false; const t = performance.now(); if (t - (tipAnyway || -1e9) > 5000) { tipAnyway = t; toast('The feeder is full. Tap again to tip on top: it can overfill the jaw.', 3400); return false; } tipAnyway = 0; }
     // a full tipper: the tractor trailer carries ~6 bucket loads, the dump trucks 10 and 16; the blast plan sets the rock size
     const bl = Sim.blastSpec(save), items = [];
     for (let i = 0; i < Sim.truckBuckets(save.up.loader); i++) items.push(...sim.makeLoad(pickMat, bl));

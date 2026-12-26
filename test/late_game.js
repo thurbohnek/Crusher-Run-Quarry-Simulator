@@ -14,6 +14,7 @@ const load = require('./load'), L = load(load.all()); const { Career, UPGRADES, 
 Stations.OPEN = Stations.OPEN || ['cone']; if (!NOMACH) Stations.OPEN = ['cone', 'hsi', 'vsi', ...MACH];   // NOMACH=1 is the game as it is in this release
 if (!NOMACH) for (const id of MACH) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 const TALLY = require('./late_tallies.json');
+if (process.env.BIG) { const k = +process.env.BIG, t = TALLY.find(x => x.tier === 3); for (const f of ['tonnes', 'fedT', 'kWh']) t[f] *= k; t.hist = t.hist.map(v => v * k); t.plan = 'xcoarse'; }   // BIG=1.4: the PE-1200 on Big holes, so many times the tonnes
 const [, , N = 400, SEEDS = 3, SKILL = 0.75, MODE = 'new'] = process.argv, OLD = MODE === 'old';
 const NEW = ['cone1', 'cone2', 'power', 'screen2', 'wash', 'rail'];
 const PRIO = ['vfd', 'T1', 'autogrease', 'blast', 'truck2', 'T2', 'sikt', 'loader2', 'dust', 'kjegle', 'line1', 'T3', 'loader3', 'line2', 'sales', 'stockloader', 'scalper', 'breaker', 'magnet', 'early', 'hydro', 'breaker2', 'vsi', 'T4', 'loader4', 'grapple', 'lights']

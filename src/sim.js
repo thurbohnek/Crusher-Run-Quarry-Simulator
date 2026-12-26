@@ -672,6 +672,15 @@ class Sim {
   }
   // the back part of the feeder is free: room for the next tipper load
   feederRoom() { const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
+  // Overfilled when nobody looks after it (docs/CONE-SHIFT.md 3): how high the rock lies over the mouth, in half squares of the gape. A feeder that gives more than the jaw takes, AUTO
+  // or not, heaps it up; under HEAP nothing is different from before. Over it for WARN seconds: a warning ('heap'). For PRESS seconds: the weight drags on the jaw, the motor climbs and the relay trips
+  mouthHeap() { const G = Machine.G; let A = 0; for (const b of this.rocks) if (!b.rock.passed && b.x < G.FEED.x0 - 20 && b.x > -400 && b.y < G.TOP + 10) A += b.rock.A; return A / (G.GAPE * G.GAPE * 0.5); }
+  heapStep(dt) {
+    const M = this.m; if (M.state !== 'run' || this.demo) { M.press = 0; this.heapT = 0; return; }
+    const h = this.mouthHeap(); this.heapT = h > Sim.HEAP ? (this.heapT || 0) + dt : Math.max(0, (this.heapT || 0) - dt * 3);
+    if (this.heapT > Sim.WARN && this.time - (this.heapSaid ?? -99) > 20) { this.heapSaid = this.time; this.event('heap', { h }); }
+    const want = this.heapT > Sim.PRESS ? Math.min(1.1, 0.35 + (h - Sim.HEAP) * 0.25) : 0; M.press = (M.press || 0) + clamp(want - (M.press || 0), -0.5 * dt, 0.08 * dt);
+  }
   // the block that lies across the feed opening and holds everything back, if any: in the mouth, resting, nearly as wide as the gape
   bridging() {
     const G = Machine.G; let best = null; const w = this.wedge;
@@ -853,6 +862,7 @@ class Sim {
     if (M.state === 'broken') { M.timer -= dt * sk; if (M.timer <= 0) { M.toggleBroken = false; M.state = 'stop'; M.phiFrom = M.phiFree; M.returnT = 1.6; for (const b of this.rocks.slice()) if (b.rock.steel && b.y > G.TOP - 40 && b.y < G.BELT_Y) { this.removeRock(b); this.D.scrap++; } this.emit('repaired'); } }
     Machine.drive(this, dt);
     this.handStep(dt);   // tools that pull on bodies (hand.js)
+    if (this.stepN % 30 === 0) this.heapStep(30 * dt);
     // feeder: vibration walks the stones down the pan; speed set by the operator (0 = off)
     { const F = G.FEED, on = M.state === 'run' || M.state === 'relief';   // interlocked with the crusher
       const v = (on && !this.metalStop(dt) ? Sim.feedMm(this.save) : 0) / this.mmpx, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
@@ -1212,3 +1222,4 @@ Sim.BLAST = {
   xcoarse: { f: 2.4, n: 1.45, kr: -9, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
 };
 Hand.give(Sim);
+Sim.HEAP = 6; Sim.WARN = 3; Sim.PRESS = 12;
