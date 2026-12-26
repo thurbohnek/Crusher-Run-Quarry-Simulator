@@ -20,7 +20,7 @@ const VSI760 = { id: 'vsi', name: 'VSI 760', mmpx: 1, kw: 160, kg: 9800, K: 10, 
 class VsiSim extends MillBase {
   constructor(s, o = {}) {
     const T = VSI760, S = o.set && typeof o.set === 'object' ? o.set : {}, n = MillBase.num; super(T, s, o);
-    this.set = { tip: n(S.tip, T.tip, T.tipR[0], T.tipR[1]), cas: n(S.cas, 20, T.casR[0], T.casR[1]), tph: n(S.tph, o.kit && !o.kit.auto ? 108 : 90, 0, T.tph[1]), auto: S.auto !== false }; this.setKit(o.kit); this.lane = 0; this.bedLast = [null, null];
+    this.set = { tip: n(S.tip, T.tip, T.tipR[0], T.tipR[1]), cas: n(S.cas, 20, T.casR[0], T.casR[1]), tph: n(S.tph, o.kit && !o.kit.auto ? 108 : 90, 0, T.tph[1]), auto: S.auto !== false }; this.setKit(o.kit); this.lane = 0; this.bedIn = [];
     const W = Array.isArray(S.wear) ? S.wear : [], B = Array.isArray(S.broken) ? S.broken : []; this.wear = [0, 1, 2].map(i => n(W[i], 0, 0, 1.1)); this.broken = [0, 1, 2].map(i => B[i] ? 1 : 0); this.wearK = [0, 1, 2].map(() => 0.88 + this.rng() * 0.24); this.pileT = n(S.pile, 0, 0, 90);
     this.bed = [new Float64Array(VG.NB), new Float64Array(VG.NB)]; const b0 = Math.max(0.82, n(S.bed, 0, 0, 1)); this.bedM = new Float64Array(VG.NB); for (let j = 0; j < VG.NB; j++) { this.bedM[j] = VsiSim.bedMax(VG.ROOF + (j + 0.5) * VG.DY); this.bed[0][j] = this.bed[1][j] = this.bedM[j] * b0; } this.bal.in += this.bedKg();
     this.bin = 0; this.binMix = []; this.pit = []; this.pitKg = 0; this.lid = 0; this.cas = [[], []]; this.outDebt = 0; this.rotDebt = 0; this.casDebt = 0; this.bareT = 0; this.jet = 0; this.wetT = 0; this.nextWet = 80 + this.rng() * 90; this.nextSteel = lerp(T.STEELS[0], T.STEELS[1], this.rng()); this.binRun = 0;
@@ -54,9 +54,9 @@ class VsiSim extends MillBase {
     const T = this.tier, M = this.m, open = M.state === 'run' && M.w > 0.7 * M.w0 && this.lid < 0.01 && !this.svc && this.pitKg < 12, c = this.set.cas / 100, cap = 200 / 3.6 / this.K, want = Math.min(cap, (this.bin / T.BIN) * 1.7 * cap); if (!open || this.bin <= 0) return;
     this.binRun += want * dt * 36; const J = this.jam, plug = J && J.kind === 'plug' && J.set ? 0.45 : 1; this.rotDebt = Math.min(0.7, this.rotDebt + want * (1 - c) * plug * dt); this.casDebt = Math.min(0.7, this.casDebt + want * c * dt);
     const Q = this.binMix; while (Q.length && (this.rotDebt > 0 || this.casDebt > 0)) {
-      const p = Q.shift(); this.bin -= p.kg; const s = this.rng() < 0.5 ? -1 : 1; p.vr = (this.rng() - 0.5) * 14; this.parts.push(p); p.gone = 0;
-      if (this.casDebt > this.rotDebt && !p.mat.steel) { this.casDebt -= p.kg; p.st = 5; p.s = s; p.q = 0; p.o = (this.rng() - 0.5) * 60; p.vx = 0; p.vy = 0; p.x = s * VG.CAS[0][0]; p.y = VG.CAS[0][1]; }
-      else { this.rotDebt -= p.kg; p.st = 6; p.s = s; p.x = (this.rng() - 0.5) * 130; p.y = VG.HOP[1][1]; p.vx = 0; p.vy = 300; }
+      const cs = this.casDebt > this.rotDebt; let at = 0; if (cs) { let far = 0; for (let i = 0; i < Q.length; i += 1 + (Q.length >> 7)) { const q = Q[i]; if (!q.mat.steel && q.ry > -530 && q.ry < -425 && Math.abs(q.rx) > far) { far = Math.abs(q.rx); at = i; } } } const p = Q[at]; if (at) Q.splice(at, 1); else Q.shift(); this.bin -= p.kg; const s = this.rng() < 0.5 ? -1 : 1; p.vr = (this.rng() - 0.5) * 14; this.parts.push(p); p.gone = 0;
+      if (this.casDebt > this.rotDebt && !p.mat.steel) { this.casDebt -= p.kg; p.st = 5; p.s = s; p.q = 0; p.o = (this.rng() - 0.5) * 60; p.vx = 0; p.vy = 0; if (at) { p.s = p.rx < 0 ? -1 : 1; p.x0 = p.rx * p.s; p.y0 = p.ry; } else { p.x0 = VG.CAS[0][0]; p.y0 = VG.CAS[0][1]; } p.x = p.s * p.x0; p.y = p.y0; }
+      else { this.rotDebt -= p.kg; p.st = 6; p.s = s; p.x = clamp(p.rx, -78, 78); p.y = clamp(p.ry, VG.HOP[1][1] - 10, VG.HOP[1][1] + 34); p.vx = 0; p.vy = 300; }
     }
     if (this.bin < 0) this.bin = 0;
   }
@@ -106,7 +106,7 @@ class VsiSim extends MillBase {
     const bare = d < 14; if (bare) { this.bareT = 1; if (this.rng() < 0.12) this.emit('impact', { x: p.x, y: p.y, v: 5, m: 1.5, steel: true, mat: p.mat.key }); }
     this.blow(p, v, bare ? 0.36 : 0.62, s); p.vx = -s * (120 + 420 * this.rng()); p.vy = -260 * this.rng() + 160 * this.rng(); p.vr = (this.rng() - 0.5) * 30;
     // some of it stays in the bed until the bed is as thick as it can lie
-    if (!p.mat.steel && p.size < 30 && this.rng() < 0.5) { const i = this.bedRoom(b); if (i >= 0) { b[i] += p.kg / VsiSim.KGA; p.gone = 1; this.bedLast[s > 0 ? 1 : 0] = p; } }
+    if (!p.mat.steel && p.size < 30 && this.rng() < 0.5) { const i = this.bedRoom(b); if (i >= 0) { b[i] += p.kg / VsiSim.KGA; p.gone = 1; if (this.bedIn.length < 40) this.bedIn.push({ s: s > 0 ? 1 : 0, p }); } }
     if (d > 24 && d > this.bedM[j] * 0.85 && this.rng() < 0.4) { const t = Math.min(6, d * 0.1); b[j] -= t; const q = this.grain(p.x, p.y, -s * (60 + 200 * this.rng()), -120 * this.rng(), t * VsiSim.KGA, 2 + 8 * this.rng(), p.mat.steel ? this.pickMat() : p.mat, 0.1); if (q) q.hitT = this.time; }
   }
   // where a stone comes to rest: the bed grows as a heap from the shelf up the wall, never steeper than it can lie
@@ -124,7 +124,7 @@ class VsiSim extends MillBase {
     const P = this.parts, g = this.g, M = this.m, tip = M.w * VG.R / 1000, C = this.cas, T = this.tier, port = [this.portAt(-1), this.portAt(1)]; C[0].length = C[1].length = 0;
     // the chute under the machine lets only so much through an hour, less when the stone is wet: the rest piles up under the rotor
     const cap = T.OUTCAP * (this.wetT > 0 ? 0.42 : this.weather.wet > 0.4 ? 0.7 : 1) * (this.svc && this.svc.kind === 'clear' ? 4 : 1) / 3.6 / this.K; this.outDebt = Math.min(0.2, this.outDebt + cap * dt);
-    while (this.pit.length && this.outDebt > 0) { const p = this.pit.shift(); this.pitKg -= p.kg; this.outDebt -= p.kg; p.gone = 0; p.st = 1; p.x = clamp(p.x, -240, 240); p.y = VG.OUTY + 8; p.vy = 240; p.vx = (this.rng() - 0.5) * 80; P.push(p); } if (!this.pit.length) this.pitKg = 0;
+    while (this.pit.length && this.outDebt > 0) { const p = this.pit.shift(); this.pitKg -= p.kg; this.outDebt -= p.kg; p.gone = 0; p.st = 1; { const l = this.chuteX(p.ry) - p.r; p.x = clamp(p.rx, -l, l); p.y = p.ry; } p.vy = 240; p.vx = (this.rng() - 0.5) * 80; P.push(p); } if (!this.pit.length) this.pitKg = 0;
     const n0 = P.length; for (let i = 0; i < n0; i++) { const p = P[i]; if (p.st === 0 && !p.hot && p.y < 60 && p.y > VG.ROOF && Math.abs(p.x) < 600) C[p.x > 0 ? 1 : 0].push(p); }
     for (let i = 0; i < n0; i++) {
       const p = P[i]; if (p.gone) continue; p.rot += p.vr * dt;
@@ -133,7 +133,7 @@ class VsiSim extends MillBase {
         case 8: { p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const d = VsiSim.deck(p.x) - p.lay; if (p.y > d) { p.y = d; p.st = 4; p.vy = 0; p.vr = -4; } break; }   // from the machine above, down on the screen
         case 9: {   // falling into the hopper; it lies there until the gate lets it go
           p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const top = lerp(VG.HOP[1][1], VG.HOP[0][1] + 20, clamp(this.bin / T.BIN, 0, 1)); if (p.x > 250) p.vx = -Math.abs(p.vx) * 0.3; if (p.y > top - this.lid * 230) { this.bin += p.kg; p.gone = 2; this.binMix.push(p); this.rest(p); if (this.rng() < 0.15) this.emit('impact', { x: p.x, y: p.y, v: 2, m: p.kg * 6, mat: p.mat.key }); } break; }
-        case 5: { p.q += dt * 3.2; const [A, B] = VG.CAS, k = Math.min(1, p.q * p.q); p.x = p.s * (lerp(A[0], B[0], k) + p.o * k); p.y = lerp(A[1], B[1], k); if (k >= 1) { p.st = 0; p.vx = p.s * 40 * this.rng(); p.vy = 420; } break; }
+        case 5: { p.q += dt * 3.2; const [A, B] = VG.CAS, k = Math.min(1, p.q * p.q); p.x = p.s * (lerp(p.x0, B[0], k) + p.o * k); p.y = lerp(p.y0, B[1], k); if (k >= 1) { p.st = 0; p.vx = p.s * 40 * this.rng(); p.vy = 420; } break; }
         case 6: p.vy += g * dt; p.y += p.vy * dt; if (p.y > -48) { p.st = 7; p.y = -48; p.vy = 0; p.ty = VG.YM + 26 + (this.rng() - 0.5) * 84; p.wait = 0; } break;
         case 7: {   // out along the rotor's arms, onto the stone packed in the pocket, and out when a port comes round
           const a = Math.abs(p.x), v = (180 + a * 6.5) * clamp(M.w / this.wRated(), 0.12, 1.2); if (a < 316) { p.x += p.s * v * dt; p.y += (p.ty - p.y) * Math.min(1, dt * 14); } else { p.wait += dt; const q = port[p.s > 0 ? 1 : 0]; if (q >= 0 || p.wait > 0.5) {
@@ -166,7 +166,7 @@ class VsiSim extends MillBase {
       const top = VG.OUTY - this.pitTop(); if (p.y > top) { if (p.mat.steel) { p.st = 1; p.y = Math.max(p.y, VG.OUTY + 8); p.x = clamp(p.x, -240, 240); return; } this.pit.push(p); this.pitKg += p.kg; p.y = top; p.gone = 2; this.rest(p); }
     }
   }
-  pitTop() { return clamp(this.pitKg - 0.4, 0, 15) * 24; }
+  pitTop() { return clamp(this.pitKg - 0.4, 0, 15) * 14; }
   chuteX(y) { return y < 330 ? 846 : y < 560 ? lerp(846, 590, (y - 330) / 230) : y < 850 ? 590 : lerp(590, 300, clamp((y - 850) / 110, 0, 1)); }
   serviceStep(dt) {
     const S = this.svc, M = this.m; let up = 0;
