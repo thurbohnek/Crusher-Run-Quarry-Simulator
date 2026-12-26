@@ -21,7 +21,7 @@
   function make(s, o = {}) {
     const size = sizeOf(s), T = CONES[size], q = o.set && typeof o.set === 'object' ? o.set : {}, own = q.size === size;   // another cone since last time: its own setting
     let mat = 'gneis', mats = null; try { mats = MillBase.matsOf(s); } catch (e) { /* the usual rock */ } try { const d = Career.deposit(s); mat = Object.keys(d).sort((a, b) => d[b] - d[a]).find(k => MATS[k] && !MATS[k].soil) || mat; } catch (e) { /* the usual rock */ }
-    const sim = new ConeSim({ size, seed: o.seed, mat, mats, plant: o.plant, feed: o.feed, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
+    const sim = new ConeSim({ size, seed: o.seed, mat, mats, kit: o.kit, feed: o.feed, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
     if (own && fin(q.rpm)) sim.setRpm(clamp(q.rpm, T.rpm * 0.7, T.rpm * 1.25));
     if (own && q.auto === false && fin(q.tph)) { sim.set.auto = false; sim.set.tph = clamp(q.tph, 0, T.tph[1] * 1.1); }
     // what stations.js asks of a machine, where cone.js does not say it itself
@@ -34,17 +34,17 @@
   const M0 = (s) => s.m.state;
   function start(s) {
     if (M0(s) === 'run') { s.stop(); return null; }
-    if (M0(s) === 'trip') return ['The motor has tripped on a full chamber. Press Clear first.', 'bad'];
+    if (M0(s) === 'trip') return [s.has('hydro') ? 'The motor has tripped on a full chamber. Press Clear first.' : Stuck.tripText(s), 'bad'];
     if (s.clearing > 0) return ['Wait until the bowl is down again.', 'warn'];
     s.start(); return null;
   }
   function tip(s) {
-    const M = s.m;
+    const M = s.m, st = Stuck.tip(s); if (st) return st;
     if (M.state === 'trip') return ['The motor has tripped. Press Clear, then Start.', 'bad'];
     if (s.clearing > 0) return ['Bowl up. The chamber empties.', 'warn'];
     if (M.state === 'stop') return ['Stopped. Press Start.', 'warn'];
     if (s.tramp) return ['Steel! The bowl lifts to let it pass.', 'warn'];
-    if (s.jam) return [s.jam.hand ? 'Hold on until it tips.' : 'A slab lies across the opening. Hold a finger on it to pry it loose.', s.jam.hand ? '' : 'bad'];
+    if (!s.has('guard') && s.rocks.some(b => b.rock.steel && b.y < -180)) return ['Steel on the belt! Tap it before it goes in.', 'bad'];
     if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
     if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the setting.', 'bad'];
     if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight. Open the setting.', 'bad'];
@@ -58,10 +58,10 @@
     return ['Filling the chamber.', ''];
   }
   Stations.add({
-    id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE,
+    id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT, SAY: { block: 'A block is stuck in the hopper.' },
     owned: (s) => !!s.up.kjegle, make,
     ui: {
-      views: (s) => ({ Close: ConeSim.near(s.below), Whole: s.below ? [-900, -860, 960, 1640] : [-1500, -860, 960, 1200], Side: [90, -170, 640, 460] }),
+      views: { Close: ConeSim.near, Whole: [-1500, -860, 960, 1200], Side: [90, -170, 640, 460] },
       rows: (s) => [
         { id: 'feed', lab: 'Feed', min: 0, max: Math.round(s.tier.tph[1] * 1.1 / 10) * 10, step: 5, big: 10, get: () => s.set.auto ? (s.feedNow || 0) : s.set.tph, set: (v) => { s.set.auto = false; s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
           auto: { get: () => s.set.auto, tog: () => { s.set.auto = !s.set.auto; if (!s.set.auto) s.set.tph = Math.round((s.feedNow || 0) / 5) * 5; return s.set.auto ? 'Auto: the feeder follows the level in the hopper.' : 'Manual feed: keep the level in the green.'; } } },
@@ -70,7 +70,7 @@
       ],
       btns: (s) => [
         { t: () => M0(s) === 'run' ? 'Stop' : 'Start', small: () => M0(s) === 'trip' ? 'clear first' : 'crusher', cls: () => M0(s) === 'run' ? 'red' : M0(s) === 'stop' && !(s.clearing > 0) ? 'green' : '', on: () => start(s) },
-        { t: 'Clear', small: 'lift the bowl', cls: () => M0(s) === 'trip' ? 'call' : '', on: () => s.clear() ? ['The cylinders lift the bowl. The chamber empties onto the belt.', 'warn'] : null },
+        ...(s.has('hydro') ? [{ t: 'Clear', small: 'lift the bowl', cls: () => M0(s) === 'trip' ? 'call' : '', on: () => s.clear() ? ['The cylinders lift the bowl. The chamber empties onto the belt.', 'warn'] : null }] : []),
         ...(s.reline ? [{ t: 'New liners', small: () => `${Math.round((s.wear || 0) * 100)}% worn`, cls: () => s.wear > 0.85 ? 'call' : '', on: () => { s.reline(); return 'New liners in the head and the bowl.'; } }] : [])
       ],
       gauges: (s) => [
@@ -80,7 +80,7 @@
         { lab: 'Efficiency', sub: '', get: () => s.good || 0, max: 1, band: null, hot: 9 }
       ],
       tip,
-      help: ['Stone is squeezed between the swinging head and the bowl. Keep the chamber full: that is what pays.', 'A slab lies across the opening? Hold a finger on it to pry it loose.', 'A smaller setting pays better but works the motor harder. If it trips: Clear, then Start.']
+      help: ['Stone is squeezed between the swinging head and the bowl. Keep the chamber full: that is what pays.', 'A block stuck in the hopper? Split it with the sledge. A slab further down? Stop, then the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
     }
   });
 })();

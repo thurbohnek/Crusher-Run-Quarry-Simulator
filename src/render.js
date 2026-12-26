@@ -2786,7 +2786,7 @@ const Render = (() => {
     const br = opt.breaker;
     if (br && sim.up.breaker) {
       // pedestal boom from the right catwalk; hammer scaled to a real 1.4 m tool, kept readable
-      const B = sim.hand.blow, s = clamp(1.0 / mm, 0.3, 0.7); if (!B) return;
+      const B = sim.hand.blow, s = clamp(1.0 / mm, 0.3, 0.7); if (!B || B.own) return;   // (own: the machine draws its boom itself)
       const tx = br.x, ty = br.y + (br.on ? (Math.random() - .5) * 3 : 0);
       const l1 = 360, l2 = 330, dx = tx - B.x, dy = ty - B.y, d = clamp(Math.hypot(dx, dy), 60, l1 + l2 - 1);
       const base = Math.atan2(dy, dx), cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), a1 = base + Math.acos(clamp(cosA, -1, 1));
