@@ -148,7 +148,7 @@
         if (Look.on) { Look.under(g, sim, weather, C, L); LookM.legs(g, [F.x1 - 110], F.y1 + 24, 1130); Look.ramp(g, sim, weather); } else {
           g.fillStyle = '#3a3c3f'; g.fillRect(F.x1 - 110, F.y1 + 24, 18, 1106 - F.y1); const rg = lin(g, 0, rY, 0, 1130, [0, '#8a7d68'], [1, '#5f5546']); g.fillStyle = rg; g.beginPath(); g.moveTo(xA, 1130); g.lineTo(xA, rY); g.lineTo(xB, rY); g.lineTo(xC, 1130); g.fill(); g.fillStyle = pat('noise'); g.fill(); g.fillStyle = '#5c5850'; g.fillRect(xA - 10, rY - 8, 40, 1138 - rY); }
         stripes(g, xA + 40, rY - 30, xA + 200, rY);
-        if (Look.on) LookM.stacker(g, st, mm); else { const a = st.p0, b = st.head, at = (t) => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]; g.fillStyle = '#34373a'; for (let t = 0.12; t < 0.95; t += 0.16) { const [x, y] = at(t); if (y < 1080) g.fillRect(x - 8, y + 30, 16, 1100 - y); } for (const [c, w, o] of [['#3d3f42', 34, 26], ['#1c1c1c', 14, 0]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a.x, a.y + o); g.lineTo(b.x, b.y + o); g.stroke(); } g.fillStyle = '#4a4d50'; for (const [p, r] of [[b, 26], [a, 22]]) { g.beginPath(); g.arc(p.x, p.y + 6, r, 0, TAU); g.fill(); } }
+        LookM.stacker(g, st, mm);
         if (!Look.on) { g.fillStyle = '#8a8680'; g.fillRect(-900, 1130, 2600, 34); g.fillStyle = pat('noise'); g.fillRect(-900, 1130, 2600, 34); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-900, 1162, 2600, 4); }
         const keep0 = ctx; if (Look.on) { const l = Look.kitLayer(g, sim, C); if (l) { ctx = l; try { Look.props(l, sim, C); drawYardKit(sim, weather, C); } finally { ctx = keep0; } Look.kitDone(g, k); } } else { ctx = g; try { drawYardKit(sim, weather, C); } finally { ctx = keep0; } }
       };

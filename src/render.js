@@ -497,7 +497,7 @@ const Render = (() => {
     const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
-    const E = plantBox(sim), Q = Yard.reach(sim) || [E.x0, E.x1]; cx = clamp(cx, Q[0], Q[1]); cy = clamp(cy, Math.min(E.y0 + 300, 700, 1130 - (Look.LINE() + 40 - CY) / Z), 1150 - lerp(Look.LINE() - 50 - CY, 120, clamp((1000 * Z / sim.mmpx - 40) / 180, 0, 1)) / Z);   // (never mostly ground)
+    const E = plantBox(sim), Q = Yard.reach(sim) || [E.x0, E.x1]; cx = clamp(cx, Q[0], Q[1]); if (!sim.isPlant) cx = Yard.held(sim, cx, 1000 * Z / sim.mmpx); cy = clamp(cy, Math.min(E.y0 + 300, 700, 1130 - (Look.LINE() + 40 - CY) / Z), 1150 - lerp(Look.LINE() - 50 - CY, 120, clamp((1000 * Z / sim.mmpx - 40) / 180, 0, 1)) / Z);   // (never mostly ground)
     // in "Show all" the ground line stays where it is on the screen: the picture grows up and sideways from it. Near the close-up the view is free
     if (!sim.isPlant) { const u = clamp((Z / Z0 - 0.5) / 0.35, 0, 1), w = u * u * (3 - 2 * u); if (w < 1) cy = lerp(1130 - (Look.LINE() - CY) / Z, cy, w); }
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
@@ -510,6 +510,7 @@ const Render = (() => {
   function zoomAt(sim, sx, sy, f) {
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
     cam.uz = clamp(cam.uz * f, Math.min(0.94 * fitZ(sim), c.Z) / c.Z0, 3.2 / c.Z0);
+    if (f > 1 && !sim.isPlant) { const m = Yard.cap(sim, wx + (360 - sx) / (c.Z0 * cam.uz)) * sim.mmpx / 1000; if (c.Z0 * cam.uz > m) cam.uz = Math.max(m, c.Z) / c.Z0; }   // (not closer to a drawing than it is made for)
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
     cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
@@ -1005,12 +1006,8 @@ const Render = (() => {
   }
   // behind the stockpiles, beside the screen: the bigger cones (up.cone 1: 250 kW, 2: 600 kW) in place of the first one, and the washing plant
   function drawBigPlant(sim, C) {
-    const up = sim.up, own = Yard.on(sim); if (!(up.screen2 && !own || up.power)) return;
+    const up = sim.up, own = 0; void own; if (!up.power) return;
     const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), hx = sim.stacker().head.x, gy = 1130;
-    if (up.screen2 && !own) {
-      // two long stackers from under the screen, out over the piles
-      at(hx - P(3600), gy, 0, () => { belt(0, 1700, -7600, 5200, 3); belt(-600, 1200, -13200, 4300, 4); });
-    }
     // the transformer station: a fenced yard with a transformer, insulators and a pylon carrying the line in
     if (up.power) at(P(Yard.yardAt(sim, 'power') + 900), gy, 0, () => {
       line('#7d8388', 170, [900, 0], [1500, 13500]); line('#7d8388', 170, [2700, 0], [2100, 13500]); for (let i = 0; i < 6; i++) { const a = 900 + i * 100, b = 2700 - i * 100, y = i * 2200; line('#8a9095', 80, [a, y], [b - 100, y + 2200]); line('#8a9095', 80, [b, y], [a + 100, y + 2200]); }
@@ -1041,7 +1038,7 @@ const Render = (() => {
       g.fillStyle = '#4d4338'; for (let x = x1 - 1500 * k; x > x0; x -= 1500 * k) g.fillRect(x, 1130 - 270 * k, 620 * k, 90 * k); g.fillStyle = '#b9bec2'; g.fillRect(x0, 1130 - 350 * k, x1 - x0 - 700 * k, 90 * k);
       const base = yC, sx = P(xR - 30200);
       // the silo stands over the track: legs behind the wagon, two steel bins, the belt that fills them
-      at(sx, base, 0, () => { belt(9200, 700, 2600, 9600, 2); for (const x of [-2600, 2300]) line('#3b3f44', 260, [x, 0], [x, 4900]); });
+      at(sx, base, 0, () => { poly('#8d8579', [8300, 0], [9500, 1500], [10700, 0]); belt(8600, 620, 1250, 10350, 2); poly('#6a717b', [8100, 1500], [9500, 1500], [9000, 820], [8500, 820]); rect(8050, 1450, 1500, 90, '#f0b01e'); for (const x of [-2600, 2300]) line('#3b3f44', 260, [x, 0], [x, 4900]); });
       const wagon = (x, full) => at(x, base, 11200, () => {
         for (const w of [1300, 2700, 8500, 9900]) { disc(w, 470, 470, '#1b1c1e'); disc(w, 470, 210, '#6d7277'); } rect(300, 850, 10600, 260, '#2a2d30');
         poly('#8c4a33', [300, 3400], [10900, 3400], [10500, 1700], [8400, 1100], [2800, 1100], [700, 1700]); poly('rgba(255,255,255,.12)', [300, 3400], [10900, 3400], [10850, 3150], [350, 3150]); for (let i = 0; i < 7; i++) rect(1500 + i * 1330, 1250, 130, 2100, 'rgba(0,0,0,.28)');
@@ -1049,7 +1046,7 @@ const Render = (() => {
       }, 260);
       wagon(sx - P(5600), false); wagon(sx + P(6300), true); wagon(sx + P(18200), true);
       at(sx, base, 0, () => {
-        rect(-2900, 4700, 5700, 330, '#3b3f44'); for (const x of [-2650, 50]) { tube(x, 5900, 2550, 3300, [188, 192, 194]); poly('#83888c', [x, 5900], [x + 2550, 5900], [x + 1600, 4950], [x + 950, 4950]); for (const y of [6700, 7600, 8500]) rect(x, y, 2550, 70, 'rgba(0,0,0,.18)'); } rail(-2700, 2650, 9200);
+        rect(-2900, 4700, 5700, 330, '#3b3f44'); for (const x of [-2650, 50]) { tube(x, 5900, 2550, 3300, [188, 192, 194]); poly('#83888c', [x, 5900], [x + 2550, 5900], [x + 1600, 4950], [x + 950, 4950]); for (const y of [6700, 7600, 8500]) rect(x, y, 2550, 70, 'rgba(0,0,0,.18)'); } rail(-2700, 2650, 9200); poly('#6a727c', [800, 10800], [1650, 10800], [1650, 10050], [1350, 9200], [900, 9200], [800, 10050]); rect(-1500, 9330, 2700, 260, '#4a5059'); poly('#6a727c', [-1600, 9600], [-1150, 9600], [-1150, 9200], [-1600, 9200]);
         rect(-650, 4100, 1300, 700, '#d9a21c');
       });
       // the shunter at the left end, nose to the left
@@ -1110,15 +1107,7 @@ const Render = (() => {
     }
     yield;
     // stacker conveyor: from the head of the crusher belt up to the left, over the stockpile
-    if (Look.on) LookM.stacker(g, stackerGeom(sim), mm); else { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
-      const P0 = st.p0, P1 = st.head, along = (k) => ({ x: P0.x + (P1.x - P0.x) * k, y: P0.y + (P1.y - P0.y) * k });
-      for (let k = 0.12; k < 0.95; k += 0.16) { const q = along(k); g.fillStyle = '#34373a'; g.fillRect(q.x - 8, q.y + 30, 16, 1130 - q.y - 30); g.fillRect(q.x - 60, 1120, 120, 12); }
-      g.lineCap = 'round';
-      g.strokeStyle = '#3d3f42'; g.lineWidth = 34; g.beginPath(); g.moveTo(P0.x, P0.y + 26); g.lineTo(P1.x, P1.y + 26); g.stroke();
-      g.strokeStyle = '#1c1c1c'; g.lineWidth = 14; g.beginPath(); g.moveTo(P0.x, P0.y); g.lineTo(P1.x, P1.y); g.stroke();
-      g.fillStyle = '#2a2b2d'; for (let k = 0.02; k < 1; k += 1200 / mm / st.L) { const q = along(k); g.beginPath(); g.arc(q.x, q.y + 12, 10, 0, TAU); g.fill(); }
-      g.fillStyle = '#4a4d50'; g.beginPath(); g.arc(P1.x, P1.y + 6, 26, 0, TAU); g.fill(); g.beginPath(); g.arc(P0.x, P0.y + 6, 22, 0, TAU); g.fill();
-      void ux; void uy; }
+    LookM.stacker(g, stackerGeom(sim), mm);
     // things that give the scale: a 20 l jerrycan, a shovel against the plinth, a cone, hard hat on a hook
     const P = (v) => v / mm;
     const ground = 1130;

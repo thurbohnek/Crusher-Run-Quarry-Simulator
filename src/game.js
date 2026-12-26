@@ -1938,8 +1938,8 @@
     if (id === 'jaw') return jawLive() ? sim.m.block > 0.6 ? 'amber' : 'green' : 'red';
     const s = st.sim; return s.m.state !== 'run' ? 'red' : staTrouble(s) || s.feed && s.feed.empty ? 'amber' : 'green';
   };
-  let yard = null;   // for the lamps in the yard: { id: { state: 'run' | 'warn' | 'stop' } }
-  function mapUi() { const el = $('plantMap'); if (!mapKey) { yard = null; return; } yard = yard || {}; for (const id of Object.keys(Stations.places(save))) (yard[id] = yard[id] || {}).state = { red: 'stop', amber: 'warn' }[lampOf(id)] || 'run'; for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here()));
+  let yard = null;   // for the yard: { id: { state: 'run' | 'warn' | 'stop', tph: what it gives now, mm: how big } }
+  function mapUi() { const el = $('plantMap'); if (!mapKey) { yard = null; return; } yard = yard || {}; for (const id of Object.keys(Stations.places(save))) { const y = yard[id] = yard[id] || {}, x = plant && Plant.of(plant, id); y.state = { red: 'stop', amber: 'warn' }[lampOf(id)] || 'run'; if (x) { y.tph = x.out ? x.tph : 0; y.mm = topOf(id); } } for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here()));
     for (const b of el.querySelectorAll('[data-go]')) { const v = Math.round((loads[b.dataset.go] || 0) * 100), u = b.querySelector('u'); if (u._v !== v) { u._v = v; u.style.width = Math.min(100, v) + '%'; u.className = v > 105 ? 'over' : ''; } }
     const F = st && plant ? Plant.of(plant, st.id).feed : null, m = $('mapStone'); put('mapStone', !F || !F.from.length ? '' : F.empty ? 'Waiting for stone from the ' + F.from.map(q => shortOf(q)).join(' and the ') : `Stone from: ${F.from.map(staName).join(' + ')} · ${F.top} mm · bin\u00a0${Math.round(F.bin * 100)}\u00a0%`); klass(m, F && F.empty ? 'wait' : '');
     const g = $('gLoad'), on = !st && loads.jaw > 0; g.classList.toggle('hidden', !on); if (on) put('gLoad', loadText('jaw')); }
