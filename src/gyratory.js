@@ -225,7 +225,7 @@ class GyrSim {
       if (this.tramp.t > (b.rock.metT > 6 ? 2 : 7)) { this.tramp.t = 0.9; for (const q of this.rocks.slice()) if (!q.rock.steel && q.y > b.y && (q.x > 0) === (b.x > 0) && q.y < b.y + 260 && Math.abs(q.x - b.x) < 130) this.crush(q, { ang: 0, cm: { x: q.x - 9, y: q.y }, cf: { x: q.x + 9, y: q.y }, n: 2, s: b.x > 0 ? 1 : 0 }); } }
     // the packed bed: a tight setting, a full chamber and wet or hard stone make it hard to squeeze (EST)
     const comp = T.stroke / this.gapOpen(), hard = Math.pow(this.mat.is50 / 7.4, 0.6), wet = this.weather.wet > 0.5 ? 1.12 : 1;
-    for (const s of [0, 1]) { const cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, bed = Math.pow(clamp(this.fill[s], 0, 1.25), 1.5) * Math.exp(9 * (comp - 0.246)) * hard * wet * cl; want[s] += T.Fc * 0.5 * bed; M.pendingJ += T.kw * 1000 * 0.42 * bed * ease * dt / this.K; this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.05); }
+    for (const s of [0, 1]) { const cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, bed = Math.pow(clamp(this.fill[s], 0, 1.25), 1.5) * Math.exp(9 * (comp - 0.246)) * hard * wet * cl; want[s] += T.Fc * 0.5 * bed; M.pendingJ += T.kw * 1000 * 0.42 * bed * ease * (M.runup > 0 && !this.has('hydro') ? 0.35 : 1) * dt / this.K; this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.05); }
   }
   trampHit(b, s, dt) {
     if (!this.has('hydro')) { if (!this.tramp || this.tramp.b !== b) { this.D.tramps++; this.event('tramp'); this.emit('sparks', { x: b.x, y: b.y }); } this.tramp = { b, s, up: 0, t: 0, last: this.time }; this.metal = b; this.m.block = Math.max(this.m.block, 3); return; }

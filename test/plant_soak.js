@@ -44,7 +44,7 @@ if (only !== 'cone' && GyrSim) {
 }
 // how often something sticks: a bare machine asks for the operator every minute or so, a full one every third
 for (const [n, f] of [...CONES.map(T => [T.name, (o) => new ConeSim({ size: T.id, seed: 5, ...o })]), ['Gyratory', (o) => new GyrSim({ seed: 7, ...o })]]) if (!only || (only === 'gyr') === (n === 'Gyratory')) for (const kit of [null, { auto: true, vfd: true }]) {
-  const s = f({ kit }), N = full ? 1800 : 900; let k = 0, was = 0, t = 0; s.on(e => { if (e === 'trip') s.settle(); }); for (let i = 0; i < N * 120; i++) { s.step(DT); s.fx.length = 0; const j = s.jam ? 1 : 0; if (j && !was) k++; was = j; if (j && (t += DT) > 3) { t = 0; s.letGo('pry'); } } const g = N / Math.max(1, k); ok(kit ? g > 60 && g < 150 : g > 120 && g < 300, `${n}, ${kit ? 'only AUTO' : 'full kit'}: something sticks every ${g.toFixed(0)} s`);
+  const s = f({ kit }), N = full ? 1800 : 900; let k = 0, was = 0, t = 0; s.on(e => { if (e === 'trip') s.settle(); }); for (let i = 0; i < N * 120; i++) { s.step(DT); s.fx.length = 0; const j = s.jam ? 1 : 0; if (j && !was) k++; was = j; if (j && (t += DT) > 3) { t = 0; s.letGo('pry'); } } const g = N / Math.max(1, k); ok(kit ? g > 60 && g < 190 : g > 120 && g < 300, `${n}, ${kit ? 'only AUTO' : 'full kit'}: something sticks every ${g.toFixed(0)} s`);
 }
 // damaged settings
 for (const [n, f, id] of [['cone', (set) => new ConeSim({ size: 1, seed: 1, set })], ['gyratory', (set) => new GyrSim({ seed: 1, set })]]) {

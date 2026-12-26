@@ -223,7 +223,7 @@ class ConeSim {
   start() { const M = this.m; if (M.state !== 'stop') return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
   stop() { const M = this.m; if (M.state !== 'run') return false; M.state = 'stop'; this.emit('stop'); return true; }
   // ---------- what sticks: a long flat slab across the opening on one side, or a block the jaw let through, too big for the feed opening ----------
-  stuckPose(kind, s) { const k = s ? 1 : -1; return kind === 'slab' ? { x: k * 254, y: -92 + this.bowlB.y, a: k * -0.34 } : { x: k * 186, y: -240 + this.bowlB.y, a: k * 0.32 }; }
+  stuckPose(kind, s) { const k = s ? 1 : -1; return kind === 'slab' ? { x: k * 254, y: -92 + this.bowlB.y, a: k * -0.34 } : { x: k * 140, y: -246 + this.bowlB.y, a: k * 0.32 }; }
   addStuck(kind, x, y) {
     const u = this.rng, slab = kind === 'slab', L = slab ? 118 : 176, h = slab ? 24 : 104, S = slab ? [[-1, -0.5], [-0.8, -1], [0.55, -0.94], [1, -0.3], [0.93, 0.7], [0.2, 1], [-0.88, 0.8]] : [[-1, -0.35], [-0.62, -1], [0.3, -0.96], [0.92, -0.5], [1, 0.32], [0.5, 0.95], [-0.4, 1], [-0.92, 0.5]];
     const p = S.map(([a, b]) => ({ x: a * L + (u() - 0.5) * 8, y: b * h + (u() - 0.5) * 6, f: false })), c = Poly.centroid(p), b = this.addRock(p.map(q => ({ x: q.x - c.x, y: q.y - c.y, f: false })), x, y, 0.03, this.mat, { fol: 0 }); if (b) this.take(b.rock.mass); return b;
@@ -339,7 +339,7 @@ class ConeSim {
     for (const s of [0, 1]) {
       const open = this.gapOpen(s), comp = T.stroke / open, cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, f = this.fill[s], hard = this.mat.is50 / 7.4;
       const bed = Math.pow(clamp(f, 0, 1.2), 1.4) * Math.exp(5.4 * (comp - 0.545)) * Math.pow(hard, 0.8) * cl; this.bed = bed;
-      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * dt / this.K;
+      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * (M.runup > 0 && !this.has('hydro') ? 0.35 : 1) * dt / this.K;
       this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.035);
     }
   }
