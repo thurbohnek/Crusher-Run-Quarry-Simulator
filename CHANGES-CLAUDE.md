@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-27 – ut til `main` og `live` (Ørjan sa ja 00:45)
+- Kjegleknuser man kjører selv (tre størrelser, én maskin per skift), ny grafikk, åtte oversettelser med tyrkisk, «What's new», overfylling av alle kjefter, Big holes, magnetforklaring. Slagknuser og VSI som før; hammermølle, sizer, firevalse og gyratory vises som «Coming soon».
+- MÅL på Ørjans telefon i New: kjegle 60 bilder/s, tegning 2,1 ms; stor kjeft 60 bilder/s, 2,6 ms. PE-400 og PE-900 er ikke målt på telefon.
+- `upgrade_test` mot `457f199`: selskap, maskiner, ordre, penger, Double Pay og reklamefritt er beholdt.
+- Tilbake til forrige: `457f199`.
+
 ## 2026-12-26 – kjegla og kjeften lettere å tegne i New (gren `perf`, ikke målt på telefon etter endringen)
 - Funnet: når bildene et skjermbilde kopierer fra, til sammen er over ca. 32 MB (hele lerret teller), stopper nettleseren midt i bildet og tegner det den har. Ved kjegla lå New på 32,3 MB og Classic på 31,7.
 - Kjegla: omgivelsene er ett bilde, støvet ligger på ett felles ark, vignetten er i kvart størrelse, og steinbildene ligger på felles ark. Nå 20–26 MB i New og 20–30 lerret i stedet for over 50.
