@@ -118,9 +118,9 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
   }
   // Every machine, bare, with stone stuck in it: the player's own finger with sledge, pry bar and chain. A tool that cannot do it says why (once). HANDS=1: only this
   { const [w, h] = SIZES[0], none = { breaker: false, auto: false, vfd: false, hydro: false, guard: false }, done = {};
-    for (const up of [{}, { kjegle: false, cone: 0, hsi: true }]) {
-      const s = big(up); s.up.kit = {}; for (const k of ['cone', 'gyr', 'hsi', 'sizer', 'rolls', 'mill', 'vsi']) s.up.kit[k] = { ...none }; if (up.hsi) s.up.kit.hsi.breaker = true; const p = await page(s, w, h), touch = await finger(p); await shift(p);
-      for (const id of up.hsi ? ['hsi'] : ['cone', 'gyr', 'sizer', 'rolls', 'mill', 'vsi']) {
+    for (const id of ['cone', 'gyr', 'hsi', 'sizer', 'rolls', 'mill', 'vsi'].filter(x => !process.env.ONLY || process.env.ONLY.includes(x))) {   // (a shift each; ONLY=mill,vsi: some)
+      const up = id === 'hsi' ? { kjegle: false, cone: 0, hsi: true } : {}, s = big(up); s.up.kit = {}; for (const k of ['cone', 'gyr', 'hsi', 'sizer', 'rolls', 'mill', 'vsi']) s.up.kit[k] = { ...none }; if (up.hsi) s.up.kit.hsi.breaker = true; const p = await page(s, w, h), touch = await finger(p); await shift(p);
+      {
         const T = `${id}: `; await go(p, id); const kinds = await sta(p, "x => Object.keys(x.def.RATE).filter(k => !['trip', 'steel', 'worn', 'wear', 'clog'].includes(k))"), TOOLS = { hammer: 'sledge', pry: 'pry', lift: 'chain' }; ok(kinds.length > 0, T + 'what can stick: ' + kinds.join(' '));
         for (let n = 0; n < Math.max(2, kinds.length); n++) {
           const kind = kinds[n % kinds.length], first = Object.keys(TOOLS)[(n + (id === 'gyr' || id === 'rolls' ? 1 : id === 'mill' || id === 'sizer' ? 2 : 0)) % 3], order = [first, ...Object.keys(TOOLS).filter(t => t !== first)], log = [];
