@@ -13,7 +13,7 @@
   const Yard = (() => {
     const COL = { gyr: [0, 1], sizer: [0, 0], cone: [2, 1], hsi: [2, 1], vsi: [2, 0], mill: [3, 1], rolls: [3, 0] };          // column, row (1 = upper): used where Stations.MAP says nothing
     const NAME = { gyr: 'GYRATORY', sizer: 'SIZER', cone: 'CONE', hsi: 'IMPACTOR', vsi: 'VSI SAND', mill: 'HAMMER MILL', rolls: 'FOUR-ROLL' };
-    const CONE_K = [0.88, 1.08, 1.3], FAS = 1180, BIG = 1.14, HGT = { gyr: 5900, sizer: 2700, hsi: 2950, vsi: 3000, mill: 3500, rolls: 3100 };   // FAS: the board with the name under each machine. BIG: drawn a little bigger than they are, like the rest of the yard
+    const CONE_K = [0.88, 1.08, 1.3], FAS = 1180, BIG = 1.14, WID = { gyr: 5600, sizer: 3600, hsi: 3900, vsi: 4000, mill: 3300, rolls: 3340, cone: 3500 }, HGT = { gyr: 5900, sizer: 2700, hsi: 2950, vsi: 3000, mill: 3500, rolls: 3100 };   // FAS: the board with the name under each machine. BIG: drawn a little bigger than they are, like the rest of the yard
     const TW = 2700, HW = 2800, BRD = 900;                                                                                             // half the width of a tower and of the gyratory's house
     // ---------- what stands where ----------
     let lay = null, layKey = '';
@@ -27,7 +27,7 @@
       const x1 = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600, head = st.head.x * mm, B = R.length && (T.length || G.length) ? Math.max(x1, 18000) : Math.max(x1, T.length ? 11500 : x1), A = head - (G.length ? T.length ? 18200 : 14500 : 0);
       const h = clamp((1130 - (tr.rampY - (tr.spec.H + tr.spec.axle + 1600) / mm)) * mm + 900, 5600, 8600);
       const L = { ids, A, B, h, cols: [], m: {}, belts: [], piles: [], rot: [], dust: [], top: 0 };
-      const stack = (list, x, w) => { let y = 0; const c = { x, w, items: [] }; for (const id of list) { const k = id === 'gyr' ? 1 : BIG * (id === 'cone' ? CONE_K[clamp(up.cone || 0, 0, 2)] : 1), H = (id === 'cone' ? 2750 : HGT[id]) * k; const it = L.m[id] = { id, x, w, f: y, y: y + FAS, H, k }; c.items.push(it); y += FAS + H; } c.top = y; L.top = Math.max(L.top, y); L.cols.push(c); return c; };
+      const stack = (list, x, w) => { let y = 0; const c = { x, w, items: [] }; for (const id of list) { const k = id === 'gyr' ? 1 : BIG * (id === 'cone' ? CONE_K[clamp(up.cone || 0, 0, 2)] : 1), H = (id === 'cone' ? 2750 : HGT[id]) * k; const it = L.m[id] = { id, x, w, f: y, y: y + FAS, H, k, wide: WID[id] * k }; c.items.push(it); y += FAS + H; } c.top = y; L.top = Math.max(L.top, y); L.cols.push(c); return c; };
       const belt = (id, x0, y0, xb, yb, o = {}) => L.belts.push(Object.assign({ id, x0, y0, x1: xb, y1: yb }, o));
       if (G.length) { const c = L.g = stack(G, Math.max(A, head - 40000) + 10300, HW), x = c.x + HW; L.top = Math.max(L.top, c.top + 4300); belt(G[0], x + 480, 500, x + 3250, 2900, { legs: 2 }); L.piles.push({ x: x + 3650, h: 2050, big: 1 }); L.dust.push({ id: G[0], x: x + 3650, y: 2300 }); L.dust.push({ id: G[G.length - 1], x: c.x, y: c.top + 200 }); }
       if (T.length) { const c = L.t = stack(T, clamp(B - (R.length ? 13900 : 9000), 3600, 5000), TW), x = c.x - TW, two = T.length > 1; L.feed = { x0: head - 7600, y0: 900 - h, x1: x + 1500, y1: c.top + 650 };
@@ -263,5 +263,14 @@
       const box = (id, x0, y0, x1, y1) => { const a = X(x0), b = X(x1), t = Y(y1), u = Y(y0), px = Math.max(6, (min - (b - a)) / 2), py = Math.max(6, (min - (u - t)) / 2); if (x < a - px || x > b + px || y < t - py || y > u + py) return; const d = Math.hypot(Math.max(0, a - x, x - b), Math.max(0, t - y, y - u)) + Math.hypot(x - (a + b) / 2, y - (t + u) / 2) * 0.01; if (d < bd) { bd = d; best = id; } };
       for (const id of L.ids) { const m = L.m[id]; box(id, m.x - m.w, L.h + m.f, m.x + m.w, L.h + m.y + m.H); } box('jaw', -900, 0, F.x1 * mm, (1130 - Math.min(F.y1, 150)) * mm); return best;
     }
-    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, layout };
+    // the machine whose own box is at x, y, and how much of the screen's width it fills: game.js goes to it when it is big enough
+    function near(x, y) {
+      const sim = last; if (!sim || sim.isPlant) return null; const L = layout(sim); if (!L) return null; const C = camFor(sim), mm = sim.mmpx, X = (x - C.ox) / C.Z * mm, Y = (1130 - (y - C.oy) / C.Z) * mm - L.h;
+      for (const id of L.ids) { const m = L.m[id], p = 500; if (Math.abs(X - m.x) < Math.max(m.w, m.wide / 2) + p && Y > m.f - 100 && Y < m.y + m.H + (m === L.cols.find(c => c.x === m.x).items.slice(-1)[0] ? 700 : 0)) return { id, part: m.wide / mm * C.Z / 720 }; } return null;
+    }
+    // "Show all" with one machine in the middle, a little closer than the whole plant
+    function around(sim, id) {
+      const L = layout(sim), m = L && L.m[id]; showAll(sim); if (!m) return; const mm = sim.mmpx, Z = Math.min(camBase(sim).Z * 1.5, 0.2 * 720 * mm / m.wide); lookAt(sim, m.x / mm, 1130 - (L.h * 0.75 + (m.f + m.y + m.H) / 2 * 0.6) / mm, Z);
+    }
+    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, near, around, layout };
   })();

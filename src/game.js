@@ -1698,13 +1698,13 @@
       // one move event never zooms or pans by much: a glitchy touch cannot throw the camera away
       const f = clamp(n.d / pinch.d, 0.85, 1.18), dx = clamp(n.mx - pinch.mx, -90, 90), dy = clamp(n.my - pinch.my, -90, 90);
       Render.zoomAt(sim, n.mx, n.my, f); Render.panBy(sim, dx, dy);
-      pinch = n;
+      pinch = n; if (f > 1) yardInto(n.mx, n.my);
     }
   });
   const tEnd = (e) => { if (!touches.has(e.pointerId)) return; if (st && st.tap && st.tap.id === e.pointerId) staTapEnd(); touches.delete(e.pointerId); if (st && flick) { flick.q = scr(e); if (e.type !== 'pointercancel') flickEnd(); flick = null; } if (touches.size < 2) pinch = null; if (touches.size === 0) pinching = false; };
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
-  cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); if (e.deltaY < 0) yardInto(p.x, p.y); }, { passive: false });
   $('bView').onclick = () => { if (!sim) return; if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
@@ -1948,14 +1948,15 @@
     el.classList.remove('hidden'); paused = true;
   }
   const SLIDE = 260; let slideT = 0;
-  function staGo(id, dir) {
+  // all: back to the jaw's picture, but the whole yard with the machine he comes from in the middle
+  function staGo(id, dir, all) {
     const from = here(); if (stBusy || mode !== 'shift' || id === from || (id !== 'jaw' && !mine().some(d => d.id === id))) return;
     stBusy = true; staTapEnd(); help = null; callTool('');
     const P = Stations.places(save), a = P[from] || [0, 0], b = P[id] || [0, 0]; if (!dir) dir = b[0] !== a[0] ? [Math.sign(b[0] - a[0]), 0] : [0, Math.sign(b[1] - a[1]) || 1];
     // the old picture stays on the screen while the new one is made ready behind it, then both move
     const old = $('stSlide'), g = old.getContext('2d'); if (old.width !== cv.width || old.height !== cv.height) { old.width = cv.width; old.height = cv.height; } g.drawImage(cv, 0, 0);
     old.style.transition = cv.style.transition = 'none'; old.style.transform = 'none'; old.classList.remove('hidden');
-    try { plantLeave(from); if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); else plantArrive('jaw'); }
+    try { plantLeave(from); if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); else plantArrive('jaw'); if (all && !st) Render.showAround(sim, from); }
     catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'station ' + id }); if (st) { st.broken = true; staClose(); } else staHome(); }
     if (!st) { stillT = 0; Render.frame(sim, save, weather, { dt: 0.001, hour: 7 + 8 * shiftT / DAY_LEN, time: simTime, back: 0, shake: 0, plant: yard }); }
     cv.style.transform = `translate(${dir[0] * 100}%,${dir[1] * 100}%)`; void cv.offsetWidth; mapUi();
@@ -1988,6 +1989,14 @@
     if (st || !mapKey || typeof Render.yardHit !== 'function' || !Render.isFar(sim)) return false;
     let id = null; try { id = Render.yardHit(p.x, p.y); } catch (e) { console.error(e); }
     if (!id || id === 'jaw') { if (id) Render.resetView(); return !!id; } Sound.ui('click'); staGo(id); return true;
+  }
+  // pinching in on a machine in the yard is going to it: when it fills this much of the width its own picture takes over. The fingers
+  // that are still down do nothing more until they have been lifted (staOpen and staClose forget them). INTO: before the yard's bench
+  // begins to fade (alpha in yard_draw.js); 0.55 when it no longer does
+  const INTO = 0.28, OUT = 0.86;
+  function yardInto(x, y) {
+    if (st || stBusy || paused || !mapKey || typeof Render.yardNear !== 'function') return; let q = null; try { q = Render.yardNear(x, y); } catch (e) { console.error(e); }
+    if (q && q.part >= INTO) staGo(q.id);
   }
   // Machine.G is the layout of the jaw. A machine built on sim.js lays it out for itself while it runs and puts it back (dispose):
   // checked here, the jaw must find it exactly as it was
@@ -2144,7 +2153,10 @@
     C.ox = one(C.ox, v[0], v[2], 0, 720 - SIDE); C.oy = one(C.oy, v[1], v[3], st.top, st.bot);
   }
   function staZoom(x, y, f) {
-    const V = staViews(), C = st.C, Z = clamp(C.Z * f, staFit(V.far, st, true).Z * 0.85, staFit(V.near).Z * 3.5); f = Z / C.Z;
+    const V = staViews(), C = st.C, lo = staFit(V.far, st, true).Z * 0.85, Z = clamp(C.Z * f, lo, staFit(V.near).Z * 3.5);
+    // pinched out past the widest view: back to the whole yard, with this machine in the middle
+    st.out = C.Z * f < lo ? (st.out || 1) * C.Z * f / lo : 1; if (st.out < OUT && !stBusy) { staGo('jaw', null, true); return; }
+    f = Z / C.Z;
     st.C = { Z, ox: x - (x - C.ox) * f, oy: y - (y - C.oy) * f }; staFree(); staClamp();
   }
   // A finger on the machine: its own tap(x, y, phase) is asked first (world px, 'down' | 'move' | 'hold' | 'up'). When 'down' returns true
@@ -2165,7 +2177,7 @@
     const p = touches.get(e.pointerId), n = scr(e); touches.set(e.pointerId, n); if (stBusy) return;
     if (st.tap) { const T = st.tap; if (T.id !== e.pointerId) return; T.p = n; if (Math.hypot(n.x - T.at.x, n.y - T.at.y) > 14) { T.at = n; T.t = 0; } staCallTap(n, 'move'); return; }
     const o = [...touches.entries()].filter(([k]) => k !== e.pointerId).pop(), k = o ? 0.5 : 1;
-    if (o) { const q = o[1]; staZoom((n.x + q.x) / 2, (n.y + q.y) / 2, clamp((Math.hypot(n.x - q.x, n.y - q.y) || 1) / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 0.85, 1.18)); }
+    if (o) { const q = o[1]; staZoom((n.x + q.x) / 2, (n.y + q.y) / 2, clamp((Math.hypot(n.x - q.x, n.y - q.y) || 1) / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 0.85, 1.18)); if (!st || stBusy) return; }
     else if (Math.hypot(n.x - p.x, n.y - p.y) < 0.5) return;
     st.C.ox += clamp(n.x - p.x, -120, 120) * k; st.C.oy += clamp(n.y - p.y, -120, 120) * k; staFree(); staClamp();
   }
