@@ -19,7 +19,7 @@
     // ---------- what stands where ----------
     let lay = null, layKey = '';
     const stageOf = (id) => typeof Stations !== 'undefined' && Stations.STAGE && Stations.STAGE[id] || STAGE[id];
-    function owned(up) { return typeof Stations === 'undefined' ? [] : Stations.owned({ up }).map(d => d.id).filter(id => DES[id]); }
+    function owned(up) { return typeof Stations === 'undefined' || !Stations.YARD ? [] : Stations.owned({ up }).map(d => d.id).filter(id => DES[id]); }
     function layout(sim) {
       const up = sim.up, mm = sim.mmpx, st = sim.stacker(), F = Machine.G.FEED, tr = sim.trGeom(), ids = owned(up);
       const key = [ids.join(), ['cone', 'sikt', 'screen2', 'power', 'sales', 'early', 'stockloader', 'grapple', 'truck2', 'wash', 'rail', 'blast', 'lines', 'loader'].map(k => +(up[k] || 0)).join(), sim.tier.id, mm, Look.tag].join('|'); if (key === layKey) return lay;

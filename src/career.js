@@ -75,7 +75,7 @@ const UPGRADES = [
 for (const u of UPGRADES) u.req = (s) => { const o = Career.offer(s, u.id); return o.state === 'buy' && o.parts.length === 1; };
 // a grown-up plant on the longer economy
 function big(s) { return (s.econ || 1) > 1 && s.tier >= 3; }
-function built(id) { return typeof Stations !== 'undefined' && !!Stations.get(id); }
+function built(id) { return typeof Stations !== 'undefined' && !!Stations.get(id) && Stations.OPEN.includes(id); }
 
 // ---------- milestones: the first ones teach the game, the later ones mark the way to a real quarry ----------
 // check(s, D, f): s = save, D = today's counters (null between shifts), f = flags the UI sets (s.goals.flags)
