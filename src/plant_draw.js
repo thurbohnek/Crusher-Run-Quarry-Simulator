@@ -408,6 +408,12 @@
     }
     const waitReady = (sim) => { for (const e of sim.mats) waitSheet(e[0]); };
     function waitOne(p, x, y, a) { if (hid(x, y, p.r)) return; const S = waitSheet(p.mat), i = p.sh.i, w = WC * p.k / 0.98; ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(S.c, (i % 5) * WC, (i / 5 | 0) * WC, WC, WC, -w / 2, -w / 2, w, w); ctx.rotate(-a); ctx.translate(-x, -y); }
+    // a stone that has just left the feeder looks as it did there until the machine has hold of it, and then goes softly over to its own picture
+    function chamberStone(b, L, P) {
+      const r = b.rock, p = r.was; if (!p) { drawRock(b, L, P.weather); return; }
+      if (r.wasT > 0 || b.y > CG.THROAT + 40 || r.dmg > 0 || r.cracks.length) r.wasT += P.dt; const k = r.wasT / 0.3; if (k >= 1 || r.cracks.length && k > 0.4) r.was = null;
+      if (k > 0) drawRock(b, L, P.weather); if (k < 1) { const al = ctx.globalAlpha; ctx.globalAlpha = al * (1 - k); waitOne(p, b.x, b.y, b.a); ctx.globalAlpha = al; }
+    }
     const pose = (p, x, y, a) => { const o = p._o || (p._o = { vx: 0, vy: 0, w: 0, rock: p.rock }); o.x = x; o.y = y; o.a = a; return o; };
     function waitAny(p, x, y, a, L, wx) { if (p.sh) waitOne(p, x, y, a); else if (p.rock) drawRock(pose(p, x, y, a), L, wx); else { ctx.save(); ctx.translate(x, y); ctx.rotate(a); pathOf(ctx, p.poly.map(q => [q.x, q.y])); ctx.fillStyle = '#8b949d'; ctx.fill(); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 6; ctx.stroke(); ctx.restore(); } }
     // ---------- the dumper: its skip tips forward over the lip. 0,0 = the hinge
@@ -458,7 +464,7 @@
       const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
-      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim.parts, L); if (o.fx) o.fx();
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
       head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
     }

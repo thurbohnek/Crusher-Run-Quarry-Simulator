@@ -66,6 +66,7 @@
     id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT, SAY: { block: 'A block is stuck in the hopper.' },
     owned: (s) => !!s.up.kjegle, make,
     ui: {
+      top: -1800,   // the highest thing: the hopper with a heap on it
       views: () => ({ Close: ConeSim.near, Whole: ConeSim.far(typeof Render !== 'undefined' && Render.plant && Render.plant.W ? Render.plant.H / Render.plant.W : 2.1), Side: [90, -170, 640, 460] }),
       rows: (s) => [
         // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not

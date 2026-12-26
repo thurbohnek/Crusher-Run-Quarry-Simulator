@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 kveld – etter Ørjans test av kjeglen (gren `cone-shift`)
+- Steinen over kanten på materen: faller ikke lenger gjennom naboene, og bytter ikke utseende i lufta (`ConeSim.gone`, `chamberStone`).
+- Blink i bakgrunnen ved raskt knip etter en pause er borte (gjaldt alle maskiner, `sceneShow` i render.js). Man kan ikke lenger dra opp i bare himmel ved kjeglen.
+- Haugene på kontoret står i fast rekkefølge; bare den valgte er gul.
+- Cone 1200 har fått litt mer margin (`K` 7,2 til 8,2): den kunne kveles selv ved fornuftig mating.
+- Åpent: Big holes gir for mye penger med PE-1200 (finalen ca. 9 % tidligere i verste fall).
+
 ## 2026-12-26 kl. 18.10 – «What's new» i Settings (gren `cone-shift`)
 - Øverst i Settings, og som knapp på engangskortet etter oppdateringen. Listen er `NEWS` i game.js: neste oppdatering legges øverst.
 

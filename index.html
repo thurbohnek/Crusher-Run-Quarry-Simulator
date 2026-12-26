@@ -5470,7 +5470,7 @@ const Plant = (() => {
    ============================================================ */
 const CONES = [
   { id: 0, name: 'Cone 800', head: 800, mmpx: 0.8, kw: 90, kg: 5400, css: [10, 32], cssStd: 20, feedMm: [25, 96], tph: [40, 170], rpm: 340, K: 8.8, stroke: 24, Fc: 1150e3, ring: 7.2, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.16 },
-  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 250, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, K: 7.2, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 },
+  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 250, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, K: 8.2, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 },
   { id: 2, name: 'Cone 1800', head: 1800, mmpx: 1.8, kw: 600, kg: 68700, css: [19, 64], cssStd: 44, feedMm: [57, 216], tph: [175, 1150], rpm: 240, K: 7, stroke: 53, Fc: 5300e3, ring: 7.2, paint: [[178, 58, 40], [122, 34, 24]], rust: 0.03 }
 ];
 // all in world units (1 unit = mmpx mm); 0,0 = the machine's axis at the top of the crushing face; y down
@@ -5806,11 +5806,12 @@ class ConeSim {
     for (const b of H) {
       const p = b.user;
       if (!p.down) {
-        if (b.x > CG.FEED_X - 2 && b.y < CG.FEED_Y + 60) { this.hw.remove(b); this.toCone(b, p); continue; }
+        if (b.x > CG.FEED_X - 2) p.off = 1; else if (b.x < CG.FEED_X - 160 || b.y < CG.FEED_Y - p.r - 20 && b.x < CG.FEED_X - 30) p.off = 0;   // (one that slides down close to the end of the feeder has still left it)
+        if (p.off && this.gone(b, p)) { this.hw.remove(b); this.toCone(b, p); continue; }
         if (!p.down && b.x < CG.HOP.L[0] + 30 && b.y > CG.HOP.L[1] - 130 && hollow) { b.vx += 2600 * dt; b.sleepT = 0; if (!b.awake) b.wake(); } else   // (nothing stays lying on the plate the dumper tips over)
         // a heap does not stand steeper than stone can lie: what is above that runs down to the nearest edge
         if (b.x < CG.HOP.R[0] + 60 && b.y < CG.HOP.L[1] - 20) { const l = b.x - CG.HOP.L[0] + 110, q = CG.HOP.R[0] + 40 - b.x, e = Math.min(l, q); if (b.y < CG.HOP.L[1] + (l < q ? 0 : 60) - Math.max(0, e) * 0.34) { b.vx += (l < q ? -1 : 1) * 3600 * dt; if (!b.awake) b.wake(); b.sleepT = 0; } }
-        if (b.y > CG.FEED_Y + 150 || b.x < CG.HOP.L[0] - 160) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;
+        if (b.y > CG.FEED_Y + 150 && !p.off || b.x < CG.HOP.L[0] - 160) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;
       } else if (b.type === Phys.DYNAMIC) { p.still = b.vx * b.vx + b.vy * b.vy < 2500 ? (p.still || 0) + dt : 0; if (p.still > 0.4) { b.type = Phys.STATIC; b.invM = b.invI = 0; } }      // lies where it lies
       if (!isFinite(b.x + b.y) || b.y > 1300) { this.hw.remove(b); if (!p.down) this.spilt(b, p); continue; } H[w++] = b;
     } H.length = w; this.lam += (bed / (CG.FEED_X - CG.HOP.r[0]) - this.lam) * Math.min(1, dt * 2.5);   // kilos on each unit of the belt
@@ -5819,11 +5820,18 @@ class ConeSim {
   }
   // over the edge: no longer in the machine, lost from the day
   spilt(b, p, rim) { p.down = 1; if (!rim) { b.mask = 0xFFFD; if (b.x < CG.EDGE) b.vx = Math.min(b.vx, -120 - 260 * this.rng()); } const kg = p.steel ? 0 : p.kg + p.fine; p.fine = 0; if (p.steel) this.bal.steelOut++; this.bal.spill += kg; this.D.spillKg += kg * this.K * this.scale; this.D.spill++; const k = rim ? 'spillT' : 'hopT'; if (this.time - (this[k] ?? -9) > 2.5) { this[k] = this.time; this.event('spill', { x: b.x, at: rim ? 'cone' : 'hopper' }); } }
+  // past the end of the feeder: it changes worlds when it is clear of all the stones that wait, when it meets one of the chamber's, or at the rim. Before that it would fall through its neighbours
+  gone(b, p) {
+    if (b.y > CG.RIM[1] - 60) return true;
+    for (const o of this.rocks) { const R = p.r + o.rock.rad, dx = o.x - b.x, dy = o.y - b.y; if (dx * dx + dy * dy < R * R) return true; }
+    for (const o of this.hop) if (o !== b && !o.user.down) { const R = p.r + o.user.r + 12, dx = o.x - b.x, dy = o.y - b.y; if (dx * dx + dy * dy < R * R) return false; }
+    return true;
+  }
   // off the end of the feeder into the chamber's own world, as the same stone
   toCone(b, p) {
     if (!p.steel) this.inKg.push([this.time, p.kg + p.fine]); let q;
     if (p.steel) { q = this.addRock(p.poly, b.x, b.y, b.a, MATS.steel); this.metal = q; } else { const o = p.rock || p.sh; q = this.addRock(p.poly, b.x, b.y, b.a, p.mat, { tex: p.rock ? p.rock.tex : ConeSim.texAt(p.sh.tex, p.k) }); }
-    if (!q) { if (!p.steel) this.take(-(p.kg + p.fine)); return; } if (!p.steel) { q.setMass(p.kg, p.kg * Poly.inertia(q.rock.poly)); q.rock.mass = p.kg; } q.vx = b.vx; q.vy = b.vy; q.w = b.w; if (p.lodge) q.rock.lodge = { kind: p.lodge, t: 0 };
+    if (!q) { if (!p.steel) this.take(-(p.kg + p.fine)); return; } if (!p.steel) { q.setMass(p.kg, p.kg * Poly.inertia(q.rock.poly)); q.rock.mass = p.kg; } q.vx = b.vx; q.vy = b.vy; q.w = b.w; if (p.sh) { q.rock.was = p; q.rock.wasT = 0; } if (p.lodge) q.rock.lodge = { kind: p.lodge, t: 0 };
     for (let i = 0; i < 2 && p.fine > 0; i++) this.grain(b.x + (this.rng() - 0.5) * p.r, b.y + p.r * 0.5 - this.rng() * 8, b.vx, 0, p.fine / 2, lerp(1, this.tier.feedMm[0] * 0.5, this.rng()), p.mat, 0.12);
   }
   static texAt(t, k) { void k; return t; }
@@ -6141,6 +6149,7 @@ Hand.give(ConeSim);
     id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT, SAY: { block: 'A block is stuck in the hopper.' },
     owned: (s) => !!s.up.kjegle, make,
     ui: {
+      top: -1800,   // the highest thing: the hopper with a heap on it
       views: () => ({ Close: ConeSim.near, Whole: ConeSim.far(typeof Render !== 'undefined' && Render.plant && Render.plant.W ? Render.plant.H / Render.plant.W : 2.1), Side: [90, -170, 640, 460] }),
       rows: (s) => [
         // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
@@ -10822,7 +10831,7 @@ const Render = (() => {
     }
     if (key === sceneKey) {
       if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
-      if ((planeIdle += dt || 0.016) > 1.5) dropPlanes(); moveN = 0;
+      if ((planeIdle += dt || 0.016) > 4) dropPlanes(); moveN = 0;
       if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
       show(); return;
     }
@@ -10839,6 +10848,10 @@ const Render = (() => {
     // are the planes there? until then the last picture is pushed along, its edges drawn out
     let todo = null; for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) { todo = n; break; }
     if (todo) {
+      // pushed along, everything in the picture follows the machine, the hills and the sky too: right for a small move only. Further than that the quarry
+      // face would fill the screen for a moment and be gone again, so the rest of the planes are painted now
+      const k1 = C.Z / sceneCam.Z, out = Math.max(Math.abs(k1 - 1) * 600, Math.abs(C.ox - sceneCam.ox * k1 - 360 * (1 - k1)), Math.abs(C.oy - sceneCam.oy * k1 - H / 2 * (1 - k1)));
+      if (out > 45) { for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) planeStep(n, sim, weather, C, L, baseK, true); drawPlanes(sim, weather, C, sx * 2, sy * 2, L, baseK); return; }
       if (moveN++ > 0) planeStep(todo, sim, weather, C, L, baseK);
       const k = C.Z / sceneCam.Z, w = cv.width, h = cv.height, x = (C.ox - sceneCam.ox * k) * RS + sx, y = (C.oy - sceneCam.oy * k) * RS + sy, xr = x + w * k, yb = y + h * k, q = SC.q, kx = w / q.w * k, ky = h / q.h * k; putScene(x, y, kx, ky);
       // what the pushed picture does not reach is filled with its own edge, drawn out
@@ -13505,6 +13518,12 @@ const Render = (() => {
     }
     const waitReady = (sim) => { for (const e of sim.mats) waitSheet(e[0]); };
     function waitOne(p, x, y, a) { if (hid(x, y, p.r)) return; const S = waitSheet(p.mat), i = p.sh.i, w = WC * p.k / 0.98; ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(S.c, (i % 5) * WC, (i / 5 | 0) * WC, WC, WC, -w / 2, -w / 2, w, w); ctx.rotate(-a); ctx.translate(-x, -y); }
+    // a stone that has just left the feeder looks as it did there until the machine has hold of it, and then goes softly over to its own picture
+    function chamberStone(b, L, P) {
+      const r = b.rock, p = r.was; if (!p) { drawRock(b, L, P.weather); return; }
+      if (r.wasT > 0 || b.y > CG.THROAT + 40 || r.dmg > 0 || r.cracks.length) r.wasT += P.dt; const k = r.wasT / 0.3; if (k >= 1 || r.cracks.length && k > 0.4) r.was = null;
+      if (k > 0) drawRock(b, L, P.weather); if (k < 1) { const al = ctx.globalAlpha; ctx.globalAlpha = al * (1 - k); waitOne(p, b.x, b.y, b.a); ctx.globalAlpha = al; }
+    }
     const pose = (p, x, y, a) => { const o = p._o || (p._o = { vx: 0, vy: 0, w: 0, rock: p.rock }); o.x = x; o.y = y; o.a = a; return o; };
     function waitAny(p, x, y, a, L, wx) { if (p.sh) waitOne(p, x, y, a); else if (p.rock) drawRock(pose(p, x, y, a), L, wx); else { ctx.save(); ctx.translate(x, y); ctx.rotate(a); pathOf(ctx, p.poly.map(q => [q.x, q.y])); ctx.fillStyle = '#8b949d'; ctx.fill(); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 6; ctx.stroke(); ctx.restore(); } }
     // ---------- the dumper: its skip tips forward over the lip. 0,0 = the hinge
@@ -13555,7 +13574,7 @@ const Render = (() => {
       const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
-      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim.parts, L); if (o.fx) o.fx();
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
       head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
     }
@@ -15414,7 +15433,7 @@ const SHOP_PICS = {
     const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 20), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto, open = tab === 'overview';
     const pick = (k, t, d, off) => `<button class="tdb ${at === k ? 'on' : ''}" data-at="${k}" ${off ? 'aria-disabled="true"' : ''} aria-pressed="${at === k}"><b>${t}</b><span>${d}</span></button>`;
     return `<div class="today" id="today"><span class="lab">Today</span><div class="tdr">${pick('jaw', 'Jaw', 'Crush rock from the face')}${pick('cone', 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `Crush ${tt(c.t)} t into chippings`, !!no)}</div>`
-      + (!open ? '' : at === 'cone' ? `<div class="tds" id="tdPile">${P.map((p, i) => `<button class="btn sm ${i ? '' : 'pri'}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${CONES3[p.need]}`).join(' · ')}</span>` : '')
+      + (!open ? '' : at === 'cone' ? `<div class="tds" id="tdPile">${Career.piles(save).filter(p => P.some(q => q.key === p.key)).map(p => `<button class="btn sm ${p.key === P[0].key ? 'pri' : ''}" aria-pressed="${p.key === P[0].key}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${CONES3[p.need]}`).join(' · ')}</span>` : '')
         : `<div class="tds" id="tdCoarse">${COARSE.map(([k, t]) => `<button class="btn sm ${m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('')}</div><span class="tdn">${COARSE.find(x => x[0] === m)[2]}${m === 'save' && P.length ? ` ${tt(P.reduce((a, p) => a + p.t, 0))} t waits.` : ''}</span>`) + '</div>';
   }
   function wireToday(ov) {
@@ -17201,7 +17220,8 @@ const SHOP_PICS = {
   function staSize() { if (!st) return; staLayout(); if (st.view) staView(st.view, true); else staClamp(); }
   // the picture's edge is the edge of the widest view; closer in it can be moved about inside that
   function staClamp() {
-    const V = staViews(), v = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(V.near[i], V.far[i])), C = st.C, one = (o, a, b, lo, hi) => { const p = o + a * C.Z, q = o + b * C.Z; if (q - p <= hi - lo) return o + (lo + hi) / 2 - (p + q) / 2; return p > lo ? o + lo - p : q < hi ? o + hi - q : o; };
+    const V = staViews(), v = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(V.near[i], V.far[i])), C = st.C, top = st.def.ui.top; if (top !== undefined && top > v[1]) { const Zf = staFit(V.far, st, true).Z; v[1] += (top - v[1]) * clamp((C.Z / Zf - 1) / 0.5, 0, 1); }   // (closer in there is nothing to see in the sky)
+    const one = (o, a, b, lo, hi) => { const p = o + a * C.Z, q = o + b * C.Z; if (q - p <= hi - lo) return o + (lo + hi) / 2 - (p + q) / 2; return p > lo ? o + lo - p : q < hi ? o + hi - q : o; };
     C.ox = one(C.ox, v[0], v[2], 0, 720 - SIDE); C.oy = one(C.oy, v[1], v[3], st.top, st.bot);
   }
   function staZoom(x, y, f) {

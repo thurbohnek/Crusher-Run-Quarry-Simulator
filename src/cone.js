@@ -17,7 +17,7 @@
    ============================================================ */
 const CONES = [
   { id: 0, name: 'Cone 800', head: 800, mmpx: 0.8, kw: 90, kg: 5400, css: [10, 32], cssStd: 20, feedMm: [25, 96], tph: [40, 170], rpm: 340, K: 8.8, stroke: 24, Fc: 1150e3, ring: 7.2, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.16 },
-  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 250, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, K: 7.2, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 },
+  { id: 1, name: 'Cone 1200', head: 1200, mmpx: 1.2, kw: 250, kg: 15800, css: [14, 46], cssStd: 30, feedMm: [38, 145], tph: [80, 440], rpm: 290, K: 8.2, stroke: 36, Fc: 2700e3, ring: 7.2, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.05 },
   { id: 2, name: 'Cone 1800', head: 1800, mmpx: 1.8, kw: 600, kg: 68700, css: [19, 64], cssStd: 44, feedMm: [57, 216], tph: [175, 1150], rpm: 240, K: 7, stroke: 53, Fc: 5300e3, ring: 7.2, paint: [[178, 58, 40], [122, 34, 24]], rust: 0.03 }
 ];
 // all in world units (1 unit = mmpx mm); 0,0 = the machine's axis at the top of the crushing face; y down
@@ -353,11 +353,12 @@ class ConeSim {
     for (const b of H) {
       const p = b.user;
       if (!p.down) {
-        if (b.x > CG.FEED_X - 2 && b.y < CG.FEED_Y + 60) { this.hw.remove(b); this.toCone(b, p); continue; }
+        if (b.x > CG.FEED_X - 2) p.off = 1; else if (b.x < CG.FEED_X - 160 || b.y < CG.FEED_Y - p.r - 20 && b.x < CG.FEED_X - 30) p.off = 0;   // (one that slides down close to the end of the feeder has still left it)
+        if (p.off && this.gone(b, p)) { this.hw.remove(b); this.toCone(b, p); continue; }
         if (!p.down && b.x < CG.HOP.L[0] + 30 && b.y > CG.HOP.L[1] - 130 && hollow) { b.vx += 2600 * dt; b.sleepT = 0; if (!b.awake) b.wake(); } else   // (nothing stays lying on the plate the dumper tips over)
         // a heap does not stand steeper than stone can lie: what is above that runs down to the nearest edge
         if (b.x < CG.HOP.R[0] + 60 && b.y < CG.HOP.L[1] - 20) { const l = b.x - CG.HOP.L[0] + 110, q = CG.HOP.R[0] + 40 - b.x, e = Math.min(l, q); if (b.y < CG.HOP.L[1] + (l < q ? 0 : 60) - Math.max(0, e) * 0.34) { b.vx += (l < q ? -1 : 1) * 3600 * dt; if (!b.awake) b.wake(); b.sleepT = 0; } }
-        if (b.y > CG.FEED_Y + 150 || b.x < CG.HOP.L[0] - 160) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;
+        if (b.y > CG.FEED_Y + 150 && !p.off || b.x < CG.HOP.L[0] - 160) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;
       } else if (b.type === Phys.DYNAMIC) { p.still = b.vx * b.vx + b.vy * b.vy < 2500 ? (p.still || 0) + dt : 0; if (p.still > 0.4) { b.type = Phys.STATIC; b.invM = b.invI = 0; } }      // lies where it lies
       if (!isFinite(b.x + b.y) || b.y > 1300) { this.hw.remove(b); if (!p.down) this.spilt(b, p); continue; } H[w++] = b;
     } H.length = w; this.lam += (bed / (CG.FEED_X - CG.HOP.r[0]) - this.lam) * Math.min(1, dt * 2.5);   // kilos on each unit of the belt
@@ -366,11 +367,18 @@ class ConeSim {
   }
   // over the edge: no longer in the machine, lost from the day
   spilt(b, p, rim) { p.down = 1; if (!rim) { b.mask = 0xFFFD; if (b.x < CG.EDGE) b.vx = Math.min(b.vx, -120 - 260 * this.rng()); } const kg = p.steel ? 0 : p.kg + p.fine; p.fine = 0; if (p.steel) this.bal.steelOut++; this.bal.spill += kg; this.D.spillKg += kg * this.K * this.scale; this.D.spill++; const k = rim ? 'spillT' : 'hopT'; if (this.time - (this[k] ?? -9) > 2.5) { this[k] = this.time; this.event('spill', { x: b.x, at: rim ? 'cone' : 'hopper' }); } }
+  // past the end of the feeder: it changes worlds when it is clear of all the stones that wait, when it meets one of the chamber's, or at the rim. Before that it would fall through its neighbours
+  gone(b, p) {
+    if (b.y > CG.RIM[1] - 60) return true;
+    for (const o of this.rocks) { const R = p.r + o.rock.rad, dx = o.x - b.x, dy = o.y - b.y; if (dx * dx + dy * dy < R * R) return true; }
+    for (const o of this.hop) if (o !== b && !o.user.down) { const R = p.r + o.user.r + 12, dx = o.x - b.x, dy = o.y - b.y; if (dx * dx + dy * dy < R * R) return false; }
+    return true;
+  }
   // off the end of the feeder into the chamber's own world, as the same stone
   toCone(b, p) {
     if (!p.steel) this.inKg.push([this.time, p.kg + p.fine]); let q;
     if (p.steel) { q = this.addRock(p.poly, b.x, b.y, b.a, MATS.steel); this.metal = q; } else { const o = p.rock || p.sh; q = this.addRock(p.poly, b.x, b.y, b.a, p.mat, { tex: p.rock ? p.rock.tex : ConeSim.texAt(p.sh.tex, p.k) }); }
-    if (!q) { if (!p.steel) this.take(-(p.kg + p.fine)); return; } if (!p.steel) { q.setMass(p.kg, p.kg * Poly.inertia(q.rock.poly)); q.rock.mass = p.kg; } q.vx = b.vx; q.vy = b.vy; q.w = b.w; if (p.lodge) q.rock.lodge = { kind: p.lodge, t: 0 };
+    if (!q) { if (!p.steel) this.take(-(p.kg + p.fine)); return; } if (!p.steel) { q.setMass(p.kg, p.kg * Poly.inertia(q.rock.poly)); q.rock.mass = p.kg; } q.vx = b.vx; q.vy = b.vy; q.w = b.w; if (p.sh) { q.rock.was = p; q.rock.wasT = 0; } if (p.lodge) q.rock.lodge = { kind: p.lodge, t: 0 };
     for (let i = 0; i < 2 && p.fine > 0; i++) this.grain(b.x + (this.rng() - 0.5) * p.r, b.y + p.r * 0.5 - this.rng() * 8, b.vx, 0, p.fine / 2, lerp(1, this.tier.feedMm[0] * 0.5, this.rng()), p.mat, 0.12);
   }
   static texAt(t, k) { void k; return t; }

@@ -796,7 +796,7 @@ const Render = (() => {
     }
     if (key === sceneKey) {
       if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
-      if ((planeIdle += dt || 0.016) > 1.5) dropPlanes(); moveN = 0;
+      if ((planeIdle += dt || 0.016) > 4) dropPlanes(); moveN = 0;
       if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
       show(); return;
     }
@@ -813,6 +813,10 @@ const Render = (() => {
     // are the planes there? until then the last picture is pushed along, its edges drawn out
     let todo = null; for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) { todo = n; break; }
     if (todo) {
+      // pushed along, everything in the picture follows the machine, the hills and the sky too: right for a small move only. Further than that the quarry
+      // face would fill the screen for a moment and be gone again, so the rest of the planes are painted now
+      const k1 = C.Z / sceneCam.Z, out = Math.max(Math.abs(k1 - 1) * 600, Math.abs(C.ox - sceneCam.ox * k1 - 360 * (1 - k1)), Math.abs(C.oy - sceneCam.oy * k1 - H / 2 * (1 - k1)));
+      if (out > 45) { for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) planeStep(n, sim, weather, C, L, baseK, true); drawPlanes(sim, weather, C, sx * 2, sy * 2, L, baseK); return; }
       if (moveN++ > 0) planeStep(todo, sim, weather, C, L, baseK);
       const k = C.Z / sceneCam.Z, w = cv.width, h = cv.height, x = (C.ox - sceneCam.ox * k) * RS + sx, y = (C.oy - sceneCam.oy * k) * RS + sy, xr = x + w * k, yb = y + h * k, q = SC.q, kx = w / q.w * k, ky = h / q.h * k; putScene(x, y, kx, ky);
       // what the pushed picture does not reach is filled with its own edge, drawn out
