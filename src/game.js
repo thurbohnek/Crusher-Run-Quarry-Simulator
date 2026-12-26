@@ -1929,7 +1929,7 @@
   let yard = null;   // for the lamps in the yard: { id: { state: 'run' | 'warn' | 'stop' } }
   function mapUi() { const el = $('plantMap'); if (!mapKey) { yard = null; return; } yard = yard || {}; for (const id of Object.keys(Stations.places(save))) (yard[id] = yard[id] || {}).state = { red: 'stop', amber: 'warn' }[lampOf(id)] || 'run'; for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here()));
     for (const b of el.querySelectorAll('[data-go]')) { const v = Math.round((loads[b.dataset.go] || 0) * 100), u = b.querySelector('u'); if (u._v !== v) { u._v = v; u.style.width = Math.min(100, v) + '%'; u.className = v > 105 ? 'over' : ''; } }
-    const F = st && plant ? Plant.of(plant, st.id).feed : null, m = $('mapStone'); put('mapStone', !F || !F.from.length ? '' : F.empty ? 'Waiting for stone from the ' + F.from.map(q => shortOf(q)).join(' and the ') : `Stone from: ${F.from.map(staName).join(' + ')} · ${F.top} mm · bin ${Math.round(F.bin * 100)} %`); klass(m, F && F.empty ? 'wait' : '');
+    const F = st && plant ? Plant.of(plant, st.id).feed : null, m = $('mapStone'); put('mapStone', !F || !F.from.length ? '' : F.empty ? 'Waiting for stone from the ' + F.from.map(q => shortOf(q)).join(' and the ') : `Stone from: ${F.from.map(staName).join(' + ')} · ${F.top} mm · bin\u00a0${Math.round(F.bin * 100)}\u00a0%`); klass(m, F && F.empty ? 'wait' : '');
     const g = $('gLoad'), on = !st && loads.jaw > 0; g.classList.toggle('hidden', !on); if (on) put('gLoad', loadText('jaw')); }
   // ---------- the balance between the stages (Career.stageLoad): in the panels, on the map, and one calm tip ----------
   let loads = {}, loadT = 0;
@@ -2199,7 +2199,7 @@
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c);
     {   // More: over the scale bar, in Show all over the row of panels; the toasts over it
       const b = $('stMoreB'); if (b.getClientRects().length) {
-        const w = wrap.getBoundingClientRect(), u = w.width / 720, base = wrap.classList.contains('far') ? $('stG') : $('stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 52 * u)), h = b.getBoundingClientRect().height;
+        const w = wrap.getBoundingClientRect(), u = w.width / 720, base = wrap.classList.contains('far') ? $('stG') : $('stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;
         if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; wrap.style.setProperty('--mt', y + h + 8 + 'px'); } }
     }
     put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } }

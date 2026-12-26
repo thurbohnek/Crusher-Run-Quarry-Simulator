@@ -185,6 +185,11 @@ class HandTools {
     } else if (L.ph === 'hang') {
       L.hangT += dt; L.ty = hangY; b.w *= 0.9;
     }
+    // slung round the middle a long slab comes to hang level as soon as it is out of the opening (Hand.box; the jaw's blocks hang as they came up)
+    if (this.hand.level && (L.ph === 'hang' || b.y + e.lo < this.hand.mouth.y)) {
+      if (L.axis === undefined) { let xx = 0, yy = 0, xy = 0; for (const q of b.rock.poly) { xx += q.x * q.x; yy += q.y * q.y; xy += q.x * q.y; } L.axis = Math.atan2(2 * xy, xx - yy) / 2; }
+      const d = b.a + L.axis; b.w = clamp(-Math.atan2(Math.sin(2 * d), Math.cos(2 * d)) / 2 * 3, -1.2, 1.2);
+    }
     if (L.ph !== 'up') L.boost = 0;
     this.springTo(b, 0, 0, L.hx, L.ty, cap, 3, vmax, L.boost || 0);
     this.liftHook();
@@ -238,6 +243,7 @@ const Hand = {
   // a complete `hand` from the opening and the depth: o has mouth { x0, x1, y } and bot (y of the bottom of the chamber), and whatever should be different
   box(sim, o) {
     const M = o.mouth, H = {
+      level: true,
       solid: (b) => !b.rock && !/^(feed|feeder|chute|belt)$/.test(b.tag || ''), worker: () => ({ x: M.x0 - 80, y: M.y - 60 }), reach: 2600, blow: { x: M.x1 + 330, y: M.y - 60, r: 700, low: M.y + (o.bot - M.y) * 0.38 },
       get running() { return sim.m.state === 'run'; }, inside: (x, y) => x > M.x0 - 20 && x < M.x1 + 20 && y > M.y + 20 && y < o.bot + 20, kg: 5000, inMouth: (b) => b.x > M.x0 - 30 && b.x < M.x1 + 30 && b.y > M.y - 40, sling: M.y + (o.bot - M.y) * 0.28,
       open: (b) => b.y - b.rock.rad * 0.7 < M.y + 26, over: (b) => b.x + b.rock.rad > M.x0 && b.x - b.rock.rad < M.x1, hang: () => M.y - 130,
