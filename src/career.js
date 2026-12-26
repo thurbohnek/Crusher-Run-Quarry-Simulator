@@ -773,7 +773,7 @@ const Career = (() => {
   const BARE = 0.72, ALONE = 0.68, LOOSE = 1.1;   // a bare machine: of the price, and of what the crew makes with it alone. LOOSE: what the parts cost one by one against the difference
   const kitId = (id) => CHAINS[2].includes(id) ? 'cone' : KIT_OF[id] ? id : null, partW = (m, p) => PARTS[p].w / KIT_OF[m].reduce((a, x) => a + PARTS[x].w, 0);
   // what is fitted: always all the keys. A part this machine does not have, or that came into the game later, is true: nothing is locked for want of it. id: a station or an item
-  function kitOf(s, id) { const m = kitId(id) || id, K = s && s.up && obj(s.up.kit) ? s.up.kit[m] : null, o = {}; L = KIT_OF[m] || []; for (const p of ORDER_OF) o[p] = !obj(K) || !L.includes(p) || K[p] === undefined || !!K[p]; return o; }
+  function kitOf(s, id) { const m = kitId(id) || id, K = s && s.up && obj(s.up.kit) ? s.up.kit[m] : null, o = {}, L = KIT_OF[m] || []; for (const p of ORDER_OF) o[p] = !obj(K) || !L.includes(p) || K[p] === undefined || !!K[p]; return o; }
   function kitMissing(s, id) { const m = kitId(id) || id, K = kitOf(s, m); return KIT_OF[m] ? KIT_OF[m].filter(p => !K[p]) : []; }
   function kitWorth(K, m, lo = BARE) { const no = KIT_OF[m].filter(p => !K[p]); return no.length ? 1 - (1 - lo) * no.reduce((a, p) => a + partW(m, p), 0) : 1; }   // BARE … 1
   function kitShare(s, id) { const m = kitId(id) || id; return KIT_OF[m] ? kitWorth(kitOf(s, m), m, ALONE) : 1; }   // of the whole income, when the crew runs it alone

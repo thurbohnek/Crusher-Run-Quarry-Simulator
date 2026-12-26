@@ -4421,24 +4421,28 @@ const Career = (() => {
   // ---------- the kit of a machine (docs/PLANT.md C): bought bare it is worked by hand, and the parts are bought one by one ----------
   // up.kit = { cone: { auto, vfd, hydro, guard }, … }, by station (stations.js). No entry for a machine he owns = the whole kit: what was bought
   // before there were kits, and everything bought fully equipped. The jaw has its own upgrades
+  // w: its part of the kit's price, in about the relation the same things have for a jaw (breaker, hydraulics, magnet and detector, converter)
   const PARTS = {
-    auto: { w: 0.35, name: 'Feed control', text: 'Keeps the chamber full by itself: the AUTO button.' },
-    vfd: { w: 0.15, name: 'Variable-speed feeder', text: 'A slider for the feed instead of five fixed steps.' },
-    hydro: { w: 0.3, name: 'Hydraulic adjustment', text: 'Change the gap while it runs. An overload clears itself.' },
-    guard: { w: 0.2, name: 'Magnet and metal detector', text: 'Takes steel off before it goes in.' } };
-  const FOUR = ['auto', 'vfd', 'hydro', 'guard'];
-  // the VSI has no gap to set; the trucks tip straight into the gyratory, so there is no feeder and no belt for a magnet
-  const KIT_OF = { cone: FOUR, hsi: FOUR, vsi: ['auto', 'vfd', 'guard'], mill: FOUR, sizer: FOUR, rolls: FOUR, gyr: ['auto', 'hydro'] };
-  const BARE = 0.7, LOOSE = 1.1;   // a bare machine: of the price, and of what the crew makes with it alone. LOOSE: what the parts cost one by one against the difference
+    breaker: { w: 0.36, name: 'Hydraulic breaker', text: 'Breaks big blocks while it runs. Takes the place of the sledge.' },
+    auto: { w: 0.14, name: 'Feed control', text: 'Keeps the chamber full by itself: the AUTO button.' },
+    vfd: { w: 0.06, name: 'Variable-speed feeder', text: 'A slider for the feed instead of five fixed steps.' },
+    hydro: { w: 0.28, name: 'Hydraulic adjustment', text: 'Change the gap while it runs. An overload clears itself.' },
+    guard: { w: 0.16, name: 'Magnet and metal detector', text: 'Takes steel off before it goes in.' } };
+  const ORDER_OF = Object.keys(PARTS);
+  // the parts each machine can have: KIT on its definition (stations.js), or this table where it says nothing. The VSI sees no big blocks and
+  // has no gap to set; trucks tip straight into the gyratory: no feeder, and no belt for a magnet
+  const KIT_OF = {}, TABLE = { cone: ORDER_OF, hsi: ORDER_OF, vsi: ['auto', 'vfd', 'guard'], mill: ORDER_OF, sizer: ORDER_OF, rolls: ['auto', 'vfd', 'hydro', 'guard'], gyr: ['breaker', 'auto', 'hydro'] };
+  for (const m in TABLE) Object.defineProperty(KIT_OF, m, { enumerable: true, get() { const d = typeof Stations !== 'undefined' && Stations.get(m), L = d && Array.isArray(d.KIT) ? ORDER_OF.filter(p => d.KIT.includes(p)) : []; return L.length ? L : TABLE[m]; } });
+  const BARE = 0.72, ALONE = 0.68, LOOSE = 1.1;   // a bare machine: of the price, and of what the crew makes with it alone. LOOSE: what the parts cost one by one against the difference
   const kitId = (id) => CHAINS[2].includes(id) ? 'cone' : KIT_OF[id] ? id : null, partW = (m, p) => PARTS[p].w / KIT_OF[m].reduce((a, x) => a + PARTS[x].w, 0);
-  // what is fitted: always all four keys. A part this machine does not have is true: nothing is locked for want of it. id: a station or an item
-  function kitOf(s, id) { const m = kitId(id) || id, K = s && s.up && obj(s.up.kit) ? s.up.kit[m] : null, o = {}; for (const p of FOUR) o[p] = !obj(K) || !KIT_OF[m] || !KIT_OF[m].includes(p) || !!K[p]; return o; }
+  // what is fitted: always all the keys. A part this machine does not have, or that came into the game later, is true: nothing is locked for want of it. id: a station or an item
+  function kitOf(s, id) { const m = kitId(id) || id, K = s && s.up && obj(s.up.kit) ? s.up.kit[m] : null, o = {}, L = KIT_OF[m] || []; for (const p of ORDER_OF) o[p] = !obj(K) || !L.includes(p) || K[p] === undefined || !!K[p]; return o; }
   function kitMissing(s, id) { const m = kitId(id) || id, K = kitOf(s, m); return KIT_OF[m] ? KIT_OF[m].filter(p => !K[p]) : []; }
-  function kitWorth(K, m) { const no = KIT_OF[m].filter(p => !K[p]); return no.length ? 1 - (1 - BARE) * no.reduce((a, p) => a + partW(m, p), 0) : 1; }   // BARE … 1
-  function kitShare(s, id) { const m = kitId(id) || id; return KIT_OF[m] ? kitWorth(kitOf(s, m), m) : 1; }   // of the whole income, when the crew runs it alone
+  function kitWorth(K, m, lo = BARE) { const no = KIT_OF[m].filter(p => !K[p]); return no.length ? 1 - (1 - lo) * no.reduce((a, p) => a + partW(m, p), 0) : 1; }   // BARE … 1
+  function kitShare(s, id) { const m = kitId(id) || id; return KIT_OF[m] ? kitWorth(kitOf(s, m), m, ALONE) : 1; }   // of the whole income, when the crew runs it alone
   function kitRun(s, id, D) { const k = kitShare(s, id); return k < 1 && D ? k + (1 - k) * ranWell(D, id) : k; }   // well run by himself it does what a full one does
   // the kit a new machine starts with: a cone takes over that of the cone or impact crusher before it, and so on. full = everything
-  function kitNext(s, id, bare) { const m = kitId(id); if (!m || !bare) return null; const old = m === 'cone' || m === 'hsi' ? (s.up.kjegle ? 'cone' : s.up.hsi ? 'hsi' : null) : null; if (old) return kitMissing(s, old).length ? kitOf(s, old) : null; const o = {}; for (const p of KIT_OF[m]) o[p] = false; return o; }
+  function kitNext(s, id, bare) { const m = kitId(id); if (!m || !bare) return null; const old = m === 'cone' || m === 'hsi' ? (s.up.kjegle ? 'cone' : s.up.hsi ? 'hsi' : null) : null; if (old && !kitMissing(s, old).length) return null; const o = {}, K = old && kitOf(s, old); for (const p of KIT_OF[m]) o[p] = !!K && KIT_OF[old].includes(p) && K[p]; return KIT_OF[m].every(p => o[p]) ? null : o; }
   function setKit(up, m, K) { const all = Object.assign({}, obj(up.kit) ? up.kit : {}); if (K) { all[m] = {}; for (const p of KIT_OF[m]) all[m][p] = !!K[p]; } else delete all[m]; if (Object.keys(all).length) up.kit = all; else delete up.kit; }   // (a new object: copies of the company share the old one)
   // a missing part of a machine he owns: { id, part, price, name, text, hint }, or null
   function kitOffer(s, id, part) {
@@ -15227,14 +15231,14 @@ const SHOP_PICS = {
   // a machine of its own is sold bare or fully equipped (Career.KIT_OF). With parts he has already, 'bare' brings those along
   function crusherBtns(id, o) {
     const b = Career.kitId(id) && o.state === 'buy' ? Career.offer(save, id, true) : null; if (!b || b.price >= o.price) return offerBtn(o, true);
-    const some = Career.kitId(id) !== 'vsi' && (save.up.kjegle || save.up.hsi) && ['cone', 'hsi'].includes(Career.kitId(id)) && Object.keys(save.up.kit[save.up.kjegle ? 'cone' : 'hsi'] || {}).some(p => save.up.kit[save.up.kjegle ? 'cone' : 'hsi'][p]);
+    const now = save.up.kjegle ? 'cone' : save.up.hsi ? 'hsi' : '', some = now && ['cone', 'hsi'].includes(Career.kitId(id)) && Career.kitMissing(save, now).length < Career.KIT_OF[now].length;
     const B = (x, bare, lab) => `<button class="btn sm buy wide two ${save.money >= x.price ? bare ? '' : 'pri' : 'short'}" ${bare ? `data-bare="${id}"` : `data-buy="${id}"`}><small>${lab}</small>${kr(x.price)}</button>`;
-    return B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
+    return '<div class="spec">Sledge, pry bar and chain come with it.</div>' + B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
   }
   // the parts still missing on a machine he owns, each with its price
   function kitHTML(id) {
     const L = Career.kitMissing(save, id); if (!L.length) return '';
-    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Without them you run it by hand. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Sledge, pry bar and chain come with it. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
   }
   let shopOpen = '';   // the machine whose details are open
   function crusherMore(id, o) {
