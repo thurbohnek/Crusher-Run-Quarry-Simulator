@@ -1147,7 +1147,7 @@
       <p class="lead">${stuck ? 'There is still rock in the crusher. ' : ''}${canOT ? `Want to work overtime? The clock runs on until you finish, ${hm(lastH)} at the latest${lastH < 19 ? ' (it gets dark then; floodlight masts would let you work until 19:00)' : ''}.` : 'It is already getting dark. Without floodlight masts there is no overtime this time of year.'}</p>
       ${canOT ? `<p class="muted">Overtime costs ${kr(otRate())} per hour (50% extra for you and the driver). What you crush on overtime counts towards today's delivery.</p>` : ''}
       <div class="row">${canOT ? '<button class="btn pri" id="bOtYes">Work overtime</button>' : ''}<button class="btn ${canOT ? '' : 'pri'}" id="bOtNo">End shift</button></div></div>`;
-    if ($('bOtYes')) $('bOtYes').onclick = () => { otOn = true; paused = false; ov.classList.add('hidden'); $('bOT').classList.remove('hidden'); goalCard(); toast('Overtime. Tap “End shift” when you\'re done.', 3200); };
+    if ($('bOtYes')) $('bOtYes').onclick = () => { otOn = true; paused = false; ov.classList.add('hidden'); $('bOT').classList.remove('hidden'); goalCard(); staPlace(); toast('Overtime. Tap “End shift” when you\'re done.', 3200); };
     $('bOtNo').onclick = () => { paused = false; endShift(false); };
   }
   $('bOT').onclick = () => { if (mode === 'shift') endShift(false); };
@@ -1904,6 +1904,7 @@
   function mapUi() { const el = $('plantMap'); if (!mapKey) { yard = null; return; } yard = yard || {}; for (const id of Object.keys(Stations.places(save))) (yard[id] = yard[id] || {}).state = { red: 'stop', amber: 'warn' }[lampOf(id)] || 'run'; for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here())); }
   // under the strip and the overtime pill, whichever is lower
   function staPlace() {
+    { const o = $('bOT'); o.style.top = ''; if (!o.classList.contains('hidden') && !$('goal').classList.contains('hidden')) { const W = wrap.getBoundingClientRect(), g = $('goal').getBoundingClientRect().bottom, k = W.width / 720; if (g && o.getBoundingClientRect().top < g + 4 * k) o.style.top = (g - W.top + 8 * k) + 'px'; } }   // the overtime pill keeps under an unfolded strip
     const b = $('plantMap'); if (b.classList.contains('hidden')) return;
     const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.classList.contains('hidden') ? 0 : e.getBoundingClientRect().bottom - w.top; };
     b.style.top = Math.max(bot('hud') + 8 * u, bot('goal') + 8 * u, bot('bView') + 10 * u, bot('bOT') + 10 * u) + 'px'; if (st) staLayout();
