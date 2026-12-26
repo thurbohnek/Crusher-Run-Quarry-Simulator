@@ -787,6 +787,8 @@ const Render = (() => {
     const show = () => { if (SC.q.w === cv.width && SC.q.h === cv.height) putScene(sx, sy, 1); else putScene(sx, sy, cv.width / SC.q.w, cv.height / SC.q.h); };
     { const place = (k) => k.slice(0, k.indexOf('|')); if (SC && sceneWas && place(sceneWas) !== place(sceneAt)) { dropSJob(); dropPlanes(); if (sceneH === H) keepScene(sceneWas, SC); else freeScene(SC); SC = null; } }   // another place: this one is kept for the way back
     if (!SC && kept.has(sceneAt)) { const S = kept.get(sceneAt); kept.delete(sceneAt); if (S.q.w === cv.width && S.q.h === cv.height) { SC = S; sceneWas = sceneAt; sceneKey = key; sceneCk = SC.ck = camK; SC.cam = sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; } else freeScene(S); }
+    // (a screen a little higher or lower, a bar that came or went, or the rounding of another resolution: stretched until the new one is painted)
+    if (SC && sceneH !== H && Math.abs(sceneH / H - 1) < 0.05) { sceneH = H; sceneKey = ''; }
     if (SC && !sceneCam && SC.cam && sceneH === H) { sceneCam = SC.cam; sceneCk = SC.ck; }   // (the same place after something else was painted in between: what it has is shown until the new is done)
     if (!SC || !sceneCam || sceneH !== H) {   // the first picture (or a screen of another shape): at once. Another resolution only stretches the old one for a moment
       note('hele omgivelsene (' + (!SC ? 'nytt sted' : sceneH !== H ? 'ny høyde' : 'nytt kamera') + ')', 0); startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return;
