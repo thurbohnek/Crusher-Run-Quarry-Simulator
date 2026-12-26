@@ -36,6 +36,7 @@
         belt(T[T.length - 1], x - 480, two ? 700 : 500, x - 3050, 3000, { legs: 2 }); L.piles.push({ x: x - 3400, h: 1950, sand: T[T.length - 1] === 'vsi' }); L.dust.push({ id: T[0], x: x - 3400, y: 2300 }); L.dust.push({ id: T[T.length - 1], x: c.x, y: c.top + 300 }); }
       if (R.length) { const c = L.r = stack(R, B - 4300, TW), x = c.x - TW; belt(R[0], x - 480, 500, x - 2350, 2150, { legs: 1 }); L.piles.push({ x: x - 2500, h: 1300 }); belt(R[R.length - 1], c.x + 13000, c.top - 5200, c.x + 900, c.top + 550, { legs: 5, solid: 1 }); L.dust.push({ id: R[0], x: x - 2500, y: 1650 }); L.dust.push({ id: R[R.length - 1], x: c.x, y: c.top + 300 }); }
       for (const id of ids) { const m = L.m[id]; for (const [x, y, r, dir, kind] of ROT[id] || []) L.rot.push({ id, x: m.x + x * m.k, y: m.y + y * m.k, k: m.k, dir, kind }); }
+      { const H = 1130 * mm; L.lamp = { x: 1165 * mm, y: H + 330 + H * 0.12 - h, r: 95 + H * 0.045 }; }
       layKey = key; return lay = L;
     }
     // ---------- what render.js asks ----------
@@ -151,6 +152,10 @@
       K.rect(700, 950, 6300, 420, '#2a2d33'); K.poly('#a19b90', [2700, 3300], [3700, 4150], [5400, 4350], [6900, 3500]); K.poly('#c4beb2', [3700, 4150], [5400, 4350], [4700, 3700], [3300, 3500]); K.poly(Y, [2000, 3750], [2500, 3380], [7500, 3380], [6900, 1700], [3300, 1500], [2500, 2300]); for (let i = 0; i < 5; i++) K.rect(3200 + i * 800, 1750, 150, 1450, 'rgba(60,36,0,.4)'); K.poly(Y, [500, 3950], [2700, 3780], [2700, 3560], [500, 3740]);
       K.poly(Y, [250, 1000], [2050, 1000], [2050, 3350], [700, 3350], [350, 2300]); K.poly('#a9c3cf', [620, 2150], [1500, 2150], [1500, 3150], [880, 3150]); K.rect(150, 850, 1900, 330, D); K.disc(330, 1450, 130, '#fff2c0'); wheel(1700); wheel(5900); g.restore();
     }
+    // the jaw's own lamp: a box on a post behind the frame, as big as the crusher asks for
+    function mast(K, L) {
+      const { x, y, r } = L.lamp, f = -L.h, w = r * 0.42; K.rect(x - w / 2, f, w, y - f - r, '#6b727d'); K.rect(x - r * 1.6, f, r * 3.2, 90, '#8f887b'); K.rect(x - r * 1.45, y - r * 1.45, r * 2.9, r * 2.9, '#24282d'); K.rect(x - r * 1.45, y + r * 1.25, r * 2.9, r * 0.28, '#f0b01e'); K.disc(x, y, r * 1.12, '#0d0f12');
+    }
     function pylon(K, x) {
       for (const [a, b] of [[-900, -250], [900, 250]]) K.line('#7d8388', 130, [x + a, 0], [x + b, 11500]); for (let i = 0; i < 6; i++) { const a = 900 - i * 108, y = i * 1900; K.line('#8a9095', 60, [x - a, y], [x + a - 108, y + 1900]); K.line('#8a9095', 60, [x + a, y], [x - a + 108, y + 1900]); }
       for (const [y, w] of [[9900, 2300], [11300, 1700]]) { K.line('#7d8388', 150, [x - w, y], [x + w, y]); for (const s of [-1, 1]) { K.rect(x + s * w - 70, y - 650, 140, 650, '#7a3f2a'); const g = K.g; g.strokeStyle = 'rgba(40,42,48,.6)'; g.lineWidth = 45; g.beginPath(); g.moveTo(x + s * w, 650 - y); g.quadraticCurveTo(x + s * w - 22000, 3600 - y, x + s * w - 48000, -2600 - y); g.stroke(); } }
@@ -191,7 +196,7 @@
         try {
           set(g, i); bench(g, L, weather); shadows(g, L); note('gård', cw * ch / 1e6); flush(c); yield; set(t, i);
           const part = (f) => swapCtx(t, () => { const K = kitPen(sim); K.g = t; K.up = sim.up; t.save(); f(K); t.restore(); }), gnd = (x, y) => y < 200 ? -L.h : 0, px = L.t ? L.t.x - 13200 : L.g ? L.g.x + 9500 : -6000, over = (b) => sees(Math.min(b.x0, b.x1) - 1300, Math.max(b.x0, b.x1) + 1300);
-          part((K) => { if (sim.up.power) pylon(K, px); for (const b of L.belts) if (over(b)) { if (b.gallery) { K.rect(b.x0 - 700, b.y0 - 900, 1500, 500, '#3b3f44'); K.poly('#55595e', [b.x0 - 1000, b.y0 + 900], [b.x0 + 900, b.y0 + 900], [b.x0 + 450, b.y0 + 100], [b.x0 - 550, b.y0 + 100]); conv(K, b, gnd); } else if (b.solid) conv(K, b, gnd); } });
+          part((K) => { mast(K, L); if (sim.up.power) pylon(K, px); for (const b of L.belts) if (over(b)) { if (b.gallery) { K.rect(b.x0 - 700, b.y0 - 900, 1500, 500, '#3b3f44'); K.poly('#55595e', [b.x0 - 1000, b.y0 + 900], [b.x0 + 900, b.y0 + 900], [b.x0 + 450, b.y0 + 100], [b.x0 - 550, b.y0 + 100]); conv(K, b, gnd); } else if (b.solid) conv(K, b, gnd); } });
           for (const p of L.piles) if (sees(p.x - p.h * 1.6, p.x + p.h * 1.6)) part((K) => heap(K, p, col)); for (const b of L.belts) if (!b.gallery && !b.solid && over(b)) part((K) => conv(K, b, () => 0)); flush(m); yield;
           for (const c2 of L.cols) if (sees(c2 === L.g ? -1e9 : c2.x - c2.w - 700, c2.x + c2.w + 1700)) { part((K) => { if (c2 === L.g) house(K, c2); tower(K, c2); }); flush(m); yield; }
           if (Look.on) Look.finish(m, E.a, { light: 0, rim: 1.1 * Math.min(1, 0.06 / (E.a / mm)), rimA: 0.4, cut: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); flush(c);
@@ -220,6 +225,7 @@
       const R = 800, w = Math.ceil((LEN + STEP) * s) + 4, rot = Math.ceil(R * 2 * s) + 2, hB = Math.ceil(420 * s) + 2; if (sheet) drop(sheet); sheet = off(w, rot * 2 + hB + 6); const g = sheet.getContext('2d'), N = makeNoise(12); cell = {};
       // the stones on a belt: a pattern that comes again every 3 m
       cell.belt = { x: 0, y: 0, h: hB }; for (const [dx, dy, col] of [[20, 26, '#2c2a2c'], [0, 0, '#9d978b'], [-18, -22, '#cfc9bc']]) { const M = makeNoise(4); g.setTransform(s, 0, 0, s, 0, 0); g.fillStyle = col; g.beginPath(); for (let i = 0; i < 9; i++) { const x = 120 + i * 325 + M.r() * 120, z = (70 + M.r() * 95) * (col === '#cfc9bc' ? 0.6 : 1), y = 390 - z * 0.7; for (let X = x; X < LEN + STEP; X += STEP) { g.moveTo(X + dx - z, y + dy + z * 0.5); g.lineTo(X + dx - z * 0.7, y + dy - z * 0.5); g.lineTo(X + dx + z * 0.2, y + dy - z * 0.8); g.lineTo(X + dx + z, y + dy); g.lineTo(X + dx + z * 0.6, y + dy + z * 0.6); g.closePath(); } } g.fill(); }
+      const LP = rot / 2; let ln = 0; const lamp = (id, draw) => { const x = ln++ * rot, y = hB + 2 + rot; cell[id] = { x, y, n: rot }; g.setTransform(LP, 0, 0, LP, x + LP, y + LP); draw(); };
       let n = 0; const put = (id, draw) => { const x = (n % 8) * rot, y = hB + 2 + Math.floor(n / 8) * rot; n++; cell[id] = { x, y, n: rot }; g.setTransform(s, 0, 0, s, x + rot / 2, y + rot / 2); draw(); };
       const steel = (r, a, b) => { const q = g.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); };
       const arms = (k, f) => { for (let i = 0; i < k; i++) { g.save(); g.rotate(i / k * TAU); f(); g.restore(); } }, bx = (x, y, w2, h2, c) => { g.fillStyle = c; g.fillRect(x, y, w2, h2); };
@@ -227,8 +233,10 @@
       put('mill', () => { arms(6, () => { bx(330, -90, 430, 180, '#b9bdc2'); bx(620, -120, 150, 240, '#dcdad2'); }); steel(430, '#99a0aa', '#434852'); arms(6, () => { g.fillStyle = '#1f2227'; g.beginPath(); g.arc(240, 130, 55, 0, TAU); g.fill(); }); steel(130, '#f2f2ee', '#6b727d'); });
       put('sizer', () => { arms(7, () => { g.fillStyle = '#c4c3bd'; g.beginPath(); g.moveTo(230, -130); g.lineTo(560, -30); g.lineTo(540, 60); g.lineTo(230, 140); g.fill(); }); steel(330, '#b0b5bd', '#565c67'); steel(220, Look.on ? '#ffa93a' : '#d98a26', '#a85a08'); arms(3, () => bx(60, -30, 110, 60, '#3a2408')); });
       put('rolls', () => { arms(16, () => bx(380, -45, 100, 90, '#dcdad2')); steel(410, '#aab0ba', '#565c67'); steel(300, Look.on ? '#35a9b2' : '#2d8088', '#114b52'); arms(5, () => { g.fillStyle = '#0c1c20'; g.beginPath(); g.arc(180, 0, 52, 0, TAU); g.fill(); }); });
-      for (const [id, c] of [['run', [70, 235, 90]], ['warn', [255, 182, 28]], ['stop', [255, 54, 36]]]) { put('l' + id, () => { const q = g.createRadialGradient(0, 0, 200, 0, 0, 790); q.addColorStop(0, rgb(c, 0.5)); q.addColorStop(1, rgb(c, 0)); g.fillStyle = q; g.fillRect(-790, -790, 1580, 1580); const z = g.createRadialGradient(-110, -130, 20, 0, 0, 350); z.addColorStop(0, '#ffffff'); z.addColorStop(0.35, rgb(mixc(c, [255, 255, 255], 0.35))); z.addColorStop(1, rgb(c)); g.fillStyle = z; g.beginPath(); g.arc(0, 0, 350, 0, TAU); g.fill(); }); }
-      put('off', () => { g.fillStyle = '#2a2320'; g.beginPath(); g.arc(0, 0, 350, 0, TAU); g.fill(); });
+      // the lamps: 1 = as far as the glow reaches
+      const disc = (r, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); };
+      for (const [id, c] of [['run', [70, 235, 90]], ['warn', [255, 182, 28]], ['stop', [255, 54, 36]]]) lamp('l' + id, () => { const q = g.createRadialGradient(0, 0, 0.5, 0, 0, 1); q.addColorStop(0, rgb(c, 0.55)); q.addColorStop(1, rgb(c, 0)); disc(1, q); const v = g.createRadialGradient(-0.2, -0.24, 0.03, 0, 0, 0.64); v.addColorStop(0, '#ffffff'); v.addColorStop(0.35, rgb(mixc(c, [255, 255, 255], 0.35))); v.addColorStop(1, rgb(c)); disc(0.64, v); });
+      lamp('off', () => disc(0.64, '#2a2320'));
       put('puff', () => { for (let i = 0; i < 9; i++) { const x = (N.r() - 0.5) * 640, y = (N.r() - 0.5) * 460, r = 240 + N.r() * 200, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(226,214,192,.3)'); q.addColorStop(1, 'rgba(226,214,192,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } });
     }
     const state = (opt, id) => { const p = opt.plant && opt.plant[id], s = p && p.state; return s === 'stop' || s === 'warn' ? s : 'run'; };
@@ -252,9 +260,9 @@
     // at night the lamps shine through the veil that lies over everything
     function lamps(sim, opt) { const L = enter(sim, opt); if (L) { lights(L, sim, opt); ctx.restore(); } }
     function lights(L, sim, opt) {
-      ctx.globalAlpha = L.al; const wr = cell.hsi.n / cell.s / 2, blink = (st) => st === 'run' || clock % (st === 'stop' ? 0.9 : 1.5) < (st === 'stop' ? 0.55 : 1.05);
-      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.25 : 1; copy(blink(st) ? 'l' + st : 'off', m.x - m.w - BRD / 2 + 560, -(m.f + FAS * 0.47), wr * k); }
-      if (opt.plant && opt.plant.jaw) { const mm = sim.mmpx, st = state(opt, 'jaw'); copy(blink(st) ? 'l' + st : 'off', 760 * mm, L.h - (1130 - 170) * mm - 500, wr); }
+      ctx.globalAlpha = L.al; const blink = (st) => st === 'run' || clock % (st === 'stop' ? 0.9 : 1.5) < (st === 'stop' ? 0.55 : 1.05);
+      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.06 : 1; copy(blink(st) ? 'l' + st : 'off', m.x - m.w - BRD / 2 + 560, -(m.f + FAS * 0.47), FAS * 0.46 * k); }
+      { const { x, y, r } = L.lamp, st = state(opt, 'jaw'); copy(blink(st) ? 'l' + st : 'off', x, -y, r * 1.5); }
     }
     // x, y: on the screen in the same units as zoomAt (720 wide). The machine under the finger, 'jaw', or null
     function hit(x, y) {
