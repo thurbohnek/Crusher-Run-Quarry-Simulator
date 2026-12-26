@@ -223,7 +223,7 @@ class VsiSim extends MillBase {
   }
 }
 VsiSim.JAMS = {
-  over: { tools: ['sledge', 'chain'], how: 'A big stone lies on the grid. Break it with the sledge, or stop and lift it off with the chain.', no: 'It is too heavy to lever. Break it with the sledge, or lift it off with the chain.' },
+  over: { tools: ['sledge', 'chain'], how: 'A big stone lies on the grid. Break it with the sledge, or lift it off with the chain.', no: 'It is too heavy to lever. Break it with the sledge, or lift it off with the chain.' },
   plug: { tools: ['pry'], how: 'Clay plugs the throat of the hopper. Stop the machine and lever it loose with the pry bar.', no: 'Clay only gives way to the pry bar.' },
   crust: { tools: ['sledge', 'pry'], how: 'Stone has caked on the rotor. Stop it, then knock the crust off with the sledge or the pry bar.', no: 'There is nothing to put a chain round. Use the sledge or the pry bar.' }
 };
@@ -243,7 +243,7 @@ if (typeof Stations !== 'undefined') Stations.add({
     btns: (s) => [MillBase.startBtn(s), { t: 'Tips', small: 'new set', cls: () => s.svc && s.svc.kind === 'tips' ? 'green' : s.broken.some(Boolean) || Math.max(...s.wear) > 0.85 ? 'call' : '', on: () => { return s.newTips() ? 'The rotor stops for new tips.' : ''; } }, MillBase.slowBtn(s)],
     gauges: (s) => [{ lab: 'Motor', sub: 'load', get: () => s.load, max: 1.5, band: [0.6, 1], hot: 1.05 }, { lab: 'Hopper', sub: 'level', get: () => s.level, max: 1.2, band: [0.12, 0.85], hot: 1 }, { lab: 'Shaking', sub: 'rotor', get: () => s.vib, max: 1, band: null, hot: 0.3 }, { lab: 'Wear', sub: 'tips', get: () => Math.min(1, Math.max(...s.wear)), max: 1, band: null, hot: 0.85 }],
     tip: (s) => s.tipNow(),
-help: ['The rotor throws stone against a bed of stone, so stone breaks stone.', 'More speed makes more sand. The cascade lets stone past the rotor for more tonnes.', 'A big stone on the grid: break it with the sledge, or stop and use the chain. Throat plugged or rotor caked: stop the machine and use the pry bar.']
+help: ['The rotor throws stone against a bed of stone, so stone breaks stone.', 'More speed makes more sand. The cascade lets stone past the rotor for more tonnes.', 'A big stone on the grid: break it with the sledge, or use the chain. Throat plugged or rotor caked: stop the machine and use the pry bar.']
   }
 });
 // the operator's tools (hand.js): the sledge reaches what lies on the grid; the hopper and the rotor only when the machine stands

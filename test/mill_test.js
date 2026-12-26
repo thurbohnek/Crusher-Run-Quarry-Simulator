@@ -35,7 +35,7 @@ for (const id of ['mill', 'vsi']) {
   Object.keys(RIGHT).forEach((kind, n) => {
     const get = (natural) => { const q = mk(id, { seed: 11 }); run(q, 10); q.nextMud = q.nextWet = q.nextSteel = 9999; if (!natural || kind === 'clog') q.cause(kind); else { q.jamN = n; q.nextJam = 0; let w = 0; while (!(q.jam && q.jam.set) && w++ < 40) run(q, 0.5); } run(q, 1); return q; };
     { const q = get(true); ok(q.jam && q.jam.kind === kind && q.ev.jam === 1, `${id} ${kind} comes`); run(q, 50); ok(q.jam && q.jam.kind === kind && !q.tap(q.jam.x, q.jam.y, 'down'), `${id} ${kind} stays until the player frees it; a finger alone does nothing`); }
-    { const q = get(); q.m.state = 'run'; const a = q.pryStart(q.jam.x, q.jam.y), b = q.liftStart(q.jam.x, q.jam.y); ok(a.why === 'running' && b.why === 'running' && q.jam, `${id} ${kind}: no pry bar or chain in a machine that runs`); }
+    { const q = get(); q.m.state = 'run'; const a = q.pryStart(q.jam.x, q.jam.y), b = q.liftStart(q.jam.x, q.jam.y); const op = q.hand.open(q.jam.b); ok(a.why === 'running' && (op ? b.ok || b.why === 'tool' : b.why === 'running'), `${id} ${kind}: no pry bar in a machine that runs, the chain only in the opening (${op})`); }
     for (const tool of id === 'mill' ? ['sledge', 'breaker', 'pry', 'chain'] : ['sledge', 'pry', 'chain']) {
       const q = get(), fits = RIGHT[kind].includes(tool), c = use(q, tool) || {};
       if (!fits) { ok((!c.ok || !c.tg.b) && q.jam && q.jam.kind === kind && (c.why || tool === 'breaker' || !c.tg.b), `${id} ${kind}: ${tool} refused (${c.why || 'only steel under it'}${c.text ? ': ' + c.text : ''})`); continue; }

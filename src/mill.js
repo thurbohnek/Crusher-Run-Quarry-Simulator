@@ -121,9 +121,9 @@ class MillBase {
   freeJam(own, tool) { const J = this.jam; if (!J) return; this.jam = null; this.freed = { x: J.x, y: J.y, r: J.r, t: 0, own }; this.nextJam = this.jamGap(); this.kick = 1.6; if (own) this.rush = 14; this.jamGone(J, tool); this.event('freed', { kind: J.kind, own, tool }); }
   how(J, k = 'how') { const t = this.constructor.JAMS[J.kind][k]; return this.up.breaker ? t.replace('the sledge', 'the breaker') : t; }
   // a tool that does not fit the stone that is stuck there: it says why
-  handNo(tool, b) { const J = this.jam; if (!J || !J.set || J.b !== b || this.constructor.JAMS[J.kind].tools.includes(tool)) return null; const text = this.how(J, 'no'); this.note(text); this.emit('deny', { why: 'tool' }); return { ok: false, why: 'tool', text }; }
+  handNo(tool, b) { const J = this.jam; if (!J || !J.set || J.b !== b || this.constructor.JAMS[J.kind].tools.includes(tool)) return null; const text = this.how(J, 'no'); return { ok: false, why: 'tool', text }; }   // (game.js says it)
   pryStart(x, y) { return !(this.hand.running && this.hand.inside(x, y)) && this.handNo('pry', this.handPick(x, y)) || HandTools.prototype.pryStart.call(this, x, y); }
-  liftStart(x, y) { return !this.lift && !(this.hand.running && this.hand.inside(x, y)) && this.handNo('chain', this.handPick(x, y)) || this.sling(x, y); }
+  liftStart(x, y) { const b = this.handPick(x, y), H = this.hand; return !this.lift && !(H.running && H.inside(x, y) && !(b && H.open(b))) && this.handNo('chain', b) || this.sling(x, y); }
   // the chain goes round the slab under what lies on top of it: that slides off when it comes up
   sling(x, y) { const J = this.jam, R = this.rocks, b = J && J.set && this.handPick(x, y) === J.b ? J.b : null; if (b) this.rocks = [b]; try { return HandTools.prototype.liftStart.call(this, x, y); } finally { this.rocks = R; } }
   // hand.js: the tool has got it loose (the sledge: see strike)
@@ -507,7 +507,7 @@ class HammerMill extends MillBase {
   }
 }
 HammerMill.JAMS = {
-  bridge: { tools: ['sledge', 'chain'], how: 'A slab blocks the inlet. Break it with the sledge, or stop and lift it out with the chain.', no: 'The slab is too heavy to lever. Break it with the sledge, or lift it out with the chain.' },
+  bridge: { tools: ['sledge', 'chain'], how: 'A slab blocks the inlet. Break it with the sledge, or lift it out with the chain.', no: 'The slab is too heavy to lever. Break it with the sledge, or lift it out with the chain.' },
   wedge: { tools: ['pry'], how: 'A stone is wedged against the breaker plate. Stop the mill and lever it loose with the pry bar.', no: 'It sits too tight between the steel. Lever it loose with the pry bar.' },
   grate: { tools: ['pry'], how: 'A stone is stuck in the grate. Stop the mill and lever it loose with the pry bar.', no: 'It sits fast between two bars. Lever it loose with the pry bar.' },
   clog: { tools: ['pry'], how: 'Clay blocks the grate. Stop the mill and lever it out with the pry bar.', no: 'Clay only gives way to the pry bar.' }
@@ -528,7 +528,7 @@ if (typeof Stations !== 'undefined') Stations.add({
     btns: (s) => [MillBase.startBtn(s), { t: 'Clean', small: 'the grate', cls: () => s.clogged > 0.45 ? 'call' : '', on: () => { s.clean(); return 'The crew shakes the grate clean. The pry bar is faster.'; } }, { t: 'Hammers', small: 'new set', cls: () => s.svc && s.svc.kind === 'hammers' ? 'green' : s.broken.some(Boolean) || Math.max(...s.wear) > 0.85 ? 'call' : '', on: () => { return s.newHammers() ? 'The mill stops for a new set of hammers.' : ''; } }, MillBase.slowBtn(s)],
     gauges: (s) => [{ lab: 'Motor', sub: 'load', get: () => s.load, max: 1.5, band: [0.6, 1], hot: 1.05 }, { lab: 'Inlet', sub: 'level', get: () => s.level, max: 1.2, band: [0.15, 0.85], hot: 1 }, { lab: 'Wear', sub: 'hammers', get: () => Math.min(1, Math.max(...s.wear)), max: 1, band: null, hot: 0.85 }, { lab: 'Blocked', sub: 'grate', get: () => s.clogged, max: 1, band: null, hot: 0.45 }],
     tip: (s) => s.tipNow(),
-help: ['Fast, swinging hammers smash the stones until they fall through the grate.', 'Keep the inlet full and the motor in the green: that pays best.', 'A slab across the inlet: break it with the sledge, or stop and use the chain. Stuck further in: stop the mill and use the pry bar.']
+help: ['Fast, swinging hammers smash the stones until they fall through the grate.', 'Keep the inlet full and the motor in the green: that pays best.', 'A slab across the inlet: break it with the sledge, or use the chain. Stuck further in: stop the mill and use the pry bar.']
   }
 });
 // the operator's tools (hand.js). The sledge reaches what sticks up in the inlet; everything from the rim and in is inside the machine

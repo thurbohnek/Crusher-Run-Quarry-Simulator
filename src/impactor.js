@@ -189,7 +189,7 @@ const Impactor = (() => {
   // AUTO: feeds up to about 80 % of the motor, and at once less when the rotor slows down
   function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.96 - sim.avgLoad) * 90, -30, 18); }
   // a slab across the chains in the inlet, or a lump between the last apron and the rotor
-  const SLAB = ['A block is stuck in the inlet. Hit it with the sledge, or stop and use the chain.', 'A block is stuck in the inlet. Use the breaker, or stop and use the chain.'];
+  const SLAB = ['A block is stuck in the inlet. Hit it with the sledge, or use the chain.', 'A block is stuck in the inlet. Use the breaker, or use the chain.'];
   const lumpAt = (rad) => { const a = 187 * Math.PI / 180, r = R + rad * 0.62 + 6; return [C.x + Math.cos(a) * r, C.y + Math.sin(a) * r]; };
   function jamFind(sim, k) {
     const M = sim.m; M.jk = M.jk ?? (sim.rng() < 0.6 ? 0 : 1);

@@ -247,11 +247,12 @@ class MachineSim extends Sim {
       mouth: m.mod.mouth, bot: D[1], reach: 1e5, hang: () => -110, inMouth: () => false, inside: (x) => x < F.x0 + 20, blow: { x: m.mod.mouth.x1 + 300, y: -60, r: 1300, low: D[1], x0: -60 }, get running() { return m.m.state === 'run' || m.m.w > 0.4; },
       // 0 sticks up in the feed opening · 1 in the hopper over the moving parts · 2 between them
       depth: (b) => m.jam && m.jam.b === b ? { slab: 0, rider: 0, block: 1, lump: 2 }[m.jam.kind] : m.over && m.over.b === b && m.mod.overAt ? 2 : b.x > F.x0 ? 0 : b.y < D[0] ? 0 : b.y < D[1] ? 1 : 2,
+      open(b) { return this.depth(b) === 0; },
       // may this tool be used on this stone, and if not: the jaw's own word for it (why) and a sentence for the player (text)
       can(tool, b) {
         const d = this.depth(b), out = b.x > F.x0 + 20;
         if (tool === 'sledge' || tool === 'breaker') return b.rock.steel ? no('steel', 'Steel does not break. Lift it off with the chain.') : d > (tool === 'breaker' ? 1 : 0) ? no('deep', d > 1 ? 'Too far down. Stop the machine and use the pry bar.' : 'Too far down for the sledge. Stop the machine: pry bar or chain.') : { ok: true };
-        if (!out && this.running) return no('running', m.m.state === 'run' ? 'Stop the machine first.' : 'Wait until it stands still.');
+        if (!out && this.running && !(tool === 'chain' && d === 0)) return no('running', m.m.state === 'run' ? 'Stop the machine first.' : 'Wait until it stands still.');
         if (tool === 'pry') return d || out ? { ok: true } : no('loose', 'Nothing to pry against here. Break it, or lift it out.');
         return d > 1 ? no('deep', 'No room for a chain down there. Use the pry bar.') : { ok: true };
       },
@@ -271,9 +272,8 @@ class MachineSim extends Sim {
   }
   // the same functions as at the jaw, with what this machine allows
   sledgeCheck(x) { const tg = this.topHit(x); if (!tg) return { ok: false, why: 'none' }; const c = this.hand.can('sledge', tg.b); return c.ok || c.why === 'steel' ? { ok: true, tg } : { ok: false, why: this.hand.running && c.why === 'deep' ? 'running' : c.why, text: c.text, tg }; }
-  pryStart(x, y) { const b = this.handPick(x, y); if (!b) return { ok: false, why: 'none' }; const c = this.hand.can('pry', b); return c.ok ? super.pryStart(x, y) : this.refuse(c); }
-  refuse(c) { if (c.why !== 'running') this.say(c.text, 'warn'); return c; }
-  liftStart(x, y) { const b = this.handPick(x, y); if (this.lift || !b) return super.liftStart(x, y); const c = this.hand.can('chain', b); return c.ok ? super.liftStart(x, y) : this.refuse(c); }
+  pryStart(x, y) { const b = this.handPick(x, y); if (!b) return { ok: false, why: 'none' }; const c = this.hand.can('pry', b); return c.ok ? super.pryStart(x, y) : c; }
+  liftStart(x, y) { const b = this.handPick(x, y); if (this.lift || !b) return super.liftStart(x, y); const c = this.hand.can('chain', b); return c.ok ? super.liftStart(x, y) : c; }
   // a blow on a stuck stone drives it towards breaking; any other stone cracks as at the jaw
   strike(b, x, y, E, kind) {
     const J = this.jam && this.jam.b === b ? this.jam : this.over && this.over.b === b ? this.over : null; if (!J) return super.strike(b, x, y, E, kind); if (!this.hand.can(kind === 'breaker' ? 'breaker' : 'sledge', b).ok) return 'none';

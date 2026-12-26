@@ -45,7 +45,7 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
   });
   const ALL = { kjegle: true, cone: 1, vsi: true, mill: true, sizer: true, rolls: true, gyr: true }, TUT = { coachOffice: 1, coachShift: 1, sta: 1 }, SEEN = { set: {}, seen: { cone: 1, gyr: 1, mill: 1, vsi: 1, sizer: 1, rolls: 1, hsi: 1 } };
   const big = (up = {}) => company({ tier: 3, css: 200, prodAvg: 4000, tut: { ...TUT }, sta: JSON.parse(JSON.stringify(SEEN)) }, { ...ALL, ...up });
-  if (!process.env.ALL) for (const [w, h] of SIZES) {   // ALL=1: only the part with every machine
+  if (!process.env.ALL && !process.env.HANDS) for (const [w, h] of SIZES) {   // ALL=1: only the part with every machine
     const T = `${w}x${h}: `, look = w === 390 ? 'classic' : 'new', p = await page(company(), w, h, look), shot = (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${w}_${n}.png` }); await shift(p); const touch = await finger(p);
     ok((await p.$$('#plantMap button')).length === 2 && await lamp(p, 'cone') === 'green' && /Jaw/.test(await text(p, 'mapName')), T + 'the map: the jaw and the cone'); let l = await layout(p); ok(!l.length, T + 'layout at the jaw ' + l.join(' | ')); await p.waitForTimeout(6000); await shot('1jaw');
     const j0 = await D(p); await go(p, 'cone');
@@ -116,7 +116,36 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
     const s2 = await p.evaluate(() => Career.load()); ok(s2.day === 61 && s2.sta.set.cone.css > k0 + 3 && s2.sta.seen.cone === 1, T + 'saved'); await p.click('#bOff'); await p.waitForTimeout(400); ok(await p.$('#bShift'), T + 'and on to the office');
     ok(!p.errs.length, T + 'no errors ' + p.errs.slice(0, 3).join(' | ')); await p.context().close();
   }
-  for (const [w, h] of SIZES) for (const up of w === 390 ? [{}, { kjegle: false, cone: 0, hsi: true }] : [{}]) {   // everything he can own, all in one shift
+  // Every machine, bare, with stone stuck in it: the player's own finger with sledge, pry bar and chain. A tool that cannot do it says why (once). HANDS=1: only this
+  { const [w, h] = SIZES[0], none = { breaker: false, auto: false, vfd: false, hydro: false, guard: false }, done = {};
+    for (const up of [{}, { kjegle: false, cone: 0, hsi: true }]) {
+      const s = big(up); s.up.kit = {}; for (const k of ['cone', 'gyr', 'hsi', 'sizer', 'rolls', 'mill', 'vsi']) s.up.kit[k] = { ...none }; if (up.hsi) s.up.kit.hsi.breaker = true; const p = await page(s, w, h), touch = await finger(p); await shift(p);
+      for (const id of up.hsi ? ['hsi'] : ['cone', 'gyr', 'sizer', 'rolls', 'mill', 'vsi']) {
+        const T = `${id}: `; await go(p, id); const kinds = await sta(p, "x => Object.keys(x.def.RATE).filter(k => !['trip', 'steel', 'worn', 'wear', 'clog'].includes(k))"), TOOLS = { hammer: 'sledge', pry: 'pry', lift: 'chain' }; ok(kinds.length > 0, T + 'what can stick: ' + kinds.join(' '));
+        for (let n = 0; n < Math.max(2, kinds.length); n++) {
+          const kind = kinds[n % kinds.length], first = Object.keys(TOOLS)[(n + (id === 'gyr' || id === 'rolls' ? 1 : id === 'mill' || id === 'sizer' ? 2 : 0)) % 3], order = [first, ...Object.keys(TOOLS).filter(t => t !== first)], log = [];
+          if (await sta(p, 'x => x.sim.m.state') !== 'run') { await p.tap('#stPower'); await until(p, async () => await sta(p, 'x => x.sim.m.state') === 'run'); } await p.evaluate((k) => { const s = __rcSta().sim; if (s.jam) s.settle(); s.cause(k); }, kind); const jam = () => sta(p, 'x => !!x.sim.jam'); if (!(await until(p, jam, 100))) { ok(false, T + kind + ': nothing stuck'); continue; } await p.waitForTimeout(500);
+          const spot = () => p.evaluate(() => { const S = __rcSta(), s = S.sim, c = S.C, r = document.getElementById('cv').getBoundingClientRect(), k = r.width / 720, J = s.jam; if (!J) return null; const b = J.b && isFinite(J.b.x) ? J.b : J, q = { x: r.left + (c.ox + b.x * c.Z) * k, y: r.top + (c.oy + b.y * c.Z) * k }, e = document.elementFromPoint(q.x, q.y); q.on = e ? e.id || e.className : ''; return q; });
+          let good = '';
+          for (const t of order) {
+            for (let round = 0; round < 2 && await jam(); round++) {
+              await p.evaluate(() => { window.__toast = []; const e = document.getElementById('toast'); if (window.__ob) window.__ob.disconnect(); window.__ob = new MutationObserver(() => { const x = e.textContent; if (x && __toast[__toast.length - 1] !== x) __toast.push(x); }); window.__ob.observe(e, { childList: true, characterData: true, subtree: true }); });
+              if (!(await p.$(`#stTools [data-tool="${t}"].on`))) await p.tap(`#stTools [data-tool="${t}"]`); const q = await spot(); if (!q) break; if (q.on !== 'cv') { log.push(`${kind} is under ${q.on}`); break; }
+              if (t === 'hammer') { const br = await sta(p, 'x => !!x.sim.up.breaker'); for (let i = 0; i < 16 && await jam(); i++) { const z = await spot(); if (!z) break; await touch('touchStart', [[z.x, z.y]]); await p.waitForTimeout(br ? 1500 : 1050); if (i === 1 && SHOTS) await p.screenshot({ path: `${SHOTS}/hand_${id}_${br ? 'breaker' : 'sledge'}.png` }); await touch('touchEnd', []); await p.waitForTimeout(br ? 150 : 950); if (i === 0 && (await p.evaluate(() => __toast)).some(x => /top|far|break|reach|running|runs|grid|bar|chain/i.test(x)) && !(await sta(p, 'x => x.sim.D.blows'))) break; } }
+              else { await touch('touchStart', [[q.x, q.y]]); if (t === 'pry') { for (let i = 1; i < 5; i++) { await touch('touchMove', [[q.x - i * 5, q.y - i * 6]]); await p.waitForTimeout(60); } await until(p, async () => !(await jam()) || !(await sta(p, 'x => x.sim.pry')), 25); if (SHOTS && await sta(p, 'x => !!x.sim.pry')) await p.screenshot({ path: `${SHOTS}/hand_${id}_pry.png` }); } await touch('touchEnd', []); if (t === 'lift' && await until(p, async () => !(await sta(p, 'x => x.sim.lift')) || await vis(p, 'hoist'), 120) && await vis(p, 'hoist')) { if (SHOTS) await p.screenshot({ path: `${SHOTS}/hand_${id}_chain.png` }); await p.tap('#bAside'); } }
+              await p.waitForTimeout(300); if (!(await jam())) { good = t; break; }
+              const said = await p.evaluate(() => __toast); log.push(`${TOOLS[t]}: ${said.join(' / ') || 'SAID NOTHING'}`); if (round === 0 && t !== 'hammer' && await sta(p, 'x => x.sim.m.state') === 'run' && said.some(x => /stop/i.test(x))) { await p.tap('#stPower'); await until(p, async () => await sta(p, 'x => !x.sim.hand.running'), 300); } else break;
+            } if (!(await jam())) break;
+          }
+          if (good) done[good] = (done[good] || 0) + 1; ok(good && !log.some(x => /NOTHING|under/.test(x)), `${T}${kind}: ${good ? 'freed with the ' + TOOLS[good] : 'NOT freed'}${log.length ? '. Before that: ' + log.join(' | ') : ''}`);
+        }
+        if (await p.$('#stTools [data-tool].on')) await p.tap('#stTools [data-tool].on'); if (await sta(p, 'x => x.sim.m.state') !== 'run') await p.tap('#stPower');
+      }
+      ok(!p.errs.length, 'hands: no errors ' + p.errs.slice(0, 2).join(' | ')); await p.context().close();
+    }
+    ok(done.hammer && done.pry && done.lift, 'every tool has freed something: ' + JSON.stringify(done));
+  }
+  if (!process.env.HANDS) for (const [w, h] of SIZES) for (const up of w === 390 ? [{}, { kjegle: false, cone: 0, hsi: true }] : [{}]) {   // everything he can own, all in one shift
     const T = `${w}x${h}, the whole plant${up.hsi ? ' with the impact crusher' : ''}: `, s = big(up), p = await page(s, w, h, w === 390 && !up.hsi ? 'classic' : 'new'), G1 = jawG(s), shot = (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${w}_all${up.hsi ? 'h' : ''}_${n}.png` }); await shift(p); const touch = await finger(p);
     const ids = await p.$$eval('#plantMap button', L => L.map(e => e.dataset.go)); ok(ids.length === 7, T + 'seven machines on the map: ' + ids.join(' ')); let l = await layout(p); ok(!l.length, T + 'layout at the jaw ' + l.join(' | ')); await shot('jaw');
     for (const id of ids.filter(x => x !== 'jaw')) {

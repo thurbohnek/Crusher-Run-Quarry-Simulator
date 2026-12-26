@@ -15,6 +15,7 @@
    and, where the simple answer of Hand.box is not good enough:
      solid (body) -> bool     steel that stops a tool · worker (x) -> { x, y } where he stands · reach mm · blow { x, y, r, low, x0 } foot of the breaker's boom,
      its reach, how deep, how far left · kg the hoist lifts · inMouth (b), sling: a block in the mouth whose top is below sling is too deep for a chain
+     open (b): it sticks up in the feed opening: the chain may take it while the machine runs, as the sledge may hit it
      hang (b) -> y the underside of a hanging block · over (b) hangs over the mouth · free (b, 'pry' | 'chain' | 'sledge'): the tool has loosened it (let go of what held it)
      pick (x, y) -> body, top (x) -> { b, x, y, nx, ny }: where there is no physics world to ask · split (b, x, y): break it in the machine's own way · aside (b, L): it was set aside, do the books
    ============================================================ */
@@ -113,8 +114,8 @@ class HandTools {
   hoistKg() { return this.hand.kg || 5000; }
   liftStart(x, y) {
     if (this.lift) return { ok: false, why: 'busy' };
-    if (this.hand.inside(x, y) && this.hand.running) return { ok: false, why: 'running' };
-    const b = this.handPick(x, y); if (!b) return { ok: false, why: 'none' };
+    const b = this.handPick(x, y); if (this.hand.running && this.hand.inside(x, y) && !(b && this.hand.open && this.hand.open(b))) return { ok: false, why: 'running' };
+    if (!b) return { ok: false, why: 'none' };
     // A chain has to go round the block: only a stone in the mouth, with its top free, can be slung.
     // Down in the chamber there is no room for a chain between the plates.
     const r = b.rock.rad || 30, top = b.y - r, inMouth = this.hand.inMouth(b);
@@ -239,7 +240,7 @@ const Hand = {
     const M = o.mouth, H = {
       solid: (b) => !b.rock && !/^(feed|feeder|chute|belt)$/.test(b.tag || ''), worker: () => ({ x: M.x0 - 80, y: M.y - 60 }), reach: 2600, blow: { x: M.x1 + 330, y: M.y - 60, r: 700, low: M.y + (o.bot - M.y) * 0.38 },
       get running() { return sim.m.state === 'run'; }, inside: (x, y) => x > M.x0 - 20 && x < M.x1 + 20 && y > M.y + 20 && y < o.bot + 20, kg: 5000, inMouth: (b) => b.x > M.x0 - 30 && b.x < M.x1 + 30 && b.y > M.y - 40, sling: M.y + (o.bot - M.y) * 0.28,
-      over: (b) => b.x + b.rock.rad > M.x0 && b.x - b.rock.rad < M.x1, hang: () => M.y - 130,
+      open: (b) => b.y - b.rock.rad * 0.7 < M.y + 26, over: (b) => b.x + b.rock.rad > M.x0 && b.x - b.rock.rad < M.x1, hang: () => M.y - 130,
       aside(b, L) { const B = sim.bal; if (B) { if (b.rock.steel) B.steelOut++; else B.out += b.rock.mass; } sim.emit(b.rock.steel ? 'scrap' : 'setAside', { x: L.ax, y: L.ay, hoist: true }); }
     };
     return Object.defineProperties(H, Object.getOwnPropertyDescriptors(o));
