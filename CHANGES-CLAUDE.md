@@ -1,6 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
 
+## 2026-12-26 kl. 17.10 – Big holes og støv (gren `cone-shift`)
+- «Big holes»: en blokk er høyst tre tideler av et lass (før seks), og sprengningen gir mer stein mellom de største. Før tok to–tre kjemper hele lasset og kjeften sto tom.
+- Støv fra store steiner er små dotter rundt steinen, ikke en sky over hele kjeften. Færre nye dotter per bilde, færre i lufta.
+
 ## 26.12.2026 – one unbroken stream of stone (gren `machines`)
 - The jaw's belt delivers into a transfer hopper with a feeder; every belt starts under an outlet, skirt or chute and ends over a hopper, screen, bin or heap (`L.parts` in src/yard_draw.js says where the openings are, `yard_test` checks them all).
 - What lies on a belt is what the machines give now (`opt.plant[id] = { state, tph, mm }`): amount and size, empty when nothing comes, still when they stand.
