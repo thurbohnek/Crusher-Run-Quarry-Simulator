@@ -169,10 +169,10 @@ button{font-family:inherit;color:inherit}
 /* ---------- another machine than the jaw (stations.js): the switch, the strip under the HUD and the operator's panel ---------- */
 #wrap.sta #gauges,#wrap.sta #tools,#wrap.sta #hoist{display:none!important}
 /* the map of the plant: the machines where they stand, joined by belts, each with a lamp. Always under the strip */
-.plantmap{position:absolute;z-index:4;left:calc(var(--u)*12);display:grid;grid-template-columns:repeat(var(--c),max(46px,calc(var(--u)*78)));grid-template-rows:repeat(var(--r),max(42px,calc(var(--u)*66)));gap:0 0;pointer-events:none}
-.plantmap>svg{position:absolute;left:0;top:0;width:calc(var(--c)*max(46px,var(--u)*78));height:calc(var(--r)*max(42px,var(--u)*66));fill:none;stroke:rgba(18,19,22,.75);stroke-width:7;stroke-linejoin:round}
+.plantmap{position:absolute;z-index:4;left:calc(var(--u)*12);display:grid;grid-template-columns:repeat(var(--c),max(46px,calc(var(--u)*78)));grid-template-rows:repeat(var(--r),max(44px,calc(var(--u)*66)));gap:0 0;pointer-events:none}
+.plantmap>svg{position:absolute;left:0;top:0;width:calc(var(--c)*max(46px,var(--u)*78));height:calc(var(--r)*max(44px,var(--u)*66));fill:none;stroke:rgba(18,19,22,.75);stroke-width:7;stroke-linejoin:round}
 .plantmap button{appearance:none;position:relative;margin:2px 3px;padding:0;border:calc(var(--u)*2) solid rgba(241,236,226,.32);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.84);color:var(--ink);pointer-events:auto;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center}
-.plantmap button::before{content:"";position:absolute;inset:-2px -3px}
+.plantmap button::before{content:"";position:absolute;inset:-2px 0}
 .plantmap button svg{width:max(24px,calc(var(--u)*40));height:max(24px,calc(var(--u)*40));fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .plantmap button.on{border-color:var(--amber);color:var(--amber);background:rgba(44,38,10,.92)}
 .plantmap i{position:absolute;right:3px;top:3px;width:max(8px,calc(var(--u)*13));height:max(8px,calc(var(--u)*13));border-radius:50%;background:#7ed957;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 6px #7ed95788}
