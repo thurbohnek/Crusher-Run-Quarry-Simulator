@@ -34,6 +34,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   n = await P.steps(); await P.run(30); await P.pause(); await P.resume(); ok(await P.run(30) === 585 && await P.steps() === n, 'the next pause does not try again what failed'); let kept = await P.store(); await P.close();
   P = await phone({ hz: 60, cost: 'w > 600 ? 20 : 12', cpu: 0.3 }, kept); w = await P.run(100); ok(w === 585 && await P.steps() === 0, `the next day the game starts there: no changes at all (${w})`); await P.close();
   { const m = JSON.parse(kept.rc_q); for (const k in m) m[k].until = Date.now() - 1000; P = await phone({ hz: 60, cost: '6', cpu: 0.5 }, { rc_q: JSON.stringify(m) }); await P.run(40); ok(await P.steps() === 0, 'when that has run out, not in the middle of a shift'); await P.pause(); w = await P.run(1); ok(w > 585, `but in the pause, one step (${w})`); await P.resume(); await P.close(); }
+  P = await phone({ hz: 60, cost: '6' }, { rc_q: JSON.stringify({ new: { good: 1, bad: 1.25, until: Date.now() + 1e9, n: 3 }, classic: { good: 1, bad: 1.25, until: Date.now() + 1e9, n: 3 } }) }); ok(await P.run(5) === 780, 'what an older, slower version noted is forgotten: full size'); await P.close();
+  P = await phone({ hz: 60, cost: 'Math.random() < 0.06 ? 160 : 8' }); w = await P.run(100); ok(w === 780 && await P.steps() === 0, `hitches now and then: the picture stays sharp (${w})`); await P.close();
   // slow: far down in one step, and no more than two
   P = await phone({ hz: 60, cost: 'w / 780 * 60', cpu: 0.5 }); w = await P.run(140); n = await P.steps(); ok(w <= 390 && n <= 2, `slow: ${w} after ${n} change(s)`); await P.close();
   P = await phone({ hz: 60, cost: '70', cpu: 0.9 }); w = await P.run(140); n = await P.steps(); ok(w >= 292 && n <= 2, `slow whatever the size: ${w}, ${n} change(s)`); await P.close();
@@ -44,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   // a slow start (hot, downloading): soft, and it comes back without a jump up and down
   P = await phone({ hz: 60, cost: '34' }); w = await P.run(20); ok(w <= 585, `a slow spell: fewer pixels (${w})`); await P.set({ hz: 60, cost: '7' }); await P.run(70); await P.pause(); await P.resume(); n = await P.steps(); await P.run(40); ok(n <= 3, `never more than two changes in play (${n} with the pause)`); await P.close();
   // each look has its own level
-  P = await phone({ hz: 60, cost: '6' }, { rc_look: 'classic', rc_q: JSON.stringify({ new: { good: 1, bad: 1.25, until: Date.now() + 1e7, n: 1 }, classic: { good: 2 } }) }); ok(await P.run(5) === 780, 'Classic starts at its own level'); await P.pause(); await P.p.evaluate(() => Look.set('new')); ok(await P.run(2) === 390, 'New at its own'); await P.close();
+  P = await phone({ hz: 60, cost: '6' }, { rc_look: 'classic', rc_q: JSON.stringify({ v: 2, new: { good: 1, bad: 1.25, until: Date.now() + 1e7, n: 1 }, classic: { good: 2 } }) }); ok(await P.run(5) === 780, 'Classic starts at its own level'); await P.pause(); await P.p.evaluate(() => Look.set('new')); ok(await P.run(2) === 390, 'New at its own'); await P.close();
   P = await phone({ hz: 60, cost: '6' }, { rc_q: '{"new":5,"classic":{"good":"x","bad":null}}' }); ok(await P.run(5) === 780, 'a broken note is ignored'); await P.close();
   ok(!errs.length, 'no page errors ' + errs.slice(0, 3)); await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

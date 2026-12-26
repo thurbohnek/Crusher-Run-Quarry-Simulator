@@ -27,7 +27,7 @@
   function hookSta() { const s = sta().sim; if (!s) return; let p = s; while (p && !Object.prototype.hasOwnProperty.call(p, 'step')) p = Object.getPrototypeOf(p); if (p && !seen.has(p)) { seen.add(p); timed(p, 'step', 's'); } }
   function hook() {
     if (hooked) return; hooked = true; const f = Render.frame, s = Sim.prototype.step, z = Render.resize;
-    Render.resize = (a, b, c) => { size = [a, b, c]; return z(a, b, half ? c / 2 : c); }; dispatchEvent(new Event('resize'));
+    Render.resize = (a, b, c) => { size = [a, b, c]; const q = busy ? Math.min(2, devicePixelRatio || 1) : c; return z(a, b, half ? q / 2 : q); }; dispatchEvent(new Event('resize'));
     timed(Render, 'frame', 'd'); timed(Render, 'station', 'd'); seen.add(Sim.prototype); timed(Sim.prototype, 'step', 's'); if (Sim.prototype.rateStep) timed(Sim.prototype, 'rateStep', 's'); hookSta();
   }
   function set(o) {   // true: everything is painted anew, wait longer
@@ -37,7 +37,7 @@
   }
   function gpu() { try { const g = document.createElement('canvas').getContext('webgl'), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); } catch (x) { return '?'; } }
   async function measure(btn) {
-    if (busy) return; if (!Render.probe) { btn.textContent = 'IKKE DEV'; return; } busy = true; hook(); look0 = Look.on ? 'new' : 'classic'; Render.probe.lock = true; top.length = 0; const place = sta().id || 'jaw'; Render.probe.log = (what, mpx, ms) => { const o = now.log.get(what) || [0, 0, 0]; o[0]++; o[1] += mpx; o[2] += ms || 0; now.log.set(what, o); };
+    if (busy) return; if (!Render.probe) { btn.textContent = 'IKKE DEV'; return; } busy = true; hook(); look0 = Look.on ? 'new' : 'classic'; Render.probe.lock = true; dispatchEvent(new Event('resize')); /* measured at full size, whatever the game has chosen */ top.length = 0; const place = sta().id || 'jaw'; Render.probe.log = (what, mpx, ms) => { const o = now.log.get(what) || [0, 0, 0]; o[0]++; o[1] += mpx; o[2] += ms || 0; now.log.set(what, o); };
     const S = P.map(() => ({ f: 0, t: 0, w: 0, late: 0, d: 0, n: 0, s: 0, k: 0 })), order = P.map((_, i) => i); order.push(...order.slice().reverse());
     const T = window.RC_PERF_MS || 3000, REST = T * 1.7;   // (both looks get the same five seconds to be painted and come to rest)
     let slow = true;
@@ -47,7 +47,7 @@
     }
     set({}); Render.probe.lock = false; delete Render.probe.log; const list = top.map(why), moved = (sta().id || 'jaw') !== place; busy = false; btn.textContent = 'MÅL';
     const c = el('cv'), rows = S.map((g, i) => [P[i][0], g.t ? (g.f * 1000 / g.t).toFixed(0) : '–', g.w.toFixed(0), (g.late / Math.max(1, g.f) * 100).toFixed(0) + ' %', (g.d / Math.max(1, g.n)).toFixed(1), (g.s / Math.max(1, g.n)).toFixed(1)]);
-    const info = `${gpu()} · skjerm ${screen.width}×${screen.height} @${devicePixelRatio} · lerret ${c.width}×${c.height} · ${look0} · maskin ${place}${moved ? ' (byttet underveis!)' : ''} · ${/Android [\d.]+|iPhone OS [\d_]+/.exec(navigator.userAgent) || ''}`, head = ['', 'bilder/s', 'lengste ms', 'over 25 ms', 'tegning ms', 'fysikk ms']; window.RC_PERF = { rows, info, list };
+    const info = `${gpu()} · skjerm ${screen.width}×${screen.height} @${devicePixelRatio} · lerret ${c.width}×${c.height} · ${look0} · maskin ${place}${moved ? ' (byttet underveis!)' : ''} · ${/Android [\d.]+|iPhone OS [\d_]+/.exec(navigator.userAgent) || ''}`, head = ['', 'bilder/s', 'lengste ms', 'over 25 ms', 'tegning ms', 'fysikk ms']; window.RC_PERF = { rows, info, list }; dispatchEvent(new Event('resize'));
     const x = document.createElement('div'); x.id = 'rcRes'; x.style.cssText = 'position:fixed;left:3%;right:3%;top:5%;max-height:88%;overflow:auto;z-index:100000;background:#111;color:#fff;border:1px solid #6fd3ff;border-radius:10px;padding:12px;font:14px system-ui';
     x.innerHTML = '<b>Ferdig – ta skjermbilde eller kopier</b><table style="width:100%;margin-top:8px;font-size:12px;border-collapse:collapse"></table><b style="display:block;margin-top:8px;font-size:12px">De fem lengste bildene, og hva som skjedde da</b><ol style="margin:4px 0;padding-left:18px;font-size:11px"></ol><div style="color:#9ab;font-size:11px;margin:8px 0"></div><button data-c>Kopier</button> <button data-x>Lukk</button>';
     const tb = x.querySelector('table'); for (const r of [head, ...rows]) { const tr = tb.insertRow(); tr.style.borderTop = '1px solid #333'; for (const v of r) { const td = tr.insertCell(); td.textContent = v; td.style.padding = '5px 2px'; } } for (const l of list) { const li = document.createElement('li'); li.textContent = l; x.querySelector('ol').appendChild(li); } x.querySelector('div').textContent = info;

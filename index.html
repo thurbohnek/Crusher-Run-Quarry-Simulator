@@ -14457,15 +14457,15 @@ const SHOP_PICS = {
   // - the last good level and the levels that failed are kept on this phone, for each look (rc_q, not in the cloud backup).
   let qRatio = 2, qInit = false, qLook = '', qMem = {}, qBase = 16.7, qIdle = [], qHold = 0, qHeld = [];
   let qAcc = 0, qN = 0, qWork = 0, qT = 0, qWait = 0, qSlow = 0, qRoom = 0, qSteps = 0, qRest = true, qDrawn = 0;
-  const Q_DAY = 864e5;
-  try { qMem = JSON.parse(localStorage.getItem('rc_q')) || {}; } catch (e) {}
+  const Q_DAY = 864e5, Q_VER = 2; let qMs = [];   // Q_VER: up by one when the drawing has become cheaper, so that a phone is not kept soft by what an older version cost (26.12.2026)
+  try { qMem = JSON.parse(localStorage.getItem('rc_q')) || {}; } catch (e) {} if (!qMem || typeof qMem !== 'object' || qMem.v !== Q_VER) qMem = { v: Q_VER };
   try { if (window.Studio && Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('q'); } catch (e) {}
   const qStore = () => { try { localStorage.setItem('rc_q', JSON.stringify(qMem)); } catch (e) {} };
   const qOf = () => { const k = Look.on ? 'new' : 'classic', m = qMem[k]; return m && typeof m === 'object' ? m : (qMem[k] = {}); };
-  // the highest level to try now: under one that failed, for a day the first time and up to a week when it fails again
+  // the highest level to try now: under one that failed, for an hour the first time, then a day, then three
   const qTop = () => { const m = qOf(), top = Math.min(qMax(), window.devicePixelRatio || 1); return m.bad && Date.now() < m.until && Date.now() > m.until - 8 * Q_DAY ? Math.min(top, Math.max(0.75, m.bad - 0.25)) : top; };
   function qStart(def) { qLook = Look.tag; const g = qOf().good; qRatio = Math.max(0.75, Math.min(g >= 0.75 && g <= 2 ? g : def, qTop())); qReset(); }
-  function qReset() { qAcc = qN = qT = qWork = qSlow = qRoom = 0; qWait = 1500; qHold = 0; }
+  function qReset() { qMs = []; qAcc = qN = qT = qWork = qSlow = qRoom = 0; qWait = 1500; qHold = 0; }
   function qSet(v) { qRatio = v; qReset(); resize(); }
   // a new shift: two changes again. The first seconds are not measured
   function qShift() { qSteps = 0; qReset(); }
@@ -14474,7 +14474,7 @@ const SHOP_PICS = {
     if (Look.tag !== qLook) { const r = qRatio; qStart(r); if (qRatio !== r) resize(); }
     if (ms > 4 && ms < 70) { qIdle.push(ms); if (qIdle.length >= 30) { qBase = qIdle.sort((a, b) => a - b)[7]; qIdle = []; } }
     if (qRest) return; qRest = true;
-    if (qRoom >= 20000 && qRatio < qTop()) { const pre = mode !== 'shift'; qSet(Math.min(qTop(), qRatio + 0.25)); if (pre && save) Render.prewarm(save, Career.weather(save, save.day)); }
+    if (qRoom >= 20000 && qRatio < qTop()) { const pre = mode !== 'shift'; qSet(Math.min(qTop(), qRatio + 0.5)); if (pre && save) Render.prewarm(save, Career.weather(save, save.day)); }
   }
   // ms: since the last picture, work: our own time in it
   function qualityTick(ms, work) {
@@ -14483,14 +14483,15 @@ const SHOP_PICS = {
     if (!(ms > 0) || ms > 1000) return;
     if (Look.tag !== qLook) { const r = qRatio; qStart(r); if (qRatio !== r) resize(); return; }
     if (qWait > 0) { qWait -= ms; return; }
-    ms = Math.min(ms, 100); qAcc += ms; qN++; qT += ms; qWork += work;
+    ms = Math.min(ms, 100); qMs.push(ms); qAcc += ms; qN++; qT += ms; qWork += work;
     if (qT < 2000) return;
-    const avg = qAcc / qN, wk = qWork / qN; qAcc = qN = qT = qWork = 0;
+    const wk = qWork / qN; qMs.sort((a, b) => a - b); const keep = Math.max(1, Math.ceil(qMs.length * 0.88)); let avg = 0; for (let i = 0; i < keep; i++) avg += qMs[i] / keep;   // without the slowest eighth: a few hitches (a load, a layer painted) say nothing about the size of the picture
+    qMs = []; qAcc = qN = qT = qWork = 0;
     if (avg < qBase * 0.9) qBase = avg;                                      // power saving is over
     const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), over = avg / goal;   // 60 pictures a second are enough, on any screen
-    if (over > 1.26) {
+    if (over > 1.26) {   // (when nearly all of it is our own work and not the graphics chip's, fewer pixels hardly help: not under 1.5)
       qRoom = 0;
-      if (qRatio > 0.75 && qSteps < 2 && ++qSlow >= 2) { qSlow = 0; qHold = 7; qHeld = []; qDrawn = over; }
+      if (qRatio > (wk > avg * 0.75 && over < 1.8 ? 1.5 : 0.75) && qSteps < 2 && ++qSlow >= 2) { qSlow = 0; qHold = 7; qHeld = []; qDrawn = over; }
       return;
     }
     qSlow = 0; qRoom = over < 1.08 && wk < goal * 0.6 ? qRoom + 2000 : 0;
@@ -14505,7 +14506,7 @@ const SHOP_PICS = {
     const from = Math.min(qRatio, window.devicePixelRatio || 1), known = qOf().good < from ? qOf().good : 0;   // back to the level that worked, else down by how far off it is
     const to = Math.max(known, qDrawn > 1.8 ? 0.75 : Math.min(1, from), Math.min(from - 0.25, qDrawn > 1.8 ? from - 0.5 : 9));
     if (to >= from) { qWait = 300; return; }
-    if (!saver) { const m = qOf(), again = m.bad && Date.now() < m.until + 7 * Q_DAY; m.n = again ? Math.min(3, (m.n || 1) + 1) : 1; m.bad = from; m.until = Date.now() + [1, 3, 7][m.n - 1] * Q_DAY; m.good = to; qStore(); }
+    if (!saver) { const m = qOf(), again = m.bad && Date.now() < m.until + 7 * Q_DAY; m.n = again ? Math.min(3, (m.n || 1) + 1) : 1; m.bad = from; m.until = Date.now() + [1 / 24, 1, 3][m.n - 1] * Q_DAY; m.good = to; qStore(); }
     qSteps++; qSet(to);
   }
   addEventListener('resize', resize); resize();

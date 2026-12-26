@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 kl. 15.40 – skarpt bilde (gren `machines`)
+- Telefoner ble stående i lav oppløsning i flere dager fordi en eldre, tregere versjon hadde satt dem ned (`rc_q`). Det som er husket fra eldre versjoner, glemmes nå (`Q_VER` i game.js; øk den når tegningen blir billigere). Enkelthakk senker ikke oppløsningen, og en telefon som er satt ned, prøver igjen etter en time.
+- MÅL måler alltid i full oppløsning. Tallene fra Ørjans telefon tidligere i dag var målt i en tredel av skjermens oppløsning.
+
 ## 2026-12-26 kl. 15 – ett verk på én linje (gren `machines`, ikke på `main` eller `live`)
 - Alt står på bakkelinja: grovt → mellom → fint, med bånd og sikter. Ingenting under bakken, én bakgrunn, ingen gjennomsiktige maskiner. Steinen henger sammen fra trinn til trinn, belastning vises.
 - Klubbe, spett og kjetting på alle maskiner (`src/hand.js`). Steiner sitter fast til spilleren løsner dem.
