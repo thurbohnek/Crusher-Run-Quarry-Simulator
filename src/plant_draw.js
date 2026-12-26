@@ -225,13 +225,14 @@
         Look.concrete(g, -800, -538, 838, 1130); Look.concrete(g, 538, 940, 838, 1130, () => { g.moveTo(538, 838); g.lineTo(700, 838); g.lineTo(700, 1030); g.lineTo(940, 1030); g.lineTo(940, 1130); g.lineTo(538, 1130); g.closePath(); });
         g.fillStyle = '#cfc7b6'; g.fillRect(700, 1030, 240, 9);
       }
-      motor(g, sim);
+      for (const x of [790, 920]) { g.fillStyle = '#3a3d42'; g.fillRect(x, 968, 26, 64); g.fillStyle = '#6c7178'; g.fillRect(x, 968, 7, 64); }   // the motor stands on legs: the belt passes in front of them
+      g.save(); g.translate(0, -58); motor(g, sim); g.restore();
       void p; void T;
     }
     const backPic = (sim) => plantNear('coneBack', -720, -20, 720, 870, () => back(sim), { light: 0.5 });
     const spr = plantSpr;
     function motor(g, sim) {
-      const p = sim.tier.paint[0], x = 770, y = 905; g.fillStyle = 'rgba(12,10,16,.5)'; g.beginPath(); g.ellipse(x + 90, 1032, 150, 9, 0, 0, TAU); g.fill();
+      const p = sim.tier.paint[0], x = 770, y = 905; 
       g.fillStyle = '#33363a'; g.fillRect(x - 8, 1010, 200, 22); cyl(g, x, y, 176, 108, [44, 104, 172], false); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 0; i < 9; i++) g.fillRect(x + 26 + i * 15, y + 4, 5, 100);
       cyl(g, x + 158, y - 8, 40, 124, [34, 78, 132], false); g.fillStyle = '#c9c4b6'; g.fillRect(x + 60, y + 14, 44, 26); pkCast(g, [[x + 50, y - 26], [x + 116, y - 26], [x + 116, y + 4], [x + 50, y + 4]], [44, 104, 172], { w: 5 }); void p;
     }
@@ -342,7 +343,7 @@
       const g = ctx, M = sim.m, y = 714, R = 122, x0 = 704, x1 = 772, run = M.theta * 3.6;   // the drive shaft turns 3.6 times as fast as the eccentric
       cyl(g, 690, 694, 22, 40, [170, 174, 180], false);
       // V-belts down to the motor
-      const my = 960; for (let i = 0; i < 4; i++) { const x = x0 + 10 + i * 14; g.fillStyle = '#141416'; g.fillRect(x, y, 9, my - y); g.fillStyle = 'rgba(120,122,126,.5)'; const o = (run * R) % 60; for (let q = -1; q < 5; q++) { const yy = y + R * 0.4 + ((q * 60 + o + 60) % 300) * 0.6; if (yy < my - 24) g.fillRect(x + 1.5, yy, 6, 10); } }
+      const my = 902; for (let i = 0; i < 4; i++) { const x = x0 + 10 + i * 14; g.fillStyle = '#141416'; g.fillRect(x, y, 9, my - y); g.fillStyle = 'rgba(120,122,126,.5)'; const o = (run * R) % 60; for (let q = -1; q < 5; q++) { const yy = y + R * 0.4 + ((q * 60 + o + 60) % 300) * 0.6; if (yy < my - 24) g.fillRect(x + 1.5, yy, 6, 10); } }
       cyl(g, x0 + 2, my - 34, 60, 68, [120, 124, 130], false);
       // the pulley, edge on: grooves, and marks that show it turning
       const c = g.createLinearGradient(0, y - R, 0, y + R), p = sim.tier.paint[0]; c.addColorStop(0, rgb(mixc(p, [10, 14, 30], 0.3))); c.addColorStop(0.22, rgb(mixc(p, [255, 246, 226], 0.45))); c.addColorStop(0.55, rgb(p)); c.addColorStop(1, rgb(mixc(p, [6, 10, 24], 0.65))); g.fillStyle = c; g.fillRect(x0, y - R, x1 - x0, R * 2);
@@ -351,33 +352,88 @@
       g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.strokeRect(x0, y - R, x1 - x0, R * 2);
     }
     // --- the product belt and the feed belt
+    // the product belt runs to the right, out of the tunnel, past the motor and up over the heap
     function productBack(g, sim) {
-      const y = CG.BELT_Y, [hx, hy] = CG.HEAD; for (const x of [-430, -200, 30, 260, 440]) { g.fillStyle = '#4b4f55'; g.fillRect(x, y + 34, 14, 82); g.fillStyle = '#80858c'; g.fillRect(x, y + 34, 4, 82); }
-      for (const k of [0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89]) { const x = lerp(CG.INC, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x - 26, 1132, 18, [70, 74, 80]); beam(g, x, yy + 40, x + 60, 1132, 14, [62, 66, 72]); }
-      const c = g.createLinearGradient(0, y + 24, 0, y + 46); c.addColorStop(0, '#8a9097'); c.addColorStop(1, '#2f3236'); g.fillStyle = c; g.fillRect(CG.INC, y + 26, CG.BELT_X0 - CG.INC + 40, 18); beam(g, CG.INC + 4, y + 36, hx, hy + 36, 20, [104, 110, 116]);
+      void sim; const y = CG.BELT_Y, [hx, hy] = CG.HEAD, X = CG.INC; for (const x of [-430, -200, 30, 260, 480, 760, 990]) { g.fillStyle = '#4b4f55'; g.fillRect(x, y + 34, 14, 96); g.fillStyle = '#80858c'; g.fillRect(x, y + 34, 4, 96); }
+      for (const k of [0.2, 0.5, 0.8]) { const x = lerp(X, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x + 26, 1132, 20, [70, 74, 80]); beam(g, x, yy + 40, x - 70, 1132, 16, [62, 66, 72]); g.fillStyle = '#8b8577'; g.fillRect(x - 100, 1118, 150, 14); }
+      const c = g.createLinearGradient(0, y + 24, 0, y + 46); c.addColorStop(0, '#8a9097'); c.addColorStop(1, '#2f3236'); g.fillStyle = c; g.fillRect(CG.BELT_X0 - 40, y + 26, X - CG.BELT_X0 + 40, 18); beam(g, X - 4, y + 36, hx, hy + 36, 22, [104, 110, 116]);
     }
     function product(sim, run) {
-      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, spin = -run / 11; idlers(g, CG.INC + 40, CG.BELT_X0 + 10, y + 26, 118, spin); if (seen.x0 < CG.INC) idlersAt(g, Array.from({ length: 24 }, (_, i) => (i + 0.6) / 24).map(k => [lerp(CG.INC, hx, k), lerp(y, hy, k) + 26]), spin);
-      rubber(g, CG.INC, y, CG.BELT_X0 + 30, y, -run); rubber(g, hx, hy, CG.INC + 3, y, -run);
-      for (const [x, yy, r] of [[CG.BELT_X0 + 30, y + 18, 19], [hx, hy + 18, 22]]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - Math.cos(spin) * r * 0.8, yy - Math.sin(spin) * r * 0.8); g.lineTo(x + Math.cos(spin) * r * 0.8, yy + Math.sin(spin) * r * 0.8); g.stroke(); }
+      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, X = CG.INC, spin = run / 11; idlers(g, CG.BELT_X0 + 20, X - 30, y + 26, 118, spin); if (seen.x1 > X) idlersAt(g, Array.from({ length: 8 }, (_, i) => (i + 0.6) / 8).map(k => [lerp(X, hx, k), lerp(y, hy, k) + 26]), spin);
+      rubber(g, CG.BELT_X0 - 30, y, X + 3, y, run); rubber(g, X, y, hx, hy, run);
+      for (const [x, yy, r] of [[CG.BELT_X0 - 30, y + 18, 19], [hx, hy + 18, 24]]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - Math.cos(spin) * r * 0.8, yy - Math.sin(spin) * r * 0.8); g.lineTo(x + Math.cos(spin) * r * 0.8, yy + Math.sin(spin) * r * 0.8); g.stroke(); }
     }
     // skirts that lead the product onto the belt; the belt scale with its lamp
     function chute(sim) {
       spr('coneChute', -640, 820, 640, 1020, () => { const g = ctx; for (const s of [-1, 1]) painted(g, mir([[566, 830], [600, 830], [470, 966], [470, 992], [440, 992], [440, 958]], s), [98, 100, 102], 1, 0.25); }, { light: 0.6, rimA: 0.5 });
       const g = ctx, x = CG.SCALE; g.fillStyle = '#2b2e33'; g.fillRect(x - 26, CG.BELT_Y + 40, 52, 40); g.fillStyle = sim.tphOut > 5 ? '#9be36a' : '#4c5a44'; g.fillRect(x - 17, CG.BELT_Y + 49, 34, 15);
     }
+    // the retaining wall with the ground the dumper drives on; the hopper's far wall, its legs and the frame of the feeder
+    const CONW = Look.concrete;
+    function yardWall(g, x0, x1, end) {
+      const T = CG.TERR, G = CG.GROUND, N = makeNoise(x0 < -5000 ? 24 : 25), w = 420, h = 420; if (Look.on) CONW(g, x0, x1, T + 40, G); else { g.fillStyle = plin(g, 0, T, 0, G, [0, '#a39c90'], [1, '#77726a']); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); g.fillStyle = pat('noise'); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); }
+      for (let r = 0, y = T + 50; y < G; y += h, r++) for (let x = CG.EDGE - (r % 2 ? w / 2 : 0); x > x0 - w; x -= w) { if (x - w > x1) continue; const v = N.r(), a = Math.max(x0, x - w), b = Math.min(x1, x), y1 = Math.min(y + h, G); g.fillStyle = v < 0.5 ? `rgba(255,248,232,${0.03 + v * 0.12})` : `rgba(20,20,34,${v * 0.12})`; g.fillRect(a, y, b - a, y1 - y); g.fillStyle = 'rgba(18,18,26,.55)'; g.fillRect(a, y1 - 7, b - a, 7); if (x <= x1) g.fillRect(x - 6, y, 6, y1 - y); g.fillStyle = 'rgba(255,250,234,.34)'; g.fillRect(a, y, b - a, 5); }
+      // gravel on top, a kerb at the edge
+      g.fillStyle = plin(g, 0, T - 6, 0, T + 50, [0, '#a8977c'], [0.3, '#8b7a61'], [1, '#54493c']); g.fillRect(x0, T - 2, x1 - x0, 52); g.fillStyle = 'rgba(255,240,206,.45)'; g.fillRect(x0, T - 2, x1 - x0, 5); for (let i = 0; i < (x1 - x0) / 18; i++) { const x = x0 + N.r() * (x1 - x0), q = 4 + N.r() * 9; g.fillStyle = N.r() < 0.5 ? 'rgba(206,190,160,.75)' : 'rgba(50,40,32,.5)'; g.beginPath(); g.ellipse(x, T + 6 + N.r() * 34, q, q * 0.6, 0, 0, TAU); g.fill(); }
+      g.fillStyle = plin(g, 0, G - 200, 0, G, [0, 'rgba(150,128,98,0)'], [1, 'rgba(150,128,98,.42)']); g.fillRect(x0, G - 200, x1 - x0, 200); if (end) { g.fillStyle = plin(g, x1 - 120, 0, x1, 0, [0, 'rgba(10,12,22,0)'], [1, 'rgba(10,12,22,.45)']); g.fillRect(x1 - 120, T + 50, 120, G - T - 50); hazard(g, x1 - 210, T + 4, 200, 40, 22); }
+    }
+    const HP = CG.HOP;
     function feedBack(g, sim) {
-      const y = CG.FEED_Y, x1 = CG.FEED_X; for (const x of [-860, -640]) { beam(g, x, y + 60, x - 14, x < -800 ? 1130 : 840, 30); } beam(g, -650, 720, -866, 140, 14); beam(g, -650, 140, -866, -440, 14);
-      const c = g.createLinearGradient(0, y + 30, 0, y + 92); c.addColorStop(0, '#a0a6ac'); c.addColorStop(0.15, '#666b72'); c.addColorStop(1, '#34373c'); g.fillStyle = c; g.fillRect(-1300, y + 34, 1300 + x1 - 34, 56); g.fillStyle = 'rgba(6,8,16,.5)'; for (let x = -1290; x < x1 - 70; x += 74) { pathOf(g, [[x + 8, y + 82], [x + 34, y + 44], [x + 60, y + 82]]); g.fill(); }
-      railing(g, -1300, x1 - 150, y - 6, 118);
+      void sim; const y = CG.FEED_Y, x1 = CG.FEED_X, x0 = HP.l[0] - 40; for (const [x, b] of [[x0 + 20, 1130], [-900, 1130]]) { beam(g, x, y + 60, x, b, 34); g.fillStyle = '#8b8577'; g.fillRect(x - 46, 1112, 92, 20); } beam(g, x0 + 30, 900, -910, 60, 15); beam(g, x0 + 30, 60, -910, -560, 15); beam(g, -900, -330, -400, y + 86, 22);
+      beam(g, HP.R[0] + 26, HP.R[1] + 60, HP.R[0] - 60, y + 40, 26); beam(g, HP.L[0] + 40, HP.L[1] + 120, x0 + 10, y + 40, 26);
+      const c = g.createLinearGradient(0, y + 30, 0, y + 92); c.addColorStop(0, '#a0a6ac'); c.addColorStop(0.15, '#666b72'); c.addColorStop(1, '#34373c'); g.fillStyle = c; g.fillRect(x0, y + 34, x1 - 34 - x0, 56); g.fillStyle = 'rgba(6,8,16,.5)'; for (let x = x0 + 10; x < x1 - 100; x += 74) { pathOf(g, [[x + 8, y + 82], [x + 34, y + 44], [x + 60, y + 82]]); g.fill(); }
+      // far side of the hopper and of the skirts along the feeder
+      pkCheek(g, [HP.L, HP.R, HP.r, [x1 - 60, HP.r[1] + 60], [x1 - 60, y], HP.l], HP.L[1] - 10, y, { sun: true });
+      if (Look.on) { g.fillStyle = 'rgba(255,240,206,.5)'; pathOf(g, [HP.L, HP.R, [HP.R[0], HP.R[1] + 5], [HP.L[0], HP.L[1] + 5]]); g.fill(); }
+    }
+    // the near side: the sawn walls, and the low skirt that keeps the stones on the feeder
+    const GREY = [104, 106, 110];
+    function hopFront() {
+      const g = ctx, t = 30, L = HP.L, l = HP.l, R = HP.R, r = HP.r, p = [214, 160, 40]; pkCast(g, [[L[0] - 154, L[1] - 54], [L[0] + 4, L[1]], [l[0] + 2, l[1] + 34], [l[0] - 44, l[1] + 34], [L[0] - 44, L[1] + 30], [L[0] - 154, L[1] - 16]], GREY, { w: 8, rust: 0.1, bolts: [0.25, 0.5, 0.75].map(k => [lerp(L[0], l[0], k) - 20, lerp(L[1], l[1], k) + 20, 8]) }); pkRed(g, [[L[0], L[1] + 4], [l[0], l[1]]], 13);
+      pkCast(g, [R, [R[0] + 44, R[1]], [r[0] + 44, r[1] + 10], [r[0] + 44, r[1] + 40], [r[0], r[1]]], GREY, { w: 8, rust: 0.1, bolts: [0.25, 0.55, 0.85].map(k => [lerp(R[0], r[0], k) + 24, lerp(R[1], r[1], k), 8]) }); pkRed(g, [[R[0], R[1] + 4], r], -13); hazard(g, R[0] - 4, R[1] - 14, 56, 15, 12); void t; void p;
     }
     function feed(sim, run) {
-      const g = ctx, y = CG.FEED_Y, x1 = CG.FEED_X; if (seen.y0 > y + 120) return; idlers(g, -1240, x1 - 60, y + 26, 118, run / 11); rubber(g, -1300, y, x1, y, run);
-      g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x1 - 2, y + 24, 24, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); const a = run / 24; g.moveTo(x1 - 2 - Math.cos(a) * 20, y + 24 - Math.sin(a) * 20); g.lineTo(x1 - 2 + Math.cos(a) * 20, y + 24 + Math.sin(a) * 20); g.stroke();
-      spr('coneFeedPlate', -330, -930, 220, -540, () => { const g = ctx; painted(g, [[96, -900], [132, -900], [106, -560], [70, -560]], [104, 106, 106], 1, 0.25); beam(g, 126, -880, -290, -904, 20); beam(g, -290, -904, -306, -640, 22); for (const y of [-850, -760, -670]) bolt(g, 112 - (y + 850) * 0.07, y, 7); }, { light: 0.8 });
+      const g = ctx, y = CG.FEED_Y, x0 = HP.l[0] - 30, x1 = CG.FEED_X; if (seen.y0 > y + 120) return; idlers(g, x0 + 30, x1 - 60, y + 26, 118, run / 11); rubber(g, x0, y, x1, y, run);
+      for (const x of [x0, x1 - 2]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, y + 24, 24, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); const a = run / 24; g.moveTo(x - Math.cos(a) * 20, y + 24 - Math.sin(a) * 20); g.lineTo(x + Math.cos(a) * 20, y + 24 + Math.sin(a) * 20); g.stroke(); }
+      const d = y + 650; spr('coneFeedPlate', -290, d - 930, 220, d - 540, () => { const g = ctx; painted(g, [[84, d - 730], [120, d - 730], [106, d - 560], [70, d - 560]], [104, 106, 106], 1, 0.25); beam(g, 104, d - 700, 116, d - 900, 18); beam(g, 126, d - 890, -250, d - 904, 20); beam(g, -250, d - 904, -262, y - 300, 22); for (const y of [d - 700, d - 600]) bolt(g, 100 - (y - d + 700) * 0.09, y, 7); }, { light: 0.8 });
+    }
+    // ---------- stones that wait: a sheet of the score of shapes they are cut from (ConeSim.shapes), one copy each. Painted before the first copy from it
+    const waitS = {}, WC = 128;
+    function waitSheet(mat) {
+      const id = mat.key + Look.tag; let a = waitS[id]; if (a) return a; const c = off(WC * 5, WC * 4), g = c.getContext('2d'), sun = { lx: -0.6, ly: -0.8, contrast: 0.9, shadow: 0.2 }; a = waitS[id] = { c };
+      for (const q of ConeSim.shapes(mat)) { const r = { mat, poly: q.poly, rad: q.rad, tex: q.tex, tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + q.i, minW: 1 }; Rocks.renderSprite(r, 1, false); const h = r.cv.getContext('2d'); h.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); if (Look.on) LookM.facets(h, { a: 0 }, r, sun, 1); const x = (q.i % 5 + 0.5) * WC, y = ((q.i / 5 | 0) + 0.5) * WC; g.save(); g.translate(x, y); g.scale(0.98, 0.98); if (Look.on) { g.fillStyle = 'rgba(4,6,14,.4)'; g.save(); g.translate(3, 5); pathOf(g, q.poly.map(v => [v.x, v.y])); g.fill(); g.restore(); } g.drawImage(r.cv, -r.cv.width / 2, -r.cv.height / 2); g.restore(); }
+      made(); return a;
+    }
+    const waitReady = (sim) => { for (const e of sim.mats) waitSheet(e[0]); };
+    function waitOne(p, x, y, a) { if (hid(x, y, p.r)) return; const S = waitSheet(p.mat), i = p.sh.i, w = WC * p.k / 0.98; ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(S.c, (i % 5) * WC, (i / 5 | 0) * WC, WC, WC, -w / 2, -w / 2, w, w); ctx.rotate(-a); ctx.translate(-x, -y); }
+    const pose = (p, x, y, a) => { const o = p._o || (p._o = { vx: 0, vy: 0, w: 0, rock: p.rock }); o.x = x; o.y = y; o.a = a; return o; };
+    function waitAny(p, x, y, a, L, wx) { if (p.sh) waitOne(p, x, y, a); else if (p.rock) drawRock(pose(p, x, y, a), L, wx); else { ctx.save(); ctx.translate(x, y); ctx.rotate(a); pathOf(ctx, p.poly.map(q => [q.x, q.y])); ctx.fillStyle = '#8b949d'; ctx.fill(); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 6; ctx.stroke(); ctx.restore(); } }
+    // ---------- the dumper: its skip tips forward over the lip. 0,0 = the hinge
+    const DY = CG.TERR - CG.LIP[1], WR = 262, DP = [232, 168, 34];
+    const wheelArt = () => { if (Look.on) LookM.wheelArt(ctx, 0, 0, WR, '#e0a020'); else for (const [r, c] of [[WR, '#1c1d20'], [WR * 0.9, '#2a2c30'], [WR * 0.52, '#d9a21c'], [WR * 0.4, '#a87a12'], [WR * 0.16, '#33363b']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); } for (let i = 0; i < 20; i++) { ctx.save(); ctx.rotate(i / 20 * TAU); ctx.fillStyle = '#0d0e10'; ctx.fillRect(WR - 18, -13, 19, 14); ctx.restore(); } };
+    const skipFar = () => { const g = ctx, P = [[20, 0], [70, -120], [-120, -330], [-1230, -480], [-1190, -20], [-1120, 0]]; pathOf(g, P); g.fillStyle = plin(g, 0, -480, 0, 0, [0, '#6a4d14'], [1, '#33260c']); g.fill(); };
+    const skipArt = () => { const g = ctx, P = [[34, 6], [84, -104], [-60, -190], [-240, -300], [-1236, -420], [-1206, -8], [-1130, 22]]; pkCast(g, P, DP, { w: 13, d: 20, rust: 0.05, pockets: [[[-1160, -372], [-900, -340], [-900, -48], [-1140, -48]], [[-860, -335], [-560, -300], [-560, -48], [-860, -48]], [[-520, -295], [-262, -264], [-170, -210], [-170, -48], [-520, -48]]], bolts: [[-100, -40, 11], [-1180, -20, 9]] }); pkChips(g, 60, -100, -230, -296, 14, 3, 1.4); pkChips(g, -260, -302, -1200, -414, 18, 5, 1.2); };
+    function dumperArt() {
+      const g = ctx, y = DY, D = [54, 58, 66]; g.fillStyle = 'rgba(8,10,18,.4)'; g.beginPath(); g.ellipse(-1080, y + 4, 1260, 18, 0, 0, TAU); g.fill();
+      pkCast(g, [[-150, 60], [-60, 150], [-60, 300], [-240, 340], [-2160, 330], [-2230, 250], [-2230, 130], [-1260, 110], [-1130, 60]], D, { w: 10, bolts: [[-140, 130, 13], [-900, 210, 11], [-1500, 210, 11]] }); cyl(g, -960, 90, 420, 60, [150, 156, 164]);
+      // engine, seat, wheel, roll bar with a roof, the driver
+      pkCast(g, [[-1560, 120], [-1600, -150], [-2160, -120], [-2240, 20], [-2240, 150]], DP, { w: 14, d: 16, rust: 0.04, pockets: [[[-2130, -70], [-1800, -90], [-1800, 80], [-2130, 80]]] }); g.fillStyle = 'rgba(6,8,16,.7)'; for (let i = 0; i < 7; i++) g.fillRect(-2100 + i * 42, -60, 22, 116);
+      g.lineCap = 'round'; g.lineJoin = 'round'; const ln = (P, w, c) => { g.strokeStyle = 'rgba(8,10,16,.85)'; g.lineWidth = w + 8; g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      g.fillStyle = '#23262c'; pathOf(g, [[-1590, -150], [-1560, -390], [-1500, -390], [-1490, -190], [-1290, -180], [-1290, -120], [-1580, -110]]); g.fill();
+      g.fillStyle = '#e8741e'; pathOf(g, [[-1510, -190], [-1500, -430], [-1440, -480], [-1360, -470], [-1330, -420], [-1370, -190]]); g.fill(); g.fillStyle = 'rgba(240,240,220,.9)'; g.fillRect(-1500, -330, 140, 22); ln([[-1420, -430], [-1300, -330], [-1190, -370]], 40, '#e8741e'); ln([[-1400, -190], [-1230, -170], [-1190, 40]], 52, '#2d3c56'); g.fillStyle = '#c99b78'; g.beginPath(); g.arc(-1405, -545, 52, 0, TAU); g.fill(); g.fillStyle = '#f2f0e6'; g.beginPath(); g.arc(-1405, -560, 62, Math.PI, TAU); g.fill(); g.fillRect(-1475, -566, 156, 15);
+      ln([[-1230, 40], [-1180, -300], [-1215, -400]], 22, '#3a3e46'); g.strokeStyle = '#15171b'; g.lineWidth = 16; g.beginPath(); g.moveTo(-1235, -300); g.lineTo(-1150, -420); g.stroke(); ln([[-1640, -140], [-1640, -790], [-1250, -790]], 34, '#e2ac22'); g.fillStyle = '#c98f14'; g.fillRect(-1700, -830, 520, 40); g.fillStyle = 'rgba(255,240,190,.6)'; g.fillRect(-1700, -830, 520, 7);
+    }
+    function dumper(sim, L, wx) {
+      const D = sim.loader; if (!D.busy) return; const g = ctx, X = CG.LIP[0] + D.x, Y = CG.LIP[1], sh = D.ph === 'in' || D.ph === 'out' ? Math.sin(sim.time * 28) * 3 : 0; if (X < seen.x0 - 200) return;
+      const wheel = (x) => { g.save(); g.translate(X + x, Y + DY - WR); g.rotate(D.x / WR); spr('coneWheel', -WR - 3, -WR - 3, WR + 3, WR + 3, wheelArt, { light: 0 }); g.restore(); };
+      if (D.tilt > 0.03) { const a = D.tilt, ax = X - 760, ay = Y + 170, bx = X - 640 * Math.cos(a), by = Y - 640 * Math.sin(a) + 10; for (const [k1, w, c] of [[1, 30, '#c9ced3'], [0.55, 52, '#6f757e']]) { g.strokeStyle = 'rgba(8,10,18,.85)'; g.lineWidth = w + 7; g.lineCap = 'butt'; g.beginPath(); g.moveTo(ax, ay); g.lineTo(lerp(ax, bx, k1), lerp(ay, by, k1)); g.stroke(); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } }
+      g.save(); g.translate(X, Y + sh); spr('coneDumper', -2360, -860, 160, DY + 30, dumperArt, { light: 0.6, rimA: 0.5 }); g.restore(); wheel(-420); wheel(-1830);
+      g.save(); g.translate(X, Y + sh); g.rotate(D.tilt); spr('coneSkipF', -1260, -500, 100, 30, skipFar, { light: 0.3 }); g.restore();
+      for (const it of D.load) { const q = sim.skipPos(it); waitAny(it, q.x, q.y + sh, (it.a || 0) + D.tilt, L, wx); }
+      g.save(); g.translate(X, Y + sh); g.rotate(D.tilt); spr('coneSkip', -1260, -440, 110, 40, skipArt, { light: 0.6, rimA: 0.6 }); g.restore();
     }
     function level(sim) {   // the ultrasonic eye over the hopper
-      const g = ctx, x = 236, y = -640; g.strokeStyle = '#5b6067'; g.lineWidth = 10; g.beginPath(); g.moveTo(118, -780); g.lineTo(x, -780); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e2ac22'; g.fillRect(x - 18, y, 36, 34); g.fillStyle = sim.set.auto ? '#8ff07a' : '#50564c'; g.beginPath(); g.arc(x, y + 14, 6, 0, TAU); g.fill();
+      const g = ctx, x = 236, y = -770; g.strokeStyle = '#5b6067'; g.lineWidth = 10; g.beginPath(); g.moveTo(118, -910); g.lineTo(x, -910); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e2ac22'; g.fillRect(x - 18, y, 36, 34); g.fillStyle = sim.set.auto ? '#8ff07a' : '#50564c'; g.beginPath(); g.arc(x, y + 14, 6, 0, TAU); g.fill();
     }
     function plate(sim) {
       const g = ctx, T = sim.tier; spr('conePlate' + T.id, 552, 866, 706, 996, () => { const g = ctx, f = '"Barlow Condensed", "Arial Narrow", sans-serif', put = (t, b, z, y) => { g.font = `${b} ${z}px ${f}`; const w = g.measureText(t).width; if (w > 126) g.font = `${b} ${z * 126 / w}px ${f}`; g.fillText(t, 565, y); }; g.fillStyle = '#d6cfbe'; g.fillRect(556, 876, 144, 108); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(560, 880, 136, 100); g.fillStyle = '#2a2721'; g.textAlign = 'left';
@@ -388,17 +444,23 @@
     function steelMark(sim, b, L, P) {
       drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
     }
+    // the coarse stone he crushes from, up where the dumper drives, and the heap of what is made
+    function piles(sim, L) {
+      const h = sim.heap(); if (h.R > 40) drawPile(sim, 'coneOut', h.cx, h.R, h.H, h.R * 0.07, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false);
+      const p = sim.pile, k = p ? Math.min(1, Math.cbrt(Math.max(0, p.left) / Math.max(1, sim.pile0 || (sim.pile0 = p.left)))) : 1, R = 700 * k; if (R > 30 && seen.x0 < -2200) { const m = sim.mm(), d = CG.TERR - CG.GROUND; ctx.save(); ctx.translate(0, d); seen.y0 -= d; seen.y1 -= d; drawPile(sim, 'coneIn', -2960, R, R * 0.66, R * 0.08, [m[0], (m[0] + m[1]) / 2, m[1]], L, false); seen.y0 += d; seen.y1 += d; ctx.restore(); }
+    }
     function dyn(sim, P, o = {}) {
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
-      if (o.product !== false) { product(sim, run); }
+      waitReady(sim); if (o.product !== false) { piles(sim, L); product(sim, run); }
       gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
+      if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
-      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
     }
-    return { near, motor, backPic, dyn, productBack, feedBack, spr };
+    return { near, motor, backPic, dyn, productBack, feedBack, yardWall, spr };
   })();
   // grains with their own shape (six-sided chips of several cuts), lit from above. All of one colour go in one path: a dozen fills for a thousand grains
   const grainBy = new Map();
@@ -433,9 +495,11 @@
   for (const C of [ConeSim, typeof GyrSim === 'undefined' ? null : GyrSim]) if (C) Object.assign(C.prototype, {
     stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0, kind: 'dumper' }, T1: 1, T2: 2, T3: 3, T4: 4 }; }   /* (T1..T4: the parts of a truck's visit, for the sound of it) */, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
   });
-  ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => { plantNear('coneNear', -1720, -900, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneNear2', -1720, -900, 520, 1200, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -3440, 180, 520, 1200, () => ConeArt.productBack(ctx, this)); }); };
+  ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => {
+    plantNear('coneWallB', -9400, CG.TERR - 10, -3000, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -9400, -3000)); plantNear('coneWallA', -3004, CG.TERR - 10, CG.EDGE + 2, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -3004, CG.EDGE, true));
+    plantNear('coneNear', -1020, 820, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneFeedB', -1700, -1500, -100, 1140, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -540, 520, 1960, 1140, () => ConeArt.productBack(ctx, this)); }); };
   ConeSim.prototype.paint = function (P) {
-    sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
+    sweepSprites({ rocks: this.rocks.concat(this.fly, this.hop.filter(b => b.user.rock).map(b => b.user), this.loader.load.filter(q => q.rock)) }, P.dt);
     P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });
   };
   PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };

@@ -12,7 +12,7 @@ ${js.replace(/<\/script/gi, '<\\/script')}
 const cv = document.getElementById('cv'), sims = {}; let S = null, H = 1280, cnt = 0;
 { const P = CanvasRenderingContext2D.prototype; for (const k of ['fill', 'stroke']) { const f = P[k]; P[k] = function (...a) { if (this.canvas === cv) cnt++; return f.apply(this, a); }; } }
 const MIX = () => [[MATS.gneis, 0.5], [MATS.granitt, 0.3], [MATS.skifer, 0.2]];   // what the first quarry gives
-const make = (o) => o.id === 'gyr' ? new GyrSim({ seed: o.seed || 7, mat: o.mat, set: o.set, kit: o.kit, mats: o.mat ? null : MIX() }) : new ConeSim({ size: o.size ?? 1, seed: o.seed || 7, mat: o.mat, wear: o.wear, set: o.set, kit: o.kit, mats: o.mat ? null : MIX() });
+const make = (o) => o.id === 'gyr' ? new GyrSim({ seed: o.seed || 7, mat: o.mat, set: o.set, kit: o.kit, mats: o.mat ? null : MIX() }) : new ConeSim({ size: o.size ?? 1, seed: o.seed || 7, mat: o.mat, wear: o.wear, set: o.set, kit: o.kit, mats: o.mat ? null : MIX(), pile: o.pile, scale: o.scale });
 const viewsOf = (s) => { const d = Stations.get(s.isPlant), v = d ? d.ui.views : ConeSim.VIEWS; return typeof v === 'function' ? v(s) : v; };
 const fit = (b) => { const t = H * 0.14, h = H * 0.76, Z = Math.min(620 / (b[2] - b[0]), h / (b[3] - b[1])); return { Z, ox: 312 - (b[0] + b[2]) / 2 * Z, oy: t + h / 2 - (b[1] + b[3]) / 2 * Z }; };
 // o: id, size, mat, wear, look, view (name or box), secs, until (text of a condition on s), w, h, dpr, weather, hour
