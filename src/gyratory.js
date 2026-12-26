@@ -232,7 +232,8 @@ class GyrSim {
     const t = this.tramp; if (!t || t.b !== b) { this.tramp = { b, s, up: this.drop + 14, t: 0, last: this.time }; if (!b.rock.met) { b.rock.met = 1; this.D.tramps++; } this.emit('relief', { x: b.x, y: b.y }); this.emit('sparks', { x: b.x, y: b.y }); this.event('tramp'); return; }
     t.s = s; t.last = this.time; t.up = Math.min(this.dropMax, t.up + 300 / this.mmpx * dt); this.m.block = Math.max(this.m.block, 0.7); if (this.rng() < dt * 7) this.emit('sparks', { x: b.x, y: b.y });
   }
-  crush(b, i) {
+  crush(b, i) { if (this.lift && this.lift.b === b) return;   // (on the chain)
+   
     if (b.dead) return; const r = b.rock, mat = r.mat, R = r.rad, gap = Math.max(20, this.gapAt(b.y)), rel = 2 * R / gap, lp = (p) => b.toLocal(p.x, p.y), a = lp(i.cm), f = lp(i.cf); let cells;
     if (i.n === 1 && this.rng() < 0.6) { const la = Math.atan2(f.y - a.y, f.x - a.x), n = rel > 1.3 ? 2 : 1, L = []; for (let k = 0; k < n; k++) { const off = (n === 1 ? (this.rng() - 0.5) * 0.4 : (k ? 0.3 : -0.3) + (this.rng() - 0.5) * 0.2) * R; L.push({ x: (a.x + f.x) / 2 - Math.sin(la) * off, y: (a.y + f.y) / 2 + Math.cos(la) * off, a: la + (this.rng() - 0.5) * 0.35 }); } cells = Rocks.lineCells(r.poly, L); }
     else cells = this.burst(r, clamp(Math.round(1.8 + rel * 0.9), 2, 5), [{ x: a.x * 0.6, y: a.y * 0.6 }, { x: f.x * 0.6, y: f.y * 0.6 }]);

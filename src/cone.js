@@ -350,7 +350,8 @@ class ConeSim {
     t.s = s; t.up = Math.min(cap, t.up + 260 / this.mmpx * dt); this.m.block = Math.max(this.m.block, 0.8); if (this.rng() < dt * 8) this.emit('sparks', { x: b.x, y: b.y });
   }
   // one stone breaks. Alone between the liners it splits into slabs; squeezed among others it breaks into blocks
-  crush(b, i) {
+  crush(b, i) { if (this.lift && this.lift.b === b) return;   // (on the chain)
+   
     if (b.dead) return; const r = b.rock, mat = r.mat, R = r.rad, gap = this.gapAt(b.x, b.y), rel = 2 * R / Math.max(16, gap), alone = i.n === 1, lp = (p) => b.toLocal(p.x, p.y), a = lp(i.cm), f = lp(i.cf);
     let cells;
     if (alone && this.rng() < 0.75) {
