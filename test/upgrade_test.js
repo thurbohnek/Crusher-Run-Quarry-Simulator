@@ -27,6 +27,7 @@ const CASES = [
     await js('#bCont'); await p.waitForTimeout(1200); if (DIR) await p.screenshot({ path: `${DIR}/${save.seed}_1.png` });
     const C = await ls(), T = await p.evaluate(() => document.body.innerText);
     ok(C.save.money >= A.save.money && C.save.tier === A.save.tier && C.save.day >= A.save.day && Object.keys(A.save.up).every(k => JSON.stringify(A.save.up[k]) === JSON.stringify(C.save.up[k])), `${name}: company, machines and money kept (day ${A.save.day} → ${C.save.day}, ${Math.round(A.save.money)} → ${Math.round(C.save.money)})`);
+    ok(['cone', 'hsi', 'vsi'].every(m => !Career.kitMissing(C.save, m).length) && !C.save.up.kit, `${name}: his machines are fully equipped`);
     ok(JSON.stringify(A.save.contracts) === JSON.stringify(C.save.contracts) || C.save.day > A.save.day, `${name}: orders kept`);
     ok((C.save.econ || 1) === (A.save.econ || 1), `${name}: the same economy (${C.save.econ || 1})`);
     ok(C.pay === (pay ? '1' : null) && (!pay || C.noads === '1'), `${name}: Double Pay ${pay ? 'still owned, no ads' : 'not given away'}`);

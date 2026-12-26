@@ -4,6 +4,17 @@
 - `kit` (`breaker`, `auto`, `vfd`, `hydro`, `guard`) på sim-objektet, `KIT` på definisjonen. Mangler `kit`, har maskinen alt. Uten utstyr kjører spilleren den selv.
 - Fast stein blir liggende til den er løsnet med riktig verktøy fra `src/hand.js` (slegge, hammer, spett, kjetting). Feil verktøy sier hvorfor. Fingeren alene løsner ikke stein lenger, bare stål på materen.
 - Leiren mellom valsetennene er nå enkeltbiter, ikke en malt flate.
+## 2026-12-26 – én linje, balanse mellom trinnene, håndverktøy ved alle maskiner (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
+- `src/hand.js`: slegge, hydraulisk hammer, brekkstang og kjetting er løftet ut av kjeftens kode og kan brukes ved alle maskiner med en `hand` (se `docs/STATIONS.md`). Kjeften bruker samme kode og oppfører seg som før.
+- Kartet er én rad i samme rekkefølge som linjen: fint til venstre, grovt til høyre. Steinen henger sammen: størrelse fra trinnet før, en silo foran hver maskin, gult lys når den venter på stein.
+- Belastning i prosent per maskin (`Career.stageLoad`, samme tall som `classify()`), i panelet, på kartet og i Verksted. Høyst ett tips per skift av hvert slag. Bare vist, ikke betalt.
+- Tallene øverst i skiftet viser hele verket (`Career.plantNow`); rapporten er uendret.
+- Maskiner uten full pakke: AUTO med lås og pris, mating i fem trinn, spalten stilles når maskinen står. Virker når `Career.kitOf` finnes.
+- Ingen andre knusere under en maskin.
+## 2026-12-26 – naken eller fullt utstyrt (gren `st-shop`, ikke pushet, ikke prøvd på telefon)
+- Alle maskiner unntatt kjeftene har to priser: «Crusher only» (72 %) og «Fully equipped» (dagens pris). Delene (hydraulisk hammer, automatisk mating, trinnløs mater, hydraulisk justering, magnet og metalldetektor) kjøpes enkeltvis på kortet og koster til sammen litt mer enn forskjellen.
+- Naken og alene: mannskapet får ut 68 %. Kjørt godt av spilleren: like mye som fullt utstyrt, med bonus. Alt som er kjøpt før, regnes som fullt utstyrt. Utstyret følger med ved bytte av kjegle/slagknuser.
+- `Career.kitOf`, `kitMissing`, `kitOffer`, `buyKit` i career.js. Listen `KIT` på maskinens definisjon bestemmer hvilke deler den kan ha.
 
 ## 2026-12-26 – hele anlegget samlet (gren `machines`, ikke på `main` eller `live`)
 - Rammen, maskinene, butikken, tomta, ytelsen, magnet/metalldetektor og alle sju språk er flettet sammen.

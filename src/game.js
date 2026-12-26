@@ -860,6 +860,18 @@
     if (o.state === 'econ') return `<button class="btn sm${c}" data-econ="1">Longer economy ›</button>`;
     return `<button class="btn sm buy${c} ${save.money >= o.price ? 'pri' : 'short'}" ${/^T/.test(o.id) ? `data-tier="${o.id[1]}"` : `data-buy="${o.id}"`}>${kr(o.price)}</button>`;
   }
+  // a machine of its own is sold bare or fully equipped (Career.KIT_OF). With parts he has already, 'bare' brings those along
+  function crusherBtns(id, o) {
+    const b = Career.kitId(id) && o.state === 'buy' ? Career.offer(save, id, true) : null; if (!b || b.price >= o.price) return offerBtn(o, true);
+    const now = save.up.kjegle ? 'cone' : save.up.hsi ? 'hsi' : '', some = now && ['cone', 'hsi'].includes(Career.kitId(id)) && Career.kitMissing(save, now).length < Career.KIT_OF[now].length;
+    const B = (x, bare, lab) => `<button class="btn sm buy wide two ${save.money >= x.price ? bare ? '' : 'pri' : 'short'}" ${bare ? `data-bare="${id}"` : `data-buy="${id}"`}><small>${lab}</small>${kr(x.price)}</button>`;
+    return '<div class="spec">Sledge, pry bar and chain come with it.</div>' + B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
+  }
+  // the parts still missing on a machine he owns, each with its price
+  function kitHTML(id) {
+    const L = Career.kitMissing(save, id); if (!L.length) return '';
+    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Sledge, pry bar and chain come with it. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+  }
   let shopOpen = '';   // the machine whose details are open
   function crusherMore(id, o) {
     const u = UPGRADES.find(x => x.id === id), T = !u && TIERS[+id[1]], buys = o.state === 'buy';
@@ -873,7 +885,7 @@
       const own = o.state === 'own', pic = typeof SHOP_PICS !== 'undefined' && SHOP_PICS[id], open = shopOpen === id;
       return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${pic ? `<img src="${pic[look]}" alt="" decoding="async">` : ''}<em>${kind}</em>${own ? '<span class="chip run">Yours</span>' : ''}</button>
         <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${o.state === 'buy' ? offerNote(o) : ''}
-        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : offerBtn(o, true)}</div></div>${open ? crusherMore(id, o) : ''}`; }).join('')}</div>`;
+        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : crusherBtns(id, o)}</div></div>${open ? crusherMore(id, o) : ''}${own && Career.kitId(id) ? kitHTML(id) : ''}`; }).join('')}</div>`;
   }
   function tabUpgrades(el) {
     let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
@@ -904,7 +916,8 @@
     el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { if (!tapOk() || short(Career.offer(save, 'T' + b.dataset.tier))) return; if (Career.buyTier(save, +b.dataset.tier) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const o = Career.offer(save, b.dataset.buy); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(id) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -1467,7 +1480,7 @@
     $('bHB').onclick = () => handbook(() => pauseMenu());
     $('bSetP').onclick = () => settings(() => pauseMenu());
     ov.querySelectorAll('[data-lookp]').forEach(x => x.onclick = () => { ov.querySelectorAll('[data-lookp]').forEach(y => y.classList.toggle('pri', y === x)); setTimeout(() => setLook(x.dataset.lookp), 30); });   // the button answers first: the picture behind the menu is painted anew
-    ov.querySelectorAll('[data-kit]').forEach(x => x.onclick = () => { if (!st || !tapOk() || Career.buyKit(save, st.id, x.dataset.kit) !== 'ok') return; Sound.ui('cash'); Career.store(save); st.sim.kit = kitOf(st.id); staBuild(); I18N.flush(); pauseMenu(); });
+    ov.querySelectorAll('[data-kit]').forEach(x => x.onclick = () => { if (!st || !tapOk() || Career.buyKit(save, st.id, x.dataset.kit) !== 'ok') return; Sound.ui('cash'); Career.store(save); st.sim.kit = kitOf(st.id); kitUp(st.sim); staBuild(); I18N.flush(); pauseMenu(); });
     ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
     $('bSndT').onclick = () => { Sound.test(); setTimeout(() => { const st = Sound.state; const el = $('sndSt'); if (el) el.textContent = st === 'running' ? 'You should hear two short notes. If not, turn up the media volume on your phone.' : 'Sound is blocked by the browser (' + st + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     $('bSnd2').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd2').textContent = sndLabel(v); };
@@ -1557,12 +1570,14 @@
   }
 
   // ---------- tools & controls ----------
+  // the machine the tools work on: the one on the screen (hand.js)
+  const act = () => st ? st.sim : sim, handy = () => !st || !!st.sim.hand;
   // tools are picked from the bar; tap the active one again to put it down (then a finger pans the view)
   function setTool(t) {
     tool = (t && tool === t) ? null : t;
     const tt = tool;
     if (tt === 'pry') hint('pry', 'Put the tip of the bar between two stones (or between a stone and the steel) and drag the way you want to push. A bar is a lever: it moves a stone a hand\'s width at a time. Let go and take a new bite.', 6500);
-    $('tHammer').classList.toggle('on', tt === 'hammer'); $('tPry').classList.toggle('on', tt === 'pry'); $('tLift').classList.toggle('on', tt === 'lift');
+    $('tHammer').classList.toggle('on', tt === 'hammer'); $('tPry').classList.toggle('on', tt === 'pry'); $('tLift').classList.toggle('on', tt === 'lift'); for (const e of document.querySelectorAll('#stTools [data-tool]')) e.classList.toggle('on', e.dataset.tool === tt);
   }
   $('tHammer').onclick = () => { Sound.ui('click'); setTool('hammer'); };
   $('tPry').onclick = () => { Sound.ui('click'); setTool('pry'); };
@@ -1636,23 +1651,23 @@
   // The chain lifts the block clear of the mouth and holds it. The card over the tool bar offers the choice:
   // set it aside (steel goes in the scrap skip) or drop it: the hook opens and it falls back from where it hangs.
   function hoistUi() {
-    const L = sim && mode === 'shift' ? sim.lift : null, on = !!(L && L.ph === 'hang');
+    const L = sim && mode === 'shift' && handy() ? act().lift : null, on = !!(L && L.ph === 'hang');
     $('hoist').classList.toggle('hidden', !on); $('wrap').classList.toggle('hoisting', on);
     if (!on) return;
     const st = L.b.rock.steel, kg = L.b.rock.mass;
-    const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg / 10) * 10 + ' kg');
+    const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : (kg < 50 ? Math.max(1, Math.round(kg)) : Math.round(kg / 10) * 10) + ' kg');
     if (I18N.srcOf($('hoistLab')) !== lab) $('hoistLab').textContent = lab;
     const a = st ? 'Scrap it' : 'Set aside'; if (I18N.srcOf($('bAside')) !== a) $('bAside').textContent = a;
   }
   $('bLower').onclick = () => {
-    if (mode !== 'shift' || paused || !sim.lift) return;
+    if (mode !== 'shift' || paused || !act().lift) return;
     Sound.ui('click');
-    sim.liftLower(); hoistUi();
+    act().liftLower(); hoistUi();
   };
   $('bAside').onclick = () => {
-    if (mode !== 'shift' || paused || !sim.lift) return;
+    if (mode !== 'shift' || paused || !act().lift) return;
     Sound.ui('click');
-    sim.liftRemove(); hoistUi();
+    act().liftRemove(); hoistUi();
   };
   function liftFx(e) {
     if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or drop it: it falls back from where it hangs.', 5200); hoistUi(); }
@@ -1674,7 +1689,7 @@
     const dy = sy0 < top ? top - sy0 : sy1 > bot && sy0 - (sy1 - bot) >= top ? bot - sy1 : 0;
     if (Math.abs(dy) > 0.5) Render.panBy(sim, 0, Math.sign(dy) * Math.min(step, Math.abs(dy)));
   }
-  function toWorld(e) { const r = cv.getBoundingClientRect(), c = Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
+  function toWorld(e) { const r = cv.getBoundingClientRect(), c = st ? st.C : Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
   // two fingers (or the mouse wheel) zoom and move the view; a tool action in progress is cancelled
   const touches = new Map(); let pinching = false, pinch = null;
   const scr = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
@@ -1685,6 +1700,7 @@
     if (e.isPrimary) { touches.clear(); pinching = false; pinch = null; }
     touches.set(e.pointerId, scr(e));
     try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+    if (st && tool && handy()) { flick = null; if (touches.size >= 2) { if (sl && sl.state === 'charge') sl = null; br = null; act().pry = null; pid = null; panP = null; } return; }   // (a tool in the hand; two fingers put it down and zoom)
     if (st) { staDown(e); if (touches.size === 1 && !st.tap && !paused && mode === 'shift') flickStart(scr(e)); else flick = null; return; }
     if (touches.size >= 2 && sim && mode === 'shift') {
       pinching = true; pinch = pinchState();
@@ -1695,6 +1711,7 @@
   });
   cv.addEventListener('pointermove', (e) => {
     if (!touches.has(e.pointerId)) return;
+    if (st && tool && handy() && touches.size === 1) { touches.set(e.pointerId, scr(e)); return; }
     if (st) { if (flick) flick.q = scr(e); staMove(e); return; }
     touches.set(e.pointerId, scr(e));
     if (pinching && touches.size >= 2 && sim && mode === 'shift') {
@@ -1765,28 +1782,28 @@
     // a primary pointerdown starts a new gesture with no fingers down: a pointer whose pointerup/pointercancel was lost
     // (WebView interruptions, system gestures) must not keep every tool dead for the rest of the session
     if (e.isPrimary && pid !== null) { pid = null; panP = null; }
-    if (mode !== 'shift' || paused || st || pid !== null || pinching) return;
+    if (mode !== 'shift' || paused || stBusy || st && !(tool && handy()) || pid !== null || pinching || touches.size > 1) return;
     if (!tool) { panP = scr(e); flickStart(panP); pid = e.pointerId; capture(e); return; }
-    const p = toWorld(e);
+    const p = toWorld(e), Q = act();
     if (tool === 'hammer') {
-      if (sim.up.breaker) {
-        if (!sim.breakerReach(p.x, p.y)) { toast('The hydraulic breaker can\'t reach there.', 1600); return; }
+      if (Q.up.breaker) {
+        if (!Q.breakerReach(p.x, p.y)) { toast('The hydraulic breaker can\'t reach there.', 1600); return; }
         br = { x: p.x, y: p.y, on: true, t: 0 };
       } else {
         if (sl) return;
         sl = { state: 'charge', x: p.x, t: 0, charge: 0, sx0: scr(e).x, wx0: p.x };
       }
     } else if (tool === 'pry') {
-      const r = sim.pryStart(p.x, p.y);
-      if (!r.ok) { if (r.why === 'running') { toast('Stop and lock out the crusher before going into the jaw with the pry bar.', 3400, 'bad'); sim.emit('deny'); } return; }
+      const r = Q.pryStart(p.x, p.y);
+      if (!r.ok) { if (r.why === 'running') { toast(`Stop and lock out the crusher before going into ${st ? 'the machine' : 'the jaw'} with the pry bar.`, 3400, 'bad'); Q.emit('deny'); } return; }
     } else if (tool === 'lift') {
-      const r = sim.liftStart(p.x, p.y);
+      const r = Q.liftStart(p.x, p.y);
       if (!r.ok) {
-        if (r.why === 'running') { toast('Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); sim.emit('deny'); }
-        else if (r.why === 'deep') { toast('Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (sim.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (sim.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); sim.emit('deny'); }
-        else if (r.why === 'covered') { toast('Another stone lies on top of it. Lift the top one first.', 2600); sim.emit('deny'); }
-        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or drop it first.', 2800); sim.emit('deny'); }
-        else if (r.why === 'heavy') { toast(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); sim.emit('deny'); }
+        if (r.why === 'running') { toast(st ? 'Never lift out of a running machine. Stop it first.' : 'Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); Q.emit('deny'); }
+        else if (r.why === 'deep') { toast(st ? 'Too deep for a chain: there is no room to get it round the block down there. Break it, or lever it with the pry bar.' : 'Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (Q.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (Q.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); Q.emit('deny'); }
+        else if (r.why === 'covered') { toast('Another stone lies on top of it. Lift the top one first.', 2600); Q.emit('deny'); }
+        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or drop it first.', 2800); Q.emit('deny'); }
+        else if (r.why === 'heavy') { toast(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); Q.emit('deny'); }
       }
       else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or drop it. Take the top ones first so the rest don\'t lock up.', 6000);
       return;
@@ -1794,28 +1811,28 @@
     pid = e.pointerId; capture(e);
   });
   cv.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== pid || pinching) return;
+    if (e.pointerId !== pid || pinching) return; const Q = act();
     if (panP) { if (pinching) { panP = null; return; } const q = scr(e); if (flick) { flick.q = q; flick.far = Math.max(flick.far, Math.hypot(q.x - flick.p.x, q.y - flick.p.y)); } Render.panBy(sim, clamp(q.x - panP.x, -120, 120), clamp(q.y - panP.y, -120, 120)); panP = q; return; }
     const p = toWorld(e);
     if (sl && sl.state === 'charge') sl.x = p.x;
-    if (br) { if (sim.breakerReach(p.x, p.y)) { br.x = p.x; br.y = p.y; } }
-    if (sim && sim.pry) { sim.pry.tx = p.x; sim.pry.ty = p.y; }
+    if (br) { if (Q.breakerReach(p.x, p.y)) { br.x = p.x; br.y = p.y; } }
+    if (Q && Q.pry) { Q.pry.tx = p.x; Q.pry.ty = p.y; }
   });
   const up = (e) => {
-    if (e.pointerId !== pid) return; pid = null;
+    if (e.pointerId !== pid) return; pid = null; const Q = act();
     if (panP) { panP = null; const F = flick; if (e.type === 'pointercancel') flick = null; else if (F && F.far < 12 && performance.now() - F.t < 400) { flick = null; yardTap(F.p); } else flickEnd(); return; }
     if (sl && sl.state === 'charge') {
-      const c = sim.sledgeCheck(sl.x);
+      const c = Q.sledgeCheck(sl.x);
       if (c.ok) { sl.state = 'swing'; sl.t = 0; }
       else {
-        if (c.why === 'running') { toast('Deadly! Never swing a sledgehammer down in the jaw while it runs. Only on top of blocks sticking up in the feed opening.', 4200, 'bad'); sim.emit('deny'); }
+        if (c.why === 'running') { toast(st ? 'Deadly! Never swing a sledgehammer into a machine that runs. Only on top of blocks sticking up in the feed opening.' : 'Deadly! Never swing a sledgehammer down in the jaw while it runs. Only on top of blocks sticking up in the feed opening.', 4200, 'bad'); Q.emit('deny'); }
         else if (c.why === 'deep') toast('You can\'t reach down there with the sledgehammer. Use the pry bar or chain.', 2800);
         else if (c.why === 'reach') toast('You can\'t reach that from the walkway.', 2200);
         sl = null;
       }
     }
     br = null;
-    if (sim) sim.pry = null;
+    if (Q) Q.pry = null;
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 
@@ -1834,7 +1851,7 @@
     // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
     // of the day (the D95 is the jaw's, it says nothing about a screened product)
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
-    put('hProd', !main ? now.t > 0 ? 'Gyratory crusher feeds the plant' : 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
+    put('hProd', !main ? now.t > 0 ? 'Gyratory feeds' : 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val + now.other));
     if (atSta()) { staHud(); return; }
@@ -1872,9 +1889,11 @@
   const staName = (id) => id === 'jaw' ? 'Jaw crusher' : (Stations.get(id) || {}).name || '';
   function staSpec(buy) {
     const d = staOf(buy); if (!d) return '';
-    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.lineDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
+    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.crewDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
       : Career.owned(save, buy) ? `<div class="spec">You can run it yourself in a shift: up to ${Math.round(Career.RUN.second * 100)}% more for what it makes.</div>` : '';
   }
+  // stone comes out of the jaw: it turns, and no slab lies across it. (Not bridging(): while he is away the jaw's stones stand still, and one that rests in the mouth means nothing)
+  const jawGives = () => jawLive() && !sim.wedge && !(sim.rate && sim.rate.hold);
   const jawLive = () => sim.m.state === 'run' || sim.m.state === 'relief';
   const staState = (m, clearing) => m.state === 'trip' || m.state === 'broken' ? ['Tripped', 'bad'] : m.state === 'stop' ? ['Stopped', 'stop'] : clearing || m.state === 'clearing' ? ['Clearing', 'warn'] : ['Running', 'run'];
   // what is wrong with a simulated machine right now, whatever its author calls it: null | { kind, text }
@@ -1924,7 +1943,8 @@
   }
   // bare or fully equipped (docs/PLANT.md, C): { auto, vfd, hydro, guard }; missing = has it
   const FULLKIT = { auto: true, vfd: true, hydro: true, guard: true }, kitOf = (id) => Career.kitOf ? Career.kitOf(save, id) : FULLKIT, kitOffer = (id, part) => Career.kitOffer ? Career.kitOffer(save, id, part) : null;
-  const kitParts = (id) => ['auto', 'vfd', 'hydro', 'guard'].map(p => kitOffer(id, p)).filter(Boolean), GAPS = /^(css|gap)/;
+  const kitUp = (s) => { if (s.hand) { s.up = s.up || {}; s.up.breaker = s.kit.breaker === true ? 1 : 0; } };
+  const kitParts = (id) => ['breaker', 'auto', 'vfd', 'hydro', 'guard'].map(p => kitOffer(id, p)).filter(Boolean), GAPS = /^(css|gap)/;
   // the stone a machine is given: kept up to date by the plant in a shift, made up beforehand in the office
   const feedOf = (id) => { if (plant && mode === 'shift') return Plant.of(plant, id).feed; const f = Stations.from(Object.keys(Stations.places(save)), id); return { top: f.length ? Math.max(...f.map(topOf)) : 0, tph: 0, empty: false, bin: 0.8, from: f }; };
   // under the strip and the overtime pill, whichever is lower
@@ -1941,7 +1961,7 @@
     if (fixing) { const F = fixing; if (F.id !== here()) fixing = null; else { F.t += clock; const bad = F.id === 'jaw' ? !!sim.bridging() || !jawLive() : !!staTrouble(st.sim) || st.sim.m.state !== 'run'; F.ok = bad ? 0 : F.ok + clock; if (bad) F.seen = 1; if (!F.seen && F.ok > 8) fixing = null;   // (it can take a moment before it shows)
       if (F.seen && F.ok > 1) { fixing = null; Plant.credit(sim.D, F.id, F.t); Sound.ui('fixed'); toast(`${staName(F.id)}: fixed. It runs again.`, 2200, 'good'); } } }
     balance(clock);
-    const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawLive() && !sim.bridging(), run: st ? st.sim.m.state === 'run' : jawLive() && !sim.bridging(), tph: Career.paceT(save) / 8, load: (id) => loads[id] || 0.8, top: topOf, bare: (id) => id !== 'jaw' && Object.values(kitOf(id)).includes(false) });
+    const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawGives(), run: st ? st.sim.m.state === 'run' : jawGives(), tph: Career.paceT(save) / 8, load: (id) => loads[id] || 0.8, top: topOf, bare: (id) => id !== 'jaw' && Object.values(kitOf(id)).includes(false) });
     for (const e of E) {
       if (e.id === 'jaw' && sim.rate) sim.rateHold(e.what === 'new');
       if (e.what === 'crew') { dropNotice(e.id); const k = kept[famOf(e.id)]; if (k && k.id === e.id) k.mend = true; if (nCur || tCur) continue; toast(`${staName(e.id)}: the crew has fixed it.`, 2200); continue; }
@@ -2017,9 +2037,8 @@
     if (!id || id === 'jaw') { if (id) Render.resetView(); return !!id; } Sound.ui('click'); staGo(id); return true;
   }
   // pinching in on a machine in the yard is going to it: when it fills this much of the width its own picture takes over. The fingers
-  // that are still down do nothing more until they have been lifted (staOpen and staClose forget them). INTO: before the yard's bench
-  // begins to fade (alpha in yard_draw.js); 0.55 when it no longer does
-  const INTO = 0.28, OUT = 0.86;
+  // that are still down do nothing more until they have been lifted (staOpen and staClose forget them).
+  const INTO = 0.55, OUT = 0.86;
   function yardInto(x, y) {
     if (st || stBusy || paused || !mapKey || typeof Render.yardNear !== 'function') return; let q = null; try { q = Render.yardNear(x, y); } catch (e) { console.error(e); }
     if (q && q.part >= INTO) staGo(q.id);
@@ -2064,12 +2083,12 @@
   function staOpen(id) {
     const def = Stations.get(id); if (!def || !mine().includes(def)) return;
     if (tCur || tq.length) { tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null; }
-    sl = null; br = null; sim.pry = null; pid = null; panP = null; pinching = false; touches.clear(); callTool(''); help = null; helpT = 0;
+    setTool(null); brVis = null; sl = null; br = null; sim.pry = null; pid = null; panP = null; pinching = false; touches.clear(); callTool(''); help = null; helpT = 0;
     if (!sim.rate) { sim.rateBegin(save.prodAvg > 0 && save.lastHist ? { tps: save.prodAvg * 0.85 / DAY_LEN, hist: save.lastHist, byMat: (() => { const d = Career.deposit(save), t = Object.values(d).reduce((a, b) => a + b, 0) || 1, o = {}; for (const k in d) o[k] = d[k] / t; return o; })() } : null); if (plant && Plant.of(plant, 'jaw').prob) sim.rateHold(true); }
     const G = copyG(), f = famOf(id); let s2 = null, heard = false; if (kept[f] && kept[f].key !== prepKey(id)) prepDrop(f);
     try { if (kept[f]) { const p = kept[f]; delete kept[f]; s2 = p.sim; heard = p.heard; putBack(Machine.G, p.G); } else s2 = staMake(def, weather); }
     catch (e) { putBack(Machine.G, G); toast('This machine is being serviced today. Try again tomorrow.', 3200, 'bad'); throw e; }
-    s2.feed = feedOf(id); s2.kit = kitOf(id); if (!s2.kit.auto && s2.set) s2.set.auto = false; st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], tips: {}, tip: '', tipAt: 0, back: heard };
+    s2.feed = feedOf(id); s2.kit = kitOf(id); if (!s2.kit.auto && s2.set) s2.set.auto = false; kitUp(s2); st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], tips: {}, tip: '', tipAt: 0, back: heard };
     if (s2.on && !heard) s2.on((t) => { const k = { trip: 6, tramp: 7, bounce: 5, relief: 5 }[t]; if (k) shake = Math.max(shake, k); if (t === 'trip') buzz(160); });
     staMem().last = id; const D = sim.D; D.sta = D.sta || {}; if (!D.sta[id]) { D.sta[id] = { t: 0, g: 0, kg: 0 }; studioEv('station', { k: id, day: save.day }); }
     wrap.classList.add('sta'); wrap.classList.remove('far'); show('stG', true); show('stTools', true);
@@ -2081,15 +2100,16 @@
   const staMem = () => save.sta || (save.sta = { set: {}, seen: {} });
   function staKeep() { if (!st) return; const q = Stations.settings(st.sim); if (q) staMem().set[st.id] = q; }
   function staClose(more) {   // more: straight to another machine
-    const s0 = st; if (!s0) return; staTapEnd(); stLoops.forEach(f => f()); stLoops = [];
+    const s0 = st; if (!s0) return; staTapEnd(); sl = null; br = null; pid = null; if (s0.sim.hand) { s0.sim.pry = null; if (s0.sim.lift) s0.sim.liftResolve(); hoistUi(); } stLoops.forEach(f => f()); stLoops = [];
     staHelp(false); staKeep(); st = null;
     if (mode === 'shift' && !s0.broken) { const f = famOf(s0.id); if (kept[f]) prepDrop(f); kept[f] = { id: s0.id, key: prepKey(s0.id), def: s0.def, sim: s0.sim, w: weather, G: copyG(), look: lookKey(), done: true, heard: true }; }   // kept as he left it
     else try { if (s0.sim.dispose) s0.sim.dispose(); } catch (e) { console.error(e); }
     putBack(Machine.G, s0.G);
-    touches.clear(); shake = 0; show('stG', false); show('stTools', false); if (tCur && tCur.sta) { clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null; if (!nCur) nextToast(); }
+    touches.clear(); shake = 0; show('stG', false); show('stTools', false); show('stMore', false); show('stMoreB', false); if (tCur && tCur.sta) { clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null; if (!nCur) nextToast(); }
     if (!more) staHome();
   }
   function staHome() {
+    if (mode === 'shift') { setTool(null); brVis = null; }
     sim.rateEnd(); sim.fx.length = 0; Render.resetView(); wrap.classList.remove('sta', 'far'); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
     if (mode === 'shift') { goalCard(); staPlace(); updateTools(); }
   }
@@ -2124,15 +2144,29 @@
       st.rows.push(r);
     }
     // five tools, Start / Stop at the far right as at the jaw
-    const L = (U.btns ? U.btns(s) : []).slice(0, 4).map(b => ({ ...b })), power = L.shift(), au = st.rows.find(r => r.auto), all = L.slice(0, 3);
-    while (all.length < 3 && !all.some(b => b.help)) all.push({ t: 'Help', small: 'how to run it', icon: 'help', help: true, on: () => staHelp(true) });
-    if (au && !kit.auto) { const o = kitOffer(st.id, 'auto'); all.push({ t: 'Auto', small: o ? kr(o.price) : 'not fitted', icon: 'lock', auto: true, cls: () => 'locked', on: () => [o && o.hint || 'Feed control is not fitted. Buy it in the office or in the pause menu.', 'warn'] }); }
-    else if (au) all.push({ t: 'Auto', small: () => au.auto.get() ? 'feed: on' : 'feed: off', icon: 'auto', cls: () => au.auto.get() ? 'on' : '', on: () => au.auto.tog(), auto: true });
-    if (power) all.push({ ...power, icon: 'motor', cls: () => { const c = s.m.state; return c === 'run' ? 'green' : c === 'trip' ? 'red' : ''; } });
-    const T = $('stTools'); T.innerHTML = ''; T.style.gridTemplateColumns = `repeat(${all.length},1fr)`;
-    st.btns = all.map(b => { const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; e.innerHTML = `<svg viewBox="0 0 40 40">${iconOf(b)}</svg><span></span><small></small>`; e.onclick = () => { if (paused || !st) return; Sound.ui('click'); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; });
+    // a machine with hand tools (hand.js) has the jaw's bar; what else it has unfolds with More
+    const L = (U.btns ? U.btns(s) : []).slice(0, 5).map(b => ({ ...b })), pw = L.shift(), au = st.rows.find(r => r.auto), fr = st.rows.find(r => r.i === 0), hand = !!s.hand, extra = hand ? L : [], all = hand ? [] : L.slice(0, 3), offer = au && !kit.auto ? kitOffer(st.id, 'auto') : null;
+    const help = { t: 'Help', small: 'how to run it', icon: 'help', help: true, on: () => staHelp(true) }, power = pw && { ...pw, icon: 'motor', cls: () => { const c = s.m.state; return c === 'run' ? 'green' : c === 'trip' ? 'red' : ''; }, on: () => { if (hand && s.m.state !== 'run' && s.liftBusy()) return ['A block is on the chain over the mouth. Wait until it hangs clear, or until it is set down.', 'bad']; return pw.on(); } };
+    const buyAuto = () => [offer && offer.hint || 'Feed control is not fitted. Buy it in the office or in the pause menu.', 'warn'];
+    if (hand) {
+      for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
+      if (au) all.push({ t: 'Feed', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price) : 'AUTO', badgeOn: buyAuto, locked: !kit.auto, small: () => au.auto.get() && kit.auto ? 'by itself' : fr.get() > 0 ? 'on' : 'off', on: () => { if (kit.auto) return au.auto.tog(); if (fr.get() > 0) { st.fed = fr.get(); fr.set(0); } else fr.set(st.fed || (fr.min + fr.max) / 2); } });
+      extra.push(help);
+    } else {
+      while (all.length < 3 && !all.some(b => b.help)) all.push(help);
+      if (au && !kit.auto) all.push({ t: 'Auto', small: offer ? kr(offer.price) : 'not fitted', icon: 'lock', auto: true, cls: () => 'locked', on: buyAuto });
+      else if (au) all.push({ t: 'Auto', small: () => au.auto.get() ? 'feed: on' : 'feed: off', icon: 'auto', cls: () => au.auto.get() ? 'on' : '', on: () => au.auto.tog(), auto: true });
+    }
+    if (power) all.push(power);
+    const row = (T, all, more) => { T.innerHTML = ''; T.style.gridTemplateColumns = `repeat(${all.length},1fr)`; return all.map(b => {
+      const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
+      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto'; q.textContent = b.badge; if (b.locked) q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); }; e.prepend(q); b.q = q; }
+      e.onclick = () => { if (paused || !st) return; Sound.ui('click'); if (more) staMore(false); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; }); };
+    st.btns = row($('stTools'), all).concat(extra.length ? row($('stMore'), extra, true) : []); st.auto = au; staMore(false); show('stMoreB', extra.length > 0);
     staUi();
   }
+  function staMore(on) { show('stMore', !!on); const b = $('stMoreB'); b.classList.toggle('on', !!on); b.setAttribute('aria-expanded', !!on); }
+  $('stMoreB').onclick = () => { if (paused || !st) return; Sound.ui('click'); staMore($('stMore').classList.contains('hidden')); };
   const write = (e, t) => { if (I18N.srcOf(e) !== t) e.textContent = t; }, klass = (e, c) => { if (e.className !== c) e.className = c; };
   // what the machine says: a message after a button at once, its own warnings when they have lasted a moment and not over and over
   function staSay(m) { const [t, c] = Array.isArray(m) ? m : [m, '']; if (typeof t !== 'string' || !t || !st) return; st.tips[t] = st.time; st.tipAt = st.time + 2; toastNow(t, 3400, c === 'bad' ? 'bad' : ''); if (tCur) tCur.sta = true; }
@@ -2151,11 +2185,12 @@
       else if (r.i === 1 && st.wear) { const b = st.wear, x = clamp((+b.get() || 0) / b.max, 0, 1), worn = /wear|worn|liner/i.test(val(b.lab) + (val(b.sub) || '')) && !b.band ? 1 - x : x; write(r.sub, 'Wear parts ' + Math.round(worn * 100) + ' %'); klass(r.sub, 'lab sub' + (worn < 0.2 ? ' low' : '')); }
       else write(r.sub, '');
     }
-    for (const b of st.btns) { write(b.e.children[1], String(val(b.t))); write(b.e.children[2], val(b.small) || ''); klass(b.e, 'tb ' + (val(b.cls) || '')); }
+    for (const b of st.btns) { write(b.e.querySelector('span'), String(val(b.t))); write(b.e.querySelector('small'), val(b.small) || ''); if (b.q && !b.locked) b.q.classList.toggle('on', !!st.auto.auto.get()); klass(b.e, 'tb ' + (val(b.cls) || '')); }
   }
   function staHud() {
     if (!st) return; staUi(); staTips(0.1); mapUi();
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c);
+    { const b = $('stMoreB'); if (b.getClientRects().length) { const w = wrap.getBoundingClientRect(), v = wrap.classList.contains('far') ? Math.round(w.bottom - $('stG').getBoundingClientRect().top + 6) + 'px' : ''; if (b.style.bottom !== v) { b.style.bottom = v; $('stMore').style.bottom = v ? parseFloat(v) + 46 + 'px' : ''; } } }   // (Show all: over the row of panels)
     put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } }
     const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('hProd', b > 0 ? '+' + kr(b) + ' for running it well' : st.sim.set && st.sim.set.auto ? 'Bonus: 60% on AUTO' : 'Run it well for a bonus');
   }
@@ -2221,13 +2256,13 @@
     // the steps are cut to fill the picture exactly (never longer than STEP), so the movement is even from picture to picture;
     // a phone that cannot keep up gets a slower machine, not a growing pile of steps
     const cap = Math.max(1, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / (st.ms || 1)))), n = Math.min(cap, Math.ceil(st.acc / STEP - 1e-3)), h = Math.min(STEP, st.acc / Math.max(1, n)), t0 = performance.now();
-    if (n > 0 && h > 1e-5) { for (let i = 0; i < n; i++) s.step(h); st.ms = (st.ms || 1) + ((performance.now() - t0) / n - (st.ms || 1)) * 0.1; }
+    if (n > 0 && h > 1e-5) { const tools = s.hand && (s.pry || s.lift); for (let i = 0; i < n; i++) { if (tools) s.handStep(h); s.step(h); } if (s.hand) for (const e of s.fx) if (!e._h) { e._h = 1; liftFx(e); } st.ms = (st.ms || 1) + ((performance.now() - t0) / n - (st.ms || 1)) * 0.1; }
     st.acc = 0;
     const x = sim.D.sta[st.id]; if (s.feed && s.feed.empty) return; x.t += clock; x.g += Stations.good(s) * (s.set && s.set.auto ? AUTO_PAY : 1) * clock; x.kg += Stations.tph(s) / 3.6 * clock * TL;
   }
   function staDraw(dt) {
     const s = st.sim, hour = 7 + 8 * shiftT / DAY_LEN; staCam(dt);
-    if (!still()) Render.station(s, st.C, weather, { dt, hour, time: st.time, shake });
+    if (!still()) Render.station(s, st.C, weather, { dt, hour, time: st.time, shake, sledge: sl && sl.tg ? sl : null, aim: sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null, breaker: s.hand ? brPose(dt) : null });
     Sound.update(s.soundSim ? s.soundSim() : s, { hour, beltLoad: clamp(Stations.tph(s) / 20, 0, 15), active: !paused, station: st.id }, dt);
     if (s.trimFx) s.trimFx(); else if (s.fx.length > 60) s.fx.splice(0, s.fx.length - 60);
     sim.fx.length = 0;
@@ -2238,9 +2273,9 @@
   // the breaker boom swings out over the mouth when it is picked, and folds up out of the way when not
   let brVis = null;
   function brPose(dt) {
-    if (!sim || !sim.up.breaker) return null;
+    const q = act(), h = q && handy() ? q.hand.blow : null; if (!h || !q.up.breaker) return null;
     if (br) { brVis = { x: br.x, y: br.y }; return br; }
-    const T = tool === 'hammer' ? { x: 560, y: 330 } : { x: 900, y: -260 };
+    const T = tool === 'hammer' ? { x: h.x - 130, y: h.y + 180 } : { x: h.x + 210, y: h.y - 410 };
     if (!brVis) brVis = { x: T.x, y: T.y };
     const k = 1 - Math.pow(0.002, dt); brVis.x += (T.x - brVis.x) * k; brVis.y += (T.y - brVis.y) * k;
     return { x: brVis.x, y: brVis.y, on: false };
@@ -2313,11 +2348,11 @@
         // sledge timing
         if (sl) {
           sl.t += dt;
-          if (sl.state === 'charge') { sl.charge = Math.min(1, sl.t / 1.0); const c = sim.sledgeCheck(sl.x); sl.tg = c.tg; sl.ok = c.ok; }
-          else if (sl.state === 'swing' && sl.t >= 0.32) { const r = sim.sledgeHit(sl.x, sl.charge); buzz(18 + Math.round(sl.charge * 22)); shake = Math.max(shake, 2 + 3 * sl.charge); sl.state = 'recover'; sl.t = 0; if (r && r.tg) sl.tg = r.tg; hint('t3', 'Blows on corners and edges knock off flakes. The block only splits once the cracks have grown. Strike along the crack.'); }
+          if (sl.state === 'charge') { sl.charge = Math.min(1, sl.t / 1.0); const c = act().sledgeCheck(sl.x); sl.tg = c.tg; sl.ok = c.ok; }
+          else if (sl.state === 'swing' && sl.t >= 0.32) { const r = act().sledgeHit(sl.x, sl.charge); buzz(18 + Math.round(sl.charge * 22)); shake = Math.max(shake, 2 + 3 * sl.charge); sl.state = 'recover'; sl.t = 0; if (r && r.tg) sl.tg = r.tg; hint('t3', 'Blows on corners and edges knock off flakes. The block only splits once the cracks have grown. Strike along the crack.'); }
           else if (sl.state === 'recover' && sl.t > 0.55) sl = null;
         }
-        if (br) { br.t -= sdt; if (br.t <= 0) { br.t = 0.125; sim.breakerBlow(br.x, br.y); shake = Math.max(shake, 1.5); } }
+        if (br) { br.t -= sdt; if (br.t <= 0) { br.t = 0.125; act().breakerBlow(br.x, br.y); shake = Math.max(shake, 1.5); } }
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');

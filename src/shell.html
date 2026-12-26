@@ -168,7 +168,7 @@ button{font-family:inherit;color:inherit}
 .narrow .tb small{text-transform:none;letter-spacing:.02em;line-height:1.05;text-align:center}
 
 /* ---------- another machine than the jaw (stations.js): the switch, the strip under the HUD and the operator's panel ---------- */
-#wrap.sta #gauges,#wrap.sta #tools,#wrap.sta #hoist{display:none!important}
+#wrap.sta #gauges,#wrap.sta #tools{display:none!important}
 /* the map of the plant: the machines where they stand, joined by belts, each with a lamp. Always under the strip */
 .szr{margin-top:calc(var(--u)*22)}.szr svg{display:block;width:100%;height:auto}.szr div{display:flex;align-items:flex-start;padding-top:calc(var(--u)*6)}.szr span,.szr i{flex:none;box-sizing:border-box;padding:0 2px;text-align:center;overflow-wrap:break-word;hyphens:auto;font-size:max(11px,calc(var(--u)*19));line-height:1.12}.szr b{display:block;font-weight:400;color:#d8d2c4}.szr small{display:block;font-size:max(10.5px,calc(var(--u)*17));color:#a59f92;margin-top:2px;white-space:nowrap}.szr em{font-style:normal;font-weight:700;color:var(--amber)}.szr .on b{color:var(--amber);font-weight:700}
 .plantmap{position:absolute;z-index:4;left:calc(var(--u)*10);right:calc(var(--u)*10);pointer-events:none}
@@ -182,7 +182,7 @@ button{font-family:inherit;color:inherit}
 .plantmap i{position:absolute;right:3px;top:3px;width:max(8px,calc(var(--u)*13));height:max(8px,calc(var(--u)*13));border-radius:50%;background:#7ed957;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 6px #7ed95788}
 .plantmap .amber i{background:#ffb52e;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 7px #ffb52e}.plantmap .red{border-color:#ff7a62}.plantmap .red i{background:#ff4a30;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 9px #ff4a30;animation:blink .6s steps(2) infinite}
 .plantmap span{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin:1px 0 0 3px;font-size:max(11.5px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
-#mapStone{font-weight:600;font-size:max(11px,calc(var(--u)*18))}#mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
+#mapStone{white-space:normal;max-width:calc(100% - max(var(--u)*200,108px));line-height:1.15;font-weight:600;font-size:max(11px,calc(var(--u)*18))}#mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
 .notice.trouble{border-color:var(--red);cursor:pointer}.notice.trouble .nt{color:#ff9c88}
 /* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
 .gauge .lv{display:block;position:relative;height:max(7px,calc(var(--u)*12));margin:2px 0 3px;border-radius:calc(var(--u)*4);background:#2a2d31;overflow:hidden}.lv u{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.5)}.lv i{position:absolute;left:0;top:25%;bottom:25%;width:100%;transform-origin:0 0;transform:scaleX(0);background:#e6dfd0}
@@ -191,6 +191,10 @@ button{font-family:inherit;color:inherit}
 /* Show all: four panels in the row the jaw has two in, so the motor stands on end and the buttons share what there is */
 .far #stG{bottom:calc(var(--tb,0px) + var(--u)*10)}.far #stG .gcol{gap:calc(var(--u)*5)}.far #stG .gauge{padding-left:3px;padding-right:3px}.far #stG #stMotor{flex:0 0 max(62px,calc(var(--u)*130));flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .far #stG .fc{gap:2px}.far #stG .fc button{flex:1 1 0;min-width:40px;max-width:calc(var(--u)*92)}
+/* what a machine has besides the jaw's five tools */
+.stmore{position:absolute;z-index:4;left:calc(var(--u)*10);right:calc(var(--u)*10);bottom:calc(var(--u)*204 + var(--sab));display:grid;gap:calc(var(--u)*8);padding:calc(var(--u)*8);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.92)}.stmore .tb{height:max(56px,calc(var(--u)*104))}
+.stmoreb{position:absolute;z-index:4;left:calc(var(--u)*12);bottom:calc(var(--u)*146 + var(--sab));min-height:40px;min-width:62px;padding:0 calc(var(--u)*16);border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:rgba(20,21,24,.88);color:var(--ink);font-size:max(12px,calc(var(--u)*21));font-weight:700}.stmoreb.on{border-color:var(--amber);color:var(--amber)}
+.tb i.auto{font-style:normal}#wrap.hoisting .stmoreb{display:none}
 /* the picture that is left slides away over this */
 #stSlide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#cv,#stSlide{will-change:auto}
 .sthelp{position:absolute;z-index:6;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:#1b1d21;border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*14);padding:calc(var(--u)*18) calc(var(--u)*22);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
@@ -252,7 +256,7 @@ input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .card .spec{font-size:max(10.5px,calc(var(--u)*18));color:var(--muted);letter-spacing:.03em;font-variant-numeric:tabular-nums}
 .card.owned{opacity:.55}
 /* the crushers in the shop: two in a row on a phone */
-.mcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--u)*14)}
+.mcs{display:grid;grid-auto-flow:row dense;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--u)*14)}
 .mc{padding:0 0 calc(var(--u)*14);overflow:hidden;gap:calc(var(--u)*7)}.mc>div{margin:0 calc(var(--u)*14)}.mc.on{border-color:#5f8f45}.mc.open{border-color:var(--amber)}.mc.past img{filter:saturate(.35) brightness(.7)}
 .mcp{appearance:none;position:relative;display:block;width:100%;aspect-ratio:4/3;padding:0;border:0;background:#33363b;cursor:pointer;overflow:hidden}.mcp img{display:block;width:100%;height:100%;object-fit:cover}
 .mcp em{position:absolute;left:calc(var(--u)*10);bottom:calc(var(--u)*10);font-style:normal;font-weight:700;font-size:max(10px,calc(var(--u)*17));letter-spacing:.06em;text-transform:uppercase;padding:calc(var(--u)*3) calc(var(--u)*10);border-radius:calc(var(--u)*4);background:rgba(14,15,17,.8);color:var(--ink)}.mcp .chip{position:absolute;right:calc(var(--u)*10);top:calc(var(--u)*10)}
@@ -260,6 +264,8 @@ input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .with{color:#ffd892;font-size:max(12px,calc(var(--u)*21));line-height:1.22}.card .hd .with{margin-top:calc(var(--u)*6)}
 .mc .end{margin-top:auto;padding-top:calc(var(--u)*6)}.mc .mine{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--muted);font-weight:700;font-size:max(12px,calc(var(--u)*21))}.mc.on .mine{color:var(--green)}
 .btn.wide{width:100%;min-height:44px;font-size:max(14px,calc(var(--u)*25))}.btn.short{color:#d6cfc0;border-color:rgba(255,208,0,.38)}
+.btn.two{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;padding-top:calc(var(--u)*8);padding-bottom:calc(var(--u)*8)}.mc .end .spec{padding-bottom:calc(var(--u)*8)}.btn.two+.btn.two{margin-top:calc(var(--u)*8)}.btn.two small{font-size:max(11px,calc(var(--u)*18));font-weight:600;letter-spacing:.02em;text-transform:none;opacity:.85}
+.kit{grid-column:1/-1;border-color:#5f8f45}.kr{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*14);border-top:calc(var(--u)*2) solid var(--line);padding-top:calc(var(--u)*8)}.kr b{font-size:max(13px,calc(var(--u)*24))}.kr .btn{flex:none;min-height:44px;font-size:max(13px,calc(var(--u)*23))}.kit .d{font-size:max(12px,calc(var(--u)*21))}
 .mcmore{grid-column:1/-1;border-color:var(--amber)}.sum{display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*4) calc(var(--u)*16);border-top:calc(var(--u)*2) solid var(--line);padding-top:calc(var(--u)*8);font-size:max(12px,calc(var(--u)*22))}.sum b{text-align:right;font-variant-numeric:tabular-nums}.sum>:nth-last-child(-n+2){color:var(--amber);font-weight:700}
 #lookCard{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:calc(var(--u)*24);background:rgba(8,8,10,.82);overflow:auto}#lookCard .pad{background:#17191c;border:calc(var(--u)*2) solid rgba(255,208,0,.5);border-radius:calc(var(--u)*14);width:100%;max-height:100%;overflow:auto}
 .card.qc{padding-top:calc(var(--u)*12)}.card.qc.on{border-color:#5f8f45}.qpay{display:block;font-size:calc(var(--u)*30);color:var(--green);line-height:1.1;font-variant-numeric:tabular-nums}
@@ -329,6 +335,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/28</span><b id="goalName">Tip the first load</b><span class="how" id="goalHow"></span><span class="ordr hidden" id="ordRow"><span id="ordName"></span><i><u id="ordBar"></u></i></span></div>
   <div class="plantmap hidden" id="plantMap" role="navigation" aria-label="The plant"></div>
   <div class="gauges hidden" id="stG"><div class="gcol" id="stCol"></div></div>
+  <div class="stmore hidden" id="stMore"></div><button class="stmoreb hidden" id="stMoreB" aria-expanded="false">More</button>
   <div class="tools hidden" id="stTools"></div>
   <div class="sthelp hidden" id="stHelp"><b id="stHelpT"></b><ol id="stHelpL"></ol><div class="row" style="justify-content:flex-end"><button class="btn sm pri" id="stHelpOk">Got it</button></div></div>
   <div class="toast" id="toast"></div>

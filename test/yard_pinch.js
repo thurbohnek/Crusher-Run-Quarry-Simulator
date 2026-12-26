@@ -1,0 +1,37 @@
+// Two fingers in the real game, 384×832: in on a machine in "Show all" until its own picture takes over, out again to the yard with it in the
+// middle, a drag sideways, and in on the jaw. For a small company and for one with everything, both looks.
+// node test/yard_pinch.js [dir for strips of pictures] [cases] [looks]   (needs rock-crusher.html: node build.js)
+const { chromium } = require('playwright'), fs = require('fs'), load = require('./load'), L = load(load.all()), { Career } = L, [dir = '', cases = 'rolls,all', looks = 'new,classic'] = process.argv.slice(2);
+let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; }; if (dir) fs.mkdirSync(dir, { recursive: true });
+const ALL = { sikt: true, kjegle: true, cone: 2, vsi: true, gyr: true, sizer: true, mill: true, rolls: true, early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, screen2: true, power: true, wash: true, rail: true, loader: 3 };
+const CASES = { jaw: [0, {}, null], rolls: [0, { rolls: true }, 'rolls'], cone: [2, { sikt: true, kjegle: true, loader: 2 }, 'cone'], all: [4, ALL, 'mill'] };
+const save = (tier, up) => { const s = Career.newGame('Pinch Ltd'); Object.assign(s, { seed: 9, day: 60, tier, css: [70, 90, 150, 200, 255][tier], money: 2e6, prodAvg: 700, lastHist: [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0], lastCss: 90, autoFeed: true, tut: { coachOffice: 1, coachShift: 1, tSpd: 1, dark: 1, hyd: 1 }, lastSeen: Date.now(), whatsNew6: 'kept' }); Object.assign(s.up, { loader: Math.min(tier, 3), autogrease: true }, up); s.stats.days = 59; for (const g of Career.GOALS) if (!g.only && !['grand', 'quarry'].includes(g.id)) s.goals.done[g.id] = 1; s.sta = { set: {}, seen: { rolls: 1, cone: 1, mill: 1, gyr: 1, vsi: 1, sizer: 1, hsi: 1 } }; Career.genOffers(s); return s; };
+(async () => {
+  const b = await chromium.launch({ args: ['--mute-audio'] }), HTML = fs.readFileSync('rock-crusher.html', 'utf8');
+  for (const name of cases.split(',')) for (const look of looks.split(',')) {
+    const [tier, up, id] = CASES[name], ctx = await b.newContext({ viewport: { width: 384, height: 832 }, hasTouch: true, deviceScaleFactor: 1 }), t = `${name} ${look}: `;
+    await ctx.addInitScript(([sv, look]) => { localStorage.setItem('rc_kit.dev', '1'); if (!localStorage.getItem('t')) { localStorage.setItem('rc_save_v5', sv); localStorage.setItem('rc_look', look); localStorage.setItem('rc_look_card', '1'); localStorage.setItem('t', 1); } }, [JSON.stringify(save(tier, up)), look]);
+    await ctx.route('http://test.local/**', r => r.fulfill({ contentType: 'text/html', body: HTML })); const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto('http://test.local/'); await p.waitForTimeout(700);
+    await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk'); await p.click('#bShift'); await p.waitForTimeout(1200);
+    const cdp = await ctx.newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: i })) }), sta = () => p.evaluate(() => { const s = window.__rcSta(); return { id: s.id, busy: s.busy }; }), shots = [];
+    const shot = async (tag) => { if (dir) { const f = `${dir}/${name}_${look}_${String(shots.length).padStart(2, '0')}_${tag}.jpg`; await p.screenshot({ path: f, type: 'jpeg', quality: 70 }); shots.push(f); } };
+    // where a machine (or the jaw) is on the page now
+    const at = (id) => p.evaluate((id) => { const s = window.__rcSim(), L = Render.yardLayout(s), c = Render.camFor(s), r = document.getElementById('cv').getBoundingClientRect(), k = r.width / 720, m = id === 'jaw' ? { x: 380 * s.mmpx, H: 900 * s.mmpx } : L.m[id]; return { x: r.left + (c.ox + m.x / s.mmpx * c.Z) * k, y: r.top + (c.oy + (1130 - m.H / 2 / s.mmpx) * c.Z) * k, Z: c.Z, w: r.width }; }, id);
+    const pinch = async (x, y, d0, d1, stop, hold) => { x = Math.max(66, Math.min(318, x)); await T('touchStart', [[x - d0, y], [x + d0, y]]); let hit = false; for (let i = 1; i <= 8; i++) { const d = d0 * Math.pow(d1 / d0, i / 8); await T('touchMove', [[x - d, y], [x + d, y]]); await p.waitForTimeout(30); if (stop && await stop()) { hit = true; if (hold) for (let j = 0; j < 6; j++) { await T('touchMove', [[x - d - j * 4, y], [x + d + j * 4, y]]); await p.waitForTimeout(40); } break; } } await T('touchEnd', []); return hit; };
+    await p.click('#bView'); await p.waitForTimeout(900); await shot('all'); const Z0 = (await at('jaw')).Z;
+    const g = await p.evaluate(() => { const s = __rcSim(), c = Render.camFor(s), r = document.getElementById('cv').getBoundingClientRect(), pn = [...document.querySelectorAll('#gauges')].map(e => e.getBoundingClientRect().top)[0]; return { gy: r.top + (c.oy + 1130 * c.Z) * r.width / 720, pn }; }); ok(g.gy < g.pn - 8 && g.gy > g.pn - 90, t + `the ground line is ${(g.pn - g.gy).toFixed(0)} px above the panels`);
+    if (id) {
+      let into = false, n = 0; const there = async () => (await sta()).id === id; for (; n < 14 && !into; n++) { const q = await at(id); into = await pinch(q.x, Math.min(q.y, 600), 28, 58, there, true); await p.waitForTimeout(120); if (!into && n % 2) await shot('in'); }
+      ok(into, t + `pinching in on ${id} opens it (${n} pinches)`); await p.waitForTimeout(900); const s1 = await sta(); ok(s1.id === id && !s1.busy, t + 'and it stays there: ' + s1.id); await shot('station');
+      let out = false; n = 0; for (; n < 14 && !out; n++) { out = await pinch(190, 420, 80, 36, async () => (await sta()).id === 'jaw', true); await p.waitForTimeout(120); }
+      ok(out, t + `pinching out comes back (${n} pinches)`); await p.waitForTimeout(900); ok((await sta()).id === 'jaw', t + 'and stays back'); const q = await at(id); ok(Math.abs(q.x - 192) < 45, t + `${id} is in the middle: ${q.x.toFixed(0)}`); await shot('back');
+      await p.tap('#cv', { position: { x: q.x, y: q.y } }).catch(() => {}); await p.waitForTimeout(1000); ok((await sta()).id === id, t + 'a tap goes there too'); for (n = 0; n < 14 && (await sta()).id !== 'jaw'; n++) { await pinch(190, 420, 80, 36, async () => (await sta()).id === 'jaw'); await p.waitForTimeout(200); } await p.waitForTimeout(700);
+    }
+    for (const d of [1, -1, -1, -1]) { await T('touchStart', [[192 - d * 90, 300]]); for (let i = 1; i <= 8; i++) { await T('touchMove', [[192 - d * 90 + d * i * 22, 300]]); await p.waitForTimeout(40); } await p.waitForTimeout(200); await T('touchEnd', []); await p.waitForTimeout(500); if ((await sta()).id !== 'jaw') break; await shot('pan'); }
+    if ((await sta()).id !== 'jaw') { await p.evaluate(() => { const b = document.querySelector('[data-go="jaw"]'); if (b) b.click(); }); await p.waitForTimeout(1000); }
+    await p.evaluate(() => { if (!Render.isZoomed()) document.getElementById('bView').click(); else { document.getElementById('bView').click(); document.getElementById('bView').click(); } }); await p.waitForTimeout(700);
+    for (let i = 0; i < 9; i++) { const q = await at('jaw'); await pinch(q.x, Math.min(q.y, 600), 30, 58); await p.waitForTimeout(150); if (dir && i % 2 === 0) await shot('jaw'); } const q = await at('jaw'); ok(q.Z > Z0 * 5 && (await sta()).id === 'jaw', t + 'pinching in on the jaw is just getting closer');
+    ok(!errs.length, t + 'no errors ' + errs.slice(0, 3).join(' | ')); await ctx.close();
+  }
+  await b.close(); console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
+})();

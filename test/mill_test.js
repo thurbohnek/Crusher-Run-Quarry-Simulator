@@ -2,13 +2,22 @@
 const L = require('./mill_lib').sim(), min = +process.argv[2] || 10; let bad = 0;
 const ok = (c, t) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + t); }, save = () => L.Career.newGame('Test');
 const mk = (id, o = {}) => { const q = L.Stations.get(id).make(o.save || save(), { seed: 1, weather: { kind: 'sun', wet: o.wet || 0, wind: 0.3 }, ...o }); q.ev = {}; q.on((t) => { q.ev[t] = (q.ev[t] || 0) + 1; }); return q; };
-const run = (q, sec, f) => { for (let i = 0; i < sec * 120; i++) { q.step(1 / 120); if (q.fx.length > 60) q.trimFx(); if (f) f(i); } return q; }, err = (q) => Math.abs(q.bal.in - q.bal.out - q.inside());
+const run = (q, sec, f) => { for (let i = 0; i < sec * 120; i++) { if (q.pry || q.lift) q.handStep(1 / 120); q.step(1 / 120); if (q.fx.length > 60) q.trimFx(); if (f) f(i); } return q; }, err = (q) => Math.abs(q.bal.in - q.bal.out - q.inside());
 const sane = (q) => [q.load, q.level, q.tphNow, q.good, q.vib, q.m.w, q.m.amps].every(Number.isFinite) && q.parts.every(p => Number.isFinite(p.x + p.y + p.kg)) && q.rocks.every(b => Number.isFinite(b.x + b.y));
+// the player's hands, as game.js uses them: one tool on the stone that is stuck. Returns what the tool answered at the first try
+const use = (q, tool, stop = true) => {
+  const J = q.jam, was = q.m.state === 'run', wait = () => { q.stop(); for (let i = 0; i < 20 && q.hand.running; i++) run(q, 0.5); run(q, 1.2); }, go = () => { if (was && q.m.state !== 'run') q.start(); }; if (!J) return null; let c;
+  if (tool === 'sledge') { if (stop && J.kind !== 'bridge' && J.kind !== 'over') wait(); for (let i = 0; i < 12 && q.jam === J; i++) { const h = q.sledgeHit(J.x, 1); c = c || h; if (!h.ok) break; run(q, 0.7); } }
+  else if (tool === 'breaker') { q.up.breaker = 1; c = { ok: q.breakerReach(J.x, J.y - 40) }; for (let i = 0; i < 40 && c.ok && q.jam === J; i++) { q.breakerBlow(J.x, J.y - 40); run(q, 0.125); } q.up.breaker = 0; }
+  else { if (stop) wait(); c = tool === 'pry' ? q.pryStart(J.x, J.y) : q.liftStart(J.x, J.y); if (c.ok && tool === 'pry') { for (let i = 0; i < 60 && q.jam === J; i++) { if (q.pry) { q.pry.tx = J.x - 60; q.pry.ty = J.y - 70; } run(q, 0.05); } q.pry = null; run(q, 0.5); } else if (c.ok) { run(q, 6); c.hung = !!q.lift && q.lift.ph === 'hang'; } }
+  if (!q.lift) go(); return c;
+};
+const FIT = { bridge: 'sledge', over: 'sledge', wedge: 'pry', grate: 'pry', clog: 'pry', plug: 'pry', crust: 'pry' };
 const G0 = JSON.stringify(L.Machine.G), TOP = { mill: [60, 190], vsi: [80, 180] };
 for (const id of ['mill', 'vsi']) {
   const D = L.Stations.get(id), ui = D.ui, T = [];
   for (const [seed, wet] of [[1, 0], [2, 0], [3, 0], [4, 1]]) {
-    const q = mk(id, { seed, wet }); let g = 0, low = 0, stuck = 0, last = 0, mp = 0; run(q, min * 60, (i) => { g += q.good; mp = Math.max(mp, q.parts.length + q.rocks.length); if (i > 2400) { if (q.tphNow < 2) low++; if (q.tphNow > 1) last = i; stuck = Math.max(stuck, i - last); } });
+    const q = mk(id, { seed, wet }); let g = 0, low = 0, stuck = 0, last = 0, mp = 0, busy = 0; let seen = 0; run(q, min * 60, (i) => { if (q.jam && q.jam.set) { if (++seen > 960 && !busy) { busy = 1; use(q, FIT[q.jam.kind]); busy = 0; seen = 0; } } else seen = 0; g += q.good; mp = Math.max(mp, q.parts.length + q.rocks.length); if (i > 2400) { if (q.tphNow < 2) low++; if (q.tphNow > 1) last = i; stuck = Math.max(stuck, i - last); } });
     ok(err(q) < 1e-6, `${id} seed ${seed}${wet ? ' wet' : ''}: mass in = out + inside (${q.bal.in.toFixed(0)} kg, off by ${err(q).toExponential(1)})`); ok(sane(q), `${id} numbers are sane`); ok(stuck < 40 * 120, `${id} never stands more than 40 s (longest ${(stuck / 120).toFixed(0)} s), trips ${q.D.trips}`); ok(q.bal.steelIn === q.bal.steelOut || q.bal.steelIn - q.bal.steelOut === 1, `${id} steel in ${q.bal.steelIn}, out ${q.bal.steelOut}`);
     console.log(`     AUTO ${min} min: good ${(g / (min * 7200)).toFixed(2)}, ${(q.bal.out * q.K / 1000 / (min / 60)).toFixed(0)} t/h, most stones ${mp}, spill ${q.D.spill || 0}, events ${JSON.stringify(q.ev)}`);
   }
@@ -21,15 +30,32 @@ for (const id of ['mill', 'vsi']) {
   { const q = mk(id, { seed: 7, events: false }); run(q, 8); q.broken[0] = q.broken[1] = 1; if (id === 'mill') q.broken[2] = 1; run(q, 15); ok(q.D.trips > 0, `${id} trips on vibration`); run(q, 45); ok(q.m.state === 'run' && !q.broken.some(Boolean), `${id} AUTO mends and starts it`); }
   // start, stop, empty, slow motion, sliders while running
   { const q = mk(id, { seed: 8 }); run(q, 10); const [B] = ui.btns(q); B.on(); run(q, 12); ok(q.m.w === 0 && q.tphNow < 1, `${id} stops: speed ${q.m.w.toFixed(1)}`); B.on(); run(q, 15); ok(q.ready, `${id} starts`); q.slow(); const t0 = q.time; run(q, 4); ok(Math.abs(q.time - t0 - 0.5) < 0.02, `${id} slow motion`); run(q, 6); ok(q.slowT <= 0, `${id} back to full speed by itself`); const R = ui.rows(q); run(q, 90, (i) => { if (i % 60 === 0) for (const r of R) if (r.id !== 'feed') r.set(r.min + (r.max - r.min) * ((Math.sin(i * 0.013 + r.min) + 1) / 2)); }); ok(sane(q) && err(q) < 1e-6, `${id} sliders moved all the time`); }
-  // stone that is stuck: freed by tapping, by holding, by pulling; by the crew when nobody does; a finger elsewhere is not taken
-  for (const [n, kind, way] of id === 'mill' ? [[0, 'bridge', 'tap'], [0, 'bridge', 'hold'], [1, 'grate', 'drag'], [1, 'grate', 'tap'], [0, 'bridge', 'crew'], [1, 'grate', 'crew']] : [[0, 'plug', 'tap'], [0, 'plug', 'hold'], [1, 'crust', 'tap'], [0, 'plug', 'crew'], [1, 'crust', 'crew']]) {
-    const q = mk(id, { seed: 11 }); run(q, 14); q.nextMud = q.nextWet = q.nextSteel = 999; q.jamN = n; q.nextJam = 0; let w = 0; while (!(q.jam && q.jam.set) && w++ < 40) run(q, 0.5); ok(q.jam && q.jam.kind === kind, `${id} ${kind} comes`); const J = q.jam; if (!J) continue; run(q, 3); ok(!q.tap(J.x + 900, J.y + 700, 'down') && !q.tap(0, 0, 'up'), `${id} ${kind}: a finger elsewhere moves the picture`);
-    let t = 0, taps = 0; if (way === 'tap') while (q.jam && taps < 9) { ok(q.tap(J.x, J.y, 'down') || taps > 0, `${id} tap is used`); q.tap(J.x, J.y, 'up'); taps++; run(q, 0.25); } else if (way === 'hold') { q.tap(J.x, J.y, 'down'); while (q.jam && t < 6) { run(q, 0.1); if (q.held) q.tap(J.x, J.y, 'hold'); t += 0.1; } q.tap(J.x, J.y, 'up'); } else if (way === 'drag') { q.tap(J.x, J.y, 'down'); for (let i = 1; i < 14 && q.jam; i++) { q.tap(J.x, J.y - i * 6, 'move'); run(q, 0.03); } q.tap(J.x, J.y, 'up'); } else while (q.jam && t < 60) { run(q, 1); t++; }
-    ok(!q.jam && q.ev.freed === 1, `${id} ${kind} freed by ${way}${taps ? ' ' + taps : t ? ' in ' + t.toFixed(1) + ' s' : ''}`); let best = 0; run(q, 25, () => { best = Math.max(best, q.tphNow); }); ok(best > TOP[id][0], `${id} and the stone runs again: ${best.toFixed(0)} t/h`); ok(err(q) < 1e-6 && sane(q), `${id} ${kind} mass balances`);
-  }
+  // stone that is stuck: it stays; every tool that fits frees it, the others say why not, and nobody reaches into a machine that runs
+  const RIGHT = id === 'mill' ? { bridge: ['sledge', 'breaker', 'chain'], grate: ['pry'], wedge: ['pry'], clog: ['pry'] } : { over: ['sledge', 'chain'], plug: ['pry'], crust: ['sledge', 'pry'] };
+  Object.keys(RIGHT).forEach((kind, n) => {
+    const get = (natural) => { const q = mk(id, { seed: 11 }); run(q, 10); q.nextMud = q.nextWet = q.nextSteel = 9999; if (!natural || kind === 'clog') q.cause(kind); else { q.jamN = n; q.nextJam = 0; let w = 0; while (!(q.jam && q.jam.set) && w++ < 40) run(q, 0.5); } run(q, 1); return q; };
+    { const q = get(true); ok(q.jam && q.jam.kind === kind && q.ev.jam === 1, `${id} ${kind} comes`); run(q, 50); ok(q.jam && q.jam.kind === kind && !q.tap(q.jam.x, q.jam.y, 'down'), `${id} ${kind} stays until the player frees it; a finger alone does nothing`); }
+    { const q = get(); q.m.state = 'run'; const a = q.pryStart(q.jam.x, q.jam.y), b = q.liftStart(q.jam.x, q.jam.y); ok(a.why === 'running' && b.why === 'running' && q.jam, `${id} ${kind}: no pry bar or chain in a machine that runs`); }
+    for (const tool of id === 'mill' ? ['sledge', 'breaker', 'pry', 'chain'] : ['sledge', 'pry', 'chain']) {
+      const q = get(), fits = RIGHT[kind].includes(tool), c = use(q, tool) || {};
+      if (!fits) { ok((!c.ok || !c.tg.b) && q.jam && q.jam.kind === kind && (c.why || tool === 'breaker' || !c.tg.b), `${id} ${kind}: ${tool} refused (${c.why || 'only steel under it'}${c.text ? ': ' + c.text : ''})`); continue; }
+      ok(c.ok && !q.jam && q.ev.freed === 1, `${id} ${kind}: ${tool} frees it`);
+      if (tool === 'chain') { ok(c.hung && q.liftRemove() && !q.lift, `${id} ${kind}: hangs, and is set aside`); q.start(); }
+      let best = 0; run(q, 30, () => { best = Math.max(best, q.tphNow); }); ok(best > TOP[id][0] && !q.jam, `${id} ${kind}: the stone runs again: ${best.toFixed(0)} t/h`); ok(err(q) < 1e-6 && sane(q), `${id} ${kind} ${tool} mass balances ${err(q).toExponential(1)}`);
+      if (tool === 'chain') { const d = get(); use(d, 'chain'); d.liftLower(); run(d, 4); ok(d.jam && d.jam.kind === kind, `${id} ${kind}: let down again it lies there once more`); }
+    }
+  });
+  // bare: five steps, no AUTO, the steel is the player's, and nothing trips in the first minute; without a kit all is as it was
+  { const kit = {}, q = mk(id, { seed: 14, kit }), R = ui.rows(q); ok(!q.auto && R[0].step === q.tier.tph[1] / 5 && q.set.tph > 90, `${id} bare: starts with ${q.set.tph} t/h in steps of ${R[0].step}`); R[0].set(130); ok(Math.abs(q.set.tph / R[0].step - Math.round(q.set.tph / R[0].step)) < 1e-9, `${id} bare: the feed takes a step (${q.set.tph})`);
+    for (const seed of [15, 16, 17, 18]) { const b = mk(id, { seed, kit }); run(b, 60); ok(b.D.trips === 0 && b.m.state === 'run' && b.tphNow > 40, `${id} bare, left alone the first minute: ${b.tphNow.toFixed(0)} t/h, level ${b.level.toFixed(2)}, ${b.jam ? b.jam.kind : 'nothing stuck'}`); }
+    const s = mk(id, { seed: 19, kit, events: false }); run(s, 5); s.steel(); run(s, 1); ok(s.tramp && s.problem.kind === 'steel' && s.tap(s.tramp.x, s.tramp.y, 'down') && !s.tramp, `${id} bare: steel hangs in the inlet and is tapped off`); s.steel(); run(s, 20); ok(s.bal.steelIn === 1, `${id} bare: left there it goes in`);
+    const g = mk(id, { seed: 19, kit: { guard: true }, events: false }); run(g, 5); g.steel(); run(g, 8); ok(!g.tramp && g.bal.steelIn === 0, `${id} guard: the steel is taken off`);
+    const t = mk(id, { seed: 20, kit, events: false }); run(t, 5); t.trip('stall'); run(t, 40); ok(t.m.state === 'trip', `${id} bare: stays tripped`);
+    if (id === 'mill') { const G = R[2]; G.set(60); run(q, 2); ok(q.set.gap === 44, 'mill bare: the grate cannot be set while it runs'); q.stop(); run(q, 8); G.set(60); run(q, 4); ok(q.set.gap === 60, 'mill bare: set by hand when it stands'); }
+    const f = {}; for (const k of D.KIT) f[k] = true; const a = mk(id, { seed: 21 }), b = mk(id, { seed: 21, kit: f, events: false }); a.evs = false; run(a, 20); run(b, 20); ok(Math.abs(a.tphNow - b.tphNow) < 0.5, `${id} no kit = everything fitted`); ok(D.KIT[0] === (id === 'mill' ? 'breaker' : 'auto'), `${id} KIT ${D.KIT}`); }
   // the plant: every kind in RATE can be caused at once, is seen as a problem of that kind, is solved, and settle() makes all well
   for (const kind of Object.keys(D.RATE)) {
-    const q = mk(id, { seed: 12, plant: id === 'mill' ? { rolls: 1 } : { cone: 1 } }); ok(!q.problem, `${id} starts without a problem`); q.cause(kind); run(q, 0.4); const P = q.problem; ok(P && P.kind === kind && P.text === D.SAY[kind] && Number.isFinite(P.x + P.y), `${id} ${kind}: ${P && P.text}`);
+    const q = mk(id, { seed: 12, feed: id === 'vsi' ? { top: 40, tph: 150 } : null }); ok(!q.problem, `${id} starts without a problem`); q.cause(kind); run(q, 0.4); const P = q.problem; ok(P && P.kind === kind && P.text === D.SAY[kind] && Number.isFinite(P.x + P.y), `${id} ${kind}: ${P && P.text}`);
     const t0 = process.hrtime.bigint(); q.settle(); const ms = Number(process.hrtime.bigint() - t0) / 1e6; run(q, 3); ok(!q.problem && q.m.state === 'run' && q.tphNow > 40 && q.good > 0.5, `${id} settled after ${kind}: ${q.tphNow.toFixed(0)} t/h, good ${q.good.toFixed(2)} (${ms.toFixed(0)} ms)`); ok(err(q) < 1e-6 && sane(q), `${id} ${kind} mass balances`);
   }
   { const q = mk(id, { seed: 13 }), m = q.rocks.length + q.parts.length; ok(m > 60 && q.good >= 0.8, `${id} full on arrival: ${m} stones, level ${q.level.toFixed(2)}`); q.settle(); ok(q.rocks.length + q.parts.length === m, `${id} settle leaves a fresh one alone`); }

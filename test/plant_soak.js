@@ -5,6 +5,7 @@ let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if
 function run(s, secs, f) {
   const r = { s, bal: 0, inSteel: 0, away: 0, hang: 0, load: 0, lvl: 0, good: 0, n: 0, bod: 0, trips: 0, idle: 0, idleMax: 0, tph: 0, ts: [] }, gyr = s.isPlant === 'gyr'; s.on(t => { if (t === 'trip') { r.trips++; r.why = s.m.why; } });
   for (let i = 0; i < secs * 120; i++) {
+    if (s.jam) { if ((r.jt = (r.jt || 0) + DT) > 3) { r.jt = 0; s.letGo('pry'); } }   // (somebody with a bar: what is stuck stays until then)
     if (f) f(s, i * DT, r); const t0 = process.hrtime.bigint(); s.step(DT); r.ts.push(Number(process.hrtime.bigint() - t0) / 1e6); s.fx.length = 0;
     if (i % 60 === 0) { r.bal = Math.max(r.bal, Math.abs(s.bal.in - s.bal.out - s.inside()) / Math.max(1, s.bal.in)); r.idle = s.tphNow < 5 ? r.idle + 0.5 : 0; if (i > 1800) r.idleMax = Math.max(r.idleMax, r.idle); }
     if (i % 12 === 0) for (const b of s.rocks) {
@@ -39,16 +40,11 @@ if (only !== 'cone' && GyrSim) {
   { const w = run(mk({ seed: 7, weather: { kind: 'rain', wet: 1, wind: 0.5 } }), 120); base(n0 + ' in rain', w); ok(!w.trips, n0 + ' in rain: no trip'); }
   for (const seed of seeds) abuse(n0 + ' seed ' + seed, mk({ seed, mat: 'gabbro' })); stopStart(n0, mk({ seed: 5 }));
   { let d = 0; const s = mk({ seed: 9 }), r = run(s, 140, (s, t) => { if (Math.abs(t - 2) < DT / 2) s.steel(); d = Math.max(d, s.drop); }); base(n0 + ' with steel', r); ok(s.bal.steelIn >= 1 && s.bal.steelOut >= 1 && s.m.state === 'run', `${n0}: steel comes out (mantle down at most ${(d * s.mmpx).toFixed(0)} mm) (${s.bal.steelIn} in, ${s.bal.steelOut} out)`); }
-  { let hits = 0, tr = 0; const s = mk({ seed: 4 }), r = run(s, full ? 400 : 150, (s) => { if (s.stuck && s.brk.on <= 0 && s.breaker()) tr++; }); base(n0 + ' with the breaker', r); hits = s.D.blows; ok(!s.D.bridges || hits > 0, `${n0}: ${s.D.bridges} bridges, breaker sent out ${tr} times, ${hits} blows`); }
   { const s = mk({ seed: 6 }), r = run(s, 120, (s, t) => { s.set.auto = false; s.set.tph = 0; void t; }); ok(s.tphNow < 5 && s.pocket.kg < GG.POCKET.cap * 0.2, `${n0}: no trucks: the machine runs empty`); s.callTruck(); run(s, 12); ok(s.D.trucks >= 1, n0 + ': a truck can be called'); void r; }
 }
-// stone that is stuck: the player's finger frees it at once, a finger elsewhere moves the picture, and the crew does it when nobody helps
-for (const [n, f] of [...CONES.map(T => [T.name, () => new ConeSim({ size: T.id, seed: 5 })]), [`Gyratory`, () => new GyrSim({ seed: 7 })]]) {
-  if (only && (only === 'gyr') !== (n === 'Gyratory')) continue; const find = (s, max) => { for (let i = 0; i < max * 120 && !s.jam; i++) { s.step(DT); s.fx.length = 0; } return s.jam; }, gone = (s, b, max, g) => { let i = 0; for (; i < max * 120 && s.jam && s.jam.b === b; i++) { if (g) g(i); s.step(DT); s.fx.length = 0; } return i * DT; };
-  { const s = f(), j = find(s, 200); ok(!!j, n + ': something gets stuck'); if (j) { const b = j.b; ok(!s.tap(b.x + 900, b.y + 700, 'down') && !s.tap(0, 0, 'move') && !s.tap(0, 0, 'up'), n + ': a finger elsewhere is not taken'); ok(s.tap(b.x, b.y, 'down'), n + ': a finger on it is'); const t = gone(s, b, 9, () => s.tap(b.x, b.y, 'hold')); s.tap(0, 0, 'up'); ok(t > 0.3 && t < 4, `${n}: held, it is free after ${t.toFixed(1)} s`); const m = Math.abs(s.bal.in - s.bal.out - s.inside()) / s.bal.in; ok(m < 1e-6, n + ': and no kilo is lost'); } }
-  { const s = f(), j = find(s, 200); if (j) { const b = j.b; let k = 0; const t = gone(s, b, 12, (i) => { if (i % 45 === 0) { s.tap(b.x, b.y, 'down'); k++; } if (i % 45 === 12) s.tap(b.x, b.y, 'up'); }); ok(t < 6, `${n}: with quick taps (${k}) after ${t.toFixed(1)} s`); } }
-  { const s = f(), j = find(s, 200); if (j) { const t = gone(s, j.b, 60); ok(t > 5 && t < 30, `${n}: left alone, the crew frees it after ${t.toFixed(0)} s`); } }
-  { const s = f(), N = full ? 900 : 300; let k = 0, was = 0; for (let i = 0; i < N * 120; i++) { s.step(DT); s.fx.length = 0; const j = s.jam ? 1 : 0; if (j && !was) k++; was = j; } const per = k / N * 150; ok(per >= 1 && per <= 5.5, `${n}: stuck ${per.toFixed(1)} times in 150 s`); }
+// how often something sticks: a bare machine asks for the operator every minute or so, a full one every third
+for (const [n, f] of [...CONES.map(T => [T.name, (o) => new ConeSim({ size: T.id, seed: 5, ...o })]), ['Gyratory', (o) => new GyrSim({ seed: 7, ...o })]]) if (!only || (only === 'gyr') === (n === 'Gyratory')) for (const kit of [null, { auto: true, vfd: true }]) {
+  const s = f({ kit }), N = full ? 1800 : 900; let k = 0, was = 0, t = 0; s.on(e => { if (e === 'trip') s.settle(); }); for (let i = 0; i < N * 120; i++) { s.step(DT); s.fx.length = 0; const j = s.jam ? 1 : 0; if (j && !was) k++; was = j; if (j && (t += DT) > 3) { t = 0; s.letGo('pry'); } } const g = N / Math.max(1, k); ok(kit ? g > 60 && g < 150 : g > 120 && g < 300, `${n}, ${kit ? 'only AUTO' : 'full kit'}: something sticks every ${g.toFixed(0)} s`);
 }
 // damaged settings
 for (const [n, f, id] of [['cone', (set) => new ConeSim({ size: 1, seed: 1, set })], ['gyratory', (set) => new GyrSim({ seed: 1, set })]]) {
