@@ -236,7 +236,7 @@ if (typeof Stations !== 'undefined') Stations.add({
   id: 'vsi', name: 'VSI sand crusher', short: 'VSI', blurb: 'A fast rotor throws stone against stone: sand and cubical chips', owned: (s) => !!(s.up && s.up.vsi), kind: 'secondary', SAY: VsiSim.SAY, KIT: ['auto', 'vfd', 'guard'], RATE: { over: 0.11, plug: 0.09, crust: 0.09, tip: 0.05, trip: 0.04 },
   make: (s, o) => new VsiSim(s, o || {}).warm(2.6),
   ui: {
-    views: (s) => ({ Chamber: [-930, -640, 420, 1500], Whole: s.above ? [-1350, -1620, 1400, 1300] : [-1350, -1300, 1400, 1700], Rotor: [-40, -520, 900, 420] }),
+    views: (s) => ({ Chamber: [-930, -860, 420, 1280], Whole: s.above ? [-1350, -1620, 1400, 1300] : [-1350, -1300, 1400, 1700], Rotor: [-40, -520, 900, 420] }),
     rows: (s) => [MillBase.feedRow(s, 5),
       { id: 'tip', lab: 'Rotor speed', min: s.tier.tipR[0], max: s.tier.tipR[1], step: 1, get: () => s.set.tip, set: (v) => { s.set.tip = clamp(v, ...s.tier.tipR); }, show: (v) => `${Math.round(v)}<small> m/s</small>` },
       { id: 'cas', lab: 'Cascade', min: s.tier.casR[0], max: s.tier.casR[1], step: 1, get: () => s.set.cas, set: (v) => { s.set.cas = clamp(v, ...s.tier.casR); }, show: (v) => `${Math.round(v)}<small> %</small>` }],
