@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – kjegla og kjeften lettere å tegne i New (gren `perf`, ikke målt på telefon etter endringen)
+- Funnet: når bildene et skjermbilde kopierer fra, til sammen er over ca. 32 MB (hele lerret teller), stopper nettleseren midt i bildet og tegner det den har. Ved kjegla lå New på 32,3 MB og Classic på 31,7.
+- Kjegla: omgivelsene er ett bilde, støvet ligger på ett felles ark, vignetten er i kvart størrelse, og steinbildene ligger på felles ark. Nå 20–26 MB i New og 20–30 lerret i stedet for over 50.
+- Kjeften: samme ark, høyst fem nye steinbilder per bilde, og maskinlagene er skåret til. Stor kjeft i nærbilde: fra 59 til rundt 33 MB. PE-400 og PE-900 i nærbilde ligger fortsatt over 32.
+- MÅL: bryterne for støv, grus, stein og lastebil virker ved kjegla. Nederst står antall kopier, lerret og MB.
+- Ny test: `cone_draw_test`.
 ## 2026-12-26 – alle nye tekster oversatt til åtte språk (gren `st-lang`, ikke på `main` eller `live`)
 - Tysk, spansk, fransk, italiensk, polsk, portugisisk, russisk og tyrkisk (`lang-tr` er flettet inn): valget Jaw/Cone på kontoret, kjegleskiftet, kjeglekortet med deler i butikken, «Coming soon», håndboka, kortet for språk og utseende og «What's new». Ingen med språkene som morsmål har lest de nye tekstene.
 - Engelsk rettet: «Press Feed for each load» → «Tap Tip load for each load» (knappen heter Tip load). Motorboksen ved kjeglen viser «▲ High» (Overload ble kuttet).
