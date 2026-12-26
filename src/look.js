@@ -371,13 +371,13 @@ const Look = (() => {
     t.fillStyle = `rgba(18,14,22,${a * 0.9})`; t.beginPath(); t.ellipse(w / 2, 20, w * 0.52, 110, 0, 0, TAU); t.fill(); t.restore();
   }
   // everything out on the site is painted on a layer of its own, so it gets the same rim of sunlight as the crusher
-  let kitC = null, kitY = 0;   // kitY: the layer starts here, above the highest thing (canvas pixels)
+  let kitC = null, kitS = null, kitY = 0;   // kitY: the layer starts here, above the highest thing (canvas pixels)
   function kitLayer(g, sim, C) {
     if (qOf(sim, C) > 150) return null; if (Look.quick) return g; const M = g.getTransform(), y = M.f + M.d * (GY - 16500 / sim.mmpx); kitY = Math.round(clamp(y, 0, g.canvas.height - 1)); if (M.f + Look.bandY + M.d * GY > (Look.bandH || g.canvas.height) * 2) return null;   // (band: the surroundings are painted in bands, render.js)
-    kitC = E.off(g.canvas.width, g.canvas.height - kitY); const t = kitC.getContext('2d'); t.setTransform(M.a, 0, 0, M.d, M.e, M.f - kitY); base = g; return t;
+    const w = g.canvas.width, h = g.canvas.height; kitC = kitS && kitS.width === w && kitS.height === h ? kitS : E.off(w, h); kitS = null; const t = kitC.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, w, h); t.setTransform(M.a, 0, 0, M.d, M.e, M.f - kitY); base = g; return t;
   }
   function kitDone(g, k) { if (!kitC || base !== g) return; base = null;   // (a quick picture in between must not take the layer of a job that is half done)
-    finish(kitC, k, { light: 0, rim: 1.1, rimA: isNaN(E.light.contrast) ? 0.4 : 0.42 * E.light.contrast }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kitC, 0, kitY); g.restore(); E.drop(kitC); kitC = null; }
+    finish(kitC, k, { light: 0, rim: 1.1, rimA: isNaN(E.light.contrast) ? 0.4 : 0.42 * E.light.contrast }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kitC, 0, kitY); g.restore(); if (kitC.width * kitC.height < 2e5 && !kitS) kitS = kitC; else E.drop(kitC); kitC = null; }   // (a band's layer is used again: a new canvas each time is dear on a phone)
   // small things of a working quarry, and stand-ins where nothing has been bought yet
   function props(g, sim, C) {
     const up = sim.up, mm = sim.mmpx, S = site(sim), W2 = (x) => x * 1000 / mm;
@@ -505,10 +505,10 @@ const Look = (() => {
   function finish(c, k, o = {}) {
     const g = c.getContext('2d'), w = c.width, h = c.height; if (!w || !h) return;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-    if (!rimC) rimC = E.off(1, 1); rimC.width = w; rimC.height = h; const r = rimC.getContext('2d'), d = Math.max(1, (o.rim || 3.2) * k);
-    r.drawImage(c, 0, 0); r.globalCompositeOperation = 'destination-out'; r.drawImage(c, d * 0.8, d); r.globalCompositeOperation = 'source-in'; r.fillStyle = 'rgb(255,240,208)'; r.fillRect(0, 0, w, h); if (o.cut) r.clearRect(0, 0, d + 1, h);   // cut: the picture goes on to the left of this layer, no lit edge there
+    const big = w * h > 3e5; if (!rimC) rimC = E.off(1, 1); if (big || rimC.width < w || rimC.height < h) { const W = big ? w : Math.max(w, rimC.width), Q = big ? h : Math.max(h, rimC.height), fit = W * Q <= 6e5; rimC.width = fit || big ? W : w; rimC.height = fit || big ? Q : h; } const r = rimC.getContext('2d'), d = Math.max(1, (o.rim || 3.2) * k);
+    r.setTransform(1, 0, 0, 1, 0, 0); r.globalCompositeOperation = 'source-over'; r.clearRect(0, 0, rimC.width, rimC.height); r.drawImage(c, 0, 0); r.globalCompositeOperation = 'destination-out'; r.drawImage(c, d * 0.8, d); r.globalCompositeOperation = 'source-in'; r.fillStyle = 'rgb(255,240,208)'; r.fillRect(0, 0, w, h); if (o.cut) r.clearRect(0, 0, d + 1, h);   // cut: the picture goes on to the left of this layer, no lit edge there
     if (o.light !== 0) { g.globalCompositeOperation = 'source-atop'; const a = o.light || 1, [lx, ly, lw, lh] = o.box || [0, 0, w, h], l = g.createLinearGradient(lx, ly, lx + lw * 0.55 + (o.dx || 0), ly + lh); l.addColorStop(0, `rgba(255,232,186,${0.2 * a})`); l.addColorStop(0.45, 'rgba(255,232,186,0)'); l.addColorStop(1, `rgba(18,26,56,${0.34 * a})`); g.fillStyle = l; g.fillRect(0, 0, w, h); }
-    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = o.rimA ?? 0.6; g.drawImage(rimC, 0, 0); g.restore(); rimC.width = 1; rimC.height = 1;
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = o.rimA ?? 0.6; g.drawImage(rimC, 0, 0, w, h, 0, 0, w, h); g.restore(); if (big) rimC.width = rimC.height = 1;   // (small ones keep it: new canvases are dear on a phone)
   }
   // the far cheek of the chamber: cool and darker the deeper it goes, so the stones stand out against it
   function chamber(g) {

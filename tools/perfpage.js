@@ -8,7 +8,7 @@
   const FLAGS = ['dust', 'chips', 'stones', 'truck', 'scene'], B = { d: 0, n: 0, s: 0, k: 0 }; let busy = false, hooked = false, R = null, size = null, half = false, look0 = '', last = 0;
   const wait = (ms) => new Promise(r => setTimeout(r, ms)), el = (id) => document.getElementById(id);
   // what one picture did: drawing and physics (ms), what was painted (name -> [times, Mpx]), stones that came in, memory cleared
-  const work = () => ({ d: 0, s: 0, log: new Map(), load: 0, gc: 0 }), top = []; let now = work(), was = now, name = '', rocks = 0, heap = 0;
+  const work = () => ({ d: 0, s: 0, n: 0, log: new Map(), load: 0, gc: 0 }), top = []; let now = work(), was = now, name = '', rocks = 0, heap = 0;
   function sta() { try { return window.__rcSta && __rcSta() || {}; } catch (e) { return {}; } }
   requestAnimationFrame(function tick(t) {
     const w = was; was = now; now = work();   // (a picture that comes late was held up by the work asked for in the one before, or by the one before that)
@@ -17,13 +17,13 @@
     last = t; requestAnimationFrame(tick);
   });
   function why({ ms, name, a, b }) {
-    const sum = new Map(); for (const [k, [n, px]] of [...a.log, ...b.log]) { const o = sum.get(k) || [0, 0]; o[0] += n; o[1] += px; sum.set(k, o); }
-    const L = [...sum].sort((p, q) => q[1][1] - p[1][1]).slice(0, 4).map(([k, [n, px]]) => k + (n > 1 ? ' ×' + n : '') + (px >= 0.005 ? ` ${px.toFixed(2)} Mpx` : '')), d = Math.max(a.d, b.d), s = Math.max(a.s, b.s);
-    if (a.load || b.load) L.unshift(`nytt lass (${a.load || b.load} steiner)`); if (a.gc || b.gc) L.push(`minnet ryddet (${(a.gc || b.gc).toFixed(0)} MB)`); if (d + s < ms * 0.4) L.push('ellers utenfor spillets egen kode (grafikkbrikken eller telefonen)');
+    const sum = new Map(); for (const [k, [n, px, t]] of [...a.log, ...b.log]) { const o = sum.get(k) || [0, 0, 0]; o[0] += n; o[1] += px; o[2] += t; sum.set(k, o); }
+    const L = [...sum].sort((p, q) => q[1][2] - p[1][2] || q[1][1] - p[1][1]).slice(0, 5).map(([k, [n, px, t]]) => k + (n > 1 ? ' ×' + n : '') + (px >= 0.005 ? ` ${px.toFixed(2)} Mpx` : '') + (t >= 1 ? ` ${t.toFixed(0)} ms` : '')), d = Math.max(a.d, b.d), s = Math.max(a.s, b.s);
+    if (a.n > 1 || b.n > 1) L.unshift(`tegnet ${Math.max(a.n, b.n)} ganger på ett bilde`); if (a.load || b.load) L.unshift(`nytt lass (${a.load || b.load} steiner)`); if (a.gc || b.gc) L.push(`minnet ryddet (${(a.gc || b.gc).toFixed(0)} MB)`); if (d + s < ms * 0.4) L.push('ellers utenfor spillets egen kode (grafikkbrikken eller telefonen)');
     return `${ms.toFixed(0)} ms · ${name} · tegning ${d.toFixed(1)} · fysikk ${s.toFixed(1)} · ${L.join(' + ')}`;
   }
   // the time inside f is added to key k of this picture (a step that calls another step counts once)
-  let deep = 0; const timed = (o, f, k) => { const g = o[f]; o[f] = function (...a) { if (deep) return g.apply(this, a); deep++; const t = performance.now(); try { return g.apply(this, a); } finally { deep--; const e = performance.now() - t; B[k] += e; now[k] += e; if (k === 'd') B.n++; else B.k++; } }; }, seen = new Set();
+  let deep = 0; const timed = (o, f, k) => { const g = o[f]; o[f] = function (...a) { if (deep) return g.apply(this, a); deep++; const t = performance.now(); try { return g.apply(this, a); } finally { deep--; const e = performance.now() - t; B[k] += e; now[k] += e; if (k === 'd') { B.n++; now.n++; } else B.k++; } }; }, seen = new Set();
   function hookSta() { const s = sta().sim; if (!s) return; let p = s; while (p && !Object.prototype.hasOwnProperty.call(p, 'step')) p = Object.getPrototypeOf(p); if (p && !seen.has(p)) { seen.add(p); timed(p, 'step', 's'); } }
   function hook() {
     if (hooked) return; hooked = true; const f = Render.frame, s = Sim.prototype.step, z = Render.resize;
@@ -37,7 +37,7 @@
   }
   function gpu() { try { const g = document.createElement('canvas').getContext('webgl'), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); } catch (x) { return '?'; } }
   async function measure(btn) {
-    if (busy) return; if (!Render.probe) { btn.textContent = 'IKKE DEV'; return; } busy = true; hook(); look0 = Look.on ? 'new' : 'classic'; Render.probe.lock = true; top.length = 0; const place = sta().id || 'jaw'; Render.probe.log = (what, mpx) => { const o = now.log.get(what) || [0, 0]; o[0]++; o[1] += mpx; now.log.set(what, o); };
+    if (busy) return; if (!Render.probe) { btn.textContent = 'IKKE DEV'; return; } busy = true; hook(); look0 = Look.on ? 'new' : 'classic'; Render.probe.lock = true; top.length = 0; const place = sta().id || 'jaw'; Render.probe.log = (what, mpx, ms) => { const o = now.log.get(what) || [0, 0, 0]; o[0]++; o[1] += mpx; o[2] += ms || 0; now.log.set(what, o); };
     const S = P.map(() => ({ f: 0, t: 0, w: 0, late: 0, d: 0, n: 0, s: 0, k: 0 })), order = P.map((_, i) => i); order.push(...order.slice().reverse());
     const T = window.RC_PERF_MS || 3000, REST = T * 1.7;   // (both looks get the same five seconds to be painted and come to rest)
     let slow = true;

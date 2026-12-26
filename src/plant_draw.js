@@ -39,7 +39,7 @@
     const at = (x, y, s, f) => {
       const Z = C.Z * s, ox = C.ox + x * C.Z, oy = C.oy + y * C.Z, m = 24 / Z, q0 = QK, z0 = view.camZ;
       seen.x0 = -ox / Z - m; seen.x1 = (W - ox) / Z + m; seen.y0 = -oy / Z - m; seen.y1 = (H - oy) / Z + m; view.camZ = Z;
-      QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); f(); QK = q0; view.camZ = z0;
+      QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); if (s === 1 && prepAt !== frameNo) prepAll(sim, L, weather); f(); QK = q0; view.camZ = z0;
     };
     plantFresh = 0; sim.paint({ at, L, dt, t: opt.time || 0, weather }); nearWork();
     ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt);
