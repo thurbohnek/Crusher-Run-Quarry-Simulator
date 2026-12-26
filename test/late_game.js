@@ -9,6 +9,7 @@
 // ORDER=mill,T3,gyr,…: buy this first, in this order, whatever else could be had (sizes may be skipped, a package is bought at its sum);
 // then as usual. The line "finale" says when the grand project comes: 2,000,000 t, a PE-1200 or bigger and a secondary crusher
 const load = require('./load'), L = load(load.all()); const { Career, UPGRADES, TIERS, Stations } = L, MACH = ['mill', 'sizer', 'rolls', 'gyr'], NOMACH = !!process.env.NOMACH;
+Stations.OPEN = Stations.OPEN || ['cone']; if (!NOMACH) Stations.OPEN = ['cone', 'hsi', 'vsi', ...MACH];   // NOMACH=1 is the game as it is in this release
 if (!NOMACH) for (const id of MACH) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 const TALLY = require('./late_tallies.json');
 const [, , N = 400, SEEDS = 3, SKILL = 0.75, MODE = 'new'] = process.argv, OLD = MODE === 'old';

@@ -44,6 +44,7 @@ function days(X, econ, tier, kit, n = 12) {
 // ---------- lines ----------
 const IDS = Object.keys(Career.LINES);
 ok(IDS.every(id => Stations.get(id) || Career.offer(company(Career, 6, 4, KITS[5]), id).state === 'no'), 'machines that are not in this build are not for sale: ' + (IDS.filter(id => !Stations.get(id)).join(', ') || 'all are in'));
+ok(IDS.every(id => !Stations.get(id) || Career.offer(company(Career, 6, 4, KITS[5]), id).state === 'soon'), 'and those that are in it are not open yet'); Stations.OPEN = ['cone', 'hsi', 'vsi', ...IDS];   // from here as in a release where they are
 for (const id of IDS) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 {
   const buyable = (e, t) => { const s = company(Career, e, t, {}); return IDS.filter(id => UPGRADES.find(u => u.id === id).req(s)).join(' '); };
