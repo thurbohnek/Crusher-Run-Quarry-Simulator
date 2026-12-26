@@ -155,34 +155,6 @@
       return q;
     }
 
-    // ---------- the storey above or below, when the neighbour stands there: its floor, the chute between, a glimpse of its machine ----------
-    const paintOf = (id) => { const c = (id === 'vsi' ? typeof VSI760 !== 'undefined' && VSI760 : id === 'gyr' ? typeof GYR !== 'undefined' && GYR : typeof HAMMERMILL !== 'undefined' && HAMMERMILL) || { paint: [[96, 104, 114]] }; return paint(c); }, STEEL = [104, 110, 120];
-    function column(g, x, y0, y1) { bar(g, x, y0, 34, y1 - y0, STEEL, true); g.fillStyle = 'rgba(6,9,20,.42)'; g.fillRect(x + 11, y0, 12, y1 - y0); slab(g, [[x - 16, y1 - 16], [x + 50, y1 - 16], [x + 50, y1], [x - 16, y1]], STEEL, { w: 4 }); }
-    function floor(g, x0, x1, y) { bar(g, x0, y, x1 - x0, 40, STEEL); g.fillStyle = 'rgba(6,9,20,.4)'; g.fillRect(x0, y + 12, x1 - x0, 16); stripes(g, x0, y - 9, x1, y); for (let x = x0 + 40; x < x1; x += 110) nut(g, x, y + 20, 7); }
-    function chuteArt(g, x, y0, y1, a, b, col) { slab(g, [[x - a, y0], [x + a, y0], [x + b, y1], [x - b, y1]], col, { w: 9 }); if (y1 - y0 > 120) pocket(g, [[x - a + 40, y0 + 26], [x + a - 40, y0 + 26], [x + b - 14, y1 - 26], [x - b + 14, y1 - 26]], col, 20); for (const s of [-1, 1]) nut(g, x + s * (a - 16), y0 + 14, 7); }
-    function upper(g, id) {
-      const c = paintOf(id); for (const s of [-1, 1]) for (const [q, w, o] of [['#1c1f25', 20, 0], ['#6d747f', 13, -1]]) { g.strokeStyle = q; g.lineWidth = w; g.beginPath(); g.moveTo(s < 0 ? -236 : 1136, -230 + o); g.lineTo(s < 0 ? -60 : 960, -440 + o); g.stroke(); }
-      for (const x of [-262, 1128]) column(g, x, -440, 1130);
-      // the foot of the machine that stands on it
-      if (id === 'gyr') { slab(g, [[10, -900], [650, -900], [600, -540], [560, -489], [100, -489], [60, -540]], c, { w: 13 }); for (let i = 0; i < 5; i++) pocketAt(g, 84 + i * 102, -850, 166 + i * 102, -580, c, 14); slab(g, [[-30, -930], [690, -930], [690, -884], [-30, -884]], c, { w: 9 }); for (let x = 0; x < 680; x += 84) nut(g, x + 4, -907, 9); }
-      else { motor(g, 690, -640, 190, 130); slab(g, [[40, -820], [180, -920], [480, -920], [620, -820], [640, -489], [20, -489]], c, { w: 13 }); for (let i = 0; i < 4; i++) pocketAt(g, 62 + i * 138, -760, 178 + i * 138, -560, c, 14); for (const [x, y] of [[62, -790], [598, -790], [50, -515], [330, -515], [610, -515]]) nut(g, x, y, 10); }
-      floor(g, -300, 1200, -480); chuteArt(g, 330, -440, -236, 170, 74, mix(c, [60, 66, 76], 0.45));
-    }
-    function lower(g, id) {
-      const c = paintOf(id), x0 = -430, x1 = 1130, y0 = 1290, y1 = 2060; g.fillStyle = lin(g, 0, y0, 0, y1, [0, '#101216'], [0.35, '#23262c'], [1, '#33363c']); g.fillRect(x0, y0, x1 - x0, y1 - y0);
-      if (Look.on) { Look.concrete(g, x0 - 60, x0 + 40, y0, y1); Look.concrete(g, x1 - 40, x1 + 60, y0, y1); Look.concrete(g, x0 - 60, x1 + 60, y1 - 60, y1 + 10); } else { g.fillStyle = '#7b766d'; g.fillRect(x0 - 60, y0, 100, y1 - y0); g.fillRect(x1 - 40, y0, 100, y1 - y0); g.fillRect(x0 - 60, y1 - 60, x1 - x0 + 120, 70); }
-      for (const x of [x0 + 70, x1 - 104]) column(g, x, y0 + 40, y1 - 60); floor(g, x0 + 40, x1 - 40, y0);
-      // the round housing of the one below, with its hopper and motor
-      motor(g, 560, 1700, 230, 170); slab(g, [[-90, 1640], [430, 1640], [470, 1720], [470, 1960], [400, 2000], [-60, 2000], [-130, 1960], [-130, 1720]], c, { w: 13 }); slab(g, [[-120, 1606], [460, 1606], [460, 1648], [-120, 1648]], c, { w: 8 }); for (let i = 0; i < 4; i++) pocketAt(g, -92 + i * 138, 1740, 24 + i * 138, 1940, c, 14); for (let x = -100; x < 460; x += 70) nut(g, x, 1627, 8);
-      slab(g, [[20, 1490], [320, 1490], [250, 1606], [90, 1606]], mix(c, [60, 66, 76], 0.45), { w: 9 }); g.fillStyle = '#0e1014'; g.beginPath(); g.ellipse(170, 1492, 140, 14, 0, 0, TAU); g.fill(); chuteArt(g, 170, 1330, 1410, 96, 58, STEEL);
-      g.fillStyle = lin(g, 0, y0 + 40, 0, y0 + 240, [0, 'rgba(4,6,14,.55)'], [1, 'rgba(4,6,14,0)']); g.fillRect(x0 + 40, y0 + 40, x1 - x0 - 80, 200);
-    }
-    // the stone on its way between them: one path a picture
-    function falling(sim, up) {
-      const [x, y0, y1, w] = up ? [330, -240, 150, 60] : [170, 1404, 1496, 44], n = up ? 16 : 9, v = up ? 1.5 : 3, t = sim.time * v; if (y0 > seen.y1 || y1 < seen.y0) return; if (sim.m.state !== 'run' && !up) return;
-      const m = MATS[sim.dep[0][0]]; ctx.fillStyle = rgb(mixc(m.base, m.fresh, 0.5)); ctx.beginPath();
-      for (let i = 0; i < n; i++) { const q0 = t + i * 0.618, u = q0 % 1, k = Math.floor(q0) * 7 + i, h = Math.sin(k * 12.9) * 43758.5 % 1, r = (up ? 7 : 5) + Math.abs(h) * 11, px = x + h * w, py = y0 + (y1 - y0) * (0.25 * u + 0.75 * u * u); for (let j = 0; j < 5; j++) { const q = k + u * 5 + j * 1.257, R = r * (0.75 + 0.25 * Math.sin(k * 3 + j * 2)); j ? ctx.lineTo(px + Math.cos(q) * R, py + Math.sin(q) * R) : ctx.moveTo(px + Math.cos(q) * R, py + Math.sin(q) * R); } ctx.closePath(); } ctx.fill();
-    }
     // the scale in the corner, like the jaw's. opt.bar false: without it
     function scaleBar(sim, C) { const k = 1000 / sim.mmpx * C.Z; let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20]) { m = c; if (c * k >= 70) break; } const l = m * k, x = 22, y = H - 168 - SB, fs = Math.max(17, 10.5 * dpr / RS), t = m < 1 ? m * 100 + ' cm' : m + ' m'; ctx.setTransform(RS, 0, 0, RS, 0, 0); ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'rgba(14,15,17,.55)'; ctx.fillRect(x - 8, y - 12 - fs, Math.max(l, ctx.measureText(t).width) + 16, fs + 22); ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y, l, 4); ctx.fillStyle = '#14161a'; ctx.fillRect(x + l / 2, y, l / 2, 4); ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y - 6, 2, 14); ctx.fillRect(x + l - 2, y - 6, 2, 14); ctx.fillText(t, x, y - 9); }
 
@@ -214,12 +186,11 @@
       hand(x - 14 / Z, y - 6 / Z);
     }
     function build(sim) {
-      const key = [sim.tier.id, Look.tag, RS, I18N.paint, [...sim.plant].sort()].join('|'); if (key === layK && lay && lay.front) return;
-      if (key !== layK || !lay) { if (lay) { free(lay.back); free(lay.front); free(lay.tower); } X.clear(); layK = key; lay = {}; }
+      const key = [sim.tier.id, Look.tag, RS, I18N.paint].join('|'); if (key === layK && lay && lay.front) return;
+      if (key !== layK || !lay) { if (lay) { free(lay.back); free(lay.front); } X.clear(); layK = key; lay = {}; }
       if (artOf !== sim.mod) { artOf = sim.mod; art = sim.mod.art(X); } if (art.reset) art.reset(); const B = art.BX, ls = art.lit || [0, 0, B.w, B.h];
       const box2 = (k) => ({ light: 0.7, rimA: 0.5, box: ls.map(v => v * k) }), k = detail(B.w, B.h);
       if (!lay.back) { lay.back = bake(B.x, B.y, B.w, B.h, (g) => art.back(g, sim), { finish: { light: 0, rimA: 0.3 } }); made(); }   // (one at a time when it is made ready beforehand)
-      if (lay.tower === undefined) { const S = art.storey; lay.tower = S && sim.plant.has(S.id) ? S.up ? bake(-310, -950, 1520, 2090, (g) => upper(g, S.id), { cap: 2.4e6 }) : bake(-500, 1284, 1700, 790, (g) => lower(g, S.id), { cap: 2.4e6 }) : null; if (lay.tower) made(); }
       lay.front = bake(B.x, B.y, B.w, B.h, (g) => art.front(g, sim), { finish: box2(k) }); made();
     }
     // sim: a MachineSim, C: camera { Z, ox, oy }, opt: { dt, hour, time, shake, slow } — the same as Render.plant.frame
@@ -235,8 +206,7 @@
       seen.x0 = -C.ox / C.Z - m; seen.x1 = (W - C.ox) / C.Z + m; seen.y0 = -C.oy / C.Z - m; seen.y1 = (H - C.oy) / C.Z + m;
       fx(sim, L); sweepSprites(sim, dt); ctx.setTransform(1, 0, 0, 1, 0, 0); drawSceneCached(sur, weather, C, sx, sy, L, dt);
       ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS + sx, C.oy * RS + sy);
-      if (lay.tower) { put(lay.tower, true); if (!art.storey.up) falling(sim, false); }
-      drawStacker(sim, L); put(lay.back, true); if (lay.tower && art.storey.up) falling(sim, true);   // (down into the hopper)
+      drawStacker(sim, L); put(lay.back, true);
       drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
       art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk); help(sim, C.Z);

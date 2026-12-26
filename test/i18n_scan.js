@@ -10,7 +10,7 @@ const { chromium, open, tour, reports, saves } = require('./i18n_lib');
 const fs = require('fs'), path = require('path');
 const acorn = require('acorn');
 const lang = process.argv.slice(2).find(a => !a.startsWith('--')) || 'de';
-const FILES = ['util', 'rocks', 'machine', 'sim', 'career', 'cone_station', 'gyratory', 'msim', 'impactor', 'rolls', 'sizer', 'mill', 'vsi', 'stations', 'render', 'yard_draw', 'plant_draw', 'gyratory_draw', 'mill_draw', 'vsi_draw', 'game'];
+const FILES = ['util', 'rocks', 'machine', 'hand', 'sim', 'career', 'cone_station', 'gyratory', 'msim', 'impactor', 'rolls', 'sizer', 'mill', 'vsi', 'stations', 'render', 'yard_draw', 'plant_draw', 'gyratory_draw', 'mill_draw', 'vsi_draw', 'game'];
 const NOT = [
   /^(The grapple sorts the blocks out of each|The secondary crusher makes these|The washing plant makes sand from|The screen sorts the whole output|With the screening plant running|Your crusher cannot go below|The top size \(D95\) is about|Shot rock is anything|cone or impact crusher|sorting grapple)/,   // Career.advise: never shown
   /^(Sharp|List|Premium)$/, /saturate\(/, /^use strict$/, /^US dollar$/, /^W+ W+$/, /^disabled title=/, /^(Steel|Soil and gravel)$/,                                  // names that are never shown

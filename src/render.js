@@ -2868,7 +2868,7 @@ const Render = (() => {
     if (sim.lift && sim.lift.b && sim.lift.b.rock) {
       // the hoist chain comes down from above the picture to a hook; two legs of the sling go round the block
       const l = sim.lift, b = l.b, link = Math.max(6, 28 / mm), lw = Math.max(2, 8 / mm), hr = Math.max(8, 40 / mm);
-      const cm = camFor(sim), top = Math.min(l.ay - 2 * hr, -cm.oy / cm.Z - link * 2);
+      const cm = toolC || camFor(sim), top = Math.min(l.ay - 2 * hr, -cm.oy / cm.Z - link * 2);
       const hy = l.ay - hr * 1.6;   // the bottom link of the hoist chain, just above the hook
       let n = Math.ceil((hy - top) / link); if (n > 400) n = 400;
       if (Look.on) {
@@ -2898,7 +2898,7 @@ const Render = (() => {
     const br = opt.breaker;
     if (br && sim.up.breaker) {
       // pedestal boom from the right catwalk; hammer scaled to a real 1.4 m tool, kept readable
-      const B = { x: 690, y: 150 }, s = clamp(1.0 / mm, 0.3, 0.7);
+      const B = sim.hand.blow, s = clamp(1.0 / mm, 0.3, 0.7); if (!B) return;
       const tx = br.x, ty = br.y + (br.on ? (Math.random() - .5) * 3 : 0);
       const l1 = 360, l2 = 330, dx = tx - B.x, dy = ty - B.y, d = clamp(Math.hypot(dx, dy), 60, l1 + l2 - 1);
       const base = Math.atan2(dy, dx), cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), a1 = base + Math.acos(clamp(cosA, -1, 1));
@@ -3057,7 +3057,10 @@ const Render = (() => {
   }
   let PlantKit = null, BenchKit = null;   // set by plant_draw.js (isPlant machines) and bench_draw.js (MachineSim)
   // a machine the player runs himself (stations.js), either kind. C: camera { Z, ox, oy } · opt: { dt, hour, time, shake }
-  function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; K.frame(sim, C, weather, opt || {}); return true; }
+  function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; opt = opt || {}; K.frame(sim, C, weather, opt);
+    if (sim.hand && (opt.sledge || opt.aim || opt.breaker || sim.pry || sim.lift && sim.lift.b)) { ctx.save(); ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS, C.oy * RS); toolC = C; try { drawTools(sim, opt); } finally { toolC = null; ctx.restore(); } }   // the operator's tools, over everything
+    return true; }
+  let toolC = null;
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });

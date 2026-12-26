@@ -26,7 +26,7 @@ class MillBase {
     this.debt = 0; this.pileT = 0; this.level = 0; this.load = 0; this.good = 0.5; this.tphNow = 0; this.vib = 0; this.shake = 0; this.vis = 0; this.vis0 = 0; this.svc = null; this.slowT = 0; this.ear = 4; this.kick = 0; this.rt = 0; this.jam = null; this.jamN = 0; this.nextJam = 34 + this.rng() * 22; this.freed = null; this.held = null; this.crewT = 0; this.rush = 0; this.sumJ = 0;
     this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 }; this.D = { crushes: 0, trips: 0, steel: 0 };
     this.hist = new Float64Array(MILL_SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outBin = new Float64Array(48); this.outDt = new Float64Array(48); this.outI = 0; this.evs = o.events !== false;
-    this.mats = MillBase.matsOf(s); const pl = o.plant || {}, has = (k) => Array.isArray(pl) ? pl.includes(k) : !!pl[k]; this.above = T.id === 'vsi' ? (has('cone') ? 'cone' : has('hsi') ? 'hsi' : '') : ''; this.below = T.id === 'mill' && has('rolls') ? 'rolls' : '';   // the neighbours in the same tower
+    this.mats = MillBase.matsOf(s); this.feed = o.feed || null; this.above = T.id === 'vsi' && o.feed ? 'screen' : ''; this.below = '';   // feed: the stone of the stage before { top: mm, tph, empty }; above: the screen that feeds it
   }
   // the stone of the player's own quarry
   static matsOf(s) { let d = null; try { d = s && s.up && typeof Career !== 'undefined' ? Career.deposit(s) : null; } catch (e) { d = null; } const l = []; for (const k in d || {}) if (MATS[k] && !MATS[k].steel && !MATS[k].soil && d[k] > 0) l.push([MATS[k], d[k]]); return l.length ? l : [[MATS.gneis, 1]]; }
@@ -223,7 +223,7 @@ class HammerMill extends MillBase {
   // ---------- feed ----------
   feedStep(dt) {
     const T = this.tier; if (this.level > 0.98) this.holdFeed = true; else if (this.level < 0.85) this.holdFeed = false;
-    const on = this.ready && !this.holdFeed, v = on ? -this.feedV : 0; this.feedShape.surfaceVel.x = v; this.m.feedV = on ? 1 : 0; this.feedNow = on ? this.feedWanted(dt) : 0; if (!on) return; this.feedRun -= v * dt;
+    const on = this.ready && !this.holdFeed && !(this.feed && this.feed.empty), v = on ? -this.feedV : 0, mm = Stone.fed(T.feedMm, this.feed); this.feedShape.surfaceVel.x = v; this.m.feedV = on ? 1 : 0; this.feedNow = on ? this.feedWanted(dt) : 0; if (!on) return; this.feedRun -= v * dt;
     if (this.evs) {
       if ((this.nextMud -= dt) < 0) { if (this.mud > 0) { this.mud = 0; this.nextMud = (this.weather.wet > 0.4 ? 40 : 110) + this.rng() * 90; } else { this.mud = this.weather.wet > 0.4 ? 0.5 : 0.34; this.nextMud = 14; this.event('mud'); } }
       if ((this.nextSteel -= dt) < 0) { this.nextSteel = lerp(T.STEELS[0], T.STEELS[1], this.rng()); if (!(this.owner && this.owner.up && this.owner.up.magnet)) this.steelDue = 1; }
@@ -231,7 +231,7 @@ class HammerMill extends MillBase {
     this.debt = Math.min(14, this.debt + this.feedNow / 3.6 / this.K * dt); this.gapT = (this.gapT || 0) - dt;
     if (this.steelDue && this.gapT <= 0) { this.steelDue = 0; const b = this.addRock(Rocks.genSteelPoly(this.rng, this.mmpx), HM.FEED_X0, HM.FEED_Y - 60, this.rng() * 0.6, MATS.steel); b.vx = v; b.rock.sh = 0; this.bal.steelIn++; this.gapT = 0.3; this.emit('steelIn'); this.event('steelIn'); }
     while (this.debt > 0 && this.gapT <= 0) {
-      const soil = this.rng() < (this.mud > 0 ? this.mud : this.weather.wet > 0.4 ? 0.1 : 0.03), mat = soil ? MATS.jord : this.pickMat(), d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.8)), R = d / 2 / 0.88 / this.mmpx, x = HM.FEED_X0 + this.rng() * 60, y = HM.FEED_Y - d / this.mmpx * 0.55 - this.rng() * 20, fol = this.rng() * Math.PI;
+      const soil = this.rng() < (this.mud > 0 ? this.mud : this.weather.wet > 0.4 ? 0.1 : 0.03), mat = soil ? MATS.jord : this.pickMat(), d = lerp(mm[0], mm[1], Math.pow(this.rng(), 1.8)), R = d / 2 / 0.88 / this.mmpx, x = HM.FEED_X0 + this.rng() * 60, y = HM.FEED_Y - d / this.mmpx * 0.55 - this.rng() * 20, fol = this.rng() * Math.PI;
       const b = this.addRock(soil ? Rocks.genLumpPoly(R, this.rng) : Rocks.genBlockPoly(R, mat, this.rng, fol), x, y, this.rng() * TAU, mat, { fol }); if (!b) break; b.vx = v; let kg = b.rock.mass; this.take(kg);
       const f = kg * 0.06; for (let i = 0; i < 2; i++) { const p = this.grain(x + (this.rng() - 0.5) * 120, HM.FEED_Y - 8, v, 0, f / 2, lerp(4, 40, this.rng()), mat, 0.2, 4); p.y -= p.r * 0.5; } this.take(f); this.debt -= kg + f; this.gapT = d / this.mmpx / this.feedV * 0.62;
     }
@@ -256,10 +256,10 @@ class HammerMill extends MillBase {
       const b = this.rocks[k], r = b && b.rock; if (!b || b.dead || r.jam || this.time < (r.freeT || 0)) continue; const dx = b.x - C.x, dy = b.y - C.y, rr = r.rad + HM.R; if (dx * dx + dy * dy > rr * rr) continue;
       if (!this.touchOf(b)) continue; const q = HammerMill._q; if (q.rel > dth) continue;
       const i = ((Math.round((Math.atan2(q.y - C.y, q.x - C.x) - M.theta - q.rel) / HM.STEP) % 4) + 4) % 4; if (this.broken[i] || q.r > this.hamR(i) + 1) continue;
-      left--; this.strike(b, i, q);
+      left--; this.blow(b, i, q);
     }
   }
-  strike(b, i, q) {
+  blow(b, i, q) {
     const M = this.m, r = b.rock, C = HM.C, dx = q.x - C.x, dy = q.y - C.y, l = Math.hypot(dx, dy) || 1, nx = dx / l, ny = dy / l, tx = -ny, ty = nx, h = this.ham[i], vb = M.w * l * this.mmpx / 1000, vs = (b.vx * tx + b.vy * ty) * this.mmpx / 1000 * (r.vk || 1), dv = vb - vs; r.freeT = this.time + this.period * 0.5; if (dv < 0.6) return;
     const m = r.mass, mh = this.tier.kg * 0.0045, pen = clamp((this.hamR(i) - q.rmin) / 34, 0.1, 1), eff = (0.35 + 0.65 * pen) * Math.max(0.3, Math.cos(h.a)), share = mh / (mh + m);
     M.pendingJ += 0.5 * m * vb * dv * eff; this.D.hits++; h.v -= clamp(dv * m / (mh + m) * 1.5 * pen, 0, 24); h.hit = 1;
@@ -479,3 +479,5 @@ if (typeof Stations !== 'undefined') Stations.add({
 help: ['Fast, swinging hammers smash the stones until they fall through the grate.', 'Keep the inlet full and the motor in the green: that pays best.', 'Is a stone stuck? Tap it to break it, or pull it out with your finger.']
   }
 });
+// the operator's tools (hand.js): a first, simple `hand`; the owner of the machine makes it exact
+Object.defineProperty(HammerMill.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: HM.RL, x1: HM.RR, y: -620 }, bot: HM.C.y - HM.R, reach: 2600 })); } }); Hand.give(HammerMill);
