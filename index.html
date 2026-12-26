@@ -275,7 +275,7 @@ input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .card .spec{font-size:max(10.5px,calc(var(--u)*18));color:var(--muted);letter-spacing:.03em;font-variant-numeric:tabular-nums}
 .card.owned{opacity:.55}
 /* the crushers in the shop: two in a row on a phone */
-.mcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--u)*14)}
+.mcs{display:grid;grid-auto-flow:row dense;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--u)*14)}
 .mc{padding:0 0 calc(var(--u)*14);overflow:hidden;gap:calc(var(--u)*7)}.mc>div{margin:0 calc(var(--u)*14)}.mc.on{border-color:#5f8f45}.mc.open{border-color:var(--amber)}.mc.past img{filter:saturate(.35) brightness(.7)}
 .mcp{appearance:none;position:relative;display:block;width:100%;aspect-ratio:4/3;padding:0;border:0;background:#33363b;cursor:pointer;overflow:hidden}.mcp img{display:block;width:100%;height:100%;object-fit:cover}
 .mcp em{position:absolute;left:calc(var(--u)*10);bottom:calc(var(--u)*10);font-style:normal;font-weight:700;font-size:max(10px,calc(var(--u)*17));letter-spacing:.06em;text-transform:uppercase;padding:calc(var(--u)*3) calc(var(--u)*10);border-radius:calc(var(--u)*4);background:rgba(14,15,17,.8);color:var(--ink)}.mcp .chip{position:absolute;right:calc(var(--u)*10);top:calc(var(--u)*10)}
@@ -283,6 +283,8 @@ input[type=range]{width:100%;accent-color:var(--amber);height:calc(var(--u)*44)}
 .with{color:#ffd892;font-size:max(12px,calc(var(--u)*21));line-height:1.22}.card .hd .with{margin-top:calc(var(--u)*6)}
 .mc .end{margin-top:auto;padding-top:calc(var(--u)*6)}.mc .mine{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--muted);font-weight:700;font-size:max(12px,calc(var(--u)*21))}.mc.on .mine{color:var(--green)}
 .btn.wide{width:100%;min-height:44px;font-size:max(14px,calc(var(--u)*25))}.btn.short{color:#d6cfc0;border-color:rgba(255,208,0,.38)}
+.btn.two{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;padding-top:calc(var(--u)*8);padding-bottom:calc(var(--u)*8)}.mc .end .spec{padding-bottom:calc(var(--u)*8)}.btn.two+.btn.two{margin-top:calc(var(--u)*8)}.btn.two small{font-size:max(11px,calc(var(--u)*18));font-weight:600;letter-spacing:.02em;text-transform:none;opacity:.85}
+.kit{grid-column:1/-1;border-color:#5f8f45}.kr{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*14);border-top:calc(var(--u)*2) solid var(--line);padding-top:calc(var(--u)*8)}.kr b{font-size:max(13px,calc(var(--u)*24))}.kr .btn{flex:none;min-height:44px;font-size:max(13px,calc(var(--u)*23))}.kit .d{font-size:max(12px,calc(var(--u)*21))}
 .mcmore{grid-column:1/-1;border-color:var(--amber)}.sum{display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*4) calc(var(--u)*16);border-top:calc(var(--u)*2) solid var(--line);padding-top:calc(var(--u)*8);font-size:max(12px,calc(var(--u)*22))}.sum b{text-align:right;font-variant-numeric:tabular-nums}.sum>:nth-last-child(-n+2){color:var(--amber);font-weight:700}
 #lookCard{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:calc(var(--u)*24);background:rgba(8,8,10,.82);overflow:auto}#lookCard .pad{background:#17191c;border:calc(var(--u)*2) solid rgba(255,208,0,.5);border-radius:calc(var(--u)*14);width:100%;max-height:100%;overflow:auto}
 .card.qc{padding-top:calc(var(--u)*12)}.card.qc.on{border-color:#5f8f45}.qpay{display:block;font-size:calc(var(--u)*30);color:var(--green);line-height:1.1;font-variant-numeric:tabular-nums}
@@ -4123,7 +4125,7 @@ const Career = (() => {
   // a coarse product, crushing that finer would only cost. Nothing is left while chippings are short
   function wanted(s, k) { let have = 0, take = 0; for (const c of CHIPS) { have += s.stock[c] || 0; take += demand(s, c, s.day); } return clamp(have / Math.max(1, take * 1.5) - 0.5, 0, 1) * Math.max(0, s.contracts.reduce((a, c) => a + (c.key === k ? Math.max(0, c.t - c.made) / Math.max(1, c.due - s.day) : 0), 0) + demand(s, k, s.day) - (s.stock[k] || 0)); }
   // split the day's measured gradation into saleable products
-  function classify(s, hist, tonnes) {
+  function classify(s, hist, tonnes, D) {   // D: the shift's tallies, for how well he ran a machine without its whole kit (kitRun)
     const out = {};
     const add = (k, t) => { if (t > 0.01) out[k] = (out[k] || 0) + t; };
     const H = Array.from(hist);
@@ -4133,10 +4135,10 @@ const Career = (() => {
     // the secondary takes the coarse stream (with capacity), its product is screened with the jaw fines.
     // An impactor has a bigger reduction ratio: more capacity and a finer, more cubical product than a cone
     const hsi = s.up.hsi && !s.up.kjegle, cone = hsi ? 0 : s.up.cone || 0, cap = [260, 520, 1300, 2600, 3600][s.tier] * (hsi ? 1.25 : CONE_CAP[cone]) * (s.up.screen2 ? 1.15 : 1);
-    const coarse = b3263 + b63120 + over, keep32 = cone ? Math.min(b3263, wanted(s, 'f3263')) : 0, keep63 = cone ? Math.min(b63120 + over, wanted(s, 'f63120')) : 0, toSec = Math.min(coarse - keep32 - keep63, cap), left = coarse - toSec;
+    const coarse = b3263 + b63120 + over, keep32 = cone ? Math.min(b3263, wanted(s, 'f3263')) : 0, keep63 = cone ? Math.min(b63120 + over, wanted(s, 'f63120')) : 0, toSec = Math.min(coarse - keep32 - keep63, cap) * kitRun(s, hsi ? 'hsi' : 'cone', D), left = coarse - toSec;
     const sp = hsi ? HSI_SPLIT : CONE_SPLIT[cone]; let vsiT = 0;
     let f04 = H[0] + toSec * sp[0], f48 = H[1] + toSec * sp[1];
-    if (s.up.vsi) { const cap3 = [90, 180, 420, 800, 1100][s.tier], take = Math.min(cap3, f04 * 0.55 + f48 * 0.35), k = take / Math.max(1e-9, f04 * 0.55 + f48 * 0.35); add('f02', vsiT = take * 0.96); f04 -= f04 * 0.55 * k; f48 -= f48 * 0.35 * k; add('f04', take * 0.04); }
+    if (s.up.vsi) { const cap3 = [90, 180, 420, 800, 1100][s.tier], take = Math.min(cap3, f04 * 0.55 + f48 * 0.35) * kitRun(s, 'vsi', D), k = take / Math.max(1e-9, f04 * 0.55 + f48 * 0.35); add('f02', vsiT = take * 0.96); f04 -= f04 * 0.55 * k; f48 -= f48 * 0.35 * k; add('f04', take * 0.04); }
     if (s.up.wash) { const take = Math.min([100, 200, 500, 1300, 1900][s.tier], f04 * 0.85); add('f02', take * WASH_YIELD); f04 -= take; }   // the rest is silt for the settling pond
     add('f04', f04); add('f48', f48); add('f816', H[2] + toSec * sp[2]); add('f1632', H[3] + toSec * sp[3]);
     if (left > 0) { const k = (left - keep32 - keep63) / Math.max(1e-9, coarse - keep32 - keep63); add('f3263', keep32 + (b3263 - keep32) * k); add('f63120', keep63 + (b63120 + over - keep63) * k); }
@@ -4375,7 +4377,7 @@ const Career = (() => {
   // what a machine is worth is what it cost: things bought before the upgrade to econ 6 keep their old value
   // (no windfall in loans, trade-in or a rescue sale from the upgrade itself)
   function paidK(s, id) { const V = s.oldKit === false ? null : s.veteran; return V && (id === 'tier' ? V.tier === s.tier : (V.owned || []).includes(id)) ? 1 : ek(s); }
-  function valueOf(s, u) { return listOf(s, u) / ek(s) * paidK(s, u.id); }
+  function valueOf(s, u) { return listOf(s, u) / ek(s) * paidK(s, u.id) * (kitId(u.id) && owned(s, u.id) ? kitWorth(kitOf(s, u.id), kitId(u.id)) : 1); }
   // sizes of the same thing, small to big: only the biggest one stands there. One may be skipped: up.skip names those that were never
   // bought, so that nobody borrows on them or sells them
   const CHAINS = [['breaker', 'breaker2'], ['loader2', 'loader3', 'loader4'], ['kjegle', 'cone1', 'cone2']], chainOf = (id) => CHAINS.find(C => C.includes(id));
@@ -4416,18 +4418,56 @@ const Career = (() => {
     if (u.id === 'mobile') return [0, 380000, 720000, 1300000, 1300000][s.tier] * k;
     return u.price * k;
   }
-  // a cone takes the place of an impact crusher and the other way round: the old one is traded in like an old jaw, for half the new price at most
-  function tradeOf(s, id) {
-    const u = UPGRADES.find(x => x.id === id), cone = CHAINS[2].includes(id), old = id === 'hsi' && s.up.kjegle ? CHAINS[2][s.up.cone || 0] : cone && s.up.hsi && !s.up.kjegle ? 'hsi' : null;
-    return old ? { id: old, kr: Math.min(Math.round(valueOf(s, UPGRADES.find(x => x.id === old)) * TRADE), Math.round(listOf(s, u) / 2)) } : null;
+  // ---------- the kit of a machine (docs/PLANT.md C): bought bare it is worked by hand, and the parts are bought one by one ----------
+  // up.kit = { cone: { auto, vfd, hydro, guard }, … }, by station (stations.js). No entry for a machine he owns = the whole kit: what was bought
+  // before there were kits, and everything bought fully equipped. The jaw has its own upgrades
+  // w: its part of the kit's price, in about the relation the same things have for a jaw (breaker, hydraulics, magnet and detector, converter)
+  const PARTS = {
+    breaker: { w: 0.36, name: 'Hydraulic breaker', text: 'Breaks big blocks while it runs. Takes the place of the sledge.' },
+    auto: { w: 0.14, name: 'Feed control', text: 'Keeps the chamber full by itself: the AUTO button.' },
+    vfd: { w: 0.06, name: 'Variable-speed feeder', text: 'A slider for the feed instead of five fixed steps.' },
+    hydro: { w: 0.28, name: 'Hydraulic adjustment', text: 'Change the gap while it runs. An overload clears itself.' },
+    guard: { w: 0.16, name: 'Magnet and metal detector', text: 'Takes steel off before it goes in.' } };
+  const ORDER_OF = Object.keys(PARTS);
+  // the parts each machine can have: KIT on its definition (stations.js), or this table where it says nothing. The VSI sees no big blocks and
+  // has no gap to set; trucks tip straight into the gyratory: no feeder, and no belt for a magnet
+  const KIT_OF = {}, TABLE = { cone: ORDER_OF, hsi: ORDER_OF, vsi: ['auto', 'vfd', 'guard'], mill: ORDER_OF, sizer: ORDER_OF, rolls: ['auto', 'vfd', 'hydro', 'guard'], gyr: ['breaker', 'auto', 'hydro'] };
+  for (const m in TABLE) Object.defineProperty(KIT_OF, m, { enumerable: true, get() { const d = typeof Stations !== 'undefined' && Stations.get(m), L = d && Array.isArray(d.KIT) ? ORDER_OF.filter(p => d.KIT.includes(p)) : []; return L.length ? L : TABLE[m]; } });
+  const BARE = 0.72, ALONE = 0.68, LOOSE = 1.1;   // a bare machine: of the price, and of what the crew makes with it alone. LOOSE: what the parts cost one by one against the difference
+  const kitId = (id) => CHAINS[2].includes(id) ? 'cone' : KIT_OF[id] ? id : null, partW = (m, p) => PARTS[p].w / KIT_OF[m].reduce((a, x) => a + PARTS[x].w, 0);
+  // what is fitted: always all the keys. A part this machine does not have, or that came into the game later, is true: nothing is locked for want of it. id: a station or an item
+  function kitOf(s, id) { const m = kitId(id) || id, K = s && s.up && obj(s.up.kit) ? s.up.kit[m] : null, o = {}, L = KIT_OF[m] || []; for (const p of ORDER_OF) o[p] = !obj(K) || !L.includes(p) || K[p] === undefined || !!K[p]; return o; }
+  function kitMissing(s, id) { const m = kitId(id) || id, K = kitOf(s, m); return KIT_OF[m] ? KIT_OF[m].filter(p => !K[p]) : []; }
+  function kitWorth(K, m, lo = BARE) { const no = KIT_OF[m].filter(p => !K[p]); return no.length ? 1 - (1 - lo) * no.reduce((a, p) => a + partW(m, p), 0) : 1; }   // BARE … 1
+  function kitShare(s, id) { const m = kitId(id) || id; return KIT_OF[m] ? kitWorth(kitOf(s, m), m, ALONE) : 1; }   // of the whole income, when the crew runs it alone
+  function kitRun(s, id, D) { const k = kitShare(s, id); return k < 1 && D ? k + (1 - k) * ranWell(D, id) : k; }   // well run by himself it does what a full one does
+  // the kit a new machine starts with: a cone takes over that of the cone or impact crusher before it, and so on. full = everything
+  function kitNext(s, id, bare) { const m = kitId(id); if (!m || !bare) return null; const old = m === 'cone' || m === 'hsi' ? (s.up.kjegle ? 'cone' : s.up.hsi ? 'hsi' : null) : null; if (old && !kitMissing(s, old).length) return null; const o = {}, K = old && kitOf(s, old); for (const p of KIT_OF[m]) o[p] = !!K && KIT_OF[old].includes(p) && K[p]; return KIT_OF[m].every(p => o[p]) ? null : o; }
+  function setKit(up, m, K) { const all = Object.assign({}, obj(up.kit) ? up.kit : {}); if (K) { all[m] = {}; for (const p of KIT_OF[m]) all[m][p] = !!K[p]; } else delete all[m]; if (Object.keys(all).length) up.kit = all; else delete up.kit; }   // (a new object: copies of the company share the old one)
+  // a missing part of a machine he owns: { id, part, price, name, text, hint }, or null
+  function kitOffer(s, id, part) {
+    const m = kitId(id) || id, buy = m === 'cone' ? CHAINS[2][s.up.cone || 0] : m; if (!KIT_OF[m] || !owned(s, buy) || !kitMissing(s, m).includes(part)) return null;
+    const P = PARTS[part], base = listOf(s, UPGRADES.find(u => u.id === buy)) / ek(s), price = Math.ceil(base * (1 - BARE) * LOOSE * partW(m, part) / 100) * 100 * ek(s);
+    return { id: m, part, price, name: P.name, text: P.text, hint: `${P.name} is not fitted. Buy it in the office: Equipment → Crushers.` };
   }
-  function priceOf(s, u) { const T = tradeOf(s, u.id); return listOf(s, u) - (T ? T.kr : 0); }
+  function buyKit(s, id, part) {
+    const o = kitOffer(s, id, part); if (!o) return 'no'; if (!(s.money >= o.price)) return 'money';
+    s.money -= o.price; const K = kitOf(s, o.id); K[part] = true; setKit(s.up, o.id, KIT_OF[o.id].every(p => K[p]) ? null : K); s.stats.upgrades = (s.stats.upgrades || 0) + 1; return 'ok';
+  }
+  // a cone takes the place of an impact crusher and the other way round: the old one is traded in like an old jaw, for half the new price at most
+  function tradeOf(s, id, bare) {
+    const u = UPGRADES.find(x => x.id === id), cone = CHAINS[2].includes(id), old = id === 'hsi' && s.up.kjegle ? CHAINS[2][s.up.cone || 0] : cone && s.up.hsi && !s.up.kjegle ? 'hsi' : null;
+    return old ? { id: old, kr: Math.min(Math.round(valueOf(s, UPGRADES.find(x => x.id === old)) * TRADE), Math.round(newOf(s, u, bare) / 2)) } : null;
+  }
+  // bare: a machine at the price without the parts it will not have
+  function newOf(s, u, bare) { const K = kitNext(s, u.id, bare); return K ? Math.round(listOf(s, u) * kitWorth(K, kitId(u.id))) : listOf(s, u); }
+  function priceOf(s, u, bare) { const T = tradeOf(s, u.id, bare); return newOf(s, u, bare) - (T ? T.kr : 0); }
   const has = (s, n) => n === 'sec' ? !!(s.up.kjegle || s.up.hsi) : n === 'T1' ? s.tier >= 1 : owned(s, n);
   // everything about buying one item, whatever the company has: { state, price, parts: [{ id, price }], trade }
   //   buy: for sale. parts: what is bought, in order; what it cannot do without comes first, and price is the sum
   //   own · small: a bigger one stands there already · econ: only in the longer economy · no: not in this build, or not for this jaw
-  // id: an item in UPGRADES, or 'T0'…'T4' for a jaw. Nothing in s changes
-  function offer(s, id) {
+  // id: an item in UPGRADES, or 'T0'…'T4' for a jaw. bare: the machines without their kits (a kit he has already comes along). Nothing in s changes
+  function offer(s, id, bare) {
     const O = (state, more) => Object.assign({ id, state, price: 0, parts: [], trade: null }, more), jaw = /^T(\d)$/.exec(id);
     if (jaw) {
       const T = TIERS[+jaw[1]]; if (!T) return O('no'); if (T.id === s.tier) return O('own'); if (T.id < s.tier) return O('small'); if (T.econ && ek(s) < T.econ) return O('econ');
@@ -4438,21 +4478,22 @@ const Career = (() => {
     if (id === 'line' && s.up.lines >= 2) return O('own');
     if (u.econ && ek(s) < u.econ) return O('econ');
     if (id === 'mobile' && s.tier > 3) return O('no');   // too heavy to walk
-    const t = Object.assign({}, s, { up: Object.assign({}, s.up), veteran: s.veteran && Object.assign({}, s.veteran) }), parts = [], trade = tradeOf(s, id);
+    const t = Object.assign({}, s, { up: Object.assign({}, s.up), veteran: s.veteran && Object.assign({}, s.veteran) }), parts = [], trade = tradeOf(s, id, bare);
     const add = (x) => {
       const j = /^T(\d)$/.exec(x); if (j) { const T = TIERS[+j[1]], price = tierPrice(t, T) - Math.round(tierValue(t) * TRADE); parts.push({ id: x, price }); putTier(t, T); return; }
       const v = UPGRADES.find(q => q.id === x); for (const n of v.need || []) if (!has(t, n)) add(n === 'sec' ? 'kjegle' : n);
-      parts.push({ id: x, price: priceOf(t, v) }); putUp(t, x);
+      parts.push({ id: x, price: priceOf(t, v, bare) }); putUp(t, x, bare);
     };
     add(id); return O('buy', { price: parts.reduce((a, p) => a + p.price, 0), parts, trade });
   }
   // buys an item with everything it cannot do without, or nothing at all
-  function buyUpgrade(s, id) {
-    const o = offer(s, id); if (o.state !== 'buy' || /^T/.test(id)) return 'no'; if (!(s.money >= o.price)) return 'money';
-    s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
+  function buyUpgrade(s, id, bare) {
+    const o = offer(s, id, bare); if (o.state !== 'buy' || /^T/.test(id)) return 'no'; if (!(s.money >= o.price)) return 'money';
+    s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id, bare); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
     return 'ok';
   }
-  function putUp(s, id) {
+  function putUp(s, id, bare) {
+    const m = kitId(id), K = kitNext(s, id, bare);
     const up = s.up, C = chainOf(id), skip = skipped(up).filter(x => x !== id).concat(C ? C.slice(0, C.indexOf(id)).filter(x => !owned(s, x)) : []);
     if (id === 'breaker') up.breaker = 1; else if (id === 'breaker2') up.breaker = 2;
     else if (id === 'loader2') up.loader = 1; else if (id === 'loader3') up.loader = 2; else if (id === 'loader4') up.loader = 3;
@@ -4460,6 +4501,7 @@ const Career = (() => {
     else if (CHAINS[2].includes(id)) { up.kjegle = true; up.hsi = false; if (id !== 'kjegle') up.cone = CHAINS[2].indexOf(id); }
     else if (id === 'hsi') { up.hsi = true; up.kjegle = false; if (up.cone) up.cone = 0; }
     else up[id] = true;
+    if (m) { if (m === 'hsi' || m === 'cone') setKit(up, m === 'hsi' ? 'cone' : 'hsi', null); setKit(up, m, K); }
     setSkip(up, id === 'hsi' ? skip.filter(x => !CHAINS[2].includes(x)) : skip);
     if (s.veteran && s.veteran.owned) s.veteran.owned = s.veteran.owned.filter(x => x !== id);   // bought again after a rescue: at today's price, with today's value and income
   }
@@ -4516,14 +4558,15 @@ const Career = (() => {
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
   function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
+  function crewDay(s, id) { return Math.round(lineDay(s, id) * (s.up[id] ? kitShare(s, id) : 1)); }   // what the crew alone makes with it, as it is equipped
   function ranWell(D, id) { const x = obj(D.sta) && D.sta[id]; if (!obj(x)) return 0; const w = Math.min(+x.g, +x.t) / RUN.full; return w > 0 ? Math.min(1, w) : 0; }
   // [{ id, name, line, base, bonus, well }]: only machines with something to pay
   function stationPay(s, D, prod) {
     const out = [], day = Number.isFinite(D.dayF) ? clamp(D.dayF, 0, 1) : 1;   // dayF: how much of the shift was worked. A shift ended at 07:01 earns no day's income
-    for (const id in LINES) { const b = s.up[id] ? lineDay(s, id) : 0; if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day), bonus: Math.round(b * RUN.line * well), well }); } }
+    for (const id in LINES) { const b = s.up[id] ? lineDay(s, id) : 0; if (b) { const well = ranWell(D, id); out.push({ id, name: LINES[id].name, line: true, base: Math.round(b * day * kitRun(s, id, D)), bonus: Math.round(b * RUN.line * well), well }); } }
     for (const id in SECOND) {
       const well = ranWell(D, id); if (!well || !(id === 'cone' ? s.up.kjegle : id === 'hsi' ? s.up.hsi && !s.up.kjegle : s.up.vsi)) continue;
-      prod = prod || classify(s, D.hist, D.tonnes); const pr = (k) => spotPrice(s, k, s.day), sp = id === 'cone' ? CONE_SPLIT[s.up.cone || 0] : HSI_SPLIT;
+      prod = prod || classify(s, D.hist, D.tonnes, D); const pr = (k) => spotPrice(s, k, s.day), sp = id === 'cone' ? CONE_SPLIT[s.up.cone || 0] : HSI_SPLIT;
       const v = id === 'vsi' ? (prod._vsi || 0) * pr('f02') : (prod._sec || 0) * ['f04', 'f48', 'f816', 'f1632'].reduce((a, k, i) => a + sp[i] * pr(k), 0);
       const bonus = Math.round(v * quality(D.byMat || {}) * RUN.second * well); if (bonus > 0) out.push({ id, name: SECOND[id], line: false, base: 0, bonus, well });
     }
@@ -4538,7 +4581,7 @@ const Career = (() => {
     const T = TIERS[s.tier];
     const rep = { day, date: dateStr(day), lines: [], costs: [], deliveries: [], events: [] };
     // production into stock
-    const prod = classify(s, D.hist, D.tonnes);
+    const prod = classify(s, D.hist, D.tonnes, D);
     const qm = quality(D.byMat), sta = stationPay(s, D, prod);
     rep.fi = Object.keys(prod).some(k => CHIPS.includes(k)) ? flakiness(s, D.byMat) : null;
     { let tot = 0; for (const k in D.byMat) tot += D.byMat[k]; const soil = tot ? (D.byMat.jord || 0) / tot : 0; rep.soil = soil;
@@ -4760,6 +4803,7 @@ const Career = (() => {
       if (C === CHAINS[0]) up.breaker = Math.min(up.breaker, n + 1); else if (C === CHAINS[1]) up.loader = Math.min(up.loader, n + 1); else { if (n < 0) up.kjegle = false; if (up.cone) up.cone = Math.max(0, n); }
       if (SK.length) setSkip(up, SK.filter(x => !C.includes(x) || C.indexOf(x) < n));
     } else if (id === 'line') up.lines = Math.max(0, up.lines - 1); else up[id] = false;
+    const m = kitId(id); if (m && !(m === 'cone' ? up.kjegle : up[m])) setKit(up, m, null);
   }
   function rescue(s) {
     if (!s.over) return 'no';
@@ -4984,7 +5028,7 @@ const Career = (() => {
   }
   // ---------- the shift so far, as endDay would settle it ----------
   function madeSoFar(s, D) {
-    const prod = Object.assign({}, classify(s, D.hist, D.tonnes)), ln = lineOutput(s, D.hist, D.tonnes).prod;
+    const prod = Object.assign({}, classify(s, D.hist, D.tonnes, D)), ln = lineOutput(s, D.hist, D.tonnes).prod;
     for (const k in ln) prod[k] = (prod[k] || 0) + ln[k]; if (D.armourT > 0.05) prod.armour = (prod.armour || 0) + D.armourT;
     return prod;
   }
@@ -5071,7 +5115,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, bought, offer, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
@@ -14018,7 +14062,7 @@ const rock = (b, L, w) => drawRock(b, L, w);
   const Yard = (() => {
     const COL = { gyr: [0, 1], sizer: [0, 0], cone: [2, 1], hsi: [2, 1], vsi: [2, 0], mill: [3, 1], rolls: [3, 0] };          // column, row (1 = upper): used where Stations.MAP says nothing
     const NAME = { gyr: 'GYRATORY', sizer: 'SIZER', cone: 'CONE', hsi: 'IMPACTOR', vsi: 'VSI SAND', mill: 'HAMMER MILL', rolls: 'FOUR-ROLL' };
-    const CONE_K = [0.88, 1.08, 1.3], FAS = 1180, BIG = 1.14, HGT = { gyr: 5900, sizer: 2700, hsi: 2950, vsi: 3000, mill: 3500, rolls: 3100 };   // FAS: the board with the name under each machine. BIG: drawn a little bigger than they are, like the rest of the yard
+    const CONE_K = [0.88, 1.08, 1.3], FAS = 1180, BIG = 1.14, WID = { gyr: 5600, sizer: 3600, hsi: 3900, vsi: 4000, mill: 3300, rolls: 3340, cone: 3500 }, HGT = { gyr: 5900, sizer: 2700, hsi: 2950, vsi: 3000, mill: 3500, rolls: 3100 };   // FAS: the board with the name under each machine. BIG: drawn a little bigger than they are, like the rest of the yard
     const TW = 2700, HW = 2800, BRD = 900;                                                                                             // half the width of a tower and of the gyratory's house
     // ---------- what stands where ----------
     let lay = null, layKey = '';
@@ -14032,7 +14076,7 @@ const rock = (b, L, w) => drawRock(b, L, w);
       const x1 = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600, head = st.head.x * mm, B = R.length && (T.length || G.length) ? Math.max(x1, 18000) : Math.max(x1, T.length ? 11500 : x1), A = head - (G.length ? T.length ? 18200 : 14500 : 0);
       const h = clamp((1130 - (tr.rampY - (tr.spec.H + tr.spec.axle + 1600) / mm)) * mm + 900, 5600, 8600);
       const L = { ids, A, B, h, cols: [], m: {}, belts: [], piles: [], rot: [], dust: [], top: 0 };
-      const stack = (list, x, w) => { let y = 0; const c = { x, w, items: [] }; for (const id of list) { const k = id === 'gyr' ? 1 : BIG * (id === 'cone' ? CONE_K[clamp(up.cone || 0, 0, 2)] : 1), H = (id === 'cone' ? 2750 : HGT[id]) * k; const it = L.m[id] = { id, x, w, f: y, y: y + FAS, H, k }; c.items.push(it); y += FAS + H; } c.top = y; L.top = Math.max(L.top, y); L.cols.push(c); return c; };
+      const stack = (list, x, w) => { let y = 0; const c = { x, w, items: [] }; for (const id of list) { const k = id === 'gyr' ? 1 : BIG * (id === 'cone' ? CONE_K[clamp(up.cone || 0, 0, 2)] : 1), H = (id === 'cone' ? 2750 : HGT[id]) * k; const it = L.m[id] = { id, x, w, f: y, y: y + FAS, H, k, wide: WID[id] * k }; c.items.push(it); y += FAS + H; } c.top = y; L.top = Math.max(L.top, y); L.cols.push(c); return c; };
       const belt = (id, x0, y0, xb, yb, o = {}) => L.belts.push(Object.assign({ id, x0, y0, x1: xb, y1: yb }, o));
       if (G.length) { const c = L.g = stack(G, Math.max(A, head - 40000) + 10300, HW), x = c.x + HW; L.top = Math.max(L.top, c.top + 4300); belt(G[0], x + 480, 500, x + 3250, 2900, { legs: 2 }); L.piles.push({ x: x + 3650, h: 2050, big: 1 }); L.dust.push({ id: G[0], x: x + 3650, y: 2300 }); L.dust.push({ id: G[G.length - 1], x: c.x, y: c.top + 200 }); }
       if (T.length) { const c = L.t = stack(T, clamp(B - (R.length ? 13900 : 9000), 3600, 5000), TW), x = c.x - TW, two = T.length > 1; L.feed = { x0: head - 7600, y0: 900 - h, x1: x + 1500, y1: c.top + 650 };
@@ -14041,6 +14085,7 @@ const rock = (b, L, w) => drawRock(b, L, w);
         belt(T[T.length - 1], x - 480, two ? 700 : 500, x - 3050, 3000, { legs: 2 }); L.piles.push({ x: x - 3400, h: 1950, sand: T[T.length - 1] === 'vsi' }); L.dust.push({ id: T[0], x: x - 3400, y: 2300 }); L.dust.push({ id: T[T.length - 1], x: c.x, y: c.top + 300 }); }
       if (R.length) { const c = L.r = stack(R, B - 4300, TW), x = c.x - TW; belt(R[0], x - 480, 500, x - 2350, 2150, { legs: 1 }); L.piles.push({ x: x - 2500, h: 1300 }); belt(R[R.length - 1], c.x + 13000, c.top - 5200, c.x + 900, c.top + 550, { legs: 5, solid: 1 }); L.dust.push({ id: R[0], x: x - 2500, y: 1650 }); L.dust.push({ id: R[R.length - 1], x: c.x, y: c.top + 300 }); }
       for (const id of ids) { const m = L.m[id]; for (const [x, y, r, dir, kind] of ROT[id] || []) L.rot.push({ id, x: m.x + x * m.k, y: m.y + y * m.k, k: m.k, dir, kind }); }
+      { const H = 1130 * mm; L.lamp = { x: 1165 * mm, y: H + 330 + H * 0.12 - h, r: 95 + H * 0.045 }; }
       layKey = key; return lay = L;
     }
     // ---------- what render.js asks ----------
@@ -14156,6 +14201,10 @@ const rock = (b, L, w) => drawRock(b, L, w);
       K.rect(700, 950, 6300, 420, '#2a2d33'); K.poly('#a19b90', [2700, 3300], [3700, 4150], [5400, 4350], [6900, 3500]); K.poly('#c4beb2', [3700, 4150], [5400, 4350], [4700, 3700], [3300, 3500]); K.poly(Y, [2000, 3750], [2500, 3380], [7500, 3380], [6900, 1700], [3300, 1500], [2500, 2300]); for (let i = 0; i < 5; i++) K.rect(3200 + i * 800, 1750, 150, 1450, 'rgba(60,36,0,.4)'); K.poly(Y, [500, 3950], [2700, 3780], [2700, 3560], [500, 3740]);
       K.poly(Y, [250, 1000], [2050, 1000], [2050, 3350], [700, 3350], [350, 2300]); K.poly('#a9c3cf', [620, 2150], [1500, 2150], [1500, 3150], [880, 3150]); K.rect(150, 850, 1900, 330, D); K.disc(330, 1450, 130, '#fff2c0'); wheel(1700); wheel(5900); g.restore();
     }
+    // the jaw's own lamp: a box on a post behind the frame, as big as the crusher asks for
+    function mast(K, L) {
+      const { x, y, r } = L.lamp, f = -L.h, w = r * 0.42; K.rect(x - w / 2, f, w, y - f - r, '#6b727d'); K.rect(x - r * 1.6, f, r * 3.2, 90, '#8f887b'); K.rect(x - r * 1.45, y - r * 1.45, r * 2.9, r * 2.9, '#24282d'); K.rect(x - r * 1.45, y + r * 1.25, r * 2.9, r * 0.28, '#f0b01e'); K.disc(x, y, r * 1.12, '#0d0f12');
+    }
     function pylon(K, x) {
       for (const [a, b] of [[-900, -250], [900, 250]]) K.line('#7d8388', 130, [x + a, 0], [x + b, 11500]); for (let i = 0; i < 6; i++) { const a = 900 - i * 108, y = i * 1900; K.line('#8a9095', 60, [x - a, y], [x + a - 108, y + 1900]); K.line('#8a9095', 60, [x + a, y], [x - a + 108, y + 1900]); }
       for (const [y, w] of [[9900, 2300], [11300, 1700]]) { K.line('#7d8388', 150, [x - w, y], [x + w, y]); for (const s of [-1, 1]) { K.rect(x + s * w - 70, y - 650, 140, 650, '#7a3f2a'); const g = K.g; g.strokeStyle = 'rgba(40,42,48,.6)'; g.lineWidth = 45; g.beginPath(); g.moveTo(x + s * w, 650 - y); g.quadraticCurveTo(x + s * w - 22000, 3600 - y, x + s * w - 48000, -2600 - y); g.stroke(); } }
@@ -14196,7 +14245,7 @@ const rock = (b, L, w) => drawRock(b, L, w);
         try {
           set(g, i); bench(g, L, weather); shadows(g, L); note('gård', cw * ch / 1e6); flush(c); yield; set(t, i);
           const part = (f) => swapCtx(t, () => { const K = kitPen(sim); K.g = t; K.up = sim.up; t.save(); f(K); t.restore(); }), gnd = (x, y) => y < 200 ? -L.h : 0, px = L.t ? L.t.x - 13200 : L.g ? L.g.x + 9500 : -6000, over = (b) => sees(Math.min(b.x0, b.x1) - 1300, Math.max(b.x0, b.x1) + 1300);
-          part((K) => { if (sim.up.power) pylon(K, px); for (const b of L.belts) if (over(b)) { if (b.gallery) { K.rect(b.x0 - 700, b.y0 - 900, 1500, 500, '#3b3f44'); K.poly('#55595e', [b.x0 - 1000, b.y0 + 900], [b.x0 + 900, b.y0 + 900], [b.x0 + 450, b.y0 + 100], [b.x0 - 550, b.y0 + 100]); conv(K, b, gnd); } else if (b.solid) conv(K, b, gnd); } });
+          part((K) => { mast(K, L); if (sim.up.power) pylon(K, px); for (const b of L.belts) if (over(b)) { if (b.gallery) { K.rect(b.x0 - 700, b.y0 - 900, 1500, 500, '#3b3f44'); K.poly('#55595e', [b.x0 - 1000, b.y0 + 900], [b.x0 + 900, b.y0 + 900], [b.x0 + 450, b.y0 + 100], [b.x0 - 550, b.y0 + 100]); conv(K, b, gnd); } else if (b.solid) conv(K, b, gnd); } });
           for (const p of L.piles) if (sees(p.x - p.h * 1.6, p.x + p.h * 1.6)) part((K) => heap(K, p, col)); for (const b of L.belts) if (!b.gallery && !b.solid && over(b)) part((K) => conv(K, b, () => 0)); flush(m); yield;
           for (const c2 of L.cols) if (sees(c2 === L.g ? -1e9 : c2.x - c2.w - 700, c2.x + c2.w + 1700)) { part((K) => { if (c2 === L.g) house(K, c2); tower(K, c2); }); flush(m); yield; }
           if (Look.on) Look.finish(m, E.a, { light: 0, rim: 1.1 * Math.min(1, 0.06 / (E.a / mm)), rimA: 0.4, cut: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); flush(c);
@@ -14225,6 +14274,7 @@ const rock = (b, L, w) => drawRock(b, L, w);
       const R = 800, w = Math.ceil((LEN + STEP) * s) + 4, rot = Math.ceil(R * 2 * s) + 2, hB = Math.ceil(420 * s) + 2; if (sheet) drop(sheet); sheet = off(w, rot * 2 + hB + 6); const g = sheet.getContext('2d'), N = makeNoise(12); cell = {};
       // the stones on a belt: a pattern that comes again every 3 m
       cell.belt = { x: 0, y: 0, h: hB }; for (const [dx, dy, col] of [[20, 26, '#2c2a2c'], [0, 0, '#9d978b'], [-18, -22, '#cfc9bc']]) { const M = makeNoise(4); g.setTransform(s, 0, 0, s, 0, 0); g.fillStyle = col; g.beginPath(); for (let i = 0; i < 9; i++) { const x = 120 + i * 325 + M.r() * 120, z = (70 + M.r() * 95) * (col === '#cfc9bc' ? 0.6 : 1), y = 390 - z * 0.7; for (let X = x; X < LEN + STEP; X += STEP) { g.moveTo(X + dx - z, y + dy + z * 0.5); g.lineTo(X + dx - z * 0.7, y + dy - z * 0.5); g.lineTo(X + dx + z * 0.2, y + dy - z * 0.8); g.lineTo(X + dx + z, y + dy); g.lineTo(X + dx + z * 0.6, y + dy + z * 0.6); g.closePath(); } } g.fill(); }
+      const LP = rot / 2; let ln = 0; const lamp = (id, draw) => { const x = ln++ * rot, y = hB + 2 + rot; cell[id] = { x, y, n: rot }; g.setTransform(LP, 0, 0, LP, x + LP, y + LP); draw(); };
       let n = 0; const put = (id, draw) => { const x = (n % 8) * rot, y = hB + 2 + Math.floor(n / 8) * rot; n++; cell[id] = { x, y, n: rot }; g.setTransform(s, 0, 0, s, x + rot / 2, y + rot / 2); draw(); };
       const steel = (r, a, b) => { const q = g.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); };
       const arms = (k, f) => { for (let i = 0; i < k; i++) { g.save(); g.rotate(i / k * TAU); f(); g.restore(); } }, bx = (x, y, w2, h2, c) => { g.fillStyle = c; g.fillRect(x, y, w2, h2); };
@@ -14232,8 +14282,10 @@ const rock = (b, L, w) => drawRock(b, L, w);
       put('mill', () => { arms(6, () => { bx(330, -90, 430, 180, '#b9bdc2'); bx(620, -120, 150, 240, '#dcdad2'); }); steel(430, '#99a0aa', '#434852'); arms(6, () => { g.fillStyle = '#1f2227'; g.beginPath(); g.arc(240, 130, 55, 0, TAU); g.fill(); }); steel(130, '#f2f2ee', '#6b727d'); });
       put('sizer', () => { arms(7, () => { g.fillStyle = '#c4c3bd'; g.beginPath(); g.moveTo(230, -130); g.lineTo(560, -30); g.lineTo(540, 60); g.lineTo(230, 140); g.fill(); }); steel(330, '#b0b5bd', '#565c67'); steel(220, Look.on ? '#ffa93a' : '#d98a26', '#a85a08'); arms(3, () => bx(60, -30, 110, 60, '#3a2408')); });
       put('rolls', () => { arms(16, () => bx(380, -45, 100, 90, '#dcdad2')); steel(410, '#aab0ba', '#565c67'); steel(300, Look.on ? '#35a9b2' : '#2d8088', '#114b52'); arms(5, () => { g.fillStyle = '#0c1c20'; g.beginPath(); g.arc(180, 0, 52, 0, TAU); g.fill(); }); });
-      for (const [id, c] of [['run', [70, 235, 90]], ['warn', [255, 182, 28]], ['stop', [255, 54, 36]]]) { put('l' + id, () => { const q = g.createRadialGradient(0, 0, 200, 0, 0, 790); q.addColorStop(0, rgb(c, 0.5)); q.addColorStop(1, rgb(c, 0)); g.fillStyle = q; g.fillRect(-790, -790, 1580, 1580); const z = g.createRadialGradient(-110, -130, 20, 0, 0, 350); z.addColorStop(0, '#ffffff'); z.addColorStop(0.35, rgb(mixc(c, [255, 255, 255], 0.35))); z.addColorStop(1, rgb(c)); g.fillStyle = z; g.beginPath(); g.arc(0, 0, 350, 0, TAU); g.fill(); }); }
-      put('off', () => { g.fillStyle = '#2a2320'; g.beginPath(); g.arc(0, 0, 350, 0, TAU); g.fill(); });
+      // the lamps: 1 = as far as the glow reaches
+      const disc = (r, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); };
+      for (const [id, c] of [['run', [70, 235, 90]], ['warn', [255, 182, 28]], ['stop', [255, 54, 36]]]) lamp('l' + id, () => { const q = g.createRadialGradient(0, 0, 0.5, 0, 0, 1); q.addColorStop(0, rgb(c, 0.55)); q.addColorStop(1, rgb(c, 0)); disc(1, q); const v = g.createRadialGradient(-0.2, -0.24, 0.03, 0, 0, 0.64); v.addColorStop(0, '#ffffff'); v.addColorStop(0.35, rgb(mixc(c, [255, 255, 255], 0.35))); v.addColorStop(1, rgb(c)); disc(0.64, v); });
+      lamp('off', () => disc(0.64, '#2a2320'));
       put('puff', () => { for (let i = 0; i < 9; i++) { const x = (N.r() - 0.5) * 640, y = (N.r() - 0.5) * 460, r = 240 + N.r() * 200, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(226,214,192,.3)'); q.addColorStop(1, 'rgba(226,214,192,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } });
     }
     const state = (opt, id) => { const p = opt.plant && opt.plant[id], s = p && p.state; return s === 'stop' || s === 'warn' ? s : 'run'; };
@@ -14257,9 +14309,9 @@ const rock = (b, L, w) => drawRock(b, L, w);
     // at night the lamps shine through the veil that lies over everything
     function lamps(sim, opt) { const L = enter(sim, opt); if (L) { lights(L, sim, opt); ctx.restore(); } }
     function lights(L, sim, opt) {
-      ctx.globalAlpha = L.al; const wr = cell.hsi.n / cell.s / 2, blink = (st) => st === 'run' || clock % (st === 'stop' ? 0.9 : 1.5) < (st === 'stop' ? 0.55 : 1.05);
-      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.25 : 1; copy(blink(st) ? 'l' + st : 'off', m.x - m.w - BRD / 2 + 560, -(m.f + FAS * 0.47), wr * k); }
-      if (opt.plant && opt.plant.jaw) { const mm = sim.mmpx, st = state(opt, 'jaw'); copy(blink(st) ? 'l' + st : 'off', 760 * mm, L.h - (1130 - 170) * mm - 500, wr); }
+      ctx.globalAlpha = L.al; const blink = (st) => st === 'run' || clock % (st === 'stop' ? 0.9 : 1.5) < (st === 'stop' ? 0.55 : 1.05);
+      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.06 : 1; copy(blink(st) ? 'l' + st : 'off', m.x - m.w - BRD / 2 + 560, -(m.f + FAS * 0.47), FAS * 0.46 * k); }
+      { const { x, y, r } = L.lamp, st = state(opt, 'jaw'); copy(blink(st) ? 'l' + st : 'off', x, -y, r * 1.5); }
     }
     // x, y: on the screen in the same units as zoomAt (720 wide). The machine under the finger, 'jaw', or null
     function hit(x, y) {
@@ -14268,11 +14320,20 @@ const rock = (b, L, w) => drawRock(b, L, w);
       const box = (id, x0, y0, x1, y1) => { const a = X(x0), b = X(x1), t = Y(y1), u = Y(y0), px = Math.max(6, (min - (b - a)) / 2), py = Math.max(6, (min - (u - t)) / 2); if (x < a - px || x > b + px || y < t - py || y > u + py) return; const d = Math.hypot(Math.max(0, a - x, x - b), Math.max(0, t - y, y - u)) + Math.hypot(x - (a + b) / 2, y - (t + u) / 2) * 0.01; if (d < bd) { bd = d; best = id; } };
       for (const id of L.ids) { const m = L.m[id]; box(id, m.x - m.w, L.h + m.f, m.x + m.w, L.h + m.y + m.H); } box('jaw', -900, 0, F.x1 * mm, (1130 - Math.min(F.y1, 150)) * mm); return best;
     }
-    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, layout };
+    // the machine whose own box is at x, y, and how much of the screen's width it fills: game.js goes to it when it is big enough
+    function near(x, y) {
+      const sim = last; if (!sim || sim.isPlant) return null; const L = layout(sim); if (!L) return null; const C = camFor(sim), mm = sim.mmpx, X = (x - C.ox) / C.Z * mm, Y = (1130 - (y - C.oy) / C.Z) * mm - L.h;
+      for (const id of L.ids) { const m = L.m[id], p = 500; if (Math.abs(X - m.x) < Math.max(m.w, m.wide / 2) + p && Y > m.f - 100 && Y < m.y + m.H + (m === L.cols.find(c => c.x === m.x).items.slice(-1)[0] ? 700 : 0)) return { id, part: m.wide / mm * C.Z / 720 }; } return null;
+    }
+    // "Show all" with one machine in the middle, a little closer than the whole plant
+    function around(sim, id) {
+      const L = layout(sim), m = L && L.m[id]; showAll(sim); if (!m) return; const mm = sim.mmpx, Z = Math.min(camBase(sim).Z * 1.5, 0.2 * 720 * mm / m.wide); lookAt(sim, m.x / mm, 1130 - (L.h * 0.75 + (m.f + m.y + m.H) / 2 * 0.6) / mm, Z);
+    }
+    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, near, around, layout };
   })();
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
 
 /* ---- shop_pics.js ---- */
@@ -15167,6 +15228,18 @@ const SHOP_PICS = {
     if (o.state === 'econ') return `<button class="btn sm${c}" data-econ="1">Longer economy ›</button>`;
     return `<button class="btn sm buy${c} ${save.money >= o.price ? 'pri' : 'short'}" ${/^T/.test(o.id) ? `data-tier="${o.id[1]}"` : `data-buy="${o.id}"`}>${kr(o.price)}</button>`;
   }
+  // a machine of its own is sold bare or fully equipped (Career.KIT_OF). With parts he has already, 'bare' brings those along
+  function crusherBtns(id, o) {
+    const b = Career.kitId(id) && o.state === 'buy' ? Career.offer(save, id, true) : null; if (!b || b.price >= o.price) return offerBtn(o, true);
+    const now = save.up.kjegle ? 'cone' : save.up.hsi ? 'hsi' : '', some = now && ['cone', 'hsi'].includes(Career.kitId(id)) && Career.kitMissing(save, now).length < Career.KIT_OF[now].length;
+    const B = (x, bare, lab) => `<button class="btn sm buy wide two ${save.money >= x.price ? bare ? '' : 'pri' : 'short'}" ${bare ? `data-bare="${id}"` : `data-buy="${id}"`}><small>${lab}</small>${kr(x.price)}</button>`;
+    return '<div class="spec">Sledge, pry bar and chain come with it.</div>' + B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
+  }
+  // the parts still missing on a machine he owns, each with its price
+  function kitHTML(id) {
+    const L = Career.kitMissing(save, id); if (!L.length) return '';
+    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Sledge, pry bar and chain come with it. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+  }
   let shopOpen = '';   // the machine whose details are open
   function crusherMore(id, o) {
     const u = UPGRADES.find(x => x.id === id), T = !u && TIERS[+id[1]], buys = o.state === 'buy';
@@ -15180,7 +15253,7 @@ const SHOP_PICS = {
       const own = o.state === 'own', pic = typeof SHOP_PICS !== 'undefined' && SHOP_PICS[id], open = shopOpen === id;
       return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${pic ? `<img src="${pic[look]}" alt="" decoding="async">` : ''}<em>${kind}</em>${own ? '<span class="chip run">Yours</span>' : ''}</button>
         <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${o.state === 'buy' ? offerNote(o) : ''}
-        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : offerBtn(o, true)}</div></div>${open ? crusherMore(id, o) : ''}`; }).join('')}</div>`;
+        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : crusherBtns(id, o)}</div></div>${open ? crusherMore(id, o) : ''}${own && Career.kitId(id) ? kitHTML(id) : ''}`; }).join('')}</div>`;
   }
   function tabUpgrades(el) {
     let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
@@ -15211,7 +15284,8 @@ const SHOP_PICS = {
     el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { if (!tapOk() || short(Career.offer(save, 'T' + b.dataset.tier))) return; if (Career.buyTier(save, +b.dataset.tier) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const o = Career.offer(save, b.dataset.buy); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(id) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -16008,13 +16082,13 @@ const SHOP_PICS = {
       // one move event never zooms or pans by much: a glitchy touch cannot throw the camera away
       const f = clamp(n.d / pinch.d, 0.85, 1.18), dx = clamp(n.mx - pinch.mx, -90, 90), dy = clamp(n.my - pinch.my, -90, 90);
       Render.zoomAt(sim, n.mx, n.my, f); Render.panBy(sim, dx, dy);
-      pinch = n;
+      pinch = n; if (f > 1) yardInto(n.mx, n.my);
     }
   });
   const tEnd = (e) => { if (!touches.has(e.pointerId)) return; if (st && st.tap && st.tap.id === e.pointerId) staTapEnd(); touches.delete(e.pointerId); if (st && flick) { flick.q = scr(e); if (e.type !== 'pointercancel') flickEnd(); flick = null; } if (touches.size < 2) pinch = null; if (touches.size === 0) pinching = false; };
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
-  cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); if (e.deltaY < 0) yardInto(p.x, p.y); }, { passive: false });
   $('bView').onclick = () => { if (!sim) return; if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
@@ -16176,7 +16250,7 @@ const SHOP_PICS = {
   const staName = (id) => id === 'jaw' ? 'Jaw crusher' : (Stations.get(id) || {}).name || '';
   function staSpec(buy) {
     const d = staOf(buy); if (!d) return '';
-    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.lineDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
+    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.crewDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
       : Career.owned(save, buy) ? `<div class="spec">You can run it yourself in a shift: up to ${Math.round(Career.RUN.second * 100)}% more for what it makes.</div>` : '';
   }
   const jawLive = () => sim.m.state === 'run' || sim.m.state === 'relief';
@@ -16258,14 +16332,15 @@ const SHOP_PICS = {
     el.classList.remove('hidden'); paused = true;
   }
   const SLIDE = 260; let slideT = 0;
-  function staGo(id, dir) {
+  // all: back to the jaw's picture, but the whole yard with the machine he comes from in the middle
+  function staGo(id, dir, all) {
     const from = here(); if (stBusy || mode !== 'shift' || id === from || (id !== 'jaw' && !mine().some(d => d.id === id))) return;
     stBusy = true; staTapEnd(); help = null; callTool('');
     const P = Stations.places(save), a = P[from] || [0, 0], b = P[id] || [0, 0]; if (!dir) dir = b[0] !== a[0] ? [Math.sign(b[0] - a[0]), 0] : [0, Math.sign(b[1] - a[1]) || 1];
     // the old picture stays on the screen while the new one is made ready behind it, then both move
     const old = $('stSlide'), g = old.getContext('2d'); if (old.width !== cv.width || old.height !== cv.height) { old.width = cv.width; old.height = cv.height; } g.drawImage(cv, 0, 0);
     old.style.transition = cv.style.transition = 'none'; old.style.transform = 'none'; old.classList.remove('hidden');
-    try { plantLeave(from); if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); else plantArrive('jaw'); }
+    try { plantLeave(from); if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); else plantArrive('jaw'); if (all && !st) Render.showAround(sim, from); }
     catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'station ' + id }); if (st) { st.broken = true; staClose(); } else staHome(); }
     if (!st) { stillT = 0; Render.frame(sim, save, weather, { dt: 0.001, hour: 7 + 8 * shiftT / DAY_LEN, time: simTime, back: 0, shake: 0, plant: yard }); }
     cv.style.transform = `translate(${dir[0] * 100}%,${dir[1] * 100}%)`; void cv.offsetWidth; mapUi();
@@ -16299,6 +16374,14 @@ const SHOP_PICS = {
     let id = null; try { id = Render.yardHit(p.x, p.y); } catch (e) { console.error(e); }
     if (!id || id === 'jaw') { if (id) Render.resetView(); return !!id; } Sound.ui('click'); staGo(id); return true;
   }
+  // pinching in on a machine in the yard is going to it: when it fills this much of the width its own picture takes over. The fingers
+  // that are still down do nothing more until they have been lifted (staOpen and staClose forget them). INTO: before the yard's bench
+  // begins to fade (alpha in yard_draw.js); 0.55 when it no longer does
+  const INTO = 0.28, OUT = 0.86;
+  function yardInto(x, y) {
+    if (st || stBusy || paused || !mapKey || typeof Render.yardNear !== 'function') return; let q = null; try { q = Render.yardNear(x, y); } catch (e) { console.error(e); }
+    if (q && q.part >= INTO) staGo(q.id);
+  }
   // Machine.G is the layout of the jaw. A machine built on sim.js lays it out for itself while it runs and puts it back (dispose):
   // checked here, the jaw must find it exactly as it was
   const putBack = (a, b) => { for (const k in a) if (!(k in b)) delete a[k]; for (const k in b) if (b[k] && typeof b[k] === 'object' && a[k] && typeof a[k] === 'object') putBack(a[k], b[k]); else if (a[k] !== b[k]) a[k] = b[k]; };
@@ -16312,7 +16395,7 @@ const SHOP_PICS = {
   const prepKey = (id) => [id, save.seed, save.day, save.quarry || 0, JSON.stringify(save.up)].join('|'), lookKey = () => Look.tag + H + Render.RS;
   function prepDrop(f) { for (const k in kept) if (!f || k === f) { const p = kept[k]; delete kept[k]; try { withG(p, () => p.sim.dispose && p.sim.dispose()); } catch (e) { console.error(e); } if (k === 'mill' && kept.vsi) kept.vsi.done = false; if (k === 'vsi' && kept.mill) kept.mill.done = false; } }
   const staMake = (def, w) => { const s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
-    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id], plant: Object.keys(Stations.places(save)) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
+    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id], kit: Career.kitOf(save, def.id), plant: Object.keys(Stations.places(save)) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
   function staPrep() {   // one more machine, if there is a family without: the ones he ran last first
     if (!save || saver) return; const L = mine(), last = (save.sta && save.sta.last) || ''; for (const f in kept) if (!L.some(d => d.id === kept[f].id) || kept[f].key !== prepKey(kept[f].id)) prepDrop(f);
     const def = L.slice().sort((a, b) => (b.id === last) - (a.id === last)).find(d => !kept[famOf(d.id)] && !(st && famOf(st.id) === famOf(d.id))); if (!def) return;
@@ -16454,7 +16537,10 @@ const SHOP_PICS = {
     C.ox = one(C.ox, v[0], v[2], 0, 720 - SIDE); C.oy = one(C.oy, v[1], v[3], st.top, st.bot);
   }
   function staZoom(x, y, f) {
-    const V = staViews(), C = st.C, Z = clamp(C.Z * f, staFit(V.far, st, true).Z * 0.85, staFit(V.near).Z * 3.5); f = Z / C.Z;
+    const V = staViews(), C = st.C, lo = staFit(V.far, st, true).Z * 0.85, Z = clamp(C.Z * f, lo, staFit(V.near).Z * 3.5);
+    // pinched out past the widest view: back to the whole yard, with this machine in the middle
+    st.out = C.Z * f < lo ? (st.out || 1) * C.Z * f / lo : 1; if (st.out < OUT && !stBusy) { staGo('jaw', null, true); return; }
+    f = Z / C.Z;
     st.C = { Z, ox: x - (x - C.ox) * f, oy: y - (y - C.oy) * f }; staFree(); staClamp();
   }
   // A finger on the machine: its own tap(x, y, phase) is asked first (world px, 'down' | 'move' | 'hold' | 'up'). When 'down' returns true
@@ -16475,7 +16561,7 @@ const SHOP_PICS = {
     const p = touches.get(e.pointerId), n = scr(e); touches.set(e.pointerId, n); if (stBusy) return;
     if (st.tap) { const T = st.tap; if (T.id !== e.pointerId) return; T.p = n; if (Math.hypot(n.x - T.at.x, n.y - T.at.y) > 14) { T.at = n; T.t = 0; } staCallTap(n, 'move'); return; }
     const o = [...touches.entries()].filter(([k]) => k !== e.pointerId).pop(), k = o ? 0.5 : 1;
-    if (o) { const q = o[1]; staZoom((n.x + q.x) / 2, (n.y + q.y) / 2, clamp((Math.hypot(n.x - q.x, n.y - q.y) || 1) / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 0.85, 1.18)); }
+    if (o) { const q = o[1]; staZoom((n.x + q.x) / 2, (n.y + q.y) / 2, clamp((Math.hypot(n.x - q.x, n.y - q.y) || 1) / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 0.85, 1.18)); if (!st || stBusy) return; }
     else if (Math.hypot(n.x - p.x, n.y - p.y) < 0.5) return;
     st.C.ox += clamp(n.x - p.x, -120, 120) * k; st.C.oy += clamp(n.y - p.y, -120, 120) * k; staFree(); staClamp();
   }
