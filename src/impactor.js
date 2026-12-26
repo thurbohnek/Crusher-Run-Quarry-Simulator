@@ -320,7 +320,7 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact crusher', short: 'Impact', kind: 'secondary', blurb: 'Four bars throw the stone against two aprons. Fast, fierce and good for chippings.',
   owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), KIT: MachineSim.KIT, RATE: { slab: 0.25, lump: 0.25, steel: 0.15, trip: 0.08 }, make: (s, o = {}) => new MachineSim(s, { ...o, machine: Impactor }),
-  ui: { views: { Machine: [-190, -100, 910, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
+  ui: { views: { Machine: [-190, -100, 960, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 20, max: 45, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 20, 45); }, show: (v) => `${Math.round(v)} m/s` },
       { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.gap('gap'), set: (v) => m.setGap('gap', v), show: (v) => `${Math.round(v)} mm` }],
     btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, m.loadBtn(), m.slowBtn()],

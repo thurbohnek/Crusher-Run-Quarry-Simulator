@@ -271,8 +271,9 @@ class MachineSim extends Sim {
   }
   // the same functions as at the jaw, with what this machine allows
   sledgeCheck(x) { const tg = this.topHit(x); if (!tg) return { ok: false, why: 'none' }; const c = this.hand.can('sledge', tg.b); return c.ok || c.why === 'steel' ? { ok: true, tg } : { ok: false, why: this.hand.running && c.why === 'deep' ? 'running' : c.why, text: c.text, tg }; }
-  pryStart(x, y) { const b = this.handPick(x, y); if (!b) return { ok: false, why: 'none' }; const c = this.hand.can('pry', b); return c.ok ? super.pryStart(x, y) : c; }
-  liftStart(x, y) { const b = this.handPick(x, y); if (this.lift || !b) return super.liftStart(x, y); const c = this.hand.can('chain', b); return c.ok ? super.liftStart(x, y) : c; }
+  pryStart(x, y) { const b = this.handPick(x, y); if (!b) return { ok: false, why: 'none' }; const c = this.hand.can('pry', b); return c.ok ? super.pryStart(x, y) : this.refuse(c); }
+  refuse(c) { if (c.why !== 'running') this.say(c.text, 'warn'); return c; }
+  liftStart(x, y) { const b = this.handPick(x, y); if (this.lift || !b) return super.liftStart(x, y); const c = this.hand.can('chain', b); return c.ok ? super.liftStart(x, y) : this.refuse(c); }
   // a blow on a stuck stone drives it towards breaking; any other stone cracks as at the jaw
   strike(b, x, y, E, kind) {
     const J = this.jam && this.jam.b === b ? this.jam : this.over && this.over.b === b ? this.over : null; if (!J) return super.strike(b, x, y, E, kind); if (!this.hand.can(kind === 'breaker' ? 'breaker' : 'sledge', b).ok) return 'none';
@@ -362,7 +363,7 @@ class MachineSim extends Sim {
   // auto: feed control and the quick crew · vfd: any feeder speed · hydro: gap changed while it runs, overload cleared by itself · guard: the feeder waits for steel
   get kit() { return this._kit; }
   set kit(k) {
-    const was = this._kit, K = this._kit = {}; for (const id of MachineSim.KIT) K[id] = !k || typeof k !== 'object' || !!k[id]; if (k && k.breaker === undefined && K.auto && K.vfd && K.hydro && K.guard) K.breaker = true;
+    const was = this._kit, K = this._kit = {}; for (const id of MachineSim.KIT) K[id] = !k || typeof k !== 'object' || !!k[id]; if (k && k.breaker === undefined && K.auto && K.vfd && K.hydro && K.guard) K.breaker = true; if (this.mod && this.mod.noBreaker) K.breaker = false;
     if (!K.auto) this.set.auto = false; else if (was && !was.auto) this.set.auto = true; if (!K.vfd) this.set.feed = this.nearStep(this.set.feed); if (K.hydro) { for (const id in this.want) this.set[id] = this.want[id]; this.want = {}; this.over = null; }
   }
   nearStep(v) { return MachineSim.STEPS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); }
