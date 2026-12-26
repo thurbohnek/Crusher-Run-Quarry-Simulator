@@ -497,13 +497,12 @@ const Render = (() => {
     const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
-    const E = plantBox(sim), Q = Yard.reach(sim) || [E.x0, E.x1]; cx = clamp(cx, Q[0], Q[1]); cy = clamp(cy, Math.min(E.y0 + 300, 700, 1130 - (Look.LINE() + 40 - CY) / Z), 1150 - 120 / Z);   // (never mostly ground)
+    const E = plantBox(sim), Q = Yard.reach(sim) || [E.x0, E.x1]; cx = clamp(cx, Q[0], Q[1]); cy = clamp(cy, Math.min(E.y0 + 300, 700, 1130 - (Look.LINE() + 40 - CY) / Z), 1150 - lerp(Look.LINE() - 50 - CY, 120, clamp((1000 * Z / sim.mmpx - 40) / 180, 0, 1)) / Z);   // (never mostly ground)
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
-  function leftMm(sim) { if (Look.on) return Look.leftMm(sim, sim.pileShape(), sim.stacker().head.x); const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
-    return Yard.box(sim, { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
+    return Yard.box(sim, { x0: st.head.x - 12600 / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
       y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 });
   }
   function zoomAt(sim, sx, sy, f) {
@@ -1405,8 +1404,9 @@ const Render = (() => {
     path(); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = Math.max(0.8 / Z, 1); ctx.stroke();
   }
   function drawStacker(sim, L) {
-    const Q = Yard.layout(sim), sh = Q.shift / sim.mmpx, P0 = sim.pileShape(), P = Q.n ? Object.assign({}, P0, { cx: P0.cx + sh, stock: Object.assign({}, P0.stock, { cx: P0.stock.cx + sh }) }) : P0, css = sim.save.css || 80;   // (with more machines the finished stone lies at the end of the line)
+    const Q = Yard.layout(sim), sh = Q.shift / sim.mmpx, P0 = sim.pileShape(), P = Q.n ? Object.assign({}, P0, { cx: P0.cx + sh, }) : Object.assign({}, P0), css = sim.save.css || 80;   // (with more machines the finished stone lies at the end of the line)
     const wet = sim.weather && sim.weather.wet > 0.5;
+    if (P0.stock && P0.stock.R > 0) { const R = Math.min(P0.stock.R, 3800 / sim.mmpx); P.stock = Object.assign({}, P0.stock, { R, H: Math.min(P0.stock.H, R * 0.72), cx: P.cx - P.R * 0.92 - R * 0.9 }); }   // (the loader keeps the stock heap within its place)
     // without a screen it is an all-in crusher run: fines with stones up to the top size; with one, this pile is the 63/120
     if (P.stock && P.stock.R > 2) {
       // the stock heap is the loader's work: a row of tipped heaps, each a cone at the angle of repose
