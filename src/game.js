@@ -1369,7 +1369,7 @@
   // the browser's own Back (web / PWA) during a shift does what the phone's Back does (one level: pause, close the
   // sub-screen, continue). Outside a shift the game keeps no history entries, so Back there is the browser's own.
   window.addEventListener('popstate', () => { if (mode === 'shift') { androidBack(); armBack(); } });
-  function pauseMenu() {
+  function pauseMenu() { idleDo(mendIdle);
     if (mode !== 'shift') return;
     staHelp(false); staTapEnd();
     paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
@@ -1822,7 +1822,8 @@
     if (id === 'jaw') return jawLive() ? sim.m.block > 0.6 ? 'amber' : 'green' : 'red';
     const s = st.sim; return s.m.state !== 'run' ? 'red' : staTrouble(s) ? 'amber' : 'green';
   };
-  function mapUi() { const el = $('plantMap'); if (!mapKey) return; for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here())); }
+  let yard = null;   // for the lamps in the yard: { id: { state: 'run' | 'warn' | 'stop' } }
+  function mapUi() { const el = $('plantMap'); if (!mapKey) { yard = null; return; } yard = yard || {}; for (const id of Object.keys(Stations.places(save))) (yard[id] = yard[id] || {}).state = { red: 'stop', amber: 'warn' }[lampOf(id)] || 'run'; for (const b of el.querySelectorAll('[data-go]')) { const c = lampOf(b.dataset.go) + (b.dataset.go === here() ? ' on' : ''); if (b.className !== c) b.className = c; } put('mapName', staName(here())); }
   // under the strip and the overtime pill, whichever is lower
   function staPlace() {
     const b = $('plantMap'); if (b.classList.contains('hidden')) return;
@@ -1838,7 +1839,7 @@
     const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawLive() });
     for (const e of E) {
       if (e.id === 'jaw' && sim.rate) sim.rateHold(e.what === 'new');
-      if (e.what === 'crew') { dropNotice(e.id); if (nCur || tCur) continue; toast(`${staName(e.id)}: the crew has fixed it.`, 2200); continue; }
+      if (e.what === 'crew') { dropNotice(e.id); const k = kept[famOf(e.id)]; if (k && k.id === e.id) k.mend = true; if (nCur || tCur) continue; toast(`${staName(e.id)}: the crew has fixed it.`, 2200); continue; }
       const go = e.id; notice({ id: go, title: staName(go), text: [Plant.say(go, e.kind) + ' Tap to go there.'], kind: 'warn trouble', snd: 'alarm', ms: 9, tap: () => { if (!paused && mode === 'shift') staGo(go); } });
     }
   }
@@ -1850,7 +1851,6 @@
     const s = st.sim, was = staTrouble(s) || s.m.state !== 'run', call = (f, ...a) => { try { return typeof s[f] === 'function' ? s[f](...a) : undefined; } catch (e) { console.error(e); } };
     if (p) { fixing = { id, t: p.t, ok: 0 }; if (!p.real) { if (typeof s.cause === 'function') call('cause', p.kind); else if (p.kind === 'trip' && s.trip) call('trip', 'jam'); else if ('jamDue' in s) s.jamDue = 0; else fixing = null; } }
     else if (x.crewed && was) { if (s.settle) call('settle'); else { if (s.m.state === 'trip') call('clear'); call('start'); } }
-    else if (!was && !st.back) call('settle');
     x.crewed = false;
   }
   function plantLeave(id) {   // what he leaves unsolved goes on: the crew gets to it after a while
@@ -1878,7 +1878,7 @@
     old.style.transition = cv.style.transition = 'none'; old.style.transform = 'none'; old.classList.remove('hidden');
     try { plantLeave(from); if (st) staClose(id !== 'jaw'); if (id !== 'jaw') staOpen(id); else plantArrive('jaw'); }
     catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'station ' + id }); if (st) { st.broken = true; staClose(); } else staHome(); }
-    if (!st) { stillT = 0; Render.frame(sim, save, weather, { dt: 0.001, hour: 7 + 8 * shiftT / DAY_LEN, time: simTime, back: 0, shake: 0 }); }
+    if (!st) { stillT = 0; Render.frame(sim, save, weather, { dt: 0.001, hour: 7 + 8 * shiftT / DAY_LEN, time: simTime, back: 0, shake: 0, plant: yard }); }
     cv.style.transform = `translate(${dir[0] * 100}%,${dir[1] * 100}%)`; void cv.offsetWidth; mapUi();
     const go = () => { const t = `transform ${SLIDE}ms cubic-bezier(.25,.7,.3,1)`; old.style.transition = cv.style.transition = t; old.style.transform = `translate(${-dir[0] * 100}%,${-dir[1] * 100}%)`; cv.style.transform = 'none'; };
     const end = () => { clearTimeout(slideT); old.classList.add('hidden'); old.style.transform = cv.style.transform = old.style.transition = cv.style.transition = ''; stBusy = false; };
@@ -1904,10 +1904,10 @@
     el.addEventListener('pointermove', (e) => { if (e.pointerId === pt && flick) flick.q = scr(e); });
     el.addEventListener('pointerup', (e) => { if (e.pointerId !== pt) return; pt = null; if (flick) { flick.q = scr(e); flickEnd(); } }); el.addEventListener('pointercancel', (e) => { if (e.pointerId === pt) { pt = null; flick = null; } });
   }
-  // a tap on a machine in the yard (Show all at the jaw): go to it. Render.yardHit(x, y): world px of the jaw's picture -> id
+  // a tap on a machine in the yard (Show all at the jaw): go to it. Render.yardHit(x, y): in the picture's units (720 wide) -> id
   function yardTap(p) {
     if (st || !mapKey || typeof Render.yardHit !== 'function' || !Render.isFar(sim)) return false;
-    const c = Render.camFor(sim); let id = null; try { id = Render.yardHit((p.x - c.ox) / c.Z, (p.y - c.oy) / c.Z); } catch (e) { console.error(e); }
+    let id = null; try { id = Render.yardHit(p.x, p.y); } catch (e) { console.error(e); }
     if (!id || id === 'jaw') { if (id) Render.resetView(); return !!id; } Sound.ui('click'); staGo(id); return true;
   }
   // Machine.G is the layout of the jaw. A machine built on sim.js lays it out for itself while it runs and puts it back (dispose):
@@ -1923,7 +1923,7 @@
   const prepKey = (id) => [id, save.seed, save.day, save.quarry || 0, JSON.stringify(save.up)].join('|'), lookKey = () => Look.tag + H + Render.RS;
   function prepDrop(f) { for (const k in kept) if (!f || k === f) { const p = kept[k]; delete kept[k]; try { withG(p, () => p.sim.dispose && p.sim.dispose()); } catch (e) { console.error(e); } if (k === 'mill' && kept.vsi) kept.vsi.done = false; if (k === 'vsi' && kept.mill) kept.mill.done = false; } }
   const staMake = (def, w) => { const s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
-    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id] }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
+    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id], plant: Object.keys(Stations.places(save)) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
   function staPrep() {   // one more machine, if there is a family without: the ones he ran last first
     if (!save || saver) return; const L = mine(), last = (save.sta && save.sta.last) || ''; for (const f in kept) if (!L.some(d => d.id === kept[f].id) || kept[f].key !== prepKey(kept[f].id)) prepDrop(f);
     const def = L.slice().sort((a, b) => (b.id === last) - (a.id === last)).find(d => !kept[famOf(d.id)] && !(st && famOf(st.id) === famOf(d.id))); if (!def) return;
@@ -1938,6 +1938,13 @@
   const idleDo = (f) => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 600 }) : setTimeout(f, 40);
   function prepIdle() { if (mode !== 'office' || document.hidden) return; const n = Object.keys(kept).length; if (prepStep()) { idleDo(prepIdle); return; } staPrep(); if (Object.keys(kept).length > n) idleDo(prepIdle); }
   // at the jaw: one picture every half second at most, until it is ready
+  // the crew has put right a machine he left in trouble: filling it again takes a moment, so it is done while the pause menu is up if there
+  // is a chance, else when he comes, before the picture slides
+  function mendIdle() {
+    if (!paused || st && stBusy) return; const p = Object.values(kept).find(p => p.mend); if (!p) return; p.mend = false; const s = p.sim;
+    if (s.settle && (staTrouble(s) || s.m.state !== 'run')) try { withG(p, () => s.settle()); } catch (e) { console.error(e); }
+    idleDo(mendIdle);
+  }
   function prepTick() { if (!paused && !stBusy && ++prepN % 30 === 0 && Object.values(kept).some(p => !p.done)) prepStep(); }
   let stFit0 = null;
   function staOpen(id) {
@@ -1969,7 +1976,7 @@
     if (!more) staHome();
   }
   function staHome() {
-    sim.rateEnd(); sim.fx.length = 0; wrap.classList.remove('sta', 'far'); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
+    sim.rateEnd(); sim.fx.length = 0; Render.resetView(); wrap.classList.remove('sta', 'far'); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
     if (mode === 'shift') { goalCard(); staPlace(); updateTools(); }
   }
   // ---------- panels and tools, from the machine's own description, in the jaw's style ----------
@@ -2041,7 +2048,7 @@
   const val2 = (v, s) => typeof v === 'function' ? v(s) : v, staViews = () => viewsOf(st.def, st.sim);
   function staLayout() {
     const w = wrap.getBoundingClientRect(), k = 720 / (w.width || 1), bot = (id) => { const e = $(id); return e.getClientRects().length ? (e.getBoundingClientRect().bottom - w.top) * k : 0; };
-    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; stFit0 = { top: st.top, bot: st.bot, H };
+    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; stFit0 = { top: st.top, bot: st.bot, H }; $('stG').style.setProperty('--tb', w.bottom - $('stTools').getBoundingClientRect().top + 'px');   // (a tool with a long name makes the bar taller)
   }
   const SIDE = 96;   // the panels stand over the machine's right side, as at the jaw: the picture gives way by this much
   function staFit([x0, y0, x1, y1], F = st, far) {
@@ -2214,7 +2221,7 @@
       if (mode === 'shift') prepTick();
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;
       const aim = sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null;
-      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime - back, back, shake, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
+      if (!still()) Render.frame(sim, mode === 'shift' || mode === 'report' ? save : (save || null), weather, { dt: sdt || dt * 0.5, hour, time: simTime - back, back, shake, plant: yard, sledge: sl && sl.tg ? sl : null, aim, breaker: brPose(dt) });
       const beltLoad = sim.parts.reduce((a, p) => a + (p.st === 1 ? 1 : 0), 0);
       Sound.update(sim, { hour, beltLoad, active: (mode === 'shift' && !paused) || mode === 'finale' }, dt);
       sim.fx.length = 0;

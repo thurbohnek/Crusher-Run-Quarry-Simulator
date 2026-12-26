@@ -11,14 +11,15 @@ const __now = performance.now.bind(performance); performance.now = () => __t; wi
 ${js.replace(/<\/script/gi, '<\\/script')}
 const cv = document.getElementById('cv'), sims = {}; let S = null, H = 1280, cnt = 0;
 { const P = CanvasRenderingContext2D.prototype; for (const k of ['fill', 'stroke']) { const f = P[k]; P[k] = function (...a) { if (this.canvas === cv) cnt++; return f.apply(this, a); }; } }
-const make = (o) => o.id === 'gyr' ? new GyrSim({ seed: o.seed || 7, mat: o.mat, set: o.set }) : new ConeSim({ size: o.size ?? 1, seed: o.seed || 7, mat: o.mat, wear: o.wear, set: o.set });
+const MIX = () => [[MATS.gneis, 0.5], [MATS.granitt, 0.3], [MATS.skifer, 0.2]];   // what the first quarry gives
+const make = (o) => o.id === 'gyr' ? new GyrSim({ seed: o.seed || 7, mat: o.mat, set: o.set, plant: o.plant, mats: o.mat ? null : MIX() }) : new ConeSim({ size: o.size ?? 1, seed: o.seed || 7, mat: o.mat, wear: o.wear, set: o.set, plant: o.plant, mats: o.mat ? null : MIX() });
 const viewsOf = (s) => { const d = Stations.get(s.isPlant), v = d ? d.ui.views : ConeSim.VIEWS; return typeof v === 'function' ? v(s) : v; };
-const fit = (b) => { const t = 40, h = H - 80, Z = Math.min(720 / (b[2] - b[0]), h / (b[3] - b[1])); return { Z, ox: 360 - (b[0] + b[2]) / 2 * Z, oy: t + h / 2 - (b[1] + b[3]) / 2 * Z }; };
+const fit = (b) => { const t = H * 0.14, h = H * 0.76, Z = Math.min(620 / (b[2] - b[0]), h / (b[3] - b[1])); return { Z, ox: 312 - (b[0] + b[2]) / 2 * Z, oy: t + h / 2 - (b[1] + b[3]) / 2 * Z }; };
 // o: id, size, mat, wear, look, view (name or box), secs, until (text of a condition on s), w, h, dpr, weather, hour
 window.scene = (o) => {
   __seed(7); __t = 1000; Look.set(o.look || 'new'); if (!window.__init) { Render.init(cv); window.__init = 1; }
-  const key = JSON.stringify([o.id, o.size, o.mat, o.wear, o.secs, o.until, o.set, o.seed, o.steel]); let s = sims[key]; const w = { kind: o.weather || 'sun', wet: o.weather === 'rain' ? 1 : 0, wind: 0.3 };
-  if (!s) { s = sims[key] = make(o); s.weather = w; if (o.steel) s.steel(); const N = (o.secs || 20) * 120; for (let i = 0; i < N; i++) { s.step(1 / 120); if (i < N - 200) s.fx.length = 0; } if (o.until) { const f = new Function('s', 'return ' + o.until); for (let i = 0; i < 40000 && !f(s); i++) { s.step(1 / 120); if (i % 100 === 0) s.fx.length = 0; } } }
+  const key = JSON.stringify([o.id, o.size, o.mat, o.wear, o.secs, o.until, o.set, o.seed, o.steel, o.plant, o.cause]); let s = sims[key]; const w = { kind: o.weather || 'sun', wet: o.weather === 'rain' ? 1 : 0, wind: 0.3 };
+  if (!s) { s = sims[key] = make(o); s.weather = w; if (o.steel) s.steel(); const N = (o.secs || 20) * 120; for (let i = 0; i < N; i++) { s.step(1 / 120); if (i < N - 200) s.fx.length = 0; } if (o.cause) { s.settle(); s.cause(o.cause); for (let i = 0; i < 60; i++) s.step(1 / 120); } if (o.until) { const f = new Function('s', 'return ' + o.until); for (let i = 0; i < 40000 && !f(s); i++) { s.step(1 / 120); if (i % 100 === 0) s.fx.length = 0; } } }
   const W = o.w || 390, h = o.h || 844; Render.resize(W, h, o.dpr || 2); cv.style.width = W + 'px'; H = Math.max(1280, Math.round(720 * h / W));
   S = { s, w, o, C: fit(typeof o.view === 'object' ? o.view : viewsOf(s)[o.view || Object.keys(viewsOf(s))[0]]) }; for (let i = 0; i < (o.frames || 40); i++) window.draw(); return Object.keys(viewsOf(s));
 };

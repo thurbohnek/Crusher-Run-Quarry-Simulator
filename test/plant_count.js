@@ -20,7 +20,7 @@ screen = new Canvas(); const el = (t) => t === 'canvas' ? new Canvas() : { style
 Object.assign(global, { CanvasRenderingContext2D, DOMMatrix: class { constructor(m) { [this.a, this.b, this.c, this.d, this.e, this.f] = m || [1, 0, 0, 1, 0, 0]; } }, document: { createElement: el, getElementById: () => screen, addEventListener() {}, body: el(), documentElement: el() }, location: { protocol: 'file:', hostname: '' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, devicePixelRatio: 2, addEventListener() {}, window: global });
 const js = [...html().matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n').replace(/'use strict';/g, '').replace(/performance\.now = \(\) => __t;/, ''), f = path.join(os.tmpdir(), `pc_${process.pid}.js`), rnd = Math.random; fs.writeFileSync(f, js); require(f); fs.unlinkSync(f);
 let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; }, med = (a, q = 0.5) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * q)];
-for (const o of [{ id: 'cone', size: 0 }, { id: 'cone', size: 1, wear: 0.6 }, { id: 'cone', size: 2 }, { id: 'gyr' }]) for (const look of ['new', 'classic']) {
+for (const o of [{ id: 'cone', size: 0 }, { id: 'cone', size: 1, wear: 0.6 }, { id: 'cone', size: 2 }, { id: 'gyr' }, { id: 'cone', size: 1, plant: ['vsi'] }, { id: 'gyr', plant: ['sizer'] }].filter(o => !process.argv[2] || o.plant)) for (const look of ['new', 'classic']) {
   const views = scene(Object.assign({ look, secs: 25, frames: 2 }, o));
   for (const view of views) {
     scene(Object.assign({ look, secs: 25, frames: 60, view }, o)); const t = [], c = [], im = []; const S = st(); S.o.live = 1;

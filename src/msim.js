@@ -255,8 +255,9 @@ class MachineSim extends Sim {
   pick(hand) { const s = this.scrap; if (!s || s.up) return; const b = s.b; s.up = 0.01; b.rock.up = true; b.mask = 0; b.cat = 0; b.gravityScale = 0; if (!b.awake) b.wake(); this.emit('magnet', { x: b.x, y: b.y }); this.emit('chain', { x: b.x, y: b.y }); if (hand) { this.hands = 14; this.freed++; } this.tell('steelOff', { hand }); }
   // ---------- problems, for the plant's own list (docs/PLANT.md) ----------
   // what is wrong just now, and where; and the same thing made to happen, when the player comes to a machine that had called
+  tipNow() { const j = this.jamTip(); if (j) return j[0]; const D = typeof Stations !== 'undefined' && Stations.get(this.mod.T.id); return D ? D.ui.tip(this)[0] : ''; }
   get problem() {
-    const J = this.jam, s = this.scrap, M = this.m, h = this.mod.home, at = (kind, x, y, text) => ({ kind, x, y, text: text || (this.tipOf ? this.tipOf(this)[0] : '') });
+    const J = this.jam, s = this.scrap, M = this.m, h = this.mod.home, at = (kind, x, y, text) => ({ kind, x, y, text: text || this.tipNow() });
     if (this.fitT > 0) return null; if (M.state === 'trip') return at('trip', 330, 560); if (J) return at(J.kind, J.b.x, J.b.y, J.say); if (s && s.seen && !s.up) return at('steel', s.b.x, s.b.y);
     if (M.state === 'run' && this.mod.worn(this) > 0.95) return at('worn', 330, 560); void h; return null;
   }

@@ -376,7 +376,8 @@ const Look = (() => {
     if (qOf(sim, C) > 150) return null; if (Look.quick) return g; const M = g.getTransform(), y = M.f + M.d * (GY - 16500 / sim.mmpx); kitY = Math.round(clamp(y, 0, g.canvas.height - 1)); if (M.f + Look.bandY + M.d * GY > (Look.bandH || g.canvas.height) * 2) return null;   // (band: the surroundings are painted in bands, render.js)
     kitC = E.off(g.canvas.width, g.canvas.height - kitY); const t = kitC.getContext('2d'); t.setTransform(M.a, 0, 0, M.d, M.e, M.f - kitY); base = g; return t;
   }
-  function kitDone(g, k) { if (!kitC) return; base = null; finish(kitC, k, { light: 0, rim: 1.1, rimA: isNaN(E.light.contrast) ? 0.4 : 0.42 * E.light.contrast }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kitC, 0, kitY); g.restore(); E.drop(kitC); kitC = null; }
+  function kitDone(g, k) { if (!kitC || base !== g) return; base = null;   // (a quick picture in between must not take the layer of a job that is half done)
+    finish(kitC, k, { light: 0, rim: 1.1, rimA: isNaN(E.light.contrast) ? 0.4 : 0.42 * E.light.contrast }); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kitC, 0, kitY); g.restore(); E.drop(kitC); kitC = null; }
   // small things of a working quarry, and stand-ins where nothing has been bought yet
   function props(g, sim, C) {
     const up = sim.up, mm = sim.mmpx, S = site(sim), W2 = (x) => x * 1000 / mm;
