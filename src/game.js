@@ -1642,7 +1642,7 @@
     $('hoist').classList.toggle('hidden', !on); $('wrap').classList.toggle('hoisting', on);
     if (!on) return;
     const st = L.b.rock.steel, kg = L.b.rock.mass;
-    const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg / 10) * 10 + ' kg');
+    const lab = st ? 'Steel on the hoist' : 'Block on the hoist · ' + (kg >= 1000 ? (kg / 1000).toFixed(1) + ' t' : (kg < 50 ? Math.max(1, Math.round(kg)) : Math.round(kg / 10) * 10) + ' kg');
     if (I18N.srcOf($('hoistLab')) !== lab) $('hoistLab').textContent = lab;
     const a = st ? 'Scrap it' : 'Set aside'; if (I18N.srcOf($('bAside')) !== a) $('bAside').textContent = a;
   }
