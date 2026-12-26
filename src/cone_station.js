@@ -46,7 +46,7 @@
     if (!s.has('guard') && s.rocks.some(b => b.rock.steel && b.y < -180)) return ['Steel on the belt! Tap it before it goes in.', 'bad'];
     if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
     if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the setting.', 'bad'];
-    if (s.time - (s.spillT ?? -9) < 4) return ['Stone runs over the rim. Slow the feeder!', 'bad'];
+    if (s.level > 0.95 && s.time - (s.spillT ?? -9) < 4) return ['Stone runs over the rim. Slow the feeder!', 'bad'];
     if (s.time - (s.hopT ?? -9) < 4) return ['The hopper is overfull. Wait with the next load.', 'bad'];
     if (s.level > 1.12) return ['Far too full: it will trip. Stop the feeder.', 'bad'];
     if (s.loadS > 1.04) return ['Too much for the motor. Slow the feeder or open the setting.', 'bad'];
