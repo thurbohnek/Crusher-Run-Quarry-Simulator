@@ -189,14 +189,14 @@ const Impactor = (() => {
   // AUTO: feeds up to about 80 % of the motor, and at once less when the rotor slows down
   function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.96 - sim.avgLoad) * 90, -30, 18); }
   // a slab across the chains in the inlet, or a lump between the last apron and the rotor
-  const SLAB = 'A block is stuck in the inlet. Pull it loose.';
+  const SLAB = ['A block is stuck in the inlet. Hit it with the sledge, or stop and use the chain.', 'A block is stuck in the inlet. Use the breaker, or stop and use the chain.'];
   const lumpAt = (rad) => { const a = 187 * Math.PI / 180, r = R + rad * 0.62 + 6; return [C.x + Math.cos(a) * r, C.y + Math.sin(a) * r]; };
   function jamFind(sim, k) {
     const M = sim.m; M.jk = M.jk ?? (sim.rng() < 0.6 ? 0 : 1);
     if (!M.jk) { for (const b of sim.rocks) if (b.x > 640 && b.x < 716 && b.y > 60 && b.y < 246 && b.rock.De > 200 * k && !b.rock.steel && !b.rock.mat.soil) { M.jk = 1; sim.stick(b, 'slab', 'pull', SLAB); return; } }
-    else for (const b of sim.rocks) if (b.x < 330 && b.x > -70 && b.y < C.y - 20 && b.y > 150 && b.rock.De > 125 * k && b.rock.De < 210 && !b.rock.steel && !b.rock.mat.soil) { M.jk = 0; sim.stick(b, 'lump', 'part', 'A lump is wedged under the apron. Drag the apron out.'); const J = sim.jam, [x, y] = lumpAt(b.rock.rad); J.tx = x; J.ty = y; return; }
+    else for (const b of sim.rocks) if (b.x < 330 && b.x > -70 && b.y < C.y - 20 && b.y > 150 && b.rock.De > 125 * k && b.rock.De < 210 && !b.rock.steel && !b.rock.mat.soil) { M.jk = 0; sim.stick(b, 'lump', 'part', LUMP); const J = sim.jam, [x, y] = lumpAt(b.rock.rad); J.tx = x; J.ty = y; return; }
   }
-  const LUMP = 'A lump is wedged under the apron. Drag the apron out.';
+  const LUMP = 'A lump is wedged under the apron. Stop, and use the pry bar. Or open the gap.';
   function jamAt(sim, kind, b) { if (kind === 'slab') { sim.stick(b, 'slab', 'pull', SLAB); return; } sim.stick(b, 'lump', 'part', LUMP); const [x, y] = lumpAt(b.rock.rad); sim.jam.tx = x; sim.jam.ty = y; }
   const sticky = (sim, kind) => { const [x, y] = lumpAt(38); return kind === 'slab' ? { De: 260, x: 668, y: 150 } : kind === 'lump' ? { De: 160, x, y } : null; };
   function jamPose(sim, J, dt) {
@@ -206,7 +206,6 @@ const Impactor = (() => {
     if (sim.rng() < dt * 9 && M.w > 5) sim.emit('sparks', { x: J.b.x + J.b.rock.rad * 0.7, y: J.b.y });
   }
   function jamFree(sim, J) { const b = J.b; if (J.kind === 'slab') { b.vx = -420; b.vy = 260; b.w = -3; } else { sim.emit('snap', { x: b.x, y: b.y, mass: b.rock.mass, mat: b.rock.mat.key }); sim.emit('split', { x: b.x, y: b.y, mass: 40, mat: b.rock.mat.key }); sim.shatter(b, 5, b.x + 20, b.y, { fines: 0.05, kick: 320, spin: 12, lift: 0 }); } }
-  function grab(sim, J, x, y, near) { const A = sim.m.ap[1], X = A.H.x - x, Y = A.H.y - y; return J.kind === 'lump' && X < near + 30 && X > -near - 90 && -Y > -near && -Y < A.L + near; }
   const restart = (sim) => { if (!sim.m.broken.some(b => b)) sim.start(); };   // (nobody starts it again with a broken bar)
   function newBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; }
   const OUT_Y = 1072;
@@ -315,18 +314,18 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamFree, grab, feedMin: 60, lipY: 0, deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
+    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, overAt: (rad) => lumpAt(rad), deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
     keep: (sim) => ({ wear: sim.m.wear.map(w => +w.toFixed(3)), broken: sim.m.broken.slice() }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
     level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact crusher', short: 'Impact', kind: 'secondary', blurb: 'Four bars throw the stone against two aprons. Fast, fierce and good for chippings.',
-  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), RATE: { slab: 0.25, lump: 0.25, steel: 0.15, trip: 0.08 }, make: (s, o = {}) => new MachineSim(s, { ...o, machine: Impactor }),
+  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), KIT: MachineSim.KIT, RATE: { slab: 0.25, lump: 0.25, steel: 0.15, trip: 0.08 }, make: (s, o = {}) => new MachineSim(s, { ...o, machine: Impactor }),
   ui: { views: { Machine: [-190, -100, 910, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 20, max: 45, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 20, 45); }, show: (v) => `${Math.round(v)} m/s` },
-      { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.set.gap, set: (v) => { m.set.gap = clamp(v, 25, 120); }, show: (v) => `${Math.round(v)} mm` }],
+      { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.gap('gap'), set: (v) => m.setGap('gap', v), show: (v) => `${Math.round(v)} mm` }],
     btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, m.loadBtn(), m.slowBtn()],
     gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 45, max: 1 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 300, max: 1 }, { lab: 'Blow bars', get: () => clamp(1 - Impactor.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }],
     tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m, w = Impactor.info(m).wear, S = m.set;
       if (M.vib > 0.3) return ['A bar is broken and the rotor shakes. Fit new bars.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Fit new bars.' : 'The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', '']; if (w > 0.95) return ['The blow bars are worn out. Fit new bars.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
       if (M.tipV < S.tip * 0.88) return ['The rotor is losing speed. Feed less.', 'bad']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.4) return ['A lot of dust. Slow the rotor or open the gap.', 'warn']; if (m.winKg > 60 && m.under(63) < 0.55) return ['Coarse stone. Close the gap or speed up the rotor.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return m.zone > 0.6 ? ['Well fed! This pays best.', ''] : ['It runs well.', '']; },
-    help: ['The feeder drops the coarse stone from the jaw on a fast rotor, and the bars throw it against the aprons.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'When stone sticks, free it with your finger: pull the block, or drag the apron. The crew is slower.'] } });
+    help: ['The feeder drops the coarse stone from the jaw on a fast rotor, and the bars throw it against the aprons.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'Stone sticks: use the sledge or chain in the inlet, and the pry bar under the apron. Stop the machine first, except for the sledge.'] } });

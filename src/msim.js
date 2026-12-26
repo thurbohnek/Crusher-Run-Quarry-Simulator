@@ -36,6 +36,7 @@ class MachineSim extends Sim {
     this.m = { pendingJ: 0, state: 'stop', w: 0, w0: 1, theta: 0, amps: 0, power: 0, Prated: T.kw * 1000, heat: 0, stallT: 0, block: 0, beltSlip: 0, feedV: 0, timer: 0 };
     const S = this.set = Object.assign({ feed: 200, auto: true }, mod.defaults), o = opt.set && typeof opt.set === 'object' ? opt.set : {};
     for (const [id, lo, hi] of mod.sliders) if (Number.isFinite(o[id])) S[id] = clamp(o[id], lo, hi); if (typeof o.auto === 'boolean') S.auto = o.auto;
+    this.want = {}; this.feedWant = S.feed; this.kit = opt.kit; if (!this.kit.auto && !Number.isFinite(o.feed)) S.feed = mod.bareFeed; if (!this.kit.vfd) S.feed = this.nearStep(S.feed);
     this.dep = Object.entries(typeof Career !== 'undefined' && Career.deposit ? Career.deposit(save) : { gneis: 1 }).filter(([k]) => MATS[k] && !MATS[k].soil && !MATS[k].steel); if (!this.dep.length) this.dep = [['gneis', 1]];
     this.leaks = 0; this.fedKg = 0; this.outKg = 0; this.outRate = 0; this.feedRate = 0; this.win = new Float64Array(12); this.winKg = 0; this.breaks = 0; this.tops = [];
     mod.layout(G);
@@ -51,7 +52,7 @@ class MachineSim extends Sim {
     W.add(ch); M.chute = ch;
     mod.build(this, o);
     // it is running when the player comes to it, with a load on the feeder, unless he had stopped it
-    this.gs = 0.7; this.zone = 0; this.jam = null; this.fin = null; this.hands = 0; this.freed = 0; this.crewN = 0; this.slowT = 0; this.camZ = 0.7; this.jamDue = 20 + this.rng() * 14; this.steelDue = 75 + this.rng() * 60; this.avgLoad = 0.5; this.lv = 0; this.deck = 0;
+    this.gs = 0.7; this.zone = 0; this.jam = null; this.fin = null; this.hands = 0; this.freed = 0; this.crewN = 0; this.slowT = 0; this.camZ = 0.7; this.jamDue = 20 + this.rng() * 14; { const k = opt.kit; if (!k || k.auto) this.jamDue += 16; } this.steelDue = 75 + this.rng() * 60; this.avgLoad = 0.5; this.lv = 0; this.deck = 0;
     if (o.on !== false) { M.state = 'run'; M.w = (M.wR || 1) * 0.9; M.starting = false; }
     this._feeding = true; const c = this.batch(0.7); this.preload(c); this._feeding = false;
     { let k = 1e9; const w = F.x1 - F.x0, h = F.y1 - F.y0; for (const b of this.rocks) k = Math.min(k, b.x - b.rock.rad - F.x0); k = Math.max(0, k - 40); for (const b of this.rocks) { b.x -= k; b.y -= k * h / w; } for (const p of this.parts) if (p.x - k > F.x0 + 10) { p.x -= k; p.y -= k * h / w; } }   // (its front stones close to the lip)
@@ -122,8 +123,8 @@ class MachineSim extends Sim {
     if (this.slowT > 0) { this.slowT -= dt; dt *= this.slowK; }
     this.time += dt; this.stepN++;
     const M = this.m, G = Machine.G, F = G.FEED, mod = this.mod;
-    if (this.fitT > 0 && M.w < 0.4) { this.fitT -= dt; if (this.fitT <= 0) { this.fitDo(); this.fitDo = null; if (M.state === 'trip') { M.state = 'stop'; M.heat = 0; } if (this.fitRun) this.start(); } }
-    this.jamStep(dt); mod.drive(this, dt);
+    if (this.fitT > 0 && M.w < 0.4) { this.fitT -= dt; if (this.fitT <= 0) { this.fitDo(); this.fitDo = null; this.over = null; if (M.state === 'trip') { M.state = 'stop'; M.heat = 0; } if (this.fitRun) this.start(); } }
+    this.kitStep(dt); this.jamStep(dt); mod.drive(this, dt);
     { const on = M.state === 'run' && M.feedOk && !this.stopFeed && !this.set.hold && !(this.feed && this.feed.empty), v = on ? this.set.feed / this.mmpx : 0, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
       if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 80) { b.awake = true; b.sleepT = 0; }
       M.feedDeck.surfaceVel.x = v * dx / l; M.feedDeck.surfaceVel.y = v * dy / l; M.feedV = v; }
@@ -216,43 +217,72 @@ class MachineSim extends Sim {
   steel() { return this.dropSteel(); }
   soundSim() { return this; }
   // pieces of the panel that are the same on every machine
-  feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, set: (v) => { S.feed = clamp(v, lo, hi); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { S.auto = !S.auto; return S.auto ? 'AUTO sets the feeder.' : 'You set the feeder yourself.'; } } }; }
-  goBtn() { const m = this; return { t: () => m.m.state === 'run' ? 'Stop' : 'Start', small: () => m.fitT > 0 ? 'being fitted' : m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped', cls: () => m.m.state === 'run' || m.fitT > 0 ? '' : 'green', on: () => { if (m.fitT > 0) return ['The fitters are still at work.', 'warn']; if (m.m.state === 'run') m.stop(); else if (!m.start()) return ['Give it a moment to cool down.', 'warn']; } }; }
+  feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, steps: this.kit.vfd ? null : MachineSim.STEPS, set: (v) => { this.setFeed(clamp(v, lo, hi), step); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { if (!this.kit.auto) return ['Feed control is not fitted. You set the feeder yourself.', 'warn']; S.auto = !S.auto; return S.auto ? 'AUTO sets the feeder.' : 'You set the feeder yourself.'; } } }; }
+  goBtn() { const m = this; return { t: () => m.m.state === 'run' ? 'Stop' : 'Start', small: () => m.fitT > 0 ? 'being fitted' : m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped', cls: () => m.m.state === 'run' || m.fitT > 0 ? '' : 'green', on: () => { if (m.fitT > 0) return ['The fitters are still at work.', 'warn']; if (m.m.state === 'run') m.stop(); else if (!m.start()) return m.over ? ['Get the stone in the ring loose first.', 'warn'] : Object.keys(m.want).length ? ['Wait until the gap is set.', 'warn'] : m.m.state === 'trip' && !m.kit.hydro && m.mod.reverse ? ['Press Reverse first, to let the stone go.', 'warn'] : ['Give it a moment to cool down.', 'warn']; } }; }
   loadBtn() { return { t: 'Big load', small: () => this.extra ? 'on its way' : this.extraT > this.time ? `in ${Math.ceil(this.extraT - this.time)} s` : 'extra blocks', on: () => { if (this.extra || this.extraT > this.time) return ['The truck needs a moment more.', 'warn']; this.extra = true; this.extraT = this.time + 30; return 'A truck with big blocks is coming.'; } }; }
   slowBtn() { return { t: 'Slow motion', small: () => this.slowT > 0 ? 'on' : 'see it break', cls: () => this.slowT > 0 ? 'on' : '', on: () => { this.slow(this.slowT > 0 ? 0 : 6, 0.2); } }; }
   slow(sec, k) { this.slowT = sec; this.slowK = k; }
   // ---------- stone that gets stuck, and steel on the feeder: the player frees it with his own hands ----------
   // jam: { b: the stone, kind, mode, p: how far it has come (1 = free), t, x, y, a: where it sits }. The machine's own file says where
-  // stone sticks (jamFind), how it moves while he works on it (jamPose) and what happens when it lets go (jamFree).
-  // mode 'pull': pull or knock the stone · 'press': hold a finger on it · 'part': drag the part of the machine that holds it (grab).
-  // The crew does it slowly if nobody else does.
+  // stone sticks (jamFind), how it moves (jamPose) and what happens when it breaks loose (jamFree). It stays until somebody frees it with a tool.
   stick(b, kind, mode, say) {
     if (this.jam || !b || b.dead || b.rock.up) return; const r = b.rock; r.held = true; b.canSleep = false; if (!b.awake) b.wake(); b.gravityScale = 0; b.vx = b.vy = b.w = 0;
-    this.jam = { b, kind, mode, say, p: 0, t: 0, x: b.x, y: b.y, a: b.a, knock: 0, dx: 0, dy: 0 }; this.jamN = (this.jamN || 0) + 1; this.emit('impact', { x: b.x, y: b.y, v: 6, m: 60, steel: true, mat: r.mat.key }); this.shake = Math.max(this.shake || 0, 4); this.tell('stuck', { kind });
+    if (Array.isArray(say)) say = say[this.kit.breaker ? 1 : 0]; void mode;
+    this.jam = { b, kind, say, p: 0, t: 0, x: b.x, y: b.y, a: b.a, knock: 0, dx: 0, dy: 0 }; this.jamN = (this.jamN || 0) + 1; this.emit('impact', { x: b.x, y: b.y, v: 6, m: 60, steel: true, mat: r.mat.key }); this.shake = Math.max(this.shake || 0, 4); this.tell('stuck', { kind });
   }
-  loose() { const b = this.jam && this.jam.b; if (b && !b.dead) { b.gravityScale = 1; b.rock.held = false; b.rock.freeT = 0; } this.jam = null; this.jamDue = (this.set.auto ? 46 : 34) + this.rng() * 24; }
+  loose() { const b = this.jam && this.jam.b; if (b && !b.dead) { b.gravityScale = 1; b.rock.held = false; b.rock.freeT = 0; } this.jam = null; this.jamDue = this.rng() * 24 + (this.kit.breaker ? 24 : 0) + (this.kit.auto ? 40 : 26); }
   jamStep(dt) {
-    const M = this.m, J = this.jam, f = this.fin; this.steelStep(dt);
+    const M = this.m, J = this.jam; this.steelStep(dt); for (const b of this.rocks) if (b.rock.slung && !(this.lift && this.lift.b === b) && this.time - b.rock.slung > 0.3) { b.rock.slung = 0; b.rock.up = false; b.mask = 0xFFFF; b.cat = 1; }   // (off the hook: it falls)
     if (!J) { if (M.state === 'run' && !M.starting && !(M.back > 0) && !(this.fitT > 0)) { this.jamDue -= dt; if (this.jamDue <= 0 && this.stepN % 6 === 0) this.mod.jamFind(this, clamp(1 + this.jamDue * 0.03, 0.6, 1)); } return; }
-    const b = J.b; if (b.dead || !this.rocks.includes(b)) { this.loose(); return; } if (M.state !== 'run') return;   // (stopped or tripped: it stays where it is)
-    J.t += dt; J.knock *= Math.exp(-dt * 9); const p0 = J.p;
-    if (f && f.on === 'jam') {
-      if (J.mode === 'press') J.p += dt / 1.3; else { const l = Math.hypot(f.x - f.x0, f.y - f.y0); J.p = Math.max(J.p, Math.min(J.p + dt * 2.2, f.p0 + l / 150)); const k = Math.min(1, 34 / Math.max(1, l)); J.dx = (f.x - f.x0) * k; J.dy = (f.y - f.y0) * k; }
-      if (this.rng() < dt * 9) this.emit('grind', { x: b.x, y: b.y, mass: 0.4 });
-    } else { J.dx *= Math.exp(-dt * 10); J.dy *= Math.exp(-dt * 10); if (J.t > 5.5) { J.crew = true; J.p += dt / 4.5; if (this.rng() < dt * 1.6) { J.knock = 1; this.emit('sledge', { x: b.x, y: b.y, E: 120, mat: b.rock.mat.key }); } } }
-    if (Math.floor(J.p * 3) > Math.floor(p0 * 3)) { this.emit('chip', { x: b.x, y: b.y, mass: 0.6, mat: b.rock.mat.key }); this.crackRock(b, this.rng() * TAU); }
-    if (J.p >= 1) { const crew = !(f && f.on === 'jam') && J.crew && !J.hand; this.loose(); if (crew) this.crewN++; else { this.freed++; this.hands = 14; this.slow(0.5, 0.3); } this.mod.jamFree(this, J, crew); if (!b.dead) this.emit('dust', { x: b.x, y: b.y, amount: 1.5, mat: b.rock.mat.key }); this.shake = Math.max(this.shake || 0, crew ? 3 : 6); this.tell('freed', { kind: J.kind, hand: !crew }); if (f) f.on = 'done'; return; }
-    this.mod.jamPose(this, J, dt); const n = J.knock * 7; b.x = J.x + J.ox + J.dx * 0.6 + (this.rng() - 0.5) * n; b.y = J.y + J.oy + J.dy * 0.6 + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); b.vx = b.vy = b.w = 0; b.dirty = true;
+    const b = J.b; if (b.dead || !this.rocks.includes(b)) { this.loose(); return; }
+    if (J.kind === 'lump' && this.set.gap >= (J.g0 ?? (J.g0 = this.set.gap)) + 20) J.p = 1;   // (the apron was opened)
+    if (J.p >= 1) { this.jamOut(true); return; } if (M.state !== 'run') return;   // (stopped or tripped: it stays where it is, until somebody gets it loose)
+    J.t += dt; J.knock *= Math.exp(-dt * 9); this.mod.jamPose(this, J, dt); const n = J.knock * 7; b.x = J.x + J.ox + (this.rng() - 0.5) * n; b.y = J.y + J.oy + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); b.vx = b.vy = b.w = 0; b.dirty = true;
   }
+  // it lets go. smash: it breaks, as the machine's own file has it
+  jamOut(smash) { const J = this.jam, b = J.b; this.loose(); this.freed++; this.hands = 14; if (this.m.state === 'run') this.slow(0.5, 0.3); if (smash) this.mod.jamFree(this, J); if (!b.dead) this.emit('dust', { x: b.x, y: b.y, amount: 1.5, mat: b.rock.mat.key }); this.shake = Math.max(this.shake || 0, 6); this.tell('freed', { kind: J.kind, hand: true }); }
+  // ---------- the jaw's tools at this machine (hand.js; docs/PLANT.md, C2) ----------
+  // depth: 0 sticks up in the feed opening · 1 in the hopper over the moving parts · 2 between them. can(tool, b): may it be used, and if not, why
+  // split(b, power, tool, x, y): a blow of the sledge (0..1) or the breaker · free(b, tool): the pry bar has turned it, or the chain has hold of it
+  get hand() {
+    if (this._hand) return this._hand; const m = this, G = Machine.G, D = this.mod.deep, H = this._hand = {
+      mouth: this.mod.mouth, reach: 1350 / this.mmpx, get running() { return m.m.state === 'run' || m.m.w > 0.4; },
+      depth: (b) => m.jam && m.jam.b === b ? { slab: 0, rider: 0, block: 1, lump: 2 }[m.jam.kind] : m.over && m.over.b === b && m.mod.overAt ? 2 : b.x > G.FEED.x0 ? 0 : b.y < D[0] ? 0 : b.y < D[1] ? 1 : 2,
+      stones: () => m.rocks.filter(b => { const r = b.rock; return !r.passed && !r.scroll && !r.slung && b.y < m.mod.OUT_Y; }),
+      can(tool, b) {
+        const no = (why) => ({ ok: false, why }), d = H.depth(b), out = b.x > G.FEED.x0 + 20;
+        if (tool === 'sledge' || tool === 'breaker') { if (b.rock.steel) return no('Steel does not break. Lift it off with the chain.'); if (tool === 'breaker' && !m.kit.breaker) return no('No breaker is fitted.'); return d > (tool === 'breaker' ? 1 : 0) ? no(tool === 'breaker' || d > 1 ? 'Too far down. Stop the machine and use the pry bar.' : 'Too far down for the sledge. Stop the machine: pry bar or chain.') : { ok: true }; }
+        if (!out && H.running) return no(m.m.state === 'run' ? 'Stop the machine first.' : 'Wait until it stands still.');
+        if (tool === 'pry') return d ? { ok: true } : out ? { ok: true } : no('Nothing to pry against here. Break it, or lift it out.');
+        if (tool === 'chain') return d > 1 ? no('No room for a chain down there. Use the pry bar.') : { ok: true };
+        return no('That does not work here.');
+      },
+      split(b, power = 0.6, tool = 'sledge', x = b.x, y = b.y - b.rock.rad * 0.8) {
+        const c = H.can(tool, b); if (!c.ok) return c; const J = m.jam && m.jam.b === b ? m.jam : m.over && m.over.b === b ? m.over : null, E = 90 + 270 * clamp(power, 0, 1); m.emit('sledge', { x, y, E, mat: b.rock.mat.key }); m.shake = Math.max(m.shake || 0, 1.5 + 2.5 * power);
+        if (!J) { m.strike(b, x, y, E * (tool === 'breaker' ? 2 : 1), tool); return { ok: true, split: b.dead }; }
+        J.knock = 1; J.p += (0.16 + 0.3 * clamp(power, 0, 1)) * (tool === 'breaker' ? 1.7 : 1) * clamp(260 / b.rock.De, 0.6, 1.2); m.crackRock(b, m.rng() * TAU); if (J.p < 1) return { ok: true, split: false };
+        if (J === m.over) { m.shatter(b, 4, x, y, { fines: 0.03, kick: 130, spin: 4 }); m.overDone(); } else { const s = J.kind === 'slab' || m.m.state !== 'run'; m.jamOut(!s); if (s) { m.emit('split', { x, y, mass: 40, mat: b.rock.mat.key }); m.shatter(b, 4, x, y, { fines: 0.03, kick: 140, spin: 5 }); } } return { ok: true, split: true };
+      },
+      free(b, tool = 'pry') {
+        const c = H.can(tool, b); if (!c.ok) return c; const r = b.rock; if (m.scrap && m.scrap.b === b) { m.pick(true); return { ok: true }; } const over = m.over && m.over.b === b; if (m.jam && m.jam.b === b) m.jamOut(false);
+        if (tool === 'chain') { r.slung = m.time; r.up = true; b.mask = 0; b.cat = 0; } else { r.eased = 1; b.wake(); b.w = 1.5; b.vy = -50; b.vx = b.x < 200 ? -30 : 30; m.crackRock(b, m.rng() * TAU); m.emit('chip', { x: b.x, y: b.y, mass: 0.6, mat: r.mat.key }); }   // (eased: turned so that it is gripped, and cracked)
+        if (over) m.overDone(); return { ok: true };
+      }
+    }; return H;
+  }
+  // set aside from the hook: out of the plant, and out of the books
+  liftRemove() { const b = this.lift && this.lift.b, ok = super.liftRemove(); if (ok && b && !b.rock.steel) this.rejKg = (this.rejKg || 0) + b.rock.mass; return ok; }
   steelStep(dt) {
     const M = this.m, F = Machine.G.FEED; this.stopFeed = false; let s = this.scrap;
-    if (!s) { if (M.state === 'run' && !M.starting && !this.jam && (this.steelDue -= dt) <= 0) { this.steelDue = 90 + this.rng() * 70; const b = this.dropSteel(330); if (b) this.scrap = { b, t: 0 }; } return; }
+    if (!s) { if (M.state === 'run' && !M.starting && !this.jam && (this.steelDue -= dt) <= 0) { this.steelDue = 90 + this.rng() * 70; const b = this.dropSteel(this.kit.guard ? 330 : 560); if (b) this.scrap = { b, t: 0 }; } return; }
     const b = s.b; if (b.dead || !this.rocks.includes(b)) { this.scrap = null; return; }
     if (s.up) { s.up += dt; b.vx = 0; b.vy = -Math.min(900, 300 + s.up * 900); b.w = 1.2; if (b.y < F.y0 - 1100) { this.removeRock(b); this.scrap = null; this.steelOff = (this.steelOff || 0) + 1; } return; }
     if (b.x < F.x0 - 30) { this.scrap = null; return; }   // it went in
+    if (!this.kit.guard && !s.seen && b.touch.length) { s.seen = true; this.emit('steelIn'); this.tell('steelSeen'); }   // (nobody holds the feeder: tap it on its way)
     if (b.x > F.x0 + 44 || s.go) return;
     // the detector over the lip holds the feeder for a while: time enough to pick it off
-    s.t += dt; s.seen = true; this.stopFeed = true; if (s.x === undefined) s.x = b.x; b.x = s.x; b.vx = b.w = 0; b.vy = clamp(b.vy, 0, 60); b.dirty = true; if (s.t < dt * 1.5) { this.emit('sparks', { x: b.x, y: b.y }); this.tell('steelSeen'); } if (s.t > 7) { if (this.set.auto) this.pick(false); else s.go = true; }
+    if (!this.kit.guard) return;
+    s.t += dt; s.seen = true; this.stopFeed = true; if (s.x === undefined) s.x = b.x; b.x = s.x; b.vx = b.w = 0; b.vy = clamp(b.vy, 0, 60); b.dirty = true; if (s.t < dt * 1.5) { this.emit('sparks', { x: b.x, y: b.y }); this.tell('steelSeen'); } if (s.t > 7) { if (this.set.auto || !this.kit.auto) this.pick(false); else s.go = true; }
   }
   pick(hand) { const s = this.scrap; if (!s || s.up) return; const b = s.b; s.up = 0.01; b.rock.up = true; b.mask = 0; b.cat = 0; b.gravityScale = 0; if (!b.awake) b.wake(); this.emit('magnet', { x: b.x, y: b.y }); this.emit('chain', { x: b.x, y: b.y }); if (hand) { this.hands = 14; this.freed++; } this.tell('steelOff', { hand }); }
   // ---------- problems, for the plant's own list (docs/PLANT.md) ----------
@@ -260,13 +290,13 @@ class MachineSim extends Sim {
   tipNow() { const j = this.jamTip(); if (j) return j[0]; const D = typeof Stations !== 'undefined' && Stations.get(this.mod.T.id); return D ? D.ui.tip(this)[0] : ''; }
   get problem() {
     const J = this.jam, s = this.scrap, M = this.m, h = this.mod.home, at = (kind, x, y, text) => ({ kind, x, y, text: text || this.tipNow() });
-    if (this.fitT > 0) return null; if (M.state === 'trip') return at('trip', 330, 560); if (J) return at(J.kind, J.b.x, J.b.y, J.say); if (s && s.seen && !s.up) return at('steel', s.b.x, s.b.y);
+    if (this.fitT > 0) return null; if (M.state === 'trip') { if (this.over) { const q = this.over.b; return at('trip', q.x, q.y); } return at('trip', 330, 560); } if (J) return at(J.kind, J.b.x, J.b.y, J.say); if (s && s.seen && !s.up) return at('steel', s.b.x, s.b.y);
     if (M.state === 'run' && this.mod.worn(this) > 0.95) return at('worn', 330, 560); void h; return null;
   }
   cause(kind) {
     const M = this.m, F = Machine.G.FEED; if (this.problem) return false; if (M.state !== 'run') { M.state = 'run'; M.w = Math.max(M.w, (M.wR || 1) * 0.9); } M.starting = false; M.back = 0;
-    if (kind === 'steel') { const b = this.dropSteel(30); if (!b) return false; b.y = F.y0 - b.rock.rad * 0.8; b.vx = b.vy = b.w = 0; this.scrap = { b, t: 0 }; this.stepN++; this.steelStep(1 / 120); return true; }
-    if (kind === 'trip') { this.trip('heat'); M.timer = 0.5; return true; }
+    if (kind === 'steel') { const b = this.dropSteel(30); if (!b) return false; b.y = F.y0 - b.rock.rad * 0.8; if (!this.kit.guard) { const k = 420 / (F.x1 - F.x0); b.x = F.x0 + 420; b.y = F.y0 + (F.y1 - F.y0) * k - b.rock.rad - 60; } b.vx = b.vy = b.w = 0; this.scrap = { b, t: 0, seen: !this.kit.guard }; this.stepN++; this.steelStep(1 / 120); return true; }
+    if (kind === 'trip') { if (!this.kit.hydro && !this.mod.reverse && !this.biggest()) this.block(200, this.mod.home.x, this.mod.home.y); this.trip('heat'); M.timer = 0.5; return true; }
     if (kind === 'worn') { this.mod.wearOut(this); return true; }
     const c = this.mod.sticky(this, kind); if (!c) return false; let b = null, q = 140; for (const r of this.rocks) { const d = Math.hypot(r.x - c.x, r.y - c.y); if (r.rock.De > c.De * 0.75 && r.rock.De < c.De * 1.3 && !r.rock.steel && !r.rock.mat.soil && !r.rock.passed && d < q) { q = d; b = r; } }
     if (!b) { for (const r of this.rocks.slice()) if (!r.rock.steel && !r.rock.passed && Math.hypot(r.x - c.x, r.y - c.y) < c.De / this.mmpx * 0.45 + r.rock.rad * 0.6) { this.fedKg -= r.rock.mass; this.removeRock(r); } b = this.block(c.De, c.x, c.y); }
@@ -287,14 +317,13 @@ class MachineSim extends Sim {
     const J = this.jam, s = this.scrap, near = 40 / Math.max(0.12, this.camZ), f = this.fin;
     if (phase === 'down') {
       this.fin = null; if (s && s.seen && !s.up && Math.hypot(x - s.b.x, y - s.b.y) < s.b.rock.rad + near) { this.pick(true); this.fin = { on: 'done' }; return true; }
-      if (!J || this.m.state !== 'run') return false; const on = Math.hypot(x - J.b.x, y - J.b.y) < J.b.rock.rad + near; if (!on && !(J.mode === 'part' && this.mod.grab(this, J, x, y, near))) return false;
-      this.fin = { on: 'jam', x, y, x0: x, y0: y, p0: J.p }; J.hand = true; if (on) { J.p = Math.min(1, J.p + 0.2); this.fin.p0 = J.p; J.knock = 1; this.emit('sledge', { x: J.b.x, y: J.b.y, E: 260, mat: J.b.rock.mat.key }); } return true;
+      if (J && Math.hypot(x - J.b.x, y - J.b.y) < J.b.rock.rad + near) this.say(J.say, 'warn'); return false;
     }
-    if (!f) return false; if (phase === 'move') { if (f.on === 'jam') { f.x = x; f.y = y; } return true; } if (phase === 'up') this.fin = null; return true;
+    if (!f) return false; if (phase === 'move') return true; if (phase === 'up') this.fin = null; return true;
   }
   jamTip() {
-    const J = this.jam, s = this.scrap; if (this.fitT > 0) return ['The fitters are at work.', '']; if (this.m.state !== 'run') return null; if (J) return J.crew && !J.hand ? ['The crew is working on it. You are faster.', 'warn'] : [J.say, 'warn'];
-    if (s && s.seen && !s.up && !s.go) return [this.set.auto ? 'Steel on the feeder! Tap it to lift it off.' : 'Steel on the feeder! Tap it before it goes in.', 'bad']; if (s && s.go) return ['The steel goes in!', 'bad']; return null;
+    const J = this.jam, s = this.scrap; if (this.fitT > 0) return ['The fitters are at work.', '']; if (Object.keys(this.want).length) return ['Setting the gap by hand. Wait a moment.', '']; if (this.over) return [this.hand.depth(this.over.b) ? 'Overload! Pry the stone in the ring loose.' : 'Overload! Break the stone in the ring.', 'bad']; if (this.hintT > 0) return this.hint; if (this.m.state !== 'run') return null; if (J) return [J.say, 'warn'];
+    if (s && s.seen && !s.up && !s.go) return [this.set.auto && this.kit.guard ? 'Steel on the feeder! Tap it to lift it off.' : 'Steel on the feeder! Tap it before it goes in.', 'bad']; if (s && s.go) return ['The steel goes in!', 'bad']; return null;
   }
   // new wear parts: the fitters stop the machine, change them and start it again
   change(f, say) { const M = this.m; if (this.fitT > 0) return ['The fitters are still at work.', 'warn']; this.fitT = 4; this.fitRun = M.state !== 'stop'; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; if (M.state === 'run') this.stop(); return 'The fitters wait until it stands still.'; }
@@ -310,7 +339,7 @@ class MachineSim extends Sim {
     this.gs += ((ok ? good * (1 - 0.5 * clamp((mod.worn(this) - 0.8) / 0.2, 0, 1)) * (this.jam ? 0.5 : 1) : 0) - this.gs) * (1 - Math.exp(-dt * 24 / (ok ? 4 : 1.2)));
     this.avgLoad = (this.avgLoad || 0) + (this.load - (this.avgLoad || 0)) * Math.min(1, dt * 24 / 3);
     if (!S.auto) { this.idle = 0; return; }
-    if (ok && !(this.feed && this.feed.empty)) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]);
+    if (ok && !(this.feed && this.feed.empty)) { if (this.kit.vfd) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]); else { this.feedWant = clamp((this.feedWant || S.feed) + mod.auto(this) * dt * 24, 100, mod.sliders[0][2]); if (Math.abs(this.feedWant - S.feed) > 55) S.feed = this.nearStep(this.feedWant); } }
     this.idle = M.state === 'trip' ? (this.idle || 0) + dt * 24 : 0; if (this.idle > 9) { this.idle = 0; (mod.free || ((s) => s.start()))(this); }
   }
   // what lies on the feeder, and stones that have locked together in front of the opening: the feeder jolts them loose
@@ -322,11 +351,38 @@ class MachineSim extends Sim {
     const k = Math.min(2, 0.6 + (this.lockT - 2.2) * 0.4); this.jolts = (this.jolts || 0) + 1;
     for (const b of near) { b.wake(); b.vy -= (40 + this.rng() * 150) * k; b.vx += (b.y < y0 ? 150 : -170) * k * (0.5 + this.rng()); b.w += (this.rng() - 0.5) * 3 * k; }
   }
-  start() { const M = this.m; if (this.fitT > 0) return false; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }
+  // ---------- the kit (docs/PLANT.md, C): what is bought for the machine. Nothing given = all of it, the machine as it always was ----------
+  // auto: feed control and the quick crew · vfd: any feeder speed · hydro: gap changed while it runs, overload cleared by itself · guard: the feeder waits for steel
+  get kit() { return this._kit; }
+  set kit(k) {
+    const was = this._kit, K = this._kit = {}; for (const id of MachineSim.KIT) K[id] = !k || typeof k !== 'object' || !!k[id]; if (k && k.breaker === undefined && K.auto && K.vfd && K.hydro && K.guard) K.breaker = true;
+    if (!K.auto) this.set.auto = false; else if (was && !was.auto) this.set.auto = true; if (!K.vfd) this.set.feed = this.nearStep(this.set.feed); if (K.hydro) { for (const id in this.want) this.set[id] = this.want[id]; this.want = {}; this.over = null; }
+  }
+  nearStep(v) { return MachineSim.STEPS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); }
+  setFeed(v, step) {   // without vfd: a press of − or + is a whole step, and the slider catches on the nearest one
+    const S = this.set, P = MachineSim.STEPS, d = v - S.feed; if (this.kit.vfd) { S.feed = v; return; } const n = this.nearStep(v), i = P.indexOf(this.nearStep(S.feed)); S.feed = n === P[i] && Math.abs(d) > 0.5 && Math.abs(d) <= step + 0.5 ? P[clamp(i + Math.sign(d), 0, P.length - 1)] : n;
+  }
+  gap(id) { return this.want[id] ?? this.set[id]; }
+  setGap(id, v) {
+    const [, lo, hi] = this.mod.sliders.find(s => s[0] === id); v = clamp(v, lo, hi); if (this.kit.hydro) { this.set[id] = v; return; }
+    if (this.m.state === 'run' || this.m.w > 0.4) { this.say('Stop the machine first. Then the gap can be set by hand.', 'warn'); return; } this.want[id] = v;
+  }
+  say(t, c = '') { this.hint = [t, c]; this.hintT = 3.5; }
+  kitStep(dt) {
+    if (this.hintT > 0) this.hintT -= dt; const M = this.m, O = this.over;
+    for (const id in this.want) { const [, lo, hi] = this.mod.sliders.find(s => s[0] === id), d = this.want[id] - this.set[id], r = (hi - lo) / 9 * dt; if (Math.abs(d) <= r) { this.set[id] = this.want[id]; delete this.want[id]; this.emit('repaired'); } else { this.set[id] += Math.sign(d) * r; if (this.stepN % 70 === 0) this.emit('chain', { x: 330, y: 560 }); } }
+    if (O && (M.state !== 'trip' || !O.b || O.b.dead || !this.rocks.includes(O.b))) this.overDone(); else if (O && this.mod.overAt) { const b = O.b, [x, y] = this.mod.overAt(b.rock.rad), k = Math.min(1, dt * 6); b.x += (x - b.x) * k; b.y += (y - b.y) * k; b.vx = b.vy = b.w = 0; b.dirty = true; }   // (it ends up wedged where it stopped the rotor)
+  }
+  // an overload without the hydraulics: the stone that sits in it must be got loose with a tool before it can start again
+  biggest() { let b = null; for (const q of this.rocks) { const r = q.rock; if (q.x < 740 && q.x > -60 && q.y > -60 && q.y < 900 && !r.passed && !r.steel && !r.scroll && !r.up && (!b || r.De > b.rock.De)) b = q; } return b; }
+  overDone() { if (!this.over) return; const b = this.over.b; if (b && !b.dead && this.mod.overAt) { b.rock.held = false; b.gravityScale = 1; } this.over = null; const M = this.m; if (M.state === 'trip') { M.timer = 0; M.heat = 0; M.state = 'stop'; this.emit('cleared'); this.say('It is free again. Press Start.'); this.tell('freed', { kind: 'trip', hand: true }); } }
+  start() { const M = this.m; if (this.fitT > 0 || this.over || Object.keys(this.want).length || !this.kit.hydro && this.mod.free === this.mod.reverse && this.mod.reverse && M.state === 'trip') return false; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }
   stop() { const M = this.m; if (M.state === 'run') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
-  trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
+  trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; if (!this.kit.hydro && why !== 'vibration' && !this.mod.reverse) { const b = this.biggest(); this.over = b ? { b, p: 0 } : null; if (b && this.mod.overAt) { b.rock.held = true; b.gravityScale = 0; } } this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
   tell(type, o) { for (const f of this.listeners) f(type, o || {}); }
 }
+MachineSim.KIT = ['breaker', 'auto', 'vfd', 'hydro', 'guard'];
+MachineSim.STEPS = [0, 100, 170, 250, 330, 420];   // mm/s: off and the five steps of the jaw's feeder
 // how a motor on a frequency converter turns a shaft: torque limited to k times rated, brakes when it is to go slower
 const vfdDrive = (M, T0, I, set, dt, fric, k = 1.7) => {
   const run = M.state === 'run', tgt = run ? set : 0; let Tm = run ? clamp((tgt - M.w) / Math.max(0.5, set * 0.012), -0.8, k) * T0 : M.w > 0 ? -1.2 * T0 : 0;
