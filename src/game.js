@@ -551,7 +551,7 @@
       <h3>Recent days</h3>${chart}
       <h3>Stockpile</h3>
       ${stock.length ? `<table class="st"><tbody>${stock.map(([k, t]) => `<tr><td>${PRODUCTS[k].name}</td><td>${tt(t)} t</td><td>${pt(Career.spotPrice(save, k, save.day))}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nothing in stock. What you produce is sold or goes to orders after the shift.</p>'}
-      ${(() => { const tot = stock.reduce((a, [, t]) => a + t, 0); return tot > Math.max(300, (save.prodAvg || 0) * 2) ? '<p class="card" style="border-color:var(--amber)">The stockpile is growing: the market cannot take everything you crush. Take more orders, or invest in a screen and cone crusher so you can sell more products. Blasting and wear are paid per tonne, sold or not.</p>' : ''; })()}
+      ${(() => { const sv = Career.coarseMode(save) === 'save', tot = stock.reduce((a, [k, t]) => a + (sv && Career.PILE[k] ? 0 : t), 0); return tot > Math.max(300, (save.prodAvg || 0) * 2) ? '<p class="card" style="border-color:var(--amber)">The stockpile is growing: the market cannot take everything you crush. Take more orders, or invest in a screen and cone crusher so you can sell more products. Blasting and wear are paid per tonne, sold or not.</p>' : ''; })()}
       ${quarriesHTML()}
       <h3>The quarry${save.quarry ? ' · ' + Career.QUARRIES[save.quarry].name : ''}</h3>
       <p>The bench now yields mostly ${Career.depositName(save)}. The deeper you go, the harder and more abrasive the rock gets.</p>
