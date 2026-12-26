@@ -47,7 +47,7 @@
       MK.back2(g, CASE, VG.ROOF - 10, 880); g.save(); pathOf(g, CASE); g.clip();
       // the far part of the stone bed on its shelf, all the way round: shade above, the shelf's edge below
       const N = makeNoise(77), far = [], mt = sim.mats; for (let y = VG.SH - 4; y > -196; y -= 11) for (let x = -XW; x < XW; x += 14) { if (y < -140 && N.r() < (-140 - y) / 62) continue; const u = N.r(), m = mt[(N.r() * mt.length) | 0][0], ci = (N.r() * 4) | 0; far.push({ x: x + (N.r() - 0.5) * 10, y: y + (N.r() - 0.5) * 8, r: 6.4 + u * u * 6, mat: m, ci, flat: 0, rot: N.r() * TAU }); }
-      const tone = {}; for (const p of far) { const k = p.mat.key + p.ci, c = tone[k] || (tone[k] = MK.colOf(p)); g.save(); g.translate(p.x, p.y); MK.pebble(g, c, p.ci, p.r, p.rot, 0); g.restore(); } MK.shadeV(g, -XW, -200, XW, VG.SH, [[0, 0.72], [0.55, 0.5], [1, 0.3]]);
+      const tone = {}; for (const p of far) { const k = p.mat.key + p.ci, c = tone[k] || (tone[k] = MK.colOf(p)); g.save(); g.translate(p.x, p.y); MK.pebble(g, c, p.ci, p.r, p.rot, 0); g.restore(); } MK.shadeV(g, -XW, -290, XW, VG.SH, [[0, 0], [0.3, 0.62], [0.65, 0.48], [1, 0.3]]);
       const l = g.createLinearGradient(0, VG.SH, 0, VG.SH + 26); l.addColorStop(0, '#8f9396'); l.addColorStop(1, '#2c2f34'); g.fillStyle = l; g.fillRect(-VG.LIP - 30, VG.SH, (VG.LIP + 30) * 2, 24); MK.shadeV(g, -900, VG.SH + 24, 900, VG.SH + 110, [[0, 0.65], [1, 0]]);
       MK.shadeH(g, -900, -330, -560, 900, [[0, 0.7], [1, 0]]); MK.shadeH(g, 560, -330, 900, 900, [[0, 0], [1, 0.7]]); MK.shadeV(g, -900, VG.ROOF, 900, -170, [[0, 0.75], [1, 0]]); MK.shadeV(g, -900, 380, 900, 870, [[0, 0], [1, 0.62]]);
       // shade the rotor throws on the wall behind it

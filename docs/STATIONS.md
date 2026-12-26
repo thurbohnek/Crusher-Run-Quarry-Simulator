@@ -91,3 +91,10 @@ YARD.live  = (sim, C, L, time) => {}                  // every picture, on ctx, 
 - A state that changes seldom (a machine stops, a lamp goes red) belongs in `live`, not in `key`.
 - Canvases that change while they are shown: repaint at most ~0.1 Mpx a picture and ask first: `if (room(px)) { spend(px); ... }`; big ones in parts with `tileStep`.
 - Check: `node test/scene_test.js 4 new all 1` (no picture repaints more than 0.3 Mpx) and `node test/draw_calls_test.js 4 classic,new kit`.
+
+## Stone at rest without painted heaps (mill_draw.js, `MK`; for every plant drawing)
+A piece that lands stays a piece: its own shape, colour and turn, all from the one shared sheet (`MK.stones`). A piece is `{ x, y, r, mat, ci (0-3), c, flat, soil, rot, kg }`.
+- `MK.heap(list, y0, y1, half, sag)`: stone lying in a hopper, a bin or a pit. `list` in the order it leaves (first = lowest), between the height `y0` (bottom) and `y1` (top), `half(y)` = half the width of the room at that height (the middle at x = 0). When a piece lands, give it a lane and its place: `p.u` = 0..1 (golden steps: `lane = (lane + 0.61803) % 1`), `p.rx = p.x`, `p.ry = p.y`. It slides to its lane and sinks as those under it are drawn out. When it leaves, let it go on from `p.rx, p.ry`, so nothing jumps. Choose the height so that the pieces really cover it (sum of 3 r² ≥ the area).
+- `MK.packed(S, shade)`: stone that hardly moves (the bed of the VSI). `S = { slots: [{ x, y, r, on: 0 | 1, mat, ci, c, rot, ... }], box: [x0, y0, x1, y1], dirty, at: 0 }`; painted on one small picture of its own, again only when `S.dirty` and at most every 12th picture. A new stone is drawn on its way in with `MK.stones` and then takes its place (see `bed` in vsi_draw.js).
+- `MK.pebble(g, col, ci, r, a, flat, soil)`: the same stone painted straight into a baked picture.
+- On a belt (`MillBase.outStep`): `lying` keeps how high stone already lies on each 20 units of the belt, so the next piece lands on top of it and rides along.

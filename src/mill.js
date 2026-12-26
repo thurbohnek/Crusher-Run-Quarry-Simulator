@@ -30,8 +30,10 @@ class MillBase {
   }
   // ---------- what the machine is fitted with. No kit given = everything, and all as it always was ----------
   // auto: feed control; vfd: any feed, not just five steps; hydro: the setting while it runs, and a quick emptying; guard: steel is taken off
-  setKit(k) { const had = this.kit && !this.kit.auto; this.kit = k && typeof k === 'object' ? { auto: !!k.auto, vfd: !!k.vfd, hydro: !!k.hydro, guard: !!k.guard } : null; if (had && this.has('auto')) this.set.auto = true; this.holdFeed = false; if (!this.auto) this.setFeed(this.set.tph); return this; }
-  has(k) { return !this.kit || this.kit[k]; }
+  setKit(k) { const had = this._kit && !this._kit.auto; this._kit = k && typeof k === 'object' ? { auto: !!k.auto, vfd: !!k.vfd, hydro: !!k.hydro, guard: !!k.guard } : null; if (had && this.has('auto')) this.set.auto = true; this.holdFeed = false; if (!this.auto) this.setFeed(this.set.tph); return this; }
+  get kit() { return this._kit || MillBase.FULL; }
+  set kit(k) { this.setKit(k); }
+  has(k) { return !this._kit || this._kit[k]; }
   get auto() { return this.set.auto && this.has('auto'); }
   // the feeder without speed control has five gears
   geared(v) { const mx = this.tier.tph[1], g = mx / 5; return this.has('vfd') ? v : v <= 0 ? 0 : clamp(Math.round(v / g), 1, 5) * g; }
@@ -41,8 +43,8 @@ class MillBase {
   brim(hi, lo) { if (!this.has('auto')) { hi = 1.12; lo = 0.6; if (this.level > hi && !this.holdFeed) this.note('Too much feed: the belt has stopped itself. Feed less.'); } if (this.level > hi) this.holdFeed = true; else if (this.level < lo) this.holdFeed = false; }
   // steel on its way: with the metal detector it is taken off, without it it hangs in the inlet for some seconds, and a tap takes it away
   trampStep(dt) {
-    const Q = this.tramp; if (Q) { Q.t += dt; if (Q.t > Q.life) { this.tramp = null; this.steelDue = 1; this.pass = 1; } return; } if (!this.steelDue || !this.kit || this.pass || this.jam) return; this.steelDue = 0;
-    if (this.kit.guard) { this.emit('magnet', { x: this.tier.lip[0], y: this.tier.lip[1] }); this.event('steelOff', { own: false }); return; }
+    const Q = this.tramp; if (Q) { Q.t += dt; if (Q.t > Q.life) { this.tramp = null; this.steelDue = 1; this.pass = 1; } return; } if (!this.steelDue || !this._kit || this.pass || this.jam) return; this.steelDue = 0;
+    if (this._kit.guard) { this.emit('magnet', { x: this.tier.lip[0], y: this.tier.lip[1] }); this.event('steelOff', { own: false }); return; }
     this.tramp = { x: this.tier.lip[0], y: this.tier.lip[1], t: 0, life: 7, a: (this.rng() - 0.5) * 0.5, rock: { poly: Rocks.genSteelPoly(this.rng, this.tier.lip[2]) } }; this.emit('impact', { x: this.tramp.x, y: this.tramp.y, v: 6, m: 30, steel: true }); this.event('steelSeen');
   }
   tipNow() { const N = this.noted; if (N && this.rt < N.to) return [N.t, 'warn']; if (this.tramp && this.m.state === 'run') return ['Steel in the inlet! Tap it off before it goes in.', 'bad']; if (this.gapTo != null) return [this.m.w > 0 ? 'The grate is set when the rotor stands still.' : `Setting the grate by hand: ${Math.round(this.set.gap)} mm.`, 'warn']; return this.tip(); }
@@ -187,7 +189,7 @@ class MillBase {
     this.time += dt; this.stepN++; this.beltRun += this.beltV * dt; { const j = Math.floor((this.tier.belt.x0 + 60 + this.beltRun) / 20); this.lying[j & 511] = this.lying[j + 1 & 511] = 0; } this.tick(dt); this.mt = (this.mt || 0) + dt; if (this.mt >= 0.05) { this.meters(this.mt); this.mt = 0; }
   }
   // ---------- shared parts of the operator's panel ----------
-  static feedRow(s, step) { const mx = s.tier.tph[1], five = !s.has('vfd'); return { id: 'feed', lab: 'Feed', min: five ? mx / 5 : 0, max: mx, step: five ? mx / 5 : step, get: () => s.auto ? clamp(s.feedNow || 0, 0, mx) : s.set.tph, set: (v) => { if (s.has('auto')) s.set.auto = false; s.setFeed(v); }, show: (v) => `${Math.round(v)}<small> t/h</small>`, auto: { locked: !s.has('auto'), get: () => s.auto, tog: () => { if (!s.has('auto')) return ['No feed control on this machine. Buy it under Equipment.', 'warn']; s.set.auto = !s.set.auto; if (!s.set.auto) s.setFeed(Math.round((s.feedNow || 0) / step) * step); return s.set.auto ? 'Auto: the feed follows the motor and the level.' : 'Manual: you set the feed. Watch the motor.'; } } }; }
+  static feedRow(s, step) { const mx = s.tier.tph[1], five = !s.has('vfd'); return { id: 'feed', lab: 'Feed', min: 0, max: mx, step: five ? mx / 5 : step, get: () => s.auto ? clamp(s.feedNow || 0, 0, mx) : s.set.tph, set: (v) => { if (s.has('auto')) s.set.auto = false; s.setFeed(v); }, show: (v) => `${Math.round(v)}<small> t/h</small>`, auto: { locked: !s.has('auto'), get: () => s.auto, tog: () => { if (!s.has('auto')) return ['No feed control on this machine. Buy it under Equipment.', 'warn']; s.set.auto = !s.set.auto; if (!s.set.auto) s.setFeed(Math.round((s.feedNow || 0) / step) * step); return s.set.auto ? 'Auto: the feed follows the motor and the level.' : 'Manual: you set the feed. Watch the motor.'; } } }; }
   static startBtn(s) { return { t: () => s.svc ? 'Wait' : s.m.state === 'run' ? 'Stop' : 'Start', small: () => s.svc ? 'working' : s.m.state === 'trip' ? 'empties first' : 'machine', cls: () => s.svc ? '' : s.m.state === 'run' ? 'red' : 'green', on: () => { if (s.svc) return ['Wait until the work on the machine is done.', 'warn']; if (s.m.state === 'run') s.stop(); else s.start(); return ''; } }; }
   static slowBtn(s) { return { t: 'Slow', small: 'motion', cls: () => s.slowT > 0 ? 'green' : '', on: () => { s.slow(); return s.slowT > 0 ? 'Slow motion for a few seconds.' : ''; } }; }
 }
@@ -203,6 +205,7 @@ const HM = {
 };
 const HAMMERMILL = { id: 'mill', name: 'Hammer mill 1200', mmpx: 1.5, kw: 250, kg: 14500, K: 1, store: 2.6, rpm: 700, rpmR: [450, 850], gapR: [20, 80], tph: [40, 190], feedMm: [75, 270], rust: 0.12, paint: [[62, 124, 104], [40, 84, 72]],
   feedV: 1600, aimLoad: 0.86, aimLevel: 0.6, wearJob: 'hammers', at: [0, 300], lip: [-95, -128, 1.35], belt: { x0: 500, y: 1000, inc: -560, hx: -1700, hy: 510, scale: -500 }, LIFE: 58, STEELS: [240, 520] };   // LIFE: tonnes of gneiss a set lasts (EST, shortened to a playing time)
+MillBase.FULL = { breaker: true, auto: true, vfd: true, hydro: true, guard: true };
 class HammerMill extends MillBase {
   constructor(s, o = {}) {
     const T = HAMMERMILL, S = o.set && typeof o.set === 'object' ? o.set : {}, n = MillBase.num; super(T, s, o);
@@ -241,10 +244,10 @@ class HammerMill extends MillBase {
     const on = this.ready && !this.holdFeed, v = on ? -this.feedV : 0; this.feedShape.surfaceVel.x = v; this.m.feedV = on ? 1 : 0; this.feedNow = on ? this.feedWanted(dt) : 0; if (!on) return; this.feedRun -= v * dt;
     if (this.evs) {
       if ((this.nextMud -= dt) < 0) { if (this.mud > 0) { this.mud = 0; this.nextMud = (this.weather.wet > 0.4 ? 40 : 110) + this.rng() * 90; } else { this.mud = this.weather.wet > 0.4 ? 0.5 : 0.34; this.nextMud = 14; this.event('mud'); } }
-      if ((this.nextSteel -= dt) < 0) { this.nextSteel = lerp(T.STEELS[0], T.STEELS[1], this.rng()); if (this.kit || !(this.owner && this.owner.up && this.owner.up.magnet)) this.steelDue = 1; if (this.kit && !this.kit.guard) this.nextSteel *= 0.5; }
+      if ((this.nextSteel -= dt) < 0) { this.nextSteel = lerp(T.STEELS[0], T.STEELS[1], this.rng()); if (this._kit || !(this.owner && this.owner.up && this.owner.up.magnet)) this.steelDue = 1; if (this._kit && !this._kit.guard) this.nextSteel *= 0.5; }
     }
     this.debt = Math.min(14, this.debt + this.feedNow / 3.6 / this.K * dt); this.gapT = (this.gapT || 0) - dt;
-    if (this.steelDue && this.gapT <= 0 && (!this.kit || this.pass)) { this.steelDue = this.pass = 0; const b = this.addRock(Rocks.genSteelPoly(this.rng, this.mmpx), HM.FEED_X0, HM.FEED_Y - 60, this.rng() * 0.6, MATS.steel); b.vx = v; b.rock.sh = 0; this.bal.steelIn++; this.gapT = 0.3; this.emit('steelIn'); this.event('steelIn'); }
+    if (this.steelDue && this.gapT <= 0 && (!this._kit || this.pass)) { this.steelDue = this.pass = 0; const b = this.addRock(Rocks.genSteelPoly(this.rng, this.mmpx), HM.FEED_X0, HM.FEED_Y - 60, this.rng() * 0.6, MATS.steel); b.vx = v; b.rock.sh = 0; this.bal.steelIn++; this.gapT = 0.3; this.emit('steelIn'); this.event('steelIn'); }
     while (this.debt > 0 && this.gapT <= 0) {
       const soil = this.rng() < (this.mud > 0 ? this.mud : this.weather.wet > 0.4 ? 0.1 : 0.03), mat = soil ? MATS.jord : this.pickMat(), d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.8)), R = d / 2 / 0.88 / this.mmpx, x = HM.FEED_X0 + this.rng() * 60, y = HM.FEED_Y - d / this.mmpx * 0.55 - this.rng() * 20, fol = this.rng() * Math.PI;
       const b = this.addRock(soil ? Rocks.genLumpPoly(R, this.rng) : Rocks.genBlockPoly(R, mat, this.rng, fol), x, y, this.rng() * TAU, mat, { fol }); if (!b) break; b.vx = v; let kg = b.rock.mass; this.take(kg);
