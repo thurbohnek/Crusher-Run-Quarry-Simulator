@@ -389,5 +389,6 @@ const Rocks = (() => {
   return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, bucket, takeCanvas, giveCanvas, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
 })();
 // The stone a machine is given (docs/PLANT.md, part B). mm: what it is built for [smallest, biggest, (middle)], feed: { top } the biggest from the
-// stage before, or null. Never bigger than it can take; and never under half of it, where the picture would be sand and thousands of bodies (EST)
-const Stone = { fed(mm, feed) { const k = feed && feed.top > 0 ? clamp(feed.top / mm[1], 0.5, 1) : 1; return k === 1 ? mm : mm.map(v => v * k); } };
+// stage before, or null. Never bigger than it can take; and never under a share of it (least), where the
+// picture would be sand, thousands of bodies and a machine with nothing to bite (EST)
+const Stone = { fed(mm, feed, least = 0.75) { const k = feed && feed.top > 0 ? clamp(feed.top / mm[1], least, 1) : 1; return k === 1 ? mm : mm.map(v => v * k); } };

@@ -91,7 +91,7 @@ class ConeSim {
     for (let i = 0; i < 900 && !full && this.rocks.length < 54; i++) {
       const low = i < 360, s = i % 2 ? 1 : -1; let x, y, r; if (low ? dn > 44000 : up > 72000) continue;
       if (low) { y = lerp(330, -20, i / 360); const f = this.faceX(y), g = this.gapAt(s * 9, y); r = Math.min(g * 0.42, T.feedMm[1] * k * 0.52 * (0.55 + 0.45 * this.rng())); x = s * (f + g * (0.5 + (this.rng() - 0.5) * 0.3)); if (r < 11) continue; }
-      else { const f = Stone.fed(T.feedMm, this.feed); y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(f[0] * 1.4, f[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
+      else { const f = Stone.fed(T.feedMm, this.feed, 0.5); y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(f[0] * 1.4, f[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
       if (put(x, y, r)) if (low) dn += r * r * 2.3; else up += r * r * 2.3;
     }
     if (this.rocks.length > n0) for (let i = 0; i < 70; i++) this.world.step(1 / 240); for (const b of this.rocks) { if (Math.hypot(b.vx, b.vy) > 200) b.vx = b.vy = 0; b.rock.hangT = 0; } this.world.events.length = 0;
@@ -257,7 +257,7 @@ class ConeSim {
     this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
     if (this.level > 1.1) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
     if (!on) return; if (this.feed && this.feed.empty) { this.feedNow = 0; return; }
-    const w = this.feedWanted(), mm = Stone.fed(T.feedMm, this.feed); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
+    const w = this.feedWanted(), mm = Stone.fed(T.feedMm, this.feed, 0.5); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
     const fl = this.set.fines ?? 0.08;
     while (this.debt > 0) {
       const d = lerp(mm[0], mm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;

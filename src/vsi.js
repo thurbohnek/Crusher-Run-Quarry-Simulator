@@ -39,7 +39,7 @@ class VsiSim extends MillBase {
   // ---------- feed belt and hopper ----------
   feedStep(dt) {
     const T = this.tier; if (this.level > 1.0) this.holdFeed = true; else if (this.level < 0.8) this.holdFeed = false;
-    const on = this.ready && !this.holdFeed && this.lid < 0.01 && !(this.feed && this.feed.empty), mm = Stone.fed(T.feedMm, this.feed); this.m.feedV = on ? 1 : 0; let w = on ? this.feedWanted(dt) : 0; if (this.set.auto && this.pitKg > 2.5) { w *= clamp(1 - (this.pitKg - 2.5) / 8.5, 0.2, 1); this._base *= 1 - 0.1 * dt; } this.feedNow = w; if (!on) return; this.feedRun += this.feedV * dt;
+    const on = this.ready && !this.holdFeed && this.lid < 0.01 && !(this.feed && this.feed.empty), mm = Stone.fed(T.feedMm, this.feed, 0.5); this.m.feedV = on ? 1 : 0; let w = on ? this.feedWanted(dt) : 0; if (this.set.auto && this.pitKg > 2.5) { w *= clamp(1 - (this.pitKg - 2.5) / 8.5, 0.2, 1); this._base *= 1 - 0.1 * dt; } this.feedNow = w; if (!on) return; this.feedRun += this.feedV * dt;
     if (this.evs) {
       if ((this.nextWet -= dt) < 0) { if (this.wetT > 0) { this.wetT = 0; this.nextWet = (this.weather.wet > 0.4 ? 50 : 150) + this.rng() * 120; } else { this.wetT = 1; this.nextWet = 18; this.event('wet'); } }
       if ((this.nextSteel -= dt) < 0) { this.nextSteel = lerp(T.STEELS[0], T.STEELS[1], this.rng()); if (!(this.owner && this.owner.up && this.owner.up.magnet)) this.steelDue = 1; }
