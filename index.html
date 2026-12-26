@@ -5639,7 +5639,7 @@ class ConeSim {
     if (this.source === 'belt') {
       const f = new Phys.Body(Phys.STATIC); f.tag = 'feed'; const y = CG.FEED_Y, d = y + 650;
       this.feedShape = f.addShape([{ x: -760, y }, { x: CG.FEED_X, y }, { x: CG.FEED_X - 10, y: y + 40 }, { x: -760, y: y + 40 }], { friction: 0.85, restitution: 0.02, surfaceVel: { x: 0, y: 0 }, tag: 'belt' });
-      f.addShape([{ x: 84, y: d - 730 }, { x: 122, y: d - 730 }, { x: 110, y: d - 560 }, { x: 70, y: d - 560 }], { friction: 0.4, restitution: 0.02 });   // the plate that stops the throw of the belt
+      for (const v of ConeSim.plate(d)) f.addShape(v, { friction: 0.25, restitution: 0.02 });   // the plate that stops the throw of the belt
       W.add(f);
     }
     this.buildYard(); this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
@@ -5753,6 +5753,7 @@ class ConeSim {
   buildYard() {
     const W = this.hw = new Phys.World({ gy: this.g, velIters: 5, posIters: 1 }), b = new Phys.Body(Phys.STATIC), o = { friction: 0.4, restitution: 0.03 }, q = (f, ...p) => b.addShape(p.map(([x, y]) => ({ x, y })), f), H = CG.HOP, y = CG.FEED_Y, G = CG.GROUND; W.sleepLin = 14; this.hop = [];
     q(o, [H.L[0] - 40, H.L[1]], H.L, H.l, [H.l[0] - 40, H.l[1]]); q({ friction: 0.2, restitution: 0.02 }, [H.L[0] - 150, H.L[1] - 50], H.L, [H.L[0], H.L[1] + 30], [H.L[0] - 150, H.L[1] - 20]); q(o, H.R, [H.R[0] + 40, H.R[1]], [H.r[0] + 40, H.r[1]], H.r); q(o, [H.l[0] - 40, y - 60], [H.l[0], y - 60], [H.l[0], y + 40], [H.l[0] - 40, y + 40]);
+    for (const v of ConeSim.plate(y + 650)) b.addShape(v, { friction: 0.25, restitution: 0.02 });   // (in both worlds: a stone changes over anywhere between the belt and the rim)
     this.pan = q({ friction: 0.95, restitution: 0.02, surfaceVel: { x: 0, y: 0 } }, [H.l[0] - 40, y], [CG.FEED_X, y], [CG.FEED_X - 40, y + 130], [H.l[0] - 40, y + 130]);
     { const t = new Phys.Body(Phys.STATIC); t.cat = 2; t.addShape([[CG.AWAY, CG.TERR], [CG.EDGE, CG.TERR], [CG.EDGE, G], [CG.AWAY, G]].map(([x, y]) => ({ x, y })), o); W.add(t); }   // (what runs over the hopper on this side falls down in front of the wall)
     q({ friction: 0.8, restitution: 0.02 }, [CG.AWAY, G], [CG.HEAP, G], [CG.HEAP, G + 60], [CG.AWAY, G + 60]);
@@ -5766,6 +5767,8 @@ class ConeSim {
     L.busy = true; L.ph = 'in'; L.pt = 0; L.t = 0; L.x = CG.AWAY; L.tilt = 0; L.load = []; L.kg = 0; L.A = 0; L.full = false; L.line = []; this.emit('truck', { x: CG.LIP[0], y: CG.LIP[1] }); return true;
   }
   noPile() { if (!this._empty) { this._empty = true; this.event('pileEmpty'); } }
+  // the plate that hangs across the end of the belt, and the steel post it hangs from (drawn in plant_draw.js, coneFeedPlate)
+  static plate(d) { return [[[84, d - 730], [122, d - 730], [110, d - 560], [70, d - 560]], [[101, d - 905], [128, d - 905], [122, d - 730], [90, d - 730]]].map(P => P.map(([x, y]) => ({ x, y }))); }
   // one stone after the other is laid in the skip while the dumper is still far away: s along its floor from the lip, h above it
   loadOne() {
     const L = this.loader, left = this.pile ? this.pile.left * 1000 / this.K / this.scale : Infinity; if (L.full) return; let it;
