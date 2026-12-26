@@ -2579,7 +2579,7 @@ const Render = (() => {
   const ROOM = 2.6e5; let spent = 0, spentF = -1;
   function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
   const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
-  const PGW = 1024, PGH = 1024, PAGES = 7, BIG = 340, pages = [], cells = []; let cellSwept = 0;
+  const PGW = 1024, PGH = 512, PAGES = 14, BIG = 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
   function newCell(c, x, y, n, row, pg = 0) { const l = { c, pg, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
   function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r, P.i); }
   // a place of n × n pixels for the picture of own, or null when the sheets are full. (a stone seen very close has a canvas of its own)
@@ -2587,8 +2587,9 @@ const Render = (() => {
     n = Rocks.bucket(n); let l = null;
     if (n > BIG) { const c = Rocks.takeCanvas(n); if (c) l = newCell(c, 0, 0, n, null); }
     else for (let t = 0; t < 2 && !l; t++) {
-      for (const P of pages) { for (const r of P.rows) if (r.n === n && (r.free.length || (r.next + 1) * n <= PGW)) { l = rowCell(P, r); break; } if (l) break; }
+      for (const P of pages) { if (P.cl) continue; for (const r of P.rows) if (r.n === n && (r.free.length || (r.next + 1) * n <= PGW)) { l = rowCell(P, r); break; } if (l) break; }
       if (!l) for (const P of pages) {
+        if (P.cl) continue;
         let r = null; if (P.y + n <= PGH) { P.rows.push(r = { y: P.y, h: n, n, next: 0, free: [], live: 0 }); P.y += n; }
         else for (let i = 0; i < P.rows.length && !r; i++) {   // rows nobody uses any more, side by side and high enough together
           let h = 0, j = i; while (j < P.rows.length && !P.rows[j].live && h < n) h += P.rows[j++].h;
@@ -2596,13 +2597,19 @@ const Render = (() => {
         }
         if (r) { l = rowCell(P, r); break; }
       }
-      if (!l && pages.length < PAGES) { pages.push({ c: off(PGW, PGH), rows: [], y: 0, i: pages.length }); t--; continue; }
-      if (!l && cellSwept !== frameNo) sweepCells(3); else if (!l) break;
+      if (!l && pages.length < PAGES) { pages.push({ c: off(PGW, PGH), rows: [], y: 0, px: 0, cl: false, i: pages.length }); t--; continue; }
+      if (!l && pages.some(P => P.cl)) { let q = null; for (const P of pages) if (P.cl && (!q || P.px > q.px)) q = P; q.cl = false; t--; } else if (!l && cellSwept !== frameNo) sweepCells(3); else if (!l) break;
     }
     if (l) l.own = own; return l;
   }
   function freeCell(l) { if (!l.own) return; l.own = null; const i = cells.indexOf(l); if (i >= 0) { cells[i] = cells[cells.length - 1]; cells.pop(); } if (l.row) { const r = l.row; r.free.push(l.x); if (--r.live === 0) { r.next = 0; r.free.length = 0; } } else Rocks.giveCanvas(l.c); }
   // stones that are gone, or have not been seen for a while, give their cells back
+  // A sheet with a few cells left on it costs a picture as much as a full one (the browser counts whole canvases). So the fullest are kept, as
+  // many as the cells need, and the others are emptied, a few cells a picture, as they are painted anew (cellNeed)
+  function closeSheets() {
+    let all = 0; const L = []; for (const P of pages) { P.px = 0; for (const r of P.rows) P.px += r.live * r.n * r.n; all += P.px; if (P.px) L.push(P); }
+    const keep = Math.ceil(all / (PGW * PGH * 0.55)); L.sort((a, b) => b.px - a.px); for (const P of pages) P.cl = true; for (let i = 0; i < keep && i < L.length; i++) L[i].cl = false;
+  }
   function sweepCells(age) { cellSwept = frameNo; for (let i = cells.length - 1; i >= 0; i--) if (i < cells.length && frameNo - cells[i].used > age) freeCell(cells[i]); }
   const cellOf = (r) => { const l = r.cell; return l && l.own === r ? l : null; };
   // the canvas transform for something at x, y turned by a. In the jaw's own picture (base) it is set in one go
@@ -2648,8 +2655,8 @@ const Render = (() => {
   function paintCell(r, a, kind, L, spx) { if (cellRan === frameNo && spriteBudget < 100) return; cellQ.push(r, a, kind, L, spx, QK); r.cq = frameNo; }
   function runCells() { cellRan = frameNo; const q0 = QK; for (let i = 0; i < cellQ.length; i += 6) { QK = cellQ[i + 5]; const r = cellQ[i]; if (r.cv && r.cv.width) paintCellNow(r, cellQ[i + 1], cellQ[i + 2], cellQ[i + 3], cellQ[i + 4]); } cellQ.length = 0; QK = q0; }
   function paintCellNow(r, a, kind, L, spx) {
-    const m = Look.on ? 8 + 2 * Math.min(11, 3 + r.rad * 0.13) : 8, k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + m) * k)));
-    let l = cellOf(r); if (l && l.pg > 1 && l.n === n) { const q = takeCell(n, r); if (q && q.pg < l.pg) { freeCell(l); r.cell = l = q; } else if (q) freeCell(q); }   // (down to the first sheets when there is room, so the last ones are not needed)
+    const m = Look.on ? 8 + 2 * Math.min(11, 3 + r.rad * 0.13) : 8, k = Math.min(QK, spx * 1.12), n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + m) * k)));
+    let l = cellOf(r); if (l && closing(l) && l.n === n) { const q = takeCell(n, r); if (q && q.pg !== l.pg) { freeCell(l); r.cell = l = q; } else if (q) freeCell(q); }
     if (l && l.n !== n) { const q = takeCell(n, r); if (!q) return false; freeCell(l); r.cell = l = q; } else if (!l) { l = takeCell(n, r); if (!l) return false; r.cell = l; }
     const g = l.c.getContext('2d'), sz = r.cv.width / (r.cvk || QK), ox = l.x + n / 2, oy = l.y + n / 2;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(l.x, l.y, n, n);
@@ -2667,14 +2674,14 @@ const Render = (() => {
     const l = cellOf(r); if (r.cq === frameNo) return 0; if (!l || l.look !== Look.on) return r.cv ? 3 : 0; if (l.v !== r.cvn) return r.cv ? 2 : 0;
     const da = Math.abs(a - l.a), dl = Math.abs(L.lx - l.lx) + Math.abs(L.ly - l.ly) + Math.abs(L.contrast - l.con), z = spx / l.spx;
     if (l.kind !== kind || da > 0.45 || dl > 0.4 || z > 1.6 || z < 0.5) return 2;
-    return da > (kind ? 0.25 : 0.1) || dl > 0.05 || (z > 1.08 && l.k < QK) || z < 0.8 ? 1 : 0;
+    return closing(l) || da > (kind ? 0.25 : 0.1) || dl > 0.05 || (z > 1.08 && l.k < QK) || z < 0.8 ? 1 : 0;
   }
   // Classic: the shadow of a stone lies under all the stones, so it is a picture of its own (black, softer, half the size)
   function silOf(r, spx) {
     let l = r.scell; if (l && l.own !== r.poly) l = null; const k0 = Math.min(QK, spx * 1.25) * 0.6;
-    if (l && (l.k > k0 * 0.62 && l.k < k0 * 2.2 || silBudget < 1)) return l;
+    if (l && !(silBudget >= 1 && closing(l)) && (l.k > k0 * 0.62 && l.k < k0 * 2.2 || silBudget < 1)) return l;
     if (silBudget < 1) return null;
-    const n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + 6) * k0))); if (l && l.n !== n) { freeCell(l); l = null; } if (!l) { l = takeCell(n, r.poly); if (!l) return null; r.scell = l; }
+    const n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + 6) * k0))); if (l && (l.n !== n || closing(l))) { freeCell(l); l = null; } if (!l) { l = takeCell(n, r.poly); if (!l) return null; r.scell = l; }
     const g = l.c.getContext('2d'), p = r.poly; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(l.x, l.y, n, n); g.setTransform(k0, 0, 0, k0, l.x + n / 2, l.y + n / 2);
     g.fillStyle = 'rgb(10,8,6)'; g.beginPath(); for (let i = 0; i < p.length; i++) i ? g.lineTo(p[i].x, p[i].y) : g.moveTo(p[i].x, p[i].y); g.closePath(); g.fill(); l.k = k0; l.used = frameNo; silBudget--; return l;
   }
@@ -2718,7 +2725,7 @@ const Render = (() => {
   const sprOwn = new Set(), hasSpr = (r) => !!(r.cv && r.cv.width); let sprSweepT = 0, sprSim = null; const sprLive = new Set(), sprHeld = new Set();
   function sweepSprites(sim, dt) {
     if ((sprSweepT -= dt) > 0 && sprSim === sim) return;
-    sprSweepT = 0.25; sprSim = sim; sweepCells(45);
+    sprSweepT = 0.25; sprSim = sim; sweepCells(45); closeSheets();
     const live = sprLive, held = sprHeld; live.clear(); held.clear();
     for (const b of sim.rocks) { live.add(b.rock); if (b.rock.pcv) held.add(b.rock.pcv); }
     for (const r of sprOwn) if (!live.has(r)) { if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
@@ -2771,7 +2778,7 @@ const Render = (() => {
   // The loose grains are stamped from one sheet of small pictures (colour × size × sixteen directions), so a grain is one copy
   // instead of two paths and five changes of state, and the graphics chip can take them all in one go. A new colour or size waits
   // for the next picture (until then the nearest size is used), and new light repaints a few at a time.
-  let GH = 1024; const GN = 1024, SOLID = 256, grainAt = new Map(); let grainC = null, grainX = 0, grainY = 4, grainH = 0, grainGen = 1, grainSpx = 0, grainQ = 0, shineN = 0, solidN = 0; const grainWant = [], grainSets = [];
+  let GH = 704; const GN = 1024, SOLID = 256, grainAt = new Map(); let grainC = null, grainX = 0, grainY = 4, grainH = 0, grainGen = 1, grainSpx = 0, grainQ = 0, shineN = 0, solidN = 0; const grainWant = [], grainSets = [];
   function grainReset() { grainAt.clear(); grainSets.length = grainWant.length = 0; grainX = grainH = solidN = 0; grainY = 4; grainGen++; grainQ++; if (grainC) { const g = grainC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, GN, GH); } }
   // S: all directions of one colour and size. r: the radius it is painted with, x, y: its place, ok: it has been painted
   function grainPaint(S, L) {
@@ -2807,8 +2814,8 @@ const Render = (() => {
   }
   // a whole stone riding the stacker: a cell like the others'
   function prepChunk(p, L, spx) {
-    const l0 = p.cell && p.cell.own === p ? p.cell : null; if (litBudget < 1 || l0 && Math.abs(l0.a - p.rot) <= 0.25 && spx / l0.spx <= 1.6 && spx / l0.spx >= 0.5 && l0.look === Look.on) return;
-    const k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(8, Math.ceil((p.r * 3.2 + 4) * k))); let l = l0; if (l && l.n !== n) { freeCell(l); l = null; } if (!l) l = p.cell = takeCell(n, p); if (!l) return;
+    const l0 = p.cell && p.cell.own === p ? p.cell : null; if (litBudget < 1 || l0 && !closing(l0) && Math.abs(l0.a - p.rot) <= 0.25 && spx / l0.spx <= 1.6 && spx / l0.spx >= 0.5 && l0.look === Look.on) return;
+    const k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(8, Math.ceil((p.r * 3.2 + 4) * k))); let l = l0; if (l && (l.n !== n || closing(l))) { freeCell(l); l = null; } if (!l) l = p.cell = takeCell(n, p); if (!l) return;
     litBudget--; const g = l.c.getContext('2d'), keep = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(l.x, l.y, n, n); g.setTransform(k, 0, 0, k, l.x + n / 2, l.y + n / 2); ctx = g; try { chunkArt(p, L); } finally { ctx = keep; } l.a = p.rot; l.k = k; l.spx = spx; l.look = Look.on; l.used = frameNo;
   }
   function prepChunks(sim, L) { const spx = view.camZ * RS; for (const p of sim.parts) if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) prepChunk(p, L, spx); }
