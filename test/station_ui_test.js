@@ -116,8 +116,8 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
     const s2 = await p.evaluate(() => Career.load()); ok(s2.day === 61 && s2.sta.set.cone.css > k0 + 3 && s2.sta.seen.cone === 1, T + 'saved'); await p.click('#bOff'); await p.waitForTimeout(400); ok(await p.$('#bShift'), T + 'and on to the office');
     ok(!p.errs.length, T + 'no errors ' + p.errs.slice(0, 3).join(' | ')); await p.context().close();
   }
-  // Every machine, bare, with stone stuck in it: the player's own finger with sledge, pry bar and chain. A tool that cannot do it says why (once). HANDS=1: only this
-  { const [w, h] = SIZES[0], none = { breaker: false, auto: false, vfd: false, hydro: false, guard: false }, done = {};
+  // Every machine, bare, with stone stuck in it: the player's own finger with sledge, pry bar and chain. A tool that cannot do it says why (once). A run of its own: HANDS=1 (ONLY=mill,vsi: some machines)
+  if (process.env.HANDS) { const [w, h] = SIZES[0], none = { breaker: false, auto: false, vfd: false, hydro: false, guard: false }, done = {};
     for (const id of ['cone', 'gyr', 'hsi', 'sizer', 'rolls', 'mill', 'vsi'].filter(x => !process.env.ONLY || process.env.ONLY.includes(x))) {   // (a shift each; ONLY=mill,vsi: some)
       const up = id === 'hsi' ? { kjegle: false, cone: 0, hsi: true } : {}, s = big(up); s.up.kit = {}; for (const k of ['cone', 'gyr', 'hsi', 'sizer', 'rolls', 'mill', 'vsi']) s.up.kit[k] = { ...none }; if (up.hsi) s.up.kit.hsi.breaker = true; const p = await page(s, w, h), touch = await finger(p); await shift(p);
       {
@@ -143,7 +143,7 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
       }
       ok(!p.errs.length, 'hands: no errors ' + p.errs.slice(0, 2).join(' | ')); await p.context().close();
     }
-    ok(done.hammer && done.pry && done.lift, 'every tool has freed something: ' + JSON.stringify(done));
+    ok(process.env.ONLY || done.hammer && done.pry && done.lift, 'every tool has freed something: ' + JSON.stringify(done));
   }
   if (!process.env.HANDS) for (const [w, h] of SIZES) for (const up of w === 390 ? [{}, { kjegle: false, cone: 0, hsi: true }] : [{}]) {   // everything he can own, all in one shift
     const T = `${w}x${h}, the whole plant${up.hsi ? ' with the impact crusher' : ''}: `, s = big(up), p = await page(s, w, h, w === 390 && !up.hsi ? 'classic' : 'new'), G1 = jawG(s), shot = (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${w}_all${up.hsi ? 'h' : ''}_${n}.png` }); await shift(p); const touch = await finger(p);
@@ -171,6 +171,7 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
     ok(await sta(p, 'x => x.kept.length') <= 4, T + 'machines kept in memory: ' + await sta(p, 'x => x.kept.map(k => k.id).join()'));
     await p.evaluate(() => __rcSkip(8)); await until(p, () => p.$('#bOtNo')); await p.click('#bOtNo'); await p.waitForTimeout(700); const rep = await text(p, 'ovMain'); ok(/Shift over/.test(rep) && await p.evaluate(() => JSON.stringify(Machine.G)) === G1, T + 'the shift ends, the jaw\'s layout is back'); ok(!p.errs.length, T + 'no errors ' + p.errs.slice(0, 3).join(' | ')); await p.context().close();
   }
+  if (process.env.HANDS) { await b.close(); console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0); }
   { // nobody without another machine sees any of it
     const p = await page(company({}, { kjegle: false }), 360, 640); await shift(p); const touch = await finger(p); await flick(p, touch, 352, 350, -180, 0); ok(!(await vis(p, 'plantMap')) && !(await vis(p, 'stG')) && await sta(p) === 'jaw', 'only the jaw: no map, and a flick does nothing'); ok(!p.errs.length, 'no errors ' + p.errs.join(' | ')); await p.context().close();
   }
