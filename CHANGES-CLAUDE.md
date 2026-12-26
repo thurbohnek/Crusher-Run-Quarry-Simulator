@@ -1,6 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
 
+## 2026-12-26 kveld – butikken: én kjegle, resten kommer (gren `st-shop`, ikke pushet, ikke prøvd på telefon)
+- Kjegleknuseren er ett kort med tre størrelser (800, 1200, 1800): største stein, tonn i timen, hvilken kjeft den passer til, to priser og deler.
+- Hammermølle, sizer, firevalse og gyratory: bilde og «Coming soon», ingen pris, og `Career.offer` selger dem ikke (`Stations.OPEN`, ellers listen i career.js).
+- Slagknuser og VSI selges i de samme tilfellene og til samme pris som på main (353a970), kjøres av mannskapet: «Run it yourself: coming soon». Slagknuser kan byttes i kjegle, ikke omvendt.
+
 ## 26.12.2026 – one unbroken stream of stone (gren `machines`)
 - The jaw's belt delivers into a transfer hopper with a feeder; every belt starts under an outlet, skirt or chute and ends over a hopper, screen, bin or heap (`L.parts` in src/yard_draw.js says where the openings are, `yard_test` checks them all).
 - What lies on a belt is what the machines give now (`opt.plant[id] = { state, tph, mm }`): amount and size, empty when nothing comes, still when they stand.
