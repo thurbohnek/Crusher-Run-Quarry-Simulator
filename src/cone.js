@@ -223,7 +223,7 @@ class ConeSim {
   start() { const M = this.m; if (M.state !== 'stop') return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
   stop() { const M = this.m; if (M.state !== 'run') return false; M.state = 'stop'; this.emit('stop'); return true; }
   // ---------- what sticks: a long flat slab across the opening on one side, or a block the jaw let through, too big for the feed opening ----------
-  stuckPose(kind, s) { const k = s ? 1 : -1; return kind === 'slab' ? { x: k * 254, y: -92 + this.bowlB.y, a: k * -0.34 } : { x: k * 186, y: -262 + this.bowlB.y, a: k * 0.32 }; }
+  stuckPose(kind, s) { const k = s ? 1 : -1; return kind === 'slab' ? { x: k * 254, y: -92 + this.bowlB.y, a: k * -0.34 } : { x: k * 186, y: -240 + this.bowlB.y, a: k * 0.32 }; }
   addStuck(kind, x, y) {
     const u = this.rng, slab = kind === 'slab', L = slab ? 118 : 176, h = slab ? 24 : 104, S = slab ? [[-1, -0.5], [-0.8, -1], [0.55, -0.94], [1, -0.3], [0.93, 0.7], [0.2, 1], [-0.88, 0.8]] : [[-1, -0.35], [-0.62, -1], [0.3, -0.96], [0.92, -0.5], [1, 0.32], [0.5, 0.95], [-0.4, 1], [-0.92, 0.5]];
     const p = S.map(([a, b]) => ({ x: a * L + (u() - 0.5) * 8, y: b * h + (u() - 0.5) * 6, f: false })), c = Poly.centroid(p), b = this.addRock(p.map(q => ({ x: q.x - c.x, y: q.y - c.y, f: false })), x, y, 0.03, this.mat, { fol: 0 }); if (b) this.take(b.rock.mass); return b;
