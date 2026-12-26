@@ -860,14 +860,14 @@
   // a machine of its own is sold bare or fully equipped (Career.KIT_OF). With parts he has already, 'bare' brings those along
   function crusherBtns(id, o) {
     const b = Career.kitId(id) && o.state === 'buy' ? Career.offer(save, id, true) : null; if (!b || b.price >= o.price) return offerBtn(o, true);
-    const some = Career.kitId(id) !== 'vsi' && (save.up.kjegle || save.up.hsi) && ['cone', 'hsi'].includes(Career.kitId(id)) && Object.keys(save.up.kit[save.up.kjegle ? 'cone' : 'hsi'] || {}).some(p => save.up.kit[save.up.kjegle ? 'cone' : 'hsi'][p]);
+    const now = save.up.kjegle ? 'cone' : save.up.hsi ? 'hsi' : '', some = now && ['cone', 'hsi'].includes(Career.kitId(id)) && Career.kitMissing(save, now).length < Career.KIT_OF[now].length;
     const B = (x, bare, lab) => `<button class="btn sm buy wide two ${save.money >= x.price ? bare ? '' : 'pri' : 'short'}" ${bare ? `data-bare="${id}"` : `data-buy="${id}"`}><small>${lab}</small>${kr(x.price)}</button>`;
-    return B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
+    return '<div class="spec">Sledge, pry bar and chain come with it.</div>' + B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
   }
   // the parts still missing on a machine he owns, each with its price
   function kitHTML(id) {
     const L = Career.kitMissing(save, id); if (!L.length) return '';
-    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Without them you run it by hand. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Sledge, pry bar and chain come with it. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
   }
   let shopOpen = '';   // the machine whose details are open
   function crusherMore(id, o) {
