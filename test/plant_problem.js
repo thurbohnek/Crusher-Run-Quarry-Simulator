@@ -17,4 +17,5 @@ for (const [n, mk, jam, under] of M) for (const seed of (process.argv[2] || '7,1
   { const s = mk({ seed }); s.settle(); s.cause('steel'); const p = s.problem; ok(p && p.kind === 'steel', `${N}cause steel`); const t = run(s, 60, (s) => !s.problem); run(s, 90, (s) => s.bal.steelOut); ok(t > 0.4 && t < 45 && s.bal.steelOut === 1 && s.m.state === 'run' && err(s) < 1e-6, `${N}steel is through after ${t.toFixed(1)} s`); }
   { const s = mk({ seed }); s.settle(); s.cause('worn'); const p = s.problem; s.reline(); ok(p && p.kind === 'worn' && !s.problem && s.wear === 0, `${N}worn: new liners end it`); }
   { const s = mk({ seed }); for (const k of [jam, 'steel', 'trip', 'worn']) { s.cause(k); s.settle(); } ok(!s.problem && s.m.state === 'run' && err(s) < 1e-9, `${N}settle puts everything right`); }
+}
 console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
