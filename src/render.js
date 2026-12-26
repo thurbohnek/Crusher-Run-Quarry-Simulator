@@ -2616,7 +2616,7 @@ const Render = (() => {
     // no finished picture yet: the plain sprite, or a piece cut out of the stone it came from, or its colour
     unspot(); ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     if (r.cv) { const sz = r.cv.width / (r.cvk || QK); ctx.drawImage(r.cv, -sz / 2, -sz / 2, sz, sz); }
-    else if (r.pcv) { const ps = r.pcv.width / (r.pcvk || QK); polyPath(r.poly); ctx.clip(); ctx.drawImage(r.pcv, -r.pox - ps / 2, -r.poy - ps / 2, ps, ps); }
+    else if (r.pcv && r.pcv.width) { const ps = r.pcv.width / (r.pcvk || QK); polyPath(r.poly); ctx.clip(); ctx.drawImage(r.pcv, -r.pox - ps / 2, -r.poy - ps / 2, ps, ps); }
     else { polyPath(r.poly); ctx.fillStyle = `rgb(${r.mat.base[0]},${r.mat.base[1]},${r.mat.base[2]})`; ctx.fill(); }
     ctx.restore();
   }
