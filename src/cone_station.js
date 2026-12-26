@@ -21,14 +21,13 @@
   function make(s, o = {}) {
     const size = sizeOf(s), T = CONES[size], q = o.set && typeof o.set === 'object' ? o.set : {}, own = q.size === size;   // another cone since last time: its own setting
     let mat = 'gneis', mats = null; try { mats = MillBase.matsOf(s); } catch (e) { /* the usual rock */ } try { const d = Career.deposit(s); mat = Object.keys(d).sort((a, b) => d[b] - d[a]).find(k => MATS[k] && !MATS[k].soil) || mat; } catch (e) { /* the usual rock */ }
-    const sim = new ConeSim({ size, seed: o.seed, mat, mats, kit: o.kit, feed: o.feed, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
+    const sim = new ConeSim({ size, seed: o.seed, mat, mats, kit: o.kit, pile: o.pile, scale: o.scale, weather: o.weather, set: own ? q : {}, css: own && fin(q.css) ? clamp(q.css, T.css[0], T.css[1]) : undefined });
     if (own && fin(q.rpm)) sim.setRpm(clamp(q.rpm, T.rpm * 0.7, T.rpm * 1.25));
-    if (own && q.auto === false && fin(q.tph)) { sim.set.auto = false; sim.set.tph = clamp(q.tph, 0, T.tph[1] * 1.1); }
+    if (own && q.auto === false) sim.set.auto = false;
     // what stations.js asks of a machine, where cone.js does not say it itself
     if (!('good' in sim)) Object.defineProperty(sim, 'good', { get: () => good(sim) });
     if (!('tphNow' in sim)) Object.defineProperty(sim, 'tphNow', { get: () => sim.tphOut });
     const more = sim.settings; sim.settings = () => Object.assign({ css: sim.set.css, rpm: sim.set.rpm, auto: !!sim.set.auto, tph: Math.round(sim.set.tph || 0) }, more ? more.call(sim) : {}, { size });
-    if (sim.settle) sim.settle();                       // the first picture is a machine at work
     return sim;
   }
   const M0 = (s) => s.m.state;
@@ -47,24 +46,29 @@
     if (!s.has('guard') && s.rocks.some(b => b.rock.steel && b.y < -180)) return ['Steel on the belt! Tap it before it goes in.', 'bad'];
     if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
     if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the setting.', 'bad'];
-    if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight. Open the setting.', 'bad'];
-    if (s.loadS > 1.04) return ['Too much for the motor. Open the setting a little.', 'warn'];
-    if (s.holdFeed) return ['Hopper full. The feed waits.', ''];
-    if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Feed more.', 'warn'];
+    if (s.time - (s.spillT ?? -9) < 4) return ['Stone runs over the rim. Slow the feeder!', 'bad'];
+    if (s.level > 1.12) return ['Far too full: it will trip. Stop the feeder.', 'bad'];
+    if (s.loadS > 1.04) return ['Too much for the motor. Slow the feeder or open the setting.', 'bad'];
+    if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight or too full.', 'bad'];
+    if (s.level > 0.99) return ['Nearly too full. Slow the feeder a little.', 'warn'];
+    if (s.pile && !(s.pile.left > 1e-6)) return ['The pile is used up. Run the machine empty.', 'warn'];
+    if (!s.loader.busy && s.waiting() < 0.12) return [s.set.auto ? 'The dumper is on its way.' : 'The hopper is empty. Tip a load.', s.set.auto ? '' : 'warn'];
+    if (!(s.set.tph > 0)) return ['The feeder stands still.', 'warn'];
+    if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Speed up the feeder.', 'warn'];
     if (s.wear > 0.8) return ['The liners are nearly worn out. Change them.', 'warn'];
     if (s.cssTrue > s.tier.cssStd * 1.2 && s.set.css >= s.tier.cssStd) return ['Worn liners leave a wide gap. Close the setting a little.', 'warn'];
-    if (s.level > 1.04) return ['Nearly too full. Feed a little less.', 'warn'];
-    if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. A little more feed pays even better.', ''];
+    if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. Running well.', ''];
     return ['Filling the chamber.', ''];
   }
   Stations.add({
     id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT, SAY: { block: 'A block is stuck in the hopper.' },
     owned: (s) => !!s.up.kjegle, make,
     ui: {
-      views: { Close: ConeSim.near, Whole: [-1500, -860, 960, 1200], Side: [90, -170, 640, 460] },
+      views: { Close: ConeSim.near, Whole: ConeSim.far, Side: [90, -170, 640, 460] },
       rows: (s) => [
-        { id: 'feed', lab: 'Feed', min: 0, max: Math.round(s.tier.tph[1] * 1.1 / 10) * 10, step: 5, big: 10, get: () => s.set.auto ? (s.feedNow || 0) : s.set.tph, set: (v) => { s.set.auto = false; s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
-          auto: { get: () => s.set.auto, tog: () => { s.set.auto = !s.set.auto; if (!s.set.auto) s.set.tph = Math.round((s.feedNow || 0) / 5) * 5; return s.set.auto ? 'Auto: the feeder follows the level in the hopper.' : 'Manual feed: keep the level in the green.'; } } },
+        // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
+        { id: 'feed', lab: 'Feeder', min: 0, max: ConeSim.maxTph(s.tier), step: s.has('vfd') ? 5 : ConeSim.maxTph(s.tier) / 5, big: s.has('vfd') ? 10 : ConeSim.maxTph(s.tier) / 5, get: () => s.set.tph, set: (v) => { s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
+          auto: { get: () => s.set.auto, tog: () => { if (!s.has('auto')) return ['Feed control is not fitted.', 'warn']; s.set.auto = !s.set.auto; return s.set.auto ? 'The driver keeps coming. Watch the level: he does not.' : 'The driver waits. Press Feed for each load.'; } } },
         { id: 'css', lab: 'Setting', min: s.tier.css[0], max: s.tier.css[1], step: 1, get: () => s.set.css, set: (v) => s.setCss(v), show: (v) => `${n(v)} <small>mm</small>` },
         { id: 'rpm', lab: 'Speed', min: Math.round(s.tier.rpm * 0.7 / 10) * 10, max: Math.round(s.tier.rpm * 1.25 / 10) * 10, step: 10, get: () => s.set.rpm, set: (v) => s.setRpm(v), show: (v) => `${n(v)} <small>rpm</small>` }
       ],
@@ -75,12 +79,12 @@
       ],
       gauges: (s) => [
         { lab: 'Motor', sub: '', get: () => s.loadS || 0, max: 1.5, band: null, hot: 1.02 },
-        { lab: 'Level', sub: '', get: () => s.level, max: 1.2, band: LV, hot: 1.05 },
+        { lab: 'Level', sub: '', get: () => s.level, max: 1.5, band: LV, hot: 1.05 },
         { lab: 'Output', sub: () => n(s.tphOut) + ' t/h', get: () => s.tphOut / (s.tier.tph[1] * 0.72), max: 1, band: null, hot: 9 },
         { lab: 'Efficiency', sub: '', get: () => s.good || 0, max: 1, band: null, hot: 9 }
       ],
       tip,
-      help: ['Stone is squeezed between the swinging head and the bowl. Keep the chamber full: that is what pays.', 'A block stuck in the hopper? Split it with the sledge. A slab further down? Stop, then the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
+      help: ['Tip loads into the hopper and set the feeder so that the chamber stays full, but not over the rim. Nobody stops it for you.', 'A block stuck in the hopper? Split it with the sledge. A slab further down? Stop, then the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
     }
   });
 })();
