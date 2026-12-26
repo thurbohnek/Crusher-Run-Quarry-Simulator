@@ -498,6 +498,8 @@ const Render = (() => {
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
     const E = plantBox(sim), Q = Yard.reach(sim) || [E.x0, E.x1]; cx = clamp(cx, Q[0], Q[1]); cy = clamp(cy, Math.min(E.y0 + 300, 700, 1130 - (Look.LINE() + 40 - CY) / Z), 1150 - lerp(Look.LINE() - 50 - CY, 120, clamp((1000 * Z / sim.mmpx - 40) / 180, 0, 1)) / Z);   // (never mostly ground)
+    // in "Show all" the ground line stays where it is on the screen: the picture grows up and sideways from it. Near the close-up the view is free
+    if (!sim.isPlant) { const u = clamp((Z / Z0 - 0.5) / 0.35, 0, 1), w = u * u * (3 - 2 * u); if (w < 1) cy = lerp(1130 - (Look.LINE() - CY) / Z, cy, w); }
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
   function plantBox(sim) {
@@ -507,26 +509,23 @@ const Render = (() => {
   }
   function zoomAt(sim, sx, sy, f) {
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
-    cam.uz = clamp(cam.uz * f, 0.008 / c.Z0, 3.2 / c.Z0);
+    cam.uz = clamp(cam.uz * f, Math.min(0.94 * fitZ(sim), c.Z) / c.Z0, 3.2 / c.Z0);
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
     cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
   function panBy(sim, dx, dy) { const c = camBase(sim); cam.cx = c.cx - dx / c.Z; cam.cy = c.cy - dy / c.Z; }
   function resetView() { cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
-  // overview: the whole plant from the stockpile to the tipping ramp
-  function showAll(sim) {
-    // from the stockpile to the truck standing on the ramp (not the empty road behind it)
-    const { x0, x1, y0 } = plantBox(sim), y1 = 1260;
-    const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
-    cam.uz = clamp(Z / Z0, 0.008 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
-    // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
-    // over the tool bar in this view (shell.html .far) instead of covering the crusher
-    const oy = Look.frameAll(sim, Zr, 250 + FT, y0) - 1130 * Zr;
-    cam.cx = (x0 + x1) / 2; cam.cy = (CY - oy) / Zr; cam.zT = 0.35;
+  // the scale at which the whole line is in the picture, and the one "Show all" opens at: never so small that the machines cannot be read
+  const fitZ = (sim) => { const { x0, x1, y0 } = plantBox(sim); return Math.min(712 / (x1 - x0), (Look.LINE() - 230 - FT) / (1130 - y0)); }, READ = 26;   // READ: screen units per metre
+  // "Show all": the whole plant, or as much of it as can be read, round the machine he was at (id); all: every bit of it
+  function showAll(sim, id, all) {
+    const { x0, x1 } = plantBox(sim), Z0 = baseZ(sim), F = fitZ(sim), Z = all ? F : Math.max(F, READ * sim.mmpx / 1000), half = 360 / Z, m = id && Yard.layout(sim).m[id];
+    let cx = Z > F * 1.001 ? m ? m.x / sim.mmpx : 1100 + 1900 / sim.mmpx - half : (x0 + x1) / 2; if (x1 - x0 > half * 2) cx = clamp(cx, x0 + half, x1 - half);
+    cam.uz = Z / Z0; cam.cx = cx; cam.cy = 1130 - (Look.LINE() - CY) / Z; cam.zT = 0.35;
   }
   // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
   function pullOut(sim, u) {
-    showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
+    showAll(sim, null, true); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
     const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
     cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0;
   }
@@ -746,7 +745,9 @@ const Render = (() => {
     }
     if (key === sceneKey) {
       if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
-      if ((planeIdle += dt || 0.016) > 1.5) dropPlanes(); moveN = 0;
+      planeIdle += dt || 0.016; moveN = 0;
+      // "Show all" is a view one drags along: its planes are kept ready, painted a little at a time while it rests, so the first drag has them
+      if (!sim.isPlant && isFar(sim)) { if (camStill > 0.35 && !sJob && !mq && (frameNo & 1)) { let q = null; for (const n of PL) { const p = planes[n]; if (!p || p.fam !== layerGen || !planeFits(p, planeMap(n, sim, p.cam, C)) || planeSoon(p, planeMap(n, sim, p.cam, C))) { q = n; break; } } if (q) planeStep(q, sim, weather, C, L, baseK); } } else if (planeIdle > 1.5) dropPlanes();
       if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
       show(); return;
     }
@@ -2174,7 +2175,7 @@ const Render = (() => {
   function drawScaleBar(sim, cam) {
     const perM = 1000 / sim.mmpx * cam.Z;              // screen units per metre
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
-    const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 148 : 0);   // over the gauges when they stand in a row
+    const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 206 : 0);   // over the gauges when they stand in a row
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
     // the label stays at least ~10.5 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
     const fs = Math.max(17, 10.5 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
@@ -2952,5 +2953,5 @@ const Render = (() => {
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ yardAt: Yard.yardAt, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, yardBoard: Yard.boardAt, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
