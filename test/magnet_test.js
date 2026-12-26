@@ -10,7 +10,7 @@ const save = (tier, up) => { const s = C.newGame('Rock Ltd'); Object.assign(s, {
   const b = await chromium.launch({ args: ['--mute-audio'] });
   for (const [tier, look] of [[0, 'classic'], [0, 'new'], [1, 'new']]) {
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), errs = [];
-    await c.addInitScript(([s, l]) => { if (!localStorage.getItem('zz')) { localStorage.setItem('zz', '1'); localStorage.setItem('rc_save_v5', s); localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_look', l); } }, [JSON.stringify(save(tier, { magnet: true })), look]);
+    await c.addInitScript(([s, l]) => { if (!localStorage.getItem('zz')) { localStorage.setItem('zz', '1'); localStorage.setItem('rc_save_v5', s); localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_look_card', '1'); localStorage.setItem('rc_look', l); } }, [JSON.stringify(save(tier, { magnet: true })), look]);
     const html = fs.readFileSync(DIR + '/index.html', 'utf8').replace('window.__rcSim = () => DEV() ?', 'window.__rcSim = () => true ?');
     await c.route('**/*', r => r.request().url().startsWith('http://t.local/') ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); const T = `PE ${tier} ${look}: `;

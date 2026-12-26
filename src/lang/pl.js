@@ -1882,5 +1882,21 @@ texts: {
 'More speed makes more sand.': 'Większe obroty dają więcej piasku.',
 'The cascade lets stone past the rotor for more tonnes.': 'Kaskada puszcza kamień obok wirnika: więcej ton.',
 'Is something stuck?': 'Coś utknęło?',
-'Tap it until it breaks loose.': 'Stukaj, aż się oderwie.'
+'Tap it until it breaks loose.': 'Stukaj, aż się oderwie.',
+
+// ---------- handbook, milestones, type plates ----------
+'Running other machines': 'Praca na innych maszynach',
+'Every machine you own runs at the same time.': 'Wszystkie twoje maszyny pracują jednocześnie.',
+'The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it.': 'Plan pod górnym paskiem pokazuje, gdzie stoją: stuknij maszynę, żeby do niej przejść, albo przesuń obraz w jej stronę.',
+'A red lamp means a machine needs you.': 'Czerwona lampka oznacza, że maszyna cię potrzebuje.',
+'The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus.': 'Załoga po chwili się nią zajmie, ale z tobą pójdzie szybciej, a dobrze prowadzona maszyna daje premię.',
+'The jaw keeps crushing while you are away.': 'Szczękowa kruszy dalej, gdy cię nie ma.',
+'Save up, or borrow against the machines in the Bank.': 'Odłóż pieniądze albo weź w Banku kredyt pod zastaw maszyn.',
+'Chippings and fine aggregate: the best prices.': 'Grysy i drobne kruszywo mają najlepsze ceny.',
+'Feed opening {n0} mm · max block {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t': 'Wlot {n0} mm · bryły do {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} obr/min · {n8} t',
+'The biggest cone in the catalogue, with automatic setting.': 'Największa stożkowa w katalogu, z automatyczną regulacją.',
+'Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best.': 'Dwa razy wydajniejsza niż 250 kW i daje więcej drobnego grysu 4/8, za który płacą najlepiej.',
+'Chippings pay 8% more, and flakiness goes down 6.': 'Grys płatny o 8% lepiej, a płaskość spada o 6.',
+'DR-4×660': 'DR-4×660',
+'TS-2×950': 'TS-2×950'
 } });

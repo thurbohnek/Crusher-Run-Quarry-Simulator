@@ -14,7 +14,7 @@
     const S = {}; let turnF = -1;
     const level = (cap) => { const q = QK / RS; return Math.min(cap, q <= 0.55 ? 0.5 : q <= 0.8 ? 0.75 : q <= 1.05 ? 1 : 1.5) * RS; };
     function pic(id, k, now, make) {
-      let s = S[id]; if (!s || s.look !== Look.tag || s.rs !== RS) { if (s) for (const v of s.v) drop(v.c); s = S[id] = { look: Look.tag, rs: RS, v: [] }; }
+      let s = S[id]; if (!s || s.look !== Look.tag || s.lang !== I18N.paint || s.rs !== RS) { if (s) for (const v of s.v) drop(v.c); s = S[id] = { look: Look.tag, lang: I18N.paint, rs: RS, v: [] }; }
       let v = s.v.find(x => x.k === k); if (v) return v; if (s.v.length && !now && turnF === frameNo) return s.v.reduce((a, b) => Math.abs(a.k - k) < Math.abs(b.k - k) ? a : b);
       if (!now) turnF = frameNo; v = { k, c: make() }; s.v.push(v); if (s.v.length > 3) drop(s.v.shift().c); made(); return v;
     }

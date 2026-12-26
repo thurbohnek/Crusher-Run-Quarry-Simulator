@@ -1886,5 +1886,21 @@ texts: {
 'More speed makes more sand.': 'Plus de vitesse donne plus de sable.',
 'The cascade lets stone past the rotor for more tonnes.': 'La cascade laisse passer de la pierre à côté du rotor : plus de tonnes.',
 'Is something stuck?': 'Quelque chose est coincé ?',
-'Tap it until it breaks loose.': 'Touche jusqu’à ce que ça se décroche.'
+'Tap it until it breaks loose.': 'Touche jusqu’à ce que ça se décroche.',
+
+// ---------- handbook, milestones, type plates ----------
+'Running other machines': 'Conduire les autres machines',
+'Every machine you own runs at the same time.': 'Toutes tes machines tournent en même temps.',
+'The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it.': 'Le plan sous la barre du haut montre où elles sont : touche une machine pour y aller, ou glisse l’image vers elle.',
+'A red lamp means a machine needs you.': 'Un voyant rouge veut dire qu’une machine a besoin de toi.',
+'The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus.': 'L’équipe finit par s’en occuper, mais tu vas plus vite, et une machine bien conduite rapporte un bonus.',
+'The jaw keeps crushing while you are away.': 'Les mâchoires continuent de concasser en ton absence.',
+'Save up, or borrow against the machines in the Bank.': 'Économise, ou emprunte à la Banque avec les machines en garantie.',
+'Chippings and fine aggregate: the best prices.': 'Sable et gravillons : les meilleurs prix.',
+'Feed opening {n0} mm · max block {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t': 'Ouverture {n0} mm · bloc maxi {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} tr/min · {n8} t',
+'The biggest cone in the catalogue, with automatic setting.': 'Le plus gros cône du catalogue, à réglage automatique.',
+'Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best.': 'Deux fois la capacité du cône 250 kW, et plus de 4/8 fin, le mieux payé.',
+'Chippings pay 8% more, and flakiness goes down 6.': 'Les gravillons sont payés 8% de plus, et l’aplatissement baisse de 6.',
+'DR-4×660': 'DR-4×660',
+'TS-2×950': 'TS-2×950'
 } });

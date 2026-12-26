@@ -1550,7 +1550,7 @@ texts: {
 'Try again tomorrow.': 'Попробуй завтра.',
 /* panel, max 12 */ '{n0} t/h out': '{n0} т/ч',
 /* panel: what is left of them in %, max 13 */ 'Wear parts {n0}': 'Детали {n0}',
-/* panel, max 24 */ '{n0} for running it well': '{n0} за управление',
+/* panel, max 24 */ '{n0} for running it well': '{n0} за работу',
 /* panel, max 24 */ 'Bonus: {n0} on AUTO': 'Бонус: {n0} на AUTO',
 /* panel, max 26 */ 'Run it well for a bonus': 'Бонус за управление',
 
@@ -1884,5 +1884,21 @@ texts: {
 'More speed makes more sand.': 'Выше обороты — больше песка.',
 'The cascade lets stone past the rotor for more tonnes.': 'Каскад пускает камень мимо ротора: больше тонн.',
 'Is something stuck?': 'Что-то застряло?',
-'Tap it until it breaks loose.': 'Нажимай, пока не отвалится.'
+'Tap it until it breaks loose.': 'Нажимай, пока не отвалится.',
+
+// ---------- handbook, milestones, type plates ----------
+'Running other machines': 'Работа на других машинах',
+'Every machine you own runs at the same time.': 'Все твои машины работают одновременно.',
+'The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it.': 'Схема под верхней панелью показывает, где они стоят: нажми на машину, чтобы перейти к ней, или смахни картинку в её сторону.',
+'A red lamp means a machine needs you.': 'Красная лампа значит, что машине нужна помощь.',
+'The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus.': 'Бригада со временем разберётся, но с тобой выйдет быстрее, а за хорошую работу на машине идёт бонус.',
+'The jaw keeps crushing while you are away.': 'Щековая дробит дальше, пока тебя нет.',
+'Save up, or borrow against the machines in the Bank.': 'Накопи или возьми в банке кредит под машины.',
+'Chippings and fine aggregate: the best prices.': 'Мелкий щебень — самые хорошие цены.',
+'Feed opening {n0} mm · max block {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t': 'Зев {n0} мм · глыба до {n1} мм · CSS {n2}–{n3} мм · {n4}–{n5} т/ч · {n6} кВт · {n7} об/мин · {n8} т',
+'The biggest cone in the catalogue, with automatic setting.': 'Самая большая конусная в каталоге, щель держит сама.',
+'Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best.': 'Вдвое производительнее конусной на 250 кВт и даёт больше мелкого 4/8, за который платят лучше всего.',
+'Chippings pay 8% more, and flakiness goes down 6.': 'Щебень дороже на 8%, лещадность ниже на 6.',
+'DR-4×660': 'DR-4×660',
+'TS-2×950': 'TS-2×950'
 } });

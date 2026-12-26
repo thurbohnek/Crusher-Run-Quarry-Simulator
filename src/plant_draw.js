@@ -54,7 +54,7 @@
   // a baked picture, kept for the machine that is shown. Another zoom step: at most one is painted anew each frame, the others are stretched until then
   let plantPics = {}; const plantSets = {}, PIC_PX = 3.2e6; let plantOwner = '';
   function plantSpr(id, x0, y0, x1, y1, f, o) {
-    const A = (x1 - x0) * (y1 - y0), k = Math.min(Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
+    const A = (x1 - x0) * (y1 - y0), k = Math.min(Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + I18N.paint + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
     if (s && s.key !== key && s.tag === Look.tag && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
     if (!s || s.key !== key) {
       const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(c.width / (x1 - x0), 0, 0, c.height / (y1 - y0), -x0 * c.width / (x1 - x0), -y0 * c.height / (y1 - y0)); const keep = ctx; ctx = g; try { f(); } finally { ctx = keep; }
@@ -404,7 +404,7 @@
     }
     function plate(sim) {
       const g = ctx, T = sim.tier; spr('conePlate' + T.id, 552, 866, 706, 996, () => { const g = ctx, f = '"Barlow Condensed", "Arial Narrow", sans-serif', put = (t, b, z, y) => { g.font = `${b} ${z}px ${f}`; const w = g.measureText(t).width; if (w > 126) g.font = `${b} ${z * 126 / w}px ${f}`; g.fillText(t, 565, y); }; g.fillStyle = '#d6cfbe'; g.fillRect(556, 876, 144, 108); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(560, 880, 136, 100); g.fillStyle = '#2a2721'; g.textAlign = 'left';
-        put(T.name.toUpperCase(), 700, 26, 905); put(`${T.kw} kW · ${(T.kg / 1000).toFixed(T.kg < 1e4 ? 1 : 0)} t`, 600, 19, 927); put(`${T.css[0]}–${T.css[1]} mm`, 600, 19, 948); }, { light: 0 });
+        put(T.name.toUpperCase(), 700, 26, 905); put(I18N.t(`${T.kw} kW · ${(T.kg / 1000).toFixed(T.kg < 1e4 ? 1 : 0)} t`), 600, 19, 927); put(I18N.t(`${T.css[0]}–${T.css[1]} mm`), 600, 19, 948); }, { light: 0 });
       const n = Math.ceil((1 - sim.wear) * 5 - 0.001); for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? n > 2 ? '#5f9e3e' : n > 1 ? '#d99a1c' : '#c93a22' : '#a29c8e'; g.fillRect(566 + i * 25, 958, 21, 13); }   // what is left of the liners
     }
     // the pry bar: its tip in the gap between the slab and the bowl; as the work goes on it leans over and lifts the slab

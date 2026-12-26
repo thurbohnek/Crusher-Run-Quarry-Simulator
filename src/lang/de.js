@@ -989,5 +989,21 @@ texts: {
 'More speed makes more sand.': 'Mehr Tempo macht mehr Sand.',
 'The cascade lets stone past the rotor for more tonnes.': 'Die Kaskade lässt Stein am Rotor vorbei: mehr Tonnen.',
 'Is something stuck?': 'Steckt etwas fest?',
-'Tap it until it breaks loose.': 'Tippe darauf, bis es sich löst.'
+'Tap it until it breaks loose.': 'Tippe darauf, bis es sich löst.',
+
+// ---------- handbook, milestones, type plates ----------
+'Running other machines': 'Andere Maschinen fahren',
+'Every machine you own runs at the same time.': 'Alle deine Maschinen laufen gleichzeitig.',
+'The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it.': 'Die Karte unter der oberen Leiste zeigt, wo sie stehen: Tippe auf eine, um hinzugehen, oder wische das Bild in ihre Richtung.',
+'A red lamp means a machine needs you.': 'Eine rote Lampe heißt: Eine Maschine braucht dich.',
+'The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus.': 'Die Mannschaft kommt nach einer Weile, aber du bist schneller, und eine gut gefahrene Maschine bringt einen Bonus.',
+'The jaw keeps crushing while you are away.': 'Der Backenbrecher arbeitet weiter, während du weg bist.',
+'Save up, or borrow against the machines in the Bank.': 'Spare darauf oder leih dir bei der Bank Geld auf die Maschinen.',
+'Chippings and fine aggregate: the best prices.': 'Splitt und feine Körnungen: die besten Preise.',
+'Feed opening {n0} mm · max block {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t': 'Brechmaul {n0} mm · Block bis {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} U/min · {n8} t',
+'The biggest cone in the catalogue, with automatic setting.': 'Der größte Kegelbrecher im Katalog, mit automatischer Spaltverstellung.',
+'Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best.': 'Doppelte Leistung des 250-kW-Kegelbrechers und mehr vom feinen 4/8, das am meisten bringt.',
+'Chippings pay 8% more, and flakiness goes down 6.': 'Splitt bringt 8% mehr, und die Plattigkeit sinkt um 6.',
+'DR-4×660': 'DR-4×660',
+'TS-2×950': 'TS-2×950'
 } });

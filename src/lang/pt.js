@@ -1877,5 +1877,21 @@ texts: {
 'More speed makes more sand.': 'Mais velocidade faz mais areia.',
 'The cascade lets stone past the rotor for more tonnes.': 'A cascata deixa a pedra passar ao lado do rotor: mais toneladas.',
 'Is something stuck?': 'Há algo preso?',
-'Tap it until it breaks loose.': 'Toque até soltar.'
+'Tap it until it breaks loose.': 'Toque até soltar.',
+
+// ---------- handbook, milestones, type plates ----------
+'Running other machines': 'Operar as outras máquinas',
+'Every machine you own runs at the same time.': 'Todas as suas máquinas rodam ao mesmo tempo.',
+'The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it.': 'O mapa embaixo da barra do topo mostra onde elas ficam: toque numa para ir até lá ou deslize a imagem na direção dela.',
+'A red lamp means a machine needs you.': 'Uma luz vermelha quer dizer que uma máquina precisa de você.',
+'The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus.': 'A equipe chega depois de um tempo, mas com você vai mais rápido, e uma máquina bem operada dá bônus.',
+'The jaw keeps crushing while you are away.': 'O britador de mandíbulas continua britando enquanto você está fora.',
+'Save up, or borrow against the machines in the Bank.': 'Junte dinheiro ou pegue um empréstimo no Banco, com as máquinas como garantia.',
+'Chippings and fine aggregate: the best prices.': 'Pedrisco e brita fina: os melhores preços.',
+'Feed opening {n0} mm · max block {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t': 'Boca {n0} mm · bloco até {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t',
+'The biggest cone in the catalogue, with automatic setting.': 'O maior cônico do catálogo, com ajuste automático.',
+'Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best.': 'O dobro da capacidade do cônico de 250 kW e mais do 4/8 fino, que rende mais.',
+'Chippings pay 8% more, and flakiness goes down 6.': 'O pedrisco rende 8% a mais, e a lamelaridade cai 6.',
+'DR-4×660': 'DR-4×660',
+'TS-2×950': 'TS-2×950'
 } });

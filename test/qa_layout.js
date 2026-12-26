@@ -81,7 +81,7 @@ function sizes() {
   let shotN = 0;
   async function page(vw, vh, save, tour) {
     const ctx = await b.newContext({ viewport: { width: vw, height: vh }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await ctx.addInitScript(([sv, tour]) => { try { localStorage.setItem('rc_kit.dev', '1'); if (!sessionStorage.getItem('seeded')) { if (sv) localStorage.setItem('rc_save_v5', sv); else localStorage.removeItem('rc_save_v5'); sessionStorage.setItem('seeded', '1'); } } catch (e) {} if (!tour) window.RC_NOTOUR = 1; }, [save ? JSON.stringify(save) : '', !!tour]);
+    await ctx.addInitScript(([sv, tour]) => { try { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_look_card', '1'); if (!sessionStorage.getItem('seeded')) { if (sv) localStorage.setItem('rc_save_v5', sv); else localStorage.removeItem('rc_save_v5'); sessionStorage.setItem('seeded', '1'); } } catch (e) {} if (!tour) window.RC_NOTOUR = 1; }, [save ? JSON.stringify(save) : '', !!tour]);
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
     await p.route('http://test.local/', r => r.fulfill({ contentType: 'text/html', body: HTML }));
     await p.goto('http://test.local/'); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600);

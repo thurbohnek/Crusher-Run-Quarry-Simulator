@@ -94,7 +94,7 @@
       cabin(g);
     }
     function nameplate(g, sim) {
-      const T = sim.tier, f = '"Barlow Condensed", "Arial Narrow", sans-serif', put = (t, b, z, y) => { g.font = `${b} ${z}px ${f}`; const w = g.measureText(t).width; if (w > 292) g.font = `${b} ${z * 292 / w}px ${f}`; g.fillText(t, 696, y); }; g.fillStyle = '#d6cfbe'; g.fillRect(676, 104, 326, 142); g.strokeStyle = '#3a372f'; g.lineWidth = 3; g.strokeRect(682, 110, 314, 130); g.fillStyle = '#2a2721'; g.textAlign = 'left'; put(T.name.toUpperCase(), 700, 46, 156); put(`${T.kw} kW · ${T.kg / 1000} t`, 600, 31, 192); put(`${I18N.t('Setting')} ${T.css[0]}–${T.css[1]} mm`, 600, 31, 226);
+      const T = sim.tier, f = '"Barlow Condensed", "Arial Narrow", sans-serif', put = (t, b, z, y) => { g.font = `${b} ${z}px ${f}`; const w = g.measureText(t).width; if (w > 292) g.font = `${b} ${z * 292 / w}px ${f}`; g.fillText(t, 696, y); }; g.fillStyle = '#d6cfbe'; g.fillRect(676, 104, 326, 142); g.strokeStyle = '#3a372f'; g.lineWidth = 3; g.strokeRect(682, 110, 314, 130); g.fillStyle = '#2a2721'; g.textAlign = 'left'; put(T.name.toUpperCase(), 700, 46, 156); put(I18N.t(`${T.kw} kW · ${T.kg / 1000} t`), 600, 31, 192); put(I18N.t('Setting') + ' ' + I18N.t(`${T.css[0]}–${T.css[1]} mm`), 600, 31, 226);
     }
     function motor(g, sim) {
       const x = 800, y = 920; void sim; conCut(g, [[700, 1062], [xR() - 92, 1062], [xR() - 92, 1190], [700, 1190]], 2); cyl(g, 560, y + 34, 150, 44, [150, 154, 160], false); box(g, 690, y + 8, 46, 96, [206, 160, 30], 6); g.fillStyle = 'rgba(4,7,18,.5)'; g.fillRect(x - 40, 1056, 220, 9);

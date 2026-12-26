@@ -1876,5 +1876,21 @@ texts: {
 'More speed makes more sand.': 'Más velocidad da más arena.',
 'The cascade lets stone past the rotor for more tonnes.': 'La cascada deja pasar piedra junto al rotor: más toneladas.',
 'Is something stuck?': '¿Hay algo atascado?',
-'Tap it until it breaks loose.': 'Toca hasta que se suelte.'
+'Tap it until it breaks loose.': 'Toca hasta que se suelte.',
+
+// ---------- handbook, milestones, type plates ----------
+'Running other machines': 'Manejar otras máquinas',
+'Every machine you own runs at the same time.': 'Todas tus máquinas funcionan a la vez.',
+'The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it.': 'El mapa bajo la barra de arriba muestra dónde están: toca una para ir allí o desliza la imagen hacia ella.',
+'A red lamp means a machine needs you.': 'Una luz roja significa que una máquina te necesita.',
+'The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus.': 'El equipo acaba llegando, pero tú tardas menos, y una máquina bien llevada da un bono.',
+'The jaw keeps crushing while you are away.': 'La trituradora de mandíbulas sigue triturando mientras no estás.',
+'Save up, or borrow against the machines in the Bank.': 'Ahorra o pide un préstamo en el Banco con las máquinas como garantía.',
+'Chippings and fine aggregate: the best prices.': 'Gravilla y material fino: los mejores precios.',
+'Feed opening {n0} mm · max block {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t': 'Boca {n0} mm · bloque máx. {n1} mm · CSS {n2}–{n3} mm · {n4}–{n5} t/h · {n6} kW · {n7} rpm · {n8} t',
+'The biggest cone in the catalogue, with automatic setting.': 'El cono más grande del catálogo, con ajuste automático.',
+'Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best.': 'El doble de capacidad que el cono de 250 kW y más del fino 4/8, que es lo que mejor se paga.',
+'Chippings pay 8% more, and flakiness goes down 6.': 'La gravilla se paga un 8% más y la lajosidad baja 6.',
+'DR-4×660': 'DR-4×660',
+'TS-2×950': 'TS-2×950'
 } });

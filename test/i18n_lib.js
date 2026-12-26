@@ -52,14 +52,17 @@ function rich() { const s = Career.newGame('Granite & Co'); s.seed = 7; s.day = 
   s.contracts = [O(1, 'f816', 5000, { due: 121, made: 100 })]; return s; }
 function estate() { const s = rich(); Career.buyQuarry(s, 1); Career.buyQuarry(s, 2); Career.hireManager(s, 0); Object.assign(s.up, { cone: 2, power: true, screen2: true, wash: true, rail: true }); return s; }
 
+// every machine that has a place of its own on the map
+function plantAll() { const s = rich(); Object.assign(s.up, { kjegle: true, cone: 1, hsi: false, vsi: true, mill: true, sizer: true, rolls: true, gyr: true }); return s; }
+
 async function open(b, save, o = {}) {
   const ctx = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, deviceScaleFactor: o.dpr || 1, hasTouch: true, isMobile: true, locale: o.locale || 'en-US' });
-  await ctx.addInitScript(([sv, ex, lang, tour]) => {
-    try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('rc_kit.dev', '1'); if (sv) localStorage.setItem('rc_save_v5', sv); if (ex) localStorage.setItem('rc_shift', ex); if (lang) localStorage.setItem('rc_lang', lang); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
+  await ctx.addInitScript(([sv, ex, lang, tour, card]) => {
+    try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('rc_kit.dev', '1'); if (sv) localStorage.setItem('rc_save_v5', sv); if (ex) localStorage.setItem('rc_shift', ex); if (lang) localStorage.setItem('rc_lang', lang); if (!card) localStorage.setItem('rc_look_card', '1'); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
     if (!tour) window.RC_NOTOUR = 1;
     Math.random = () => 0.37;   // the same weather and offers every time
     window.__canvas = new Set(); const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__canvas.add(String(t)); return f.call(this, t, ...a); };
-  }, [save ? JSON.stringify(save) : null, o.shift ? JSON.stringify(o.shift) : null, o.lang || null, !!o.tour]);
+  }, [save ? JSON.stringify(save) : null, o.shift ? JSON.stringify(o.shift) : null, o.lang || null, !!o.tour, !!o.card]);
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   const body = fs.readFileSync(o.html || HTML, 'utf8');
   await p.route('**/*', r => r.abort());   // nothing leaves the machine
@@ -101,6 +104,18 @@ async function tour(b, o, see) {
     await said(/^Nothing comes out: a block/); await see('help-block', p); await p.waitForSelector('#goal.ord', { timeout: 15000 }).catch(() => console.log('no order strip')); await p.click('#goal', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(150); await see('order-strip', p);
     await p.click('#tMotor'); await said(/^The crusher stands still/); await see('help-start', p); });
   await office(orders2(), 'orders2');
+  // the card about the two looks, once for a company that has played before
+  await T(small(), async (p) => { await p.click('#bCont'); await p.waitForSelector('#lookCard', { timeout: 15000 }); await see('look-card', p); await p.click('#lookOk'); }, { tour: true, card: true });
+  // the shop: a machine opened, one in part exchange, too little money
+  await office(Object.assign(mid(), { econ: 6, money: 9e6 }), 'shop', async (p) => { await p.click('[data-t="equipment"]'); for (const id of ['T3', 'cone2', 'mill', 'gyr', 'hsi']) if (await p.$(`[data-more="${id}"]`)) { await p.click(`[data-more="${id}"]`); await p.waitForTimeout(80); await see('shop-' + id, p); }
+    for (const id of ['cone1', 'gyr']) if (await p.$(`[data-buy="${id}"]`)) { await p.click(`[data-buy="${id}"]`); await p.waitForTimeout(120); await see('shop-tap-' + id, p); } });
+  // every machine the player can run himself: running, stopped, and its help
+  await T(plantAll(), async (p) => { await p.click('#bCont'); await p.waitForTimeout(400); await p.cards(); await p.click('#bShift'); await p.waitForTimeout(1200);
+    if (o.quick && o.w === 390) return;   // (one phone size is enough: it takes a while)
+    for (const id of await p.$$eval('#plantMap [data-go]', L => L.map(e => e.dataset.go).filter(k => k !== 'jaw'))) {
+      await p.click(`#plantMap [data-go="${id}"]`, { timeout: 20000 }); await p.waitForFunction(() => document.querySelectorAll('#stTools .tb').length > 2 && !document.getElementById('stG').classList.contains('hidden'), null, { timeout: 30000 }); await p.waitForTimeout(1500); await see('station-' + id, p);
+      if (await p.$('#stQ')) { await p.click('#stQ'); await p.waitForTimeout(100); await see('station-help-' + id, p); await p.click('#stHelpOk'); }
+      await p.click('#stPower'); await p.waitForTimeout(700); await see('station-stop-' + id, p); await p.waitForTimeout(500); } }, { track: true });
   // an order finished in the shift, the last one, none left
   const crush = (p, t) => p.evaluate((t) => { const D = __rcSim().D; [.16, .04, .07, .28, .3, .11, .04].forEach((v, i) => { D.hist[i] += v * t; }); D.tonnes += t; D.fedT += t; D.byMat.gneis = (D.byMat.gneis || 0) + t; }, t);
   const news = async (book, n, t) => T(Object.assign(orders1(), { contracts: book, offers: [] }), async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await p.cards(); await see(n + '-office', p); await p.click('#bShift'); await p.waitForTimeout(500); await crush(p, t); await p.waitForSelector('#notice:not(.hidden)', { timeout: 30000 }).catch(() => console.log('no notice: ' + n)); await see(n, p); await p.click('#goal', { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(150); await see(n + '-strip', p); await quit(p); await see(n + '-report', p); });
@@ -148,4 +163,4 @@ const reports = (p) => p.evaluate((saves) => {
   }
   return [...out];
 }, [small(), mid(), late(), finale(), rich(), estate()].map(s => JSON.stringify(s)));
-module.exports = { chromium, L, Career, HTML, open, tour, reports, cuts, saves: { mid, late, finale, moves, over, old1, small, orders1, orders2, rich, estate } };
+module.exports = { chromium, L, Career, HTML, open, tour, reports, cuts, saves: { mid, late, finale, moves, over, old1, small, orders1, orders2, rich, estate, plantAll } };
