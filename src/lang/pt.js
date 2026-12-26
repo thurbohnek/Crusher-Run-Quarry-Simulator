@@ -2025,7 +2025,7 @@ texts: {
 'Run the cone crusher yourself': 'Opere você mesmo o britador cônico',
 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Escolha “Mandíbulas” ou “Cônico” antes do turno. O cônico transforma a pedra grossa que você fez em pedrisco, que rende mais. Três tamanhos, em “Equipamento”.',
 'More languages': 'Mais línguas',
-'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.': 'Alemão, espanhol, francês, italiano, polonês, português e russo. Troque de língua em Opções ou na tela inicial.',
+'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Alemão, espanhol, francês, italiano, polonês, português, russo e turco. Troque de língua em Opções ou na tela inicial.',
 'A new look': 'Visual novo',
 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.': 'Luz do dia, sombras e mais profundidade. Prefere o antigo? Troque entre “Novo” e “Clássico” em Opções ou no menu de pausa.',
 'Easier orders': 'Pedidos mais fáceis',

@@ -2030,7 +2030,7 @@ texts: {
 'Run the cone crusher yourself': 'Poprowadź kruszarkę stożkową',
 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Wybierz przed zmianą „Szczękowa” albo „Stożkowa”. Stożkowa robi z twojego grubego kamienia grys, za który płacą lepiej. Trzy wielkości, w zakładce „Sprzęt”.',
 'More languages': 'Więcej języków',
-'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.': 'Niemiecki, hiszpański, francuski, włoski, polski, portugalski i rosyjski. Język zmienisz w Ustawieniach albo na ekranie startowym.',
+'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Niemiecki, hiszpański, francuski, włoski, polski, portugalski, rosyjski i turecki. Język zmienisz w Ustawieniach albo na ekranie startowym.',
 'A new look': 'Nowy wygląd',
 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.': 'Światło dnia, cienie i więcej głębi. Wolisz stary? Przełączaj między „Nowa” i „Klasyczna” w Ustawieniach albo w menu pauzy.',
 'Easier orders': 'Prostsze zlecenia',

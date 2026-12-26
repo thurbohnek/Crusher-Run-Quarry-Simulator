@@ -2034,7 +2034,7 @@ texts: {
 'Run the cone crusher yourself': 'Conduis toi-même le concasseur à cône',
 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Choisis « Mâchoires » ou « Cône » avant le poste. Le cône fait de ta pierre grossière des gravillons, qui paient mieux. Trois tailles, dans « Matériel ».',
 'More languages': 'Plus de langues',
-'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.': 'Allemand, espagnol, français, italien, polonais, portugais et russe. Change de langue dans les Options ou sur l’écran d’accueil.',
+'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Allemand, espagnol, français, italien, polonais, portugais, russe et turc. Change de langue dans les Options ou sur l’écran d’accueil.',
 'A new look': 'Un nouveau look',
 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.': 'Lumière du jour, ombres et plus de profondeur. Tu préfères l’ancien ? Passe de « Nouveau » à « Classique » dans les Options ou le menu pause.',
 'Easier orders': 'Des commandes plus simples',

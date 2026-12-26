@@ -2024,7 +2024,7 @@ texts: {
 'Run the cone crusher yourself': 'Lleva tú la trituradora de cono',
 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Elige «Mandíbulas» o «Cono» antes del turno. El cono convierte la piedra gruesa que has hecho en gravilla, que se paga mejor. Tres tamaños, en «Equipos».',
 'More languages': 'Más idiomas',
-'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.': 'Alemán, español, francés, italiano, polaco, portugués y ruso. Cambia de idioma en Ajustes o en la pantalla de inicio.',
+'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Alemán, español, francés, italiano, polaco, portugués, ruso y turco. Cambia de idioma en Ajustes o en la pantalla de inicio.',
 'A new look': 'Nuevo aspecto',
 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.': 'Luz de día, sombras y más profundidad. ¿Prefieres el anterior? Cambia entre «Nuevos» y «Clásicos» en Ajustes o en el menú de pausa.',
 'Easier orders': 'Pedidos más fáciles',
