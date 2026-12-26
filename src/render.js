@@ -550,16 +550,17 @@ const Render = (() => {
     return Yard.box(sim, { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
       y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 });
   }
-  function zoomAt(sim, sx, sy, f) {
+  function zoomAt(sim, sx, sy, f) { jumped = false;
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
     cam.uz = clamp(cam.uz * f, (Yard.on(sim) ? 0.012 : 0.02) / c.Z0, 3.2 / c.Z0);
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
     cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
   function panBy(sim, dx, dy) { const c = camBase(sim); cam.cx = c.cx - dx / c.Z; cam.cy = c.cy - dy / c.Z; }
-  function resetView() { cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
+  let jumped = false;   // the button changed the view at once (not a finger)
+  function resetView() { jumped = isZoomed(); cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
   // overview: the whole plant from the stockpile to the tipping ramp
-  function showAll(sim) {
+  function showAll(sim) { jumped = true;
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
     const { x0, x1, y0 } = plantBox(sim), y1 = 1260;
     const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
@@ -573,7 +574,7 @@ const Render = (() => {
   function pullOut(sim, u) {
     showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
     const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
-    cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0;
+    cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0; jumped = false;
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
   // seen from so far away that the gauges would hide the plant: the game puts them in a row at the bottom
@@ -801,7 +802,7 @@ const Render = (() => {
     }
     // a jump (Show all, Close-up), not a finger: when the old picture would cover less than two thirds of the screen the new one is painted at once, one longer
     // picture under the finger's tap as it always was, and not half a second of drawn-out edges
-    if (!sim.isPlant && moveN === 0 && sceneCk !== camK) { const k = C.Z / sceneCam.Z, x = (C.ox - sceneCam.ox * k) * RS, y = (C.oy - sceneCam.oy * k) * RS, W1 = cv.width, H1 = cv.height, a = Math.max(0, Math.min(W1, x + W1 * k) - Math.max(0, x)) * Math.max(0, Math.min(H1, y + H1 * k) - Math.max(0, y)) / (W1 * H1); if (a < 0.66) { dropSJob(); startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return; } }
+    if (jumped && !sim.isPlant && sceneCk !== camK) { jumped = false; const k = C.Z / sceneCam.Z, x = (C.ox - sceneCam.ox * k) * RS, y = (C.oy - sceneCam.oy * k) * RS, W1 = cv.width, H1 = cv.height, a = Math.max(0, Math.min(W1, x + W1 * k) - Math.max(0, x)) * Math.max(0, Math.min(H1, y + H1 * k) - Math.max(0, y)) / (W1 * H1); if (a < 0.66) { dropSJob(); startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return; } }
     if (sceneCk === camK || camStill >= 0.12) {   // the view is still, but it is another picture: painted behind the old one (or the planes)
       // (mq: the machine's own layers are being painted in another detail, and a piece of one stands in the surroundings: those first)
       if (!mq && (!sJob || sJob.key !== key)) startJob('now', sim, weather, C, view.hour, key, camK);
