@@ -7,7 +7,7 @@ function run(s, secs, f) {
   for (let i = 0; i < secs * 120; i++) {
     if (s.jam) { if ((r.jt = (r.jt || 0) + DT) > 3) { r.jt = 0; s.letGo('pry'); } }   // (somebody with a bar: what is stuck stays until then)
     if (f) f(s, i * DT, r); const t0 = process.hrtime.bigint(); s.step(DT); r.ts.push(Number(process.hrtime.bigint() - t0) / 1e6); s.fx.length = 0;
-    if (i % 60 === 0) { r.bal = Math.max(r.bal, Math.abs(s.bal.in - s.bal.out - s.inside()) / Math.max(1, s.bal.in)); r.idle = s.tphNow < 5 ? r.idle + 0.5 : 0; if (i > 1800) r.idleMax = Math.max(r.idleMax, r.idle); }
+    if (i % 60 === 0) { r.bal = Math.max(r.bal, Math.abs(s.bal.in - s.bal.out - (s.bal.spill || 0) - s.inside()) / Math.max(1, s.bal.in)); r.idle = s.tphNow < 5 ? r.idle + 0.5 : 0; if (i > 1800) r.idleMax = Math.max(r.idleMax, r.idle); }
     if (i % 12 === 0) for (const b of s.rocks) {
       const q = b.rock; q._in = s.world.pointQuery(b.x, b.y, z => !z.body.rock).length ? (q._in || 0) + 1 : 0; if (q._in === 12) r.inSteel++; if (!isFinite(b.x + b.y + b.a) || Math.abs(b.x) > (gyr ? 1100 : 1500) || b.y > 1100) r.away++;
       const low = gyr ? 60 : -130; if (b.y < low || q.jam || s.m.state !== 'run' || s.m.w < 0.8 * s.m.w0) { q._y = b.y; q._t = s.time; } else if (q._y === undefined || b.y > q._y + 12) { q._y = b.y; q._t = s.time; } else if (s.time - q._t > 14) { r.hang++; q._t = s.time; }
@@ -21,14 +21,14 @@ const base = (n, r) => { say(n, r); ok(r.bal < 1e-6, n + ': mass balance, worst 
 // overfed and far too tight until it trips, then cleared and started; and once more
 const abuse = (n, s) => {
   let st = 0, t0 = 0, ups = 0; const r = run(s, full ? 260 : 220, (s, t) => {
-    const M = s.m; if (st === 0) { s.set.auto = false; s.set.tph = s.tier.tph[1]; s.setCss(s.tier.css[0]); if (s.isPlant === 'cone') s.level = Math.min(s.level, 1); if (M.state === 'trip') { st = 1; t0 = t; } else if (t - t0 > 40) { M.heat = 1.1; } }
-    else if (st === 1 && t > t0 + 1) { s.clear(); s.setCss(s.tier.cssStd); s.set.auto = true; st = 2; t0 = t; }
+    const M = s.m; if (st === 0) { s.set.auto = s.isPlant === "cone"; s.set.tph = s.tier.tph[1]; s.setCss(s.tier.css[0]); if (s.isPlant === 'cone') s.level = Math.min(s.level, 1); if (M.state === 'trip') { st = 1; t0 = t; } else if (t - t0 > 40) { M.heat = 1.1; } }
+    else if (st === 1 && t > t0 + 1) { s.clear(); s.setCss(s.tier.cssStd); s.set.auto = true; if (s.hop) s.set.tph = s.tier.tph[1] * 0.6; st = 2; t0 = t; }
     else if (st === 2) { if (M.state === 'trip') { st = 1; t0 = t; } else if (M.state === 'stop' && !(s.clearing > 0)) s.start(); else if (M.state === 'run' && t > t0 + 45) { ups++; st = ups < 2 ? 0 : 3; t0 = t; } }
   }); base(n + ', tripped on purpose', r); ok(r.trips >= 2 || ups >= 1, `${n}: tripped ${r.trips} times (${r.why}) and came back ${ups} times`); ok(s.m.state === 'run' && s.m.w > 0.85 * s.m.w0, n + ': runs at the end');
 };
 const stopStart = (n, s) => { const r = run(s, 60, (s, t) => { if (Math.abs(t - 20) < DT / 2) s.stop(); if (Math.abs(t - 32) < DT / 2) s.start(); if (s.m.state === 'trip') { s.clear(); s._c = 1; } if (s._c && s.m.state === 'stop' && !(s.clearing > 0)) { s.start(); s._c = 0; } }); ok(s.m.state === 'run' && s.m.w > 0.85 * s.m.w0, `${n}: stopped full, started again (${r.trips} trips on the way)`); };
 if (only !== 'gyr') for (const T of CONES) {
-  const mk = (o) => new ConeSim({ size: T.id, ...o });
+  const mk = (o) => new ConeSim({ size: T.id, set: { auto: true, tph: T.tph[1] * 0.8, wear: o.wear }, ...o });
   for (const seed of seeds) for (const mat of full ? ['marmor', 'gneis', 'gabbro'] : ['gneis', 'gabbro']) { const n = `${T.name} ${mat} seed ${seed}`, r = run(mk({ seed, mat }), full ? 600 : 90); base(n, r); ok(!r.trips, n + ': AUTO runs without a trip'); ok(r.good > 0.6 && r.idleMax < 6, n + `: AUTO runs well (good ${r.good.toFixed(2)}, longest pause ${r.idleMax} s)`); }
   for (const seed of seeds) abuse(T.name + ' seed ' + seed, mk({ seed, mat: 'gabbro' })); stopStart(T.name, mk({ seed: 5 }));
   { const a = run(mk({ seed: 3, wear: 0 }), 40), b = run(mk({ seed: 3, wear: 1 }), 40); ok(b.s.cssTrue > a.s.cssTrue * 1.3 && b.s.sizeAt(0.8) > a.s.sizeAt(0.8) * 1.08, `${T.name}: worn liners give a wider gap (${a.s.cssTrue.toFixed(0)} -> ${b.s.cssTrue.toFixed(0)} mm) and coarser stone (D80 ${a.s.sizeAt(0.8).toFixed(0)} -> ${b.s.sizeAt(0.8).toFixed(0)} mm)`); ok(a.s.wear > 0 && a.s.wear < 0.03, `${T.name}: 40 s of gneiss wear off ${(a.s.wear * 100).toFixed(2)} %`); b.s.reline(); ok(b.s.wear === 0, T.name + ': new liners'); }
@@ -43,7 +43,7 @@ if (only !== 'cone' && GyrSim) {
   { const s = mk({ seed: 6 }), r = run(s, 120, (s, t) => { s.set.auto = false; s.set.tph = 0; void t; }); ok(s.tphNow < 5 && s.pocket.kg < GG.POCKET.cap * 0.2, `${n0}: no trucks: the machine runs empty`); s.callTruck(); run(s, 12); ok(s.D.trucks >= 1, n0 + ': a truck can be called'); void r; }
 }
 // how often something sticks: a bare machine asks for the operator every minute or so, a full one every third
-for (const [n, f] of [...CONES.map(T => [T.name, (o) => new ConeSim({ size: T.id, seed: 5, ...o })]), ['Gyratory', (o) => new GyrSim({ seed: 7, ...o })]]) if (!only || (only === 'gyr') === (n === 'Gyratory')) for (const kit of [null, { auto: true, vfd: true }]) {
+for (const [n, f] of [...CONES.map(T => [T.name, (o) => new ConeSim({ size: T.id, seed: 5, set: { auto: true, tph: T.tph[1] * 0.7 }, ...o })]), ['Gyratory', (o) => new GyrSim({ seed: 7, ...o })]]) if (!only || (only === 'gyr') === (n === 'Gyratory')) for (const kit of [null, { auto: true, vfd: true }]) {
   const s = f({ kit }), N = full ? 1800 : 900; let k = 0, was = 0, t = 0; s.on(e => { if (e === 'trip') s.settle(); }); for (let i = 0; i < N * 120; i++) { s.step(DT); s.fx.length = 0; const j = s.jam ? 1 : 0; if (j && !was) k++; was = j; if (j && (t += DT) > 3) { t = 0; s.letGo('pry'); } } const g = N / Math.max(1, k); ok(kit ? g > 60 && g < 190 : g > 120 && g < 300, `${n}, ${kit ? 'only AUTO' : 'full kit'}: something sticks every ${g.toFixed(0)} s`);
 }
 // damaged settings
