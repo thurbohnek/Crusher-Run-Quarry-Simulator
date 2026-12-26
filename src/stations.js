@@ -24,7 +24,7 @@ const Stations = (() => {
   // what a sim says about itself, whatever state it is in: never NaN, never an exception
   const num = (v, lo, hi, d = 0) => { const x = typeof v === 'number' && isFinite(v) ? v : d; return x < lo ? lo : x > hi ? hi : x; };
   // One line (docs/PLANT.md): 1 coarse, 2 medium, 3 fine. MAP: the order they stand in, from the left as in the yard: the stone runs from right to left
-  const STAGE = { jaw: 1, gyr: 1, cone: 2, hsi: 2, sizer: 2, mill: 3, rolls: 3, vsi: 3 }, MAP = { vsi: 0, rolls: 1, mill: 2, sizer: 3, cone: 4, hsi: 4, jaw: 5, gyr: 6 };
+  const STAGE = { jaw: 1, gyr: 1, cone: 2, hsi: 2, sizer: 2, mill: 3, rolls: 3, vsi: 3 }, MAP = { vsi: 0, rolls: 1, mill: 2, sizer: 3, cone: 4, hsi: 4, gyr: 5, jaw: 6 };
   // the biggest stone out of a machine, mm, from its gap (EST: product top over closed setting, as in the makers' curves). set: its settings, or nothing
   const val = (o, k, d) => o && typeof o[k] === 'number' && isFinite(o[k]) ? o[k] : d;
   const TOP = { jaw: (o, s) => (s.css || 80) * 1.5, gyr: (o) => val(o, 'css', 150) * 1.5, cone: (o, s) => val(o, 'css', [20, 30, 44][s.up.cone || 0]) * 1.4, hsi: (o) => val(o, 'gap', 60) * 1.2, sizer: (o) => val(o, 'gap', 100) * 1.5 };

@@ -1690,6 +1690,7 @@
     if (Math.abs(dy) > 0.5) Render.panBy(sim, 0, Math.sign(dy) * Math.min(step, Math.abs(dy)));
   }
   // a machine that says itself why a tool cannot be used there (text): that, and nothing else
+  const refuse = (t, ms, c) => st ? toastNow(t, ms, c) : toast(t, ms, c);   // (at a machine at once, not after what the machine is saying)
   const noTool = (Q, r) => { if (!r.text) return false; toastNow(r.text, 3800, 'bad'); Q.emit('deny', { why: 'tool' }); return true; };
   function toWorld(e) { const r = cv.getBoundingClientRect(), c = st ? st.C : Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
   // two fingers (or the mouse wheel) zoom and move the view; a tool action in progress is cancelled
@@ -1797,16 +1798,16 @@
       }
     } else if (tool === 'pry') {
       const r = Q.pryStart(p.x, p.y);
-      if (!r.ok) { if (noTool(Q, r)) return; if (r.why === 'running') { toast(`Stop and lock out the crusher before going into ${st ? 'the machine' : 'the jaw'} with the pry bar.`, 3400, 'bad'); Q.emit('deny'); } return; }
+      if (!r.ok) { if (noTool(Q, r)) return; if (r.why === 'running') { refuse(`Stop and lock out the crusher before going into ${st ? 'the machine' : 'the jaw'} with the pry bar.`, 3400, 'bad'); Q.emit('deny'); } return; }
     } else if (tool === 'lift') {
       const r = Q.liftStart(p.x, p.y);
       if (!r.ok) {
         if (noTool(Q, r)) { /* the machine has said why */ }
-        else if (r.why === 'running') { toast(st ? 'Never lift out of a running machine. Stop it first.' : 'Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); Q.emit('deny'); }
-        else if (r.why === 'deep') { toast(st ? 'Too deep for a chain: there is no room to get it round the block down there. Break it, or lever it with the pry bar.' : 'Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (Q.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (Q.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); Q.emit('deny'); }
-        else if (r.why === 'covered') { toast('Another stone lies on top of it. Lift the top one first.', 2600); Q.emit('deny'); }
-        else if (r.why === 'busy') { toast('The hoist already holds a block. Set it aside or drop it first.', 2800); Q.emit('deny'); }
-        else if (r.why === 'heavy') { toast(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); Q.emit('deny'); }
+        else if (r.why === 'running') { refuse(st ? 'Never lift out of a running machine. Stop it first.' : 'Never lift out of a running jaw. Stop the crusher first.', 3400, 'bad'); Q.emit('deny'); }
+        else if (r.why === 'deep') { refuse(st ? 'Too deep for a chain: there is no room to get it round the block down there. Break it, or lever it with the pry bar.' : 'Too deep for a chain: there is no room to get it round a block down between the plates. Break it' + (Q.up.breaker ? ' with the breaker' : ' with the sledge') + ', lever it with the pry bar, or stop and ' + (Q.up.hydro ? 'open the setting' : 'take out the shims') + ' so the chamber drops.', 4800, 'bad'); Q.emit('deny'); }
+        else if (r.why === 'covered') { refuse('Another stone lies on top of it. Lift the top one first.', 2600); Q.emit('deny'); }
+        else if (r.why === 'busy') { refuse('The hoist already holds a block. Set it aside or drop it first.', 2800); Q.emit('deny'); }
+        else if (r.why === 'heavy') { refuse(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); Q.emit('deny'); }
       }
       else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or drop it. Take the top ones first so the rest don\'t lock up.', 6000);
       return;
@@ -1829,9 +1830,9 @@
       if (c.ok) { sl.state = 'swing'; sl.t = 0; }
       else {
         if (noTool(Q, c)) { /* the machine has said why */ }
-        else if (c.why === 'running') { toast(st ? 'Deadly! Never swing a sledgehammer into a machine that runs. Only on top of blocks sticking up in the feed opening.' : 'Deadly! Never swing a sledgehammer down in the jaw while it runs. Only on top of blocks sticking up in the feed opening.', 4200, 'bad'); Q.emit('deny'); }
-        else if (c.why === 'deep') toast('You can\'t reach down there with the sledgehammer. Use the pry bar or chain.', 2800);
-        else if (c.why === 'reach') toast('You can\'t reach that from the walkway.', 2200);
+        else if (c.why === 'running') { refuse(st ? 'Deadly! Never swing a sledgehammer into a machine that runs. Only on top of blocks sticking up in the feed opening.' : 'Deadly! Never swing a sledgehammer down in the jaw while it runs. Only on top of blocks sticking up in the feed opening.', 4200, 'bad'); Q.emit('deny'); }
+        else if (c.why === 'deep') refuse('You can\'t reach down there with the sledgehammer. Use the pry bar or chain.', 2800);
+        else if (c.why === 'reach') refuse('You can\'t reach that from the walkway.', 2200);
         sl = null;
       }
     }

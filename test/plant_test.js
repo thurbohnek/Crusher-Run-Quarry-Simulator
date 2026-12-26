@@ -5,8 +5,8 @@ const load = require('./load'), L = load(load.all()), { Stations, Plant, Career 
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 const co = (up) => { const s = Career.newGame('P'); Object.assign(s.up, up); return s; }, all = co({ kjegle: true, vsi: true, mill: true, rolls: true, gyr: true, sizer: true }), ids = ['jaw', ...Stations.owned(all).map(d => d.id)];
 ok(ids.length === 7, 'owned: ' + ids.join(' '));
-{ const P = Stations.places(all), L = Object.keys(P), S = Stations.STAGE; ok(L.every((id, i) => P[id][0] === i && (!i || S[L[i - 1]] >= S[id])) && L[6] === 'gyr' && L[0] === 'vsi', 'one line, fine to the left and coarse to the right: ' + L.join(' '));
-  ok(Stations.next(all, 'jaw', -1) === 'cone' && Stations.next(all, 'cone', 1) === 'jaw' && Stations.next(all, 'vsi', -1) === null && Stations.next(all, 'gyr', 1) === null, 'neighbours');
+{ const P = Stations.places(all), L = Object.keys(P), S = Stations.STAGE; ok(L.every((id, i) => P[id][0] === i && (!i || S[L[i - 1]] >= S[id])) && L[6] === 'jaw' && L[0] === 'vsi', 'one line, fine to the left and coarse to the right: ' + L.join(' '));
+  ok(Stations.next(all, 'jaw', -1) === 'gyr' && Stations.next(all, 'cone', 1) === 'gyr' && Stations.next(all, 'vsi', -1) === null && Stations.next(all, 'jaw', 1) === null, 'neighbours');
   ok(Object.keys(Stations.places(co({ mill: true }))).join() === 'mill,jaw' && Stations.from(['jaw', 'mill'], 'mill').join() === 'jaw' && Stations.from(['jaw', 'cone', 'mill'], 'mill').join() === 'cone' && !Stations.from(ids, 'jaw').length, 'a missing stage is skipped'); ok(Object.keys(Stations.places(co({}))).join() === 'jaw', 'only the jaw'); }
 { // the stone hangs together
   const s = co({ kjegle: true, vsi: true }), sim = (ids, o, f, T = 90) => { const P = Plant.make(4); P.wait = 1e9; for (let t = 0; t < T; t += 0.05) { const q = Object.assign({ at: 'none', ids, save: s, jaw: true, tph: 100, load: () => 0.8, top: (id) => Stations.top(id, null, s) }, typeof o === 'function' ? o(t) : o); Plant.flow(P, 0.05, q); if (f) f(P, t); } return P; }, F = (P, id) => Plant.of(P, id).feed;
