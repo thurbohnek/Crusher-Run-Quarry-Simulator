@@ -32,6 +32,7 @@ const I18N = (() => {
   const num = (s) => {
     if (!D) return s;
     if (D.dec) s = s.replace(NUMS, (x) => EN_NUM.test(x) ? x.replace(/[.,]/g, (c) => c === '.' ? D.dec : D.tho) : x);
+    if (D.pct) s = s.replace(/(\d[\d.,]*)\s?%/g, '%$1');   // Turkish: 66 % → %66
     return D.units ? s.replace(UNITS, (u) => D.units[u] || u) : s;
   };
   // which form of a word goes with a number: {n0|день|дня|дней}. A last extra form, if given, is for fractions (1,5)
@@ -80,6 +81,11 @@ const I18N = (() => {
         [new RegExp(`^(${DAY.join('|')})$`), (m) => d.days[DAY.indexOf(m[1])]]);
     }
   }
+  // Turkish capitals (up): in small labels CSS would turn the i of a typed name into İ (GRANİTE & CO), and nobody knows which language a name
+  // is in. So a name is marked, and a label in capitals shows it as it was typed, with the rest of the line in capitals.
+  const NM = ['\ue000', '\ue001'], bare = (s) => s && s.replace(/[\ue000\ue001]/g, ''), kept = new Set();
+  const caps = (s) => s.split(NM[0]).map((x, i) => { const j = i ? x.indexOf(NM[1]) + 1 : 0; return x.slice(0, j) + x.slice(j).toLocaleUpperCase(D.code); }).join(NM[0]);
+  const free = (el) => { if (kept.delete(el)) el.style.textTransform = ''; };
   // a text without outer spaces → the translation, or null when it is not known
   function whole(s) {
     if (cas && D.forms && D.forms[cas] && D.forms[cas][s] !== undefined) return D.forms[cas][s];   // {0:gen}: the word in another case
@@ -93,7 +99,7 @@ const I18N = (() => {
       let ok = true; const was = cas;
       const out = p.out.replace(PH, (a, n, ca, F) => {
         if (F) return form(c[n], F.slice(1).split('|'));
-        if (n[0] === 'n') return num(c[n]); if (n[0] === 'r') return c[n];
+        if (n[0] === 'n') return num(c[n]); if (n[0] === 'r') return D.up ? NM[0] + c[n] + NM[1] : c[n];
         cas = ca || null; const r = part(c[n]); cas = was; if (r === null) ok = false; return r;
       });
       if (ok && p.names.every(n => n[0] === 'n' || n[0] === 'r' || part(c[n]) !== null)) return out;
@@ -121,7 +127,8 @@ const I18N = (() => {
   }
   function part(s) { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), r = lookup(m[2]); return r === null ? null : m[1] + r + m[3]; }
   // any text → its translation or null (cached: the panel writes the same words ten times a second)
-  function tr(s) {
+  const tr = (s) => bare(marked(s));
+  function marked(s) {
     if (!D) return null;
     let r = cache.get(s);
     if (r === undefined) {
@@ -162,15 +169,22 @@ const I18N = (() => {
   // one line of text: the whole of it as one key, or each piece on its own; all or nothing
   function line(ns, el) {
     if (!ns.length) return;
-    const S = ns.map(srcOf);
+    const S = ns.map(srcOf); if (kept.size) free(el);
+    const show = (O) => {
+      if (D.up && O.some(x => x.includes(NM[0]))) {
+        if (getComputedStyle(el).textTransform === 'uppercase') { for (const e of kept) if (!e.isConnected) kept.delete(e); kept.add(el); el.style.textTransform = 'none'; O = O.map(caps); }
+        O = O.map(bare);
+      }
+      ns.forEach((n, i) => put(n, S[i], O[i]));
+    };
     if (S.every(s => neutral(s) && !D.map.has(s.trim()) && num(s) === s)) { ns.forEach((n, i) => { if (n.nodeValue !== S[i]) n.nodeValue = S[i]; }); return; }
     if (ns.length > 1) {
-      const j = tr(S.join('¦')), J = j === null ? null : j.split('¦');
-      if (J && J.length === ns.length) { ns.forEach((n, i) => put(n, S[i], J[i])); return; }
+      const j = marked(S.join('¦')), J = j === null ? null : j.split('¦');
+      if (J && J.length === ns.length) { show(J); return; }
     }
-    const P = S.map(tr);
+    const P = S.map(marked);
     if (P.some(p => p === null)) { missed(S.join('¦'), el.id || el.className || el.tagName); ns.forEach((n, i) => { if (n.nodeValue !== S[i]) n.nodeValue = S[i]; }); return; }
-    ns.forEach((n, i) => put(n, S[i], P[i]));
+    show(P);
   }
   function attrs(el) {
     for (const a of ATTRS) {
@@ -194,6 +208,7 @@ const I18N = (() => {
   // translate now what was just put into the page (before its size is measured or it is scrolled)
   function flush() { if (ob && D) { const r = ob.takeRecords(); if (r.length) work(r); } }
   function back(el) {   // the English texts again
+    [...kept].forEach(free);
     const w = document.createTreeWalker(el, 5); let n = w.currentNode;
     for (; n; n = w.nextNode()) {
       if (n.nodeType === 3) { const s = srcOf(n); if (s !== n.nodeValue) n.nodeValue = s; }

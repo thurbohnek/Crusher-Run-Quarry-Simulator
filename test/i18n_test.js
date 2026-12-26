@@ -14,6 +14,14 @@ const text = (p, sel = '#wrap') => p.evaluate((s) => document.querySelector(s).i
 (async () => {
   const b = await chromium.launch();
   for (const c of CODES) { const L = check(read(c)); ok(!L.length, `src/lang/${c}.js: ${Object.keys(read(c).texts).length} texts; placeholders, tags, numbers, lengths ${L.slice(0, 15).join('\n       ')}${L.length > 15 ? '\n       … ' + L.length + ' in all (node test/i18n_new.js ' + c + ' --check)' : ''}`); }
+  // Turkish: %66, and a typed name stays as it was typed in labels in capitals (Granite, not GRANİTE), also after a change of language
+  if (CODES.includes('tr')) for (const name of ['Granite & Co', 'Yeni İş Ltd', 'TITAN Mining']) {
+    const p = await open(b, saves.mid(name), { lang: 'tr' }); const c1 = await text(p, '#bCont'); await p.click('#bCont'); await p.waitForTimeout(300); await p.cards();
+    const L = () => text(p, '.ofhead .lab'), l = await L(), N = await p.evaluate(() => ['66 %', '12.5 %', '15%', '+$3,236', 'V 7'].map(x => I18N.tr(x)).join('|'));
+    ok(c1 === `DEVAM ET · ${name}, 30. GÜN` && l === `${name} · 30. GÜN`, `tr, "${name}": ${c1} / ${l}`); ok(N.startsWith('%66|%12,5|%15|+$3.236'), 'tr, percent: ' + N);
+    const e = await p.evaluate(() => { I18N.set('en'); const x = document.querySelector('.ofhead .lab').innerText; I18N.set('tr'); return [x, document.querySelector('.ofhead .lab').innerText, /[\ue000\ue001]/.test(document.body.innerHTML)]; });
+    ok(e[0] === `${name} · day 30`.toUpperCase() && e[1] === l && !e[2], 'tr, to English and back: ' + e); await p.close2();
+  }
   if (BASE) {
   // 1. the language at the start
   for (const [locale, stored, want] of [['de-DE', null, 'de'], ['de-AT', null, 'de'], ['en-GB', null, 'en'], ['nb-NO', null, 'en'], ['fr-FR', null, ALL.includes('fr') ? 'fr' : 'en'], ['pt-BR', null, ALL.includes('pt') ? 'pt' : 'en'], ['ru-RU', null, ALL.includes('ru') ? 'ru' : 'en'], ['de-DE', 'en', 'en'], ['en-US', 'de', 'de'], ['de-DE', 'xx', 'de']]) {
