@@ -745,7 +745,9 @@ const Render = (() => {
     }
     if (key === sceneKey) {
       if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
-      if ((planeIdle += dt || 0.016) > 1.5) dropPlanes(); moveN = 0;
+      planeIdle += dt || 0.016; moveN = 0;
+      // "Show all" is a view one drags along: its planes are kept ready, painted a little at a time while it rests, so the first drag has them
+      if (!sim.isPlant && isFar(sim)) { if (camStill > 0.35 && !sJob && !mq && (frameNo & 1)) { let q = null; for (const n of PL) { const p = planes[n]; if (!p || p.fam !== layerGen || !planeFits(p, planeMap(n, sim, p.cam, C)) || planeSoon(p, planeMap(n, sim, p.cam, C))) { q = n; break; } } if (q) planeStep(q, sim, weather, C, L, baseK); } } else if (planeIdle > 1.5) dropPlanes();
       if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
       show(); return;
     }
@@ -2173,7 +2175,7 @@ const Render = (() => {
   function drawScaleBar(sim, cam) {
     const perM = 1000 / sim.mmpx * cam.Z;              // screen units per metre
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
-    const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 148 : 0);   // over the gauges when they stand in a row
+    const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 206 : 0);   // over the gauges when they stand in a row
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
     // the label stays at least ~10.5 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
     const fs = Math.max(17, 10.5 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
