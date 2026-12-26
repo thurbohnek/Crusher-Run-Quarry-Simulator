@@ -436,4 +436,4 @@ Stations.add({
 });
 // the operator's tools (hand.js): a first, simple `hand`; the owner of the machine makes it exact
 giveStuck(GyrSim);
-Object.defineProperty(GyrSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -590, x1: 590, y: -330 }, bot: 760, kg: 14000, reach: 6500, worker: () => ({ x: 900, y: -1080 }), hang: () => -900, sling: 20, inMouth: (b) => !b.rock.jam && !b.rock.steel && Math.abs(b.x) < 600 && b.y > -500, blow: { x: GG.RIM[0] + 74, y: -1106, r: 1500, low: 60, own: true }, free: (b, how) => this.handFree(b, how) })); } }); Hand.give(GyrSim);
+Object.defineProperty(GyrSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -590, x1: 590, y: -330 }, bot: 760, kg: 14000, reach: 6500, worker: () => ({ x: 900, y: -1080 }), hang: () => -600, sling: 20, inMouth: (b) => !b.rock.jam && !b.rock.steel && Math.abs(b.x) < 600 && b.y > -500, blow: { x: GG.RIM[0] + 74, y: -1106, r: 1720, low: 60, own: true }, free: (b, how) => this.handFree(b, how) })); } }); Hand.give(GyrSim);
