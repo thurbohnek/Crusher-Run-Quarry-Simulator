@@ -395,7 +395,7 @@
     function feed(sim, run) {
       const g = ctx, y = CG.FEED_Y, x0 = HP.l[0] - 30, x1 = CG.FEED_X; if (seen.y0 > y + 120) return; idlers(g, x0 + 30, x1 - 60, y + 26, 118, run / 11); rubber(g, x0, y, x1, y, run);
       for (const x of [x0, x1 - 2]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, y + 24, 24, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); const a = run / 24; g.moveTo(x - Math.cos(a) * 20, y + 24 - Math.sin(a) * 20); g.lineTo(x + Math.cos(a) * 20, y + 24 + Math.sin(a) * 20); g.stroke(); }
-      const d = y + 650; spr('coneFeedPlate', -290, d - 930, 220, d - 540, () => { const g = ctx; painted(g, [[96, d - 900], [132, d - 900], [106, d - 560], [70, d - 560]], [104, 106, 106], 1, 0.25); beam(g, 126, d - 880, -250, d - 904, 20); beam(g, -250, d - 904, -262, y - 300, 22); for (const y of [d - 850, d - 760, d - 670]) bolt(g, 112 - (y - d + 850) * 0.07, y, 7); }, { light: 0.8 });
+      const d = y + 650; spr('coneFeedPlate', -290, d - 930, 220, d - 540, () => { const g = ctx; painted(g, [[84, d - 730], [120, d - 730], [106, d - 560], [70, d - 560]], [104, 106, 106], 1, 0.25); beam(g, 104, d - 700, 116, d - 900, 18); beam(g, 126, d - 890, -250, d - 904, 20); beam(g, -250, d - 904, -262, y - 300, 22); for (const y of [d - 700, d - 600]) bolt(g, 100 - (y - d + 700) * 0.09, y, 7); }, { light: 0.8 });
     }
     // ---------- stones that wait: a sheet of the score of shapes they are cut from (ConeSim.shapes), one copy each. Painted before the first copy from it
     const waitS = {}, WC = 128;
@@ -499,7 +499,7 @@
     plantNear('coneWallB', -9400, CG.TERR - 10, -3000, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -9400, -3000)); plantNear('coneWallA', -3004, CG.TERR - 10, CG.EDGE + 2, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -3004, CG.EDGE, true));
     plantNear('coneNear', -1020, 820, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneFeedB', -1700, -1500, -100, 1140, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -540, 520, 1960, 1140, () => ConeArt.productBack(ctx, this)); }); };
   ConeSim.prototype.paint = function (P) {
-    sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
+    sweepSprites({ rocks: this.rocks.concat(this.fly, this.hop.filter(b => b.user.rock).map(b => b.user), this.loader.load.filter(q => q.rock)) }, P.dt);
     P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });
   };
   PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };

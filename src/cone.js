@@ -186,7 +186,7 @@ class ConeSim {
     if (this.source === 'belt') {
       const f = new Phys.Body(Phys.STATIC); f.tag = 'feed'; const y = CG.FEED_Y, d = y + 650;
       this.feedShape = f.addShape([{ x: -760, y }, { x: CG.FEED_X, y }, { x: CG.FEED_X - 10, y: y + 40 }, { x: -760, y: y + 40 }], { friction: 0.85, restitution: 0.02, surfaceVel: { x: 0, y: 0 }, tag: 'belt' });
-      f.addShape([{ x: 96, y: d - 900 }, { x: 136, y: d - 900 }, { x: 110, y: d - 560 }, { x: 70, y: d - 560 }], { friction: 0.4, restitution: 0.02 });   // the plate that stops the throw of the belt
+      f.addShape([{ x: 84, y: d - 730 }, { x: 122, y: d - 730 }, { x: 110, y: d - 560 }, { x: 70, y: d - 560 }], { friction: 0.4, restitution: 0.02 });   // the plate that stops the throw of the belt
       W.add(f);
     }
     this.buildYard(); this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
@@ -604,7 +604,7 @@ ConeSim.KIT = ['auto', 'vfd', 'hydro', 'guard'];                 // no breaker: 
 ConeSim.RATE = { slab: 0.16, block: 0.16, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: how often a problem comes while nobody is looking, per minute of play
 // the first view is the one the station opens with: as close as the jaw's, the chamber clear of the panels at the right
 ConeSim.near = [-960, -1000, 640, 1160];
-ConeSim.far = [-3560, -2250, 2740, 1200];              // the same scene from further away
+ConeSim.far = [-3560, -6400, 2740, 1200];              // the same scene from further away
 ConeSim.SKIP = 1180; ConeSim.LOAD = 470000; ConeSim.LYING = 110; ConeSim.OVER = 0.8; ConeSim.SIEVE = [4, 8, 16, 32, 63, 120];   // the dumper's skip and its load (areas in the picture); stones that lie on the ground at most; how hard an overfull hopper presses (EST)
 ConeSim.VIEWS = { Close: ConeSim.near, Whole: ConeSim.far, Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
 // the operator's tools (hand.js). The sledge comes down over the rim as far as the throat; deeper down it is the bar or the chain, with the machine standing
