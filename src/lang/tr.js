@@ -1865,7 +1865,7 @@ texts: {
 'Stone your cone can take goes on the piles, for a shift at the cone. {n0} t waits.': 'Koniğinin alabildiği taş, konikteki bir vardiya için yığınlara gider. {n0} t bekliyor.',
 'The coarse stone is sold as it is.': 'İri taş olduğu gibi satılır.',
 'over 120 mm': '120 mm üstü',
-'{n0} t {0}: needs {1}': '{n0} t {0}: {1} gerekir',
+'{n0} t {0}: needs {1}': '{n0} t {0}: gereken {1}',
 'Cone {n0}': 'Konik {n0}',
 'The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.': 'Ekibin konikte besleme kontrolüne ihtiyacı var. Ekipman’dan al ya da koniği kendin çalıştır.',
 'You have no cone crusher.': 'Konik kırıcın yok.',

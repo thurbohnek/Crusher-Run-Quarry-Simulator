@@ -4,7 +4,7 @@
 const fs = require('fs');
 const order = ['util','i18n','phys','rocks','machine','hand','sim','career','stations','cone','cone_station','gyratory','msim','impactor','rolls','sizer','mill','vsi','audio','look','look_machine','render','shop_pics','game'].filter(n => fs.existsSync(`src/${n}.js`));
 // The languages (src/lang/*.js, docs/LANGUAGES.md) go in packed: every English key once, then one list of values per language
-const LANGS = ['es', 'pt', 'fr', 'de', 'it', 'pl', 'ru', 'tr'];   // the order in Settings; others follow by code
+const LANGS = ['es', 'pt', 'fr', 'de', 'tr', 'it', 'pl', 'ru'];   // the order in Settings; others follow by code
 const languages = (() => {
   const code = (f) => f.replace('.js', ''), rank = (c) => (LANGS.indexOf(c) + 1) || 99;
   const L = fs.readdirSync('src/lang').filter(f => /^[a-z]{2}\.js$/.test(f)).map(code).sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)).map(c => { let d = null; new Function('I18N', fs.readFileSync(`src/lang/${c}.js`, 'utf8'))({ add: (k, x) => { if (k === c) d = x; } }); if (!d) throw new Error(`src/lang/${c}.js: I18N.add('${c}', …) is missing`); return [c, d]; });
