@@ -2041,5 +2041,6 @@ texts: {
 'Keep an eye on the jaw': 'Miej oko na szczęki',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Gdy są za długo za pełne, zadziała wyłącznik silnika. Najpierw pojawi się ostrzeżenie.',
 'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Młyn młotkowy oraz kruszarki: dwuwałowa, czterowalcowa i żyracyjna.',
-"See what's new": 'Zobacz, co nowego'
+"See what's new": 'Zobacz, co nowego',
+'▲ High': '▲ Dużo'
 } });

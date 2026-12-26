@@ -1987,7 +1987,7 @@ texts: {
 'dumper': 'caminhão',
 'pile used up': 'pilha acabou',
 'Pile used up': 'A pilha acabou',
-'{n0} t of {0} left': 'Restam {n0} t de {0}',
+'{n0} t of {0} left': 'Restam {n0} t {0}',
 '{n0} t of over 120 mm left': 'Restam {n0} t acima de 120 mm',
 'There is no more stone on your piles.': 'Não há mais pedra nas suas pilhas.',
 'The {0} is used up. The dumper brings {1} now.': '{0}: acabou. O caminhão agora traz {1}.',
@@ -2036,5 +2036,6 @@ texts: {
 'Keep an eye on the jaw': 'Fique de olho nas mandíbulas',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Se ficarem cheias demais por muito tempo, o relé do motor desarma. Antes, vem um aviso.',
 'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Moinho de martelos e britadores de dois eixos, de quatro rolos e giratório.',
-"See what's new": 'Ver as novidades'
+"See what's new": 'Ver as novidades',
+'▲ High': '▲ Alto'
 } });

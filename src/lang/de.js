@@ -1148,5 +1148,6 @@ texts: {
 'Keep an eye on the jaw': 'Behalte den Brecher im Auge',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Ist er zu lange zu voll, löst der Motorschutz aus. Vorher kommt eine Warnung.',
 'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Hammermühle, Zweiwellenbrecher, Vierwalzenbrecher und Kreiselbrecher.',
-"See what's new": 'Neuigkeiten ansehen'
+"See what's new": 'Neuigkeiten ansehen',
+'▲ High': '▲ Hoch'
 } });

@@ -1986,7 +1986,7 @@ texts: {
 'dumper': 'camion',
 'pile used up': 'cumulo finito',
 'Pile used up': 'Cumulo finito',
-'{n0} t of {0} left': 'Restano {n0} t di {0}',
+'{n0} t of {0} left': 'Restano {n0} t {0}',
 '{n0} t of over 120 mm left': 'Restano {n0} t oltre 120 mm',
 'There is no more stone on your piles.': "Sui tuoi cumuli non c'è più pietra.",
 'The {0} is used up. The dumper brings {1} now.': '{0}: finito. Ora il camion porta {1}.',
@@ -2035,5 +2035,6 @@ texts: {
 'Keep an eye on the jaw': "Tieni d'occhio le mascelle",
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Se restano troppo piene troppo a lungo, scatta il relè del motore. Prima arriva un avviso.',
 'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Mulino a martelli, frantoio bialbero, frantoio a quattro rulli e frantoio giratorio.',
-"See what's new": 'Guarda le novità'
+"See what's new": 'Guarda le novità',
+'▲ High': '▲ Alto'
 } });
