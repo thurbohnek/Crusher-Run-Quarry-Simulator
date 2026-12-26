@@ -34,7 +34,9 @@
     plantOwn(sim.isPlant + (sim.tier.id ?? ''));
     // something else was on the screen last: its picture must not be pushed about under this machine (the help may pause the very first picture)
     if (!PREP) if (plantLast !== frameNo - 1 || plantLastO !== plantOwner) { sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } } plantLast = frameNo; plantLastO = plantOwner;
-    drawSceneCached(sim, weather, C, sx, sy, L, dt);
+    // Classic works out the quarry face from the machine's scale: these are so much finer than the jaw's that it would be one wall up to the top
+    const far = Look.on || !(sim.mmpx < 4) ? sim : sim._far || Object.defineProperty(sim, '_far', { value: Object.create(sim, { mmpx: { value: 5 }, near: { value: (g, C) => sim.near(g, C) } }) })._far;
+    drawSceneCached(far, weather, C, sx, sy, L, dt);
     // a machine in its own units: at (x, y) of the plant, s plant units per unit of the machine
     const at = (x, y, s, f) => {
       const Z = C.Z * s, ox = C.ox + x * C.Z, oy = C.oy + y * C.Z, m = 24 / Z, q0 = QK, z0 = view.camZ;
@@ -317,7 +319,7 @@
         }, { light: 0.8, rimA: 0.5 }); ctx.restore();
         spr('coneLiner' + s + id, ...box, () => {
           const g = ctx, [b0, b1, b2] = sim.bowlP, tx = b2[0] + 4, k = 40, o = sim.tier.cssStd * 0.38 * step / 8 / sim.mmpx / -sim.n.y;
-          liner(g, mir([[tx, CG.THROAT + 8], b2, b1, b0, [b0[0] + 34, b0[1] - 12 + o], [b1[0] + k, b1[1] - 8 + o], [b2[0] + k - 4, b2[1] + o], [tx + 32, CG.THROAT + 8 + o]], s), mir([[tx, CG.THROAT + 8], b2, b1, b0], s), step / 8);
+          liner(g, mir([[tx, CG.THROAT + 8], b2, b1, b0, [b0[0] + 34, b0[1] - 12 + o], [b1[0] + k, b1[1] - 8 + o], [b2[0] + k - 4, b2[1] + o], [tx + 32, CG.THROAT + 8 + o]], s), mir([[tx, CG.THROAT + 8], b2, b1, b0], s), step / 6);
         }, { light: 0.6, rimA: 0.5, key: step });
       } });
     }
@@ -355,11 +357,11 @@
     // the product belt runs to the right, out of the tunnel, past the motor and up over the heap
     function productBack(g, sim) {
       void sim; const y = CG.BELT_Y, [hx, hy] = CG.HEAD, X = CG.INC; for (const x of [-430, -200, 30, 260, 480, 760, 990]) { g.fillStyle = '#4b4f55'; g.fillRect(x, y + 34, 14, 96); g.fillStyle = '#80858c'; g.fillRect(x, y + 34, 4, 96); }
-      for (const k of [0.2, 0.5, 0.8]) { const x = lerp(X, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x + 26, 1132, 20, [70, 74, 80]); beam(g, x, yy + 40, x - 70, 1132, 16, [62, 66, 72]); g.fillStyle = '#8b8577'; g.fillRect(x - 100, 1118, 150, 14); }
+      for (const k of [0.3, 0.8]) { const x = lerp(X, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x + 26, 1132, 20, [70, 74, 80]); beam(g, x, yy + 40, x - 70, 1132, 16, [62, 66, 72]); g.fillStyle = '#8b8577'; g.fillRect(x - 100, 1118, 150, 14); }
       const c = g.createLinearGradient(0, y + 24, 0, y + 46); c.addColorStop(0, '#8a9097'); c.addColorStop(1, '#2f3236'); g.fillStyle = c; g.fillRect(CG.BELT_X0 - 40, y + 26, X - CG.BELT_X0 + 40, 18); beam(g, X - 4, y + 36, hx, hy + 36, 22, [104, 110, 116]);
     }
     function product(sim, run) {
-      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, X = CG.INC, spin = run / 11; idlers(g, CG.BELT_X0 + 20, X - 30, y + 26, 118, spin); if (seen.x1 > X) idlersAt(g, Array.from({ length: 8 }, (_, i) => (i + 0.6) / 8).map(k => [lerp(X, hx, k), lerp(y, hy, k) + 26]), spin);
+      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, X = CG.INC, spin = run / 11; idlers(g, CG.BELT_X0 + 20, X - 30, y + 26, 118, spin); if (seen.x1 > X) idlersAt(g, Array.from({ length: 6 }, (_, i) => (i + 0.6) / 8).map(k => [lerp(X, hx, k), lerp(y, hy, k) + 26]), spin);
       rubber(g, CG.BELT_X0 - 30, y, X + 3, y, run); rubber(g, X, y, hx, hy, run);
       for (const [x, yy, r] of [[CG.BELT_X0 - 30, y + 18, 19], [hx, hy + 18, 24]]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - Math.cos(spin) * r * 0.8, yy - Math.sin(spin) * r * 0.8); g.lineTo(x + Math.cos(spin) * r * 0.8, yy + Math.sin(spin) * r * 0.8); g.stroke(); }
     }
@@ -497,7 +499,7 @@
   });
   ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => {
     plantNear('coneWallB', -9400, CG.TERR - 10, -3000, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -9400, -3000)); plantNear('coneWallA', -3004, CG.TERR - 10, CG.EDGE + 2, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -3004, CG.EDGE, true));
-    plantNear('coneNear', -1020, 820, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneFeedB', -1700, -1500, -100, 1140, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -540, 520, 1960, 1140, () => ConeArt.productBack(ctx, this)); }); };
+    plantNear('coneNear', -1020, 820, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneFeedB', -1700, -1500, -100, 1140, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -540, 620, 1700, 1140, () => ConeArt.productBack(ctx, this)); }); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly, this.hop.filter(b => b.user.rock).map(b => b.user), this.loader.load.filter(q => q.rock)) }, P.dt);
     P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });

@@ -27,7 +27,7 @@ const CG = {
   OPEN: 178, PAR: 0.84,                                   // feed opening; how much of the lower face is parallel to the bowl
   THROAT: -345, RIM: [430, -500],                         // top of the bowl, rim of the hopper
   // everything goes from left to right: pile, dumper, hopper, feeder, cone, belt, heap
-  BELT_Y: 1000, BELT_X0: -470, SCALE: 640, INC: 1040, HEAD: [1880, 560], HEAP: 2170,   // product belt: tail, belt scale, foot of the incline, head; the middle of the heap under it
+  BELT_Y: 1000, BELT_X0: -470, SCALE: 640, INC: 1000, HEAD: [1590, 670], HEAP: 1810,   // product belt: tail, belt scale, foot of the incline, head; the middle of the heap under it
   FEED_Y: -780, FEED_X: -170, FEED_X0: -1520,             // the feeder under the hopper
   HOP: { L: [-1650, -1470], l: [-1520, -780], R: [-740, -1400], r: [-930, -1080] },   // the feed hopper: left wall from rim to belt, right wall from rim to the gate over the belt
   TERR: -960, EDGE: -1580, LIP: [-1690, -1500], AWAY: -5600,   // the ground the dumper drives on, the retaining wall under its edge, the lip of the dumper's skip when it stands at the hopper, where it comes from
@@ -301,7 +301,8 @@ class ConeSim {
     const W = this.hw = new Phys.World({ gy: this.g, velIters: 5, posIters: 1 }), b = new Phys.Body(Phys.STATIC), o = { friction: 0.4, restitution: 0.03 }, q = (f, ...p) => b.addShape(p.map(([x, y]) => ({ x, y })), f), H = CG.HOP, y = CG.FEED_Y, G = CG.GROUND; W.sleepLin = 14; this.hop = [];
     q(o, [H.L[0] - 40, H.L[1]], H.L, H.l, [H.l[0] - 40, H.l[1]]); q({ friction: 0.2, restitution: 0.02 }, [H.L[0] - 150, H.L[1] - 50], H.L, [H.L[0], H.L[1] + 30], [H.L[0] - 150, H.L[1] - 20]); q(o, H.R, [H.R[0] + 40, H.R[1]], [H.r[0] + 40, H.r[1]], H.r); q(o, [H.l[0] - 40, y - 60], [H.l[0], y - 60], [H.l[0], y + 40], [H.l[0] - 40, y + 40]);
     this.pan = q({ friction: 0.95, restitution: 0.02, surfaceVel: { x: 0, y: 0 } }, [H.l[0] - 40, y], [CG.FEED_X, y], [CG.FEED_X - 40, y + 130], [H.l[0] - 40, y + 130]);
-    q(o, [CG.AWAY, CG.TERR], [CG.EDGE, CG.TERR], [CG.EDGE, G], [CG.AWAY, G]); q({ friction: 0.8, restitution: 0.02 }, [CG.EDGE, G], [CG.HEAP, G], [CG.HEAP, G + 60], [CG.EDGE, G + 60]);
+    { const t = new Phys.Body(Phys.STATIC); t.cat = 2; t.addShape([[CG.AWAY, CG.TERR], [CG.EDGE, CG.TERR], [CG.EDGE, G], [CG.AWAY, G]].map(([x, y]) => ({ x, y })), o); W.add(t); }   // (what runs over the hopper on this side falls down in front of the wall)
+    q({ friction: 0.8, restitution: 0.02 }, [CG.AWAY, G], [CG.HEAP, G], [CG.HEAP, G + 60], [CG.AWAY, G + 60]);
     for (const s of [-1, 1]) { const m = (...p) => { const P = p.map(([x, y]) => [x * s, y]); q(o, ...(s > 0 ? P : P.reverse())); }; m([470, -470], [600, -330], [600, 130], [470, 130]); m([470, 130], [660, 130], [770, 230], [770, 838], [470, 838]); m([470, 838], [800, 838], [800, G], [470, G]); }
     W.add(b);
   }
@@ -332,7 +333,7 @@ class ConeSim {
     else { L.tilt = Math.max(0, L.tilt - dt * 2.4); const k = clamp(t / 1.2, 0, 1); L.x = CG.AWAY * k * k; L.t = 3 + k; if (k >= 1) { L.busy = false; L.ph = ''; L.t = 0; L.line = []; } }
   }
   skipPos(it) { const L = this.loader, c = Math.cos(L.tilt), s = Math.sin(L.tilt); return { x: CG.LIP[0] + L.x - it.s * c + it.h * s, y: CG.LIP[1] - it.s * s - it.h * c }; }
-  toHop(it, x, y, vx, vy) { const b = new Phys.Body(Phys.DYNAMIC, x, y, it.a || 0); b.addShape(it.poly, { friction: 0.5, restitution: 0.04 }); b.setMass(it.kg, it.kg * Poly.inertia(it.poly)); b.linDamp = 0.1; b.angDamp = 1.8; b.vx = vx; b.vy = vy; b.user = it; this.hw.add(b); this.hop.push(b); return b; }
+  toHop(it, x, y, vx, vy) { const b = new Phys.Body(Phys.DYNAMIC, x, y, it.a || 0); b.addShape(it.poly, { friction: 0.38, restitution: 0.04 }); b.setMass(it.kg, it.kg * Poly.inertia(it.poly)); b.linDamp = 0.1; b.angDamp = 1.8; b.vx = vx; b.vy = vy; b.user = it; this.hw.add(b); this.hop.push(b); return b; }
   // ---------- the feeder, the hopper's stones, what has gone over the rim ----------
   feedStep(dt) {
     if (this.source !== 'belt') return; if (this.stepN % 120 === 1) { const m = this.mm(); this.finer = Math.pow(this.tier.feedMm[1] / m[1], 3); }   // (smaller stones break faster: the same tonnes)
@@ -346,13 +347,15 @@ class ConeSim {
   }
   lastLoad() { return this._loadKg || ConeSim.LOAD * 3.1e-4 * this.tier.mmpx ** 3 / 1.728; }
   yardStep(dt) {
-    this.hw.step(dt); const H = this.hop; let w = 0, bed = 0;
+    this.hw.velIters = this.hop.length > 260 ? 3 : 5; this.hw.step(dt); const H = this.hop; let w = 0, bed = 0;
     for (const e of this.hw.events) if (e.speed > 420 && this.time - (this.hitT || 0) > 0.06) { this.hitT = this.time; const a = e.A.body.user, b = e.B.body.user, p = a || b; if (p) this.emit('impact', { x: e.x, y: e.y, v: e.speed * this.mmpx / 1000, m: Math.min(a ? a.kg : 1e9, b ? b.kg : 1e9), mat: p.mat.key }); } this.hw.events.length = 0;
     for (const b of H) {
       const p = b.user;
       if (!p.down) {
         if (b.x > CG.FEED_X - 2 && b.y < CG.FEED_Y + 60) { this.hw.remove(b); this.toCone(b, p); continue; }
-        if (b.y > CG.FEED_Y + 150 || b.x < CG.EDGE - 90 && b.y > CG.TERR - 420) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;
+        // a heap does not stand steeper than stone can lie: what is above that runs down to the nearest edge
+        if (b.x < CG.HOP.R[0] + 60 && b.y < CG.HOP.L[1] - 20) { const l = b.x - CG.HOP.L[0] + 110, q = CG.HOP.R[0] + 40 - b.x, e = Math.min(l, q); if (b.y < CG.HOP.L[1] + (l < q ? 0 : 60) - Math.max(0, e) * 0.34) { b.vx += (l < q ? -1 : 1) * 3600 * dt; if (!b.awake) b.wake(); b.sleepT = 0; } }
+        if (b.y > CG.FEED_Y + 150 || b.x < CG.HOP.L[0] - 160) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;
       } else if (b.type === Phys.DYNAMIC) { p.still = b.vx * b.vx + b.vy * b.vy < 2500 ? (p.still || 0) + dt : 0; if (p.still > 0.4) { b.type = Phys.STATIC; b.invM = b.invI = 0; } }      // lies where it lies
       if (!isFinite(b.x + b.y) || b.y > 1300) { this.hw.remove(b); if (!p.down) this.spilt(b, p); continue; } H[w++] = b;
     } H.length = w; this.lam += (bed / (CG.FEED_X - CG.HOP.r[0]) - this.lam) * Math.min(1, dt * 2.5);   // kilos on each unit of the belt
@@ -360,7 +363,7 @@ class ConeSim {
     let n = 0; for (const b of H) if (b.user.down) n++; if (n > ConeSim.LYING) for (let i = 0; i < H.length && n > ConeSim.LYING; i++) if (H[i].user.down && H[i].type === Phys.STATIC) { this.hw.remove(H[i]); H.splice(i--, 1); n--; }
   }
   // over the edge: no longer in the machine, lost from the day
-  spilt(b, p) { p.down = 1; const kg = p.steel ? 0 : p.kg + p.fine; p.fine = 0; if (p.steel) this.bal.steelOut++; this.bal.spill += kg; this.D.spillKg += kg * this.K * this.scale; this.D.spill++; if (this.time - (this.spillT ?? -9) > 2.5) { this.spillT = this.time; this.event('spill', { x: b.x }); } }
+  spilt(b, p, rim) { p.down = 1; if (!rim) { b.mask = 0xFFFD; if (b.x < CG.EDGE) b.vx = Math.min(b.vx, -120 - 260 * this.rng()); } const kg = p.steel ? 0 : p.kg + p.fine; p.fine = 0; if (p.steel) this.bal.steelOut++; this.bal.spill += kg; this.D.spillKg += kg * this.K * this.scale; this.D.spill++; const k = rim ? 'spillT' : 'hopT'; if (this.time - (this[k] ?? -9) > 2.5) { this[k] = this.time; this.event('spill', { x: b.x, at: rim ? 'cone' : 'hopper' }); } }
   // off the end of the feeder into the chamber's own world, as the same stone
   toCone(b, p) {
     if (!p.steel) this.inKg.push([this.time, p.kg + p.fine]); let q;
@@ -370,7 +373,7 @@ class ConeSim {
   }
   static texAt(t, k) { void k; return t; }
   // from the chamber over the rim: the same stone on its way down beside the machine
-  overRim(b) { const r = b.rock; this.removeRock(b); if (this.metal === b) this.metal = null; const p = { rock: r, poly: r.poly, r: r.rad, A: r.A, kg: r.mass, fine: 0, mat: r.mat, steel: r.steel ? 1 : 0, a: b.a }, q = this.toHop(p, b.x, b.y, b.vx, b.vy); q.w = b.w; this.spilt(q, p); }
+  overRim(b) { const r = b.rock; this.removeRock(b); if (this.metal === b) this.metal = null; const p = { rock: r, poly: r.poly, r: r.rad, A: r.A, kg: r.mass, fine: 0, mat: r.mat, steel: r.steel ? 1 : 0, a: b.a }, q = this.toHop(p, b.x, b.y, b.vx, b.vy); q.w = b.w; this.spilt(q, p, true); }
   // stone into the machine: off the pile and into the books. Negative: given back
   take(kg) { this.bal.in += kg; const d = kg * this.K * this.scale; this.D.fedKg += d; if (this.pile) { this.pile.left = Math.max(0, this.pile.left - d / 1000); if (!(this.pile.left > 1e-6)) this.noPile(); } }
   // how full the hopper over the feeder is, 1 = level with its rim
@@ -518,7 +521,7 @@ class ConeSim {
     } else { p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > this.heapTop(p.x)) p.gone = 1; }
   }
   // the heap at the belt's head: it grows with what is made, up to the head of the belt
-  heap() { const t = this.D.madeKg / 1000, k = t > 0 ? Math.min(1, Math.cbrt(t / (this.tier.tph[1] * 3))) : 0; return { cx: CG.HEAP, R: 760 * k, H: 430 * k }; }
+  heap() { const t = this.D.madeKg / 1000, k = t > 0 ? Math.min(1, Math.cbrt(t / (this.tier.tph[1] * 1.6))) : 0; return { cx: CG.HEAP, R: 600 * k, H: 330 * k }; }
   heapTop(x) { const h = this.heap(); return CG.GROUND - Math.max(0, h.H * (1 - Math.abs(x - h.cx) / Math.max(1, h.R))); }
   weigh(p) {
     if (p.mat.steel) { this.bal.steelOut++; this.emit('steelOut'); this.event('steelOut'); return; }
@@ -604,9 +607,10 @@ ConeSim.KIT = ['auto', 'vfd', 'hydro', 'guard'];                 // no breaker: 
 ConeSim.RATE = { slab: 0.16, block: 0.16, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: how often a problem comes while nobody is looking, per minute of play
 // the first view is the one the station opens with: as close as the jaw's, the chamber clear of the panels at the right
 ConeSim.near = [-960, -1000, 640, 1160];
-ConeSim.far = [-3560, -6400, 2740, 1200];              // the same scene from further away
-ConeSim.SKIP = 1180; ConeSim.LOAD = 470000; ConeSim.LYING = 110; ConeSim.OVER = 0.8; ConeSim.SIEVE = [4, 8, 16, 32, 63, 120];   // the dumper's skip and its load (areas in the picture); stones that lie on the ground at most; how hard an overfull hopper presses (EST)
-ConeSim.VIEWS = { Close: ConeSim.near, Whole: ConeSim.far, Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
+// the same scene from further away: from the skip of the dumper to the heap, with the ground just above the panels. ar: how tall the picture is for its width
+ConeSim.far = (ar = 2.1) => { const x0 = -2480, x1 = 2330, Z = 716 / (x1 - x0), y1 = 1330; return [x0, Math.min(-2300, y1 - (720 * ar - 552) / Z), x1, y1]; };
+ConeSim.SKIP = 1180; ConeSim.LOAD = 470000; ConeSim.LYING = 85; ConeSim.OVER = 0.8; ConeSim.SIEVE = [4, 8, 16, 32, 63, 120];   // the dumper's skip and its load (areas in the picture); stones that lie on the ground at most; how hard an overfull hopper presses (EST)
+ConeSim.VIEWS = { Close: ConeSim.near, Whole: ConeSim.far(), Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
 // the operator's tools (hand.js). The sledge comes down over the rim as far as the throat; deeper down it is the bar or the chain, with the machine standing
 giveStuck(ConeSim);
 Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -420, x1: 420, y: -310 }, bot: 400, reach: 3200, worker: () => ({ x: 480, y: -560 }), hang: () => CG.RIM[1] - 150, sling: -60, inMouth: (b) => !b.rock.jam && !b.rock.steel && Math.abs(b.x) < 450 && b.y > -470, free: (b, how) => this.handFree(b, how) })); } }); { const tap0 = ConeSim.prototype.tap; ConeSim.prototype.tap = function (x, y, ph) {   // steel can be picked off in the hopper and on the feeder too
