@@ -71,7 +71,7 @@
       rows: (s) => [
         // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
         { id: 'feed', lab: 'Feeder', min: 0, max: ConeSim.maxTph(s.tier), step: s.has('vfd') ? 5 : ConeSim.maxTph(s.tier) / 5, big: s.has('vfd') ? 10 : ConeSim.maxTph(s.tier) / 5, get: () => s.set.tph, set: (v) => { s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
-          auto: { get: () => s.set.auto, tog: () => { if (!s.has('auto')) return ['Feed control is not fitted.', 'warn']; s.set.auto = !s.set.auto; return s.set.auto ? 'The driver keeps coming. Watch the level: he does not.' : 'The driver waits. Press Feed for each load.'; } } },
+          auto: { get: () => s.set.auto, tog: () => { if (!s.has('auto')) return ['Feed control is not fitted.', 'warn']; s.set.auto = !s.set.auto; return s.set.auto ? 'The driver keeps coming. Watch the level: he does not.' : 'The driver waits. Tap Tip load for each load.'; } } },
         { id: 'css', lab: 'Setting', min: s.tier.css[0], max: s.tier.css[1], step: 1, get: () => s.set.css, set: (v) => s.setCss(v), show: (v) => `${n(v)} <small>mm</small>` },
         { id: 'rpm', lab: 'Speed', min: Math.round(s.tier.rpm * 0.7 / 10) * 10, max: Math.round(s.tier.rpm * 1.25 / 10) * 10, step: 10, get: () => s.set.rpm, set: (v) => s.setRpm(v), show: (v) => `${n(v)} <small>rpm</small>` }
       ],
