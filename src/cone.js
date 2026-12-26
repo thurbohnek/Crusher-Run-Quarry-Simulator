@@ -246,6 +246,7 @@ class ConeSim {
       const s = (M.wSync - M.w) / M.wSync; Tm = (s <= 0 ? s / M.slip : s < 0.15 ? Math.min(2.6, s / M.slip) : lerp(2.6, 1.8, clamp((s - 0.15) / 0.85, 0, 1))) * M.T0;
       const cap = 2.2 * M.T0; M.beltSlip = Tm > cap ? clamp((Tm - cap) / M.T0, 0, 1) : 0; Tm = Math.min(Tm, cap);
     } else M.beltSlip = 0;
+    if (M.runup > 0 && !this.has('hydro') && !this.tramp) { M.pendingJ *= 0.1; M.block = 0; }   // a machine cleared by hand starts gently: the loosened stones give way until it is up to speed (not with steel in it)
     const fr = (0.10 + 0.05 * M.w / M.w0) * M.T0 * Math.sign(M.w), bl = M.block > 0 && M.w > 0 ? M.block * M.T0 : 0;
     M.w = Math.max(0, M.w + (Tm - fr - bl) / M.I * dt);
     if (M.pendingJ > 0) { M.w = Math.sqrt(Math.max(0, M.w * M.w - 2 * M.pendingJ * this.K / M.I)); M.pendingJ = 0; }
@@ -339,7 +340,7 @@ class ConeSim {
     for (const s of [0, 1]) {
       const open = this.gapOpen(s), comp = T.stroke / open, cl = Math.max(0, -Math.sin(M.theta) * (s ? -1 : 1)) * w01, f = this.fill[s], hard = this.mat.is50 / 7.4;
       const bed = Math.pow(clamp(f, 0, 1.2), 1.4) * Math.exp(5.4 * (comp - 0.545)) * Math.pow(hard, 0.8) * cl; this.bed = bed;
-      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * (M.runup > 0 && !this.has('hydro') ? 0.35 : 1) * dt / this.K;
+      want[s] += T.Fc * 0.62 * bed; M.pendingJ += T.kw * 1000 * 0.52 * bed * dt / this.K;
       this.F[s] += (want[s] - this.F[s]) * Math.min(1, dt / 0.035);
     }
   }
