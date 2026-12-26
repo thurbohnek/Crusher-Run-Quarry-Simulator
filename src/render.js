@@ -306,7 +306,51 @@ const Render = (() => {
   // draws sky, range and face for a camera; returns the screen y of the face's top (for the caller)
   // B: the screen box to fill (a cache plane can be bigger than the screen) and which parts to draw
   const SCREEN = { x0: 0, x1: 720, y0: 0, get y1() { return H; }, range: true, face: true };
-  const faceTopOf = (sim, C) => Look.faceTop(sim, C), drawFar = (g, sim, weather, C, L, B = SCREEN) => Look.far(g, sim, weather, C, L, B);   // (the backdrop and the ground are laid out in look.js, for both looks)
+  function faceTopOf(sim, C) { return Look.on ? Look.faceTop(sim, C) : C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
+  const rangeScale = (Z) => clamp(0.7 + Z * 0.6, 0.72, 1.2);
+  function drawFar(g, sim, weather, C, L, B = SCREEN) {
+    if (Look.on) { Look.far(g, sim, weather, C, L, B); return; }
+    const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, kp = 0.3;
+    const sf = Z * kp / mm;                                   // screen px per mm on the face
+    const camMm = C.cx * mm;                                  // camera centre in mm
+    const faceH = FACE.Hm * 1000 * sf, faceTop = gy - faceH - 4;
+    // the mountains: they barely move, and they sit on the quarry rim
+    const RW = 1600, RH = 460, rs = rangeScale(Z), rx = 360 - RW * rs / 2 - (camMm * 0.00001) % 200;
+    if (B.range && faceTop > B.y0 - 10) g.drawImage(layers.range, rx, faceTop + 12 - RH * rs, RW * rs, RH * rs);
+    if (B.face && faceTop < B.y1 + 10) {
+      const x0 = 360 + (-150000 - camMm) * sf;   // the face spans −150 m … +150 m around the plant, seen with parallax
+      const fw = FACE.Wm * 1000 * sf, fh = faceH;
+      // the face is 300 m wide; repeat it if the view is wider
+      for (let rep = -1; rep <= 1; rep++) { const xx = x0 + rep * fw; if (xx > B.x1 || xx + fw < B.x0) continue; g.drawImage(layers.face, 0, 0, layers.face.width, FACE.Hm * FACE.ppm, xx, faceTop, fw, fh); }
+      if (C.Z) drawBenches(g, sim, C, sf, faceTop, B);
+      // close up the face is mostly blur: lay a fine rock grain over it so it reads as stone
+      if (false && sf > 0.012) { g.save(); g.globalAlpha = clamp((sf - 0.012) * 8, 0, 0.18); const pt = g.createPattern(tex.rockgrain, 'repeat'), k = 2000 * sf / 256; pt.setTransform(new DOMMatrix([k, 0, 0, k, x0, faceTop])); g.fillStyle = pt; g.globalCompositeOperation = 'overlay'; g.fillRect(0, Math.max(0, faceTop), 720, Math.min(1280, gy) - Math.max(0, faceTop)); g.restore(); }
+      // seen close, the face is far behind the plant: haze it back (and it hides the blur)
+      const ft = Math.max(B.y0, faceTop), fH = Math.max(0, gy - ft);
+      if (sf > 0.008) { const S = skyCols(weather, L); g.fillStyle = rgb(mixc(S.hor, [190, 190, 186], 0.4), clamp((sf - 0.008) * 6, 0, 0.42)); g.fillRect(B.x0, ft, B.x1 - B.x0, fH); }
+      // the sun on the face: a warm wash from its side, darker under the berms
+      const lg = g.createLinearGradient(0, 0, 720, 0), a = 0.12 * L.contrast;
+      if (L.lx < 0) { lg.addColorStop(0, rgb(L.col, a)); lg.addColorStop(1, 'rgba(20,24,30,' + a + ')'); } else { lg.addColorStop(0, 'rgba(20,24,30,' + a + ')'); lg.addColorStop(1, rgb(L.col, a)); }
+      g.fillStyle = lg; g.fillRect(B.x0, ft, B.x1 - B.x0, fH);
+    }
+    return { faceTop, gy };
+  }
+  // the yard: the gravel tile at true size, hazier towards the face, tyre tracks to the ramp
+  function drawYard(g, sim, weather, C, B = SCREEN) {
+    if (Look.on) { if (B !== SCREEN) drain(Look.yard(g, sim, weather, C, null, B)); return; }   // (on the whole screen it is drawn in drawFar, before the face)
+    const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, X0 = B.x0, Wd = B.x1 - B.x0, Y1 = B.y1;
+    if (gy >= Y1) return;
+    const pt = g.createPattern(layers.gravel, 'repeat'), k = 2000 / mm * Z / 512;
+    pt.setTransform(new DOMMatrix([k, 0, 0, k * 0.8, C.ox, gy]));
+    g.fillStyle = pt; g.fillRect(X0, gy, Wd, Y1 - gy);
+    // (the gradient stops where it did on the screen: its far end is the bottom of the screen at most)
+    const dg = g.createLinearGradient(0, gy, 0, Math.min(H, gy + 9000 / mm * Z)); dg.addColorStop(0, 'rgba(196,196,190,.35)'); dg.addColorStop(0.15, 'rgba(0,0,0,0)'); dg.addColorStop(1, 'rgba(30,24,18,.28)');
+    g.fillStyle = dg; g.fillRect(X0, gy, Wd, Y1 - gy);
+    // tyre tracks: two darker ruts across the yard
+    const tw = 600 / mm * Z;
+    if (tw > 0.6) { g.fillStyle = weather && weather.wet > 0.5 ? 'rgba(40,34,28,.28)' : 'rgba(60,52,44,.16)'; for (const o of [1400, 3300]) { const y = gy + o / mm * Z * 0.8; if (y < Y1) g.fillRect(X0, y, Wd, tw * 0.5); } }
+    if (weather && weather.wet > 0.5) { g.fillStyle = 'rgba(150,168,180,.35)'; for (let i = 0; i < 6; i++) { const x = C.ox + ((i * 4300 + 900) / mm) * Z, y = gy + ((700 + (i % 3) * 1500) / mm) * Z * 0.8, rx = 1400 / mm * Z, ry = 120 / mm * Z; if (x > X0 - rx && x < B.x1 + rx) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); } } }
+  }
 
   // ---------- static machine art ----------
   function steelFill(g, base, x0, y0, x1, y1, light) {
@@ -497,36 +541,37 @@ const Render = (() => {
     const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
-    const E = plantBox(sim), Q = Yard.reach(sim) || [E.x0, E.x1]; cx = clamp(cx, Q[0], Q[1]); if (!sim.isPlant) cx = Yard.held(sim, cx, 1000 * Z / sim.mmpx); cy = clamp(cy, Math.min(E.y0 + 300, 700, 1130 - (Look.LINE() + 40 - CY) / Z), 1150 - lerp(Look.LINE() - 50 - CY, 120, clamp((1000 * Z / sim.mmpx - 40) / 180, 0, 1)) / Z);   // (never mostly ground)
-    // in "Show all" the ground line stays where it is on the screen: the picture grows up and sideways from it. Near the close-up the view is free
-    if (!sim.isPlant) { const u = clamp((Z / Z0 - 0.5) / 0.35, 0, 1), w = u * u * (3 - 2 * u); if (w < 1) cy = lerp(1130 - (Look.LINE() - CY) / Z, cy, w); }
+    const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
+  function leftMm(sim) { if (Look.on) return Look.leftMm(sim, sim.pileShape(), sim.stacker().head.x); const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
-    return Yard.box(sim, { x0: st.head.x - 12600 / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
+    return Yard.box(sim, { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
       y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 });
   }
   function zoomAt(sim, sx, sy, f) {
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
-    cam.uz = clamp(cam.uz * f, Math.min(0.94 * fitZ(sim), c.Z) / c.Z0, 3.2 / c.Z0);
-    if (f > 1 && !sim.isPlant) { const m = Yard.cap(sim, wx + (360 - sx) / (c.Z0 * cam.uz)) * sim.mmpx / 1000; if (c.Z0 * cam.uz > m) cam.uz = Math.max(m, c.Z) / c.Z0; }   // (not closer to a drawing than it is made for)
+    cam.uz = clamp(cam.uz * f, (Yard.on(sim) ? 0.012 : 0.02) / c.Z0, 3.2 / c.Z0);
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
     cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
   function panBy(sim, dx, dy) { const c = camBase(sim); cam.cx = c.cx - dx / c.Z; cam.cy = c.cy - dy / c.Z; }
   function resetView() { cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
-  // the scale at which the whole line is in the picture, and the one "Show all" opens at: never so small that the machines cannot be read
-  const fitZ = (sim) => { const { x0, x1, y0 } = plantBox(sim); return Math.min(712 / (x1 - x0), (Look.LINE() - 230 - FT) / (1130 - y0)); }, READ = 26;   // READ: screen units per metre
-  // "Show all": the whole plant, or as much of it as can be read, round the machine he was at (id); all: every bit of it
-  function showAll(sim, id, all) {
-    const { x0, x1 } = plantBox(sim), Z0 = baseZ(sim), F = fitZ(sim), Z = all ? F : Math.max(F, READ * sim.mmpx / 1000), half = 360 / Z, m = id && Yard.layout(sim).m[id];
-    let cx = Z > F * 1.001 ? m ? m.x / sim.mmpx : 1100 + 1900 / sim.mmpx - half : (x0 + x1) / 2; if (x1 - x0 > half * 2) cx = clamp(cx, x0 + half, x1 - half);
-    cam.uz = Z / Z0; cam.cx = cx; cam.cy = 1130 - (Look.LINE() - CY) / Z; cam.zT = 0.35;
+  // overview: the whole plant from the stockpile to the tipping ramp
+  function showAll(sim) {
+    // from the stockpile to the truck standing on the ramp (not the empty road behind it)
+    const { x0, x1, y0 } = plantBox(sim), y1 = 1260;
+    const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
+    cam.uz = clamp(Z / Z0, (Yard.on(sim) ? 0.012 : 0.02) / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
+    // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
+    // over the tool bar in this view (shell.html .far) instead of covering the crusher
+    const oy = Look.on ? Look.frameAll(sim, Zr, 250 + FT, y0) - 1130 * Zr : 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
+    cam.cx = (x0 + x1) / 2; cam.cy = (CY - oy) / Zr; cam.zT = 0.35;
   }
   // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
   function pullOut(sim, u) {
-    showAll(sim, null, true); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
+    showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
     const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
     cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0;
   }
@@ -558,8 +603,10 @@ const Render = (() => {
   // where a plane painted for camera P sits for camera C: screen = t + k · (screen at P)
   function planeMap(name, sim, P, C) {
     if (name === 'sky') return { k: 1, tx: 0, ty: 0 };
-    if (name === 'range' || name === 'face') return Look.planeMap(name, sim, P, C);
+    if (Look.on && name !== 'yard' && name !== 'near') return Look.planeMap(name, sim, P, C);
+    if (name === 'range') { const k = rangeScale(C.Z) / rangeScale(P.Z), y0 = faceTopOf(sim, P) + 12, y1 = faceTopOf(sim, C) + 12; return { k, tx: 360 - 360 * k, ty: y1 - y0 * k }; }
     const k = C.Z / P.Z;
+    if (name === 'face') return { k, tx: (252 + 0.3 * C.ox) - (252 + 0.3 * P.ox) * k, ty: (C.oy - 4) - (P.oy - 4) * k };
     return { k, tx: C.ox - P.ox * k, ty: C.oy - P.oy * k };   // yard and the plant: locked to the world
   }
   // paints one plane for camera C on a canvas of its own; a generator, so the big ones (the yard, the plant) take several frames
@@ -574,7 +621,7 @@ const Render = (() => {
     } else if (near) yield* sceneParts(g, sim, weather, C, m * s, m * s, s);
     else {
       g.setTransform(s, 0, 0, s, m * s, m * s);
-      if (name !== 'yard') drawFar(g, sim, weather, C, L, B); else yield* Look.ground(g, sim, weather, C, L, B);
+      if (name !== 'yard') drawFar(g, sim, weather, C, L, B); else if (Look.on) yield* Look.yard(g, sim, weather, C, null, B); else drawYard(g, sim, weather, C, B);
       gradeA(c, L.col);
     }
   }
@@ -586,7 +633,7 @@ const Render = (() => {
     if (!planeJob) {
       const near = name === 'near', m = name === 'sky' ? 0 : PM, vw = W + 2 * m, vh = H + 2 * m, s = Math.min(near ? RS : RS / 2, Math.sqrt((near ? PLANE_NEAR_PX : PLANE_FAR_PX) * 0.5 / (vw * vh))), cam = Object.assign({}, C);   // (a little softer while it moves)
       const p = { c: off(vw * s, vh * s), s, m, key: baseK.key, fam: layerGen, cam: { Z: C.Z, ox: C.ox, oy: C.oy }, band: false };
-      if (name === 'range' || name === 'face') { const b = Look.band(name, sim, C); p.band = b[0] >= -m && b[1] <= H + m; }
+      if (name === 'range' || name === 'face') { const ft = faceTopOf(sim, C), y0 = name === 'range' ? ft + 12 - 460 * rangeScale(C.Z) : ft, y1 = name === 'range' ? ft + 12 : C.oy + C.Z * 1130, b = Look.on ? Look.band(name, sim, C) : [y0, y1]; p.band = b[0] >= -m && b[1] <= H + m; }
       planeJob = { name, fam: layerGen, p, gen: planeGen(name, sim, weather, cam, L, baseK, p) };
     }
     let r; Look.quick = true; const t0 = performance.now(); try { do r = planeJob.gen.next(); while (!r.done && (all || performance.now() - t0 < 2)); } finally { Look.quick = false; }
@@ -620,11 +667,12 @@ const Render = (() => {
     if (!farC || farC.width !== hw || farC.height !== hh) { drop(farC); farC = off(hw, hh); }
     const f = farC.getContext('2d'), h = RS / 2; planeDone = false;
     const ft = faceTopOf(sim, C), gy = C.oy + C.Z * 1130;
-    for (const name of ['sky', 'range', 'face', 'yard']) {
+    for (const name of Look.on ? ['sky', 'range', 'yard', 'face'] : ['sky', 'range', 'face', 'yard']) {
       if ((name === 'range' || name === 'face') && DB.far) continue; if (name === 'yard' && DB.yard) continue;
       // a band that is off the screen now is not placed (nor repainted)
-      if (name === 'face' && gy < 0) continue;
-      if (name === 'yard' && gy >= H) continue;
+      if (!Look.on && name === 'range' && (ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
+      if (name === 'face' && (gy < 0 || ft > H + 10)) continue;
+      if (name === 'yard' && (Look.on ? gy >= H + 200 : gy >= H)) continue;
       const { p, M } = planeFor(name, sim, weather, C, L, baseK), k = h * M.k / p.s;
       place(f, p.c, k, (M.tx - M.k * p.m) * h, (M.ty - M.k * p.m) * h);
     }
@@ -679,7 +727,7 @@ const Render = (() => {
   // processor, and then every use of it fetches the picture back from the graphics chip)
   function flush(c) { scr.setTransform(1, 0, 0, 1, 0, 0); scr.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); }
   const BAND_PX = () => Look.on ? 0.55e5 : 1.15e5, TOPM = 8, BOTM = 2;   // a band's size; what it has above (for lit edges) and below (no gap when the picture is stretched)
-  let sceneKey = '', sceneCam = null, sceneCk = '', sceneH = 0, moveN = 0, SC = null, sJob = null, mixI = 0; const PL = ['sky', 'range', 'face', 'yard', 'near'], spareC = [];
+  let sceneKey = '', sceneCam = null, sceneCk = '', sceneH = 0, moveN = 0, SC = null, sJob = null, mixI = 0; const PL = ['sky', 'range', 'yard', 'face', 'near'], spareC = [];
   function bandC(w, h) { for (let i = 0; i < spareC.length; i++) if (spareC[i].width === w && spareC[i].height === h) return spareC.splice(i, 1)[0]; for (let i = spareC.length - 1; i >= 0; i--) if (spareC[i].width !== w) { drop(spareC[i]); spareC.splice(i, 1); } return off(w, h); }
   function giveBands(L) { if (L) for (const c of L) if (c) { if (spareC.length < 40) spareC.push(c); else drop(c); } }
   function bandsOf() { const n = Math.max(1, Math.ceil(cv.width * cv.height / BAND_PX())); return { w: cv.width, h: cv.height, n, bh: Math.ceil(cv.height / n / 2) * 2 }; }
@@ -690,7 +738,8 @@ const Render = (() => {
     const f = farB.getContext('2d'), fy = -y0 / 2, B = (r, a) => ({ x0: 0, x1: 720, y0: 0, y1: H, range: r, face: a, v0: y0 / RS, v1: (y0 + c.height) / RS }), lay = () => f.setTransform(h, 0, 0, h, 0, fy);
     f.setTransform(1, 0, 0, 1, 0, fy); f.imageSmoothingQuality = 'low'; f.drawImage(layers.bgA, 0, 0, hw, Math.ceil(q.h / 2)); if (u > 0.001) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, Math.ceil(q.h / 2)); f.globalAlpha = 1; }
     lay(); if (!DB.far) drawFar(f, sim, weather, C, L, B(true, false)); yield;
-    if (!DB.far) drawFar(f, sim, weather, C, L, B(false, true)); yield; if (!DB.yard) yield* Look.ground(f, sim, weather, C, L, B(false, false)); yield;
+    if (!Look.on) { if (!DB.far) drawFar(f, sim, weather, C, L, B(false, true)); yield; if (!DB.yard) drawYard(f, sim, weather, C); yield; }
+    else { yield* Look.yard(f, sim, weather, C, L, B(false, false)); yield; drawFar(f, sim, weather, C, L, B(false, true)); yield; }
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'soft-light'; f.fillStyle = rgb(L.col, 0.22); f.fillRect(0, 0, hw, hh); f.globalCompositeOperation = 'source-over'; if (Look.on) Look.night(f, sim, C, L, h, fy);
     const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(farB, 0, 0, hw, hh, 0, 0, c.width, c.height); yield;
     if (!DB.sc) yield* sceneParts(g, sim, weather, C, 0, -y0, RS);
@@ -746,9 +795,7 @@ const Render = (() => {
     }
     if (key === sceneKey) {
       if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
-      planeIdle += dt || 0.016; moveN = 0;
-      // "Show all" is a view one drags along: its planes are kept ready, painted a little at a time while it rests, so the first drag has them
-      if (!sim.isPlant && isFar(sim)) { if (camStill > 0.35 && !sJob && !mq && (frameNo & 1)) { let q = null; for (const n of PL) { const p = planes[n]; if (!p || p.fam !== layerGen || !planeFits(p, planeMap(n, sim, p.cam, C)) || planeSoon(p, planeMap(n, sim, p.cam, C))) { q = n; break; } } if (q) planeStep(q, sim, weather, C, L, baseK); } } else if (planeIdle > 1.5) dropPlanes();
+      if ((planeIdle += dt || 0.016) > 1.5) dropPlanes(); moveN = 0;
       if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
       show(); return;
     }
@@ -869,7 +916,7 @@ const Render = (() => {
       x += w + P(120);
     }
     // the site pickup parked left of the plant: 5.3 m long, 1.93 m high to the beacon
-    if (!Look.on && Yard.yardAt(sim, 'pickup') !== null) { const x0 = P(Yard.yardAt(sim, 'pickup'));
+    if (!Look.on) { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi && sim.up.cone ? 18200 : sim.up.vsi || sim.up.cone ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
       drawPickup(g, x0, gy, P, sim.save && sim.save.company);
     }
   }
@@ -898,11 +945,17 @@ const Render = (() => {
       g.fillStyle = '#46d06a'; g.beginPath(); g.arc(x + 9, y + 78, 4, 0, TAU); g.fill();
     }
   }
-  // to the right of the ramp: the drill rig (blast plan) and the extra crushing lines
-  function drawField(sim) {
-    const up = sim.up; if (!up.blast && !up.lines) return; const g = ctx, mm = sim.mmpx, put = (id, dx, draw) => { const x = Yard.yardAt(sim, id); if (x === null) return; g.save(); g.translate((x + dx) / mm, 1130); g.scale(1 / mm, 1 / mm); draw(); g.restore(); };
+  // on the benches of the quarry face: the drill rig (blast plan) and the extra crushing lines. They hang on the face
+  // (same parallax), a little bigger than the distance says so they can be made out in "Show all"
+  function drawBenches(g, sim, C, sf, faceTop, B, o) {   // o: scale and parallax of the New look
+    const up = sim.up; if (!up.blast && !up.lines) return;
+    const mm = sim.mmpx, E = plantBox(sim), Wm = (E.x1 - E.x0) * mm, mid = (E.x0 + E.x1) / 2 * mm, k = o ? o.k : 0.55 * C.Z / mm, kp = o ? o.kp : 0.3;
+    const put = (frac, v, draw) => { const x = 360 + (mid + frac * Wm / kp - C.cx * mm) * sf, y = faceTop + v * 1000 * sf; if (x < B.x0 - 14000 * k || x > B.x1 + 14000 * k) return; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
     const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); if (Look.on) LookM.lit(g, p.map(([x, y]) => [x, -y]), c); };
-    if (up.blast) put('blast', 2400, () => {
+    const shade = (r) => { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, r, 260, 0, 0, TAU); g.fill(); };
+    const Y = Yard.on(sim), HI = Look.on ? 14.1 : 0.4;   // (behind the machines on their bench: up on the next one, in the gaps between them)
+    if (up.blast) put(Y ? 0.31 : -0.3, Y ? HI : 14.1, () => {
+      shade(3600);
       for (let i = 0; i < 5; i++) poly('#ef6b16', [2600 + i * 1100, 0], [2760 + i * 1100, 0], [2680 + i * 1100, 700]);         // the marked, loaded holes
       poly('#1f1f1f', [-2100, 0], [1300, 0], [1500, 350], [1300, 750], [-2100, 750], [-2300, 350]);
       poly('#c8501c', [-2300, 800], [600, 800], [600, 2100], [-2300, 2200]); poly('#8f3410', [-2300, 800], [600, 800], [600, 1100], [-2300, 1100]);
@@ -911,8 +964,9 @@ const Render = (() => {
       poly('#e0a21d', [2150, 150], [2500, 150], [2500, 8600], [2150, 8600]); poly('#5a5d60', [2270, 0], [2380, 0], [2380, 7800], [2270, 7800]); poly('#26282b', [2050, 5200], [2600, 5200], [2600, 6100], [2050, 6100]);
     });
     const paint = [[58, 104, 150], [74, 122, 84]];
-    for (let i = 0; i < Math.min(2, up.lines || 0); i++) put('line' + i, 9900, () => {
+    for (let i = 0; i < Math.min(2, up.lines || 0); i++) put((Y ? [-0.01, -0.17] : [0.23, -0.08])[i], Y ? HI : 27.9, () => {
       const c = rgb(paint[i]), d = rgb(mixc(paint[i], [0, 0, 0], 0.35));
+      shade(8200);
       poly('#a39b8c', [-9800, 0], [-4700, 0], [-7250, 1900]); poly('#8b8375', [-7250, 1900], [-4700, 0], [-6600, 0]);           // its pile
       g.strokeStyle = '#2c2e31'; g.lineWidth = 330; g.beginPath(); g.moveTo(-900, -700); g.lineTo(-7000, -3300); g.stroke();      // conveyor
       for (const x of [-2600, -4600]) poly('#3a3d40', [x, 0], [x + 160, 0], [x + 160, 700 + (-900 - x) * 0.42], [x, 700 + (-900 - x) * 0.42]);
@@ -937,8 +991,12 @@ const Render = (() => {
   // the second truck, and the grapple with its armourstone. Row A stands 4.8 m in front of the plant, row B 11.3 m.
   function drawYardKit(sim, weather, C) {
     const up = sim.up; if (!(up.early || up.sales || up.stockloader || up.truck2 || up.grapple)) return;
-    const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130, at0 = (id) => { const v = Yard.yardAt(sim, id); return v === null ? 0 : P(v); };
-    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); ctx.scale(1 / mm, 1 / mm); Look.shade(ctx, w); draw(); ctx.restore(); };
+    const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130 + P(4800), yB = 1130 + P(11300), top = H + (Look.on ? 300 : PM);
+    const vis = (y, h) => C.oy + (y - P(h)) * C.Z < top;
+    if (!vis(yA, 4200)) return;
+    const kA = Look.on ? Look.size(sim, yA) : 1, kB = Look.on ? Look.size(sim, yB) : 1;   // (New: a little bigger the nearer it stands)
+    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); if (Look.on) { const s = Look.size(sim, y); ctx.scale(s / mm, s / mm); Look.shade(ctx, w); } else { ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); } draw(); ctx.restore(); };
+    const near = (x, y, s, draw) => { if (s === 1) { draw(); return; } ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y); draw(); ctx.restore(); };
     const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(ctx, x, -y - h, w, h, c); };                 // y: up from the ground, mm
     const poly = (c, ...p) => { ctx.fillStyle = c; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)); ctx.closePath(); ctx.fill(); if (Look.on) LookM.lit(ctx, p.map(([x, y]) => [x, -y]), c); };
     const grad = (x, y, w, h, a, b) => { const g = ctx.createLinearGradient(0, -y - h, 0, -y); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(ctx, x, -y - h, w, h, a === '#ffe9ae' ? 'rgba' : a); };
@@ -950,19 +1008,20 @@ const Render = (() => {
     };
     const window_ = (x, y, w, h) => { rect(x - 60, y - 60, w + 120, h + 120, '#f3f1ea'); grad(x, y, w, h, '#ffe9ae', '#e8bf6a'); rect(x + w / 2 - 25, y, 50, h, '#f3f1ea'); };
     const wheel = (x, r, rim) => { if (Look.on) { LookM.wheelArt(ctx, x, -r, r, rim); return; } ctx.fillStyle = '#17181a'; ctx.beginPath(); ctx.arc(x, -r, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b2d30'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(x, -r, r * 0.86, 0, TAU); ctx.stroke(); ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(x, -r, r * 0.5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(x, -r, r * 0.2, 0, TAU); ctx.fill(); };
-    if (up.sales) at(at0('sales'), yA, 5600, () => {
+    let x = E.x0 + P(900);
+    if (up.sales) { at(x, yA, 5600, () => {
       cabin(5600, '#f0ede4', '#c9c4b6');
       rect(500, 250, 950, 2050, '#2f5d8a'); rect(650, 1300, 650, 800, '#ffe2a0'); rect(400, 0, 1150, 240, '#8a8680');
       window_(1950, 1150, 1300, 950); window_(3750, 1150, 1300, 950);
       rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label(I18N.t('SALES OFFICE'), 2800, 3020, 560, '#f4f1e8', 3500);
-    });
-    if (up.early) at(at0('early'), yA, 3000, () => {
+    }); x += P(6700) * kA; }
+    if (up.early) { at(x, yA, 3000, () => {
       cabin(3000, '#e0a21d', '#a87412'); rect(300, 250, 850, 2000, '#3a3f45'); window_(1550, 1100, 1050, 850);
       // the clock: six o'clock, when the driver starts
       ctx.fillStyle = '#2b2d30'; ctx.beginPath(); ctx.arc(1500, -3250, 520, 0, TAU); ctx.fill(); ctx.fillStyle = '#f7f4ea'; ctx.beginPath(); ctx.arc(1500, -3250, 430, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 80; ctx.beginPath(); ctx.moveTo(1500, -3620); ctx.lineTo(1500, -2990); ctx.stroke();
-    });
-    if (up.stockloader) at(at0('stockloader') + P(450), yA, 7000, () => {
+    }); x += P(4100) * kA; }
+    if (up.stockloader) at(Math.max(x, Math.min(sim.stacker().head.x - P(1500), E.x1 - P(8200))), yA, 7400, () => {
       const Y = '#e8b024', D = '#a87a10', K = '#26282b';
       wheel(5500, 800, Y); 
       poly(K, [1900, 700], [6400, 700], [6400, 1100], [1900, 1100]);
@@ -975,22 +1034,23 @@ const Render = (() => {
       poly('#8d8579', [-150, 1000], [250, 1450], [800, 1560], [1350, 1150]); poly('#a59c8e', [250, 1450], [800, 1560], [650, 1200]);
       poly('#4b4f54', [-350, 160], [1100, 160], [1500, 600], [1450, 1200], [1150, 1050], [-100, 1000]); poly('#2f3236', [-450, 120], [1100, 120], [1100, 230], [-300, 230]);
     });
+    if (!vis(yB, 6500)) return;
     if (up.grapple) {
       const dep = sim.save ? Career.deposit(sim.save) : null; let col = [150, 146, 138];
       if (dep) { let t = 0, c = [0, 0, 0]; for (const k in dep) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; c = c.map((v, i) => v + mixc(m.base, m.fresh, 0.4)[i] * dep[k]); t += dep[k]; } if (t > 0) col = c.map(v => v / t); }
-      const x0 = at0('grapple'), n = clamp(4 + Math.round(((sim.save && sim.save.stock && sim.save.stock.armour) || 0) / 60), 4, 9);   // the stack follows what is in stock
+      const x0 = E.x0 + P(900), n = clamp(4 + Math.round(((sim.save && sim.save.stock && sim.save.stock.armour) || 0) / 60), 4, 9);   // the stack follows what is in stock
       const B = [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2]];
-      at(x0, yA, 6000, () => { for (let i = 0; i < n; i++) { const [a, b] = B[i]; block(850 + a * 1430, -520 - b * 960, 1480, 1060, col, i + 1); } });
-      drawGrapple(sim, x0 + P(12000), yA, col);
+      at(x0, yB, 6000, () => { for (let i = 0; i < n; i++) { const [a, b] = B[i]; block(850 + a * 1430, -520 - b * 960, 1480, 1060, col, i + 1); } });
+      at(x0 + P(10400), yB, 3600, () => {}); near(x0 + P(12000), yB, kB, () => drawGrapple(sim, x0 + P(12000), yB, col));
     }
-    if (up.truck2) drawTruck(sim, weather, { x: at0('truck2'), y: yA });
+    if (up.truck2) { const lv = up.loader || 0, L = sim.trGeom().spec.L + [4100, 4000, 2500, 2700][lv]; const tx = E.x1 - P(L + 900) * kB; at(tx, yB, L, () => {}); near(tx, yB, kB, () => drawTruck(sim, weather, { x: tx, y: yB })); }
   }
   // ---------- the big plant (24.12.2026): cones, washing plant, transformer station, rail ----------
   // Painted into the cached scene like the rest of the yard, so it costs nothing per frame. Units: mm, y up from the ground.
   function kitPen(sim) {
     const mm = sim.mmpx, g = ctx, P = (v) => v / mm;
     const K = {
-      P, at: (x, y, w, draw) => { g.save(); g.translate(x, y); g.scale(1 / mm, 1 / mm); if (w) Look.shade(g, w); draw(); g.restore(); },
+      P, at: (x, y, w, draw, sh = 230) => { g.save(); g.translate(x, y); if (Look.on) { const s = Look.size(sim, y); g.scale(s / mm, s / mm); if (w) Look.shade(g, w, 3000); draw(); g.restore(); return; } g.scale(1 / mm, 1 / mm); if (w) { g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(w / 2, 30, w * 0.54, sh, 0, 0, TAU); g.fill(); } draw(); g.restore(); },
       rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(g, x, -y - h, w, h, c); },
       poly: (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); if (Look.on) LookM.lit(g, p.map(([x, y]) => [x, -y]), c); },
       line: (c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.stroke(); },
@@ -1006,13 +1066,36 @@ const Render = (() => {
   }
   // behind the stockpiles, beside the screen: the bigger cones (up.cone 1: 250 kW, 2: 600 kW) in place of the first one, and the washing plant
   function drawBigPlant(sim, C) {
-    const up = sim.up, own = 0; void own; if (!up.power) return;
+    const up = sim.up, lv = up.kjegle && !Yard.on(sim) ? up.cone || 0 : 0; if (!(lv || up.screen2 || up.power)) return;
     const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), hx = sim.stacker().head.x, gy = 1130;
+    if (up.screen2) {
+      // two long stackers from under the screen, out over the piles
+      at(hx - P(3600), gy, 0, () => { belt(0, 1700, -7600, 5200, 3); belt(-600, 1200, -13200, 4300, 4); });
+    }
+    if (lv) {
+      const k = lv === 2 ? 1.32 : 1, paint = sim.tier.paint[0], c = (paint[0] + paint[1] + paint[2] < 160) ? [120, 124, 128] : paint, dk = rgb(mixc(c, [0, 0, 0], 0.35));
+      at(hx - P(7700 + (k - 1) * 2600), gy, 0, () => {
+        const g = ctx; g.scale(k, k);
+        // the concrete stand and the steel deck the cone sits on
+        poly('#8b867c', [-2100, 0], [-1700, 2300], [-900, 2300], [-900, 0]); poly('#77726a', [900, 0], [900, 2300], [1700, 2300], [2100, 0]); rect(-2500, 2300, 5000, 260, '#3b3f44'); rect(-900, 1500, 1800, 800, '#1f2124');
+        // motor and belt guard, on the deck to the left
+        rect(-2450, 2560, 420, 520, '#2c2f33'); tube(-3300, 2650, 1150, 780, [66, 104, 140]); rect(-3500, 2300, 1100, 260, '#3b3f44'); line('#3b3f44', 150, [-3300, 2300], [-2100, 900]); poly('#d9a21c', [-2200, 2650], [-1500, 2650], [-1500, 3500], [-2200, 3300]);
+        // main frame, adjustment ring with its hydraulic cylinders, bonnet and feed hopper
+        tube(-1450, 2560, 2900, 1250, c, 2500); rect(-1600, 3780, 3200, 230, dk); tube(-1500, 4010, 3000, 620, c, 2700); for (const x of [-1330, -700, 0, 700, 1330]) { rect(x - 95, 3300, 190, 760, '#c9ccce'); rect(x - 125, 3240, 250, 170, '#26282b'); }
+        tube(-1000, 4630, 2000, 420, mixc(c, [0, 0, 0], 0.15), 1500); poly('#55595e', [-1250, 5900], [1250, 5900], [760, 5030], [-760, 5030]); poly('rgba(255,255,255,.12)', [-1250, 5900], [-500, 5900], [-350, 5030], [-760, 5030]); rect(-1330, 5850, 2660, 130, '#e0a21d');
+        rail(-2450, 2450, 2560); line('#c9a227', 80, [2450, 2560], [3500, 0]); line('#c9a227', 80, [2700, 2700], [3750, 0]); for (let i = 1; i < 8; i++) line('#7c6416', 60, [2450 + i * 131, 2560 - i * 320], [2720 + i * 131, 2560 - i * 320]);
+        label(lv === 2 ? '600 kW' : '250 kW', 0, 2950, 560, 'rgba(255,255,255,.9)', 2000);
+        // the feed belt from the screen, into the hopper
+        g.scale(1 / k, 1 / k); belt(5200, 2500, 700 * k, 6300 * k, 1);
+      });
+      sign(hx - P(7700 + (k - 1) * 2600), gy - P(6300 * k), 'CONE');
+    }
     // the transformer station: a fenced yard with a transformer, insulators and a pylon carrying the line in
-    if (up.power) at(P(Yard.yardAt(sim, 'power') + 900), gy, 0, () => {
+    if (up.power) at(hx + P(1500), gy, 0, () => {
+      if (!Yard.on(sim)) {   // (with the other machines on their bench the pylon stands up there)
       line('#7d8388', 170, [900, 0], [1500, 13500]); line('#7d8388', 170, [2700, 0], [2100, 13500]); for (let i = 0; i < 6; i++) { const a = 900 + i * 100, b = 2700 - i * 100, y = i * 2200; line('#8a9095', 80, [a, y], [b - 100, y + 2200]); line('#8a9095', 80, [b, y], [a + 100, y + 2200]); }
       line('#7d8388', 190, [-700, 11600], [4300, 11600]); line('#7d8388', 190, [-100, 13200], [3700, 13200]);
-      for (const [x, y] of [[-600, 11600], [4200, 11600], [0, 13200], [3600, 13200]]) { rect(x - 90, y - 800, 180, 800, '#7a3f2a'); const g = ctx; g.strokeStyle = 'rgba(30,32,36,.7)'; g.lineWidth = 55; g.beginPath(); g.moveTo(x, 800 - y); g.quadraticCurveTo(x - 24000, 5200 - y, x - 52000, -600 - y); g.stroke(); }
+      for (const [x, y] of [[-600, 11600], [4200, 11600], [0, 13200], [3600, 13200]]) { rect(x - 90, y - 800, 180, 800, '#7a3f2a'); const g = ctx; g.strokeStyle = 'rgba(30,32,36,.7)'; g.lineWidth = 55; g.beginPath(); g.moveTo(x, 800 - y); g.quadraticCurveTo(x - 24000, 5200 - y, x - 52000, -600 - y); g.stroke(); } }
       rect(5200, 0, 3600, 350, '#8b867c'); tube(5500, 350, 3000, 2300, [104, 122, 112]); for (let i = 0; i < 8; i++) rect(5620 + i * 370, 500, 130, 1950, 'rgba(0,0,0,.28)'); for (const x of [6000, 7000, 8000]) { tube(x - 110, 2650, 220, 1100, [128, 66, 44]); disc(x, 3850, 130, '#c9ccce'); }
       poly('#ffd000', [6750, 1300], [7250, 1300], [7000, 1750]); line('#aab0b4', 60, [4700, 1900], [9300, 1900]); for (let x = 4700; x <= 9301; x += 460) line('#aab0b4', 45, [x, 0], [x, 1950]);
     });
@@ -1020,8 +1103,8 @@ const Render = (() => {
   // in front of the plant: the washing plant (in the crew's row) and, nearest to you, the rail siding with its silo and train
   function drawRail(sim, C) {
     const up = sim.up; if (!(up.wash || up.rail)) return;
-    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), E = plantBox(sim), g = ctx, yA = 1130, yC = 1130 - P(330);
-    if (up.wash) at(P(Yard.yardAt(sim, 'wash') + 300), yA, 15500, () => {
+    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), E = plantBox(sim), g = ctx, yA = 1130 + P(5600), yC = 1130 + P(18200), top = H + (Look.on ? 300 : PM);
+    if (up.wash && C.oy + (yA - P(5400)) * C.Z < top) at(E.x1 - P(17500), yA, 15500, () => {
       // the sand pile and the dewatering screen that drops it, the cyclones on their tower, the sump and the settling tank
       poly('#cdb27a', [-300, 0], [1900, 1650], [2200, 1650], [4300, 0]); poly('#e3cd98', [-300, 0], [1900, 1650], [2100, 1650], [1200, 0]);
       line('#33363a', 170, [3100, 0], [3100, 2500]); line('#33363a', 170, [5700, 0], [5700, 2700]); poly('#2f6f9e', [2100, 2500], [6300, 2900], [6300, 3700], [2100, 3200]); poly('rgba(255,255,255,.18)', [2100, 3000], [6300, 3480], [6300, 3700], [2100, 3200]);
@@ -1031,14 +1114,14 @@ const Render = (() => {
       tube(10300, 0, 5000, 2100, [150, 160, 164]); g.fillStyle = '#5f8f9c'; g.beginPath(); g.ellipse(12800, -2100, 2500, 230, 0, 0, TAU); g.fill(); line('#3b3f44', 150, [10300, 2500], [15300, 2500]); rail(10400, 15200, 2560); tube(12500, 2500, 600, 700, [66, 104, 140]); for (let x = 11000; x < 15200; x += 900) rect(x, 0, 60, 2080, 'rgba(0,0,0,.18)');
       label('SAND', 4200, 2950, 620, '#f4f1e8', 2600);
     }, 260);
-    if (up.rail) {
-      const xR = Yard.yardAt(sim, 'rail') + 46000, x1 = P(xR), x0 = x1 - P(130000), k = P(1);
-      // a low bed of ballast on the ground, sleepers and rails on top; it runs out of the picture to the left
-      g.fillStyle = '#8d877c'; g.beginPath(); g.moveTo(x0, 1130); g.lineTo(x0, 1130 - 210 * k); g.lineTo(x1 - 500 * k, 1130 - 210 * k); g.lineTo(x1, 1130); g.fill(); g.fillStyle = '#a49d90'; g.fillRect(x0, 1130 - 210 * k, x1 - x0 - 500 * k, 60 * k);
-      g.fillStyle = '#4d4338'; for (let x = x1 - 1500 * k; x > x0; x -= 1500 * k) g.fillRect(x, 1130 - 270 * k, 620 * k, 90 * k); g.fillStyle = '#b9bec2'; g.fillRect(x0, 1130 - 350 * k, x1 - x0 - 700 * k, 90 * k);
-      const base = yC, sx = P(xR - 30200);
+    if (up.rail && C.oy + (yC - P(9500)) * C.Z < top) {
+      const x0 = E.x0 - P(60000), x1 = E.x1 + P(60000), k = P(1);
+      // ballast, sleepers and two rails, all the way across
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0, yC + 700 * k, x1 - x0, 260 * k); g.fillStyle = '#8d877c'; g.fillRect(x0, yC - 120 * k, x1 - x0, 880 * k); g.fillStyle = '#a49d90'; g.fillRect(x0, yC - 120 * k, x1 - x0, 190 * k);
+      g.fillStyle = '#4d4338'; for (let x = x0; x < x1; x += 1500 * k) g.fillRect(x, yC, 620 * k, 560 * k); g.fillStyle = '#b9bec2'; g.fillRect(x0, yC - 40 * k, x1 - x0, 90 * k); g.fillRect(x0, yC + 420 * k, x1 - x0, 100 * k);
+      const base = yC + P(60), sx = E.x0 + P(19000);
       // the silo stands over the track: legs behind the wagon, two steel bins, the belt that fills them
-      at(sx, base, 0, () => { poly('#8d8579', [8300, 0], [9500, 1500], [10700, 0]); belt(8600, 620, 1250, 10350, 2); poly('#6a717b', [8100, 1500], [9500, 1500], [9000, 820], [8500, 820]); rect(8050, 1450, 1500, 90, '#f0b01e'); for (const x of [-2600, 2300]) line('#3b3f44', 260, [x, 0], [x, 4900]); });
+      at(sx, base, 0, () => { belt(9200, 700, 2600, 9600, 2); for (const x of [-2600, 2300]) line('#3b3f44', 260, [x, 0], [x, 4900]); });
       const wagon = (x, full) => at(x, base, 11200, () => {
         for (const w of [1300, 2700, 8500, 9900]) { disc(w, 470, 470, '#1b1c1e'); disc(w, 470, 210, '#6d7277'); } rect(300, 850, 10600, 260, '#2a2d30');
         poly('#8c4a33', [300, 3400], [10900, 3400], [10500, 1700], [8400, 1100], [2800, 1100], [700, 1700]); poly('rgba(255,255,255,.12)', [300, 3400], [10900, 3400], [10850, 3150], [350, 3150]); for (let i = 0; i < 7; i++) rect(1500 + i * 1330, 1250, 130, 2100, 'rgba(0,0,0,.28)');
@@ -1046,7 +1129,7 @@ const Render = (() => {
       }, 260);
       wagon(sx - P(5600), false); wagon(sx + P(6300), true); wagon(sx + P(18200), true);
       at(sx, base, 0, () => {
-        rect(-2900, 4700, 5700, 330, '#3b3f44'); for (const x of [-2650, 50]) { tube(x, 5900, 2550, 3300, [188, 192, 194]); poly('#83888c', [x, 5900], [x + 2550, 5900], [x + 1600, 4950], [x + 950, 4950]); for (const y of [6700, 7600, 8500]) rect(x, y, 2550, 70, 'rgba(0,0,0,.18)'); } rail(-2700, 2650, 9200); poly('#6a727c', [800, 10800], [1650, 10800], [1650, 10050], [1350, 9200], [900, 9200], [800, 10050]); rect(-1500, 9330, 2700, 260, '#4a5059'); poly('#6a727c', [-1600, 9600], [-1150, 9600], [-1150, 9200], [-1600, 9200]);
+        rect(-2900, 4700, 5700, 330, '#3b3f44'); for (const x of [-2650, 50]) { tube(x, 5900, 2550, 3300, [188, 192, 194]); poly('#83888c', [x, 5900], [x + 2550, 5900], [x + 1600, 4950], [x + 950, 4950]); for (const y of [6700, 7600, 8500]) rect(x, y, 2550, 70, 'rgba(0,0,0,.18)'); } rail(-2700, 2650, 9200);
         rect(-650, 4100, 1300, 700, '#d9a21c');
       });
       // the shunter at the left end, nose to the left
@@ -1069,7 +1152,7 @@ const Render = (() => {
     g.setTransform(k * Z, 0, 0, k * Z, cam.ox * k + sx, cam.oy * k + sy);
     const T = sim.tier, paint = T.paint[0];
     if (YARD.still) { yield* YARD.still(g, sim, C, weather, lightAt(view.hour, weather)); yield; }   // (the bench with the other machines is behind it all)
-    Look.under(g, sim, weather);
+    if (Look.on) Look.under(g, sim, weather, C, lightAt(view.hour, weather));
     yield;
     // hopper side walls above the frame
     // supports of the operator platform on the left
@@ -1107,19 +1190,31 @@ const Render = (() => {
     }
     yield;
     // stacker conveyor: from the head of the crusher belt up to the left, over the stockpile
-    LookM.stacker(g, stackerGeom(sim), mm);
+    if (Look.on) LookM.stacker(g, stackerGeom(sim), mm); else { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
+      const P0 = st.p0, P1 = st.head, along = (k) => ({ x: P0.x + (P1.x - P0.x) * k, y: P0.y + (P1.y - P0.y) * k });
+      for (let k = 0.12; k < 0.95; k += 0.16) { const q = along(k); g.fillStyle = '#34373a'; g.fillRect(q.x - 8, q.y + 30, 16, 1130 - q.y - 30); g.fillRect(q.x - 60, 1120, 120, 12); }
+      g.lineCap = 'round';
+      g.strokeStyle = '#3d3f42'; g.lineWidth = 34; g.beginPath(); g.moveTo(P0.x, P0.y + 26); g.lineTo(P1.x, P1.y + 26); g.stroke();
+      g.strokeStyle = '#1c1c1c'; g.lineWidth = 14; g.beginPath(); g.moveTo(P0.x, P0.y); g.lineTo(P1.x, P1.y); g.stroke();
+      g.fillStyle = '#2a2b2d'; for (let k = 0.02; k < 1; k += 1200 / mm / st.L) { const q = along(k); g.beginPath(); g.arc(q.x, q.y + 12, 10, 0, TAU); g.fill(); }
+      g.fillStyle = '#4a4d50'; g.beginPath(); g.arc(P1.x, P1.y + 6, 26, 0, TAU); g.fill(); g.beginPath(); g.arc(P0.x, P0.y + 6, 22, 0, TAU); g.fill();
+      void ux; void uy; }
     // things that give the scale: a 20 l jerrycan, a shovel against the plinth, a cone, hard hat on a hook
     const P = (v) => v / mm;
     const ground = 1130;
     const can = (x) => { const w = P(345), h = P(470); g.fillStyle = '#b8261c'; g.fillRect(x, ground - h, w, h); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + w * 0.1, ground - h * 0.92, w * 0.8, P(18)); g.fillStyle = '#8a1c14'; g.fillRect(x + w * 0.55, ground - h - P(60), P(110), P(60)); g.fillRect(x + w * 0.1, ground - h - P(40), P(130), P(40)); };
     const shovel = (x) => { g.save(); g.translate(x, ground); g.rotate(-0.1); g.fillStyle = '#7a4f24'; g.fillRect(-P(18), -P(1250), P(36), P(1000)); g.fillStyle = '#1d1d1d'; g.fillRect(-P(70), -P(1300), P(140), P(60)); g.fillStyle = '#4b5258'; g.beginPath(); g.moveTo(-P(130), -P(250)); g.lineTo(P(130), -P(250)); g.lineTo(P(110), 0); g.lineTo(0, P(40)); g.lineTo(-P(110), 0); g.closePath(); g.fill(); g.restore(); };
     const cone = (x) => { const h = P(750), w = P(380); g.fillStyle = '#ef6b16'; g.beginPath(); g.moveTo(x - w * 0.18, ground - h); g.lineTo(x + w * 0.18, ground - h); g.lineTo(x + w * 0.42, ground - P(40)); g.lineTo(x - w * 0.42, ground - P(40)); g.closePath(); g.fill(); g.fillStyle = '#f2f2ee'; g.fillRect(x - w * 0.3, ground - h * 0.55, w * 0.6, P(90)); g.fillStyle = '#2b2b2b'; g.fillRect(x - w / 2, ground - P(40), w, P(40)); };
+    if (!Look.on) {
+    g.fillStyle = '#8a8680'; g.fillRect(-900, 1130, 2600, 34); g.fillStyle = pat('noise'); g.fillRect(-900, 1130, 2600, 34);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-900, 1162, 2600, 4);
+    }
     yield;
     if (Look.on) {
       const lay = Look.kitLayer(g, sim, C), at = (f) => { const keep = ctx; ctx = lay || g; try { f(); } finally { ctx = keep; } };
       const fl = () => { if (lay && lay !== g) flush(lay.canvas); };
-      at(() => drawBigPlant(sim, C)); fl(); yield; if (lay) { at(() => Look.props(lay, sim, C)); fl(); yield; } at(() => drawYardKit(sim, weather, C)); fl(); yield; at(() => { drawField(sim); drawRail(sim, C); }); if (lay) { fl(); yield; Look.kitDone(g, k); }
-    } else { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawField(sim); drawRail(sim, C); } finally { ctx = keep; } }
+      at(() => drawBigPlant(sim, C)); fl(); yield; if (lay) { at(() => Look.props(lay, sim, C)); fl(); yield; } at(() => drawYardKit(sim, weather, C)); fl(); yield; at(() => drawRail(sim, C)); if (lay) { fl(); yield; Look.kitDone(g, k); }
+    } else { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } }
     void can; void shovel; void cone;   // the operator himself is the size reference now
     void rh;
   }
@@ -1182,12 +1277,6 @@ const Render = (() => {
   }
   // ---------- stacker conveyor and the stockpile it builds through the day ----------
   function stackerGeom(sim) { return sim.stacker(); }
-  // the finished stone in three heaps under the long belt at the end of the line, finest farthest out
-  function drawProducts(sim, L, P, Q) {
-    const mm = sim.mmpx, D0 = sim.D.hist, a = Array.from(D0), tot = Math.max(1e-6, a.reduce((x, y) => x + y, 0)), fine = sim.up.kjegle || sim.up.hsi, fr = [a[4] / tot, (a[0] + a[1] + a[2] + a[3]) / tot], names = [fine ? '32/63' : '32/63', fine ? '0/4–16/32' : '0/32'];
-    for (let k = 0; k < 2; k++) { const V = (sim.pileT || 0) * fr[k] / 1.6, hh = Math.min(2900, Math.cbrt(Math.max(0, V) * 1.59 / Math.PI) * 1000) / mm, r = hh / 0.73, c = Q.piles[k + 1] / mm; if (r > 2) drawPile(sim, 'side' + k, c, r, hh, r * 0.03, k ? (fine ? [2, 6, 16] : [2, 12, 32]) : [32, 45, 63], L, sim.weather && sim.weather.wet > 0.5); sign(c, 1130, names[k]); }
-    sign(P.cx, 1130, '63/120');
-  }
   // screening plant at the head of the stacker: a 3-deck vibrating screen sorts the stream into
   // three piles (0/32, 32/63, 63/120); with a cone crusher the coarse goes round through the cone
   function drawScreenPlant(sim, L, P) {
@@ -1229,6 +1318,38 @@ const Render = (() => {
       sign(c, ground, names[k]);
     }
     sign(P.cx, ground, names[2]);
+    if (Yard.on(sim)) return;   // the cone, the impact crusher and the VSI stand in the tower behind
+    if (sim.up.kjegle && !sim.up.cone) {
+      // cone crusher beside the screen; the coarse stream goes through it and back to the screen
+      const cx = spots[0].x - Pm(5200), gy = ground;
+      ctx.fillStyle = Look.on ? sh(cx - Pm(900), 0, cx + Pm(900), 0, '#c3cad0', '#7d868d', '#2c3138') : '#6a7378'; ctx.beginPath(); ctx.moveTo(cx - Pm(900), gy); ctx.lineTo(cx - Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(900), gy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = Look.on ? sh(cx - Pm(500), 0, cx + Pm(500), 0, '#a9b1b8', '#5d666d', '#1f2329') : '#4c5458'; ctx.beginPath(); ctx.moveTo(cx - Pm(500), gy - Pm(1900)); ctx.lineTo(cx, gy - Pm(2500)); ctx.lineTo(cx + Pm(500), gy - Pm(1900)); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#2b2c2e'; ctx.lineWidth = Math.max(2, Pm(200)); ctx.beginPath(); ctx.moveTo(cx + Pm(400), gy - Pm(2400)); ctx.lineTo(spots[1].x, spots[1].y); ctx.stroke();
+      sign(cx, gy - Pm(2700), 'CONE');
+    }
+    if (sim.up.hsi && !sim.up.kjegle) {
+      // horizontal shaft impactor: a boxy housing with the rotor and blow bars behind an inspection door
+      const cx = spots[0].x - Pm(5200), gy = ground, w = Pm(2600), hh = Pm(2300);
+      ctx.fillStyle = '#3a3e42'; ctx.fillRect(cx - w / 2 - Pm(200), gy - Pm(700), w + Pm(400), Pm(700));
+      const hg = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); hg.addColorStop(0, Look.on ? '#ffdf86' : '#d9a62a'); hg.addColorStop(0.5, Look.on ? '#f0b01e' : '#e9b83c'); hg.addColorStop(1, Look.on ? '#7c5204' : '#a87a12');
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.moveTo(cx - w / 2, gy - Pm(700)); ctx.lineTo(cx - w / 2, gy - hh); ctx.lineTo(cx + w * 0.2, gy - hh - Pm(500)); ctx.lineTo(cx + w / 2, gy - hh); ctx.lineTo(cx + w / 2, gy - Pm(700)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2a2b2d'; ctx.beginPath(); ctx.arc(cx, gy - Pm(1450), Pm(600), 0, TAU); ctx.fill();
+      const t = performance.now() / 1000; ctx.strokeStyle = '#8d9196'; ctx.lineWidth = Math.max(1.5, Pm(90));
+      for (let k = 0; k < 4; k++) { const a = t * 9 + k * Math.PI / 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * Pm(200), gy - Pm(1450) + Math.sin(a) * Pm(200)); ctx.lineTo(cx + Math.cos(a) * Pm(560), gy - Pm(1450) + Math.sin(a) * Pm(560)); ctx.stroke(); }
+      ctx.strokeStyle = '#2b2c2e'; ctx.lineWidth = Math.max(2, Pm(200)); ctx.beginPath(); ctx.moveTo(cx + w * 0.2, gy - hh - Pm(400)); ctx.lineTo(spots[1].x, spots[1].y); ctx.stroke();
+      sign(cx, gy - hh - Pm(700), 'IMPACTOR');
+    }
+    if (sim.up.vsi) {
+      // vertical shaft impactor: a drum on a stand with the motor beside it, making sand from the fines
+      const cx = sim.up.cone ? h.x - Pm(sim.up.cone > 1 ? 15600 : 14600) : spots[0].x - Pm(8600), gy = ground;
+      ctx.fillStyle = '#3a3e42'; ctx.fillRect(cx - Pm(900), gy - Pm(1600), Pm(120), Pm(1600)); ctx.fillRect(cx + Pm(780), gy - Pm(1600), Pm(120), Pm(1600));
+      const dg = ctx.createLinearGradient(cx - Pm(800), 0, cx + Pm(800), 0); dg.addColorStop(0, Look.on ? '#8d99a4' : '#5b6670'); dg.addColorStop(0.4, Look.on ? '#c4ced7' : '#8a96a0'); dg.addColorStop(1, Look.on ? '#2b323a' : '#3e474f');
+      ctx.fillStyle = dg; ctx.fillRect(cx - Pm(800), gy - Pm(3300), Pm(1600), Pm(1700));
+      ctx.beginPath(); ctx.moveTo(cx - Pm(800), gy - Pm(3300)); ctx.lineTo(cx - Pm(250), gy - Pm(3800)); ctx.lineTo(cx + Pm(250), gy - Pm(3800)); ctx.lineTo(cx + Pm(800), gy - Pm(3300)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2a2b2d'; ctx.fillRect(cx - Pm(120), gy - Pm(4400), Pm(240), Pm(650));
+      ctx.fillStyle = '#4b6e8f'; ctx.fillRect(cx + Pm(900), gy - Pm(2600), Pm(900), Pm(700));
+      sign(cx, gy - Pm(4600), 'VSI SAND');
+    }
     // the stream off the head now falls into the screen, not onto the pile
     void L;
   }
@@ -1317,6 +1438,7 @@ const Render = (() => {
   function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { { const S = pileSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } delete pileSpr[id]; } }
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
     if (R < 2 || Hh < 1 || cx + R * 1.4 < seen.x0 || cx - R * 1.4 > seen.x1) return;
+    if (Look.on) Look.pileShadow(ctx, cx, R, Hh, L);
     const mm = sim.mmpx, Z = view.camZ || 0.3, ground = 1130;
     let col = colIn || pileColor(sim); if (wet) col = mixc(col, [38, 36, 34], 0.3);
     col = col.map(v => Math.round(v / 4) * 4);
@@ -1354,6 +1476,8 @@ const Render = (() => {
     let E = pileEdge[id]; if (!E) { E = pileEdge[id] = []; const N = makeNoise(strHash(id) * 131 + 5); for (let i = 0; i <= 160; i++) E.push(N.fbm(i * 0.22, 3, 3) - 0.5); }
     const jit = Math.min(sz[1] * 1.4 / mm, Hh * 0.025);
     const path = () => { ctx.beginPath(); ctx.moveTo(cx - R - toe * 0.4, ground); for (let i = 0; i <= 160; i++) { const x = -R + 2 * R * i / 160, h = prof(x); ctx.lineTo(cx + x, ground - Math.max(0, h + (h > 0 ? E[i] * jit * 2 : 0))); } ctx.lineTo(cx + R + toe * 0.4, ground); ctx.closePath(); };
+    // contact shadow
+    ctx.save(); ctx.translate(cx, ground); ctx.scale(1, 0.1); const sg = ctx.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); sg.addColorStop(0, 'rgba(14,12,10,.38)'); sg.addColorStop(1, 'rgba(14,12,10,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.fill(); ctx.restore();
     path(); ctx.save(); ctx.clip();
     // aggregate texture at true size
     const A = aggTile(sz, col, soil), tileW = (A ? A.T : 700) / mm, scr = tileW * Z * RS;   // world px per tile, screen px per tile
@@ -1394,9 +1518,8 @@ const Render = (() => {
     path(); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = Math.max(0.8 / Z, 1); ctx.stroke();
   }
   function drawStacker(sim, L) {
-    const Q = Yard.layout(sim), sh = Q.shift / sim.mmpx, P0 = sim.pileShape(), P = Q.n ? Object.assign({}, P0, { cx: P0.cx + sh, }) : Object.assign({}, P0), css = sim.save.css || 80;   // (with more machines the finished stone lies at the end of the line)
+    const P = sim.pileShape(), css = sim.save.css || 80;
     const wet = sim.weather && sim.weather.wet > 0.5;
-    if (P0.stock && P0.stock.R > 0) { const R = Math.min(P0.stock.R, 3800 / sim.mmpx); P.stock = Object.assign({}, P0.stock, { R, H: Math.min(P0.stock.H, R * 0.72), cx: P.cx - P.R * 0.92 - R * 0.9 }); }   // (the loader keeps the stock heap within its place)
     // without a screen it is an all-in crusher run: fines with stones up to the top size; with one, this pile is the 63/120
     if (P.stock && P.stock.R > 2) {
       // the stock heap is the loader's work: a row of tipped heaps, each a cone at the angle of repose
@@ -1404,7 +1527,7 @@ const Render = (() => {
       for (let i = n - 1; i >= 0; i--) { const x = S.cx + S.R - rc - (n > 1 ? i * (2 * S.R - 2 * rc) / (n - 1) : S.R - rc), hh = S.H * (0.82 + 0.18 * ((i * 7 + 3) % 5) / 4); drawPile(sim, 'stock' + i, x, hh / Math.tan(36 * Math.PI / 180), hh, hh * 0.05, sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet); }
     }
     drawPile(sim, 'main', P.cx, P.R, P.H, Math.max(P.top, P.R * 0.03), sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet);
-    if (sim.up.sikt) { if (Q.n) drawProducts(sim, L, P, Q); else drawScreenPlant(sim, L, P); }
+    if (sim.up.sikt) drawScreenPlant(sim, L, P);
     if (sim.up.scalper) drawScalper(sim, L);
   }
   // scalper: a chute out of the side of the frame, and the heap of soil and fines under it
@@ -2662,19 +2785,18 @@ const Render = (() => {
     const P = p.poly, r = p.r; polyPath(P); ctx.fillStyle = p.c; ctx.fill(); if (Look.on) { LookM.chunk(ctx, P, p.rot, r, L); return; }
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
   }
-  function drawParts(sim, L) { const yb = Yard.binLine(sim);
+  function drawParts(sim, L) {
     fresh(); unspot(); drawGlints(); if (RC_X.chips) return;
     const spx = view.camZ * RS, P = sim.parts, v1 = sim.beltV || 0; if (spx !== grainSpx) { grainSpx = spx; grainQ++; } grainWork(L);
     const dir = sim.stacker && back ? sim.stacker().dir : null; let chunks = false;
     for (let i = 0; i < P.length; i++) {
-      const p = P[i], r = p.r; let x = p.x, y = p.y; if (hid(x, y, r * 2) || yb && p.st >= 3 && y > yb) continue;   // (gone into the bin of the next machine)
-      if (p.chunk && p.poly) { chunks = true; continue; }
+      const p = P[i], r = p.r; let x = p.x, y = p.y; if (hid(x, y, r * 2)) continue; if (p.chunk && p.poly) { chunks = true; continue; }
       if (back) { if (p.st === 1) x += v1 * back; else if (p.st === 2) { if (dir) { x -= dir.x * v1 * back; y -= dir.y * v1 * back; } } else { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } }
       const S = p.gq === grainQ && p.gr === r ? p.gs : grainFor(p, r, r * spx);
       if (!S) { if (p.gx) { const h = p.soil || r >= 1.6 ? r * 0.8 : r; ctx.drawImage(grainC, p.gx, 1, 2, 2, x - r, y - h, r * 2, h * 2); } else { ctx.fillStyle = p.c; ctx.fillRect(x - r, y - r, r * 2, r * 2); } continue; }
       const q = Math.floor(p.rot / TAU * 16) & 15, n = S.n, d = n * r / S.r; ctx.drawImage(grainC, S.x + (q & 7) * n, S.y + (q >> 3) * n, n, n, x - d / 2, y - d / 2, d, d);
     }
-    if (chunks) for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2) && !(yb && p.st >= 3 && p.y > yb)) { let x = p.x, y = p.y; if (dir && p.st === 2) { x -= dir.x * v1 * back; y -= dir.y * v1 * back; } else if (back) { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } drawChunk(p, x, y, L, spx); } }
+    if (chunks) for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) { let x = p.x, y = p.y; if (dir && p.st === 2) { x -= dir.x * v1 * back; y -= dir.y * v1 * back; } else if (back) { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } drawChunk(p, x, y, L, spx); } }
     unspot();
   }
 
@@ -2945,6 +3067,6 @@ const Render = (() => {
   let toolC = null;
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
-  Look.bind({ yardAt: Yard.yardAt, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, yardBoard: Yard.boardAt, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  Look.bind({ yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
