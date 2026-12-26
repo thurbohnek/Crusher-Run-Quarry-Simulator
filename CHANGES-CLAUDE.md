@@ -1,7 +1,7 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
 
-## 26.12.2026 – one unbroken stream of stone (branch st-yard, not merged)
+## 26.12.2026 – one unbroken stream of stone (gren `machines`)
 - The jaw's belt delivers into a transfer hopper with a feeder; every belt starts under an outlet, skirt or chute and ends over a hopper, screen, bin or heap (`L.parts` in src/yard_draw.js says where the openings are, `yard_test` checks them all).
 - What lies on a belt is what the machines give now (`opt.plant[id] = { state, tph, mm }`): amount and size, empty when nothing comes, still when they stand.
 - The jaw's belt has its return strand, scraper and head chute, in both looks (`LookM.stacker`). The view does not come closer to the simple drawings than they are made for (`Yard.cap`).
