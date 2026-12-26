@@ -48,7 +48,7 @@ class ConeSim {
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, T.tph[1] * 1.15, o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0; this.slab = null; this.slabT = 20 + this.rng() * 14; this.kick = 0; this.slowT = 0; this.loadS = 0; this.load = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
     this.source = o.source || 'belt';                     // 'belt': its own feed belt; 'ext': something above drops stones in (offer)
-    this.debt = 0; this.pileT = 0; this.lift = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
+    this.debt = 0; this.pileT = 0; this.bowlUp = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
     this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0 };
     this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 };
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
@@ -81,7 +81,7 @@ class ConeSim {
   }
   // in order and with a full chamber, at once: for the moment the player arrives
   settle() {
-    const M = this.m; M.state = 'run'; M.w = M.w0; M.heat = M.stallT = M.runup = M.pendingJ = M.block = 0; this.clearing = 0; this.lift[0] = this.lift[1] = 0; this.tramp = this.metal = null; this.steelDue = this.slabDue = 0; this.holdFeed = false; this.held = false;
+    const M = this.m; M.state = 'run'; M.w = M.w0; M.heat = M.stallT = M.runup = M.pendingJ = M.block = 0; this.clearing = 0; this.bowlUp[0] = this.bowlUp[1] = 0; this.tramp = this.metal = null; this.steelDue = this.slabDue = 0; this.holdFeed = false; this.held = false;
     if (this.slab) { const b = this.slab.b; this.slab = null; if (!b.dead) this.unput(b); this.slabT = 25 + this.rng() * 20; }
     for (const b of this.rocks.slice()) if (b.rock.steel) { this.removeRock(b); this.bal.steelIn--; } if (this.wornOut) { this.wear = 0; this.wornOut = false; }
     this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
@@ -147,7 +147,7 @@ class ConeSim {
   get tphNow() { return this.tphOut; }
   // gap across the parallel zone now (mm), side 0 = left, 1 = right
   gapNow(side) { return Math.max(1, ((this.liftOf(side)) * -this.n.y + this.strokePx / 2 - this.swing(side)) * this.mmpx); }
-  liftOf(side) { return this.lift0 + this.lift[side]; }
+  liftOf(side) { return this.lift0 + this.bowlUp[side]; }
   swing(side) { return this.strokePx / 2 * Math.cos(this.m.theta) * (side ? 1 : -1); }   // + = the head leans to this side
   gapOpen(side) { return Math.max(1, (this.liftOf(side) * -this.n.y + this.strokePx) * this.mmpx); }
   gapAt(x, y) {   // px, across the chamber at a height
@@ -156,7 +156,7 @@ class ConeSim {
   }
   faceX(y) { const M = CG.M; for (let i = 1; i < 4; i++) if (y <= M[i][1]) { const t = (y - M[i - 1][1]) / (M[i][1] - M[i - 1][1]); return M[i - 1][0] + (M[i][0] - M[i - 1][0]) * t; } return 500; }
   pose(dt, snap) {
-    const m = this.m, a = -this.amp * Math.cos(m ? m.theta : 0), h = this.headB, b = this.bowlB, y = -this.lift0 - (this.lift[0] + this.lift[1]) / 2, ba = (this.lift[0] - this.lift[1]) / 1100;
+    const m = this.m, a = -this.amp * Math.cos(m ? m.theta : 0), h = this.headB, b = this.bowlB, y = -this.lift0 - (this.bowlUp[0] + this.bowlUp[1]) / 2, ba = (this.bowlUp[0] - this.bowlUp[1]) / 1100;
     if (snap) { h.a = a; b.y = y; b.a = ba; h.dirty = b.dirty = true; return; }
     h.w = (a - h.a) / dt; b.vy = (y - b.y) / dt; b.w = (ba - b.a) / dt;
   }
@@ -237,7 +237,7 @@ class ConeSim {
       const over = this.F[s] / T.Fc - 1; let want = over > 0 ? Math.min(26 * k * T.mmpx / 1.2, over * 60 * k * T.mmpx / 1.2) : 0, up = 700 * k, dn = 150 * k;
       if (this.tramp && this.tramp.s === s) { want = Math.max(want, this.tramp.up); up = 420 * k; }
       if (this.clearing > 0.7) { want = top; up = 90 * k; dn = 60 * k; }
-      const l0 = this.lift[s], l = l0 + clamp(want - l0, -dn * dt, up * dt); this.lift[s] = l;
+      const l0 = this.bowlUp[s], l = l0 + clamp(want - l0, -dn * dt, up * dt); this.bowlUp[s] = l;
       if (over > 0 && l0 < 1.5 && l >= 1.5 && !this.tramp && !this.clearing) { this.D.bounces++; this.bounceT = 0.5; this.bounceRate = (this.bounceRate || 0) + 1; this.emit('relief', { x: (s ? 1 : -1) * 600, y: 330 }); this.event('bounce', { s }); }
       if (l0 > 1.5 && l <= 1.5 && !this.clearing) this.emit('impact', { x: (s ? 1 : -1) * 600, y: 330, v: 1.4, m: 200, steel: true });
       if (l > 1.5 && over > 0) M.block = Math.max(M.block, 0.35 + Math.min(1, over));
@@ -313,7 +313,7 @@ class ConeSim {
   }
   trampHit(b, s, dt) {
     const t = this.tramp; const cap = 84 / this.mmpx * this.tier.mmpx / 1.2;
-    if (!t || t.b !== b) { this.tramp = { b, s, up: this.lift[s] + 12, t: 0 }; this.D.tramps++; this.emit('relief', { x: b.x, y: b.y }); this.emit('sparks', { x: b.x, y: b.y }); this.event('tramp'); return; }
+    if (!t || t.b !== b) { this.tramp = { b, s, up: this.bowlUp[s] + 12, t: 0 }; this.D.tramps++; this.emit('relief', { x: b.x, y: b.y }); this.emit('sparks', { x: b.x, y: b.y }); this.event('tramp'); return; }
     t.s = s; t.up = Math.min(cap, t.up + 260 / this.mmpx * dt); this.m.block = Math.max(this.m.block, 0.8); if (this.rng() < dt * 8) this.emit('sparks', { x: b.x, y: b.y });
   }
   // one stone breaks. Alone between the liners it splits into slabs; squeezed among others it breaks into blocks
@@ -501,3 +501,5 @@ ConeSim.RATE = { slab: 0.32, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: ho
 // the first view is the one the station opens with: as close as the jaw's, the chamber clear of the panels at the right
 ConeSim.near = (low) => [-590, -760, 700, low ? 1440 : 1160];
 ConeSim.VIEWS = { Whole: [-790, -760, 850, 1160], Chamber: [-600, -420, 600, 500], Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
+// the operator's tools (hand.js): a first, simple `hand`; the owner of the machine makes it exact
+Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -CG.RIM[0], x1: CG.RIM[0], y: CG.RIM[1] }, bot: 400 })); } }); Hand.give(ConeSim);

@@ -256,10 +256,10 @@ class HammerMill extends MillBase {
       const b = this.rocks[k], r = b && b.rock; if (!b || b.dead || r.jam || this.time < (r.freeT || 0)) continue; const dx = b.x - C.x, dy = b.y - C.y, rr = r.rad + HM.R; if (dx * dx + dy * dy > rr * rr) continue;
       if (!this.touchOf(b)) continue; const q = HammerMill._q; if (q.rel > dth) continue;
       const i = ((Math.round((Math.atan2(q.y - C.y, q.x - C.x) - M.theta - q.rel) / HM.STEP) % 4) + 4) % 4; if (this.broken[i] || q.r > this.hamR(i) + 1) continue;
-      left--; this.strike(b, i, q);
+      left--; this.blow(b, i, q);
     }
   }
-  strike(b, i, q) {
+  blow(b, i, q) {
     const M = this.m, r = b.rock, C = HM.C, dx = q.x - C.x, dy = q.y - C.y, l = Math.hypot(dx, dy) || 1, nx = dx / l, ny = dy / l, tx = -ny, ty = nx, h = this.ham[i], vb = M.w * l * this.mmpx / 1000, vs = (b.vx * tx + b.vy * ty) * this.mmpx / 1000 * (r.vk || 1), dv = vb - vs; r.freeT = this.time + this.period * 0.5; if (dv < 0.6) return;
     const m = r.mass, mh = this.tier.kg * 0.0045, pen = clamp((this.hamR(i) - q.rmin) / 34, 0.1, 1), eff = (0.35 + 0.65 * pen) * Math.max(0.3, Math.cos(h.a)), share = mh / (mh + m);
     M.pendingJ += 0.5 * m * vb * dv * eff; this.D.hits++; h.v -= clamp(dv * m / (mh + m) * 1.5 * pen, 0, 24); h.hit = 1;
@@ -479,3 +479,5 @@ if (typeof Stations !== 'undefined') Stations.add({
 help: ['Fast, swinging hammers smash the stones until they fall through the grate.', 'Keep the inlet full and the motor in the green: that pays best.', 'Is a stone stuck? Tap it to break it, or pull it out with your finger.']
   }
 });
+// the operator's tools (hand.js): a first, simple `hand`; the owner of the machine makes it exact
+Object.defineProperty(HammerMill.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: HM.RL, x1: HM.RR, y: -620 }, bot: HM.C.y - HM.R, reach: 2600 })); } }); Hand.give(HammerMill);
