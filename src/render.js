@@ -799,6 +799,9 @@ const Render = (() => {
       if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
       show(); return;
     }
+    // a jump (Show all, Close-up), not a finger: when the old picture would cover less than two thirds of the screen the new one is painted at once, one longer
+    // picture under the finger's tap as it always was, and not half a second of drawn-out edges
+    if (!sim.isPlant && moveN === 0 && sceneCk !== camK) { const k = C.Z / sceneCam.Z, x = (C.ox - sceneCam.ox * k) * RS, y = (C.oy - sceneCam.oy * k) * RS, W1 = cv.width, H1 = cv.height, a = Math.max(0, Math.min(W1, x + W1 * k) - Math.max(0, x)) * Math.max(0, Math.min(H1, y + H1 * k) - Math.max(0, y)) / (W1 * H1); if (a < 0.66) { dropSJob(); startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return; } }
     if (sceneCk === camK || camStill >= 0.12) {   // the view is still, but it is another picture: painted behind the old one (or the planes)
       // (mq: the machine's own layers are being painted in another detail, and a piece of one stands in the surroundings: those first)
       if (!mq && (!sJob || sJob.key !== key)) startJob('now', sim, weather, C, view.hour, key, camK);
