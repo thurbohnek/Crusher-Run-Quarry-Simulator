@@ -42,12 +42,13 @@ class ConeSim {
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
     this.K = 4.2;                                         // EST: the picture is a slice; the whole ring is about this many slices
     this.mat = MATS[o.mat || 'gneis']; this.mats = o.mats && o.mats.length ? o.mats : [[this.mat, 1]];   // mats: [[rock, share], ...] of what the face gives
-    this.below = ConeSim.owns(o.plant, 'vsi');               // it stands above the rock-on-rock crusher: the product falls through the floor onto a screen, and on into that one
+    this.below = false;                                      // everything stands on one ground (docs/PLANT.md): the product goes on by belt
+    this.feed = o.feed || null;                              // the stone of the stage before: { top: mm, tph, empty }, kept up to date from outside
     this.SZ = ConeSim.SZ;
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, T.tph[1] * 1.15, o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0; this.slab = null; this.slabT = 20 + this.rng() * 14; this.kick = 0; this.slowT = 0; this.loadS = 0; this.load = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
     this.source = o.source || 'belt';                     // 'belt': its own feed belt; 'ext': something above drops stones in (offer)
-    this.debt = 0; this.pileT = 0; this.lift = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
+    this.debt = 0; this.pileT = 0; this.bowlUp = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
     this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0 };
     this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 };
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
@@ -80,7 +81,7 @@ class ConeSim {
   }
   // in order and with a full chamber, at once: for the moment the player arrives
   settle() {
-    const M = this.m; M.state = 'run'; M.w = M.w0; M.heat = M.stallT = M.runup = M.pendingJ = M.block = 0; this.clearing = 0; this.lift[0] = this.lift[1] = 0; this.tramp = this.metal = null; this.steelDue = this.slabDue = 0; this.holdFeed = false; this.held = false;
+    const M = this.m; M.state = 'run'; M.w = M.w0; M.heat = M.stallT = M.runup = M.pendingJ = M.block = 0; this.clearing = 0; this.bowlUp[0] = this.bowlUp[1] = 0; this.tramp = this.metal = null; this.steelDue = this.slabDue = 0; this.holdFeed = false; this.held = false;
     if (this.slab) { const b = this.slab.b; this.slab = null; if (!b.dead) this.unput(b); this.slabT = 25 + this.rng() * 20; }
     for (const b of this.rocks.slice()) if (b.rock.steel) { this.removeRock(b); this.bal.steelIn--; } if (this.wornOut) { this.wear = 0; this.wornOut = false; }
     this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
@@ -90,7 +91,7 @@ class ConeSim {
     for (let i = 0; i < 900 && !full && this.rocks.length < 54; i++) {
       const low = i < 360, s = i % 2 ? 1 : -1; let x, y, r; if (low ? dn > 44000 : up > 72000) continue;
       if (low) { y = lerp(330, -20, i / 360); const f = this.faceX(y), g = this.gapAt(s * 9, y); r = Math.min(g * 0.42, T.feedMm[1] * k * 0.52 * (0.55 + 0.45 * this.rng())); x = s * (f + g * (0.5 + (this.rng() - 0.5) * 0.3)); if (r < 11) continue; }
-      else { y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(T.feedMm[0] * 1.4, T.feedMm[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
+      else { const f = Stone.fed(T.feedMm, this.feed, 0.5); y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(f[0] * 1.4, f[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
       if (put(x, y, r)) if (low) dn += r * r * 2.3; else up += r * r * 2.3;
     }
     if (this.rocks.length > n0) for (let i = 0; i < 70; i++) this.world.step(1 / 240); for (const b of this.rocks) { if (Math.hypot(b.vx, b.vy) > 200) b.vx = b.vy = 0; b.rock.hangT = 0; } this.world.events.length = 0;
@@ -146,7 +147,7 @@ class ConeSim {
   get tphNow() { return this.tphOut; }
   // gap across the parallel zone now (mm), side 0 = left, 1 = right
   gapNow(side) { return Math.max(1, ((this.liftOf(side)) * -this.n.y + this.strokePx / 2 - this.swing(side)) * this.mmpx); }
-  liftOf(side) { return this.lift0 + this.lift[side]; }
+  liftOf(side) { return this.lift0 + this.bowlUp[side]; }
   swing(side) { return this.strokePx / 2 * Math.cos(this.m.theta) * (side ? 1 : -1); }   // + = the head leans to this side
   gapOpen(side) { return Math.max(1, (this.liftOf(side) * -this.n.y + this.strokePx) * this.mmpx); }
   gapAt(x, y) {   // px, across the chamber at a height
@@ -155,7 +156,7 @@ class ConeSim {
   }
   faceX(y) { const M = CG.M; for (let i = 1; i < 4; i++) if (y <= M[i][1]) { const t = (y - M[i - 1][1]) / (M[i][1] - M[i - 1][1]); return M[i - 1][0] + (M[i][0] - M[i - 1][0]) * t; } return 500; }
   pose(dt, snap) {
-    const m = this.m, a = -this.amp * Math.cos(m ? m.theta : 0), h = this.headB, b = this.bowlB, y = -this.lift0 - (this.lift[0] + this.lift[1]) / 2, ba = (this.lift[0] - this.lift[1]) / 1100;
+    const m = this.m, a = -this.amp * Math.cos(m ? m.theta : 0), h = this.headB, b = this.bowlB, y = -this.lift0 - (this.bowlUp[0] + this.bowlUp[1]) / 2, ba = (this.bowlUp[0] - this.bowlUp[1]) / 1100;
     if (snap) { h.a = a; b.y = y; b.a = ba; h.dirty = b.dirty = true; return; }
     h.w = (a - h.a) / dt; b.vy = (y - b.y) / dt; b.w = (ba - b.a) / dt;
   }
@@ -236,7 +237,7 @@ class ConeSim {
       const over = this.F[s] / T.Fc - 1; let want = over > 0 ? Math.min(26 * k * T.mmpx / 1.2, over * 60 * k * T.mmpx / 1.2) : 0, up = 700 * k, dn = 150 * k;
       if (this.tramp && this.tramp.s === s) { want = Math.max(want, this.tramp.up); up = 420 * k; }
       if (this.clearing > 0.7) { want = top; up = 90 * k; dn = 60 * k; }
-      const l0 = this.lift[s], l = l0 + clamp(want - l0, -dn * dt, up * dt); this.lift[s] = l;
+      const l0 = this.bowlUp[s], l = l0 + clamp(want - l0, -dn * dt, up * dt); this.bowlUp[s] = l;
       if (over > 0 && l0 < 1.5 && l >= 1.5 && !this.tramp && !this.clearing) { this.D.bounces++; this.bounceT = 0.5; this.bounceRate = (this.bounceRate || 0) + 1; this.emit('relief', { x: (s ? 1 : -1) * 600, y: 330 }); this.event('bounce', { s }); }
       if (l0 > 1.5 && l <= 1.5 && !this.clearing) this.emit('impact', { x: (s ? 1 : -1) * 600, y: 330, v: 1.4, m: 200, steel: true });
       if (l > 1.5 && over > 0) M.block = Math.max(M.block, 0.35 + Math.min(1, over));
@@ -255,11 +256,11 @@ class ConeSim {
     const T = this.tier, on = this.m.state === 'run' && !this.holdFeed && this.clearing <= 0, v = on ? this.feedV : 0;
     this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
     if (this.level > 1.1) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
-    if (!on) return;
-    const w = this.feedWanted(); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
+    if (!on) return; if (this.feed && this.feed.empty) { this.feedNow = 0; return; }
+    const w = this.feedWanted(), mm = Stone.fed(T.feedMm, this.feed, 0.5); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
     const fl = this.set.fines ?? 0.08;
     while (this.debt > 0) {
-      const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
+      const d = lerp(mm[0], mm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
       const b = this.offer(d, x, y, v, 0); if (!b) break; let kg = b.rock.mass;
       const f = kg * fl; for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 2, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
       this.debt -= kg;
@@ -312,7 +313,7 @@ class ConeSim {
   }
   trampHit(b, s, dt) {
     const t = this.tramp; const cap = 84 / this.mmpx * this.tier.mmpx / 1.2;
-    if (!t || t.b !== b) { this.tramp = { b, s, up: this.lift[s] + 12, t: 0 }; this.D.tramps++; this.emit('relief', { x: b.x, y: b.y }); this.emit('sparks', { x: b.x, y: b.y }); this.event('tramp'); return; }
+    if (!t || t.b !== b) { this.tramp = { b, s, up: this.bowlUp[s] + 12, t: 0 }; this.D.tramps++; this.emit('relief', { x: b.x, y: b.y }); this.emit('sparks', { x: b.x, y: b.y }); this.event('tramp'); return; }
     t.s = s; t.up = Math.min(cap, t.up + 260 / this.mmpx * dt); this.m.block = Math.max(this.m.block, 0.8); if (this.rng() < dt * 8) this.emit('sparks', { x: b.x, y: b.y });
   }
   // one stone breaks. Alone between the liners it splits into slabs; squeezed among others it breaks into blocks
@@ -497,3 +498,5 @@ ConeSim.RATE = { slab: 0.32, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: ho
 // the first view is the one the station opens with: as close as the jaw's, the chamber clear of the panels at the right
 ConeSim.near = (low) => [-590, -760, 700, low ? 1440 : 1160];
 ConeSim.VIEWS = { Whole: [-790, -760, 850, 1160], Chamber: [-600, -420, 600, 500], Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
+// the operator's tools (hand.js): a first, simple `hand`; the owner of the machine makes it exact
+Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -CG.RIM[0], x1: CG.RIM[0], y: CG.RIM[1] }, bot: 400 })); } }); Hand.give(ConeSim);

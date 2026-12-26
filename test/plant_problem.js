@@ -1,5 +1,5 @@
 // node test/plant_problem.js: what docs/PLANT.md asks of the cone and the gyratory: a problem made on arrival is real, can be put right by hand and goes
-// away by itself, settle() gives a full and running machine at once, and above another machine no kilo is lost on the way down
+// away by itself, settle() gives a full and running machine at once
 const L = require('./load'), fs = require('fs'), X = require('./plant_load')(), { ConeSim, GyrSim, MATS } = X, DT = 1 / 120; void L; void fs;
 let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
 const err = (s) => Math.abs(s.bal.in - s.bal.out - s.inside()) / Math.max(1, s.bal.in), run = (s, secs, f) => { let i = 0; for (; i < secs * 120; i++) { if (f && f(s, i * DT)) break; s.step(DT); s.fx.length = 0; } return i * DT; };
@@ -17,7 +17,4 @@ for (const [n, mk, jam, under] of M) for (const seed of (process.argv[2] || '7,1
   { const s = mk({ seed }); s.settle(); s.cause('steel'); const p = s.problem; ok(p && p.kind === 'steel', `${N}cause steel`); const t = run(s, 60, (s) => !s.problem); run(s, 90, (s) => s.bal.steelOut); ok(t > 0.4 && t < 45 && s.bal.steelOut === 1 && s.m.state === 'run' && err(s) < 1e-6, `${N}steel is through after ${t.toFixed(1)} s`); }
   { const s = mk({ seed }); s.settle(); s.cause('worn'); const p = s.problem; s.reline(); ok(p && p.kind === 'worn' && !s.problem && s.wear === 0, `${N}worn: new liners end it`); }
   { const s = mk({ seed }); for (const k of [jam, 'steel', 'trip', 'worn']) { s.cause(k); s.settle(); } ok(!s.problem && s.m.state === 'run' && err(s) < 1e-9, `${N}settle puts everything right`); }
-  { const s = mk({ seed, plant: [under] }); s.settle(); let low = 0, far = 0; run(s, 40, (s) => { for (const p of s.fly) { if (p.y > 1450) low++; if (!isFinite(p.x + p.y) || p.y > 2700 || Math.abs(p.x) > 1000) far++; } }); ok(s.below && low > 50 && !far && err(s) < 1e-6 && s.bal.out > 0 && s.tphNow > 25, `${N}above the ${under}: ${s.tphNow.toFixed(0)} t/h go down, balance ${err(s).toExponential(0)}`); }
-}
-for (const p of [undefined, null, [], new Set(), {}]) ok(!new ConeSim({ size: 1, seed: 1, plant: p }).below, 'plant ' + (p === undefined ? 'missing' : JSON.stringify(p)) + ': the belt'); for (const p of [['vsi'], new Set(['vsi']), { vsi: true }]) ok(new ConeSim({ size: 1, seed: 1, plant: p }).below, 'plant as ' + p.constructor.name);
 console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);

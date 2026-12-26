@@ -352,7 +352,7 @@
         cyl(g, 640, 672, 58, 84, mixc(p, [255, 255, 255], 0.06), false); for (const y of [684, 744]) plantBolt(g, 688, y, 6);
       }, { light: 0.8, rimA: 0.5 });
       for (const i of [0, 1]) {
-        const s = i ? 1 : -1, up = sim.lift[i]; ctx.save(); ctx.translate(0, -up);
+        const s = i ? 1 : -1, up = sim.bowlUp[i]; ctx.save(); ctx.translate(0, -up);
         spr('coneRing' + s + sim.tier.id, s > 0 ? 560 : -760, 100, s > 0 ? 760 : -560, 360, () => { pkCast(ctx, mir([[580, 128], [660, 128], [672, 190], [740, 196], [740, 240], [690, 250], [690, 350], [604, 350], [580, 330]], s), p, { rust: sim.tier.rust, d: 14, pockets: [mir([[624, 256], [676, 256], [676, 336], [624, 336]], s)] }); pkRed(ctx, [[593, 132], [593, 330]].map(([x, y]) => [s * x, y]), s > 0 ? -18 : 18); ctx.fillStyle = 'rgba(10,12,20,.5)'; ctx.beginPath(); for (let y = 158; y < 326; y += 20) { const x = s * 579; ctx.moveTo(x, y); ctx.lineTo(x + s * 11, y + 10); ctx.lineTo(x, y + 20); } ctx.fill(); plantBolt(ctx, s * 638, 158, 8); }, { light: 0.8, rimA: 0.55 });
         ctx.restore();
         // cylinder: the bright rod comes out when the ring lifts

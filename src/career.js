@@ -856,6 +856,10 @@ const Career = (() => {
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
   function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function ranWell(D, id) { const x = obj(D.sta) && D.sta[id]; if (!obj(x)) return 0; const w = Math.min(+x.g, +x.t) / RUN.full; return w > 0 ? Math.min(1, w) : 0; }
+  // What the whole plant has made so far, for the HUD. It invents nothing: the money is stationPay() at this moment of the shift, so when the shift ends it is
+  // what the report pays. Only the gyratory adds tonnes, the others work on stone that is counted already: its income in tonnes of 0/250 at today's price
+  function gyrTonnes(s, base) { return base > 0 ? base / Math.max(1, spotPrice(s, 'k0250', s.day)) : 0; }
+  function plantNow(s, D, prod, dayF) { let other = 0, t = 0; for (const x of stationPay(s, Object.assign({}, D, { dayF }), prod)) { other += x.base + x.bonus; if (x.id === 'gyr') t = gyrTonnes(s, x.base); } return { other, t }; }
   // [{ id, name, line, base, bonus, well }]: only machines with something to pay
   function stationPay(s, D, prod) {
     const out = [], day = Number.isFinite(D.dayF) ? clamp(D.dayF, 0, 1) : 1;   // dayF: how much of the shift was worked. A shift ended at 07:01 earns no day's income
@@ -1218,6 +1222,20 @@ const Career = (() => {
     const ar = t * armourShare(s); if (ar > 0.05) out.armour = (out.armour || 0) + ar;
     return out;
   }
+  // ---------- the balance of the line: stone offered to each machine over what it can take ----------
+  // Only shown, never paid: the tonnes and the capacities are those of classify() (cap, cap3), so the two agree on when stone goes past the secondary.
+  // A wider jaw gives more tonnes and a coarser stone (its own capacity curve, passing()), so the next stage gets more. gap: that machine's own setting over its standard
+  // one; tighter takes less, and the cone's gap moves the work of the fine stage. The machines with an income of their own (gyratory, sizer, mill, four-roll)
+  // are not in classify(): sized to the plant by the rule of thumb 70 / 80 / 100 % at the middle of the jaw's range (docs/RESEARCH-PLANT.md)
+  function stageLoad(s, css = s.css, gap = {}) {
+    const T = TIERS[s.tier], [lo, hi] = T.css, cap = (c) => lerp(T.cap[0], T.cap[1], clamp((c - lo) / (hi - lo), 0, 1)), ref = s.lastCss || (lo + hi) / 2, mid = (lo + hi) / 2, g = (id) => clamp(gap[id] || 1, 0.4, 2.5);
+    const t = (c) => paceT(s) * cap(c) / cap(ref), at = (c) => { const H = gradingAt(s, c), q = t(c), x = H[0] + H[1] + H[2] + H[3]; return { t: q, fine: x * q, over: (1 - x) * q, H }; }, A = at(css), M = at(mid);
+    const hsi = s.up.hsi && !s.up.kjegle, sec = hsi || s.up.kjegle, o = { jaw: t(css) / (cap(css) * 8) }; o.gyr = 0.7 * A.t / M.t;
+    const c2 = [260, 520, 1300, 2600, 3600][s.tier] * (hsi ? 1.25 : CONE_CAP[s.up.cone || 0]) * (s.up.screen2 ? 1.15 : 1), id = hsi ? 'hsi' : 'cone'; if (sec) o[id] = A.over / (c2 * Math.pow(g(id), 0.5));
+    o.sizer = 0.8 * A.over / Math.max(1, M.over) / Math.pow(g('sizer'), 0.5); const wide = sec ? Math.pow(g(id), 0.5) : 1; o.mill = o.rolls = A.t / M.t * wide;
+    if (s.up.vsi) { const S = hsi ? HSI_SPLIT : CONE_SPLIT[s.up.cone || 0], q = sec ? Math.min(A.over, c2) : 0; o.vsi = ((A.H[0] * A.t + q * S[0]) * 0.55 + (A.H[1] * A.t + q * S[1]) * 0.35) * wide / [90, 180, 420, 800, 1100][s.tier]; }
+    return o;
+  }
   const usable = (out, key) => takes(key).reduce((a, k) => a + (out[k] || 0), 0);
   const cssList = (s) => { const [lo, hi] = TIERS[s.tier].css, o = []; for (let c = lo; c <= hi; c += 5) o.push(c); return o; };
   // the widest setting that makes (nearly) the most of a product: wider means more tonnes and less wear
@@ -1409,7 +1427,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,

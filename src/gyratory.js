@@ -446,3 +446,5 @@ Stations.add({
     help: ['Trucks tip blocks into the hopper. Keep it full: that is what pays.', 'Blocks stuck in the mouth? Hold a finger on the marked one and the breaker splits it.', 'A tighter setting pays better but works the motor harder. If it trips: Lower, then Start.']
   }
 });
+// the operator's tools (hand.js): a first, simple `hand`; the owner of the machine makes it exact
+Object.defineProperty(GyrSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -560, x1: 560, y: -700 }, bot: 700, kg: 14000, reach: 6000 })); } }); Hand.give(GyrSim);
