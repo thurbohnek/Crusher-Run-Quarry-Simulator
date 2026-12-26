@@ -75,6 +75,8 @@ const UPGRADES = [
 for (const u of UPGRADES) u.req = (s) => { const o = Career.offer(s, u.id); return o.state === 'buy' && o.parts.length === 1; };
 // a grown-up plant on the longer economy
 function big(s) { return (s.econ || 1) > 1 && s.tier >= 3; }
+// the machines that can be bought and run by the player in this release (docs/CONE-SHIFT.md 1). Stations.OPEN decides when stations.js has it
+const isOpen = (id) => (typeof Stations !== 'undefined' && Stations.OPEN || ['cone']).includes(id);
 function built(id) { return typeof Stations !== 'undefined' && !!Stations.get(id); }
 
 // ---------- milestones: the first ones teach the game, the later ones mark the way to a real quarry ----------
@@ -761,15 +763,16 @@ const Career = (() => {
   // w: its part of the kit's price, in about the relation the same things have for a jaw (breaker, hydraulics, magnet and detector, converter)
   const PARTS = {
     breaker: { w: 0.36, name: 'Hydraulic breaker', text: 'Breaks big blocks while it runs. Takes the place of the sledge.' },
-    auto: { w: 0.14, name: 'Feed control', text: 'Keeps the chamber full by itself: the AUTO button.' },
+    auto: { w: 0.14, name: 'Feed control', text: 'A driver who keeps the stone coming: the AUTO button. The crew needs it too.' },
     vfd: { w: 0.06, name: 'Variable-speed feeder', text: 'A slider for the feed instead of five fixed steps.' },
     hydro: { w: 0.28, name: 'Hydraulic adjustment', text: 'Change the gap while it runs. An overload clears itself.' },
     guard: { w: 0.16, name: 'Magnet and metal detector', text: 'Takes steel off before it goes in.' } };
   const ORDER_OF = Object.keys(PARTS);
   // the parts each machine can have: KIT on its definition (stations.js), or this table where it says nothing. The VSI sees no big blocks and
+  // (a machine that is not open is run by the crew, whole: no kit, no parts, one price.)
   // has no gap to set; trucks tip straight into the gyratory: no feeder, and no belt for a magnet
   const KIT_OF = {}, TABLE = { cone: ORDER_OF, hsi: ORDER_OF, vsi: ['auto', 'vfd', 'guard'], mill: ORDER_OF, sizer: ORDER_OF, rolls: ['auto', 'vfd', 'hydro', 'guard'], gyr: ['breaker', 'auto', 'hydro'] };
-  for (const m in TABLE) Object.defineProperty(KIT_OF, m, { enumerable: true, get() { const d = typeof Stations !== 'undefined' && Stations.get(m), L = d && Array.isArray(d.KIT) ? ORDER_OF.filter(p => d.KIT.includes(p)) : []; return L.length ? L : TABLE[m]; } });
+  for (const m in TABLE) Object.defineProperty(KIT_OF, m, { enumerable: true, get() { if (!isOpen(m)) return undefined; const d = typeof Stations !== 'undefined' && Stations.get(m), L = d && Array.isArray(d.KIT) ? ORDER_OF.filter(p => d.KIT.includes(p)) : []; return L.length ? L : TABLE[m]; } });
   const BARE = 0.72, ALONE = 0.68, LOOSE = 1.1;   // a bare machine: of the price, and of what the crew makes with it alone. LOOSE: what the parts cost one by one against the difference
   const kitId = (id) => CHAINS[2].includes(id) ? 'cone' : KIT_OF[id] ? id : null, partW = (m, p) => PARTS[p].w / KIT_OF[m].reduce((a, x) => a + PARTS[x].w, 0);
   // what is fitted: always all the keys. A part this machine does not have, or that came into the game later, is true: nothing is locked for want of it. id: a station or an item
@@ -803,6 +806,7 @@ const Career = (() => {
   // everything about buying one item, whatever the company has: { state, price, parts: [{ id, price }], trade }
   //   buy: for sale. parts: what is bought, in order; what it cannot do without comes first, and price is the sum
   //   own · small: a bigger one stands there already · econ: only in the longer economy · no: not in this build, or not for this jaw
+  //   soon: not in this release (isOpen) · need: an impact crusher or a VSI, sold only when what is in needs stands there · other: he has a cone, and this would be the same
   // id: an item in UPGRADES, or 'T0'…'T4' for a jaw. bare: the machines without their kits (a kit he has already comes along). Nothing in s changes
   function offer(s, id, bare) {
     const O = (state, more) => Object.assign({ id, state, price: 0, parts: [], trade: null }, more), jaw = /^T(\d)$/.exec(id);
@@ -811,9 +815,12 @@ const Career = (() => {
       const kr = Math.round(tierValue(s) * TRADE), price = tierPrice(s, T) - kr; return O('buy', { price, parts: [{ id, price }], trade: { id: 'T' + s.tier, kr } });
     }
     const u = UPGRADES.find(x => x.id === id), C = chainOf(id); if (!u || (LINES[id] && !built(id))) return O('no');
+    if (LINES[id] && !isOpen(id)) return O('soon');
     if (owned(s, id)) return O(C && C.slice(C.indexOf(id) + 1).some(x => owned(s, x)) ? 'small' : 'own');
     if (id === 'line' && s.up.lines >= 2) return O('own');
     if (u.econ && ek(s) < u.econ) return O('econ');
+    if (id === 'hsi' && !isOpen(id) && s.up.kjegle) return O('other');
+    if (id in SECOND && !isOpen(id)) { const needs = u.need.filter(n => !has(s, n)); if (needs.length) return O('need', { needs }); }   // as before this release: nothing comes along
     if (id === 'mobile' && s.tier > 3) return O('no');   // too heavy to walk
     const t = Object.assign({}, s, { up: Object.assign({}, s.up), veteran: s.veteran && Object.assign({}, s.veteran) }), parts = [], trade = tradeOf(s, id, bare);
     const add = (x) => {
@@ -1245,7 +1252,7 @@ const Career = (() => {
       if (rep.netDay - (rep.grants || 0) < 0 && top && rep.tonnes > sold * 1.25) tips.push(`You made ${n0(rep.tonnes)} t, but only ${n0(sold)} t were sold today: the market takes just so much of one product. The rest is in stock. An order sells more, at a better price: see Orders.`); }
     const stockT = Object.values(s.stock).reduce((a, b) => a + b, 0);
     if (stockT > Math.max(400, (s.prodAvg || 0) * 2.5)) tips.push('Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.');
-    if (rep.fi && rep.fi > 22 && s.contracts.some(c => c.fi)) tips.push(`Your chippings measure FI ${rep.fi}. An impact crusher or VSI makes them more cubical.`);
+    if (rep.fi && rep.fi > 22 && s.contracts.some(c => c.fi)) tips.push(s.up.kjegle && !isOpen('hsi') ? `Your chippings measure FI ${rep.fi}. A VSI makes them more cubical.` : `Your chippings measure FI ${rep.fi}. An impact crusher or VSI makes them more cubical.`);
     if (tips.length) return tips[0];
     const g = nextGoal(s);
     return rep.netDay > 0 ? 'A clean shift. ' + (g ? 'Next: ' + g.how : 'Keep the plates fresh and the orders flowing.') : 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.';

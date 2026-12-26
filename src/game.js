@@ -855,11 +855,12 @@
   // ---------- the crushers in one line-up, from the first day: picture, two numbers, one line, the price on a button (docs/PLANT.md 1) ----------
   // [id, kind, name, two key numbers, one line]. The rules are in Career.offer, the pictures in shop_pics.js (tools/shop_pics.cjs)
   const jawRow = (i, line) => [`T${i}`, 'Jaw', TIERS[i].name, `${TIERS[i].kw} kW`, `${fmt.n(TIERS[i].cap[1])} t/h`, line];
-  const CRUSHERS = [jawRow(0, 'The one you start with.'), jawRow(1, 'More than double the work.'), jawRow(2, 'For a proper quarry.'), jawRow(3, 'Eats metre-sized blocks.'), jawRow(4, 'The biggest jaw there is.'),
-    ['kjegle', 'Cone', 'Cone 90 kW', '90 kW', '170 t/h', 'Makes chippings: the good prices.'], ['cone1', 'Cone', 'Cone 250 kW', '250 kW', '440 t/h', 'More chippings, and rounder.'], ['cone2', 'Cone', 'Cone 600 kW', '600 kW', '1,150 t/h', 'The biggest cone there is.'],
-    ['hsi', 'Impact', 'Impact crusher', '315 kW', '220 t/h', 'Throws stone to bits. Cubical chippings.'], ['vsi', 'Impact', 'VSI sand crusher', '160 kW', '180 t/h', 'Stone against stone: makes sand.'],
-    ['mill', 'Hammers', 'Hammer mill', '250 kW', '190 t/h', 'Soft stone to garden gravel and lime.'], ['sizer', 'Rolls', 'Twin-shaft sizer', '300 kW', '420 t/h', 'Big teeth snap the rock. Little dust.'], ['rolls', 'Rolls', 'Four-roll crusher', '220 kW', '160 t/h', 'Two pairs of rolls: an even grain.'],
-    ['gyr', 'Gyratory', 'Gyratory crusher', '450 kW', '3,200 t/h', 'The giant. Trucks tip right into it.']];
+  const CRUSHERS = [jawRow(0, 'The one you start with.'), jawRow(1, 'More than double the work.'), jawRow(2, 'For a proper quarry.'), jawRow(3, 'Eats metre-sized blocks.'), jawRow(4, 'The biggest jaw there is.')];
+  const CREWED = [['hsi', 'Impact', 'Impact crusher', '315 kW', '220 t/h', 'Throws stone to bits. Cubical chippings.'], ['vsi', 'Impact', 'VSI sand crusher', '160 kW', '180 t/h', 'Stone against stone: makes sand.']];
+  const SOON = [['mill', 'Hammers', 'Hammer mill', '', '', 'Soft stone to garden gravel and lime.'], ['sizer', 'Rolls', 'Twin-shaft sizer', '', '', 'Big teeth snap the rock. Little dust.'], ['rolls', 'Rolls', 'Four-roll crusher', '', '', 'Two pairs of rolls: an even grain.'],
+    ['gyr', 'Gyratory', 'Gyratory crusher', '', '', 'The giant. Trucks tip right into it.']];
+  // the cone: one machine in three sizes (CONES in cone.js), which stone each takes and the jaw it keeps up with
+  const CONE_IDS = ['kjegle', 'cone1', 'cone2'], CONE_FOR = ['Takes 32/63. Goes with a PE-400 or PE-600.', 'Takes 32/63 and 63/120. Goes with a PE-900.', 'Takes all coarse stone. Goes with a PE-1200 or PE-1500.'];
   const PART = { sikt: 'the screening plant', kjegle: 'a cone crusher', power: 'the transformer station', screen2: 'the large screen', stockloader: 'the wheel loader', T1: 'a PE-600×900' };
   const listed = (L) => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
   // what comes along or goes away with a purchase, in plain words
@@ -877,27 +878,42 @@
     const b = Career.kitId(id) && o.state === 'buy' ? Career.offer(save, id, true) : null; if (!b || b.price >= o.price) return offerBtn(o, true);
     const now = save.up.kjegle ? 'cone' : save.up.hsi ? 'hsi' : '', some = now && ['cone', 'hsi'].includes(Career.kitId(id)) && Career.kitMissing(save, now).length < Career.KIT_OF[now].length;
     const B = (x, bare, lab) => `<button class="btn sm buy wide two ${save.money >= x.price ? bare ? '' : 'pri' : 'short'}" ${bare ? `data-bare="${id}"` : `data-buy="${id}"`}><small>${lab}</small>${kr(x.price)}</button>`;
-    return '<div class="spec">Sledge, pry bar and chain come with it.</div>' + B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
+    return B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
   }
   // the parts still missing on a machine he owns, each with its price
   function kitHTML(id) {
     const L = Career.kitMissing(save, id); if (!L.length) return '';
-    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Sledge, pry bar and chain come with it. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+    return `<div class="kit"><div class="t">Upgrades for your cone</div>${L.includes('auto') ? '<div class="d">Without feed control there is no crew for it: you run it yourself.</div>' : ''}${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
   }
   let shopOpen = '';   // the machine whose details are open
-  function crusherMore(id, o) {
+  function crusherMore(id, o, title) {
     const u = UPGRADES.find(x => x.id === id), T = !u && TIERS[+id[1]], buys = o.state === 'buy';
     const sum = buys && (o.parts.length > 1 || o.trade) ? `<div class="sum">${o.parts.map(p => { const v = UPGRADES.find(x => x.id === p.id), last = p === o.parts[o.parts.length - 1], back = last && o.trade ? o.trade.kr : 0; return `<span>${v ? v.name : TIERS[+p.id[1]].name}</span><b>${kr(p.price + back)}</b>${back ? `<span>Part exchange</span><b>−${kr(back)}</b>` : ''}`; }).join('')}<span>Price</span><b>${kr(o.price)}</b></div>` : '';
-    return `<div class="card mcmore"><div class="t">${u ? u.name : T.name}</div><div class="d">${u ? u.desc : T.note}</div>${T ? `<div class="spec">Feed opening ${fmt.n(T.gape)} mm · max block ${fmt.n(T.feed)} mm · CSS ${T.css[0]}–${T.css[1]} mm · ${fmt.n(T.cap[0])}–${fmt.n(T.cap[1])} t/h · ${T.kw} kW · ${T.rpm} rpm · ${T.weight} t</div>` : staSpec(id)}${sum}</div>`;
+    return `<div class="card mcmore"><div class="t">${title || (u ? u.name : T.name)}</div><div class="d">${u ? u.desc : T.note}</div>${T ? `<div class="spec">Feed opening ${fmt.n(T.gape)} mm · max block ${fmt.n(T.feed)} mm · CSS ${T.css[0]}–${T.css[1]} mm · ${fmt.n(T.cap[0])}–${fmt.n(T.cap[1])} t/h · ${T.kw} kW · ${T.rpm} rpm · ${T.weight} t</div>` : ''}${sum}</div>`;
+  }
+  const picOf = (id) => { const p = typeof SHOP_PICS !== 'undefined' && SHOP_PICS[id]; return p ? `<img src="${p[Look.on ? 'new' : 'classic']}" alt="" decoding="async">` : ''; };
+  // why it cannot be bought now, in plain words
+  function whyNot(o) { return o.state === 'small' ? 'You have a bigger one' : o.state === 'other' ? 'Your cone does this job' : o.needs.includes('sec') ? 'Needs a cone or an impact crusher first' : 'Needs the screening plant first'; }
+  function crusherCard([id, kind, name, n1, n2, line], crewed) {
+    const o = Career.offer(save, id); if (o.state === 'no') return '';
+    const own = o.state === 'own', open = shopOpen === id;
+    return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''} ${id === 'T4' ? 'wide' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${picOf(id)}<em>${kind}</em>${own ? '<span class="chip run">Yours</span>' : ''}</button>
+      <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${crewed ? '<div class="spec">Run it yourself: coming soon</div>' : ''}${o.state === 'buy' ? offerNote(o) : ''}
+      <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'buy' || o.state === 'econ' ? offerBtn(o, true) : `<span class="mine">${whyNot(o)}</span>`}</div></div>${open ? crusherMore(id, o) : ''}`;
+  }
+  // one card for the cone, with its three sizes under each other
+  function coneCard() {
+    const lv = save.up.kjegle ? save.up.cone || 0 : -1, F = CONE_IDS.map(id => Career.offer(save, id)), bare = CONE_IDS.some((id, i) => F[i].state === 'buy' && Career.offer(save, id, true).price < F[i].price);
+    return `<div class="card mc wide cones ${lv >= 0 ? 'on' : ''}" data-item="cone"><div class="mcp">${picOf(CONE_IDS[Math.max(0, lv)])}<em>Cone</em>${lv >= 0 ? '<span class="chip run">Yours</span>' : ''}</div>
+      <div class="t">Cone crusher</div><div class="d">Crushes the coarse stone you have made into chippings that pay better.</div>${bare ? '<div class="spec">Three sizes, two prices. Sledge, pry bar and chain come with it.</div>' : ''}
+      ${CONE_IDS.map((id, i) => { const C = CONES[i], o = F[i], own = o.state === 'own', open = shopOpen === id;
+        return `<div class="sz ${own ? 'on' : ''}" data-item="${id}"><button class="szh" data-more="${id}" aria-expanded="${open}"><b>${C.name}</b><span>${C.kw} kW</span>${own ? '<span class="chip run">Yours</span>' : ''}<i>${open ? '−' : '+'}</i></button>
+          <div class="nums"><b>Stone up to ${Math.round(C.feedMm[1] / 10)} cm</b><b>${fmt.n(C.tph[1])} t/h</b></div><div class="d">${CONE_FOR[i]}</div>${o.state === 'buy' ? (lv >= 0 ? `<div class="with">Takes the place of your ${CONES[lv].name}.</div>` : '') + offerNote(o) : ''}
+          ${own ? kitHTML(id) : `<div class="end">${o.state === 'buy' || o.state === 'econ' ? crusherBtns(id, o) : `<span class="mine">${whyNot(o)}</span>`}</div>`}${open ? crusherMore(id, o, C.name) : ''}</div>`; }).join('')}</div>`;
   }
   function crushersHTML() {
-    const look = Look.on ? 'new' : 'classic';
-    return `<h3 id="hCr">Crushers</h3><div class="mcs">${CRUSHERS.map(([id, kind, name, n1, n2, line]) => {
-      const o = Career.offer(save, id); if (o.state === 'no') return '';
-      const own = o.state === 'own', pic = typeof SHOP_PICS !== 'undefined' && SHOP_PICS[id], open = shopOpen === id;
-      return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${pic ? `<img src="${pic[look]}" alt="" decoding="async">` : ''}<em>${kind}</em>${own ? '<span class="chip run">Yours</span>' : ''}</button>
-        <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${o.state === 'buy' ? offerNote(o) : ''}
-        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : crusherBtns(id, o)}</div></div>${open ? crusherMore(id, o) : ''}${own && Career.kitId(id) ? kitHTML(id) : ''}`; }).join('')}</div>`;
+    return `<h3 id="hCr">Crushers</h3><div class="mcs">${CRUSHERS.map(x => crusherCard(x)).join('')}${coneCard()}${CREWED.map(x => crusherCard(x, true)).join('')}</div>
+      <h3>Coming soon</h3><div class="mcs">${SOON.map(([id, kind, name, , , line]) => `<div class="card mc soon" data-item="${id}"><div class="mcp">${picOf(id)}<em>${kind}</em><span class="chip warn">Coming soon</span></div><div class="t">${name}</div><div class="d">${line}</div></div>`).join('')}</div>`;
   }
   function tabUpgrades(el) {
     let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
@@ -906,7 +922,7 @@
       <div class="row" style="flex-wrap:wrap">${Career.PAINTS.filter(p => !p.veteran || save.veteran).map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
         return `<button class="btn sm ${on ? 'pri' : ''}" data-paint="${p.id}" ${!own && save.money < p.price ? 'disabled' : ''}><span style="display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.15em;margin-right:.4em;background:rgb(${col.join(',')});border:1px solid rgba(255,255,255,.4)"></span>${p.name}${own ? '' : ' · ' + kr(p.price)}</button>`; }).join('')}</div>
       <div class="row"><button class="btn sm ${C.decalOn ? 'pri' : ''}" id="bDecal" ${!C.decal && save.money < Career.DECAL_PRICE ? 'disabled' : ''}>${C.decal ? (C.decalOn ? 'Company name on the crusher: on' : 'Company name on the crusher: off') : 'Company name on the crusher · ' + kr(Career.DECAL_PRICE)}</button></div></div>`;
-    const groups = {}, isCr = new Set(CRUSHERS.map(x => x[0]));
+    const groups = {}, isCr = new Set([...CRUSHERS, ...CREWED, ...SOON].map(x => x[0]).concat(CONE_IDS));
     for (const u of UPGRADES) if (!isCr.has(u.id)) (groups[u.group] = groups[u.group] || []).push(u);
     for (const g in groups) {
       html += `<h3>${g}</h3>`;
@@ -929,7 +945,7 @@
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
     el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
-    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(id) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(CONE_IDS.includes(id) ? 'Delivered and installed. To run it yourself, choose Cone before you start a shift.' : 'Delivered and installed.', CONE_IDS.includes(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -993,7 +1009,7 @@
         <dt>Haulage</dt><dd>The truck sets the load: a tractor with a tipping trailer, a 25 t dump truck or a 40 t dump truck. A bigger crusher eats a load faster, so a bigger truck or a second one keeps it fed.</dd>
         <dt>Soil and fill</dt><dd>The top of the bench brings soil and gravel. Stripping the overburden keeps it out of the loads; a scalper under the grizzly takes what still comes and makes cheap fill of it, so it does not spoil your product.</dd>
         <dt>Secondary crushers</dt><dd>Cone crusher: compressive, little wear in hard rock. Impact crusher (HSI): cubical chippings that pay more, but the blow bars wear fast in hard, abrasive rock. VSI: rock-on-rock, makes manufactured sand.</dd>
-        <dt>Running other machines</dt><dd>Every machine you own runs at the same time. The map under the top bar shows where they stand: tap one to go there, or flick the picture towards it. The stone goes from coarse on the right, to medium, to fine on the left: each stage gets the size the one before crushed to. A wider gap gives more tonnes but more work for the next stage. A red lamp means a machine needs you, an amber one that it waits for stone. The crew gets to it after a while, but you are faster, and a machine you run well pays a bonus. The jaw keeps crushing while you are away.</dd>
+        <dt>Running the cone</dt><dd>With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.</dd>
         <dt>Mobile crusher</dt><dd>On crawler tracks the jaw walks to the face: a short haul, less diesel, and you choose the bench: soft rock on top, hard rock deep down.</dd>
         <dt>Seasons</dt><dd>Short days in winter: without floodlight masts the plant is dark in the morning and overtime ends at sunset. Rain makes the rock slippery, frost and snow slow the market down.</dd>
         <dt>Flakiness (FI)</dt><dd>The share of flat, slabby stones in the chippings. Asphalt and concrete want cubical stones, FI 20–25 or less. A jaw alone makes flat stones; a cone is better, an impact crusher or VSI best. Schist and gneiss split flat, and worn plates make it worse.</dd>
