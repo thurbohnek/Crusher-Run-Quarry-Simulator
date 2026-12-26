@@ -26,28 +26,11 @@ const CG = {
   M: [[62, -160], [190, -20], [330, 200], [500, 400]],    // the mantle, from the feed plate down (right side)
   OPEN: 178, PAR: 0.84,                                   // feed opening; how much of the lower face is parallel to the bowl
   THROAT: -345, RIM: [430, -500],                         // top of the bowl, rim of the hopper
-  BELT_Y: 1000, BELT_X0: 470, SCALE: -640, INC: -700, HEAD: [-1560, 752],   // product belt: tail, belt scale, foot of the incline, head
+  BELT_Y: 1000, BELT_X0: 470, SCALE: -640, INC: -700, HEAD: [-3400, 221],   // product belt: tail, belt scale, foot of the incline, and far outside the picture its head: it carries on to the next stage
   FEED_Y: -650, FEED_X: -350, FEED_X0: -840,              // feed belt
   GROUND: 1130, OUT: 424,
   DECK: [[-300, 1214], [330, 1318]], LOW: 1560             // with a machine below: the screen's deck, and where the stones disappear into that machine
 };
-
-// Stones that have come to rest under a machine, each where it landed (docs/PLANT.md D): no filled heap, only these. They are kept as places, not as
-// bodies. Thinned out: one stands for those that came with it. floor: y of the ground, lim(y): [left, right], top: how high they may lie, max: how many
-class Rest {
-  constructor(o) { this.l = []; this.floor = o.floor; this.lim = o.lim; this.top = o.top ?? -1e9; this.max = o.max || 200; this.acc = 0; this.big = null; }
-  yAt(x, r) { let y = this.floor - r * 0.72; for (const p of this.l) { const d = (r + p.r) * 0.76, dx = x - p.x; if (dx < d && dx > -d) { const q = p.y - Math.sqrt(d * d - dx * dx); if (q < y) y = q; } } return y; }
-  // x: where it hits, w: what it weighs in the units of need(r). The biggest since the last one is the one that is seen
-  land(x, r, w, mat, id, need) { const b = this.big; if (!b || r > b.r) this.big = { x, r, mat, id }; this.acc += w; const n = need(this.big.r); if (this.acc < n) return false; this.acc = Math.min(this.acc - n, n); this.put(this.big); this.big = null; return true; }
-  put({ x, r, mat, id }) {
-    let y = this.yAt(x, r); const L = this.lim(y); x = clamp(x, L[0] + r, L[1] - r); y = this.yAt(x, r);
-    for (let i = 0; i < 9; i++) { const d = r * 0.8, M = this.lim(y), a = x - d < M[0] + r ? -1e9 : this.yAt(x - d, r), b = x + d > M[1] - r ? -1e9 : this.yAt(x + d, r), k = Math.max(a, b); if (k < y + r * 0.35) break; x += a > b || a === b && id % 2 ? -d : d; y = k; }   // it rolls down to the side
-    if (y - r < this.top || this.l.length >= this.max) { let n = null, m = 1e9; for (const p of this.l) { const q = Math.hypot(p.x - x, p.y - y); if (q < m) { m = q; n = p; } } if (n) { n.mat = mat; n.id = id; } return; }   // full: it takes the place of the one it falls on
-    this.l.push({ x, y, r, mat, id });
-  }
-  // what is drawn off below lets the rest sink; what comes down to the floor is gone
-  sink(d) { let w = 0; for (const p of this.l) { p.y += d; if (p.y > this.floor - p.r * 0.4) continue; const L = this.lim(p.y); p.x = clamp(p.x, L[0] + p.r * 0.9, L[1] - p.r * 0.9); this.l[w++] = p; } this.l.length = w; }
-}
 
 class ConeSim {
   constructor(o = {}) {
@@ -68,7 +51,6 @@ class ConeSim {
     this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0 };
     this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 };
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
-    this.heap = new Rest({ floor: CG.GROUND, lim: () => [CG.HEAD[0] - 600, CG.HEAD[0] - 20], top: CG.GROUND - 190, max: 130 });   // what has come off the end of the belt
     this.build(); this.drive0();
   }
   // plant: the machines the player owns, as a list, a Set or { id: true }
@@ -418,10 +400,9 @@ class ConeSim {
       const hub = p.y > 470 && p.y < 800 ? 250 : 0; if (Math.abs(p.x) < hub) { p.x = Math.sign(p.x || 1) * hub; p.vx = Math.sign(p.x) * 90; }
       if (p.y > CG.BELT_Y - r * 0.7) { p.st = 2; p.y = CG.BELT_Y - r * 0.7 - (p.lay = this.rng() * Math.min(26, 6 + this.tphOut / this.tier.tph[1] * 34)); p.va = 0; if (p.poly) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, belt: true }); }
     } else if (p.st === 2) {
-      p.x -= this.beltV * dt; if (p.x < CG.INC) { const H = CG.HEAD, k = (CG.INC - p.x) / (CG.INC - H[0]); p.y = CG.BELT_Y - r * 0.7 - (p.lay || 0) - k * (CG.BELT_Y - H[1]); if (k >= 1) { if (this.atHead && !p.counted && this.atHead(p)) { p.gone = 1; return; } p.st = 3; p.vx = -this.beltV * 0.9; p.vy = -this.beltV * 0.2; } }
-      if (!p.poly && !p.thin && p.counted && p.x < -880) { p.thin = 1; if (p.id % 3) { p.gone = 1; } else p.r *= 1.3; }   // past the scale and off to the pile: one grain stands for three
+      p.x -= this.beltV * dt; if (p.x < CG.INC) { const H = CG.HEAD, k = (CG.INC - p.x) / (CG.INC - H[0]); p.y = CG.BELT_Y - r * 0.7 - (p.lay || 0) - k * (CG.BELT_Y - H[1]); if (k >= 1) { if (this.atHead && !p.counted) this.atHead(p); p.gone = 1; return; } }
       if (!p.counted && !this.atHead && p.x < CG.SCALE) { p.counted = 1; this.weigh(p); }
-    } else { p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > this.heap.yAt(p.x, r)) { p.gone = 1; if (!p.mat.steel) this.heap.land(p.x, clamp(r, 11, 60), r * r, p.mat, p.id ?? p.rock.id, q => q * q); } }
+    }
   }
   // above another crusher: through the opening in the floor, down on the screen's deck. What is small falls through it, the rest goes on into the machine below
   lowStep(p, r, dt) {

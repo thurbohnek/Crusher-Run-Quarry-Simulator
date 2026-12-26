@@ -199,22 +199,6 @@
     g.setLineDash([26, 40]); g.lineDashOffset = -run % 66; g.strokeStyle = '#3a3c3f'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 7); g.lineTo(x1, y1 + 7); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo(x1, y1 + 1); g.stroke(); void l;
   }
   // the call to use a hand: a round sign with the tool on it over what is stuck, a ring that fills as the work goes on. Always the same size on the screen
-  // stones at rest and on their way (cone.js, Rest): a dozen real stones of each kind of rock on one canvas, painted before anything is copied from it
-  const restSheets = {}, RCELL = 160;
-  function restSheet(mat) {
-    const id = mat.key + Look.tag; let a = restSheets[id]; if (a) return a; const c = off(RCELL * 4, RCELL * 3), g = c.getContext('2d'), R = makeRng(77), M2 = Object.assign({}, mat, { shape: 'equant' }), sun = { lx: -0.6, ly: -0.8, contrast: 0.9, shadow: 0.2 }; a = restSheets[id] = { c, k: [] };
-    for (let i = 0; i < 12; i++) {
-      const fol = R() * 3, poly = Poly.simplify(Rocks.genBlockPoly(52, M2, R, fol), 2.4, 0.015), rad = Poly.radius(poly), q = { mat, poly, rad, tex: Rocks.genTex(mat, rad, R, fol), tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + i }; for (const v of poly) v.f = R() < 0.6; Rocks.renderSprite(q, 1, false);
-      const h = q.cv.getContext('2d'); h.setTransform(1, 0, 0, 1, q.cv.width / 2, q.cv.height / 2); if (Look.on) LookM.facets(h, { a: 0 }, q, sun, 1); const m = (Poly.minWidth(poly) + rad * 2) / 4, k = Math.min(1, (RCELL - 16) / q.cv.width), x = (i % 4 + 0.5) * RCELL, y = ((i >> 2) + 0.5) * RCELL, w = q.cv.width * k;
-      g.fillStyle = 'rgba(4,6,14,.42)'; g.beginPath(); g.ellipse(x + 4, y + 7, m * k * 1.06, m * k * 0.98, 0, 0, TAU); g.fill(); g.drawImage(q.cv, x - w / 2, y - w / 2, w, w); a.k.push(RCELL / (m * k * 2)); q.cv = null;
-    }
-    made(); return a;
-  }
-  const restReady = (sim) => { for (const e of sim.mats) restSheet(e[0]); };
-  function restOne(p, a = 0) {   // p: x, y, r, mat, id
-    const r = p.r; if (hid(p.x, p.y, r * 1.6)) return; if (r * view.camZ * RS < 1.5) { ctx.fillStyle = p.mat.grav[p.id % 4]; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 2, r * 1.6); return; }
-    const S = restSheet(p.mat), i = p.id % 12, w = r * 2 * S.k[i], t = a + (p.id % 9 - 4) * 0.16; ctx.translate(p.x, p.y); ctx.rotate(t); ctx.drawImage(S.c, (i % 4) * RCELL, (i >> 2) * RCELL, RCELL, RCELL, -w / 2, -w / 2, w, w); ctx.rotate(-t); ctx.translate(-p.x, -p.y);
-  }
   function plantCall(j, tool, t) {
     if (!j) return; const R = Math.min(120, 40 / (view.camZ || 0.5)), y = j.y - R * 1.55 - (j.hand ? R * 1.1 : Math.abs(Math.sin(t * 3.4)) * R * 0.28); if (hid(j.x, y, R)) return;
     ctx.save(); ctx.translate(j.x, clamp(y, seen.y0 + R * 2.2, 1e9)); ctx.scale(R / 100, R / 100); plantSpr('call' + tool, -112, -112, 112, 150, () => {
@@ -392,11 +376,11 @@
     // --- the product belt and the feed belt
     function productBack(g, sim) {
       const y = CG.BELT_Y, [hx, hy] = CG.HEAD; for (const x of [-430, -200, 30, 260, 440]) { g.fillStyle = '#4b4f55'; g.fillRect(x, y + 34, 14, 82); g.fillStyle = '#80858c'; g.fillRect(x, y + 34, 4, 82); }
-      for (const k of [0.16, 0.5, 0.84]) { const x = lerp(CG.INC, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x - 26, 1132, 18, [70, 74, 80]); beam(g, x, yy + 40, x + 60, 1132, 14, [62, 66, 72]); }
+      for (const k of [0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89]) { const x = lerp(CG.INC, hx, k), yy = lerp(y, hy, k); beam(g, x, yy + 40, x - 26, 1132, 18, [70, 74, 80]); beam(g, x, yy + 40, x + 60, 1132, 14, [62, 66, 72]); }
       const c = g.createLinearGradient(0, y + 24, 0, y + 46); c.addColorStop(0, '#8a9097'); c.addColorStop(1, '#2f3236'); g.fillStyle = c; g.fillRect(CG.INC, y + 26, CG.BELT_X0 - CG.INC + 40, 18); beam(g, CG.INC + 4, y + 36, hx, hy + 36, 20, [104, 110, 116]);
     }
     function product(sim, run) {
-      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, spin = -run / 11; idlers(g, CG.INC + 40, CG.BELT_X0 + 10, y + 26, 118, spin); if (seen.x0 < CG.INC) idlersAt(g, [0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84, 0.97].map(k => [lerp(CG.INC, hx, k), lerp(y, hy, k) + 26]), spin);
+      const g = ctx, y = CG.BELT_Y, [hx, hy] = CG.HEAD, spin = -run / 11; idlers(g, CG.INC + 40, CG.BELT_X0 + 10, y + 26, 118, spin); if (seen.x0 < CG.INC) idlersAt(g, Array.from({ length: 24 }, (_, i) => (i + 0.6) / 24).map(k => [lerp(CG.INC, hx, k), lerp(y, hy, k) + 26]), spin);
       rubber(g, CG.INC, y, CG.BELT_X0 + 30, y, -run); rubber(g, hx, hy, CG.INC + 3, y, -run);
       for (const [x, yy, r] of [[CG.BELT_X0 + 30, y + 18, 19], [hx, hy + 18, 22]]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - Math.cos(spin) * r * 0.8, yy - Math.sin(spin) * r * 0.8); g.lineTo(x + Math.cos(spin) * r * 0.8, yy + Math.sin(spin) * r * 0.8); g.stroke(); }
     }
@@ -433,8 +417,8 @@
       drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
     }
     function dyn(sim, P, o = {}) {
-      const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0); restReady(sim);
-      if (sim.below) o = Object.assign({}, o, { product: false }); if (o.product !== false) { for (const p of sim.heap.l) restOne(p); product(sim, run); }
+      const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
+      if (sim.below) o = Object.assign({}, o, { product: false }); if (o.product !== false) { product(sim, run); }
       gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
@@ -477,7 +461,7 @@
   for (const C of [ConeSim, typeof GyrSim === 'undefined' ? null : GyrSim]) if (C) Object.assign(C.prototype, {
     stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0, kind: 'dumper' }, T1: 1, T2: 2, T3: 3, T4: 4 }; }   /* (T1..T4: the parts of a truck's visit, for the sound of it) */, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
   });
-  ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => { if (this.below) { ctx.fillStyle = '#4a443d'; ctx.fillRect(-9000, 1180, 18000, 6000); plantNear('coneNearT', -930, 830, 1040, 2330, () => { ConeArt.lowRoom(this); ConeArt.motor(ctx, this); }); } else plantNear('coneNear', -1720, -900, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear(this.below ? 'coneNear3' : 'coneNear2', -1720, -900, 520, 1200, () => { ConeArt.feedBack(ctx, this); if (!this.below) ConeArt.productBack(ctx, this); }); }); };
+  ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => { if (this.below) { ctx.fillStyle = '#4a443d'; ctx.fillRect(-9000, 1180, 18000, 6000); plantNear('coneNearT', -930, 830, 1040, 2330, () => { ConeArt.lowRoom(this); ConeArt.motor(ctx, this); }); } else plantNear('coneNear', -1720, -900, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear(this.below ? 'coneNear3' : 'coneNear2', -1720, -900, 520, 1200, () => ConeArt.feedBack(ctx, this)); if (!this.below) plantNear('coneBelt', -3440, 180, 520, 1200, () => ConeArt.productBack(ctx, this)); }); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly) }, P.dt);
     P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });

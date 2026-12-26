@@ -183,14 +183,9 @@
     const front = (sim) => { for (const s of [-1, 1]) { plantSpr('gyrShell' + s, s > 0 ? 200 : -680, -80, s > 0 ? 680 : -200, 1210, () => shellArt(sim, s), { light: 0.7, rimA: 0.5 }); plantSpr('gyrHop' + s, s > 0 ? 430 : -850, s > 0 ? -1120 : -850, s > 0 ? 1160 : -430, 10, () => hopperArt(s), { light: 0.6, rimA: 0.5 }); } plantSpr('gyrHub', -150, -390, 150, -170, () => hubArt(sim), { light: 0.8, rimA: 0.6 }); };
 
     // ---------- under the crusher: surge pocket, apron feeder, belt ----------
-    function piece(p) {
-      const r = p.r; if (hid(p.x, p.y, r * 2)) return; if (p.mat.steel) { ctx.save(); ctx.translate(p.x, p.y - 20); ctx.rotate(p.a * 0.1); ctx.fillStyle = '#8b949d'; ctx.fillRect(-84, -30, 168, 60); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 7; ctx.strokeRect(-84, -30, 168, 60); ctx.restore(); return; }
-      restOne(p, p.st === 3 ? p.a : 0);
-    }
-    // the surge pocket: the stones that lie in it, each where it came to rest, and the shade of the walls over them
+    // the shade of the pocket's walls, over the stones that lie in it
     function pocket(sim) {
-      if (seen.y1 < 1180) return; const g = ctx, Q = GG.POCKET, AY = GG.APRON[0][1]; let top = AY; for (const p of sim.pit.l) { restOne(p); if (p.y - p.r < top) top = p.y - p.r; } if (top > AY - 30) return;
-      const w = GyrSim.pitW(top); pathOf(g, [[-w, top], [w, top], [Q.w1, Q.bot], [Q.w1, AY - 6], [-Q.w1, AY - 6], [-Q.w1, Q.bot]]); g.fillStyle = lin(g, 0, top, 0, AY, [0, 'rgba(6,8,18,0)'], [1, 'rgba(6,8,18,.46)']); g.fill();
+      if (seen.y1 < 1180) return; const Q = GG.POCKET, AY = GG.APRON[0][1], top = 1250, w = GyrSim.pitW(top); void sim; pathOf(ctx, [[-w, top], [w, top], [GyrSim.pitW(Q.gate), Q.gate], [Q.w1, AY], [-Q.w1, AY], [-Q.w1, Q.bot]]); ctx.fillStyle = lin(ctx, 0, top, 0, AY, [0, 'rgba(6,8,18,0)'], [1, 'rgba(6,8,18,.34)']); ctx.fill();
     }
     function apron(sim) {   // steel pans on a chain, over a big wheel at each end
       if (seen.y1 < 1690) return; const g = ctx, [a, b] = GG.APRON, y = a[1], pw = 62, off0 = sim.apronX % pw; plantSpr('gyrPan', -4, -6, pw + 4, 40, () => { const g = ctx; g.fillStyle = lin(g, 0, 0, 0, 26, [0, '#c5c9cd'], [0.25, '#7d838b'], [1, '#34383f']); pathOf(g, [[0, 0], [pw - 5, 0], [pw, 7], [pw - 3, 24], [6, 24], [2, 9]]); g.fill(); g.strokeStyle = 'rgba(6,8,16,.8)'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#22252b'; g.fillRect(12, 24, 30, 11); g.fillStyle = '#8a9098'; g.fillRect(22, 26, 10, 7); }, { light: 0.4 });
@@ -203,9 +198,8 @@
       const x = GG.SCALE, y = lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); g.fillStyle = '#23262b'; g.fillRect(x - 40, y + 56, 80, 52); g.fillStyle = sim.tphOut > 40 ? '#9be36a' : '#4c5a44'; g.fillRect(x - 28, y + 68, 56, 22);
     }
     const underArt = (low) => {   // the pocket's walls, sawn through, and the plate that spills the stones onto the belt
-      const g = ctx, Q = GG.POCKET; for (const s of [-1, 1]) { const b1 = s > 0 ? 1596 : Q.bot, w = lerp(Q.w, Q.w1, (b1 - 1180) / (Q.bot - 1180)); conCut(g, mir([[Q.w + 14, 1190], [640 + (s > 0 ? 60 : 0), 1190], [640 + (s > 0 ? 60 : 0), 1330], [w + 100, b1 + 6], [w + 14, b1 + 6]], s), 12 + s); plates(g, [s * Q.w, 1186], [s * w, b1 + 8], [s * 18, 0], 4, 41 + s); rebar(g, s * 580, 1230, s * 580, 1310, 40); }
-      cast(g, [[Q.w1 + 34, 1602], [Q.w1 + 58, 1602], [Q.w1 + 58, 1668], [Q.w1 + 34, 1660]], [238, 178, 30], 5); if (low) return; cast(g, [[566, 1700], [650, 1690], [662, 1702], [640, 1860], [620, 1860], [628, 1722], [568, 1722]], IRON, 7); for (const y of [1740, 1800]) plantBolt(g, 634, y, 6);
-    };
+      const g = ctx, Q = GG.POCKET; for (const s of [-1, 1]) { const b1 = s > 0 ? Q.gate : Q.bot, w = lerp(Q.w, Q.w1, (b1 - 1180) / (Q.bot - 1180)); conCut(g, mir([[Q.w + 14, 1190], [640 + (s > 0 ? 60 : 0), 1190], [640 + (s > 0 ? 60 : 0), 1330], [w + 100, b1 + 6], [w + 14, b1 + 6]], s), 12 + s); plates(g, [s * Q.w, 1186], [s * w, b1 + 8], [s * 18, 0], 4, 41 + s); rebar(g, s * 580, 1230, s * 580, 1310, 40); }
+          };
 
     // ---------- the truck ----------
     const WH = 266, HI = GG.HINGE;
@@ -257,12 +251,12 @@
     }
     function dyn(sim, P) {
       const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drive(sim);
-      restReady(sim); pocket(sim); apron(sim); if (sim.below) lowDyn(sim); else belt(sim, sim._run); signs(sim); truck(sim, L, w); drawRockShadows({ rocks: sim.rocks }, L);
-      for (const p of sim.fly) if (p.st === 1 && p.rock) drawRock(p, L, w); else piece(p); drawGrains(sim.parts, L);
+      apron(sim); if (sim.below) lowDyn(sim); else belt(sim, sim._run); signs(sim); truck(sim, L, w); const low = seen.y1 > 1180 ? sim.trap : []; drawRockShadows({ rocks: low.length ? sim.rocks.concat(low) : sim.rocks }, L);
+      for (const b of low) drawRock(b, L, w); for (const p of sim.fly) drawRock(p, L, w); drawGrains(sim.parts, L); for (const b of low) if (b.rock.steel) steelMark(sim, b); pocket(sim);
       for (const b of sim.rocks) drawRock(b, L, w); for (const b of sim.rocks) if (b.rock.steel) steelMark(sim, b);
       mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr(sim.below ? 'gyrUnderT' : 'gyrUnder', -720, 1170, 760, 1880, () => underArt(sim.below), { light: 0.4, rimA: 0.4 }); if (sim.below && seen.y1 > 2040) plantSpr('gyrLow', 240, 2050, 1130, 2860, lowFront, { light: 0.5, rimA: 0.4 }); breaker(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 9); if (!J.hand) plantCall(J, 'hammer', sim.time); } drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
     }
     return { near, dyn };
   })();
   GyrSim.prototype.near = function (g) { GyrArt.near(g, this); };
-  GyrSim.prototype.paint = function (P) { const t = this.truck; sweepSprites({ rocks: this.rocks.concat(this.fly.filter(p => p.rock), t ? t.load : []) }, P.dt); P.at(0, 0, 1, () => { plantFx(this, 3.4); GyrArt.dyn(this, P); }); };
+  GyrSim.prototype.paint = function (P) { const t = this.truck; sweepSprites({ rocks: this.rocks.concat(this.trap, this.fly, t ? t.load : []) }, P.dt); P.at(0, 0, 1, () => { plantFx(this, 3.4); GyrArt.dyn(this, P); }); };
