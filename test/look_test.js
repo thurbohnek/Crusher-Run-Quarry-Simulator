@@ -1,10 +1,10 @@
-// Graphics Classic / New: Classic looks as it did before New came (457f199), also after New has been on. Until 25.12.2026 it was the same
+// Graphics Classic / New: Classic looks as it did at 14bdd0f (26.12.2026: the plant on one line, the ground a cut; before that 457f199), also after New has been on. Until 25.12.2026 it was the same
 // pixel for pixel; now its stones, shadows, grains and dust are copied from finished pictures (many times cheaper for a phone), so
 // a stone's light may be a few degrees behind and edges are filtered a little differently. What is allowed: a mean difference of
 // MEAN (of 255), and SHARE of the pixels more than 24 off in any colour, no BLOCK of 32 × 32 pixels that differs by more on average.
 // node test/look_test.js [git revision to compare Classic with]
 const { chromium } = require('playwright'), { html } = require('./look_page');
-const REF = process.argv[2] || '457f199', SAVE = process.argv[3];   // the game before the New look; a folder for the pictures
+const REF = process.argv[2] || '14bdd0f', SAVE = process.argv[3];   // the game before the New look; a folder for the pictures
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const SC = { 'tier 0 close': { tier: 0 }, 'tier 0 show all': { tier: 0, view: 'all', pile: 200 }, 'tier 1 rain': { tier: 1, weather: 'rain' }, 'tier 1 fog show all': { tier: 1, weather: 'fog', view: 'all' }, 'tier 1 zoom': { tier: 1, view: { zoom: 0.45, dx: 60 } },
   'tier 2 snow, everything bought, show all': { tier: 2, day: 200, weather: 'snow', view: 'all', pile: 900, truck: 3, up: { early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, vfd: true, autogrease: true, sikt: true, scalper: true } },
