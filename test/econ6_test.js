@@ -9,7 +9,7 @@
 //  - "What's new" is due once, only for companies started before the longer economy
 // node test/econ6_test.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), cp = require('child_process');
-const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js'];
+const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'hand.js', 'sim.js', 'career.js'];
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
 // a context of its own per source set, with a seeded Math.random and a fixed clock, so two runs can be compared
 function loadFrom(read) {
@@ -17,7 +17,7 @@ function loadFrom(read) {
   const D0 = Date; class FD extends D0 { constructor(...a) { super(...(a.length ? a : [1765000000000])); } static now() { return 1765000000000; } }
   const ctx = { console, Math: M, Date: FD, performance: require('perf_hooks').performance, Set, Map, JSON, Object, Array, Infinity, NaN, isFinite, parseInt, parseFloat, Number, String, Boolean, Error };
   vm.createContext(ctx);
-  const code = FILES.map(read).join('\n') + '\n;this.__x = { Career, UPGRADES, PRODUCTS, TIERS, Sim, MATS };';
+  const code = FILES.map(f => { try { return read(f); } catch (e) { if (f === 'hand.js') return ''; throw e; } }).join('\n') + '\n;this.__x = { Career, UPGRADES, PRODUCTS, TIERS, Sim, MATS };';
   vm.runInContext(code, ctx, { filename: 'bundle.js' });
   ctx.__x.reseed = (s) => { seed = s; };
   ctx.__x.storage = {};
