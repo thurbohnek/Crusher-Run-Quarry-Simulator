@@ -856,6 +856,10 @@ const Career = (() => {
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
   function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function ranWell(D, id) { const x = obj(D.sta) && D.sta[id]; if (!obj(x)) return 0; const w = Math.min(+x.g, +x.t) / RUN.full; return w > 0 ? Math.min(1, w) : 0; }
+  // What the whole plant has made so far, for the HUD. It invents nothing: the money is stationPay() at this moment of the shift, so when the shift ends it is
+  // what the report pays. Only the gyratory adds tonnes, the others work on stone that is counted already: its income in tonnes of 0/250 at today's price
+  function gyrTonnes(s, base) { return base > 0 ? base / Math.max(1, spotPrice(s, 'k0250', s.day)) : 0; }
+  function plantNow(s, D, prod, dayF) { let other = 0, t = 0; for (const x of stationPay(s, Object.assign({}, D, { dayF }), prod)) { other += x.base + x.bonus; if (x.id === 'gyr') t = gyrTonnes(s, x.base); } return { other, t }; }
   // [{ id, name, line, base, bonus, well }]: only machines with something to pay
   function stationPay(s, D, prod) {
     const out = [], day = Number.isFinite(D.dayF) ? clamp(D.dayF, 0, 1) : 1;   // dayF: how much of the shift was worked. A shift ended at 07:01 earns no day's income
@@ -1423,7 +1427,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,

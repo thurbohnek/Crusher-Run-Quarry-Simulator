@@ -94,7 +94,8 @@ const Plant = (() => {
         if (id === o.at) continue; const x = this.of(P, id);
         if (x.prob) { x.prob.t += dt; if (x.prob.t >= CREW) { out.push({ id, kind: x.prob.kind, what: 'crew' }); x.prob = null; x.crewed = true; } continue; }
         if (P.wait > 0 || o.busy || any || x.feed.empty || (id === 'jaw' && !o.jaw)) continue; if (P.next && P.next.id !== id) continue;   // next: { id, kind }, ordered by a test
-        const R = rates(id), k = calm(id, o.save);
+        const R = rates(id), k = calm(id, o.save) * (o.bare && o.bare(id) ? 1.35 : 1);   // (without the automatics something happens a little more often)
+        
         for (const kind in R) if (!any && (P.next ? P.next.kind === kind : P.rng() < R[kind] * k * dt / 60)) { P.next = null; x.prob = { kind, t: 0 }; x.crewed = false; P.wait = GAP; any = true; out.push({ id, kind, what: 'new' }); }
       }
       return out;
