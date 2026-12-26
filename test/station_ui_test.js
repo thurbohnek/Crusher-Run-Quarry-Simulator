@@ -17,7 +17,7 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
   const b = await chromium.launch({ args: ['--mute-audio'] });
   async function page(save, w, h, look = 'new') {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 2 });
-    await ctx.addInitScript(([sv, look]) => { localStorage.setItem('rc_kit.dev', '1'); if (!localStorage.getItem('t')) { localStorage.setItem('rc_save_v5', sv); localStorage.setItem('rc_look', look); localStorage.setItem('t', 1); } }, [JSON.stringify(save), look]);
+    await ctx.addInitScript(([sv, look]) => { localStorage.setItem('rc_kit.dev', '1'); if (!localStorage.getItem('t')) { localStorage.setItem('rc_save_v5', sv); localStorage.setItem('rc_look', look); localStorage.setItem('rc_look_card', '1'); localStorage.setItem('t', 1); } }, [JSON.stringify(save), look]);
     await ctx.route('http://test.local/**', r => r.fulfill({ contentType: 'text/html', body: HTML }));
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => { p.errs.push(e.message); console.log('  !', e.message); }); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) { p.errs.push(m.text()); console.log('  !', m.text().slice(0, 400)); } });
     await p.goto('http://test.local/'); await p.waitForTimeout(700); return p;

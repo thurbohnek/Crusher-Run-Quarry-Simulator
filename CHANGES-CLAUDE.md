@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – språk for maskinene og butikken (gren `st-lang`, ikke pushet, ikke prøvd på telefon)
+- Alle nye tekster (butikken, maskinene, varsler, «Two looks», håndbok, skilt) finnes på de, es, fr, it, pl, pt og ru: 432 nye nøkler, 15 gamle fjernet.
+- `test/i18n_test.js` og `i18n_scan.js` går nå innom butikken, hver maskin (i gang, stoppet, hjelp) og kortet om de to utseendene. Skanneren så før ikke tekstene i `Stations.add`.
+- Typeskiltene på kjegle og gyratory skrives med språkets tall og enheter, og skilt males på nytt når språket byttes. Turtallet på maskinpanelet har tettere bokstaver, så fire siffer får plass.
+
 ## 2026-12-26 – jevnere bilde med hele verket i gang (gren `perf`, ikke pushet, ikke prøvd på telefon)
 - Omgivelsene males i striper for noen få klokkeslett og blandes. Med alle maskinene kjøpt males høyst 0,34 Mpx på nytt i ett bilde gjennom tre skift (før: opptil 2,4 med PE-600).
 - Slitte kjever og hauger males litt om gangen. Vignett og nattslør er i kvart størrelse.
