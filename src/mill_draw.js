@@ -183,9 +183,9 @@
       tramp(sim, t);
       const g = ctx, J = sim.jam, F = sim.freed, z = 1 / view.camZ;
       if (F) { const k = F.t / 1.1, q = F.r + 30 * z + 130 * k * z; g.globalAlpha = (1 - k) * 0.9; g.strokeStyle = '#a5ec7c'; g.lineWidth = 7 * z * (1 - k) + 1; g.beginPath(); g.arc(F.x, F.y, q, 0, TAU); g.stroke(); const y = F.y - F.r - (50 + 60 * k) * z; g.fillStyle = '#17301a'; g.beginPath(); g.arc(F.x, y, 29 * z, 0, TAU); g.fill(); g.strokeStyle = '#a5ec7c'; g.lineWidth = 7 * z; g.lineCap = 'round'; g.beginPath(); g.moveTo(F.x - 12 * z, y); g.lineTo(F.x - 3 * z, y + 10 * z); g.lineTo(F.x + 14 * z, y - 11 * z); g.stroke(); g.lineCap = 'butt'; g.globalAlpha = 1; }
-      if (!J || !J.set) return; const p = 0.5 + 0.5 * Math.sin(t * 6), b = J.b;
+      if (!J || !J.set) return; const p = 0.5 + 0.5 * Math.sin(t * 6), b = J.kind === 'crust' ? null : J.b;
       if (b) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); pathOf(g, b.rock.poly.map(q => [q.x, q.y])); g.lineJoin = 'round'; g.strokeStyle = `rgba(255,150,30,${0.22 + 0.2 * p})`; g.lineWidth = 15 * z; g.stroke(); g.strokeStyle = `rgba(255,190,60,${0.75 + 0.25 * p})`; g.lineWidth = 4.5 * z; g.stroke(); g.restore(); }
-      sign(J.mx ?? J.x, (J.my ?? J.y) - (b && !J.drag ? 85 : J.r), J.hp / J.hp0, J.drag, J.hit, t);
+      sign(J.mx ?? J.x, (J.my ?? J.y) - (b && !J.drag ? 85 : J.r), clamp(J.hp / J.hp0, 0, 1) * (1 - (J.pryK || 0)), J.drag, J.hit, t);
     }
     function sign(X, Y, frac, drag, hit0, t) {
       const g = ctx, z = 1 / view.camZ, p = 0.5 + 0.5 * Math.sin(t * 6), w = seen.x1 - seen.x0, h = seen.y1 - seen.y0, R = 33 * z, x = clamp(X, seen.x0 + w * 0.1, seen.x1 - w * 0.1), y = clamp(Y - 56 * z - p * 9 * z, seen.y0 + h * 0.2, seen.y1 - h * 0.44), hit = hit0 * 5 * z;
