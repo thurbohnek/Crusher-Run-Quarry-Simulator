@@ -218,7 +218,7 @@ class HandTools {
   // blows on a stone of a machine that does not have the jaw's own way of cracking (sim.js strike): the same energy is needed, then it splits
   strike(b, x, y, E, kind) {
     if (b.dead) return 'none'; const r = b.rock, need = Rocks.hpJ(r.mat, r.De); r.handJ = (r.handJ || 0) + E * (kind === 'breaker' ? 0.85 : 0.7); r.crushT = Math.max(r.crushT || 0, Math.min(0.9, r.handJ / need));
-    if (r.handJ < need) { this.emit('chip', { x, y, mat: r.mat.key }); return 'hit'; }
+    if (r.handJ < need) { this.emit('chip', { x, y, size: 40, mass: 1, mat: r.mat.key }); return 'hit'; }
     if (this.hand.free) this.hand.free(b, 'sledge'); if (this.hand.split) this.hand.split(b, x, y); else this.handSplit(b, x, y);
     this.emit('split', { x, y, size: r.De, mass: r.mass, mat: r.mat.key }); return 'split';
   }
