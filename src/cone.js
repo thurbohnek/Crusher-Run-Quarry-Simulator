@@ -223,7 +223,7 @@ class ConeSim {
   start() { const M = this.m; if (M.state !== 'stop') return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
   stop() { const M = this.m; if (M.state !== 'run') return false; M.state = 'stop'; this.emit('stop'); return true; }
   // ---------- what sticks: a long flat slab across the opening on one side, or a block the jaw let through, too big for the feed opening ----------
-  stuckPose(kind, s) { const k = s ? 1 : -1; return kind === 'slab' ? { x: k * 254, y: -92 + this.bowlB.y, a: k * -0.34 } : { x: k * 140, y: -246 + this.bowlB.y, a: k * 0.32 }; }
+  stuckPose(kind, s) { const k = s ? 1 : -1; return kind === 'slab' ? { x: k * 254, y: -92 + this.bowlB.y, a: k * -0.34 } : { x: k * 164, y: -204 + this.bowlB.y * 0.4, a: k * 0.4 }; }
   addStuck(kind, x, y) {
     const u = this.rng, slab = kind === 'slab', L = slab ? 118 : 176, h = slab ? 24 : 104, S = slab ? [[-1, -0.5], [-0.8, -1], [0.55, -0.94], [1, -0.3], [0.93, 0.7], [0.2, 1], [-0.88, 0.8]] : [[-1, -0.35], [-0.62, -1], [0.3, -0.96], [0.92, -0.5], [1, 0.32], [0.5, 0.95], [-0.4, 1], [-0.92, 0.5]];
     const p = S.map(([a, b]) => ({ x: a * L + (u() - 0.5) * 8, y: b * h + (u() - 0.5) * 6, f: false })), c = Poly.centroid(p), b = this.addRock(p.map(q => ({ x: q.x - c.x, y: q.y - c.y, f: false })), x, y, 0.03, this.mat, { fol: 0 }); if (b) this.take(b.rock.mass); return b;
@@ -289,7 +289,7 @@ class ConeSim {
     const T = this.tier, on = this.m.state === 'run' && !this.holdFeed && this.clearing <= 0, v = on ? this.feedV : 0;
     this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
     const hi = this.has('auto') ? 1.1 : 1.2, block = !!this.stuck && this.stuck.kind === 'block'; if (this.level > hi || block) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < hi - 0.15) this.holdFeed = false;
-    if (!on) return; if (this.feed && this.feed.empty) { this.feedNow = 0; return; }
+    if (!on || this.rocks.length > 96) return; if (this.feed && this.feed.empty) { this.feedNow = 0; return; }
     const w = this.feedWanted(), mm = Stone.fed(T.feedMm, this.feed, 0.5); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
     const fl = this.set.fines ?? 0.08;
     while (this.debt > 0) {
@@ -522,4 +522,4 @@ ConeSim.near = [-590, -760, 700, 1160];
 ConeSim.VIEWS = { Whole: [-790, -760, 850, 1160], Chamber: [-600, -420, 600, 500], Liners: [90, -170, 640, 460], Drive: [-330, 380, 960, 1120] };
 // the operator's tools (hand.js). The sledge comes down over the rim as far as the throat; deeper down it is the bar or the chain, with the machine standing
 giveStuck(ConeSim);
-Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -420, x1: 420, y: -330 }, bot: 400, reach: 3200, worker: () => ({ x: 480, y: -560 }), hang: () => CG.RIM[1] - 150, sling: -60, inMouth: (b) => !b.rock.jam && !b.rock.steel && Math.abs(b.x) < 450 && b.y > -470, free: (b, how) => this.handFree(b, how) })); } }); Hand.give(ConeSim);
+Object.defineProperty(ConeSim.prototype, 'hand', { configurable: true, get() { return this._hand || (this._hand = Hand.box(this, { mouth: { x0: -420, x1: 420, y: -310 }, bot: 400, reach: 3200, worker: () => ({ x: 480, y: -560 }), hang: () => CG.RIM[1] - 150, sling: -60, inMouth: (b) => !b.rock.jam && !b.rock.steel && Math.abs(b.x) < 450 && b.y > -470, free: (b, how) => this.handFree(b, how) })); } }); Hand.give(ConeSim);
