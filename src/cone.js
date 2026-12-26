@@ -348,12 +348,13 @@ class ConeSim {
   }
   lastLoad() { return this._loadKg || ConeSim.LOAD * 3.1e-4 * this.tier.mmpx ** 3 / 1.728; }
   yardStep(dt) {
-    this.hw.velIters = this.hop.length > 240 ? 4 : 5; this.hw.step(dt); const H = this.hop; let w = 0, bed = 0;
+    this.hw.velIters = this.hop.length > 240 ? 4 : 5; this.hw.step(dt); const H = this.hop, hollow = this.waiting() < 0.95; let w = 0, bed = 0;
     for (const e of this.hw.events) if (e.speed > 420 && this.time - (this.hitT || 0) > 0.06) { this.hitT = this.time; const a = e.A.body.user, b = e.B.body.user, p = a || b; if (p) this.emit('impact', { x: e.x, y: e.y, v: e.speed * this.mmpx / 1000, m: Math.min(a ? a.kg : 1e9, b ? b.kg : 1e9), mat: p.mat.key }); } this.hw.events.length = 0;
     for (const b of H) {
       const p = b.user;
       if (!p.down) {
         if (b.x > CG.FEED_X - 2 && b.y < CG.FEED_Y + 60) { this.hw.remove(b); this.toCone(b, p); continue; }
+        if (!p.down && b.x < CG.HOP.L[0] + 30 && b.y > CG.HOP.L[1] - 130 && hollow) { b.vx += 2600 * dt; b.sleepT = 0; if (!b.awake) b.wake(); } else   // (nothing stays lying on the plate the dumper tips over)
         // a heap does not stand steeper than stone can lie: what is above that runs down to the nearest edge
         if (b.x < CG.HOP.R[0] + 60 && b.y < CG.HOP.L[1] - 20) { const l = b.x - CG.HOP.L[0] + 110, q = CG.HOP.R[0] + 40 - b.x, e = Math.min(l, q); if (b.y < CG.HOP.L[1] + (l < q ? 0 : 60) - Math.max(0, e) * 0.34) { b.vx += (l < q ? -1 : 1) * 3600 * dt; if (!b.awake) b.wake(); b.sleepT = 0; } }
         if (b.y > CG.FEED_Y + 150 || b.x < CG.HOP.L[0] - 160) this.spilt(b, p); else if (b.x > CG.HOP.r[0] && b.x < CG.FEED_X) bed += p.kg + p.fine;

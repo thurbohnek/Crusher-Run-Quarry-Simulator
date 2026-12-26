@@ -16,7 +16,7 @@
     if (plantLast !== frameNo - 1 || plantLastO !== sim.isPlant + (sim.tier.id ?? '')) { cam.zSettled = plantZ = C.Z; plantHold = 0; }   // just opened: sharp at once
     // while the view zooms, the pictures are stretched; the sharp ones are painted when it has been still for a moment
     if (Math.abs(C.Z / (plantZ || C.Z) - 1) > 1e-4) plantHold = 0.22; else plantHold = Math.max(0, plantHold - dt); if (!plantZ || !cam.zSettled) cam.zSettled = C.Z; plantZ = C.Z; if (cam.zT > 0) cam.zT -= dt; if (plantHold <= 0) cam.zSettled = C.Z;
-    const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
+    const skyK = skyKeyOf(null, weather), faceK = 'plant' + weather.kind + Look.tag, gravK = gravKeyOf(weather), key = [skyK, faceK, gravK].join('|');
     if (key === lastKey) return; lastKey = key; layerGen++;
     stashSky(); const pk = 'plant|' + skyK; if (!(prePl && prePl.key === pk)) { dropSky(prePl); prePl = Object.assign({ key: pk }, drain(skyGen(null, weather, RS))); }
     layers.bgA = prePl.bgA; layers.bgB = prePl.bgB; layers.range = prePl.range; prePl = null; plKey = pk; layers.skyKey = 'plant';   // (not the jaw's sky)
@@ -455,7 +455,7 @@
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
       waitReady(sim); if (o.product !== false) { piles(sim, L); product(sim, run); }
       gears(sim); bowlBack(sim);
-      const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
+      const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) drawRock(b, L, P.weather); drawGrains(sim.parts, L); if (o.fx) o.fx();
