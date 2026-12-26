@@ -12,6 +12,9 @@ You only touch that file. The game code, the saves and the English texts stay as
 5. `node test/i18n_shots.js pl /tmp/shots 360 640` and look at the pictures. Shorten the words first; the CSS is shared by all languages.
 6. Commit your language file only, not `index.html` (several agents work at once; the lead builds).
 
+Machines that cannot be reached in this release (`Stations.OPEN` in `src/stations.js`) are left out of `i18n_scan.js`; put into `OPEN` they are scanned again by themselves, `--all` scans them now.
+`i18n_test.js` takes several minutes for one language: it waits its way through about 240 screens on two phone sizes.
+
 When English texts have changed: `node test/i18n_new.js pl --update` adds the new keys at the end, empty. A text without a translation is shown in English.
 
 ## The head

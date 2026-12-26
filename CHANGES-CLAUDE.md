@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – alle nye tekster oversatt til åtte språk (gren `st-lang`, ikke på `main` eller `live`)
+- Tysk, spansk, fransk, italiensk, polsk, portugisisk, russisk og tyrkisk (`lang-tr` er flettet inn): valget Jaw/Cone på kontoret, kjegleskiftet, kjeglekortet med deler i butikken, «Coming soon», håndboka, kortet for språk og utseende og «What's new». Ingen med språkene som morsmål har lest de nye tekstene.
+- Engelsk rettet: «Press Feed for each load» → «Tap Tip load for each load» (knappen heter Tip load). Motorboksen ved kjeglen viser «▲ High» (Overload ble kuttet).
+- Maskiner som ikke kan nås nå (`Stations.OPEN`) hoppes over i `test/i18n_scan.js`; de kommer med igjen av seg selv når de settes i `OPEN` (`--all` tar med alt nå).
+- `test/i18n_test.js` går også gjennom kjegleskiftet. Ett språk tar flere minutter: den venter seg gjennom ca. 240 skjermbilder på to telefonstørrelser.
+
 ## 2026-12-26 kveld – etter Ørjans test av kjeglen (gren `cone-shift`)
 - Steinen over kanten på materen: faller ikke lenger gjennom naboene, og bytter ikke utseende i lufta (`ConeSim.gone`, `chamberStone`).
 - Blink i bakgrunnen ved raskt knip etter en pause er borte (gjaldt alle maskiner, `sceneShow` i render.js). Man kan ikke lenger dra opp i bare himmel ved kjeglen.
