@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – hele anlegget samlet (gren `machines`, ikke på `main` eller `live`)
+- Rammen, maskinene, butikken, tomta, ytelsen, magnet/metalldetektor og alle sju språk er flettet sammen.
+- Crusher sizes viser alle 14 knuserne i samme målestokk, med høyde og vekt.
+- Ny test `test/upgrade_test.js`: selskap laget og spilt i live-versjonen (457f199), lukket midt i skiftet og åpnet her. Penger, maskiner, ordrer, økonomi, påbegynt skift og Double Pay er med videre.
+- Målt på Ørjans telefon (Adreno 840, New): sizer og firevalse 60 bilder/s, hammermølle 55 (steinene er for dyre å tegne). Et rykk på ca. 300 ms når omgivelser males. Begge er under arbeid.
+
 ## 2026-12-26 – språk for maskinene og butikken (gren `st-lang`, ikke pushet, ikke prøvd på telefon)
 - Alle nye tekster (butikken, maskinene, varsler, «Two looks», håndbok, skilt) finnes på de, es, fr, it, pl, pt og ru: 432 nye nøkler, 15 gamle fjernet.
 - `test/i18n_test.js` og `i18n_scan.js` går nå innom butikken, hver maskin (i gang, stoppet, hjelp) og kortet om de to utseendene. Skanneren så før ikke tekstene i `Stations.add`.
