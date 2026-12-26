@@ -47,10 +47,12 @@
     if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
     if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the setting.', 'bad'];
     if (s.time - (s.spillT ?? -9) < 4) return ['Stone runs over the rim. Slow the feeder!', 'bad'];
+    if (s.time - (s.hopT ?? -9) < 4) return ['The hopper is overfull. Wait with the next load.', 'bad'];
     if (s.level > 1.12) return ['Far too full: it will trip. Stop the feeder.', 'bad'];
     if (s.loadS > 1.04) return ['Too much for the motor. Slow the feeder or open the setting.', 'bad'];
     if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight or too full.', 'bad'];
     if (s.level > 0.99) return ['Nearly too full. Slow the feeder a little.', 'warn'];
+    if (s.waiting() > 1.35) return ['The hopper is full. Wait with the next load.', 'warn'];
     if (s.pile && !(s.pile.left > 1e-6)) return ['The pile is used up. Run the machine empty.', 'warn'];
     if (!s.loader.busy && s.waiting() < 0.12) return [s.set.auto ? 'The dumper is on its way.' : 'The hopper is empty. Tip a load.', s.set.auto ? '' : 'warn'];
     if (!(s.set.tph > 0)) return ['The feeder stands still.', 'warn'];
@@ -64,7 +66,7 @@
     id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT, SAY: { block: 'A block is stuck in the hopper.' },
     owned: (s) => !!s.up.kjegle, make,
     ui: {
-      views: { Close: ConeSim.near, Whole: ConeSim.far, Side: [90, -170, 640, 460] },
+      views: () => ({ Close: ConeSim.near, Whole: ConeSim.far(typeof Render !== 'undefined' && Render.plant && Render.plant.W ? Render.plant.H / Render.plant.W : 2.1), Side: [90, -170, 640, 460] }),
       rows: (s) => [
         // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
         { id: 'feed', lab: 'Feeder', min: 0, max: ConeSim.maxTph(s.tier), step: s.has('vfd') ? 5 : ConeSim.maxTph(s.tier) / 5, big: s.has('vfd') ? 10 : ConeSim.maxTph(s.tier) / 5, get: () => s.set.tph, set: (v) => { s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
