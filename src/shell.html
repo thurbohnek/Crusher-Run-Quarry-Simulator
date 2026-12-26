@@ -155,6 +155,7 @@ button{font-family:inherit;color:inherit}
 .tb svg{width:calc(var(--u)*40);height:calc(var(--u)*40)}
 .tb small{font-size:max(10px,calc(var(--u)*14));font-weight:500;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .tb.on{background:var(--amber);color:#1b1206;border-color:#ffd790}.tb.on small{color:#4a2e06}
+.tb.locked{color:var(--muted);border-style:dashed}
 .tb.red{background:#6d1f14;border-color:#ff9c88}.tb.green{background:#284a1f;border-color:#a7dd86}
 /* the button to use now (nothing happens in the jaw) */
 .tb.call{border-color:var(--amber);animation:call .7s ease-in-out infinite alternate}@keyframes call{to{background:#5a4a08}}
@@ -170,15 +171,18 @@ button{font-family:inherit;color:inherit}
 #wrap.sta #gauges,#wrap.sta #tools,#wrap.sta #hoist{display:none!important}
 /* the map of the plant: the machines where they stand, joined by belts, each with a lamp. Always under the strip */
 .szr{margin-top:calc(var(--u)*22)}.szr svg{display:block;width:100%;height:auto}.szr div{display:flex;align-items:flex-start;padding-top:calc(var(--u)*6)}.szr span,.szr i{flex:none;box-sizing:border-box;padding:0 2px;text-align:center;overflow-wrap:break-word;hyphens:auto;font-size:max(11px,calc(var(--u)*19));line-height:1.12}.szr b{display:block;font-weight:400;color:#d8d2c4}.szr small{display:block;font-size:max(10.5px,calc(var(--u)*17));color:#a59f92;margin-top:2px;white-space:nowrap}.szr em{font-style:normal;font-weight:700;color:var(--amber)}.szr .on b{color:var(--amber);font-weight:700}
-.plantmap{position:absolute;z-index:4;left:calc(var(--u)*12);display:grid;grid-template-columns:repeat(var(--c),max(46px,calc(var(--u)*78)));grid-template-rows:repeat(var(--r),max(44px,calc(var(--u)*66)));gap:0 0;pointer-events:none}
-.plantmap>svg{position:absolute;left:0;top:0;width:calc(var(--c)*max(46px,var(--u)*78));height:calc(var(--r)*max(44px,var(--u)*66));fill:none;stroke:rgba(18,19,22,.75);stroke-width:7;stroke-linejoin:round}
-.plantmap button{appearance:none;position:relative;margin:2px 3px;padding:0;border:calc(var(--u)*2) solid rgba(241,236,226,.32);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.84);color:var(--ink);pointer-events:auto;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center}
+.plantmap{position:absolute;z-index:4;left:calc(var(--u)*10);right:calc(var(--u)*10);pointer-events:none}
+.pmr{display:flex;align-items:flex-start}.pmg>div{display:flex;border-radius:calc(var(--u)*13);background:rgba(18,19,22,.6)}.pmg em{display:block;text-align:center;font-style:normal;font-size:max(10px,calc(var(--u)*16));line-height:1.25;color:var(--ink);text-shadow:0 1px 3px #000,0 0 5px #000;white-space:nowrap}
+.pma{width:max(9px,calc(var(--u)*20));height:max(42px,calc(var(--u)*66));display:flex;align-items:center;justify-content:center}.pma::before{content:"";border:max(4px,calc(var(--u)*8)) solid transparent;border-right-color:var(--ink);border-left:0;filter:drop-shadow(0 0 2px #000)}
+.plantmap s{position:absolute;left:4px;right:4px;bottom:3px;height:3px;border-radius:2px;background:rgba(241,236,226,.18);overflow:hidden}.plantmap u{display:block;height:100%;width:0;background:#9fd07a}.plantmap u.over{background:#ffb52e}
+.plantmap button{appearance:none;position:relative;width:max(40px,calc(var(--u)*74));height:max(40px,calc(var(--u)*64));margin:1px;padding:0;border:calc(var(--u)*2) solid rgba(241,236,226,.32);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.84);color:var(--ink);pointer-events:auto;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center}
 .plantmap button::before{content:"";position:absolute;inset:-2px 0}
 .plantmap button svg{width:max(24px,calc(var(--u)*40));height:max(24px,calc(var(--u)*40));fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .plantmap button.on{border-color:var(--amber);color:var(--amber);background:rgba(44,38,10,.92)}
 .plantmap i{position:absolute;right:3px;top:3px;width:max(8px,calc(var(--u)*13));height:max(8px,calc(var(--u)*13));border-radius:50%;background:#7ed957;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 6px #7ed95788}
 .plantmap .amber i{background:#ffb52e;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 7px #ffb52e}.plantmap .red{border-color:#ff7a62}.plantmap .red i{background:#ff4a30;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 9px #ff4a30;animation:blink .6s steps(2) infinite}
-.plantmap span{grid-column:1/-1;grid-row:calc(var(--r) + 1);justify-self:start;margin:3px 0 0 3px;font-size:max(11.5px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
+.plantmap span{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin:1px 0 0 3px;font-size:max(11.5px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
+#mapStone{font-weight:600;font-size:max(11px,calc(var(--u)*18))}#mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
 .notice.trouble{border-color:var(--red);cursor:pointer}.notice.trouble .nt{color:#ff9c88}
 /* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
 .gauge .lv{display:block;position:relative;height:max(7px,calc(var(--u)*12));margin:2px 0 3px;border-radius:calc(var(--u)*4);background:#2a2d31;overflow:hidden}.lv u{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.5)}.lv i{position:absolute;left:0;top:25%;bottom:25%;width:100%;transform-origin:0 0;transform:scaleX(0);background:#e6dfd0}
@@ -318,7 +322,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
       <div class="gv"><span class="lab">Motor</span><b id="gAmp">0 A</b><span class="lab" id="gRpm">0 rpm</span></div>
     </div>
     <div class="gauge"><div class="gv"><span class="lab">Jaw plates</span><b id="gPlate">—</b><span class="lab" id="gCss">CSS —</span><div class="fc hidden" id="cssCtl" style="pointer-events:auto"><button id="cMinus" aria-label="Tighter setting">−</button><button id="cPlus" aria-label="Wider setting">+</button></div><span class="gchip hidden" id="gHyd">HYDRAULIC</span></div></div>
-    <div class="gauge feedctl"><div class="gv"><span class="lab" id="fLab">Feeder</span><b id="fLv">3</b><div class="fslw hidden" id="fSlW"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab" id="fSpd">170 mm/s</span></div></div></div>
+    <div class="gauge feedctl"><div class="gv"><span class="lab" id="fLab">Feeder</span><b id="fLv">3</b><div class="fslw hidden" id="fSlW"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab hidden" id="gLoad"></span><span class="lab" id="fSpd">170 mm/s</span></div></div></div>
   </div>
   <button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button>
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>

@@ -4,9 +4,10 @@ let n = 0;
 module.exports = function load(files) {
   const ctx = { console, Math, Date, performance: require('perf_hooks').performance, Set, Map, JSON, Object, Array, Infinity, NaN, isFinite, parseInt, parseFloat, Number, String, Boolean, Error };
   vm.createContext(ctx);
+  if (files.includes('sim.js') && !files.includes('hand.js')) files = files.flatMap(f => f === 'sim.js' ? ['hand.js', f] : [f]);   // (the tools sim.js is given)
   let code = files.map(f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8')).join('\n');
   // everything a file set defines: the names that are not there come out undefined
-  const names = ['TAU', 'clamp', 'lerp', 'makeRng', 'Poly', 'Phys', 'fmt', 'Rocks', 'MATS', 'Machine', 'TIERS', 'Sim', 'TL', 'DAY_LEN', 'Career', 'UPGRADES', 'PRODUCTS', 'Stations', 'Plant', 'ConeSim', 'CONES', 'CG', 'MachineSim'].concat(module.exports.extra);
+  const names = ['TAU', 'clamp', 'lerp', 'makeRng', 'Poly', 'Phys', 'fmt', 'Rocks', 'MATS', 'Machine', 'TIERS', 'Sim', 'Hand', 'TL', 'DAY_LEN', 'Career', 'UPGRADES', 'PRODUCTS', 'Stations', 'Plant', 'ConeSim', 'CONES', 'CG', 'MachineSim'].concat(module.exports.extra);
   code += '\n;this.__exports = {' + names.map(n => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(',') + '};';
   // as an ordinary module it runs several times faster than in a vm context; LOADVM=1: the old way
   let X; if (process.env.LOADVM) { vm.runInContext(code, ctx, { filename: 'bundle.js' }); X = ctx.__exports; }

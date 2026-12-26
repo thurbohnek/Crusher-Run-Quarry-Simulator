@@ -16,21 +16,11 @@
       two((s) => { MK.conc(g, s > 0 ? 600 : -1010, s > 0 ? 1010 : -600, 892, 1130); }); g.fillStyle = '#17191d'; g.fillRect(-600, 850, 1200, 262); MK.shadeV(g, -600, 892, 600, 1112, [[0, 0.5], [1, 0]]); MK.productNear(g, sim);
       motor(g); MK.cabinet(g, 1200, 884); swapCtx(g, () => spr('vsiBack', -900, -330, 900, 900, (q) => back(q, sim), { light: 0.3, rimA: 0.3 }, 0.9, true));
     }
-    // the storey above: its floor on columns, the foot of the machine that stands there, and the screen its stone falls on
+    // the screen that feeds it, on its own legs over the crusher, and the head of the belt that brings the stone up there
     function tower(g, sim) {
-      const y = -1240, c = sim.above === 'hsi' ? [158, 46, 26] : [214, 160, 40]; MK.floor(g, -1500, 1500, y, [-1090, 1090], 1112, [-900, -690]); railing(g, 700, 1500, y - 4, 118);
-      // the machine up there, seen from outside: whole, with its motor
-      const M = (x0, y0, x1, y1) => MK.pocket(g, x0, y0, x1, y1, c), nuts = (y, xs, q = 9) => { for (const x of xs) plantBolt(g, x, y, q); }; g.fillStyle = 'rgba(10,12,20,.45)'; g.beginPath(); g.ellipse(30, y - 2, 860, 16, 0, 0, TAU); g.fill();
-      MK.bar(g, 800, y - 14, 1180, y - 14, 26, GY); cyl(g, 850, y - 210, 290, 170, Look.on ? [38, 104, 176] : [84, 116, 142], false); g.fillStyle = 'rgba(8,12,24,.34)'; for (let i = 0; i < 12; i++) g.fillRect(880 + i * 20, y - 204, 6, 158); cyl(g, 620, y - 160, 240, 64, [150, 155, 162], false);
-      if (sim.above === 'hsi') {
-        MK.cast(g, [[-640, y], [660, y], [660, y - 620], [430, y - 900], [-300, y - 900], [-640, y - 560]], c, 14); MK.cast(g, [[430, y - 900], [660, y - 620], [900, y - 760], [900, y - 990], [430, y - 990]], GY); M(-580, y - 500, -330, y - 280); M(-580, y - 250, -330, y - 50); M(-60, y - 840, 250, y - 700); M(360, y - 250, 610, y - 50); M(360, y - 500, 610, y - 280);
-        MK.cast(g, Array.from({ length: 28 }, (_, i) => [15 + Math.cos(i / 28 * TAU) * 290, y - 350 + Math.sin(i / 28 * TAU) * 290]), mixc(c, [255, 255, 255], 0.08), 12); MK.pulley('vsiHs', 15, y - 350, 190, 0.4, [112, 118, 124]); nuts(y - 24, [-560, -420, 420, 560]); for (let i = 0; i < 14; i++) plantBolt(g, 15 + Math.cos(i / 14 * TAU) * 262, y - 350 + Math.sin(i / 14 * TAU) * 262, 8);
-      } else {
-        MK.cast(g, [[-640, y], [-600, y - 420], [600, y - 420], [640, y]], c, 14); for (const x of [-540, -260, 60, 330]) M(x, y - 370, x + 210, y - 70); MK.cast(g, [[-730, y - 520], [730, y - 520], [730, y - 420], [-730, y - 420]], c, 12); nuts(y - 470, [-680, -510, -340, -170, 0, 170, 340, 510, 680], 11);
-        two((s) => { cyl(g, s * 690 - 24, y - 410, 48, 300, [74, 82, 92]); cyl(g, s * 690 - 11, y - 440, 22, 40, [200, 205, 210]); }); MK.cast(g, [[-610, y - 520], [-520, y - 800], [520, y - 800], [610, y - 520]], mixc(c, [255, 255, 255], 0.06), 13); for (let i = -4; i < 5; i++) { MK.cast(g, [[i * 124 - 11, y - 530], [i * 108 - 9, y - 790], [i * 108 + 9, y - 790], [i * 124 + 11, y - 530]], c, 5); }
-        MK.cast(g, [[-540, y - 836], [540, y - 836], [540, y - 796], [-540, y - 796]], c, 8); MK.cast(g, [[-420, y - 836], [-600, y - 1010], [600, y - 1010], [420, y - 836]], GY, 10); hazard(g, -610, y - 1026, 1220, 18, 14);
-      }
-      MK.cast(g, [[-760, y + 44], [330, y + 44], [330, y + 84], [-640, y + 84], [-690, y + 130], [-690, -1150], [-900, -1150], [-900, y + 100]], [112, 117, 122]); g.fillStyle = '#0e0f13'; g.fillRect(-880, -1156, 170, 12);
+      const y = -1240; for (const x of [-1040, 420]) MK.bar(g, x, y + 150, x, 1112, 34, GY); MK.bar(g, -1040, y + 236, 420, y + 236, 26, GY);
+      MK.bar(g, -470, y - 40, 2400, y + 900, 60, GY); MK.bar(g, -470, y - 74, 2400, y + 866, 12, [58, 62, 70]); MK.pulley('vsiHs', -470, y - 34, 58, 0.4, [112, 118, 124]);
+      MK.cast(g, [[-900, y - 60], [-560, y - 60], [-600, y + 60], [-690, y + 90], [-690, -1100], [-900, -1100]], [112, 117, 122]);
       // the screen: side plate, springs, exciter
       const d = (x) => VsiSim.deck(x), sp = (x) => { g.strokeStyle = '#2b2e34'; g.lineWidth = 13; g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + (i % 2 ? 13 : -13), d(x) + 74 + i * 12); g.stroke(); g.strokeStyle = '#aeb4ba'; g.lineWidth = 6; g.stroke(); };
       sp(-860); sp(-430); MK.bar(g, -960, d(-860) + 152, -360, d(-430) + 152, 26, GY); MK.bar(g, -1080, d(-860) + 150, -900, d(-860) + 150, 26, GY); MK.cast(g, [[-960, d(-960) - 120], [-330, d(-330) - 96], [-318, d(-318) + 50], [-960, d(-960) + 70]], [226, 168, 38]); for (let x = -920; x < -340; x += 96) plantBolt(g, x, d(x) - 84, 6.5); MK.cast(g, [[-700, d(-700) - 150], [-560, d(-560) - 128], [-560, d(-560) - 50], [-700, d(-700) - 66]], GY, 7); g.fillStyle = '#2a2d33'; g.beginPath(); g.arc(-630, d(-630) - 100, 26, 0, TAU); g.fill(); plantBolt(g, -630, d(-630) - 100, 12);

@@ -310,7 +310,7 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
       g.beginPath(); for (let i = near ? 3 : 0; i < (near ? 6 : 3); i++) { const s = sw[i], L = 178 + (i * 37 % 22), n = 8; let x = 612 + (i % 3) * 26 + (near ? 9 : 0), y = 10; g.moveTo(x, y); for (let j = 0; j < n; j++) { const a = s.a * (0.35 + 0.65 * j / n); x += Math.sin(a) * L / n; y += Math.cos(a) * L / n; g.lineTo(x, y); } }
       g.lineCap = 'round'; g.strokeStyle = near ? '#101215' : '#0a0b0e'; g.lineWidth = 11; g.setLineDash([9, 9]); g.stroke(); g.strokeStyle = near ? '#b9bcbe' : '#6a6d70'; g.lineWidth = 6.5; g.stroke(); g.strokeStyle = near ? '#565a60' : '#303337'; g.lineWidth = 4; g.lineDashOffset = 9; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt';
     }
-    return { BX, storey: { id: 'vsi', up: false }, lit: [120, 50, 1150, 1170], back, front, streaks, reset() { if (rot) rot.s.forEach(drop); rot = null; },
+    return { BX, lit: [120, 50, 1150, 1170], back, front, streaks, reset() { if (rot) rot.s.forEach(drop); rot = null; },
       behind(g, sim, dt) { rotor(g, sim); chains(g, sim, false, dt); }, before(g, sim, dt) { rods(g, sim); aprons(sim); chains(g, sim, true, dt); }, over(g, sim) { barrels(g, sim); } };
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };

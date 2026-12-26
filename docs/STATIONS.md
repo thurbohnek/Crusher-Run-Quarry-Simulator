@@ -55,6 +55,18 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
   the crew has put right gets `sim.settle()` (a full, working machine at once), in the pause menu or when he comes. `make` must give a full machine by itself. The jaw: `sim.wedgeIn()`.
 - Ignoring everything costs nothing. Fixing adds 9 to 21 well-run seconds inside the bonus there already is (`Plant.credit`).
 
+## The operator's hands: `src/hand.js` (docs/PLANT.md, C2)
+- `Hand.give(TheClass)` gives a sim the jaw's own functions: `sledgeCheck(x)`, `sledgeHit(x, charge)`, `breakerReach/breakerBlow(x, y)`, `pryStart(x, y)` + `sim.pry.tx/ty`, `liftStart(x, y)`, `sim.lift`, `liftRemove()`,
+  `liftLower()`, `liftBusy()`, `liftResolve()`, `handStep(dt)`. A function the class already has is left alone (so a machine without bodies, the VSI, can write its own `pryStart` ...).
+- The sim says where the tools can work with a getter `hand`: at least `mouth { x0, x1, y }`, `running`, `inside(x, y)`. `Hand.box(sim, { mouth, bot, ... })` makes a complete one from the opening and the bottom of the
+  chamber; every field can be replaced. All fields: the head of hand.js. The jaw's: `get hand()` in sim.js. MachineSim: `hand: (sim) => Hand.box(...)` on the module. First, simple ones stand in cone.js, gyratory.js and
+  mill.js: the owner makes them exact. No `hand` = no tools, the bar is as before.
+- game.js does the rest, the same path as at the jaw: the bar (Sledge/Breaker, Pry bar, Chain, Feed with the AUTO badge, Start/Stop), pointer, the hoist card, the messages when a tool cannot be used. It calls `handStep(dt)` before `step(dt)`; do
+  not call it yourself. `up.breaker` on the sim (1 or 2) changes the sledge for the breaker: game.js sets it from the kit's `breaker`. `sim.start()` should refuse while `liftBusy()`.
+- render.js draws the tools with the jaw's own art over the machine (`drawTools`). `sim.lift`, `sim.pry`, `sim.strike`, `sim.hand` are taken names (the cone's bowl is now `bowlUp`, the mill's own blow `blow`).
+- What holds a block that is really stuck (a kinematic slab, a joint, a jam object) lets go in `hand.free(b, 'pry' | 'chain' | 'sledge')`. The pry bar calls it after 0.8 s of pushing, the chain at once, the sledge when the block splits.
+- The other tools of a machine (`btns` after Start/Stop) go in a small row that unfolds with "More".
+
 ## Files and owners (do not edit the others' files; ask by leaving a note in your report)
 | Branch | Owner of |
 |---|---|
