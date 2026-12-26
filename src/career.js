@@ -1111,7 +1111,8 @@ const Career = (() => {
     { const h = { day, t: Math.round(D.tonnes + linesT), net: Math.round(income - costs), money: Math.round(s.money) }; if (CN) h.at = 'cone'; s.hist.push(h); }
     if (s.hist.length > 60) s.hist.shift();
     // money trouble: the bank allows −100 000 on the credit line; five days below that ends the company
-    if (s.money < -100000) s.neg++; else s.neg = 0;
+    // Stone he saves for the cone, or gathers for an order, counts in the bank's eyes: such days cost and the pay comes later, and a sound company must not go under in between
+    { const saves = coarseMode(s) === 'save', held = s.money >= -100000 ? 0 : Object.keys(s.stock).reduce((a, k) => { const want = saves && PILE[k] ? Infinity : s.contracts.reduce((b, c) => b + (c.key === k ? Math.max(0, c.t - c.made) : 0), 0); return want > 0 ? a + Math.min(want, Math.max(0, +s.stock[k] || 0)) * spotPrice(s, k, day) * 0.7 : a; }, 0); if (s.money + held < -100000) s.neg++; else s.neg = 0; }
     if (s.neg >= 5) s.over = true;
     rep.money = s.money; rep.netDay = income - costs - (rep.costs.find(c => c[0].startsWith('Neighbour complaint')) ? 8000 : 0);
     // not part of the stored report (JSON leaves it out): the orders finished today, with what they paid today

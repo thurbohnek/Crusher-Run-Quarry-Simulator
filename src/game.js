@@ -2166,7 +2166,7 @@
     const G = copyG(), f = famOf(id); let s2 = null, heard = false; if (kept[f] && kept[f].key !== prepKey(id)) prepDrop(f);
     try { if (kept[f]) { const p = kept[f]; delete kept[f]; s2 = p.sim; heard = p.heard; putBack(Machine.G, p.G); } else s2 = staMake(def, weather, P); }
     catch (e) { putBack(Machine.G, G); toast('This machine is being serviced today. Try again tomorrow.', 3200, 'bad'); throw e; }
-    s2.kit = kitOf(id); if (!s2.kit.auto && s2.set) s2.set.auto = false; kitUp(s2); st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], tips: {}, tip: '', tipAt: 0, back: heard };
+    s2.kit = kitOf(id); if (!s2.kit.auto && s2.set) s2.set.auto = false; kitUp(s2); st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], tips: {}, said: {}, gone: 0, tip: '', tipAt: 0, back: heard };
     if (s2.on && !heard) s2.on((t) => { const k = { trip: 6, tramp: 7, bounce: 5, relief: 5 }[t]; if (k) shake = Math.max(shake, k); if (t === 'trip') buzz(160); });
     studioEv('station', { k: id, day: save.day });
     wrap.classList.add('sta'); wrap.classList.remove('far'); show('stG', true); show('stTools', true);
@@ -2248,11 +2248,17 @@
   $('stMoreB').onclick = () => { if (paused || !st) return; Sound.ui('click'); staMore($('stMore').classList.contains('hidden')); };
   const write = (e, t) => { if (I18N.srcOf(e) !== t) e.textContent = t; }, klass = (e, c) => { if (e.className !== c) e.className = c; };
   // what the machine says: a message after a button at once, its own warnings when they have lasted a moment and not over and over
+  // a tip about the machine goes as soon as it is no longer true: the machine has said something else, or nothing, for a third of a second
+  function tipGone(t, dt) {
+    for (let i = tq.length - 1; i >= 0; i--) if (st.said[tq[i].msg] && tq[i].msg !== t) tq.splice(i, 1);
+    if (!tCur || !st.said[tCur.msg] || tCur.msg === t) { st.gone = 0; return; }
+    if ((st.gone += dt) > 0.35) { st.gone = 0; st.tipAt = Math.min(st.tipAt, st.time + 0.5); clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null; if (!nCur) nextToast(); }
+  }
   function staSay(m) { const [t, c] = Array.isArray(m) ? m : [m, '']; if (typeof t !== 'string' || !t || !st) return; st.tips[t] = st.time; st.tipAt = st.time + 2; toastNow(t, 3400, c === 'bad' ? 'bad' : ''); if (tCur) tCur.sta = true; }
   function staTips(dt) {
-    const U = st.def.ui; if (!U.tip) return; const [t, c] = U.tip(st.sim) || ['', '']; if (t !== st.tip) { st.tip = t; stTipT = 0; return; } if (!c || !t) return;
+    const U = st.def.ui; if (!U.tip) return; const [t, c] = U.tip(st.sim) || ['', '']; tipGone(t, dt); if (t !== st.tip) { st.tip = t; stTipT = 0; return; } if (!c || !t) return;
     if ((stTipT += dt) < 1.1 || st.time < st.tipAt || nCur || (tCur && tCur.msg === t)) return; if (st.tips[t] !== undefined && st.time - st.tips[t] < (c === 'bad' ? 14 : 40)) return;
-    st.tips[t] = st.time; st.tipAt = st.time + 4; toast(t, 3600, c === 'bad' ? 'bad' : ''); if (tCur) tCur.sta = true;
+    st.tips[t] = st.time; st.tipAt = st.time + 4; toast(t, 3600, c === 'bad' ? 'bad' : ''); st.said[t] = 1; if (tCur) tCur.sta = true;
   }
   function staUi() {
     const s = st.sim, M = s.m, load = +s.load || 0, f = clamp(load / 2.2, 0, 1), th = Math.PI + f * Math.PI, n = $('stNeedle'); n.setAttribute('x2', 46 + Math.cos(th) * 34); n.setAttribute('y2', 62 + Math.sin(th) * 34);
@@ -2266,6 +2272,7 @@
     }
     for (const b of st.btns) { write(b.e.querySelector('span'), String(val(b.t))); write(b.e.querySelector('small'), val(b.small) || ''); if (b.q && !b.locked) b.q.classList.toggle('on', !!st.auto.auto.get()); klass(b.e, 'tb ' + (val(b.cls) || '')); }
   }
+  const vis1 = (id) => $(id).getClientRects().length > 0;
   function staHud() {
     if (!st) return; staUi(); staTips(0.1);
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c);
@@ -2274,7 +2281,8 @@
         const w = wrap.getBoundingClientRect(), u = w.width / 720, base = wrap.classList.contains('far') ? $('stG') : $('stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;
         if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; wrap.style.setProperty('--mt', y + h + 8 + 'px'); } }
     }
-    put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } }
+    put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); }
+      if (far) { const g = $(vis1('goal') ? 'goal' : 'hud').getBoundingClientRect(), y = Math.round(g.bottom - wrap.getBoundingClientRect().top) + 8; if (st.gt !== y) wrap.style.setProperty('--gt', (st.gt = y) + 'px'); } }   // (Show all: messages in the open sky under the order, off the machine, its belt and the panels)
     const R = coneRun, q = R && R.P[R.i]; if (q) put('hProd', st.sim.pile.left > 0.5 ? `${tt(st.sim.pile.left)} t of ${PNAME[q.key]} left` : 'Pile used up');
   }
   // ---------- its picture ----------

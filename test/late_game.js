@@ -14,7 +14,8 @@ const load = require('./load'), L = load(load.all()); const { Career, UPGRADES, 
 Stations.OPEN = Stations.OPEN || ['cone']; if (!NOMACH) Stations.OPEN = ['cone', 'hsi', 'vsi', ...MACH];   // NOMACH=1 is the game as it is in this release
 if (!NOMACH) for (const id of MACH) if (!Stations.get(id)) Stations.add({ id, owned: (s) => !!s.up[id] });
 const TALLY = require('./late_tallies.json');
-if (process.env.BIG) { const k = +process.env.BIG, t = TALLY.find(x => x.tier === 3); for (const f of ['tonnes', 'fedT', 'kWh']) t[f] *= k; t.hist = t.hist.map(v => v * k); t.plan = 'xcoarse'; }   // BIG=1.4: the PE-1200 on Big holes, so many times the tonnes
+for (const [tier, k] of [[2, process.env.BIG2], [3, process.env.BIG], [4, process.env.BIG4]]) if (k) for (const t of TALLY.filter(x => x.tier === tier)) { for (const f of ['tonnes', 'fedT', 'kWh']) t[f] *= +k; t.hist = t.hist.map(v => v * k); t.plan = 'xcoarse'; }   // BIG=1.4 BIG4=1.1: the PE-1200 (BIG2 the PE-900, BIG4 the PE-1500) on Big holes, so many times the tonnes; KR: its price per tonne
+if (process.env.KR) L.Sim.BLAST.xcoarse.kr = +process.env.KR;
 const [, , N = 400, SEEDS = 3, SKILL = 0.75, MODE = 'new'] = process.argv, OLD = MODE === 'old';
 const NEW = ['cone1', 'cone2', 'power', 'screen2', 'wash', 'rail'];
 const PRIO = ['vfd', 'T1', 'autogrease', 'blast', 'truck2', 'T2', 'sikt', 'loader2', 'dust', 'kjegle', 'line1', 'T3', 'loader3', 'line2', 'sales', 'stockloader', 'scalper', 'breaker', 'magnet', 'early', 'hydro', 'breaker2', 'vsi', 'T4', 'loader4', 'grapple', 'lights']
