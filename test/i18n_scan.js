@@ -15,7 +15,11 @@ const NOT = [
   /^(The grapple sorts the blocks out of each|The secondary crusher makes these|The washing plant makes sand from|The screen sorts the whole output|With the screening plant running|Your crusher cannot go below|The top size \(D95\) is about|Shot rock is anything|cone or impact crusher|sorting grapple)/,   // Career.advise: never shown
   /^(Sharp|List|Premium)$/, /saturate\(/, /^use strict$/, /^US dollar$/, /^W+ W+$/, /^disabled title=/, /^(Steel|Soil and gravel)$/,                                  // names that are never shown
   /^(ArrowLeft|ArrowRight|Escape|Enter|Capacitor|INPUT|TEXTAREA|App)$/, /^Rockside Ltd$/,
-  /^(Barlow|Saira|Unbounded|Impact|Arial)/, /^mouse|^pointer|^touch/, /Barlow Condensed/
+  /^(Barlow|Saira|Unbounded|Arial)|^Impact, /, /^mouse|^pointer|^touch/, /Barlow Condensed/,
+  // Stations.add: the blurb, the short name, the sub-labels and all gauges but the first are not on the screen (staBuild in game.js), and a problem's own text neither
+  /^(Crushes the coarse stone from the jaw|Four bars throw the stone against two|Two pairs of toothed rolls crack|Two slow shafts with huge teeth|Quarry trucks tip straight into it|Swinging hammers on a fast rotor|A fast rotor throws stone against stone)/,
+  /^(Level|Output|Efficiency|Hopper|Teeth|Inlet|Wear|Blocked|Shaking|Sizer|Mill|Hammer mill 1200)$/, /^(the motor has tripped on|blocks are stuck in|steel in the chamber|the liners are worn)/,
+  /^(station twice|nytt lerret|himmel, fjell|del av bilde|fast del|warn trouble|transform |lab sub)/
 ];
 function strings(file) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', file + '.js'), 'utf8'), out = [];
