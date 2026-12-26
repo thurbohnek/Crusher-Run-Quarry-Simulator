@@ -182,7 +182,7 @@ button{font-family:inherit;color:inherit}
 /* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
 .gauge .lv{display:block;position:relative;height:max(7px,calc(var(--u)*12));margin:2px 0 3px;border-radius:calc(var(--u)*4);background:#2a2d31;overflow:hidden}.lv u{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.5)}.lv i{position:absolute;left:0;top:25%;bottom:25%;width:100%;transform-origin:0 0;transform:scaleX(0);background:#e6dfd0}
 #stG .gauge .gv b small{font-size:.62em;color:var(--muted);margin-left:.1em}#stG .sub:empty{display:none}#stG .sub{letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stG .sub.low{color:#ffb3a3}
-#stRpm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stG .gcol{gap:calc(var(--u)*6)}#stG .fc{margin:calc(var(--u)*2) 0}
+#stRpm{white-space:nowrap;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis}#stG .gcol{gap:calc(var(--u)*6)}#stG .fc{margin:calc(var(--u)*2) 0}
 /* Show all: four panels in the row the jaw has two in, so the motor stands on end and the buttons share what there is */
 .far #stG{bottom:calc(var(--tb,0px) + var(--u)*10)}.far #stG .gcol{gap:calc(var(--u)*5)}.far #stG .gauge{padding-left:3px;padding-right:3px}.far #stG #stMotor{flex:0 0 max(62px,calc(var(--u)*130));flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .far #stG .fc{gap:2px}.far #stG .fc button{flex:1 1 0;min-width:40px;max-width:calc(var(--u)*92)}

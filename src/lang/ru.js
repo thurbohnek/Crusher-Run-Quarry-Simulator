@@ -1597,7 +1597,7 @@ texts: {
 
 // ---------- machine panel: tool buttons and the line under them ----------
 /* under a tool, two lines of max 12 */ 'how to run it': 'как это работает',
-/* tool button, max 8 */ 'Auto': 'Авто',
+/* tool button, max 8 */ 'Auto': 'AUTO',
 /* under a tool, two lines of max 12 */ 'feed: on': 'подача: вкл.',
 /* under a tool, two lines of max 12 */ 'feed: off': 'подача: выкл.',
 /* under a tool, two lines of max 12 */ 'clear first': 'сначала очисти',
@@ -1641,14 +1641,14 @@ texts: {
 /* tool button: new rotor tips, max 9 */ 'Tips': 'Накладки',
 
 // ---------- machine panel: automatic feed ----------
-'Auto: the feeder follows the level in the hopper.': 'Авто: питатель следит за уровнем в бункере.',
+'Auto: the feeder follows the level in the hopper.': 'AUTO: питатель следит за уровнем в бункере.',
 'Manual feed: keep the level in the green.': 'Вручную: держи уровень в зелёной зоне.',
 'AUTO sets the feeder.': 'AUTO управляет питателем.',
 'You set the feeder yourself.': 'Питателем управляешь ты.',
-'Auto: the feed follows the motor and the level.': 'Авто: подача следует за мотором и уровнем.',
+'Auto: the feed follows the motor and the level.': 'AUTO: подача следует за мотором и уровнем.',
 'Manual: you set the feed.': 'Вручную: подачу задаёшь ты.',
 'Watch the motor.': 'Следи за мотором.',
-'Auto: the next truck comes when there is room for its load.': 'Авто: следующий самосвал приедет, когда хватит места для груза.',
+'Auto: the next truck comes when there is room for its load.': 'AUTO: следующий самосвал приедет, когда хватит места для груза.',
 'By hand: the trucks come at the rate you set, full hopper or not.': 'Вручную: самосвалы идут с заданной частотой, полон бункер или нет.',
 
 // ---------- what to do ----------
