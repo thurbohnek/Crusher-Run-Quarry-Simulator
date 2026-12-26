@@ -84,7 +84,7 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
       await p.tap('[data-tool="hammer"]'); ok(!(await p.$('#stTools [data-tool].on')), T + 'tapped again: put down'); await p.tap('#stPower'); await until(p, async () => await sta(p, 'x => x.sim.m.state') === 'run');
     }
     // a flick: from the edge, and the other way back
-    ok(await flickTo(p, touch, 'jaw', w - 8, h * 0.8, -w * 0.5, 0), T + 'a flick to the left: the machine at the right (the jaw)'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'cone', 8, h * 0.62, w * 0.5, 0), T + 'a flick to the right: the cone again');
+    ok(await flickTo(p, touch, 'jaw', w - 8, await p.$eval('#stTools', e => e.getBoundingClientRect().top) - 6, -w * 0.5, 0), T + 'a flick to the left: the machine at the right (the jaw)'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'cone', 8, h * 0.62, w * 0.5, 0), T + 'a flick to the right: the cone again');
     await flick(p, touch, 8, h * 0.93 - 90, w * 0.5, 0); ok(await sta(p) === 'cone', T + 'nothing further out: it stays');
     // pause, back
     const back = async () => { await p.waitForTimeout(300); return p.evaluate(() => Studio.hooks.back()); };
@@ -137,7 +137,7 @@ function jawG(s) { new L.Sim(JSON.parse(JSON.stringify(s)), { seed: 1, weather: 
     if (!up.hsi) { await go(p, 'vsi'); await p.waitForTimeout(400); ok(/Stone from: Cone crusher \+ Twin-shaft sizer · \d+ mm · bin \d+ %|Stone from: .*Cone/.test(await text(p, 'mapStone')) && /Load \d+ %/.test(await text(p, 'stLoad')), T + await text(p, 'mapStone') + ', ' + await text(p, 'stLoad'));
       await go(p, 'cone'); await p.evaluate(() => { const P = __rcSta().plant; for (const id of ['jaw', 'gyr']) P.m[id].prob = { kind: 'stop', t: -60 }; P.m.cone.feed.bin = 0.02; }); ok(await until(p, async () => /^Waiting for stone from the jaw and the gyratory/.test(await text(p, 'mapStone')) && await lamp(p, 'cone') === 'amber'), T + await text(p, 'mapStone')); await shot('wait'); await p.evaluate(() => { const P = __rcSta().plant; for (const id of ['jaw', 'gyr']) P.m[id].prob = null; }); ok(await until(p, async () => /^Stone from/.test(await text(p, 'mapStone'))), T + 'and stone again'); }
     // a flick along the line
-    await go(p, 'mill'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'sizer', w - 8, h * 0.6, -w * 0.5, 0), T + 'a flick to the left: the stage before'); ok(await flickTo(p, touch, 'mill', 8, h * 0.6, w * 0.5, 0), T + 'and back');
+    await go(p, 'mill'); await p.waitForTimeout(300); ok(await flickTo(p, touch, 'sizer', w - 8, await p.$eval('#stTools', e => e.getBoundingClientRect().top) - 6, -w * 0.5, 0), T + 'a flick to the left: the stage before'); ok(await flickTo(p, touch, 'mill', 8, h * 0.6, w * 0.5, 0), T + 'and back');
     ok(await sta(p, 'x => x.kept.length') <= 4, T + 'machines kept in memory: ' + await sta(p, 'x => x.kept.map(k => k.id).join()'));
     await p.evaluate(() => __rcSkip(8)); await until(p, () => p.$('#bOtNo')); await p.click('#bOtNo'); await p.waitForTimeout(700); const rep = await text(p, 'ovMain'); ok(/Shift over/.test(rep) && await p.evaluate(() => JSON.stringify(Machine.G)) === G1, T + 'the shift ends, the jaw\'s layout is back'); ok(!p.errs.length, T + 'no errors ' + p.errs.slice(0, 3).join(' | ')); await p.context().close();
   }
