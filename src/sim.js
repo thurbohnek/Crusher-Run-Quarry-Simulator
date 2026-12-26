@@ -72,7 +72,7 @@ class Sim {
       M.state = 'relief'; M.timer = 0.9; this.D.reliefs++; this.emit('relief', o);
     } else if (type === 'cleared') this.emit('cleared');
     else if (type === 'guardBroken' || type === 'overspill') this.emit(type, o);
-    else fired = false;
+    else if (type !== 'heap') fired = false;   // ('heap': the warning, only told to the listeners)
     if (fired) for (const f of this.listeners) f(type, o);
   }
 
@@ -1221,7 +1221,7 @@ Sim.BLAST = {
   fine: { f: 0.75, kr: 7, name: 'Fine', desc: 'Tight pattern, more explosive. Small rock, few blocks, costs more per tonne.' },
   normal: { f: 1.0, kr: 0, name: 'Normal', desc: 'Standard pattern for the bench.' },
   coarse: { f: 1.8, n: 1.25, kr: -5, name: 'Coarse', desc: 'Wider pattern, less explosive. Cheaper, but many blocks need breaking: for a big jaw.' },
-  xcoarse: { f: 2.4, n: 1.45, kr: -9, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
+  xcoarse: { f: 2.4, n: 1.45, kr: -6, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
 };
 Hand.give(Sim);
 Sim.HEAP = 0.9; Sim.WARN = 4; Sim.PRESS = 22;   // (HEAP: with the feeder at full)
