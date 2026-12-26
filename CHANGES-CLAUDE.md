@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 kveld – én maskin per skift: kjeften eller kjeglen (gren `st-frame`, ikke pushet, ikke prøvd på telefon)
+- Regler: `docs/CONE-SHIFT.md`. På kontoret velger man Jaw eller Cone. Kjeglen knuser steinen kjeften har laget (32/63, 63/120 og grovere, etter størrelse på kjeglen). Bare kjeglen kan kjøpes og kjøres (`Stations.OPEN`); kart, bytting i skiftet og tunet er slått av.
+- Et kjefteskift med kjegle: mannskapet kjører kjeglen ved siden av (som før, på øret likt), steinen spares, eller den selges. Den som hadde kjegle fra før, merker ingen forskjell før han endrer det selv.
+- Tonn og verdi i kjegleskiftet er det maskinen selv har veid. Står den, står tallene.
+- Show all ved kjeften er igjen som på `main`.
+- Kjeften: ligger det for høyt med stein over gapet for lenge, kommer et varsel, så klatrer motoren og reléet løser ut. Trykker man to ganger på Tip load, tippes det oppå en full mater.
+- Nye valgfrie felter: `at`, `coarse`, `pile`, `coneRun` (per brudd). Versjon 5 er uendret. Tester: `cone_money_test`, `cone_shift_test`, `cone_run_test`.
+
 
 ## 2026-12-26 kl. 17.10 – Big holes og støv (gren `cone-shift`)
 - «Big holes»: en blokk er høyst tre tideler av et lass (før seks), og sprengningen gir mer stein mellom de største. Før tok to–tre kjemper hele lasset og kjeften sto tom.
