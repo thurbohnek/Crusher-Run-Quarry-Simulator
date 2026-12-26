@@ -4,7 +4,7 @@ Crusher Run: Quarry Simulator contains no third-party code. All code, graphics
 (drawn procedurally) and sound (synthesised at run time) are original work by
 Studio.grane.
 
-The game includes the following fonts (latin subset, and small Polish and Cyrillic subsets, WOFF2, from the Fontsource
+The game includes the following fonts (latin subset, and small Polish, Turkish and Cyrillic subsets, WOFF2, from the Fontsource
 packages on npm). They are embedded in the built game so it works offline, and
 remain under their own licence. The licence texts are in `src/fonts/`:
 

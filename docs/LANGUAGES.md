@@ -62,8 +62,8 @@ comes in its ordinary form. The materials (`marble`, `gneiss` …) and the produ
 `build.js` reads `src/lang/*.js` and packs them into the page: the English keys once, then a list of values per language. `src/i18n.js` watches the page and
 swaps the English text before it is drawn. The first start takes the phone's first language when the game has it, otherwise English.
 
-Letters: the page carries Polish letters for all its fonts, and Russian ones from Roboto Condensed and Russo One. They are only decoded when a text uses them.
-Western European languages need nothing more. For another alphabet (Greek, Ukrainian, Turkish, Czech …) letters must be added first: `EXTRA` in `build.js`, `ODD` in
+Letters: the page carries Polish and Turkish letters for all its fonts, and Russian ones from Roboto Condensed and Russo One. They are only decoded when a text uses them.
+Western European languages need nothing more. For another alphabet (Greek, Ukrainian, Czech …) letters must be added first: `EXTRA` in `build.js`, `ODD` in
 `test/i18n_new.js`.
 
 Not translated by the game: the store's and Google's own windows, `privacy.html`, the store pages.
