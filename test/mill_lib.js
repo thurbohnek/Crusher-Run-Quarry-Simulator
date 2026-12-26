@@ -11,7 +11,7 @@ function page() {
   const src = (n) => n !== 'render' ? rd(n) : rd(n).replace('  /*PLANTS*/\n', () => DRAW.filter(has).map(rd).join('\n')), js = order.filter(n => has(n) && n !== 'audio' && n !== 'game').map(src).join('\n');
   return `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="cv"></canvas><script>window.requestIdleCallback=()=>0;</script><script>'use strict';\n${js.replace(/<\/script/gi, '<\\/script')}
 const cv = document.getElementById('cv'); Render.init(cv); let P = null;
-window.open_ = (o) => { Look.set(o.look || 'new'); const s = Career.newGame('Rockside'); s.seed = 9; const w = { kind: o.weather || 'sun', wet: o.weather === 'rain' ? 1 : 0, wind: 0.3 }, D = Stations.get(o.id); P = { D, sim: D.make(s, { seed: o.seed || 7, weather: w, set: o.set, plant: o.plant }), w, t: 0, C: null }; Render.resize(o.w || 390, o.h || 700, o.dpr || 2); return Object.keys(views()); };
+window.open_ = (o) => { Look.set(o.look || 'new'); const s = Career.newGame('Rockside'); s.seed = 9; const w = { kind: o.weather || 'sun', wet: o.weather === 'rain' ? 1 : 0, wind: 0.3 }, D = Stations.get(o.id); P = { D, sim: D.make(s, { seed: o.seed || 7, weather: w, set: o.set, plant: o.plant, kit: o.kit }), w, t: 0, C: null }; Render.resize(o.w || 390, o.h || 700, o.dpr || 2); return Object.keys(views()); };
 const views = () => typeof P.D.ui.views === 'function' ? P.D.ui.views(P.sim) : P.D.ui.views;
 window.look_ = (v) => Look.set(v);
 window.run_ = (sec) => { for (let i = 0; i < sec * 120; i++) { P.sim.step(1 / 120); if (i < sec * 120 - 40) P.sim.fx.length = 0; } return P.sim.m.state; };
