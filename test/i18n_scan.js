@@ -10,7 +10,12 @@ const { chromium, open, tour, reports, saves } = require('./i18n_lib');
 const fs = require('fs'), path = require('path');
 const acorn = require('acorn');
 const lang = process.argv.slice(2).find(a => !a.startsWith('--')) || 'de';
-const FILES = ['util', 'rocks', 'machine', 'hand', 'sim', 'career', 'cone_station', 'gyratory', 'msim', 'impactor', 'rolls', 'sizer', 'mill', 'vsi', 'stations', 'render', 'yard_draw', 'plant_draw', 'gyratory_draw', 'mill_draw', 'vsi_draw', 'game'];
+// Machines that cannot be reached in this release (Stations.OPEN in src/stations.js, docs/CONE-SHIFT.md) are left out: their files, and the texts
+// of the plant map in game.js. Nothing to undo here: a machine that is put into OPEN is scanned again by itself. --all scans everything now.
+const OPEN = JSON.parse(/OPEN = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(__dirname, '../src/stations.js'), 'utf8'))[1].replace(/'/g, '"')), isOpen = (id) => process.argv.includes('--all') || OPEN.includes(id);
+const OWN = { gyratory: ['gyr'], gyratory_draw: ['gyr'], impactor: ['hsi'], rolls: ['rolls'], sizer: ['sizer'], mill: ['mill', 'vsi'], mill_draw: ['mill', 'vsi'], vsi: ['vsi'], vsi_draw: ['vsi'], msim: ['hsi', 'rolls', 'sizer'] };   // a file, and the machines that use it
+const FILES = ['util', 'rocks', 'machine', 'hand', 'sim', 'career', 'cone', 'cone_station', 'gyratory', 'msim', 'impactor', 'rolls', 'sizer', 'mill', 'vsi', 'stations', 'render', 'yard_draw', 'plant_draw', 'gyratory_draw', 'mill_draw', 'vsi_draw', 'game'].filter(f => !OWN[f] || OWN[f].some(isOpen));
+const MAP = /^(Waiting for stone from the|Stone from: |hammer mill$|not fitted$|The VSI (cannot keep up|has room for more)|The +(cannot keep up|has room for more)\.|A block is stuck in the hopper\.$)/;   // the plant map and its tips: only with more than one machine in a shift
 const NOT = [
   /^(The grapple sorts the blocks out of each|The secondary crusher makes these|The washing plant makes sand from|The screen sorts the whole output|With the screening plant running|Your crusher cannot go below|The top size \(D95\) is about|Shot rock is anything|cone or impact crusher|sorting grapple)/,   // Career.advise: never shown
   /^(Sharp|List|Premium)$/, /saturate\(/, /^use strict$/, /^US dollar$/, /^W+ W+$/, /^disabled title=/, /^(Steel|Soil and gravel)$/,                                  // names that are never shown
@@ -19,7 +24,7 @@ const NOT = [
   // Stations.add: the blurb, the short name, the sub-labels and all gauges but the first are not on the screen (staBuild in game.js), and a problem's own text neither
   /^(Crushes the coarse stone from the jaw|Four bars throw the stone against two|Two pairs of toothed rolls crack|Two slow shafts with huge teeth|Quarry trucks tip straight into it|Swinging hammers on a fast rotor|A fast rotor throws stone against stone)/,
   /^(Level|Output|Efficiency|Hopper|Teeth|Inlet|Wear|Blocked|Shaking|Sizer|Mill|Hammer mill 1200)$/, /^(the motor has tripped on|blocks are stuck in|steel in the chamber|the liners are worn)/,
-  /^(station twice|nytt lerret|himmel, fjell|del av bilde|fast del|warn trouble|transform |lab sub)/
+  /^(station twice|nytt lerret|himmel, fjell|dyrt steg i|hele omgivelsene|nytt sted$|ny høyde$|nytt kamera$|cone shift$|no pile$|English$|fill=|the motor has tripped|a block is stuck in|a slab lies across the feed$|steel in the chamber$|del av bilde|fast del|warn trouble|transform |lab sub)/
 ];
 function strings(file) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', file + '.js'), 'utf8'), out = [];
@@ -53,7 +58,7 @@ const looksText = (s) => { const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z
   const b = await chromium.launch(); let bad = 0;
   const p = await open(b, null, { lang, track: true });
   if (await p.evaluate(() => I18N.lang) !== lang) { console.log('no dictionary for ' + lang); process.exit(1); }
-  const items = FILES.flatMap(strings).filter(x => looksText(x.P.map(q => q === null ? '0' : q).join('')) && !NOT.some(r => r.test(x.P.join('').trim())));
+  const items = FILES.flatMap(strings).filter(x => OPEN.length > 1 || process.argv.includes('--all') || !MAP.test(x.P.join('').trim())).filter(x => looksText(x.P.map(q => q === null ? '0' : q).join('')) && !NOT.some(r => r.test(x.P.join('').trim())));
   items.push({ P: [fs.readFileSync(path.join(__dirname, '..', 'src', 'shell.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>|<!--[\s\S]*?-->|<title>.*?<\/title>/g, '')], at: 'shell.html' });
   const miss = await p.evaluate((items) => {
     const out = [];

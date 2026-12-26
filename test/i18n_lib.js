@@ -55,6 +55,9 @@ function estate() { const s = rich(); Career.buyQuarry(s, 1); Career.buyQuarry(s
 // every machine that has a place of its own on the map
 function plantAll() { const s = rich(); Object.assign(s.up, { kjegle: true, cone: 1, hsi: false, vsi: true, mill: true, sizer: true, rolls: true, gyr: true }); return s; }
 
+// a cone of his own (docs/CONE-SHIFT.md): bare or fully equipped, with piles of coarse stone or without
+function cone(bare, stock, o = {}) { const s = mid(); s.econ = 6; s.whatsNew6 = 'kept'; s.money = 9e6; s.up.loader = 2; s.contracts = [O(1, 'f816', 300, { due: 40 })]; s.offers = []; s.tender = null; s.frames = []; Object.assign(s.stock, stock); if (bare) s.up.kit = { cone: { breaker: false, auto: false, vfd: false, hydro: false, guard: false } }; return Object.assign(s, o); }
+
 async function open(b, save, o = {}) {
   const ctx = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, deviceScaleFactor: o.dpr || 1, hasTouch: true, isMobile: true, locale: o.locale || 'en-US' });
   await ctx.addInitScript(([sv, ex, lang, tour, card]) => {
@@ -82,6 +85,25 @@ async function tour(b, o, see) {
     for (const id of ids) { await p.click(`[data-od="${id}"] .t`); await p.waitForTimeout(60); await see(n + '-order' + id, p); if (await p.$('#bOdCan')) { await p.click('#bOdCan'); await see(n + '-cancel' + id, p); } await p.click('#bOdBack'); }
   };
   const quit = async (p) => { await p.click('#bPause'); await p.waitForTimeout(100); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(500); };
+  const office = async (s, n, fn) => T(s, async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await p.cards(); await tabs(p, n); if (fn) await fn(p); });
+  // the jaw or the cone: the choice in the office, the shop's cone card, the shift with its warnings, the report   (o.cone: only this)
+  const coneScenes = async () => {
+    const some = (s, n, L, fn) => T(s, async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await p.cards(); for (const t of L) { await p.click(`[data-t="${t}"]`); await p.waitForTimeout(90); await see(n + '-' + t, p); } if (L.includes('orders')) { await p.click('[data-od="1"] .t'); await p.waitForTimeout(60); await see(n + '-order', p); await p.click('#bOdBack'); } await fn(p); });
+    await some(cone(true, {}), 'cone-none', ['equipment', 'orders'], async (p) => { await p.click('[data-t="overview"]'); await p.click('[data-at="cone"]', { force: true }); await p.waitForTimeout(100); await see('cone-none-tap', p); await p.click('[data-coarse="crew"]', { force: true }); await p.waitForTimeout(100); await see('cone-none-crew', p); await p.click('[data-coarse="sell"]'); await p.waitForTimeout(100); await see('cone-none-sell', p); });
+    await some(cone(true, { f63120: 700, spreng: 90 }), 'cone-coarse', [], async (p) => { await p.click('[data-t="overview"]'); await p.click('[data-at="cone"]', { force: true }); await p.waitForTimeout(100); await see('cone-coarse-tap', p); });
+    await some(cone(false, { f3263: 1240, f63120: 700 }, { coarse: 'save' }), 'cone-piles', ['overview', 'equipment', 'orders'], async (p) => { await p.click('[data-t="overview"]'); await p.click('[data-coarse="crew"]', { force: true }); await p.waitForTimeout(100); await see('cone-crew', p); });
+    for (const bare of [true, false]) { const s = cone(bare, { f3263: 6000, f63120: 700, spreng: 90 }, { at: 'cone' }); s.up.cone = bare ? 0 : 1; await T(s, async (p) => { const N = bare ? 'conebare' : 'conefull'; await p.click('#bCont'); await p.waitForTimeout(400); await p.cards(); await see(N + '-office', p); await p.click('#bShift'); await p.waitForFunction(() => document.querySelectorAll('#stTools .tb').length > 2, null, { timeout: 30000 }); await p.waitForTimeout(600); if (!await p.$('#stHelp:not(.hidden)')) { await p.click('#stMoreB'); await p.waitForTimeout(150); await p.click('#stQ'); await p.waitForTimeout(150); } await see(N + '-help', p); await p.click('#stHelpOk'); await p.waitForTimeout(500); await see(N + '-start', p);
+      const run = (f, max = 6000) => p.evaluate(`(() => { const x = __rcSta(), s = x.sim, f = ${f}; for (let i = 0; i < ${max} && !f(s); i++) x.step(1); })()`), tip = async (n) => { await p.waitForTimeout(700); await see(N + n, p); };
+      await p.click('#stPower').catch(() => {}); await tip('-power'); if (await p.evaluate(() => __rcSta().sim.m.state) !== 'run') await p.click('#stPower');
+      await p.click('#stAuto'); await run('(s) => !s.loader.busy'); await tip('-run'); if (await p.$('#stMoreB:not(.hidden)')) { await p.click('#stMoreB'); await tip('-more'); await p.click('#stMoreB'); }
+      const warned = () => p.waitForFunction(() => document.querySelector('#toast.show.bad'), null, { timeout: 15000 }).catch(() => console.log('no warning: ' + N));
+    await run('(s) => { s.set.tph = ConeSim.maxTph(s.tier); if (s.waiting() < 1.2) s.callLoad(); return s.m.state === "run" && s.level > 1; }', 9000); await warned(); await see(N + '-over', p); await run('(s) => { if (s.waiting() < 1.2) s.callLoad(); return s.m.state === "trip"; }', 12000); await tip('-trip');
+      await p.click('#bView'); await p.waitForTimeout(900); await see(N + '-all', p); await p.click('#bPause'); await p.waitForTimeout(100); await see(N + '-pause', p); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(500); await see(N + '-report', p); }); }
+    await T(small(), async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await p.cards(); await p.click('[data-t="set"]'); await p.click('#sNews'); await p.waitForSelector('#newsCard'); await see('news-page', p); });
+    // the card about the two looks, once for a company that has played before
+    await T(small(), async (p) => { await p.click('#bCont'); await p.waitForSelector('#lookCard', { timeout: 15000 }); await see('look-card', p); await p.click('#lookOk'); }, { tour: true, card: true });
+  };
+  if (o.cone) { await coneScenes(); return; }
   await T(null, async (p) => { await see('title', p); await p.click('#bBook'); await see('handbook', p); await p.click('#bBk'); await p.click('#bSet'); await p.waitForTimeout(60); await see('settings', p); await p.click('#bSetBk');
     await p.click('#bNew'); await p.waitForTimeout(60); await see('newcompany', p); await p.click('#bGo'); await p.waitForTimeout(700);
     for (let i = 0; i < 2; i++) { await see('tour-office' + i, p); await p.click('#coachNext'); await p.waitForTimeout(80); } await see('tour-office2', p); await p.click('#coachNext'); await p.waitForTimeout(1700);
@@ -94,7 +116,6 @@ async function tour(b, o, see) {
     await p.evaluate(() => window.__rcSkip(8)); await p.waitForSelector('#bOtNo', { timeout: 15000 }); await see('overtime', p); if (await p.$('#bOtYes')) { await p.click('#bOtYes'); await p.waitForTimeout(600); await see('overtime-shift', p); await p.click('#bOT'); } else await p.click('#bOtNo'); await p.waitForTimeout(400); await see('late-report', p); });
   await T(finale(), async (p) => { await p.click('#bCont'); await p.waitForTimeout(400); await p.cards(); await p.click('#bShift'); await p.waitForTimeout(1000); await quit(p); await see('finale-report', p); await p.click('#bOff'); await p.waitForTimeout(2500); await see('finale-cap', p); await p.waitForTimeout(o.quick ? 0 : 5500); await see('finale-cap2', p);
     await p.mouse.click(180, 400); await p.waitForTimeout(1500); await see('finale-roll', p); await p.mouse.click(180, 400); await p.waitForTimeout(700); await see('finale-end', p); });
-  const office = async (s, n, fn) => T(s, async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await p.cards(); await tabs(p, n); if (fn) await fn(p); });
   await office(orders1(), 'orders1', async (p) => { await p.click('[data-t="hb"]'); await p.click('#bHowTo'); await p.waitForTimeout(60); await see('howto', p); await p.click('#bOdBack'); });
   // the shift: an empty jaw, the order strip, a block across the mouth
   await T(Object.assign(orders1(), { contracts: [O(1, 'k063', 300)], offers: [] }), async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await p.cards(); await p.click('#bShift'); const said = async (re) => { for (let i = 0; i < 160; i++) { if (re.test(await p.evaluate(() => document.getElementById('toast').classList.contains('show') ? I18N.srcOf(document.getElementById('toast')) : ''))) return true; await p.waitForTimeout(250); } console.log('did not come: ' + re); return false; };
@@ -104,8 +125,6 @@ async function tour(b, o, see) {
     await said(/^Nothing comes out: a block/); await see('help-block', p); await p.waitForSelector('#goal.ord', { timeout: 15000 }).catch(() => console.log('no order strip')); await p.click('#goal', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(150); await see('order-strip', p);
     await p.click('#tMotor'); await said(/^The crusher stands still/); await see('help-start', p); });
   await office(orders2(), 'orders2');
-  // the card about the two looks, once for a company that has played before
-  await T(small(), async (p) => { await p.click('#bCont'); await p.waitForSelector('#lookCard', { timeout: 15000 }); await see('look-card', p); await p.click('#lookOk'); }, { tour: true, card: true });
   // the shop: a machine opened, one in part exchange, too little money
   await office(Object.assign(mid(), { econ: 6, money: 9e6 }), 'shop', async (p) => { await p.click('[data-t="equipment"]'); for (const id of ['T3', 'cone2', 'mill', 'gyr', 'hsi']) if (await p.$(`[data-more="${id}"]`)) { await p.click(`[data-more="${id}"]`); await p.waitForTimeout(80); await see('shop-' + id, p); }
     for (const id of ['cone1', 'gyr']) if (await p.$(`[data-buy="${id}"]`)) { await p.click(`[data-buy="${id}"]`); await p.waitForTimeout(120); await see('shop-tap-' + id, p); } });
@@ -116,6 +135,7 @@ async function tour(b, o, see) {
       await p.click(`#plantMap [data-go="${id}"]`, { timeout: 20000 }); await p.waitForFunction(() => document.querySelectorAll('#stTools .tb').length > 2 && !document.getElementById('stG').classList.contains('hidden'), null, { timeout: 30000 }); await p.waitForTimeout(1500); await see('station-' + id, p);
       if (await p.$('#stQ')) { await p.click('#stQ'); await p.waitForTimeout(100); await see('station-help-' + id, p); await p.click('#stHelpOk'); }
       await p.click('#stPower'); await p.waitForTimeout(700); await see('station-stop-' + id, p); await p.waitForTimeout(500); } }, { track: true });
+  await coneScenes();
   // an order finished in the shift, the last one, none left
   const crush = (p, t) => p.evaluate((t) => { const D = __rcSim().D; [.16, .04, .07, .28, .3, .11, .04].forEach((v, i) => { D.hist[i] += v * t; }); D.tonnes += t; D.fedT += t; D.byMat.gneis = (D.byMat.gneis || 0) + t; }, t);
   const news = async (book, n, t) => T(Object.assign(orders1(), { contracts: book, offers: [] }), async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await p.cards(); await see(n + '-office', p); await p.click('#bShift'); await p.waitForTimeout(500); await crush(p, t); await p.waitForSelector('#notice:not(.hidden)', { timeout: 30000 }).catch(() => console.log('no notice: ' + n)); await see(n, p); await p.click('#goal', { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(150); await see(n + '-strip', p); await quit(p); await see(n + '-report', p); });
@@ -154,6 +174,13 @@ const reports = (p) => p.evaluate((saves) => {
       s.money = 3e6; s.neg = 0; s.over = false; if (s.contracts.length > 9) s.contracts.length = 3;
     }
   }
+  // days at the cone: the report, what the foreman says, and what an order says about the cone
+  for (const j of saves) for (let r = 0; r < 12; r++) for (const coarse of ['save', 'sell']) {
+    const s = JSON.parse(j); s.up.kjegle = s.up.sikt = true; s.up.hsi = false; s.up.cone = r % 3; s.estate = undefined; s.coarse = coarse; s.lastFI = 30; s.up.vsi = r % 4 === 0; s.stock = r % 4 === 1 ? {} : { f3263: 1500, f63120: 900, spreng: 400 }; add(Career.coneNo(s));
+    for (const key of ['f816', 'f04']) for (const at of ['jaw', 'cone']) { s.at = at; const k = Career.checklist(s, { id: 9, cust: 'River Board', job: 'car park', key, t: 500, price: 100, days: 9, due: s.day + 9, made: 0 }); k.rows.forEach(x => add(x.text)); add(k.next.text); }
+    s.at = 'cone'; const t = [900, 40, 300, 0][r % 4], D = Object.assign(D0(t, 1), { at: 'cone', hist: [0.2, 0.2, 0.2, r % 3 ? 0.3 : 0.05, r % 3 ? 0.1 : 0.35, 0, 0].map(v => v * t), fed: { f3263: Math.min(t, s.stock.f3263 || 0) }, trips: r % 5 ? 0 : 1 + r % 4, spillT: r % 6 === 2 ? 40 : 0, idleT: r % 7 === 3 ? 900 : 0, fedT: 0, sta: { cone: { t: 600, g: 500, kg: t * 1000 } } });
+    const R = Career.endDay(s, D, null); R.lines.concat(R.costs).forEach(x => add(x[0])); R.events.forEach(e => add(e.text)); add(Career.advice(s, R, D)); s.at = 'jaw'; const D2 = D0(900, 1), R2 = Career.endDay(s, D2, null); add(Career.advice(s, R2, D2));
+  }
   // the checklist and the strip during a shift, for every product with many plants
   for (const j of saves) for (let v = 0; v < 40; v++) for (const key of Object.keys(PRODUCTS)) {
     const s = JSON.parse(j), u = s.up; s.estate = undefined; s.tier = v % 5; s.css = v % 2 ? TIERS[s.tier].css[0] : TIERS[s.tier].css[1]; u.sikt = v % 3 > 0; u.kjegle = v % 6 === 1 || v % 6 === 4; u.hsi = !u.kjegle && v % 6 === 2; u.vsi = (u.kjegle || u.hsi) && v % 7 === 1; u.grapple = v % 4 > 1; s.armourSort = ['off', 'over', 'big'][v % 3]; u.wash = v % 9 === 4 && u.kjegle; u.hydro = v % 2 > 0; s.lastFI = v % 2 ? 30 : 12; s.lastMain = null; s.stock = v % 8 === 7 ? { [key]: 9999 } : {};
@@ -163,4 +190,4 @@ const reports = (p) => p.evaluate((saves) => {
   }
   return [...out];
 }, [small(), mid(), late(), finale(), rich(), estate()].map(s => JSON.stringify(s)));
-module.exports = { chromium, L, Career, HTML, open, tour, reports, cuts, saves: { mid, late, finale, moves, over, old1, small, orders1, orders2, rich, estate, plantAll } };
+module.exports = { chromium, L, Career, HTML, open, tour, reports, cuts, saves: { mid, late, finale, moves, over, old1, small, orders1, orders2, rich, estate, plantAll, cone } };
