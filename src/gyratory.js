@@ -42,7 +42,7 @@ class GyrSim {
     this.D = { crushes: 0, tramps: 0, trips: 0, trucks: 0, blows: 0, bridges: 0, freed: 0, back: 0 };
     this.bal = { in: 0, out: 0, steelIn: 0, steelOut: 0 };
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
-    this.pocket = { q: [], kg: 0, lvl: 0, n: 0 }; this.apron = 0; this.apronX = 0; this.due = 0; this.beltV = 1900 / this.mmpx;
+    this.pocket = { q: [], kg: 0, lvl: 0, n: 0 }; this.pit = new Rest({ floor: GG.APRON[0][1], lim: (y) => { const w = GyrSim.pitW(y); return [-w, w]; }, top: GG.POCKET.top - 60, max: 230 }); this.apron = 0; this.apronX = 0; this.due = 0; this.beltV = 1900 / this.mmpx;
     this.truck = null; this.wait = 0.4; this.sinceSteel = 0; this.brk = { on: 0, x: 420, y: -760, tx: 420, ty: -760, b: null, hit: 0, auto: 0 }; this.stuck = null; this.stuckT = 0;
     this.build(); this.drive0(); this.prefill(); this.inKg.length = 0; for (let i = 0; i < 4; i++) this.meters(1);   // (the gauges are right from the first picture)
   }
@@ -278,12 +278,13 @@ class GyrSim {
     }
     P.length = w;
   }
+  static pitW(y) { const Q = GG.POCKET; return lerp(Q.w, Q.w1, clamp((y - 1180) / (Q.bot - 1180), 0, 1)); }
   // ---------- under the crusher: free fall round the eccentric, the surge pocket, the apron feeder, the belt ----------
   pocketTop() { const Q = GG.POCKET, f = clamp(this.pocket.lvl, 0, 1.15); return lerp(Q.bot, Q.top, f); }
   fall(p, r, dt) {
     if (p.st === 1) {
       p.vy += this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const Q = GG.POCKET, k = clamp((p.y - 1180) / (Q.bot - 1180), 0, 1), lim = lerp(Q.w, Q.w1, k) - r, hub = p.y > 800 && p.y < 1200 ? 262 + r * 0.6 : 0; if (Math.abs(p.x) > lim) { p.x = Math.sign(p.x) * lim; p.vx = -Math.sign(p.x) * Math.max(30, Math.abs(p.vx) * 0.4); } if (Math.abs(p.x) < hub) { p.x = Math.sign(p.x || 1) * hub; p.vx = Math.sign(p.x) * 70; }
-      if (p.y > this.pocketTop() - r * 0.3) { if (p.poly) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, mat: p.mat.key }); this.toPocket(p.kg, p.size, p.mat, p.flat, p.id ?? p.rock.id); p.gone = 1; }
+      if (p.y > (this.pit.l.length ? this.pit.yAt(p.x, r) : this.pocketTop()) - r * 0.3) { if (p.poly) this.emit('impact', { x: p.x, y: p.y, v: p.vy * this.mmpx / 1000, m: p.kg, mat: p.mat.key }); this.toPocket(p.kg, p.size, p.mat, p.flat, p.id ?? p.rock.id, p.x); p.gone = 1; }
     } else if (p.st === 2) {   // on the apron
       p.x += this.apron * dt; p.a = p.a0; p.y = GG.APRON[0][1] - r * 0.8 - p.lay; if (p.x > GG.APRON[1][0] + 10) { p.st = 3; p.vx = this.apron + 40; p.vy = 0; }
     } else if (p.st === 3 && this.below) { p.vy = Math.min(1500, p.vy + this.g * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 3; if (p.x > 850) { p.x = 850; p.vx = -40; } if (!p.counted && p.y > 1900) { p.counted = 1; this.weigh(p); } if (p.y > GG.LOW) p.gone = 1;
@@ -292,14 +293,21 @@ class GyrSim {
     else { const [a, b] = GG.BELT, k = (p.x - a[0]) / (b[0] - a[0]); p.x += this.beltV * dt; p.y = lerp(a[1], b[1], k) - r * 0.8 - p.lay * 0.4; if (!p.counted && p.x > GG.SCALE) { p.counted = 1; this.weigh(p); } if (k > 1) p.gone = 1; }
   }
   // the pocket keeps what fell into it as a queue: first in, first out
-  toPocket(kg, size, mat = this.mat, flat = 0.3, id = 3) { const Q = this.pocket; if (mat.steel) { Q.q.push({ kg: 0, size: 300, mat, flat: 0, id }); return; } if (!size) { for (let i = 0; i < 24; i++) Q.q.push({ kg: kg / 24, size: 40 + this.rng() * 110, mat, flat, id: (this.rng() * 1e6) | 0 }); } else Q.q.push({ kg, size, mat, flat, id }); Q.kg += kg; }
+  toPocket(kg, size, mat = this.mat, flat = 0.3, id = 3, x) {
+    const Q = this.pocket; if (mat.steel) { Q.q.push({ kg: 0, size: 300, mat, flat: 0, id }); return; }
+    if (!size) { const R = makeRng(41); for (let i = 0; i < 160; i++) { const w = kg / 160, z = 40 + R() * R() * 170, m = this.mats[(R() * this.mats.length) | 0][0], n = (R() * 1e6) | 0; Q.q.push({ kg: w, size: z, mat: m, flat, id: n }); this.lay(w, z, m, n, (R() - 0.5) * 860); } } else { Q.q.push({ kg, size, mat, flat, id }); this.lay(kg, size, mat, id, x ?? 0); }
+    Q.kg += kg;
+  }
+  // the stones that are seen in the pocket: as big as they are (the smallest not at all), as many as the weight in there asks for
+  lay(kg, size, mat, id, x) { this.pit.land(x, clamp(size / this.mmpx * 0.5, 17, 60), kg, mat, id, r => GyrSim.PITKG * r * r); }
   apronStep(dt) {
     const Q = this.pocket, C = GG.POCKET.cap, lv = Q.kg / C; Q.lvl += (lv - Q.lvl) * Math.min(1, dt * 3); if (Q.lvl < 0.0001) Q.lvl = 0;
     const want = clamp((lv - 0.12) * 2.2, 0, 1.5), v = want > 0.02 ? 60 + 90 * want : 0; this.apron += (v - this.apron) * Math.min(1, dt * 2.5); this.apronX += this.apron * dt; this.due = Math.min(120, this.due + want * 190 * dt);
-    while (this.due > 0 && Q.q.length) {
-      const p = Q.q.shift(); Q.kg -= p.kg; if (Q.kg < 1e-9) Q.kg = Q.q.length ? Q.kg : 0; this.due -= Math.max(p.kg, 0.4); const r = clamp(p.size / this.mmpx * 0.5, 2, 60);
+    let out = 0; while (this.due > 0 && Q.q.length) {
+      const p = Q.q.shift(); Q.kg -= p.kg; out += p.kg; if (Q.kg < 1e-9) Q.kg = Q.q.length ? Q.kg : 0; this.due -= Math.max(p.kg, 0.4); const r = clamp(p.size / this.mmpx * 0.5, 2, 60);
       this.fly.push({ x: 200 + this.rng() * 120, y: 0, vx: 0, vy: 0, a: 0, a0: this.rng() * 6, va: 0, r, lay: this.rng() * 26, kg: p.kg, size: p.size, mat: p.mat, flat: p.flat, id: p.id, st: 2 });
     }
+    if (out > 0) this.pit.sink(out / GG.POCKET.cap * (GG.POCKET.bot - GG.POCKET.top)); if (!Q.q.length) this.pit.l.length = 0;
   }
   weigh(p) {
     if (p.mat.steel) { this.bal.steelOut++; this.emit('steelOut'); this.event('steelOut'); return; }
@@ -361,7 +369,7 @@ class GyrSim {
     if (this.stepN % 2 === 0) this.partStep(dt * 2); if (this.stepN % 6 === 0) { this.meters(dt * 6); this.bridge(dt * 6); this.rate(dt * 6); } if (this.stepN % 30 === 0) this.watch(dt * 30);
   }
 }
-GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.LOADKG = 3300;
+GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.LOADKG = 3300; GyrSim.PITKG = 0.031;   // kg of the slice behind each stone that is seen, by its radius squared
 for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
 for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'dispose', 'pickMat', 'unput']) GyrSim.prototype[k] = ConeSim.prototype[k];
 Object.defineProperty(GyrSim.prototype, 'cubic', Object.getOwnPropertyDescriptor(ConeSim.prototype, 'cubic'));

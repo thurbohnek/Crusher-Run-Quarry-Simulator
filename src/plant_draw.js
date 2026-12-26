@@ -199,6 +199,22 @@
     g.setLineDash([26, 40]); g.lineDashOffset = -run % 66; g.strokeStyle = '#3a3c3f'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 7); g.lineTo(x1, y1 + 7); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo(x1, y1 + 1); g.stroke(); void l;
   }
   // the call to use a hand: a round sign with the tool on it over what is stuck, a ring that fills as the work goes on. Always the same size on the screen
+  // stones at rest and on their way (cone.js, Rest): a dozen real stones of each kind of rock on one canvas, painted before anything is copied from it
+  const restSheets = {}, RCELL = 160;
+  function restSheet(mat) {
+    const id = mat.key + Look.tag; let a = restSheets[id]; if (a) return a; const c = off(RCELL * 4, RCELL * 3), g = c.getContext('2d'), R = makeRng(77), M2 = Object.assign({}, mat, { shape: 'equant' }), sun = { lx: -0.6, ly: -0.8, contrast: 0.9, shadow: 0.2 }; a = restSheets[id] = { c, k: [] };
+    for (let i = 0; i < 12; i++) {
+      const fol = R() * 3, poly = Poly.simplify(Rocks.genBlockPoly(52, M2, R, fol), 2.4, 0.015), rad = Poly.radius(poly), q = { mat, poly, rad, tex: Rocks.genTex(mat, rad, R, fol), tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + i }; for (const v of poly) v.f = R() < 0.6; Rocks.renderSprite(q, 1, false);
+      const h = q.cv.getContext('2d'); h.setTransform(1, 0, 0, 1, q.cv.width / 2, q.cv.height / 2); if (Look.on) LookM.facets(h, { a: 0 }, q, sun, 1); const m = (Poly.minWidth(poly) + rad * 2) / 4, k = Math.min(1, (RCELL - 16) / q.cv.width), x = (i % 4 + 0.5) * RCELL, y = ((i >> 2) + 0.5) * RCELL, w = q.cv.width * k;
+      g.fillStyle = 'rgba(4,6,14,.42)'; g.beginPath(); g.ellipse(x + 4, y + 7, m * k * 1.06, m * k * 0.98, 0, 0, TAU); g.fill(); g.drawImage(q.cv, x - w / 2, y - w / 2, w, w); a.k.push(RCELL / (m * k * 2)); q.cv = null;
+    }
+    made(); return a;
+  }
+  const restReady = (sim) => { for (const e of sim.mats) restSheet(e[0]); };
+  function restOne(p, a = 0) {   // p: x, y, r, mat, id
+    const r = p.r; if (hid(p.x, p.y, r * 1.6)) return; if (r * view.camZ * RS < 1.5) { ctx.fillStyle = p.mat.grav[p.id % 4]; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 2, r * 1.6); return; }
+    const S = restSheet(p.mat), i = p.id % 12, w = r * 2 * S.k[i], t = a + (p.id % 9 - 4) * 0.16; ctx.translate(p.x, p.y); ctx.rotate(t); ctx.drawImage(S.c, (i % 4) * RCELL, (i >> 2) * RCELL, RCELL, RCELL, -w / 2, -w / 2, w, w); ctx.rotate(-t); ctx.translate(-p.x, -p.y);
+  }
   function plantCall(j, tool, t) {
     if (!j) return; const R = Math.min(120, 40 / (view.camZ || 0.5)), y = j.y - R * 1.55 - (j.hand ? R * 1.1 : Math.abs(Math.sin(t * 3.4)) * R * 0.28); if (hid(j.x, y, R)) return;
     ctx.save(); ctx.translate(j.x, clamp(y, seen.y0 + R * 2.2, 1e9)); ctx.scale(R / 100, R / 100); plantSpr('call' + tool, -112, -112, 112, 150, () => {
@@ -417,8 +433,8 @@
       drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
     }
     function dyn(sim, P, o = {}) {
-      const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
-      if (sim.below) o = Object.assign({}, o, { product: false }); if (o.product !== false) { const q = sim.pile(); if (q.R > 20) drawPile(sim, 'cone', q.cx, q.R, q.H, q.R * 0.06, [sim.set.css * 0.2, sim.set.css * 0.7, sim.set.css * 1.4], L, false); product(sim, run); }
+      const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0); restReady(sim);
+      if (sim.below) o = Object.assign({}, o, { product: false }); if (o.product !== false) { for (const p of sim.heap.l) restOne(p); product(sim, run); }
       gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); drawRockShadows({ rocks: all.filter(b => b.y > -560) }, L); ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);

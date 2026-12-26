@@ -183,30 +183,14 @@
     const front = (sim) => { for (const s of [-1, 1]) { plantSpr('gyrShell' + s, s > 0 ? 200 : -680, -80, s > 0 ? 680 : -200, 1210, () => shellArt(sim, s), { light: 0.7, rimA: 0.5 }); plantSpr('gyrHop' + s, s > 0 ? 430 : -850, s > 0 ? -1120 : -850, s > 0 ? 1160 : -430, 10, () => hopperArt(s), { light: 0.6, rimA: 0.5 }); } plantSpr('gyrHub', -150, -390, 150, -170, () => hubArt(sim), { light: 0.8, rimA: 0.6 }); };
 
     // ---------- under the crusher: surge pocket, apron feeder, belt ----------
-    const stamps = {}, tiles = {};                          // a dozen stones and a tile of packed ones for each kind of rock
-    function stampsOf(mat) {
-      const id = mat.key + Look.tag; let a = stamps[id]; if (a) return a; a = stamps[id] = []; const R = makeRng(77), M2 = Object.assign({}, mat, { shape: 'equant' }), sun = { lx: -0.6, ly: -0.8, contrast: 0.9, shadow: 0.2 };
-      for (let i = 0; i < 12; i++) { const fol = R() * 3, poly = Poly.simplify(Rocks.genBlockPoly(34, M2, R, fol), 2.4, 0.015), rad = Poly.radius(poly), r = { mat, poly, rad, tex: Rocks.genTex(mat, rad, R, fol), tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + i }; for (const q of poly) q.f = R() < 0.6; Rocks.renderSprite(r, 1, false); const g = r.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); if (Look.on) LookM.facets(g, { a: 0 }, r, sun, 1); a.push({ c: r.cv, w: Poly.minWidth(poly) }); }
-      return a;
-    }
-    function heapTile(mat) {
-      const id = mat.key + Look.tag; let c = tiles[id]; if (c) return c; c = tiles[id] = off(512, 512); const g = c.getContext('2d'), R = makeRng(31), S = stampsOf(mat); g.fillStyle = rgb(mixc(mat.dark, [10, 10, 14], 0.45)); g.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 400; i++) { const r = i < 130 ? 9 + R() * 9 : 13 + R() * R() * 26, s = S[(R() * 12) | 0], w = s.c.width * r * 2 / s.w, x = R() * 512, y = R() * 512, a = R() * 1.2 - 0.6; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { if (x + ox < -70 || x + ox > 582 || y + oy < -70 || y + oy > 582) continue; g.fillStyle = 'rgba(4,6,14,.4)'; g.beginPath(); g.ellipse(x + ox + 4, y + oy + 6, r * 1.1, r * 0.95, 0, 0, TAU); g.fill(); g.save(); g.translate(x + ox, y + oy); g.rotate(a); g.drawImage(s.c, -w / 2, -w / 2, w, w); g.restore(); } }
-      return c;
-    }
     function piece(p) {
       const r = p.r; if (hid(p.x, p.y, r * 2)) return; if (p.mat.steel) { ctx.save(); ctx.translate(p.x, p.y - 20); ctx.rotate(p.a * 0.1); ctx.fillStyle = '#8b949d'; ctx.fillRect(-84, -30, 168, 60); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 7; ctx.strokeRect(-84, -30, 168, 60); ctx.restore(); return; }
-      if (r * view.camZ * RS < 2) { ctx.fillStyle = p.mat.grav[p.id % 4]; ctx.fillRect(p.x - r, p.y - r * 0.8, r * 2, r * 1.6); return; } const s = stampsOf(p.mat)[p.id % 12], w = s.c.width * r * 2 / s.w; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate((p.st === 3 ? p.a : 0) + (p.id % 9 - 4) * 0.16); ctx.drawImage(s.c, -w / 2, -w / 2, w, w); ctx.restore();
+      restOne(p, p.st === 3 ? p.a : 0);
     }
-    function pocket(sim, dt) {
-      if (seen.y1 < 1180) return; const g = ctx, Q = GG.POCKET, top = sim.pocketTop(), wAt = (y) => lerp(Q.w, Q.w1, clamp((y - 1180) / (Q.bot - 1180), 0, 1)), w = wAt(top), hp = 34, yAt = (x) => top - hp * Math.cos(clamp(Math.abs(Math.abs(x) - 300) / 260, 0, 1) * Math.PI) * 0.6, AY = GG.APRON[0][1];
-      if (sim.pocket.lvl > 0.012) {
-        const P = []; for (let i = 0; i <= 16; i++) { const x = lerp(-w, w, i / 16); P.push([x, Math.min(AY - 8, yAt(x))]); } P.push([Q.w1, Q.bot], [Q.w1, AY - 4], [-Q.w1, AY - 4], [-Q.w1, Q.bot]); g.save(); pathOf(g, P); g.clip(); const t = heapTile(sim.mat), k = 1.15, T = 512 * k, run = (sim.apronX * 0.16) % T, a = -Math.ceil((w + 10) / T) * T; for (let x = a; x < w; x += T) for (let y = Math.floor((top - 60 - run) / T) * T + run; y < AY; y += T) if (y + T > top - 60) g.drawImage(t, x, y, T, T);
-        g.fillStyle = lin(g, -w, 0, w, 0, [0, 'rgba(6,8,18,.5)'], [0.3, 'rgba(255,238,200,.07)'], [1, 'rgba(6,8,18,.62)']); g.fillRect(-w, top - 60, w * 2, AY - top + 60); g.fillStyle = lin(g, 0, top, 0, AY, [0, 'rgba(6,8,18,0)'], [1, 'rgba(6,8,18,.5)']); g.fillRect(-w, top - 60, w * 2, AY - top + 60); g.restore();
-        // the top layer: loose stones over the edge of the tile
-        const S = stampsOf(sim.mat), R = makeRng(5); for (let i = 0; i < 22; i++) { const x = lerp(-w + 30, w - 30, (i + R() * 0.8) / 22), r = 15 + R() * 20, s = S[(R() * 12) | 0], q = s.c.width * r * 2 / s.w, y = yAt(x) + r * 0.3 + R() * 8, a2 = R() * 1.4 - 0.7; if (y > AY - 20) continue; g.save(); g.translate(x, y); g.rotate(a2); g.drawImage(s.c, -q / 2, -q / 2, q, q); g.restore(); }
-      }
-      void dt;
+    // the surge pocket: the stones that lie in it, each where it came to rest, and the shade of the walls over them
+    function pocket(sim) {
+      if (seen.y1 < 1180) return; const g = ctx, Q = GG.POCKET, AY = GG.APRON[0][1]; let top = AY; for (const p of sim.pit.l) { restOne(p); if (p.y - p.r < top) top = p.y - p.r; } if (top > AY - 30) return;
+      const w = GyrSim.pitW(top); pathOf(g, [[-w, top], [w, top], [Q.w1, Q.bot], [Q.w1, AY - 6], [-Q.w1, AY - 6], [-Q.w1, Q.bot]]); g.fillStyle = lin(g, 0, top, 0, AY, [0, 'rgba(6,8,18,0)'], [1, 'rgba(6,8,18,.46)']); g.fill();
     }
     function apron(sim) {   // steel pans on a chain, over a big wheel at each end
       if (seen.y1 < 1690) return; const g = ctx, [a, b] = GG.APRON, y = a[1], pw = 62, off0 = sim.apronX % pw; plantSpr('gyrPan', -4, -6, pw + 4, 40, () => { const g = ctx; g.fillStyle = lin(g, 0, 0, 0, 26, [0, '#c5c9cd'], [0.25, '#7d838b'], [1, '#34383f']); pathOf(g, [[0, 0], [pw - 5, 0], [pw, 7], [pw - 3, 24], [6, 24], [2, 9]]); g.fill(); g.strokeStyle = 'rgba(6,8,16,.8)'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#22252b'; g.fillRect(12, 24, 30, 11); g.fillStyle = '#8a9098'; g.fillRect(22, 26, 10, 7); }, { light: 0.4 });
@@ -273,7 +257,7 @@
     }
     function dyn(sim, P) {
       const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drive(sim);
-      pocket(sim, P.dt); apron(sim); if (sim.below) lowDyn(sim); else belt(sim, sim._run); signs(sim); truck(sim, L, w); drawRockShadows({ rocks: sim.rocks }, L);
+      restReady(sim); pocket(sim); apron(sim); if (sim.below) lowDyn(sim); else belt(sim, sim._run); signs(sim); truck(sim, L, w); drawRockShadows({ rocks: sim.rocks }, L);
       for (const p of sim.fly) if (p.st === 1 && p.rock) drawRock(p, L, w); else piece(p); drawGrains(sim.parts, L);
       for (const b of sim.rocks) drawRock(b, L, w); for (const b of sim.rocks) if (b.rock.steel) steelMark(sim, b);
       mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr(sim.below ? 'gyrUnderT' : 'gyrUnder', -720, 1170, 760, 1880, () => underArt(sim.below), { light: 0.4, rimA: 0.4 }); if (sim.below && seen.y1 > 2040) plantSpr('gyrLow', 240, 2050, 1130, 2860, lowFront, { light: 0.5, rimA: 0.4 }); breaker(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 9); if (!J.hand) plantCall(J, 'hammer', sim.time); } drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
