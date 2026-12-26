@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – alle nye tekster oversatt til åtte språk (gren `st-lang`, ikke på `main` eller `live`)
+- Tysk, spansk, fransk, italiensk, polsk, portugisisk, russisk og tyrkisk (`lang-tr` er flettet inn): valget Jaw/Cone på kontoret, kjegleskiftet, kjeglekortet med deler i butikken, «Coming soon», håndboka, kortet for språk og utseende og «What's new». Ingen med språkene som morsmål har lest de nye tekstene.
+- Engelsk rettet: «Press Feed for each load» → «Tap Tip load for each load» (knappen heter Tip load). Motorboksen ved kjeglen viser «▲ High» (Overload ble kuttet).
+- Maskiner som ikke kan nås nå (`Stations.OPEN`) hoppes over i `test/i18n_scan.js`; de kommer med igjen av seg selv når de settes i `OPEN` (`--all` tar med alt nå).
+- `test/i18n_test.js` går også gjennom kjegleskiftet. Ett språk tar flere minutter: den venter seg gjennom ca. 240 skjermbilder på to telefonstørrelser.
+
 ## 2026-12-26 kveld – etter Ørjans test av kjeglen (gren `cone-shift`)
 - Steinen over kanten på materen: faller ikke lenger gjennom naboene, og bytter ikke utseende i lufta (`ConeSim.gone`, `chamberStone`).
 - Blink i bakgrunnen ved raskt knip etter en pause er borte (gjaldt alle maskiner, `sceneShow` i render.js). Man kan ikke lenger dra opp i bare himmel ved kjeglen.
@@ -158,6 +164,11 @@
 - 19 nye tekster på alle sju språk. Ny test: `test/magnet_test.js`.
 - **Metalldetektor på materen** (fra PE-400, grunnpris 45 000 = $25,110 i nye firmaer, $4,185 i gamle; Ørjan lot chatten velge): stopper materen når stål når spolen, lampe og melding, starter igjen når stålet er ute. + på materen slipper stålet gjennom.
 - **Kjøp av større knuser:** alle større størrelser kan kjøpes, ikke bare neste (`Career.tierOffers`, `buyTier(s, id)`). Test: `test/detector_test.js`.
+## 2026-12-26 – tyrkisk (gren `lang-tr`, ikke på `main` eller `live`)
+- Ørjan ba om tyrkisk etter en anmeldelse i App Store («Türkçe desteği gelsin»). `src/lang/tr.js`: alle 1331 tekster, vises som «Türkçe (Beta)» i Settings.
+- Bokstavene Ğ ğ İ Ş ş er lagt til i skriftene (`src/fonts/*-tr-*.woff2`, `build.js`). De lastes bare når en tekst bruker dem.
+- Grønne: `i18n_new --check`, `i18n_test` (tysk og tyrkisk), `i18n_scan tr`, `look_test`, `quality_test`, `battery_test`, `qa_layout`, `e2e2`, `err`, `visible_kit_test`, `econ6_test`, `qa_save`. Ingen med tyrkisk som morsmål har lest den. Ikke testet på telefon.
+- Rettet i `src/i18n.js`, bare for tyrkisk: prosenttegnet står foran tallet («%66»), og firmanavnet vises som spilleren skrev det i små etiketter («Granite & Co · 30. GÜN», ikke «GRANİTE & CO»). Test i `test/i18n_test.js`.
 
 ## 2026-12-25 – overlevering av kjegleknuseren: les `docs/KJEGLEKNUSER.md`
 - Forklarer kjøpet i spillet mot den spillbare på grenen `playable`, testsidene, planen, fellene og hva Ørjan må svare på. Bare dokumentasjon, ingen kode endret.

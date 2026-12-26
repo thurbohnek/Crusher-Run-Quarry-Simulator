@@ -1073,7 +1073,7 @@
   const NEWS = [
     { when: 'December 2026', items: [
       ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.'],
-      ['More languages', 'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.'],
+      ['More languages', 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.'],
       ['A new look', 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.'],
       ['Easier orders', 'Every order shows what it needs, and you are told in the shift when one is finished.'],
       ['Magnet and metal detector', 'The game now explains what each of them does, and shows it when the magnet takes steel.'],

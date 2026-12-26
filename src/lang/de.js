@@ -1137,7 +1137,7 @@ texts: {
 'Run the cone crusher yourself': 'Fahr den Kegelbrecher selbst',
 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Wähle vor der Schicht „Backen“ oder „Kegel“. Der Kegelbrecher macht aus deinem groben Gestein Splitt, der mehr einbringt. Drei Größen, unter „Ausrüstung“.',
 'More languages': 'Mehr Sprachen',
-'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.': 'Deutsch, Spanisch, Französisch, Italienisch, Polnisch, Portugiesisch und Russisch. Die Sprache wechselst du in den Optionen oder auf dem Startbildschirm.',
+'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Deutsch, Spanisch, Französisch, Italienisch, Polnisch, Portugiesisch, Russisch und Türkisch. Die Sprache wechselst du in den Optionen oder auf dem Startbildschirm.',
 'A new look': 'Neue Grafik',
 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.': 'Tageslicht, Schatten und mehr Tiefe. Lieber die alte? Wechsle zwischen „Neu“ und „Klassisch“ in den Optionen oder im Pausenmenü.',
 'Easier orders': 'Einfachere Aufträge',

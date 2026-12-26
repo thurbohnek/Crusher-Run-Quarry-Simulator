@@ -12,6 +12,9 @@ You only touch that file. The game code, the saves and the English texts stay as
 5. `node test/i18n_shots.js pl /tmp/shots 360 640` and look at the pictures. Shorten the words first; the CSS is shared by all languages.
 6. Commit your language file only, not `index.html` (several agents work at once; the lead builds).
 
+Machines that cannot be reached in this release (`Stations.OPEN` in `src/stations.js`) are left out of `i18n_scan.js`; put into `OPEN` they are scanned again by themselves, `--all` scans them now.
+`i18n_test.js` takes several minutes for one language: it waits its way through about 240 screens on two phone sizes.
+
 When English texts have changed: `node test/i18n_new.js pl --update` adds the new keys at the end, empty. A text without a translation is shown in English.
 
 ## The head
@@ -25,6 +28,8 @@ When English texts have changed: `node test/i18n_new.js pl --update` adds the ne
 | `date`, `date3` | the order: `{D}` day name, `{d}` number, `{M}` month, `{y}` year |
 | `plural` | `'one'` (de en es it pt: 1 / the rest), `'one2'` (fr: 0 and 1 / the rest), `'pl'`, `'ru'` (three forms) |
 | `units` | only when units are written in other letters: `{ t: 'т', mm: 'мм', m: 'м', km: 'км', kg: 'кг', kW: 'кВт', kWh: 'кВт·ч', h: 'ч', min: 'мин', 'mm/s': 'мм/с', 't/h': 'т/ч', A: 'А' }`. Used for numbers that stand alone; inside a text you write the unit yourself |
+| `pct` | `true` when the percent sign stands before the number: `66 %` → `%66` (Turkish). In a text you write it yourself |
+| `up` | `true` when capitals follow the rules of the language (Turkish i → İ): names the player typed stay as typed in labels in capitals |
 | `forms` | words in another case, see below |
 
 ## Placeholders
@@ -62,8 +67,8 @@ comes in its ordinary form. The materials (`marble`, `gneiss` …) and the produ
 `build.js` reads `src/lang/*.js` and packs them into the page: the English keys once, then a list of values per language. `src/i18n.js` watches the page and
 swaps the English text before it is drawn. The first start takes the phone's first language when the game has it, otherwise English.
 
-Letters: the page carries Polish letters for all its fonts, and Russian ones from Roboto Condensed and Russo One. They are only decoded when a text uses them.
-Western European languages need nothing more. For another alphabet (Greek, Ukrainian, Turkish, Czech …) letters must be added first: `EXTRA` in `build.js`, `ODD` in
+Letters: the page carries Polish and Turkish letters for all its fonts, and Russian ones from Roboto Condensed and Russo One. They are only decoded when a text uses them.
+Western European languages need nothing more. For another alphabet (Greek, Ukrainian, Czech …) letters must be added first: `EXTRA` in `build.js`, `ODD` in
 `test/i18n_new.js`.
 
 Not translated by the game: the store's and Google's own windows, `privacy.html`, the store pages.

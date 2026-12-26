@@ -4,7 +4,7 @@
 const fs = require('fs');
 const order = ['util','i18n','phys','rocks','machine','hand','sim','career','stations','cone','cone_station','gyratory','msim','impactor','rolls','sizer','mill','vsi','audio','look','look_machine','render','shop_pics','game'].filter(n => fs.existsSync(`src/${n}.js`));
 // The languages (src/lang/*.js, docs/LANGUAGES.md) go in packed: every English key once, then one list of values per language
-const LANGS = ['es', 'pt', 'fr', 'de', 'it', 'pl', 'ru'];   // the order in Settings; others follow by code
+const LANGS = ['es', 'pt', 'fr', 'de', 'tr', 'it', 'pl', 'ru'];   // the order in Settings; others follow by code
 const languages = (() => {
   const code = (f) => f.replace('.js', ''), rank = (c) => (LANGS.indexOf(c) + 1) || 99;
   const L = fs.readdirSync('src/lang').filter(f => /^[a-z]{2}\.js$/.test(f)).map(code).sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)).map(c => { let d = null; new Function('I18N', fs.readFileSync(`src/lang/${c}.js`, 'utf8'))({ add: (k, x) => { if (k === c) d = x; } }); if (!d) throw new Error(`src/lang/${c}.js: I18N.add('${c}', …) is missing`); return [c, d]; });
@@ -23,12 +23,13 @@ const FONTS = [
   ['Unbounded', 500, 'unbounded-latin-500-normal'], ['Unbounded', 800, 'unbounded-latin-800-normal']
 ];
 // letters the latin files do not have, only fetched by the browser when a text uses them (unicode-range), so English is drawn as before:
-// Polish from the same fonts; Russian from Roboto Condensed (for Barlow Condensed) and Russo One (for the titles)
+// Polish and Turkish from the same fonts; Russian from Roboto Condensed (for Barlow Condensed) and Russo One (for the titles)
 const EXTRA = [
-  ...[400, 500, 600, 700].flatMap(w => [['Barlow Condensed', w, 'barlow-condensed-pl-' + w, 'pl'], ['Barlow Condensed', w, 'roboto-condensed-cyr-' + w, 'cyr']]),
-  ['Saira Stencil One', 400, 'saira-stencil-one-pl-400', 'pl'], ['Saira Stencil One', 400, 'title-cyr-400', 'cyr'], ['Unbounded', 500, 'unbounded-pl-500', 'pl'], ['Unbounded', 500, 'unbounded-cyr-500', 'cyr']
+  ...[400, 500, 600, 700].flatMap(w => [['Barlow Condensed', w, 'barlow-condensed-pl-' + w, 'pl'], ['Barlow Condensed', w, 'roboto-condensed-cyr-' + w, 'cyr'], ['Barlow Condensed', w, 'barlow-condensed-tr-' + w, 'tr']]),
+  ['Saira Stencil One', 400, 'saira-stencil-one-pl-400', 'pl'], ['Saira Stencil One', 400, 'title-cyr-400', 'cyr'], ['Unbounded', 500, 'unbounded-pl-500', 'pl'], ['Unbounded', 500, 'unbounded-cyr-500', 'cyr'],
+  ['Saira Stencil One', 400, 'saira-stencil-one-tr-400', 'tr'], ['Unbounded', 500, 'unbounded-tr-500', 'tr']
 ];
-const RANGE = { pl: 'U+104-107,U+118-119,U+141-144,U+15A-15B,U+178-17C', cyr: 'U+401,U+410-44F,U+451,U+2116' };
+const RANGE = { pl: 'U+104-107,U+118-119,U+141-144,U+15A-15B,U+178-17C', tr: 'U+11E-11F,U+130,U+15E-15F', cyr: 'U+401,U+410-44F,U+451,U+2116' };
 const fontCss = '<style>/* Fonts: SIL Open Font License 1.1, see THIRD_PARTY_NOTICES.md */\n' + FONTS.map(([fam, w, f]) =>
   `@font-face{font-family:"${fam}";font-style:normal;font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(`src/fonts/${f}.woff2`).toString('base64')}) format("woff2")}`).join('\n') + '\n' + EXTRA.map(([fam, w, f, r]) =>
   `@font-face{font-family:"${fam}";font-style:normal;font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(`src/fonts/${f}.woff2`).toString('base64')}) format("woff2");unicode-range:${RANGE[r]}}`).join('\n') + '</style>';

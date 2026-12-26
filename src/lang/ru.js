@@ -2032,7 +2032,7 @@ texts: {
 'Run the cone crusher yourself': 'Конусная дробилка в твоих руках',
 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Перед сменой выбери «Щековая» или «Конусная». Конусная делает из твоего крупного камня щебень, за который платят больше. Три размера в «Технике».',
 'More languages': 'Больше языков',
-'German, Spanish, French, Italian, Polish, Portuguese and Russian. Change language in Settings or on the title screen.': 'Немецкий, испанский, французский, итальянский, польский, португальский и русский. Язык меняется в настройках или на начальном экране.',
+'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Немецкий, испанский, французский, итальянский, польский, португальский, русский и турецкий. Язык меняется в настройках или на начальном экране.',
 'A new look': 'Новый вид',
 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.': 'Дневной свет, тени и больше глубины. Нравится старый? Переключай «Новая» и «Классика» в настройках или в меню паузы.',
 'Easier orders': 'Заказы стали проще',
