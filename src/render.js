@@ -31,7 +31,7 @@ const Render = (() => {
   let SB = 0, FT = 0, FB = 0;
   function setInsets(t, b) { const k = Math.min(1, (H - WH) / Math.max(1, t + b)); SB = b; FT = t * k; FB = b * k; return (FT - FB) / 2; }
   const RC_X = {};   // (what the measuring page on a phone turns off, and its list of what was painted: Render.probe, developer mode)
-  function note(what, mpx) { if (RC_X.log) RC_X.log(what, mpx); }
+  function note(what, mpx, ms) { if (RC_X.log) RC_X.log(what, mpx, ms); }   // ms: how long it took, for work that may be dear without painting much
   function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); if (RC_X.log) note('nytt lerret', c.width * c.height / 1e6); return c; }
 
   // ---------- procedural textures ----------
@@ -692,7 +692,7 @@ const Render = (() => {
     if (PREP) { if (sim.isPlant && sim.isPlant !== 'bench') sim.near(ctx, C); scenePrep(sim, weather, C, camK, base); return; }   // (the pictures it is put together from, then the surroundings themselves)
     sceneAt = placeKey(sim, camK, base);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
-    if (Look.tag !== sceneTag) { sceneTag = Look.tag; sceneCam = null; }   // (the other look starts afresh)
+    if (Look.tag !== sceneTag) { sceneTag = Look.tag; sceneCam = null; if (SC) freeScene(SC); SC = null; }   // (the other look starts afresh)
     sceneShow(sim, weather, C, Math.round(sx * 0.5), Math.round(sy * 0.5), L, dt, camK + '|' + base + '|' + (sim.isPlant ? '' : layers.k), camK, { key: base, u: clamp((view.hour - 7.5) / 7, 0, 1) });
   }
   let sceneTag = null;
@@ -734,14 +734,14 @@ const Render = (() => {
   // one band: q is the plan (bandsOf), i which one, u how far the day has come. A generator
   let farB = null;
   function* bandGen(sim, weather, C, L, u, q, i, c) {
-    const y0 = i * q.bh - TOPM, hw = Math.ceil(q.w / 2), hh = c.height / 2, h = RS / 2, DB = DEV() && window.RC_DBG || RC_X; if (!farB || farB.width !== hw || farB.height !== hh) { drop(farB); farB = off(hw, hh); }
+    const y0 = i * q.bh - TOPM, hw = Math.ceil(q.w / 2), hh = c.height / 2, fh = Math.max(hh, Math.ceil(17000 / hw)), h = RS / 2, DB = DEV() && window.RC_DBG || RC_X; if (!farB || farB.width !== hw || farB.height !== fh) { drop(farB); farB = off(hw, fh); }   // (fh: a canvas under 128 x 129 pixels is not on the graphics chip, and every picture copied into it would be read back first)
     const f = farB.getContext('2d'), fy = -y0 / 2, B = (r, a) => ({ x0: 0, x1: 720, y0: 0, y1: H, range: r, face: a, v0: y0 / RS, v1: (y0 + c.height) / RS }), lay = () => f.setTransform(h, 0, 0, h, 0, fy);
     f.setTransform(1, 0, 0, 1, 0, fy); f.imageSmoothingQuality = 'low'; f.drawImage(layers.bgA, 0, 0, hw, Math.ceil(q.h / 2)); if (u > 0.001) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, Math.ceil(q.h / 2)); f.globalAlpha = 1; }
     lay(); if (!DB.far) drawFar(f, sim, weather, C, L, B(true, false)); yield;
     if (!Look.on) { if (!DB.far) drawFar(f, sim, weather, C, L, B(false, true)); yield; if (!DB.yard) drawYard(f, sim, weather, C); yield; }
     else { yield* Look.yard(f, sim, weather, C, L, B(false, false)); yield; drawFar(f, sim, weather, C, L, B(false, true)); yield; }
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'soft-light'; f.fillStyle = rgb(L.col, 0.22); f.fillRect(0, 0, hw, hh); f.globalCompositeOperation = 'source-over'; if (Look.on) Look.night(f, sim, C, L, h, fy);
-    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(farB, 0, 0, c.width, c.height); yield;
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(farB, 0, 0, hw, hh, 0, 0, c.width, c.height); yield;
     if (!DB.sc) yield* sceneParts(g, sim, weather, C, 0, -y0, RS);
   }
   // hours to paint for: between two of them the light goes evenly (it bends at noon, and where night begins and ends)
@@ -756,17 +756,20 @@ const Render = (() => {
   }
   function sceneWork(ms, J = sJob) {
     if (ms < 1e5 && !nearReady(J)) return false;
-    const px = J.q.w * J.q.bh * (Look.on ? 3.4 : 1.3); if (ms < 1e5) { if (!room(px)) return false; spend(px); } const t0 = performance.now(), h0 = view.hour; view.hour = J.hour;
+    const now = ms < 1e5; if (now && performance.now() < (J.rest || 0)) return false;   // (after a dear step the next pictures are left alone)
+    const px = J.q.w * J.q.bh * (Look.on ? 3.4 : 1.3); if (now) { if (!room(px)) return false; spend(px); } const t0 = performance.now(), h0 = view.hour; view.hour = J.hour;
     try { for (;;) {
       if (!J.gen) { const c = bandC(J.q.w, J.q.bh + TOPM + BOTM); J.S.push(c); J.gen = bandGen(J.sim, J.weather, J.C, J.L, J.u, J.q, J.S.length - 1, c); }
-      Look.bandY = (J.S.length - 1) * J.q.bh - TOPM; Look.bandH = J.q.h; const r = J.gen.next(); note('omgivelser', 0);
-      if (r.done) { J.gen = null; note('omgivelser', J.q.w * J.q.bh / 1e6); flush(J.S[J.S.length - 1]); if (J.S.length === J.q.n) return true; if (ms < 1e6) return false; }
-      else if (performance.now() - t0 > ms) return false;
+      Look.bandY = (J.S.length - 1) * J.q.bh - TOPM; Look.bandH = J.q.h; const t1 = performance.now(), r = J.gen.next();
+      if (r.done) { J.gen = null; flush(J.S[J.S.length - 1]); }
+      const t2 = performance.now(), c = t2 - t1; J.cost = Math.max((J.cost || 0) * 0.8, c); note('omgivelser', r.done ? J.q.w * J.q.bh / 1e6 : 0, c); if (c > 4) note('dyrt steg i omgivelser, nr ' + (J.k || 0), 0, c); J.k = r.done ? 0 : (J.k || 0) + 1;
+      if (r.done) { if (now && J.cost > 4) J.rest = t2 + Math.min(120, J.cost * (J.kind === 'next' ? 5 : 1.5)); if (J.S.length === J.q.n) return true; if (ms < 1e6) return false; }
+      else if (t2 - t0 > ms || now && t2 - t0 + J.cost > 4) { if (now && J.cost > 4) J.rest = t2 + Math.min(120, J.cost * (J.kind === 'next' ? 5 : 1.5)); return false; }
     } } finally { view.hour = h0; Look.bandY = 0; Look.bandH = 0; }
   }
   const startJob = (...a) => { dropSJob(); sJob = newJob(...a); };
   function newJob(kind, sim, weather, C, hour, key, camK) { const h0 = view.hour; view.hour = hour; const J = { kind, key, camK, sim, weather, C: Object.assign({}, C), hour, L: lightAt(hour, weather), u: clamp((hour - 7.5) / 7, 0, 1), q: bandsOf(), S: [], gen: null }; view.hour = h0; return J; }
-  function takeJob(key, camK, C) { const old = SC; sceneWas = sceneAt; SC = { q: sJob.q, h: sJob.hour, A: sJob.S, M: sJob.S.slice(), B: null, hb: 0, t: 0 }; sJob = null; if (old) freeScene(old); sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; }
+  function takeJob(key, camK, C) { const old = SC; sceneWas = sceneAt; SC = { q: sJob.q, h: sJob.hour, A: sJob.S, M: sJob.S.slice(), B: null, hb: 0, t: 0, ck: camK }; sJob = null; if (old) freeScene(old); sceneKey = key; sceneCk = camK; SC.cam = sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; }
   function freeScene(S) { giveBands(S.M.filter((c, i) => c !== S.A[i])); giveBands(S.A); giveBands(S.B); }
   // puts the shown picture on the screen, at x, y and k times its size
   function putScene(x, y, kx, ky = kx) {
@@ -783,9 +786,12 @@ const Render = (() => {
   function sceneShow(sim, weather, C, sx, sy, L, dt, key, camK, baseK) {
     const show = () => { if (SC.q.w === cv.width && SC.q.h === cv.height) putScene(sx, sy, 1); else putScene(sx, sy, cv.width / SC.q.w, cv.height / SC.q.h); };
     { const place = (k) => k.slice(0, k.indexOf('|')); if (SC && sceneWas && place(sceneWas) !== place(sceneAt)) { dropSJob(); dropPlanes(); if (sceneH === H) keepScene(sceneWas, SC); else freeScene(SC); SC = null; } }   // another place: this one is kept for the way back
-    if (!SC && kept.has(sceneAt)) { const S = kept.get(sceneAt); kept.delete(sceneAt); if (S.q.w === cv.width && S.q.h === cv.height) { SC = S; sceneWas = sceneAt; sceneKey = key; sceneCk = camK; sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; } else freeScene(S); }
+    if (!SC && kept.has(sceneAt)) { const S = kept.get(sceneAt); kept.delete(sceneAt); if (S.q.w === cv.width && S.q.h === cv.height) { SC = S; sceneWas = sceneAt; sceneKey = key; sceneCk = SC.ck = camK; SC.cam = sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; } else freeScene(S); }
+    // (a screen a little higher or lower, a bar that came or went, or the rounding of another resolution: stretched until the new one is painted)
+    if (SC && sceneH !== H && Math.abs(sceneH / H - 1) < 0.05) { sceneH = H; sceneKey = ''; }
+    if (SC && !sceneCam && SC.cam && sceneH === H) { sceneCam = SC.cam; sceneCk = SC.ck; }   // (the same place after something else was painted in between: what it has is shown until the new is done)
     if (!SC || !sceneCam || sceneH !== H) {   // the first picture (or a screen of another shape): at once. Another resolution only stretches the old one for a moment
-      startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return;
+      note('hele omgivelsene (' + (!SC ? 'nytt sted' : sceneH !== H ? 'ny høyde' : 'nytt kamera') + ')', 0); startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return;
     }
     if (key === sceneKey) {
       if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
@@ -2042,7 +2048,7 @@ const Render = (() => {
     if (jobs.size) jobT = idle(pump);
   }
   // and a little in every picture, so what a running game waits for (the weather of a new day, a stockpile's new colour) gets done
-  const JOB_MS = 4; function workNow() { if (!jobs.size) return; const t0 = performance.now(); work(() => performance.now() - t0 < JOB_MS); note('himmel, fjell eller maskinlag', 0); }
+  const JOB_MS = 4; function workNow() { if (!jobs.size) return; const t0 = performance.now(); work(() => performance.now() - t0 < JOB_MS); note('himmel, fjell eller maskinlag', 0, performance.now() - t0); }
   function* skyGen(save, weather, k) {
     const bg = Look.on ? (h) => Look.skyGen(save, weather, h, k / 2) : function* (h) { return buildBg(save, weather, h, k / 2); };
     const a = yield* bg(7.5); settle(a); yield; const b = yield* bg(14.5); settle(b); yield;
@@ -2645,7 +2651,15 @@ const Render = (() => {
   let litBudget = 0, silBudget = 0, wetNow = false, prepAt = -1, prepIx = 0, prepEnd = 0; const PREP_MS = 3, need = [[], [], [], []], needA = [];
   // only the jaw's own picture (frame) sets the base and back; another machine's picture starts without them
   let baseF = -1; const fresh = () => { if (baseF !== frameNo) { base = false; back = 0; } };
-  const timeLeft = () => performance.now() < prepEnd;
+  const timeLeft = () => performance.now() < prepEnd, lateStones = [];
+  // all the stones of another machine (the lists it has), before the first of them is drawn
+  function prepAll(sim, L, weather) { wetNow = !!(weather && weather.wet > 0.5); const A = [], W = lateStones.splice(0); if (sim) for (const k of ['rocks', 'fly', 'trap']) if (Array.isArray(sim[k])) for (const b of sim[k]) if (b.rock && b.rock.poly) A.push(b); prepStones(A, L);
+    const q0 = QK, z0 = view.camZ; try { for (const { b, q, z } of W) {   // (a machine on the storey above or below has a scale of its own)
+      if (spriteBudget <= 0 && litBudget < 1) break; const r = b.rock; if (!r || r.pf === frameNo) continue; QK = q; view.camZ = z;
+      if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); } if (needSprite(r) && spriteBudget > 0) { paintSprite(r); if (!timeLeft()) spriteBudget = 0; }
+      if (r.cv && litBudget >= 1 && cellNeed(r, b.a, 0, L, z * RS)) { litBudget--; paintCell(r, b.a, 0, L, z * RS); if (!timeLeft()) litBudget = 0; }
+    } } finally { QK = q0; view.camZ = z0; }
+  }
   function prepStones(list, L) {
     fresh(); silBudget = 12; const n = list.length, spx = view.camZ * RS; prepAt = frameNo; prepEnd = performance.now() + (spriteBudget > 100 ? 1e9 : PREP_MS); if (!n) return;
     for (const q of need) q.length = 0;
@@ -2698,10 +2712,9 @@ const Render = (() => {
     if (RC_X.stones) return;
     const r = b.rock, x = b.x - b.vx * back, y = b.y - b.vy * back, a = b.a - b.w * back; wetNow = !!(weather && weather.wet > 0.5);
     if (r.pf !== frameNo) {   // a machine that did not call prepStones: here, one stone at a time
-      if (prepAt !== frameNo) { fresh(); prepAt = frameNo; prepEnd = performance.now() + PREP_MS; if (litBudget < 6) litBudget = 6; } r.pf = frameNo;
-      if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }
-      if (needSprite(r) && spriteBudget > 0) { paintSprite(r); if (!timeLeft()) spriteBudget = Math.min(spriteBudget, 0); }
-      if (r.cv && litBudget >= 1 && !hid(x, y, r.rad * 1.2) && cellNeed(r, b.a, 0, L, view.camZ * RS)) { litBudget--; paintCell(r, b.a, 0, L, view.camZ * RS); if (!timeLeft()) litBudget = 0; }
+      // (never between two copies from the sheets: writing to a sheet that has been copied from in this picture makes the browser copy
+      // the whole sheet first, 2 Mpx a time. It waits for the next picture)
+      if (prepAt !== frameNo) prepAll(null, L, weather); if (r.pf !== frameNo) { r.pf = frameNo; if (needSprite(r) || cellNeed(r, b.a, 0, L, view.camZ * RS)) lateStones.push({ b, q: QK, z: view.camZ }); }
     }
     if (hid(x, y, r.rad * 1.2)) return;
     if (r.cv && r.pcv) r.pcv = null;   // own sprite ready: let the parent's go

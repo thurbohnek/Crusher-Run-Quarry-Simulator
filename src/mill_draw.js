@@ -82,7 +82,7 @@
     function shadeV(g, x0, y0, x1, y1, st) { const c = g.createLinearGradient(0, y0, 0, y1); for (const [t, a] of st) c.addColorStop(t, `rgba(6,8,16,${a})`); g.fillStyle = c; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
     function shadeH(g, x0, y0, x1, y1, st) { const c = g.createLinearGradient(x0, 0, x1, 0); for (const [t, a] of st) c.addColorStop(t, `rgba(6,8,16,${a})`); g.fillStyle = c; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
     // ---------- small stones: stamped from one sheet (colour x size x shape x sixteen directions), so a stone is one copy ----------
-    const N = 2048; let sheet = null, sets = new Map(), sx = 0, sy = 0, sh = 0, tag = '', budget = 0, bf = -1, first = 0;
+    const N = 2048; let sheet = null, sets = new Map(), sx = 0, sy = 0, sh = 0, tag = '', bf = -1, first = 0; const want = new Map();
     const SHAPES = [[1, 0.12, 0.5, 0.86, -0.3, 0.92, -0.95, 0.35, -0.8, -0.55, -0.05, -0.98, 0.72, -0.7], [0.95, 0.3, 0.25, 0.9, -0.62, 0.72, -1, -0.1, -0.45, -0.85, 0.5, -0.88], [1, -0.15, 0.7, 0.72, -0.1, 0.95, -0.85, 0.5, -0.92, -0.4, -0.2, -0.9, 0.6, -0.78], [0.9, 0.45, 0.05, 0.96, -0.8, 0.6, -0.96, -0.3, -0.3, -0.95, 0.85, -0.5]];
     function wipe() { sets.clear(); sx = sy = sh = 0; if (sheet) { const g = sheet.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N); } }
     function bake(col, ci, step, fl, soil) {
@@ -102,13 +102,17 @@
     const colOf = (p) => { const m = p.mat; if (m._gc) return m._gc[p.ci]; const f = (t) => /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(t), hx = (t) => [1, 3, 5].map(i => parseInt(t.substr(i, 2), 16)); m._gc = [0, 1, 2, 3].map(i => m.soil ? hx(m.soilC[i]) : f(m.grav[i]).slice(1, 4).map(Number)); return m._gc[p.ci]; };
     // these machines are stepped right up to the moment of the picture, so nothing is drawn behind its place (back belongs to the jaw)
     function lens(f) { const b = back; back = 0; try { f(); } finally { back = b; } }
+    function ask(p, px) { if (px < 1.1) return; const st = Math.min(10, Math.ceil(Math.log2(px) * 2 - 0.01)), fl = p.flat > 0.42 ? 1 : 0, mk = p.mat._gk || (p.mat._gk = Object.keys(MATS).indexOf(p.mat.key) + 1), key = mk * 1024 + p.ci * 256 + fl * 128 + st; if (!sets.has(key)) want.set(key, [colOf(p), p.ci, st, fl, p.soil]); }
     function stones(list, test) {
-      const spx = view.camZ * RS; if (tag !== Look.tag) { tag = Look.tag; wipe(); first = frameNo; } if (bf !== frameNo) { bf = frameNo; budget = frameNo - first < 3 ? 30 : 1; }
+      const spx = view.camZ * RS; if (tag !== Look.tag) { tag = Look.tag; wipe(); first = frameNo; } if (bf !== frameNo) {   // (painted before the first copy of the picture, never between two: then the browser would copy the whole sheet)
+        bf = frameNo; let n = frameNo - first < 3 ? 30 : 2; for (const [key, a] of want) { if (n-- <= 0) break; want.delete(key); if (!sets.has(key)) sets.set(key, bake(...a)); }
+        if (frameNo === first) for (const p of list) ask(p, p.r * spx); for (const [key, a] of want) { if (frameNo !== first) break; want.delete(key); sets.set(key, bake(...a)); }
+      }
       for (let i = 0; i < list.length; i++) {
         const p = list[i], r = p.r; if (test && !test(p)) continue; const x = p.x, y = p.y; if (x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1) continue; const px = r * spx;
         if (px < 1.1) { ctx.fillStyle = p.c; ctx.fillRect(x - r, y - r * 0.8, r * 1.9, r * 1.6); continue; }
         const st = Math.min(10, Math.ceil(Math.log2(px) * 2 - 0.01)), fl = p.flat > 0.42 ? 1 : 0, mk = p.mat._gk || (p.mat._gk = Object.keys(MATS).indexOf(p.mat.key) + 1), key = mk * 1024 + p.ci * 256 + fl * 128 + st; let T = sets.get(key);
-        if (!T) { if (budget > 0) { budget--; T = bake(colOf(p), p.ci, st, fl, p.soil); sets.set(key, T); } else { for (let d = 0; d < 9 && !T; d++) for (let c = 0; c < 4 && !T; c++) { const q = mk * 1024 + ((p.ci + c) & 3) * 256 + fl * 128 + st; T = (d <= 10 - st && sets.get(q + d)) || (d < st && sets.get(q - d)); } if (!T) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, 6); ctx.fill(); continue; } } }
+        if (!T) { want.set(key, [colOf(p), p.ci, st, fl, p.soil]); { for (let d = 0; d < 9 && !T; d++) for (let c = 0; c < 4 && !T; c++) { const q = mk * 1024 + ((p.ci + c) & 3) * 256 + fl * 128 + st; T = (d <= 10 - st && sets.get(q + d)) || (d < st && sets.get(q - d)); } if (!T) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, 6); ctx.fill(); continue; } } }
         const q = Math.round(p.rot / TAU * 16) & 15, d = T.n * r / T.r; ctx.drawImage(sheet, T.x + (q & 7) * T.n, T.y + (q >> 3) * T.n, T.n, T.n, x - d / 2, y - d / 2, d, d);
       }
     }
