@@ -2256,7 +2256,14 @@
     else if (Math.hypot(n.x - p.x, n.y - p.y) < 0.5) return;
     st.C.ox += clamp(n.x - p.x, -120, 120) * k; st.C.oy += clamp(n.y - p.y, -120, 120) * k; staFree(); staClamp();
   }
+  // a block on its way up: the view eases down until it hangs in sight under the map, and back when the hoist is empty
+  function staHoist(dt) {
+    const s = st.sim, L = s.hand && s.lift; if (!L) { if (st.hoisted) { st.hoisted = false; staView('near'); } return; }
+    if (L.ph !== 'up' && !(L.ph === 'hang' && L.hangT < 0.8)) return; const w = wrap.getBoundingClientRect(), top = ($('plantMap').getBoundingClientRect().bottom - w.top) * 720 / (w.width || 1) + 14, d = top - (st.C.oy + s.liftBox().y0 * st.C.Z);
+    if (d > 0) { st.hoisted = true; staFree(); st.C.oy += Math.min(d, 900 * dt); }
+  }
   function staCam(dt) {   // eased towards the chosen view
+    staHoist(dt);
     const g = st.goal, C = st.C; if (!g) return; const k = 1 - Math.exp(-dt * 8), Z = Math.exp(Math.log(C.Z) + (Math.log(g.Z) - Math.log(C.Z)) * k), f = Math.abs(g.Z - C.Z) > 1e-5 ? (Z - C.Z) / (g.Z - C.Z) : k;
     C.Z = Z; C.ox += (g.ox - C.ox) * f; C.oy += (g.oy - C.oy) * f; if (Math.abs(Z / g.Z - 1) < 0.002 && Math.abs(C.ox - g.ox) + Math.abs(C.oy - g.oy) < 0.6) { st.C = { ...g }; st.goal = null; }
   }
