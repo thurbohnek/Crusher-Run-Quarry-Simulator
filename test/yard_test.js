@@ -1,26 +1,38 @@
-// The other machines in the yard ("Show all", src/yard_draw.js): every machine alone and together, for every jaw and both looks. Without a browser.
-// Is everything in the picture, does nothing stand in anything else, does a finger find it, what does a picture cost. node test/yard_test.js
+// The whole plant on one line ("Show all", src/yard_draw.js): every set of machines, every jaw, both looks. Without a browser.
+// Is the stone led from right to left, coarse to fine, does everything stand on the ground, does nothing stand in anything else, is it all in
+// the picture, does a finger find it, does the backdrop move evenly, what does a picture cost. node test/yard_test.js
+// (that nothing is painted below the ground line: test/yard_shot.js, pixel by pixel)
 const { load } = require('./fake_canvas'); const w = load(); let fails = 0, n = 0;
-const ok = (c, t) => { n++; if (!c) { fails++; console.log('FAIL', t); } };
-const S = { sikt: true }, C = Object.assign({ kjegle: true }, S), I = Object.assign({ hsi: true }, S);
-const SETS = { none: {}, cone: C, cone250: { ...C, cone: 1 }, cone600: { ...C, cone: 2, screen2: true, power: true }, hsi: I, vsi: { vsi: true }, coneVsi: { ...C, vsi: true }, hsiVsi: { ...I, vsi: true }, mill: { mill: true }, rolls: { rolls: true }, millRolls: { mill: true, rolls: true }, sizer: { sizer: true }, gyr: { gyr: true }, gyrSizer: { gyr: true, sizer: true },
-  gyrMill: { gyr: true, mill: true }, gyrCone: { ...C, gyr: true }, coneRolls: { ...C, rolls: true }, all: { ...C, vsi: true, gyr: true, sizer: true, mill: true, rolls: true, cone: 2, screen2: true, power: true, wash: true, rail: true, early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, scalper: true, lights: true } };
-const WANT = (up) => ['kjegle', 'hsi', 'vsi', 'mill', 'rolls', 'sizer', 'gyr'].filter(k => up[k]).map(k => k === 'kjegle' ? 'cone' : k).sort().join();
+const ok = (c, t) => { n++; if (!c) { fails++; if (fails < 40) console.log('FAIL', t); } };
+const S = { sikt: true }, C = { kjegle: true, ...S }, I = { hsi: true, ...S }, KIT = { screen2: true, power: true, wash: true, rail: true, early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, scalper: true, lights: true };
+const SETS = { none: {}, sikt: S, kit: KIT, cone: C, cone250: { ...C, cone: 1 }, cone600: { ...C, cone: 2 }, hsi: I, vsi: { vsi: true }, coneVsi: { ...C, vsi: true }, hsiVsi: { ...I, vsi: true }, mill: { mill: true }, rolls: { rolls: true }, millRolls: { mill: true, rolls: true }, sizer: { sizer: true }, sizerMill: { sizer: true, mill: true }, gyr: { gyr: true }, gyrSizer: { gyr: true, sizer: true }, gyrMill: { gyr: true, mill: true }, gyrCone: { ...C, gyr: true }, coneRolls: { ...C, rolls: true }, all: { ...C, ...KIT, cone: 2, vsi: true, gyr: true, sizer: true, mill: true, rolls: true } };
+const STAGE = { gyr: 1, cone: 2, hsi: 2, sizer: 2, mill: 3, rolls: 3, vsi: 3 }, WANT = (up) => ['kjegle', 'hsi', 'vsi', 'mill', 'rolls', 'sizer', 'gyr'].filter(k => up[k]).map(k => k === 'kjegle' ? 'cone' : k).sort().join();
+let widest = 0;
 for (const [name, up] of Object.entries(SETS)) for (const tier of [0, 1, 2, 3, 4]) for (const look of ['new', 'classic']) {
-  const t = `${name} PE${tier} ${look}: `; w.scene({ tier, up, look, view: 'all', secs: 0.2, frames: 3, pile: 300, weather: 'sun', h: tier % 2 ? 640 : 844, w: tier % 2 ? 360 : 390 });
-  const sim = w.S().sim, L = Render.yardLayout(sim), cam = Render.camFor(sim), mm = sim.mmpx, H = cv.height / Render.RS; ok((L ? L.ids.slice().sort().join() : '') === WANT(up), t + 'the machines are ' + (L && L.ids));
-  if (!L) { ok(Render.yardHit(360, 640) === null, t + 'a tap finds something'); continue; }
-  const X = (v) => cam.ox + v / mm * cam.Z, Y = (v) => cam.oy + (1130 - (v + L.h) / mm) * cam.Z, css = cv.width / Render.RS / parseFloat(cv.style.width), seen = [];
-  for (const id of L.ids) { const m = L.m[id], cx = X(m.x), cy = Y((m.f + m.y + m.H) / 2); ok(X(m.x - m.w) >= 0 && X(m.x + m.w) <= 720 && Y(m.y + m.H) > 215 && Y(m.f) < H - 345, t + id + ' is not all in the picture'); ok(Render.yardHit(cx, cy) === id, t + id + ' is hit as ' + Render.yardHit(cx, cy));
-    // the finger may miss by 21 css px sideways where nothing else is near
-    ok(Render.yardHit(cx - 21 * css, cy) === id, t + id + ' is not found 21 px beside it'); seen.push([m.x - m.w, m.x + m.w, m.f, m.y + m.H, id]); }
-  for (let i = 0; i < seen.length; i++) for (let j = 0; j < i; j++) { const a = seen[i], b = seen[j]; ok(a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] + 1 || b[3] <= a[2] + 1, t + a[4] + ' stands in ' + b[4]); }
-  for (const p of L.piles) for (const c of L.cols) { const r = p.h / 0.72; ok(p.x + r <= c.x - c.w + 200 || p.x - r >= c.x + c.w - 200, t + 'a pile lies in a tower'); }
-  ok(L.belts.every(b => Math.abs((b.y1 - b.y0) / (b.x1 - b.x0)) < 1), t + 'a belt is steeper than 45 degrees: ' + L.belts.map(b => (Math.atan(Math.abs((b.y1 - b.y0) / (b.x1 - b.x0))) * 57.3).toFixed(0)));
-  { const F = Machine.G.FEED; ok(Render.yardHit(cam.ox + (tier ? 300 : 500) * cam.Z, cam.oy + 700 * cam.Z) === 'jaw', t + 'the jaw is hit as ' + Render.yardHit(cam.ox + 300 * cam.Z, cam.oy + 700 * cam.Z)); void F; }
-  ok(Render.yardHit(360, 40) === null, t + 'the sky is a machine'); Render.resetView(); for (let i = 0; i < 2; i++) w.draw(0.016); ok(Render.yardHit(360, 640) === null, t + 'a tap close up goes to the yard');
+  const t = `${name} PE${tier} ${look}: `; w.scene({ tier, up, look, view: 'all', secs: 0.2, frames: 2, pile: 300, weather: 'sun', h: tier % 2 ? 640 : 832, w: tier % 2 ? 360 : 384 });
+  const sim = w.S().sim, L = Render.yardLayout(sim), mm = sim.mmpx, H = cv.height / Render.RS, cam = Render.camFor(sim), F = Machine.G.FEED; ok(L.ids.slice().sort().join() === WANT(up), t + 'the machines are ' + L.ids);
+  const X = (v) => cam.ox + v / mm * cam.Z, Y = (v) => cam.oy + (1130 - v / mm) * cam.Z, css = cv.width / Render.RS / parseFloat(cv.style.width); widest = Math.max(widest, L.B - L.A);
+  ok(Y(0) > H * 0.66 && Y(0) < H - 330, t + 'the ground line is at ' + (Y(0) / H).toFixed(2) + ' of the height');
+  // on the ground, never below it
+  ok(L.belts.every(b => b.y0 > 0 && b.y1 > 0), t + 'a belt under the ground'); for (const id of L.ids) ok(L.m[id].y >= 0, t + id + ' under the ground');
+  // coarse to the right, fine to the left; each belt goes to the left and starts where the last one ended
+  for (const a of L.ids) for (const b of L.ids) if (STAGE[a] < STAGE[b]) ok(L.m[a].x > L.m[b].x, t + a + ' is not to the right of ' + b); for (const id of L.ids) ok(L.m[id].x < -1000, t + id + ' stands in the jaw'); ok(L.belts.every(b => b.x1 < b.x0), t + 'a belt runs to the right');
+  { const low = L.belts.filter(b => !b.high && !b.share), st = sim.stacker().head.x * mm; if (L.ids.length) { ok(L.G.some(g => g.direct) || Math.abs(low[0].x0 - st) < 2500, t + 'the first belt does not start at the heap'); for (let i = 1; i < low.length; i++) ok(low[i].x0 <= low[i - 1].x0 && low[i].x0 >= low[i - 1].x1 - 200, t + 'belts ' + i + ' do not meet: ' + low[i].x0.toFixed(0) + ' ' + low[i - 1].x1.toFixed(0)); ok(Math.abs(low[low.length - 1].x1 - L.piles[0]) < 1500, t + 'the last belt misses the pile'); } }
+  ok(L.belts.every(b => Math.abs((b.y1 - b.y0) / (b.x1 - b.x0)) < 1), t + 'a belt is steeper than 45 degrees');
+  // nothing in anything else
+  const box = L.ids.map(id => { const m = L.m[id]; return [m.x - m.w, m.x + m.w, id]; }).concat(Object.entries(L.at).map(([id, a]) => [a.x, a.x + a.w, id]), [[-900, F.x1 * mm + 12000, 'jaw']]); if (L.piles) L.piles.forEach((x, i) => box.push([x - 3300, x + 3300, 'pile' + i]));
+  for (let i = 0; i < box.length; i++) for (let j = 0; j < i; j++) ok(box[i][1] <= box[j][0] + 60 || box[j][1] <= box[i][0] + 60, t + box[i][2] + ' stands in ' + box[j][2]);
+  const seen = {}; for (const id of L.ids) { const m = L.m[id], cx = X(m.x), top = Y(L.top), cy = Y(m.H / 2); ok(X(m.x - m.w) >= -2 && X(m.x + m.w) <= 722 && top > 200, t + id + ' is not all in the picture'); ok(Render.yardHit(cx, cy) === id, t + id + ' is hit as ' + Render.yardHit(cx, cy)); ok(Render.yardHit(cx, cy - 22 * css) === id, t + id + ' is not found 22 px above'); seen[id] = 1; }
+  ok(Render.yardHit(X(F.x0 * mm + 300), Y(700)) === 'jaw', t + 'the jaw is hit as ' + Render.yardHit(X(F.x0 * mm + 300), Y(700))); ok(Render.yardHit(360, 40) === null, t + 'the sky is a machine');
+  if (tier % 2) continue;
+  // from "Show all" to the close-up: the backdrop grows and moves a little at each step, never a jump
+  let P = cam; const q0 = { k: 1, y: 0 }; for (let i = 0; i < 60; i++) { Render.zoomAt(sim, 360, H * 0.6, 1.05); const c = Render.camFor(sim); for (const pl of ['range', 'face']) { const M = Look.planeMap(pl, sim, P, c), y = M.ty + M.k * H * 0.6 - H * 0.6; ok(M.k >= 0.999 && M.k < 1.035 && Math.abs(y) < 14 && Math.abs(M.tx + M.k * 360 - 360) < 6, t + `${pl} jumps at step ${i}: ${M.k.toFixed(3)} ${y.toFixed(1)} ${(M.tx + M.k * 360 - 360).toFixed(1)}`); if (pl === 'face') q0.k *= M.k; } P = c; } ok(q0.k > 1.05 && q0.k < 3, t + 'the face grows ' + q0.k.toFixed(2) + ' times');
+  // all the way left and right: everything can be brought into the picture
+  Render.showAll(sim); for (const d of [900, -900]) { for (let i = 0; i < 40; i++) Render.panBy(sim, d, 0); const c = Render.camFor(sim); for (const [a, b, id] of box) if (d > 0 ? b < L.A : a > L.B) ok(d > 0 ? c.ox + a / mm * c.Z > -700 : c.ox + b / mm * c.Z < 1420, t + id + ' cannot be reached'); }
+  Render.resetView(); for (let i = 0; i < 2; i++) w.draw(0.016); ok(Render.yardHit(360, 640) === null, t + 'a tap close up goes to the yard');
 }
-// what a picture costs: with every machine in the yard and with none, and every state of the lamps
+console.log('widest "Show all": ' + (widest / 1000).toFixed(1) + ' m');
+// what a picture costs with every machine there and every state of the lamps
 for (const look of ['classic', 'new']) {
   w.full({ tier: 4, kit: true, view: 'all', look, warm: 5 }); const up = w.S().sim.up; for (const k of ['cone', 'vsi', 'gyr', 'sizer', 'mill', 'rolls', 'kjegle', 'sikt']) up[k] = true; Render.showAll(w.S().sim); for (let i = 0; i < 400; i++) w.pic();
   const P = CanvasRenderingContext2D.prototype, o = {}, c = { drawImage: 0, fill: 0, stroke: 0, createLinearGradient: 0, createRadialGradient: 0 }, src = new Set(); for (const k in c) { o[k] = P[k]; P[k] = function (...a) { if (/at (?:Object\.)?(live|lights|copy)\b/.test(new Error().stack)) { c[k]++; if (k === 'drawImage') src.add(a[0]); } return o[k].apply(this, a); }; }

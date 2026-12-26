@@ -45,7 +45,7 @@
       });
       // the finished stone: heaps to the left, under one long belt
       const pileCx = head - 1300; let left = head - 13300; L.A = head - (up.sikt ? 12600 : 8600);
-      if (ids.length) { const x = edge - 3700 / 0.72, P = up.sikt ? [x - 900, x - 8200, x - 15000] : [x - 1000]; if (up.sikt) { belt(from, edge, low, x, 4300, { legs: 2 }); belt(from, x - 150, 4150, P[2] - 300, 4150, { flat: 1, high: 1 }); } else belt(from, edge, low, x, 4300, { legs: 2 }); L.piles = P; L.shift = P[0] - pileCx; left = up.sikt ? P[2] - 5200 : P[0] - 12300; L.A = P[0] - (ids.length > 3 ? 1500 : 5200); }
+      if (ids.length) { const x = edge - 3700 / 0.72, P = up.sikt ? [x - 900, x - 8200, x - 15000] : [x - 1000]; if (up.sikt) { belt(from, edge, low, x, 4300, { legs: 2 }); belt(from, x - 150, 4150, P[2] - 300, 4150, { flat: 1, high: 1 }); } else belt(from, edge, low, x, 4300, { legs: 2 }); L.piles = P; L.shift = P[0] - pileCx; left = up.sikt ? P[2] - 5200 : P[0] - 12300; L.A = ids.length > 3 ? edge - 1300 : P[0] - 5200; }
       else if (up.sikt) left = head - 13500;
       // the rest of what he has bought: to the left of the piles, and to the right of the ramp
       const put = (id, w, gap = 900) => { left -= w + gap; L.at[id] = { x: left, w }; }; L.xr = F.x1 * mm + 21600; const putR = (id, w, gap = 1200) => { L.at[id] = { x: L.xr, w }; L.xr += w + gap; };
