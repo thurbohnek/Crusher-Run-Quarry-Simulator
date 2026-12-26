@@ -1,5 +1,6 @@
 // Pictures of the yard with the other machines, in a real browser, and a check that nothing goes wrong while the view moves:
 // flock /tmp/pw.lock node test/yard_shot.js <outdir> [names,comma|every] [new,classic]
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { chromium } = require('playwright'), fs = require('fs'), { html } = require('./look_page');
 const KIT = { early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, vfd: true, lights: true, scalper: true }, ALL = { sikt: true, kjegle: true, vsi: true, gyr: true, sizer: true, mill: true, rolls: true }, BIG = Object.assign({}, KIT, ALL, { loader: 3, cone: 2, screen2: true, power: true, wash: true, rail: true });
 const SC = { big: { tier: 4, css: 225, up: BIG, pile: 900 }, all0: { tier: 0, up: ALL, pile: 200 }, all2: { tier: 2, up: ALL, pile: 400 }, cone: { tier: 2, up: { sikt: true, kjegle: true, scalper: true, loader: 2 }, pile: 600 }, hsivsi: { tier: 1, up: { sikt: true, hsi: true, vsi: true }, pile: 300 }, mill: { tier: 0, up: { mill: true }, pile: 200 }, lines: { tier: 3, up: { gyr: true, sizer: true, mill: true }, pile: 400 },

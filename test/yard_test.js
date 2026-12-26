@@ -2,6 +2,7 @@
 // Is the stone led from right to left, coarse to fine, does everything stand on the ground, does nothing stand in anything else, is it all in
 // the picture, does a finger find it, does the backdrop move evenly, what does a picture cost. node test/yard_test.js
 // (that nothing is painted below the ground line: test/yard_shot.js, pixel by pixel)
+if (!process.env.ASLEEP) { console.log("asleep: the plant of many machines is not in this release (docs/CONE-SHIFT.md). ASLEEP=1 runs it"); process.exit(0); }
 const { load } = require('./fake_canvas'); const w = load(); let fails = 0, n = 0;
 const ok = (c, t) => { n++; if (!c) { fails++; if (fails < 40) console.log('FAIL', t); } };
 const S = { sikt: true }, C = { kjegle: true, ...S }, I = { hsi: true, ...S }, KIT = { screen2: true, power: true, wash: true, rail: true, early: true, sales: true, stockloader: true, blast: true, truck2: true, grapple: true, lines: 2, scalper: true, lights: true };

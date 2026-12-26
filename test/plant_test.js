@@ -2,6 +2,7 @@
 // how often a problem comes, the gap between two, none in the first seconds or while he is busy, the crew, better parts, and the money.
 // node test/plant_test.js
 const load = require('./load'), L = load(load.all()), { Stations, Plant, Career } = L;
+L.Stations.OPEN.push('mill', 'vsi', 'rolls', 'sizer', 'gyr', 'hsi');   // (asleep in this release)
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 const co = (up) => { const s = Career.newGame('P'); Object.assign(s.up, up); return s; }, all = co({ kjegle: true, vsi: true, mill: true, rolls: true, gyr: true, sizer: true }), ids = ['jaw', ...Stations.owned(all).map(d => d.id)];
 ok(ids.length === 7, 'owned: ' + ids.join(' '));
