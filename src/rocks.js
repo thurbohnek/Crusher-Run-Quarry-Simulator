@@ -255,6 +255,27 @@ const Rocks = (() => {
   const pool = new Map(); let poolPx = 0;
   const POOL_PX = 6e6, POOL_PER = 40;
   const bucket = (n) => n <= 64 ? Math.ceil(n / 8) * 8 : n <= 256 ? Math.ceil(n / 16) * 16 : Math.ceil(n / 64) * 64;
+  // The sprites themselves lie together on a few sheets: a canvas of its own for each stone was a new picture for the graphics chip every
+  // time a stone broke, a millisecond or more on a phone. A slot looks like a small canvas (width, height) at x, y of the sheet c.
+  // Nothing may be written to a sheet that has been copied from in the same picture (render.js: all sprites first, then the cells)
+  const SH = 1024, SHEETS = 5, sheets = []; let now = 0; const tick = (t) => { now = t; };
+  // A slot nobody has asked for in a while (its stone is gone without a word) is taken back when the sheets are full: width 0, paint it again
+  function reclaim() { let n = 0; for (const P of sheets) for (const c of [...P.live]) if (now - c.used > 40) { giveCanvas(c); n++; } return n; }
+  function takeSlot(n) {
+    if (typeof document === 'undefined') return null; if (n > 256) return null;
+    for (let t = 0; t < 2; t++) {
+      for (const P of sheets) for (const r of P.rows) if (r.n === n && r.free.length) return slot(P, r);
+      for (const P of sheets) {   // a row nobody uses, high enough and not much too high, or a new one
+        const e = P.rows.find(r => r.live === 0 && r.h >= n && r.h <= n * 1.3 + 8); if (e) { e.n = n; e.free.length = 0; for (let x = Math.floor(SH / n) - 1; x >= 0; x--) e.free.push(x * n); return slot(P, e); }
+        if (P.y + n <= SH) { const r = { y: P.y, h: n, n, free: [], live: 0 }; for (let x = Math.floor(SH / n) - 1; x >= 0; x--) r.free.push(x * n); P.y += n; P.rows.push(r); return slot(P, r); }
+      }
+      if (sheets.length >= SHEETS) { if (t || !reclaim()) return null; continue; } const c = document.createElement('canvas'); c.width = c.height = SH; sheets.push({ c, g: c.getContext('2d'), rows: [], y: 0, live: new Set() });
+    }
+    return null;
+  }
+  function slot(P, r) { r.live++; const c = { sheet: P.c, g: P.g, x: r.free.pop(), y: r.y, width: r.n, height: r.n, row: r, P, used: now }; P.live.add(c); return c; }
+  // the sprite on g, sz units wide, its middle at 0,0
+  function putSprite(g, c, sz) { if (c.sheet) g.drawImage(c.sheet, c.x, c.y, c.width, c.height, -sz / 2, -sz / 2, sz, sz); else g.drawImage(c, -sz / 2, -sz / 2, sz, sz); }
   function takeCanvas(size) {
     const l = pool.get(size);
     if (l && l.length) { poolPx -= size * size; return l.pop(); }
@@ -262,7 +283,7 @@ const Rocks = (() => {
     const c = document.createElement('canvas'); c.width = c.height = size; return c;
   }
   function giveCanvas(c) {
-    if (!c || !c.width) return;
+    if (!c || !c.width) return; if (c.sheet) { c.P.live.delete(c); c.row.free.push(c.x); if (--c.row.live === 0) c.row.free.length = 0; c.width = 0; return; }
     const n = c.width, l = pool.get(n) || []; pool.set(n, l);
     if (l.length >= POOL_PER || poolPx + n * n > POOL_PX) { c.width = 0; return; }
     l.push(c); poolPx += n * n;
@@ -271,17 +292,18 @@ const Rocks = (() => {
   // a soft round spot of a colour, fading out to clear black: one small picture for each colour instead of a gradient for each spot
   const blobs = {};
   function blob(c) { if (blobs[c]) return blobs[c]; const n = 64, b = blobs[c] = document.createElement('canvas'); b.width = b.height = n; const g = b.getContext('2d'), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); q.addColorStop(0, `rgb(${c})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, n, n); return b; }
-  function renderSprite(r, k, wet) {
+  // own: on a canvas of its own (the caller goes on painting on it)
+  function renderSprite(r, k, wet, own) {
     const mat = r.mat, p = r.poly;
     const R = r.rad;
     const size = bucket(Math.max(4, Math.ceil((R * 2 + 6) * k)));
     let c = r.cv;
     if (c && c.width !== size) c = null;   // (not pooled: a broken piece may still be drawn from it)
-    if (!c) c = takeCanvas(size);
+    if (!c) c = !own && takeSlot(size) || takeCanvas(size);
     if (!c) return;
-    const g = c.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size);
-    g.setTransform(k, 0, 0, k, size / 2, size / 2);
+    const g = c.g || c.getContext('2d'), X = c.x || 0, Y = c.y || 0;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(X, Y, size, size);
+    g.setTransform(k, 0, 0, k, X + size / 2, Y + size / 2);
     // visual outline: the physics shape is convex, but a real broken edge is never a ruler line.
     // Long edges get small notches and steps cut *inwards* (the outline stays inside the body).
     const vp = r.vpoly || (r.vpoly = roughen(p, r.id || 1));
@@ -386,7 +408,7 @@ const Rocks = (() => {
     r.cv = c; r.cvk = k; r.dirty = false;
   }
 
-  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, bucket, takeCanvas, giveCanvas, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
+  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, bucket, takeCanvas, giveCanvas, putSprite, tick, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
 })();
 // The stone a machine is given (docs/PLANT.md, part B). mm: what it is built for [smallest, biggest, (middle)], feed: { top } the biggest from the
 // stage before, or null. Never bigger than it can take; and never under a share of it (least), where the

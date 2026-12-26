@@ -40,15 +40,17 @@
     // a machine in its own units: at (x, y) of the plant, s plant units per unit of the machine
     const at = (x, y, s, f) => {
       const Z = C.Z * s, ox = C.ox + x * C.Z, oy = C.oy + y * C.Z, m = 24 / Z, q0 = QK, z0 = view.camZ;
+      const b0 = base, k0 = [bz, bx, by];   // (stones are placed in one go, as at the jaw: spot, unspot)
       seen.x0 = -ox / Z - m; seen.x1 = (W - ox) / Z + m; seen.y0 = -oy / Z - m; seen.y1 = (H - oy) / Z + m; view.camZ = Z;
-      QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); if (s === 1 && prepAt !== frameNo) prepAll(sim, L, weather); f(); QK = q0; view.camZ = z0;
+      QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); baseF = frameNo; back = 0; base = sim.isPlant === 'cone'; bz = RS * Z; bx = ox * RS + sx; by = oy * RS + sy; if (s === 1 && prepAt !== frameNo) prepAll(sim, L, weather); try { f(); } finally { base = b0; [bz, bx, by] = k0; } QK = q0; view.camZ = z0;
     };
     plantFresh = 0; sim.paint({ at, L, dt, t: opt.time || 0, weather }); nearWork();
     ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const vk = cv.width + 'x' + cv.height;
-    if (!layers.vig || layers.vigK !== vk) { drop(layers.vig); const v = off(cv.width, cv.height), g = v.getContext('2d'), rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, v.width, v.height); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(10,12,24,0.32)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height); layers.vig = v; layers.vigK = vk; }
-    ctx.drawImage(layers.vig, 0, 0);
+    // (so soft that a quarter of the size is enough, as at the jaw)
+    if (!layers.vig || layers.vigK !== vk) { drop(layers.vig); const w = Math.ceil(cv.width / 4), h = Math.ceil(cv.height / 4), v = off(w, h), g = v.getContext('2d'), rg = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, v.width, v.height); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(10,12,24,0.32)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height); layers.vig = v; layers.vigK = vk; }
+    ctx.drawImage(layers.vig, 0, 0, cv.width, cv.height);
   }
 
   // ---------- small helpers ----------
@@ -82,17 +84,25 @@
   // dust: thin torn tufts that drift with the wind, never a cloud. A list of its own, so the size follows the machine's scale
   const plantDust = [];
   function dustAt(x, y, n, spd, size, col, up = 30) { for (let i = 0; i < n; i++) { if (plantDust.length > 46) plantDust.shift(); const a = Math.random() * TAU, v = spd * (0.3 + Math.random() * 0.8); plantDust.push({ x: x + Math.cos(a) * size * 0.3, y: y + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - up, r: size * (0.6 + Math.random() * 0.8), t: 0, max: 1.1 + Math.random() * 1.7, col, u: Math.random() * 4 | 0, f: Math.random() < 0.5 ? -1 : 1 }); } }
-  // a tuft in the colour of the stone and the light; a few colours, so a few small pictures (the oldest goes)
-  const tuftC = new Map();
-  function tuft(col, L, u) {
-    const c0 = mixc(col, L.col, 0.3).map(v => Math.round(v / 10) * 10), key = c0.join() + u + Look.tag; let c = tuftC.get(key); if (c) return c; c = off(96, 96); const g = c.getContext('2d');
-    if (Look.on) g.drawImage(LookM.puff(u), 0, 0, 96, 96); else { const q = g.createRadialGradient(48, 48, 2, 48, 48, 47); q.addColorStop(0, 'rgba(255,255,255,.62)'); q.addColorStop(0.5, 'rgba(255,255,255,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 96); }
-    g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(c0); g.fillRect(0, 0, 96, 96); tuftC.set(key, c); if (tuftC.size > 24) { const k = tuftC.keys().next().value; drop(tuftC.get(k)); tuftC.delete(k); } return c;
+  // a tuft in the colour of the stone and the light: a place on the sheet of puffs the jaw has (puffAt), painted before the first copy from it
+  function tuftFor(d, L) {
+    const u = Look.on ? d.u : 0, c0 = mixc(d.col, L.col, 0.3).map(v => Math.round(v / 10) * 10), key = 'p' + c0.join() + u + Look.tag; let S = puffAt.get(key);
+    if (S) { puffAt.delete(key); puffAt.set(key, S); }
+    else {
+      const n = puffAt.size; if (n >= PC * PC) { const k0 = puffAt.keys().next().value, o = puffAt.get(k0); puffAt.delete(k0); puffGen++; S = { x: o.x, y: o.y }; } else S = { x: (n % PC) * PN, y: ((n / PC) | 0) * PN };
+      const t = puffTmp.getContext('2d'); t.globalCompositeOperation = 'copy'; if (Look.on) t.drawImage(LookM.puff(u), 0, 0, PN, PN); else { const q = t.createRadialGradient(48, 48, 2, 48, 48, 47); q.addColorStop(0, 'rgba(255,255,255,.62)'); q.addColorStop(0.5, 'rgba(255,255,255,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); t.fillStyle = q; t.fillRect(0, 0, PN, PN); }
+      t.globalCompositeOperation = 'source-in'; t.fillStyle = rgb(c0); t.fillRect(0, 0, PN, PN); const g = puffSheet.getContext('2d'); g.clearRect(S.x, S.y, PN, PN); g.drawImage(puffTmp, S.x, S.y); puffAt.set(key, S);
+    }
+    d.S = S; d.g = puffGen;
   }
+  let dustF = -1; function prepDust(L) { dustF = frameNo; puffLight(L); for (const d of plantDust) if (d.g !== puffGen) tuftFor(d, L); }
   function drawDust(L, dt, wind = 14) {
-    const dim = Math.min(1, 26 / Math.max(1, plantDust.length)); let w = 0;
-    for (const d of plantDust) { d.t += dt; if (d.t > d.max) continue; plantDust[w++] = d; const k = d.t / d.max; d.vx += (wind - d.vx) * dt * 1.6; d.vy += (-16 - d.vy) * dt * 1.8; d.x += d.vx * dt; d.y += d.vy * dt; const q = d.r * (1 + k * 1.5); if (hid(d.x, d.y, q)) continue; ctx.globalAlpha = (0.24 + 0.16 * dim) * (1 - k) * (k < 0.14 ? k / 0.14 : 1); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.f, 1); ctx.drawImage(tuft(d.col, L, Look.on ? d.u : 0), -q, -q * 0.62, q * 2, q * 1.24); ctx.restore(); }
-    plantDust.length = w; ctx.globalAlpha = 1;
+    const dim = Math.min(1, 26 / Math.max(1, plantDust.length)); let w = 0; const g = ctx; if (dustF !== frameNo) prepDust(L);
+    for (const d of plantDust) {
+      d.t += dt; if (d.t > d.max) continue; plantDust[w++] = d; const k = d.t / d.max; d.vx += (wind - d.vx) * dt * 1.6; d.vy += (-16 - d.vy) * dt * 1.8; d.x += d.vx * dt; d.y += d.vy * dt; const q = d.r * (1 + k * 1.5); if (RC_X.dust || !d.S || hid(d.x, d.y, q)) continue;
+      const a = (0.24 + 0.16 * dim) * (1 - k) * (k < 0.14 ? k / 0.14 : 1); if (a < 0.004) continue; g.globalAlpha = a; g.setTransform(bz * d.f, 0, 0, bz, bx + d.x * bz, by + d.y * bz); g.drawImage(puffSheet, d.S.x + 0.5, d.S.y + 0.5, PN - 1, PN - 1, -q, -q * 0.62, q * 2, q * 1.24);
+    }
+    plantDust.length = w; g.globalAlpha = 1; g.setTransform(bz, 0, 0, bz, bx, by);
   }
   const pathOf = (g, P) => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
   const mir = (P, s) => s > 0 ? P : P.map(([x, y]) => [-x, y]).reverse();
@@ -403,11 +413,12 @@
     const waitS = {}, WC = 128;
     function waitSheet(mat) {
       const id = mat.key + Look.tag; let a = waitS[id]; if (a) return a; const c = off(WC * 5, WC * 4), g = c.getContext('2d'), sun = { lx: -0.6, ly: -0.8, contrast: 0.9, shadow: 0.2 }; a = waitS[id] = { c };
-      for (const q of ConeSim.shapes(mat)) { const r = { mat, poly: q.poly, rad: q.rad, tex: q.tex, tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + q.i, minW: 1 }; Rocks.renderSprite(r, 1, false); const h = r.cv.getContext('2d'); h.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); if (Look.on) LookM.facets(h, { a: 0 }, r, sun, 1); const x = (q.i % 5 + 0.5) * WC, y = ((q.i / 5 | 0) + 0.5) * WC; g.save(); g.translate(x, y); g.scale(0.98, 0.98); if (Look.on) { g.fillStyle = 'rgba(4,6,14,.4)'; g.save(); g.translate(3, 5); pathOf(g, q.poly.map(v => [v.x, v.y])); g.fill(); g.restore(); } g.drawImage(r.cv, -r.cv.width / 2, -r.cv.height / 2); g.restore(); }
+      for (const q of ConeSim.shapes(mat)) { const r = { mat, poly: q.poly, rad: q.rad, tex: q.tex, tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, id: 900 + q.i, minW: 1 }; Rocks.renderSprite(r, 1, false, true); const h = r.cv.getContext('2d'); h.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); if (Look.on) LookM.facets(h, { a: 0 }, r, sun, 1); const x = (q.i % 5 + 0.5) * WC, y = ((q.i / 5 | 0) + 0.5) * WC; g.save(); g.translate(x, y); g.scale(0.98, 0.98); if (Look.on) { g.fillStyle = 'rgba(4,6,14,.4)'; g.save(); g.translate(3, 5); pathOf(g, q.poly.map(v => [v.x, v.y])); g.fill(); g.restore(); } g.drawImage(r.cv, -r.cv.width / 2, -r.cv.height / 2); g.restore(); }
       made(); return a;
     }
     const waitReady = (sim) => { for (const e of sim.mats) waitSheet(e[0]); };
-    function waitOne(p, x, y, a) { if (hid(x, y, p.r)) return; const S = waitSheet(p.mat), i = p.sh.i, w = WC * p.k / 0.98; ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(S.c, (i % 5) * WC, (i / 5 | 0) * WC, WC, WC, -w / 2, -w / 2, w, w); ctx.rotate(-a); ctx.translate(-x, -y); }
+    // (it leaves the canvas turned: unspot when the last one is drawn)
+    function waitOne(p, x, y, a) { if (RC_X.stones || hid(x, y, p.r)) return; const S = waitSheet(p.mat), i = p.sh.i, w = WC * p.k / 0.98; spot(x, y, a); ctx.drawImage(S.c, (i % 5) * WC, (i / 5 | 0) * WC, WC, WC, -w / 2, -w / 2, w, w); }
     // a stone that has just left the feeder looks as it did there until the machine has hold of it, and then goes softly over to its own picture
     function chamberStone(b, L, P) {
       const r = b.rock, p = r.was; if (!p) { drawRock(b, L, P.weather); return; }
@@ -415,7 +426,7 @@
       if (k > 0) drawRock(b, L, P.weather); if (k < 1) { const al = ctx.globalAlpha; ctx.globalAlpha = al * (1 - k); waitOne(p, b.x, b.y, b.a); ctx.globalAlpha = al; }
     }
     const pose = (p, x, y, a) => { const o = p._o || (p._o = { vx: 0, vy: 0, w: 0, rock: p.rock }); o.x = x; o.y = y; o.a = a; return o; };
-    function waitAny(p, x, y, a, L, wx) { if (p.sh) waitOne(p, x, y, a); else if (p.rock) drawRock(pose(p, x, y, a), L, wx); else { ctx.save(); ctx.translate(x, y); ctx.rotate(a); pathOf(ctx, p.poly.map(q => [q.x, q.y])); ctx.fillStyle = '#8b949d'; ctx.fill(); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 6; ctx.stroke(); ctx.restore(); } }
+    function waitAny(p, x, y, a, L, wx) { if (p.sh) waitOne(p, x, y, a); else if (p.rock) drawRock(pose(p, x, y, a), L, wx); else { unspot(); ctx.save(); ctx.translate(x, y); ctx.rotate(a); pathOf(ctx, p.poly.map(q => [q.x, q.y])); ctx.fillStyle = '#8b949d'; ctx.fill(); ctx.strokeStyle = 'rgba(255,140,30,.95)'; ctx.lineWidth = 6; ctx.stroke(); ctx.restore(); } }
     // ---------- the dumper: its skip tips forward over the lip. 0,0 = the hinge
     const DY = CG.TERR - CG.LIP[1], WR = 262, DP = [232, 168, 34];
     const wheelArt = () => { if (Look.on) LookM.wheelArt(ctx, 0, 0, WR, '#e0a020'); else for (const [r, c] of [[WR, '#1c1d20'], [WR * 0.9, '#2a2c30'], [WR * 0.52, '#d9a21c'], [WR * 0.4, '#a87a12'], [WR * 0.16, '#33363b']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); } for (let i = 0; i < 20; i++) { ctx.save(); ctx.rotate(i / 20 * TAU); ctx.fillStyle = '#0d0e10'; ctx.fillRect(WR - 18, -13, 19, 14); ctx.restore(); } };
@@ -432,12 +443,12 @@
       ln([[-1230, 40], [-1180, -300], [-1215, -400]], 22, '#3a3e46'); g.strokeStyle = '#15171b'; g.lineWidth = 16; g.beginPath(); g.moveTo(-1235, -300); g.lineTo(-1150, -420); g.stroke(); ln([[-1640, -140], [-1640, -790], [-1250, -790]], 34, '#e2ac22'); g.fillStyle = '#c98f14'; g.fillRect(-1700, -830, 520, 40); g.fillStyle = 'rgba(255,240,190,.6)'; g.fillRect(-1700, -830, 520, 7);
     }
     function dumper(sim, L, wx) {
-      const D = sim.loader; if (!D.busy) return; const g = ctx, X = CG.LIP[0] + D.x, Y = CG.LIP[1], sh = D.ph === 'in' || D.ph === 'out' ? Math.sin(sim.time * 28) * 3 : 0; if (X < seen.x0 - 200) return;
+      const D = sim.loader; if (!D.busy || RC_X.truck) return; const g = ctx, X = CG.LIP[0] + D.x, Y = CG.LIP[1], sh = D.ph === 'in' || D.ph === 'out' ? Math.sin(sim.time * 28) * 3 : 0; if (X < seen.x0 - 200) return;
       const wheel = (x) => { g.save(); g.translate(X + x, Y + DY - WR); g.rotate(D.x / WR); spr('coneWheel', -WR - 3, -WR - 3, WR + 3, WR + 3, wheelArt, { light: 0 }); g.restore(); };
       if (D.tilt > 0.03) { const a = D.tilt, ax = X - 760, ay = Y + 170, bx = X - 640 * Math.cos(a), by = Y - 640 * Math.sin(a) + 10; for (const [k1, w, c] of [[1, 30, '#c9ced3'], [0.55, 52, '#6f757e']]) { g.strokeStyle = 'rgba(8,10,18,.85)'; g.lineWidth = w + 7; g.lineCap = 'butt'; g.beginPath(); g.moveTo(ax, ay); g.lineTo(lerp(ax, bx, k1), lerp(ay, by, k1)); g.stroke(); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } }
       g.save(); g.translate(X, Y + sh); spr('coneDumper', -2360, -860, 160, DY + 30, dumperArt, { light: 0.6, rimA: 0.5 }); g.restore(); wheel(-420); wheel(-1830);
       g.save(); g.translate(X, Y + sh); g.rotate(D.tilt); spr('coneSkipF', -1260, -500, 100, 30, skipFar, { light: 0.3 }); g.restore();
-      for (const it of D.load) { const q = sim.skipPos(it); waitAny(it, q.x, q.y + sh, (it.a || 0) + D.tilt, L, wx); }
+      for (const it of D.load) { const q = sim.skipPos(it); waitAny(it, q.x, q.y + sh, (it.a || 0) + D.tilt, L, wx); } unspot();
       g.save(); g.translate(X, Y + sh); g.rotate(D.tilt); spr('coneSkip', -1260, -440, 110, 40, skipArt, { light: 0.6, rimA: 0.6 }); g.restore();
     }
     function level(sim) {   // the ultrasonic eye over the hopper
@@ -450,7 +461,7 @@
     }
     // steel in the feed must be seen at once: drawn over the dust, with an orange edge
     function steelMark(sim, b, L, P) {
-      drawRock(b, L, P.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+      drawRock(b, L, P.weather); unspot(); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
     }
     // the coarse stone he crushes from, up where the dumper drives, and the heap of what is made
     function piles(sim, L) {
@@ -463,10 +474,10 @@
       gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
-      if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
-      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); drawGrains(sim.parts, L); if (o.fx) o.fx();
+      if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
+      for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); unspot(); glintN = 0; if (!RC_X.chips) drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
-      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
     }
     return { near, motor, backPic, dyn, productBack, feedBack, yardWall, spr };
   })();
@@ -508,6 +519,6 @@
     plantNear('coneNear', -1020, 820, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneFeedB', -1700, -1500, -100, 1140, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -540, 620, 1700, 1140, () => ConeArt.productBack(ctx, this)); }); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly, this.hop.filter(b => b.user.rock).map(b => b.user), this.loader.load.filter(q => q.rock)) }, P.dt);
-    P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });
+    P.at(0, 0, 1, () => { plantFx(this, this.mmpx / 1.2 * 0.5 + 0.5); prepDust(P.L); ConeArt.dyn(this, P, { fx() { drawFxFront(P.L, P.dt); drawDust(P.L, P.dt); } }); });
   };
   PlantKit = { frame: plantFrame, get W() { return W; }, get H() { return H; } };

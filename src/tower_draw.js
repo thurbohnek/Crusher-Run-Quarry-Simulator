@@ -11,7 +11,7 @@
     function stampsOf(mat) {
       let a = stamps[mat.key]; if (a) return a; a = stamps[mat.key] = []; const R = makeRng(77);
       for (let i = 0; i < 12; i++) { const fol = R() * 3, poly = Rocks.genBlockPoly(46, mat, R, fol), rad = Poly.radius(poly), r = { mat, poly, rad, tex: Rocks.genTex(mat, rad, R, fol), tox: 0, toy: 0, cracks: [], dmg: 0, hp: 1, fresh: 0.5, id: 900 + i };
-        Rocks.renderSprite(r, 1, false); const g = r.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); g.globalCompositeOperation = 'source-atop'; const l = g.createLinearGradient(-rad * 0.7, -rad, rad * 0.7, rad); l.addColorStop(0, 'rgba(255,240,208,.26)'); l.addColorStop(0.5, 'rgba(0,0,0,0)'); l.addColorStop(1, 'rgba(12,12,24,.36)'); g.fillStyle = l; g.fillRect(-rad - 4, -rad - 4, rad * 2 + 8, rad * 2 + 8); g.globalCompositeOperation = 'source-over'; a.push({ c: r.cv, w: Poly.minWidth(poly) }); }
+        Rocks.renderSprite(r, 1, false, true); const g = r.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, r.cv.width / 2, r.cv.height / 2); g.globalCompositeOperation = 'source-atop'; const l = g.createLinearGradient(-rad * 0.7, -rad, rad * 0.7, rad); l.addColorStop(0, 'rgba(255,240,208,.26)'); l.addColorStop(0.5, 'rgba(0,0,0,0)'); l.addColorStop(1, 'rgba(12,12,24,.36)'); g.fillStyle = l; g.fillRect(-rad - 4, -rad - 4, rad * 2 + 8, rad * 2 + 8); g.globalCompositeOperation = 'source-over'; a.push({ c: r.cv, w: Poly.minWidth(poly) }); }
       return a;
     }
     // a tile of packed stones for the inside of the bin
