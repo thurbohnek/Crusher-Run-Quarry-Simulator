@@ -324,6 +324,8 @@
     }
     function live(sim, C, light, time, opt) {
       if (frameNo % 60 === 0) sweep(sim);
+      // with a hopper under its head the stones of the jaw's belt land in that, not on the heap that would have lain there
+      if (!sim.isPlant) { const L = layout(sim), y = L.n ? 1130 - (L.binY - 90) / sim.mmpx : 0; if ((sim.hopY || 0) !== y) { sim.hopY = y; if (y) sim.pileY = () => y; else delete sim.pileY; } }
       clock = (clock + (opt.dt || 0.016)) % T0; const L = enter(sim, opt); if (!L) return; const s = cell.s, t = clock, X0 = seen.x0 * sim.mmpx, X1 = seen.x1 * sim.mmpx;
       move(L, opt, opt.dt || 0.016);
       for (const f of L.flows) { if (Math.max(f.x0, f.x1) < X0 - 600 || Math.min(f.x0, f.x1) > X1 + 600) continue; const dx = f.x1 - f.x0, dy = f.y0 - f.y1, l = Math.hypot(dx, dy); let on = false;
