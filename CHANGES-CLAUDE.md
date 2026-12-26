@@ -11,6 +11,10 @@
 - `kit` (`breaker`, `auto`, `vfd`, `hydro`, `guard`) på sim-objektet, `KIT` på definisjonen. Mangler `kit`, har maskinen alt. Uten utstyr kjører spilleren den selv.
 - Fast stein blir liggende til den er løsnet med riktig verktøy fra `src/hand.js` (slegge, hammer, spett, kjetting). Feil verktøy sier hvorfor. Fingeren alene løsner ikke stein lenger, bare stål på materen.
 - Leiren mellom valsetennene er nå enkeltbiter, ikke en malt flate.
+## 2026-12-26 – naken eller fullt utstyrt (gren `st-shop`, ikke pushet, ikke prøvd på telefon)
+- Alle maskiner unntatt kjeftene har to priser: «Crusher only» (72 %) og «Fully equipped» (dagens pris). Delene (hydraulisk hammer, automatisk mating, trinnløs mater, hydraulisk justering, magnet og metalldetektor) kjøpes enkeltvis på kortet og koster til sammen litt mer enn forskjellen.
+- Naken og alene: mannskapet får ut 68 %. Kjørt godt av spilleren: like mye som fullt utstyrt, med bonus. Alt som er kjøpt før, regnes som fullt utstyrt. Utstyret følger med ved bytte av kjegle/slagknuser.
+- `Career.kitOf`, `kitMissing`, `kitOffer`, `buyKit` i career.js. Listen `KIT` på maskinens definisjon bestemmer hvilke deler den kan ha.
 
 ## 2026-12-26 – hele anlegget samlet (gren `machines`, ikke på `main` eller `live`)
 - Rammen, maskinene, butikken, tomta, ytelsen, magnet/metalldetektor og alle sju språk er flettet sammen.

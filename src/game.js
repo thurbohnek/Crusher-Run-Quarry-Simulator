@@ -860,6 +860,18 @@
     if (o.state === 'econ') return `<button class="btn sm${c}" data-econ="1">Longer economy ›</button>`;
     return `<button class="btn sm buy${c} ${save.money >= o.price ? 'pri' : 'short'}" ${/^T/.test(o.id) ? `data-tier="${o.id[1]}"` : `data-buy="${o.id}"`}>${kr(o.price)}</button>`;
   }
+  // a machine of its own is sold bare or fully equipped (Career.KIT_OF). With parts he has already, 'bare' brings those along
+  function crusherBtns(id, o) {
+    const b = Career.kitId(id) && o.state === 'buy' ? Career.offer(save, id, true) : null; if (!b || b.price >= o.price) return offerBtn(o, true);
+    const now = save.up.kjegle ? 'cone' : save.up.hsi ? 'hsi' : '', some = now && ['cone', 'hsi'].includes(Career.kitId(id)) && Career.kitMissing(save, now).length < Career.KIT_OF[now].length;
+    const B = (x, bare, lab) => `<button class="btn sm buy wide two ${save.money >= x.price ? bare ? '' : 'pri' : 'short'}" ${bare ? `data-bare="${id}"` : `data-buy="${id}"`}><small>${lab}</small>${kr(x.price)}</button>`;
+    return '<div class="spec">Sledge, pry bar and chain come with it.</div>' + B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
+  }
+  // the parts still missing on a machine he owns, each with its price
+  function kitHTML(id) {
+    const L = Career.kitMissing(save, id); if (!L.length) return '';
+    return `<div class="card kit"><div class="t">Upgrades for your ${staName(Career.kitId(id)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}</div><div class="d">Sledge, pry bar and chain come with it. Left alone, the crew makes about ${Math.round(Career.kitShare(save, id) * 100)}% of what it can.</div>${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+  }
   let shopOpen = '';   // the machine whose details are open
   function crusherMore(id, o) {
     const u = UPGRADES.find(x => x.id === id), T = !u && TIERS[+id[1]], buys = o.state === 'buy';
@@ -873,7 +885,7 @@
       const own = o.state === 'own', pic = typeof SHOP_PICS !== 'undefined' && SHOP_PICS[id], open = shopOpen === id;
       return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${pic ? `<img src="${pic[look]}" alt="" decoding="async">` : ''}<em>${kind}</em>${own ? '<span class="chip run">Yours</span>' : ''}</button>
         <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${o.state === 'buy' ? offerNote(o) : ''}
-        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : offerBtn(o, true)}</div></div>${open ? crusherMore(id, o) : ''}`; }).join('')}</div>`;
+        <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : crusherBtns(id, o)}</div></div>${open ? crusherMore(id, o) : ''}${own && Career.kitId(id) ? kitHTML(id) : ''}`; }).join('')}</div>`;
   }
   function tabUpgrades(el) {
     let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
@@ -904,7 +916,8 @@
     el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { if (!tapOk() || short(Career.offer(save, 'T' + b.dataset.tier))) return; if (Career.buyTier(save, +b.dataset.tier) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
-    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (!tapOk()) return; const o = Career.offer(save, b.dataset.buy); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, b.dataset.buy); if (r === 'ok') { studioEv('upgrade', { k: b.dataset.buy, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(b.dataset.buy) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(b.dataset.buy) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(staOf(id) ? 'Delivered and installed. In a shift, tap it on the map to run it yourself.' : 'Delivered and installed.', staOf(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -1876,7 +1889,7 @@
   const staName = (id) => id === 'jaw' ? 'Jaw crusher' : (Stations.get(id) || {}).name || '';
   function staSpec(buy) {
     const d = staOf(buy); if (!d) return '';
-    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.lineDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
+    return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.crewDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
       : Career.owned(save, buy) ? `<div class="spec">You can run it yourself in a shift: up to ${Math.round(Career.RUN.second * 100)}% more for what it makes.</div>` : '';
   }
   // stone comes out of the jaw: it turns, and no slab lies across it. (Not bridging(): while he is away the jaw's stones stand still, and one that rests in the mouth means nothing)
