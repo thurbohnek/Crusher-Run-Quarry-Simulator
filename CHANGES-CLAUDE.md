@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 – naken eller fullt utstyrt (gren `st-shop`, ikke pushet, ikke prøvd på telefon)
+- Alle maskiner unntatt kjeftene har to priser: «Crusher only» (72 %) og «Fully equipped» (dagens pris). Delene (hydraulisk hammer, automatisk mating, trinnløs mater, hydraulisk justering, magnet og metalldetektor) kjøpes enkeltvis på kortet og koster til sammen litt mer enn forskjellen.
+- Naken og alene: mannskapet får ut 68 %. Kjørt godt av spilleren: like mye som fullt utstyrt, med bonus. Alt som er kjøpt før, regnes som fullt utstyrt. Utstyret følger med ved bytte av kjegle/slagknuser.
+- `Career.kitOf`, `kitMissing`, `kitOffer`, `buyKit` i career.js. Listen `KIT` på maskinens definisjon bestemmer hvilke deler den kan ha.
+
 ## 2026-12-26 – hele anlegget samlet (gren `machines`, ikke på `main` eller `live`)
 - Rammen, maskinene, butikken, tomta, ytelsen, magnet/metalldetektor og alle sju språk er flettet sammen.
 - Crusher sizes viser alle 14 knuserne i samme målestokk, med høyde og vekt.
