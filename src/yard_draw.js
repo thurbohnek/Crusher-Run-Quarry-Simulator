@@ -4,49 +4,67 @@
  * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
-/* yard_draw.js — "Show all": the machines beyond the jaw, standing in the yard (docs/PLANT.md, section 4). A piece of render.js.
-   They stand on a bench of rock behind the jaw plant, in the order of the plant map: the gyratory over the sizer, (the jaw,
-   down on the floor), the tower with the cone or the impact crusher over the VSI, the hammer mill over the four-roll.
-   Units here: mm, x as in the world (0 = the jaw's mouth), y up from the top of the bench.
+/* yard_draw.js — the whole plant on one line (docs/PLANT.md, A). A piece of render.js.
+   Everything stands on the ground line of the jaw, and the stone goes from right to left: coarse (jaw, gyratory) → medium (cone or
+   impact crusher, sizer) → fine (hammer mill, four-roll, VSI) → the finished piles. Beyond the piles, and to the right of the ramp, stands
+   the rest he has bought. Yard.layout says where, and is the only place that does.
+   Units here: mm, x as in the world (0 = the jaw's mouth), y up from the ground line.
    The still part is copied into the finished pictures of the surroundings (YARD.still); each picture only takes a few copies from one
    small sheet (YARD.live, YARD.lamps). The state of a machine (opt.plant) is only in its lamp, belts, wheels and dust. */
   const Yard = (() => {
-    const COL = { gyr: [0, 1], sizer: [0, 0], cone: [2, 1], hsi: [2, 1], vsi: [2, 0], mill: [3, 1], rolls: [3, 0] };          // column, row (1 = upper): used where Stations.MAP says nothing
-    const NAME = { gyr: 'GYRATORY', sizer: 'SIZER', cone: 'CONE', hsi: 'IMPACTOR', vsi: 'VSI SAND', mill: 'HAMMER MILL', rolls: 'FOUR-ROLL' };
-    const CONE_K = [0.88, 1.08, 1.3], FAS = 1180, BIG = 1.14, WID = { gyr: 5600, sizer: 3600, hsi: 3900, vsi: 4000, mill: 3300, rolls: 3340, cone: 3500 }, HGT = { gyr: 5900, sizer: 2700, hsi: 2950, vsi: 3000, mill: 3500, rolls: 3100 };   // FAS: the board with the name under each machine. BIG: drawn a little bigger than they are, like the rest of the yard
-    const TW = 2700, HW = 2800, BRD = 900;                                                                                             // half the width of a tower and of the gyratory's house
+    const STAGE = { gyr: 1, cone: 2, hsi: 2, sizer: 2, mill: 3, rolls: 3, vsi: 3 };                                     // where Stations.STAGE says nothing
+    // DES: how high each is drawn below, REAL: how high it is (mm; OTHERS in game.js), WID: how wide it is drawn, TOP: where the stone goes in
+    const DES = { gyr: 5900, sizer: 2700, hsi: 2950, vsi: 3000, mill: 3500, rolls: 3100, cone: 2750 }, REAL = { gyr: 6200, sizer: 2100, hsi: 2900, vsi: 2500, mill: 2900, rolls: 3000, cone: [1900, 2500, 4000] }, WID = { gyr: 5600, sizer: 3600, hsi: 3900, vsi: 4000, mill: 3300, rolls: 3340, cone: 3300 };
+    const RISE = 0.8, PLINTH = 120, BIN = 620;                                                                             // RISE: how steep a belt goes up
     // ---------- what stands where ----------
     let lay = null, layKey = '';
-    const MAPS = () => typeof Stations !== 'undefined' && Stations.MAP || null;
-    function owned(up) { return typeof Stations === 'undefined' ? [] : Stations.owned({ up }).map(d => d.id).filter(id => COL[id]); }
+    const stageOf = (id) => typeof Stations !== 'undefined' && Stations.STAGE && Stations.STAGE[id] || STAGE[id];
+    function owned(up) { return typeof Stations === 'undefined' ? [] : Stations.owned({ up }).map(d => d.id).filter(id => DES[id]); }
     function layout(sim) {
-      const up = sim.up, ids = owned(up); if (!ids.length) return null;
-      const mm = sim.mmpx, st = sim.stacker(), F = Machine.G.FEED, tr = sim.trGeom(), key = [ids.join(), up.cone || 0, up.power ? 1 : 0, sim.tier.id, up.loader || 0, mm].join('|'); if (key === layKey) return lay;
-      const M = MAPS(), at = (id) => { const m = M && M[id]; if (!m) return COL[id]; const other = ids.find(o => o !== id && COL[o][0] === COL[id][0]), n = other && M[other]; return [COL[id][0], n ? (m[1] < n[1] ? 1 : 0) : COL[id][1]]; };   // (rows count downwards on the map)
-      const col = (c) => ids.filter(id => at(id)[0] === c).sort((a, b) => at(a)[1] - at(b)[1]), G = col(0), T = col(2), R = col(3);
-      const x1 = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600, head = st.head.x * mm, B = R.length && (T.length || G.length) ? Math.max(x1, 18000) : Math.max(x1, T.length ? 11500 : x1), A = head - (G.length ? T.length ? 18200 : 14500 : 0);
-      const h = clamp((1130 - (tr.rampY - (tr.spec.H + tr.spec.axle + 1600) / mm)) * mm + 900, 5600, 8600);
-      const L = { ids, A, B, h, cols: [], m: {}, belts: [], piles: [], rot: [], dust: [], top: 0 };
-      const stack = (list, x, w) => { let y = 0; const c = { x, w, items: [] }; for (const id of list) { const k = id === 'gyr' ? 1 : BIG * (id === 'cone' ? CONE_K[clamp(up.cone || 0, 0, 2)] : 1), H = (id === 'cone' ? 2750 : HGT[id]) * k; const it = L.m[id] = { id, x, w, f: y, y: y + FAS, H, k, wide: WID[id] * k }; c.items.push(it); y += FAS + H; } c.top = y; L.top = Math.max(L.top, y); L.cols.push(c); return c; };
+      const up = sim.up, mm = sim.mmpx, st = sim.stacker(), F = Machine.G.FEED, tr = sim.trGeom(), ids = owned(up);
+      const key = [ids.join(), ['cone', 'sikt', 'screen2', 'power', 'sales', 'early', 'stockloader', 'grapple', 'truck2', 'wash', 'rail', 'blast', 'lines', 'loader'].map(k => +(up[k] || 0)).join(), sim.tier.id, mm, Look.tag].join('|'); if (key === layKey) return lay;
+      const order = ['cone', 'hsi', 'sizer', 'mill', 'rolls', 'vsi'], stage = (n) => order.filter(id => ids.includes(id) && stageOf(id) === n), G = ids.includes('gyr'), groups = [stage(2), stage(3)].filter(g => g.length), head = st.head.x * mm, hH = (1130 - st.head.y) * mm;
+      const L = { ids, n: ids.length, groups, m: {}, G: [], belts: [], heaps: [], rot: [], dust: [], screens: [], at: {}, top: 4000, binY: 0, shift: 0, piles: null }, size = (id) => { const c = clamp(up.cone || 0, 0, 2), H = id === 'cone' ? REAL.cone[c] : REAL[id], k = H / DES[id]; return { id, H, k, wide: WID[id] * k }; };
       const belt = (id, x0, y0, xb, yb, o = {}) => L.belts.push(Object.assign({ id, x0, y0, x1: xb, y1: yb }, o));
-      if (G.length) { const c = L.g = stack(G, Math.max(A, head - 40000) + 10300, HW), x = c.x + HW; L.top = Math.max(L.top, c.top + 4300); belt(G[0], x + 480, 500, x + 3250, 2900, { legs: 2 }); L.piles.push({ x: x + 3650, h: 2050, big: 1 }); L.dust.push({ id: G[0], x: x + 3650, y: 2300 }); L.dust.push({ id: G[G.length - 1], x: c.x, y: c.top + 200 }); }
-      if (T.length) { const c = L.t = stack(T, clamp(B - (R.length ? 13900 : 9000), 3600, 5000), TW), x = c.x - TW, two = T.length > 1; L.feed = { x0: head - 7600, y0: 900 - h, x1: x + 1500, y1: c.top + 650 };
-        belt(T[T.length - 1], L.feed.x0, L.feed.y0, L.feed.x1, L.feed.y1, { gallery: 1 });
-        if (two) { belt('vsi', x - 480, 480, x - 7200, 3000, { legs: 3 }); L.piles.push({ x: x - 7500, h: 1900, sand: 1 }); }
-        belt(T[T.length - 1], x - 480, two ? 700 : 500, x - 3050, 3000, { legs: 2 }); L.piles.push({ x: x - 3400, h: 1950, sand: T[T.length - 1] === 'vsi' }); L.dust.push({ id: T[0], x: x - 3400, y: 2300 }); L.dust.push({ id: T[T.length - 1], x: c.x, y: c.top + 300 }); }
-      if (R.length) { const c = L.r = stack(R, B - 4300, TW), x = c.x - TW; belt(R[0], x - 480, 500, x - 2350, 2150, { legs: 1 }); L.piles.push({ x: x - 2500, h: 1300 }); belt(R[R.length - 1], c.x + 13000, c.top - 5200, c.x + 900, c.top + 550, { legs: 5, solid: 1 }); L.dust.push({ id: R[0], x: x - 2500, y: 1650 }); L.dust.push({ id: R[R.length - 1], x: c.x, y: c.top + 300 }); }
-      for (const id of ids) { const m = L.m[id]; for (const [x, y, r, dir, kind] of ROT[id] || []) L.rot.push({ id, x: m.x + x * m.k, y: m.y + y * m.k, k: m.k, dir, kind }); }
-      { const H = 1130 * mm; L.lamp = { x: 1165 * mm, y: H + 330 + H * 0.12 - h, r: 95 + H * 0.045 }; }
-      layKey = key; return lay = L;
+      // the picture's right side: the truck on the ramp; with many machines only as far as the feeder
+      const xTruck = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600; L.B = ids.length > 3 ? Math.min(xTruck, F.x1 * mm + 2500) : xTruck;
+      let from = 'jaw', edge = head - 900, low = 320;                  // edge, low: where the stone of the stage before can be taken
+      if (G) {   // the gyratory: a house with the trucks' road up behind the jaw. The jaw's stone falls in front of it and goes along
+        const m = L.m.gyr = Object.assign(size('gyr'), { x: head - 9700, y: PLINTH, w: 2800, bin: 6200 }); L.gyr = { x: m.x, w: 2800, top: 6200, deck: 8200, foot: 20500 }; L.heaps.push({ x: head - 1200, h: 2300, big: 1 }); belt('gyr', head - 700, 330, m.x - 3300, 330, { flat: 1 }); edge = m.x - 3300; from = 'gyr'; L.top = 10400; L.dust.push({ id: 'gyr', x: m.x, y: 6500 });
+      }
+      groups.forEach((g, gi) => {
+        const M = g.map(size), maxH = Math.max(...M.map(m => m.H)), direct = !gi && !G && !up.sikt && maxH + PLINTH <= hH - 650, grp = { ids: g, direct, screen: !!up.sikt };
+        // the bins stand level with each other; over them the belt that shares the stone out, over the first one the screen
+        const binTop = direct ? hH - 420 : maxH + PLINTH + BIN, share = g.length > 1, beltY = binTop + (share && !direct ? 330 : 0), topY = direct ? hH : beltY + (up.sikt ? 1750 : 620); let c = 0;
+        if (direct) c = head - 350;
+        else { if (!gi && !G) { L.heaps.push({ x: head - 1200, h: 2500, surge: 1 }); edge = head - 2000; } c = edge - (topY - low) / RISE - (up.sikt ? 1300 : 400); belt(from, edge, low, c + (up.sikt ? 1300 : 400), topY, { legs: topY > 5200 ? 3 : 2 }); }
+        M.forEach((m, i) => { if (i) c -= (M[i - 1].wide + m.wide) / 2 + 900; Object.assign(m, { x: c, y: PLINTH, w: m.wide / 2 + 260, bin: binTop, over: topY }); L.m[m.id] = m; for (const [x, y, r2, dir, kind] of ROT[m.id] || []) L.rot.push({ id: m.id, x: m.x + x * m.k, y: m.y + y * m.k, k: m.k, dir, kind }); L.dust.push({ id: m.id, x: m.x, y: binTop + 150 }); });
+        const a = M[0], z = M[M.length - 1]; if (share) belt(g[0], a.x + 200, beltY, z.x - 100, beltY, { flat: 1, share: 1 }); if (up.sikt) L.screens.push({ x: a.x, y: beltY + 380, id: g[0], w: Math.min(3000, a.wide + 700) });
+        // under the machines runs the belt that takes the crushed stone on
+        belt(g[0], a.x + a.w - 200, 330, z.x - z.w - 100, 330, { flat: 1 }); edge = z.x - z.w - 100; low = 330; from = g[0]; grp.x0 = z.x - z.w; grp.x1 = a.x + a.w; grp.top = topY; L.top = Math.max(L.top, topY + 1700); L.G.push(grp); if (direct) L.binY = hH - 420;
+      });
+      // the finished stone: heaps to the left, under one long belt
+      const pileCx = head - 1300; let left = head - 17500; L.A = head - leftMm(sim) * 1;
+      if (ids.length) { const x = edge - 3700 / 0.72, P = up.sikt ? [x - 900, x - 8200, x - 15000] : [x - 1000]; if (up.sikt) { belt(from, edge, low, x, 4300, { legs: 2 }); belt(from, x - 150, 4150, P[2] - 300, 4150, { flat: 1, high: 1 }); } else belt(from, edge, low, x, 4300, { legs: 2 }); L.piles = P; L.shift = P[0] - pileCx; left = up.sikt ? P[2] - 5200 : P[0] - 16500; L.A = P[0] - (ids.length > 3 ? 1500 : 5200); }
+      else if (up.sikt) left = head - 13500;
+      // the rest of what he has bought: to the left of the piles, and to the right of the ramp
+      const put = (id, w, gap = 900) => { left -= w + gap; L.at[id] = { x: left, w }; }; L.xr = F.x1 * mm + 21600; const putR = (id, w, gap = 1200) => { L.at[id] = { x: L.xr, w }; L.xr += w + gap; };
+      if (up.stockloader) put('stockloader', 7500); if (up.sales) put('sales', 5700); else if (Look.on) put('container', 6100); if (up.early) put('early', 3100); else if (Look.on) put('pallets', 3400); put('pickup', 5300); if (up.wash) put('wash', 15700, 1500); else if (!up.stockloader && Look.on) put('bays', 8900);
+      if (up.power) put('power', 10400, 1500); if (up.rail) put('rail', 46000, 2500);
+      if (up.grapple) putR('grapple', 17500); if (up.truck2) putR('truck2', tr.spec.L + 3600); if (up.blast) putR('blast', 9500); for (let i = 0; i < Math.min(2, up.lines || 0); i++) putR('line' + i, 16800);
+      L.xl = left - 1500; if (L.xr === F.x1 * mm + 21600) L.xr -= 6000;
+      { const H = 1130 * mm; L.lamp = { x: 1165 * mm, y: H + 330 + H * 0.12, r: 95 + H * 0.045 }; }
+      // the boards are as big as they have to be to be read in "Show all"
+      L.FAS = Math.round(1000 * clamp((L.B - L.A) / 46000, 0.7, 1.15)); layKey = key; return lay = L;
     }
+    const yardAt = (sim, id) => { const L = sim.isPlant ? null : layout(sim), a = L && L.at[id]; return a ? a.x : null; };
     // ---------- what render.js asks ----------
-    const on = (sim) => !sim.isPlant && !!layout(sim);
-    // the picture has to reach round it all. b: { x0, x1, y0 } in world units
-    function box(sim, b) { const L = sim.isPlant ? null : layout(sim); if (!L) return b; const mm = sim.mmpx; b.x0 = Math.min(b.x0, L.A / mm); b.x1 = Math.max(b.x1, L.B / mm); b.y0 = Math.min(b.y0, 1130 - (L.h + L.top + 900) / mm); return b; }
-    const key = (sim) => { const L = layout(sim); return L ? layKey : ''; };
-    // close up the bench would hide the sky and the face behind the jaw: it is only there from a distance
-    const alpha = (sim, Z) => 1 - smoothstep(56, 70, 1000 * Z / sim.mmpx);
-    const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const on = (sim) => !sim.isPlant && layout(sim).n > 0;
+    // the picture has to reach round the machines. b: { x0, x1, y0 } in world units
+    function box(sim, b) { if (sim.isPlant) return b; const L = layout(sim), mm = sim.mmpx; b.x0 = L.A / mm; b.x1 = L.B / mm; b.y0 = Math.min(b.y0, 1130 - (L.top + 600) / mm); return b; }
+    // how far the view can be moved: to the last thing at either end
+    const reach = (sim) => { if (sim.isPlant) return null; const L = layout(sim), mm = sim.mmpx; return [(L.xl + 9000) / mm, (L.xr - 9000) / mm]; };
+    const key = (sim) => { layout(sim); return layKey; };
 
     // ============================================================ the machines, as they look when he runs them: cut open, same paint
     const tone = (c) => Look.on ? LookM.rich(c) : c, dkn = (c, k) => mixc(c, [0, 0, 0], k), DARK = '#1d2026', PLATE = '#3f444d';
@@ -115,8 +133,9 @@
     };
     // ---------- things around them ----------
     function conv(K, b, ground) {   // a belt on a truss with its legs down to the ground
-      const { x0, y0, x1, y1 } = b, dx = x1 - x0, dy = y1 - y0, n = Math.max(3, Math.round(Math.hypot(dx, dy) / 1500)), at = (k, o) => [x0 + dx * k, y0 + dy * k + o], w = b.gallery ? 1.25 : 1;
-      const legs = b.gallery ? 4 : b.legs || 2; for (let i = 1; i <= legs; i++) { const [x, y] = at(b.gallery ? 0.32 + i * 0.145 : i / (legs + 0.4), -330 * w), g = ground(x, y); if (y - g < 500) continue; const s = Math.min(420, 110 + (y - g) * 0.05); K.line('#2b2e34', 130, [x + 60, y], [x + s, g]); K.line('#6b727d', 130, [x - 60, y], [x - s, g]); if (y - g > 2200) { K.line('#454a53', 70, [x - s * 0.7, g + (y - g) * 0.35], [x + s * 0.45, g + (y - g) * 0.65]); K.line('#454a53', 70, [x + s * 0.7, g + (y - g) * 0.35], [x - s * 0.45, g + (y - g) * 0.65]); } K.rect(x - s - 160, g - 60, s * 2 + 320, 130, '#99917f'); }
+      const { x0, y0, x1, y1 } = b, dx = x1 - x0, dy = y1 - y0, n = Math.max(3, Math.round(Math.hypot(dx, dy) / 1500)), at = (k, o) => [x0 + dx * k, y0 + dy * k + o], w = 1;
+      if (b.flat && !b.high) { K.line('#3b3f46', 150, at(0, -70), at(1, -70)); K.line('#121316', 110, at(0, 40), at(1, 40)); if (!b.share) for (let i = 0; i <= n; i++) { const [x, y] = at(i / n, 0); K.rect(x - 45, ground(x, y), 90, y - 60, '#4b5058'); } for (const k of [0, 1]) { const [x, y] = at(k, 0); K.disc(x, y, 150, '#2a2d33'); K.disc(x, y, 105, '#8a9099'); } return; }
+      const legs = b.legs || Math.max(2, Math.round(Math.abs(dx) / 7000)); for (let i = b.high ? 0 : 1; i <= legs; i++) { const [x, y] = at(b.high ? i / legs : i / (legs + 0.4), -330 * w), g = ground(x, y); if (y - g < 500) continue; const s = Math.min(420, 110 + (y - g) * 0.05); K.line('#2b2e34', 130, [x + 60, y], [x + s, g]); K.line('#6b727d', 130, [x - 60, y], [x - s, g]); if (y - g > 2200) { K.line('#454a53', 70, [x - s * 0.7, g + (y - g) * 0.35], [x + s * 0.45, g + (y - g) * 0.65]); K.line('#454a53', 70, [x + s * 0.7, g + (y - g) * 0.35], [x - s * 0.45, g + (y - g) * 0.65]); } K.rect(x - s - 160, g - 60, s * 2 + 320, 130, '#99917f'); }
       K.line('#23262c', 120, at(0, -430 * w), at(1, -430 * w)); if (Look.on) K.line('#858d99', 55, at(0, -400 * w), at(1, -400 * w)); for (let i = 0; i < n; i++) { K.line('#4a505a', 60, at(i / n, -420 * w), at((i + 0.5) / n, -90)); K.line('#30343c', 60, at((i + 0.5) / n, -90), at((i + 1) / n, -420 * w)); }
       K.line('#2b2e34', 170, at(0, -60), at(1, -60)); K.line(Look.on ? '#d9a21c' : '#c9a227', 70, at(0, -100), at(1, -100)); K.line('#121316', 130, at(0, 60), at(1, 60)); for (const k of [0, 1]) { const [x, y] = at(k, 20); K.disc(x, y, 230, '#2a2d33'); K.disc(x, y, 170, '#8a9099'); }
     }
@@ -126,59 +145,41 @@
       g.fillStyle = Look.on ? 'rgba(30,28,48,.42)' : 'rgba(0,0,0,.26)'; g.beginPath(); g.moveTo(p.x - r * 0.04, -h * 1.1); g.lineTo(p.x + r * 1.2, -h); g.lineTo(p.x + r * 1.2, 0); g.lineTo(p.x + r * 0.3, 0); g.quadraticCurveTo(p.x + r * 0.08, -h * 0.5, p.x - r * 0.04, -h * 1.1); g.fill();
       const n = p.sand ? 40 : 170, z = p.big ? 130 : p.sand ? 40 : 75; for (const d of [0, 1]) { g.fillStyle = d ? 'rgba(255,248,230,.3)' : 'rgba(24,22,32,.3)'; g.beginPath(); for (let i = 0; i < n; i++) { const x = p.x + (N.r() * 2 - 1) * r, y = -N.r() * h, s = z * (0.5 + N.r()); g.moveTo(x - s, y); g.lineTo(x - s * 0.2, y - s * 0.7); g.lineTo(x + s, y - s * 0.1); g.lineTo(x + s * 0.3, y + s * 0.5); } g.fill(); } g.restore();
     }
-    // the board under a machine: its name and the socket of its lamp
-    function board(K, m) {
-      const w = m.w * 2 + BRD, x = m.x - w / 2; K.rect(x, m.f, w, FAS, '#24282d'); K.rect(x, m.f + FAS - 90, w, 90, '#f0b01e'); K.disc(x + 560, m.f + FAS * 0.47, 440, '#0d0f12');
-      const t = I18N.t(NAME[m.id]), g = K.g; let fs = 1330; const F = () => g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; F(); const W0 = w - 1330, tw = g.measureText(t).width; if (tw > W0) { fs *= W0 / tw; F(); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fbf6e8'; g.fillText(t, x + 1090 + W0 / 2, -(m.f + FAS * 0.45)); g.textBaseline = 'alphabetic';
+    const nameOf = (id) => { const d = typeof Stations !== 'undefined' && Stations.get(id); return I18N.t(d ? d.short : id).toUpperCase(); };
+    // the board over a machine: its name and the socket of its lamp. Returns where the lamp sits
+    function boardAt(m, L) { const z = L.FAS / 1000, w = Math.max(m.w * 2 - 100, 3100 * z); return { x: m.x - w / 2, y: (m.id === 'gyr' ? m.H + 1500 : m.over + 420), w, z, lx: m.x - w / 2 + 520 * z }; }
+    function board(K, m, L) {
+      const { x, y, w, z } = boardAt(m, L), H = L.FAS; for (const u of [0.18, 0.82]) K.rect(x + w * u - 60, m.id === 'gyr' ? m.H : m.over - 500, 120, y - (m.id === 'gyr' ? m.H : m.over - 500), '#565d67'); K.rect(x, y, w, H, '#24282d'); K.rect(x, y + H - 80 * z, w, 80 * z, '#f0b01e'); K.disc(x + 520 * z, y + H * 0.46, 400 * z, '#0d0f12');
+      const t = nameOf(m.id), g = K.g; let fs = 1120 * z; const F = () => g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; F(); const W0 = w - 1160 * z, tw = g.measureText(t).width; if (tw > W0) { fs *= W0 / tw; F(); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fbf6e8'; g.fillText(t, x + 980 * z + W0 / 2, -(y + H * 0.44)); g.textBaseline = 'alphabetic';
     }
-    function tower(K, c) {
-      const x0 = c.x - c.w, x1 = c.x + c.w, n = c.items.length;
-      c.items.forEach((m, i) => { const t = m.y + m.H; if (i < n - 1 || m.id !== 'gyr') { const top = i < n - 1 ? t : m.y + Math.min(m.H, 1500); if (i < n - 1) { K.line('#565d67', 110, [x0 + 150, m.y], [x1 - 150, t]); K.line('#4a505a', 110, [x1 - 150, m.y], [x0 + 150, t]); for (const x of [x0, x1 - 260]) K.rect(x, m.y, 260, top - m.y, '#6b727d'); } } });
-      c.items.forEach((m, i) => { board(K, m); if (i === n - 1) K.rail(x0 - 100, x1 + 100, m.y); K.g.save(); K.g.translate(m.x, -m.y); K.g.scale(m.k, m.k); ART[m.id](K, m, K.up); K.g.restore();
-        if (i < n - 1) for (const s of [-1, 1]) K.rect(s > 0 ? x1 - 150 : x0 - 60, m.y, 210, m.H, '#7b838f');   // the near columns
-      });
-      // the stair up the side
-      if (n > 1) { const h0 = c.items[1].y; K.line('#b98d17', 90, [x1 + 100, h0], [x1 + 1500, 0]); K.line('#e0b02a', 60, [x1 + 260, h0 + 900], [x1 + 1560, 900]); for (let i = 1; i < 12; i++) { const k = i / 12; K.line('#6f5a18', 60, [x1 + 100 + 1400 * k, h0 * (1 - k)], [x1 + 300 + 1400 * k, h0 * (1 - k)]); } }
+    // a screen over a machine: the same yellow box as the jaw's, on springs, with its three decks
+    function screen(K, s) {
+      const w = s.w, a = 0.17, P = (u, v) => [s.x + w / 2 - u * w, s.y + v + (1 - u) * w * a]; for (const u of [0.06, 0.94]) K.rect(P(u, 0)[0] - 70, s.y - 260, 140, P(u, 0)[1] - s.y + 260, '#d9dcd8');
+      K.poly(Look.on ? '#f0b01e' : '#c9a227', P(0, 0), P(1, 0), P(1, 780), P(0, 780)); for (const v of [200, 420, 630]) K.line('#2a2b2d', 55, P(0.01, v), P(0.99, v)); K.rect(s.x - 260, s.y + 780 + w * a * 0.5, 520, 260, '#3b4f63'); K.poly('#55585c', [s.x - 420, s.y + 60], [s.x + 420, s.y + 60 + w * a * 0.5], [s.x + 260, s.y - 380], [s.x - 260, s.y - 380]);
     }
-    // the trucks' road up to the hopper on the left: a wall of concrete blocks, and a haul truck on it
-    function house(K, c) {
-      const g = K.g, x0 = c.x - c.w, T = c.top, L = x0 - 60000; g.fillStyle = Look.on ? '#968f83' : '#8b867c'; g.fillRect(L, -T, 60000, T); const N = makeNoise(5), w = 1500, h = T / Math.max(3, Math.round(T / 1250));
-      for (let y = 0, r = 0; y < T - 10; y += h, r++) for (let x = x0 - (r % 2 ? w / 2 : 0); x > L; x -= w) { const v = N.r(); if (x < x0 - 30000) break; g.fillStyle = v < 0.5 ? `rgba(255,246,226,${v * 0.26})` : `rgba(26,24,38,${(v - 0.5) * 0.26})`; g.fillRect(x - w, -y - h, w, h); g.fillStyle = 'rgba(20,18,26,.45)'; g.fillRect(x - w, -y - 45, w, 45); g.fillRect(x - 45, -y - h, 45, h); if (Look.on) { g.fillStyle = 'rgba(255,248,228,.3)'; g.fillRect(x - w, -y - h, w, 40); } }
-      if (Look.on) { const q = g.createLinearGradient(0, -T, 0, 0); q.addColorStop(0, 'rgba(255,240,208,.16)'); q.addColorStop(0.5, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(24,20,34,.36)'); g.fillStyle = q; g.fillRect(L, -T, 60000, T); }
-      K.rect(L, T - 40, 60000, 190, '#a08f72'); K.rect(x0 - 500, T + 150, 420, 330, '#f0b01e');
-      const low = c.items[0], up = c.items[c.items.length - 1]; K.rect(x0, 0, c.w * 2, T, '#a29a8d'); if (low.id === 'sizer') K.rect(x0 + 420, low.y, c.w * 2 - 840, low.H, '#23252b'); void up;
+    function tower(K, m, L) {
+      const g = K.g, x0 = m.x - m.w, x1 = m.x + m.w, T = m.over; K.rect(x0 - 60, 0, m.w * 2 + 120, PLINTH, '#8f887b');
+      for (const x of [x0, x1 - 170]) K.rect(x, PLINTH, 170, T - PLINTH, '#5b626c'); K.line('#474d56', 90, [x0 + 90, m.y + m.H + 100], [x1 - 90, T - 60]); K.line('#474d56', 90, [x1 - 90, m.y + m.H + 100], [x0 + 90, T - 60]);
+      g.save(); g.translate(m.x, -m.y); g.scale(m.k, m.k); ART[m.id](K, m, K.up); g.restore();
+      // the bin in front of it, level with its neighbours', with a chute down into the machine
+      const a = m.y + m.H * 0.97, b = m.bin, w = Math.min(1150, m.w * 0.62), t = Math.min(b - 200, Math.max(a + 160, b - 900)); K.poly('#4c5159', [m.x - w * 0.36, a], [m.x + w * 0.36, a], [m.x + w * 0.36, t], [m.x - w * 0.36, t]); K.poly('#6a717b', [m.x - w, b], [m.x + w, b], [m.x + w * 0.36, t], [m.x - w * 0.36, t]); K.poly('#a19b90', [m.x - w * 0.82, b - 60], [m.x - w * 0.2, b + 150], [m.x + w * 0.5, b + 90], [m.x + w * 0.82, b - 60]);
+      for (const x of [x0 - 30, x1 - 110]) K.rect(x, PLINTH, 140, T - PLINTH, '#7b838f'); K.rect(x0 - 80, T - 130, m.w * 2 + 160, 130, '#4a5059'); board(K, m, L);
+    }
+    // the gyratory's house, and the trucks' road up to its hopper: a wall of concrete blocks, then a bank of earth down behind the jaw
+    function house(K, L, weather) {
+      const g = K.g, { x, w, top: T, deck, foot } = L.gyr, xw = x + w, xd = xw + deck, N = makeNoise(5), bw = 1500, h = T / 5, wet = weather && weather.wet > 0.5, winter = weather && weather.kind === 'snow', earth = winter ? [198, 204, 214] : wet ? [104, 90, 74] : [150, 130, 102];
+      { const c = g.createLinearGradient(0, -T, 0, 0); c.addColorStop(0, rgb(mixc(earth, [255, 240, 210], 0.12))); c.addColorStop(1, rgb(mixc(earth, [60, 60, 84], 0.42))); g.fillStyle = c; g.beginPath(); g.moveTo(xd - 200, 0); g.lineTo(xd - 200, -T); g.lineTo(xd + 400, -T); g.lineTo(xd + foot, 0); g.closePath(); g.fill(); g.save(); g.clip(); for (let i = 0; i < 150; i++) { const px = xd + N.r() * foot, py = N.r() * T, q = 60 + N.r() * N.r() * 260; g.fillStyle = N.r() < 0.5 ? 'rgba(255,240,208,.14)' : 'rgba(30,26,40,.16)'; g.beginPath(); g.ellipse(px, -py, q * 1.6, q * 0.7, 0.28, 0, TAU); g.fill(); } g.restore(); g.strokeStyle = rgb(mixc(earth, [255, 242, 214], 0.5)); g.lineWidth = 130; g.beginPath(); g.moveTo(xd - 200, -T); g.lineTo(xd + 400, -T); g.lineTo(xd + foot, -40); g.stroke(); }
+      g.fillStyle = Look.on ? '#968f83' : '#8b867c'; g.fillRect(xw, -T, deck, T); for (let y = 0, r = 0; y < T - 10; y += h, r++) for (let bx = xw + (r % 2 ? -bw / 2 : 0); bx < xd; bx += bw) { const v = N.r(), a = Math.max(xw, bx), b = Math.min(xd, bx + bw); g.fillStyle = v < 0.5 ? `rgba(255,246,226,${v * 0.24})` : `rgba(26,24,38,${(v - 0.5) * 0.24})`; g.fillRect(a, -y - h, b - a, h); g.fillStyle = 'rgba(20,18,26,.4)'; g.fillRect(a, -y - 40, b - a, 40); g.fillRect(b - 40, -y - h, 40, h); }
+      { const c = g.createLinearGradient(0, -T, 0, 0); c.addColorStop(0, 'rgba(255,240,208,.12)'); c.addColorStop(1, 'rgba(24,20,34,.34)'); g.fillStyle = c; g.fillRect(xw, -T, deck, T); } K.rect(xw, T - 30, deck, 150, '#a08f72'); K.rect(xw + 120, T + 120, 380, 300, '#f0b01e'); K.rect(x - w, 0, w * 2, T, '#a29a8d');
+      g.save(); g.translate(x, -PLINTH); g.scale(1.03, 1.03); ART.gyr(K, null, K.up); g.restore(); board(K, L.m.gyr, L);
       // the truck, backed up to the edge, nose to the left
-      g.save(); g.translate(x0 - 7350, -T - 150); g.scale(0.92, 0.92); const Y = Look.on ? '#efb01c' : '#dba41e', D = '#a87a10', wheel = (x) => { if (Look.on) LookM.wheelArt(g, x, -900, 900, '#e8b024'); else { K.disc(x, 900, 900, '#17181a'); K.disc(x, 900, 460, Y); } };
+      g.save(); g.translate(xw + 7500, -T - 120); g.scale(-0.92, 0.92); const Y = Look.on ? '#efb01c' : '#dba41e', D = '#a87a10', wheel = (x) => { if (Look.on) LookM.wheelArt(g, x, -900, 900, '#e8b024'); else { K.disc(x, 900, 900, '#17181a'); K.disc(x, 900, 460, Y); } };
       K.rect(700, 950, 6300, 420, '#2a2d33'); K.poly('#a19b90', [2700, 3300], [3700, 4150], [5400, 4350], [6900, 3500]); K.poly('#c4beb2', [3700, 4150], [5400, 4350], [4700, 3700], [3300, 3500]); K.poly(Y, [2000, 3750], [2500, 3380], [7500, 3380], [6900, 1700], [3300, 1500], [2500, 2300]); for (let i = 0; i < 5; i++) K.rect(3200 + i * 800, 1750, 150, 1450, 'rgba(60,36,0,.4)'); K.poly(Y, [500, 3950], [2700, 3780], [2700, 3560], [500, 3740]);
       K.poly(Y, [250, 1000], [2050, 1000], [2050, 3350], [700, 3350], [350, 2300]); K.poly('#a9c3cf', [620, 2150], [1500, 2150], [1500, 3150], [880, 3150]); K.rect(150, 850, 1900, 330, D); K.disc(330, 1450, 130, '#fff2c0'); wheel(1700); wheel(5900); g.restore();
     }
     // the jaw's own lamp: a box on a post behind the frame, as big as the crusher asks for
     function mast(K, L) {
-      const { x, y, r } = L.lamp, f = -L.h, w = r * 0.42; K.rect(x - w / 2, f, w, y - f - r, '#6b727d'); K.rect(x - r * 1.6, f, r * 3.2, 90, '#8f887b'); K.rect(x - r * 1.45, y - r * 1.45, r * 2.9, r * 2.9, '#24282d'); K.rect(x - r * 1.45, y + r * 1.25, r * 2.9, r * 0.28, '#f0b01e'); K.disc(x, y, r * 1.12, '#0d0f12');
-    }
-    function pylon(K, x) {
-      for (const [a, b] of [[-900, -250], [900, 250]]) K.line('#7d8388', 130, [x + a, 0], [x + b, 11500]); for (let i = 0; i < 6; i++) { const a = 900 - i * 108, y = i * 1900; K.line('#8a9095', 60, [x - a, y], [x + a - 108, y + 1900]); K.line('#8a9095', 60, [x + a, y], [x - a + 108, y + 1900]); }
-      for (const [y, w] of [[9900, 2300], [11300, 1700]]) { K.line('#7d8388', 150, [x - w, y], [x + w, y]); for (const s of [-1, 1]) { K.rect(x + s * w - 70, y - 650, 140, 650, '#7a3f2a'); const g = K.g; g.strokeStyle = 'rgba(40,42,48,.6)'; g.lineWidth = 45; g.beginPath(); g.moveTo(x + s * w, 650 - y); g.quadraticCurveTo(x + s * w - 22000, 3600 - y, x + s * w - 48000, -2600 - y); g.stroke(); } }
-    }
-    // ---------- the bench of rock they stand on ----------
-    const FP = () => Look.on ? { p: 10, y: 40.3, h: 13.7, u0: 100, u1: 238 } : { p: 8, y: 28.6, h: 13.4, u0: 60, u1: 240 };   // the lowest bench of the painted quarry face (metres in it)
-    function bench(g, L, weather) {
-      const h = L.h, f = FP(), kx = h / f.h, wd = (f.u1 - f.u0) * kx, X = L.A - 11000, winter = weather && weather.kind === 'snow', wet = weather && weather.wet > 0.5, N = makeNoise(31);
-      const lip = (x) => (N.n2(x * 0.0006, 3) - 0.5) * 420 + (N.n2(x * 0.0021, 8) - 0.5) * 160, x0 = X - wd, x1 = X + 2 * wd, back = 2300;
-      // the top of the bench: gravel, worn pale where the machines stand
-      g.beginPath(); g.moveTo(x0, 1100); for (let x = x0; x <= x1; x += 700) g.lineTo(x, -back + lip(x + 9e5) * 0.8); g.lineTo(x1, 1100); g.closePath(); const c = winter ? [214, 221, 230] : wet ? [128, 114, 98] : Look.on ? [184, 164, 136] : [132, 122, 108], q = g.createLinearGradient(0, -back, 0, 500); q.addColorStop(0, rgb(mixc(c, [190, 200, 212], 0.4))); q.addColorStop(0.5, rgb(c)); q.addColorStop(1, rgb(mixc(c, [255, 240, 210], 0.22))); g.fillStyle = q; g.fill();
-      for (const [col, sd] of [['rgba(40,34,44,.2)', 0], ['rgba(255,244,220,.26)', 5]]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 260; i++) { const x = x0 + N.r() * (x1 - x0), y = -back * 0.9 + N.r() * (back + 300), s = 30 + N.r() * 90; g.rect(x, y + sd, s * 1.6, s * 0.6); } g.fill(); }
-      // its front: the rock of the quarry itself
-      g.save(); g.beginPath(); g.moveTo(x0, h + 60); for (let x = x0; x <= x1; x += 350) g.lineTo(x, 420 + lip(x)); g.lineTo(x1, h + 60); g.closePath(); g.save(); g.clip(); const im = layers.face; if (im) for (let i = -1; i <= 1; i++) { g.save(); if (i) { g.translate(i < 0 ? 2 * X : 2 * (X + wd), 0); g.scale(-1, 1); } g.drawImage(im, f.u0 * f.p, f.y * f.p, (f.u1 - f.u0) * f.p, f.h * f.p, X, 0, wd + 30, h + 60); g.restore(); }
-      const v = g.createLinearGradient(0, 0, 0, h); if (Look.on) { v.addColorStop(0, 'rgba(255,232,190,.24)'); v.addColorStop(0.3, 'rgba(120,96,70,.1)'); v.addColorStop(1, 'rgba(38,30,44,.36)'); } else { v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.3)'); } g.fillStyle = v; g.fillRect(x0, 0, x1 - x0, h + 60); g.restore(); g.restore();
-      g.strokeStyle = Look.on ? 'rgba(255,238,204,.75)' : 'rgba(230,220,200,.4)'; g.lineWidth = 110; g.beginPath(); for (let x = x0; x <= x1; x += 350) g.lineTo(x, 420 + lip(x)); g.stroke(); g.strokeStyle = 'rgba(30,24,34,.4)'; g.beginPath(); for (let x = x0; x <= x1; x += 350) g.lineTo(x, 540 + lip(x)); g.stroke();
-      // a safety berm of stones along the edge
-      for (const [col, o, k] of [['rgba(36,30,40,.5)', 70, 1.06], ['#8d8576', 0, 1], [Look.on ? '#cfc4ae' : '#a39a88', -60, 0.62]]) { const M = makeNoise(77); g.fillStyle = col; g.beginPath(); for (let x = x0; x < x1; x += 1000 + M.r() * 900) { const s = (170 + M.r() * 210) * k, y = 330 + lip(x) + o; g.moveTo(x - s, y); g.lineTo(x - s * 0.7, y - s * 0.9); g.lineTo(x + s * 0.2, y - s * 1.2); g.lineTo(x + s, y - s * 0.4); g.lineTo(x + s * 0.8, y + s * 0.2); g.closePath(); } g.fill(); }
-      g.fillStyle = Look.on ? 'rgba(40,32,42,.3)' : 'rgba(0,0,0,.25)'; g.fillRect(x0, h - 160, x1 - x0, 260);
-    }
-    function shadows(g, L) {
-      const a = Look.on ? 0.26 : 0.18, s = Look.on ? 0.55 : 0; g.fillStyle = `rgba(28,22,34,${a})`; const box = (x0, x1, h) => { g.beginPath(); g.moveTo(x0, 30); g.lineTo(x1, -260); g.lineTo(x1 + h * s, 60); g.lineTo(x1 + h * s - 300, 360); g.lineTo(x0 + 300, 330); g.closePath(); g.fill(); };
-      for (const c of L.cols) box(c.x - c.w - 200, c.x + c.w + 200, Math.min(6500, c.top)); for (const p of L.piles) box(p.x - p.h * 1.3, p.x + p.h * 1.3, p.h * 0.8);
+      const { x, y, r } = L.lamp, f = 0, w = r * 0.42; K.rect(x - w / 2, f, w, y - f - r, '#6b727d'); K.rect(x - r * 1.6, f, r * 3.2, 90, '#8f887b'); K.rect(x - r * 1.45, y - r * 1.45, r * 2.9, r * 2.9, '#24282d'); K.rect(x - r * 1.45, y + r * 1.25, r * 2.9, r * 0.28, '#f0b01e'); K.disc(x, y, r * 1.12, '#0d0f12');
     }
     // ---------- into the finished pictures of the surroundings, behind the jaw plant ----------
     // It is painted once for each size it is seen in, in upright strips (T) on canvases of their own, a part of a strip at a time;
@@ -189,40 +190,43 @@
       const dep = sim.save ? Career.deposit(sim.save) : null, k = JSON.stringify(dep); if (k === stoneK && stoneC) return stoneC; let t = 0, c = [0, 0, 0];
       for (const id in dep || {}) { const m = MATS[id]; if (!m || m.steel || m.soil) continue; const w = dep[id]; c = c.map((v, i) => v + mixc(m.base, m.fresh, 0.45)[i] * w); t += w; } stoneK = k; return stoneC = t > 0 ? c.map(v => v / t) : [160, 156, 148];
     }
+    // everything he runs, from x to x (mm)
+    function spans(L) { const o = L.belts.map(b => [Math.min(b.x0, b.x1) - 700, Math.max(b.x0, b.x1) + 700]).concat(L.G.map(g => [g.x0 - 900, g.x1 + 900]), [[L.lamp.x - 600, L.lamp.x + 600]]); if (L.gyr) o.push([L.gyr.x - L.gyr.w - 900, L.gyr.x + L.gyr.w + L.gyr.deck + L.gyr.foot]); return o; }
     function* paint(E, sim, L, weather) {
-      const mm = sim.mmpx, col = stone(sim), set = (t, i) => { t.setTransform(E.a, 0, 0, E.a, E.e - E.X + EDGE - i * E.w, E.fy - E.top + EDGE); t.translate(0, 1130 - L.h / mm); t.scale(1 / mm, 1 / mm); };
+      const mm = sim.mmpx, col = stone(sim), set = (t, i) => { t.setTransform(E.a, 0, 0, E.a, E.e - E.X + EDGE - i * E.w, E.fy - E.top + EDGE); t.translate(0, 1130); t.scale(1 / mm, 1 / mm); };
       while (E.T.length < E.n) {
-        const i = E.T.length, cw = E.w + 2 * EDGE, ch = E.h + 2 * EDGE, c = off(cw, ch), g = c.getContext('2d'), m = off(cw, ch), t = m.getContext('2d'), X0 = (E.X + i * E.w - E.e) / E.a * mm - 200, X1 = X0 + E.w / E.a * mm + 400, sees = (a, b) => b > X0 && a < X1;
+        const i = E.T.length, X0 = (E.X + i * E.w - E.e) / E.a * mm - 200, X1 = X0 + E.w / E.a * mm + 400, sees = (a, b) => b > X0 && a < X1; if (!spans(L).some(([a, b]) => sees(a, b))) { E.T.push(null); continue; }
+        const cw = E.w + 2 * EDGE, ch = E.h + 2 * EDGE, c = off(cw, ch), t = c.getContext('2d'); let ok = false;
         try {
-          set(g, i); bench(g, L, weather); shadows(g, L); note('gård', cw * ch / 1e6); flush(c); yield; set(t, i);
-          const part = (f) => swapCtx(t, () => { const K = kitPen(sim); K.g = t; K.up = sim.up; t.save(); f(K); t.restore(); }), gnd = (x, y) => y < 200 ? -L.h : 0, px = L.t ? L.t.x - 13200 : L.g ? L.g.x + 9500 : -6000, over = (b) => sees(Math.min(b.x0, b.x1) - 1300, Math.max(b.x0, b.x1) + 1300);
-          part((K) => { mast(K, L); if (sim.up.power) pylon(K, px); for (const b of L.belts) if (over(b)) { if (b.gallery) { K.rect(b.x0 - 700, b.y0 - 900, 1500, 500, '#3b3f44'); K.poly('#55595e', [b.x0 - 1000, b.y0 + 900], [b.x0 + 900, b.y0 + 900], [b.x0 + 450, b.y0 + 100], [b.x0 - 550, b.y0 + 100]); conv(K, b, gnd); } else if (b.solid) conv(K, b, gnd); } });
-          for (const p of L.piles) if (sees(p.x - p.h * 1.6, p.x + p.h * 1.6)) part((K) => heap(K, p, col)); for (const b of L.belts) if (!b.gallery && !b.solid && over(b)) part((K) => conv(K, b, () => 0)); flush(m); yield;
-          for (const c2 of L.cols) if (sees(c2 === L.g ? -1e9 : c2.x - c2.w - 700, c2.x + c2.w + 1700)) { part((K) => { if (c2 === L.g) house(K, c2); tower(K, c2); }); flush(m); yield; }
-          if (Look.on) Look.finish(m, E.a, { light: 0, rim: 1.1 * Math.min(1, 0.06 / (E.a / mm)), rimA: 0.4, cut: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); flush(c);
-        } finally { drop(m); }
+          set(t, i); const part = (f) => swapCtx(t, () => { const K = kitPen(sim); K.g = t; K.up = sim.up; t.save(); f(K); t.restore(); }), over = (b) => sees(Math.min(b.x0, b.x1) - 900, Math.max(b.x0, b.x1) + 900), gnd = () => 0;
+          note('gård', cw * ch / 1e6); if (L.gyr) { part((K) => house(K, L, weather)); flush(c); yield; }
+          part((K) => { mast(K, L); for (const h of L.heaps) heap(K, h, col); for (const b of L.belts) if (over(b) && !b.flat || b.high) conv(K, b, gnd); }); flush(c); yield;
+          for (const id of L.ids) if (id !== 'gyr') { const m = L.m[id]; if (sees(m.x - m.w - 1500, m.x + m.w + 1500)) { part((K) => tower(K, m, L)); flush(c); yield; } }
+          part((K) => { for (const q of L.screens) if (sees(q.x - q.w, q.x + q.w)) screen(K, q); for (const b of L.belts) if (over(b) && b.flat && !b.high) conv(K, b, gnd); });
+          if (Look.on) Look.finish(c, E.a, { light: 0, rim: 1.1 * Math.min(1, 0.06 / (E.a / mm)), rimA: 0.4, cut: true }); flush(c); ok = true;
+        } finally { if (!ok) drop(c); }
         E.T.push(c); yield;
       }
     }
     function* still(g, sim, C, weather) {
-      const L = sim.isPlant ? null : layout(sim); if (!L) return; const al = alpha(sim, C.Z); if (al < 0.01) return;
+      const L = sim.isPlant ? null : layout(sim); if (!L || !L.n) return;
       const mm = sim.mmpx, M = g.getTransform(), k = M.a / C.Z, m = Math.max(0, Math.round(M.e / k - C.ox)), f0 = Math.floor(M.f), fy = M.f - f0, up = (y) => M.d * (1130 - y / mm);
-      if (M.f + up(L.h + L.top + 1500) > g.canvas.height || M.f + up(-500) < 0) return;
+      if (M.f + up(L.top + 4800) > g.canvas.height || M.f + up(-60) < 0) return;
       // the part of it that is on the screen (or in the plane, m wider all round), in pixels from the ground line's zero
-      const base = C.oy * k, top = Math.floor(Math.max(up(L.h + L.top + 1500), -m * k - base - 2)), bot = Math.ceil(Math.min(up(-500), (H + m) * k - base + 2)), W0 = g.canvas.width; if (bot - top < 2) return;
+      const base = C.oy * k, top = Math.floor(Math.max(up(L.top + 4800), -m * k - base - 2)), bot = Math.ceil(Math.min(up(-60), (H + m) * k - base + 2)), W0 = g.canvas.width; if (bot - top < 2) return;
       const id = [layKey, M.a.toFixed(5), M.e.toFixed(2), fy.toFixed(2), top, bot, W0, weather && weather.kind, weather && weather.wet > 0.5 ? 1 : 0, Look.tag, layerGen, stone(sim).map(v => v | 0)].join('|');
       let E = kept.find(q => q.id === id);
       if (!E) { const h = bot - top, n = Math.max(1, Math.ceil(W0 * h / STRIP)); E = { id, a: M.a, e: M.e, fy, top, h, n, w: Math.ceil(W0 / n), X: 0, T: [], m, gen: null }; const old = kept.findIndex(q => !q.m === !m); if (old >= 0) free(kept.splice(old, 1)[0]); kept.push(E); }
       while (E.T.length < E.n) { if (!E.gen) E.gen = paint(E, sim, L, weather); const r = E.gen.next(); if (r.done) break; yield; if (!kept.includes(E)) return; }
-      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = al; for (let i = 0; i < E.n; i++) g.drawImage(E.T[i], EDGE, EDGE, E.w, E.h, i * E.w, f0 + E.top, E.w, E.h); g.restore();
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < E.n; i++) if (E.T[i]) g.drawImage(E.T[i], EDGE, EDGE, E.w, E.h, i * E.w, f0 + E.top, E.w, E.h); g.restore();
     }
-    function free(E) { if (E.gen) E.gen.return(); for (const c of E.T) drop(c); }
-    function sweep(sim) { for (let i = kept.length - 1; i >= 0; i--) if (!on(sim) || alpha(sim, view.camZ) < 0.01 && !planeJob) free(kept.splice(i, 1)[0]); }
+    function free(E) { if (E.gen) E.gen.return(); for (const c of E.T) if (c) drop(c); }
+    function sweep(sim) { for (let i = kept.length - 1; i >= 0; i--) if (!on(sim) || kept[i].m && planeIdle > 2) free(kept.splice(i, 1)[0]); }
 
     // ============================================================ each picture: copies from one small sheet
-    let sheet = null, shK = '', cell = {}, last = null; const LEN = 27000, STEP = 3000;
+    let sheet = null, shK = '', cell = {}, last = null; const LEN = 18000, STEP = 3000;
     function build(s) {
-      const R = 800, w = Math.ceil((LEN + STEP) * s) + 4, rot = Math.ceil(R * 2 * s) + 2, hB = Math.ceil(420 * s) + 2; if (sheet) drop(sheet); sheet = off(w, rot * 2 + hB + 6); const g = sheet.getContext('2d'), N = makeNoise(12); cell = {};
+      const R = 800, w = Math.ceil((LEN + STEP) * s) + 4, rot = Math.ceil(R * 2 * s) + 2, hB = Math.ceil(420 * s) + 2; if (sheet) drop(sheet); sheet = off(w, rot * 2 + hB + 6); const g = sheet.getContext('2d'), N = makeNoise(12); cell = { s };
       // the stones on a belt: a pattern that comes again every 3 m
       cell.belt = { x: 0, y: 0, h: hB }; for (const [dx, dy, col] of [[20, 26, '#2c2a2c'], [0, 0, '#9d978b'], [-18, -22, '#cfc9bc']]) { const M = makeNoise(4); g.setTransform(s, 0, 0, s, 0, 0); g.fillStyle = col; g.beginPath(); for (let i = 0; i < 9; i++) { const x = 120 + i * 325 + M.r() * 120, z = (70 + M.r() * 95) * (col === '#cfc9bc' ? 0.6 : 1), y = 390 - z * 0.7; for (let X = x; X < LEN + STEP; X += STEP) { g.moveTo(X + dx - z, y + dy + z * 0.5); g.lineTo(X + dx - z * 0.7, y + dy - z * 0.5); g.lineTo(X + dx + z * 0.2, y + dy - z * 0.8); g.lineTo(X + dx + z, y + dy); g.lineTo(X + dx + z * 0.6, y + dy + z * 0.6); g.closePath(); } } g.fill(); }
       const LP = rot / 2; let ln = 0; const lamp = (id, draw) => { const x = ln++ * rot, y = hB + 2 + rot; cell[id] = { x, y, n: rot }; g.setTransform(LP, 0, 0, LP, x + LP, y + LP); draw(); };
@@ -243,42 +247,45 @@
     const T0 = 1e5; let clock = 0;
     // al: how clear the bench is from here. Returns the layout, with the context in the yard's own units
     function enter(sim, opt) {
-      last = null; const L = sim.isPlant ? null : layout(sim); if (!L) return null; last = sim; const al = alpha(sim, view.camZ); if (al < 0.02) return null; const mm = sim.mmpx;
-      const want = view.camZ * RS / mm, s = Math.min(0.085, Math.pow(2, Math.ceil(Math.log2(want) * 2) / 2)), k = [s, Look.tag].join('|'); if (k !== shK || !sheet) { shK = k; build(s); } cell.s = s;
-      ctx.save(); ctx.globalAlpha = al; ctx.translate(0, 1130 - L.h / mm); ctx.scale(1 / mm, 1 / mm); L.al = al; return L;
+      last = null; last = sim; const L = sim.isPlant ? null : layout(sim); if (!L || !L.n) return null; const mm = sim.mmpx;
+      // (while the view moves the old sheet is stretched; it is made again when it has come to rest)
+      const want = view.camZ * RS / mm, s = Math.min(0.12, Math.pow(2, Math.ceil(Math.log2(want) * 2) / 2)), k = [s, Look.tag].join('|'); if (!sheet || k !== shK && (camStill > 0.2 || !shK.endsWith('|' + Look.tag) || want > 3 * cell.s)) { shK = k; build(s); }
+      ctx.save(); ctx.translate(0, 1130); ctx.scale(1 / mm, 1 / mm); return L;
     }
     const copy = (id, x, y, r) => { const c = cell[id]; ctx.drawImage(sheet, c.x, c.y, c.n, c.n, x - r, y - r, r * 2, r * 2); };
     function live(sim, C, light, time, opt) {
       if (frameNo % 60 === 0) sweep(sim);
       clock = (clock + (opt.dt || 0.016)) % T0; const L = enter(sim, opt); if (!L) return; const s = cell.s, t = clock, X0 = seen.x0 * sim.mmpx, X1 = seen.x1 * sim.mmpx;
-      for (const b of L.belts) { const st = state(opt, b.id), dx = b.x1 - b.x0, dy = -(b.y1 - b.y0), l = Math.min(LEN, Math.hypot(dx, dy)), o = st === 'stop' ? 700 : STEP - (t * (b.gallery ? 1900 : 1600)) % STEP; if (Math.max(b.x0, b.x1) < X0 || Math.min(b.x0, b.x1) > X1) continue;
-        ctx.save(); ctx.translate(b.x0, -b.y0 - 110); if (dx < 0) { ctx.scale(-1, 1); ctx.rotate(Math.atan2(dy, -dx)); } else ctx.rotate(Math.atan2(dy, dx)); ctx.drawImage(sheet, o * s, cell.belt.y, l * s, cell.belt.h, 0, -400, l, cell.belt.h / s); ctx.restore(); }
+      for (const b of L.belts) { const st = state(opt, b.id), dx = b.x1 - b.x0, dy = -(b.y1 - b.y0), l = Math.min(LEN, Math.hypot(dx, dy)), o = st === 'stop' ? 700 : STEP - (t * 1600) % STEP; if (Math.max(b.x0, b.x1) < X0 || Math.min(b.x0, b.x1) > X1) continue;
+        ctx.save(); ctx.translate(b.x0, -b.y0 - (b.flat && !b.high ? 80 : 110)); if (dx < 0) { ctx.scale(-1, 1); ctx.rotate(Math.atan2(dy, -dx)); } else ctx.rotate(Math.atan2(dy, dx)); ctx.drawImage(sheet, o * s, cell.belt.y, l * s, cell.belt.h, 0, -400, l, cell.belt.h / s); ctx.restore(); }
       const wr = cell.hsi.n / s / 2; for (const r of L.rot) { const st = state(opt, r.id); ctx.save(); ctx.translate(r.x, -r.y); ctx.rotate(st === 'stop' ? 0.4 : r.dir * t * (r.kind === 'sizer' ? 1.3 : r.kind === 'rolls' ? 1.6 : 7)); copy(r.kind, 0, 0, wr * r.k); ctx.restore(); }
-      L.dust.forEach((d, i) => { if (state(opt, d.id) === 'stop') return; for (let j = 0; j < 2; j++) { const u = (t * 0.22 + i * 0.37 + j * 0.5) % 1; ctx.globalAlpha = L.al * 0.85 * Math.sin(u * Math.PI); copy('puff', d.x + u * 1500, -d.y - u * 900, 750 + u * 1100); } });
+      L.dust.forEach((d, i) => { if (state(opt, d.id) === 'stop') return; for (let j = 0; j < 2; j++) { const u = (t * 0.22 + i * 0.37 + j * 0.5) % 1; ctx.globalAlpha = 0.85 * Math.sin(u * Math.PI); copy('puff', d.x + u * 1500, -d.y - u * 900, 750 + u * 1100); } });
       lights(L, sim, opt); ctx.restore();
     }
     // at night the lamps shine through the veil that lies over everything
     function lamps(sim, opt) { const L = enter(sim, opt); if (L) { lights(L, sim, opt); ctx.restore(); } }
     function lights(L, sim, opt) {
-      ctx.globalAlpha = L.al; const blink = (st) => st === 'run' || clock % (st === 'stop' ? 0.9 : 1.5) < (st === 'stop' ? 0.55 : 1.05);
-      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.06 : 1; copy(blink(st) ? 'l' + st : 'off', m.x - m.w - BRD / 2 + 560, -(m.f + FAS * 0.47), FAS * 0.46 * k); }
+      ctx.globalAlpha = 1; const blink = (st) => st === 'run' || clock % (st === 'stop' ? 0.9 : 1.5) < (st === 'stop' ? 0.55 : 1.05);
+      for (const id of L.ids) { const m = L.m[id], st = state(opt, id), k = st === 'stop' ? 1.06 : 1, b = boardAt(m, L); copy(blink(st) ? 'l' + st : 'off', b.lx, -(b.y + L.FAS * 0.46), L.FAS * 0.45 * k); }
       { const { x, y, r } = L.lamp, st = state(opt, 'jaw'); copy(blink(st) ? 'l' + st : 'off', x, -y, r * 1.5); }
     }
     // x, y: on the screen in the same units as zoomAt (720 wide). The machine under the finger, 'jaw', or null
     function hit(x, y) {
-      const sim = last; if (!sim || sim.isPlant || !isFar(sim)) return null; const C = camFor(sim), mm = sim.mmpx, L = layout(sim); if (!L || alpha(sim, C.Z) < 0.3) return null;
+      const sim = last; if (!sim || sim.isPlant || !isFar(sim)) return null; const C = camFor(sim), mm = sim.mmpx, L = layout(sim);
       const min = 44 * dpr / RS, X = (v) => C.ox + v / mm * C.Z, Y = (v) => C.oy + (1130 - v / mm) * C.Z, F = Machine.G.FEED; let best = null, bd = 1e9;
       const box = (id, x0, y0, x1, y1) => { const a = X(x0), b = X(x1), t = Y(y1), u = Y(y0), px = Math.max(6, (min - (b - a)) / 2), py = Math.max(6, (min - (u - t)) / 2); if (x < a - px || x > b + px || y < t - py || y > u + py) return; const d = Math.hypot(Math.max(0, a - x, x - b), Math.max(0, t - y, y - u)) + Math.hypot(x - (a + b) / 2, y - (t + u) / 2) * 0.01; if (d < bd) { bd = d; best = id; } };
-      for (const id of L.ids) { const m = L.m[id]; box(id, m.x - m.w, L.h + m.f, m.x + m.w, L.h + m.y + m.H); } box('jaw', -900, 0, F.x1 * mm, (1130 - Math.min(F.y1, 150)) * mm); return best;
+      box('jaw', -900, 0, F.x1 * mm, (1130 - Math.min(F.y1, 150)) * mm); for (const id of L.ids) { const m = L.m[id]; box(id, m.x - m.w, 0, m.x + m.w, topOf(m, L)); } return best;
     }
+    const topOf = (m, L) => boardAt(m, L).y + L.FAS;
     // the machine whose own box is at x, y, and how much of the screen's width it fills: game.js goes to it when it is big enough
     function near(x, y) {
-      const sim = last; if (!sim || sim.isPlant) return null; const L = layout(sim); if (!L) return null; const C = camFor(sim), mm = sim.mmpx, X = (x - C.ox) / C.Z * mm, Y = (1130 - (y - C.oy) / C.Z) * mm - L.h;
-      for (const id of L.ids) { const m = L.m[id], p = 500; if (Math.abs(X - m.x) < Math.max(m.w, m.wide / 2) + p && Y > m.f - 100 && Y < m.y + m.H + (m === L.cols.find(c => c.x === m.x).items.slice(-1)[0] ? 700 : 0)) return { id, part: m.wide / mm * C.Z / 720 }; } return null;
+      const sim = last; if (!sim || sim.isPlant) return null; const L = layout(sim), C = camFor(sim), mm = sim.mmpx, X = (x - C.ox) / C.Z * mm, Y = (1130 - (y - C.oy) / C.Z) * mm;
+      for (const id of L.ids) { const m = L.m[id]; if (Math.abs(X - m.x) < m.w + 450 && Y > -500 && Y < topOf(m, L) + 300) return { id, part: m.wide / mm * C.Z / 720 }; } return null;
     }
     // "Show all" with one machine in the middle, a little closer than the whole plant
     function around(sim, id) {
-      const L = layout(sim), m = L && L.m[id]; showAll(sim); if (!m) return; const mm = sim.mmpx, Z = Math.min(camBase(sim).Z * 1.5, 0.2 * 720 * mm / m.wide); lookAt(sim, m.x / mm, 1130 - (L.h * 0.75 + (m.f + m.y + m.H) / 2 * 0.6) / mm, Z);
+      const L = layout(sim), m = L.m[id]; showAll(sim); if (!m) return; const mm = sim.mmpx, z = camBase(sim).Z, Z = Math.min(z * 1.5, 0.3 * 720 * mm / m.wide), gy = Look.LINE(); lookAt(sim, m.x / mm, 1130 + (CY - gy) / Z, Z);
     }
-    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, near, around, layout };
+    const binLine = (sim) => { const L = sim.isPlant ? null : layout(sim); return L && L.binY ? 1130 - L.binY / sim.mmpx : 0; };
+    YARD.key = key; YARD.still = still; YARD.live = live; YARD.lamps = lamps; return { on, box, hit, near, around, layout, reach, yardAt, binLine };
   })();

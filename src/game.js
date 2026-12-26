@@ -1991,9 +1991,8 @@
     if (!id || id === 'jaw') { if (id) Render.resetView(); return !!id; } Sound.ui('click'); staGo(id); return true;
   }
   // pinching in on a machine in the yard is going to it: when it fills this much of the width its own picture takes over. The fingers
-  // that are still down do nothing more until they have been lifted (staOpen and staClose forget them). INTO: before the yard's bench
-  // begins to fade (alpha in yard_draw.js); 0.55 when it no longer does
-  const INTO = 0.28, OUT = 0.86;
+  // that are still down do nothing more until they have been lifted (staOpen and staClose forget them).
+  const INTO = 0.55, OUT = 0.86;
   function yardInto(x, y) {
     if (st || stBusy || paused || !mapKey || typeof Render.yardNear !== 'function') return; let q = null; try { q = Render.yardNear(x, y); } catch (e) { console.error(e); }
     if (q && q.part >= INTO) staGo(q.id);
