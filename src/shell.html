@@ -182,7 +182,7 @@ button{font-family:inherit;color:inherit}
 .plantmap i{position:absolute;right:3px;top:3px;width:max(8px,calc(var(--u)*13));height:max(8px,calc(var(--u)*13));border-radius:50%;background:#7ed957;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 6px #7ed95788}
 .plantmap .amber i{background:#ffb52e;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 7px #ffb52e}.plantmap .red{border-color:#ff7a62}.plantmap .red i{background:#ff4a30;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 9px #ff4a30;animation:blink .6s steps(2) infinite}
 .plantmap span{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin:1px 0 0 3px;font-size:max(11.5px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
-#mapStone{font-weight:600;font-size:max(11px,calc(var(--u)*18))}#mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
+#mapStone{white-space:normal;max-width:calc(100% - max(var(--u)*200,108px));line-height:1.15;font-weight:600;font-size:max(11px,calc(var(--u)*18))}#mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
 .notice.trouble{border-color:var(--red);cursor:pointer}.notice.trouble .nt{color:#ff9c88}
 /* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
 .gauge .lv{display:block;position:relative;height:max(7px,calc(var(--u)*12));margin:2px 0 3px;border-radius:calc(var(--u)*4);background:#2a2d31;overflow:hidden}.lv u{position:absolute;top:0;bottom:0;background:rgba(143,196,106,.5)}.lv i{position:absolute;left:0;top:25%;bottom:25%;width:100%;transform-origin:0 0;transform:scaleX(0);background:#e6dfd0}
@@ -193,7 +193,7 @@ button{font-family:inherit;color:inherit}
 .far #stG .fc{gap:2px}.far #stG .fc button{flex:1 1 0;min-width:40px;max-width:calc(var(--u)*92)}
 /* what a machine has besides the jaw's five tools */
 .stmore{position:absolute;z-index:4;left:calc(var(--u)*10);right:calc(var(--u)*10);bottom:calc(var(--u)*204 + var(--sab));display:grid;gap:calc(var(--u)*8);padding:calc(var(--u)*8);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.92)}.stmore .tb{height:max(56px,calc(var(--u)*104))}
-.stmoreb{position:absolute;z-index:4;left:calc(var(--u)*12);bottom:calc(var(--u)*146 + var(--sab));min-height:40px;min-width:62px;padding:0 calc(var(--u)*16);border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:rgba(20,21,24,.88);color:var(--ink);font-size:max(12px,calc(var(--u)*21));font-weight:700}.stmoreb.on{border-color:var(--amber);color:var(--amber)}.far .stmoreb{bottom:calc(var(--u)*385 + var(--sab))}.far .stmore{bottom:calc(var(--u)*445 + var(--sab))}
+.stmoreb{position:absolute;z-index:4;left:calc(var(--u)*12);bottom:calc(var(--u)*146 + var(--sab));min-height:40px;min-width:62px;padding:0 calc(var(--u)*16);border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:rgba(20,21,24,.88);color:var(--ink);font-size:max(12px,calc(var(--u)*21));font-weight:700}.stmoreb.on{border-color:var(--amber);color:var(--amber)}.far .stmoreb{bottom:calc(max(var(--u)*292,150px) + var(--tb,0px))}.far .stmore{bottom:calc(max(var(--u)*380,196px) + var(--tb,0px))}
 .tb i.auto{font-style:normal}
 /* the picture that is left slides away over this */
 #stSlide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#cv,#stSlide{will-change:auto}
