@@ -1879,6 +1879,8 @@
     return Career.LINES[buy] ? `<div class="spec">Earns about ${kr(Career.lineDay(save, buy))} a shift with its crew, up to ${Math.round(Career.RUN.line * 100)}% more when you run it well.${Career.lineShare(save, buy) < 1 ? ` With a bigger jaw the quarry gives it more stone: up to ${kr(Career.lineDay(save, buy) / Career.lineShare(save, buy))}.` : ''}</div>`
       : Career.owned(save, buy) ? `<div class="spec">You can run it yourself in a shift: up to ${Math.round(Career.RUN.second * 100)}% more for what it makes.</div>` : '';
   }
+  // stone comes out of the jaw: it turns, and no slab lies across it. (Not bridging(): while he is away the jaw's stones stand still, and one that rests in the mouth means nothing)
+  const jawGives = () => jawLive() && !sim.wedge && !(sim.rate && sim.rate.hold);
   const jawLive = () => sim.m.state === 'run' || sim.m.state === 'relief';
   const staState = (m, clearing) => m.state === 'trip' || m.state === 'broken' ? ['Tripped', 'bad'] : m.state === 'stop' ? ['Stopped', 'stop'] : clearing || m.state === 'clearing' ? ['Clearing', 'warn'] : ['Running', 'run'];
   // what is wrong with a simulated machine right now, whatever its author calls it: null | { kind, text }
@@ -1946,7 +1948,7 @@
     if (fixing) { const F = fixing; if (F.id !== here()) fixing = null; else { F.t += clock; const bad = F.id === 'jaw' ? !!sim.bridging() || !jawLive() : !!staTrouble(st.sim) || st.sim.m.state !== 'run'; F.ok = bad ? 0 : F.ok + clock; if (bad) F.seen = 1; if (!F.seen && F.ok > 8) fixing = null;   // (it can take a moment before it shows)
       if (F.seen && F.ok > 1) { fixing = null; Plant.credit(sim.D, F.id, F.t); Sound.ui('fixed'); toast(`${staName(F.id)}: fixed. It runs again.`, 2200, 'good'); } } }
     balance(clock);
-    const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawLive() && !sim.bridging(), run: st ? st.sim.m.state === 'run' : jawLive() && !sim.bridging(), tph: Career.paceT(save) / 8, load: (id) => loads[id] || 0.8, top: topOf, bare: (id) => id !== 'jaw' && Object.values(kitOf(id)).includes(false) });
+    const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawGives(), run: st ? st.sim.m.state === 'run' : jawGives(), tph: Career.paceT(save) / 8, load: (id) => loads[id] || 0.8, top: topOf, bare: (id) => id !== 'jaw' && Object.values(kitOf(id)).includes(false) });
     for (const e of E) {
       if (e.id === 'jaw' && sim.rate) sim.rateHold(e.what === 'new');
       if (e.what === 'crew') { dropNotice(e.id); const k = kept[famOf(e.id)]; if (k && k.id === e.id) k.mend = true; if (nCur || tCur) continue; toast(`${staName(e.id)}: the crew has fixed it.`, 2200); continue; }
@@ -2176,6 +2178,7 @@
   function staHud() {
     if (!st) return; staUi(); staTips(0.1); mapUi();
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c);
+    { const b = $('stMoreB'); if (b.getClientRects().length) { const w = wrap.getBoundingClientRect(), v = wrap.classList.contains('far') ? Math.round(w.bottom - $('stG').getBoundingClientRect().top + 6) + 'px' : ''; if (b.style.bottom !== v) { b.style.bottom = v; $('stMore').style.bottom = v ? parseFloat(v) + 46 + 'px' : ''; } } }   // (Show all: over the row of panels)
     put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } }
     const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('hProd', b > 0 ? '+' + kr(b) + ' for running it well' : st.sim.set && st.sim.set.auto ? 'Bonus: 60% on AUTO' : 'Run it well for a bonus');
   }
