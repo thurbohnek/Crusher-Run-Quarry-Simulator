@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+
+## 26.12.2026 – one unbroken stream of stone (branch st-yard, not merged)
+- The jaw's belt delivers into a transfer hopper with a feeder; every belt starts under an outlet, skirt or chute and ends over a hopper, screen, bin or heap (`L.parts` in src/yard_draw.js says where the openings are, `yard_test` checks them all).
+- What lies on a belt is what the machines give now (`opt.plant[id] = { state, tph, mm }`): amount and size, empty when nothing comes, still when they stand.
+- The jaw's belt has its return strand, scraper and head chute, in both looks (`LookM.stacker`). The view does not come closer to the simple drawings than they are made for (`Yard.cap`).
+- New tests: `hopper_test`, `yard_follow` (pictures along the line in the real game).
+
 ## 2026-12-26 kl. 15.40 – skarpt bilde (gren `machines`)
 - Telefoner ble stående i lav oppløsning i flere dager fordi en eldre, tregere versjon hadde satt dem ned (`rc_q`). Det som er husket fra eldre versjoner, glemmes nå (`Q_VER` i game.js; øk den når tegningen blir billigere). Enkelthakk senker ikke oppløsningen, og en telefon som er satt ned, prøver igjen etter en time.
 - MÅL måler alltid i full oppløsning. Tallene fra Ørjans telefon tidligere i dag var målt i en tredel av skjermens oppløsning.
