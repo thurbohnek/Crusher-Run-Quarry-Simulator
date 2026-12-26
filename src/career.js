@@ -195,7 +195,7 @@ const Career = (() => {
   function coarseMode(s) { if (!hasCone(s)) return 'crew'; const crew = kitOf(s, 'cone').auto; return s.coarse === 'crew' ? crew ? 'crew' : 'save' : s.coarse || (crew ? 'crew' : 'save'); }
   // the stone that waits for the cone: [{ key, t, fits, need: the size of cone it takes }]
   function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(0, +s.stock[key] || 0), fits: PILE[key].size <= coneSize(s), need: PILE[key].size })); }
-  const MIN_PILE = 5;
+  const MIN_PILE = 20;   // tonnes: less is not worth a load
   function pilesFor(s) { const P = piles(s).filter(p => p.fits && p.t >= MIN_PILE).sort((a, b) => (b.key === s.pile) - (a.key === s.pile) || b.t - a.t); return P; }   // in the order he uses them
   // why he cannot run the cone today, or ''
   function coneNo(s) {

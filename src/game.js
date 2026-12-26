@@ -506,7 +506,7 @@
   const COARSE = [['crew', 'Crew crushes it', 'The crew runs the cone while you run the jaw.'], ['save', 'Save it for me', 'Stone your cone can take goes on the piles, for a shift at the cone.'], ['sell', 'Sell it', 'The coarse stone is sold as it is.']];
   function todayHTML() {
     if (!Career.hasCone(save)) return '';
-    const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 5), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto, open = tab === 'overview';
+    const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 20), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto, open = tab === 'overview';
     const pick = (k, t, d, off) => `<button class="tdb ${at === k ? 'on' : ''}" data-at="${k}" ${off ? 'aria-disabled="true"' : ''} aria-pressed="${at === k}"><b>${t}</b><span>${d}</span></button>`;
     return `<div class="today" id="today"><span class="lab">Today</span><div class="tdr">${pick('jaw', 'Jaw', 'Crush rock from the face')}${pick('cone', 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `Crush ${tt(c.t)} t into chippings`, !!no)}</div>`
       + (!open ? '' : at === 'cone' ? `<div class="tds" id="tdPile">${P.map((p, i) => `<button class="btn sm ${i ? '' : 'pri'}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${CONES3[p.need]}`).join(' · ')}</span>` : '')
@@ -514,9 +514,9 @@
   }
   function wireToday(ov) {
     const go = () => { Career.store(save); Sound.ui('click'); renderOffice(); setTimeout(prepIdle, 300); };
-    ov.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const k = b.dataset.at, no = k === 'cone' ? Career.coneNo(save) : ''; if (no) { toast(no, 4200, 'bad'); return; } if (k === 'cone') save.at = 'cone'; else delete save.at; go(); });
+    ov.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const k = b.dataset.at, no = k === 'cone' ? Career.coneNo(save) : ''; if (no) { toastNow(no, 4200, 'bad'); return; } if (k === 'cone') save.at = 'cone'; else delete save.at; go(); });
     ov.querySelectorAll('[data-pile]').forEach(b => b.onclick = () => { save.pile = b.dataset.pile; go(); });
-    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toast('The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; go(); });
+    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow('The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; go(); });
   }
   // no order in the book that can be finished: said at the Start button, with what an ordinary shift would leave
   function noOrderHTML() {
@@ -2344,7 +2344,8 @@
   }
   // what the machine has weighed so far, as the day's tallies. What is still in it goes back on the pile
   function coneBooks() {
-    if (!st || !coneRun) return; const s = st.sim, D = sim.D, g = s.grading(), all = coneRun.P.reduce((a, p) => a + p.t, 0); let eaten = clamp((s.D.fedKg - s.leftKg()) / 1000, 0, all);
+    if (!st || !coneRun) return; if (sim.D.fed && !(st.sim.m.w > 0.1) && st.sim.m.state !== 'run') return;   // the machine stands: so do its tonnes and its value. What still trickles off the belt is counted when it runs again
+    const s = st.sim, D = sim.D, g = s.grading(), all = coneRun.P.reduce((a, p) => a + p.t, 0); let eaten = clamp((s.D.fedKg - s.leftKg()) / 1000, 0, all);
     D.hist = Array.from(g.t); D.tonnes = g.total; D.spillT = s.D.spillKg / 1000; D.trips = s.D.trips; D.crushes = s.D.crushes; D.fedT = 0; D.dumps = s.D.loads || 0; D.fed = {};
     if (D.tonnes + D.spillT > all) { const k = all / (D.tonnes + D.spillT); D.hist = D.hist.map(v => v * k); D.tonnes *= k; D.spillT *= k; } eaten = Math.max(eaten, D.tonnes + D.spillT);
     for (const p of coneRun.P) { const q = Math.min(p.t, eaten); if (q > 0) { D.fed[p.key] = q; eaten -= q; } }
