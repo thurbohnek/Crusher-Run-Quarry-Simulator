@@ -1912,7 +1912,7 @@
     const P = Stations.places(save), ids = Object.keys(P), key = JSON.stringify(P); if (key === mapKey) { mapUi(); return; } mapKey = key;
     // one row in the order they stand in the yard, fine to the left and coarse to the right, in at most three groups; the stone runs to the left
     const S = Stations.STAGE, NAME = ['', 'Coarse', 'Medium', 'Fine'], G = [3, 2, 1].map(k => [k, ids.filter(q => S[q] === k)]).filter(g => g[1].length);
-    el.innerHTML = '<div class="pmr">' + G.map(([k, L]) => `<div class="pmg"><div>${L.map(q => `<button data-go="${q}" aria-label="${staName(q)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[q] || ''}</svg><i></i><s><u></u></s></button>`).join('')}</div><em>${NAME[k]}</em></div>`).join('<b class="pma" aria-hidden="true"></b>') + '</div><span id="mapName"></span><span id="mapStone"></span>';
+    el.innerHTML = '<div class="pmr">' + G.map(([k, L]) => `<div class="pmg"><div>${L.map(q => `<button data-go="${q}" aria-label="${staName(q)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[q] || ''}</svg><i></i><s><u></u></s></button>`).join('')}</div><em>${NAME[k]}</em></div>`).join('<b class="pma" aria-hidden="true"></b>') + '</div><div class="pmt"><span id="mapName"></span><span id="mapStone"></span></div>';
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (paused || stBusy || mode !== 'shift') return; if (b.dataset.go !== here()) { Sound.ui('click'); staGo(b.dataset.go); } });
     mapUi();
   }
@@ -1942,8 +1942,10 @@
     else if (sec && loads.vsi < 0.4 && save.prodAvg > 0 && !told.room) tip('room3', `The VSI has room for more. Open the ${shortOf(sec)} a little.`);
   }
   // bare or fully equipped (docs/PLANT.md, C): { auto, vfd, hydro, guard }; missing = has it
-  const FULLKIT = { auto: true, vfd: true, hydro: true, guard: true }, kitOf = (id) => Career.kitOf ? Career.kitOf(save, id) : FULLKIT, kitOffer = (id, part) => Career.kitOffer ? Career.kitOffer(save, id, part) : null;
-  const kitUp = (s) => { if (s.hand) { s.up = s.up || {}; s.up.breaker = s.kit.breaker === true ? 1 : 0; } };
+  const FULLKIT = { auto: true, vfd: true, hydro: true, guard: true }, partsOf = (id) => Career.KIT_OF && Career.KIT_OF[id] || [],
+    kitOf = (id) => { if (!Career.kitOf) return FULLKIT; const K = Object.assign({}, Career.kitOf(save, id)); if (!partsOf(id).includes('breaker')) K.breaker = false; return K; },   // (a machine that never sees big blocks has no breaker, however well equipped)
+    kitOffer = (id, part) => Career.kitOffer ? Career.kitOffer(save, id, part) : null;
+  const kitUp = (s) => { if (s.hand) { s.up = s.up || {}; s.up.breaker = s.kit && s.kit.breaker === true ? s.up.breaker || 1 : 0; } };
   const kitParts = (id) => ['breaker', 'auto', 'vfd', 'hydro', 'guard'].map(p => kitOffer(id, p)).filter(Boolean), GAPS = /^(css|gap)/;
   // the stone a machine is given: kept up to date by the plant in a shift, made up beforehand in the office
   const feedOf = (id) => { if (plant && mode === 'shift') return Plant.of(plant, id).feed; const f = Stations.from(Object.keys(Stations.places(save)), id); return { top: f.length ? Math.max(...f.map(topOf)) : 0, tph: 0, empty: false, bin: 0.8, from: f }; };
@@ -1961,7 +1963,7 @@
     if (fixing) { const F = fixing; if (F.id !== here()) fixing = null; else { F.t += clock; const bad = F.id === 'jaw' ? !!sim.bridging() || !jawLive() : !!staTrouble(st.sim) || st.sim.m.state !== 'run'; F.ok = bad ? 0 : F.ok + clock; if (bad) F.seen = 1; if (!F.seen && F.ok > 8) fixing = null;   // (it can take a moment before it shows)
       if (F.seen && F.ok > 1) { fixing = null; Plant.credit(sim.D, F.id, F.t); Sound.ui('fixed'); toast(`${staName(F.id)}: fixed. It runs again.`, 2200, 'good'); } } }
     balance(clock);
-    const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawGives(), run: st ? st.sim.m.state === 'run' : jawGives(), tph: Career.paceT(save) / 8, load: (id) => loads[id] || 0.8, top: topOf, bare: (id) => id !== 'jaw' && Object.values(kitOf(id)).includes(false) });
+    const E = Plant.tick(plant, clock, { at: here(), ids: ['jaw', ...mine().map(d => d.id)], save, busy: buddy() || !!fixing, jaw: jawGives(), run: st ? st.sim.m.state === 'run' : jawGives(), tph: Career.paceT(save) / 8, load: (id) => loads[id] || 0.8, top: topOf, bare: (id) => id !== 'jaw' && !!Career.kitMissing && Career.kitMissing(save, id).length > 0 });
     for (const e of E) {
       if (e.id === 'jaw' && sim.rate) sim.rateHold(e.what === 'new');
       if (e.what === 'crew') { dropNotice(e.id); const k = kept[famOf(e.id)]; if (k && k.id === e.id) k.mend = true; if (nCur || tCur) continue; toast(`${staName(e.id)}: the crew has fixed it.`, 2200); continue; }
@@ -2190,7 +2192,11 @@
   function staHud() {
     if (!st) return; staUi(); staTips(0.1); mapUi();
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c);
-    { const b = $('stMoreB'); if (b.getClientRects().length) { const w = wrap.getBoundingClientRect(), v = wrap.classList.contains('far') ? Math.round(w.bottom - $('stG').getBoundingClientRect().top + 6) + 'px' : ''; if (b.style.bottom !== v) { b.style.bottom = v; $('stMore').style.bottom = v ? parseFloat(v) + 46 + 'px' : ''; } } }   // (Show all: over the row of panels)
+    {   // More: over the scale bar, in Show all over the row of panels; the toasts over it
+      const b = $('stMoreB'); if (b.getClientRects().length) {
+        const w = wrap.getBoundingClientRect(), u = w.width / 720, base = wrap.classList.contains('far') ? $('stG') : $('stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 52 * u)), h = b.getBoundingClientRect().height;
+        if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; wrap.style.setProperty('--mt', y + h + 8 + 'px'); } }
+    }
     put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } }
     const x = Career.stationPay(save, sim.D).find(p => p.id === st.id), b = x && !/^\D*0$/.test(kr(x.bonus)) ? x.bonus : 0; put('hProd', b > 0 ? '+' + kr(b) + ' for running it well' : st.sim.set && st.sim.set.auto ? 'Bonus: 60% on AUTO' : 'Run it well for a bonus');
   }
