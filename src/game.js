@@ -784,11 +784,13 @@
       <div class="row">${[['soft', 'Upper (soft)'], ['mixed', 'Mixed'], ['hard', 'Deep (hard)']].map(([k, n]) => `<button class="btn sm ${(save.bench || 'mixed') === k ? 'pri' : ''}" id="bBench_${k}">${n}</button>`).join('')}</div></div>`;
     return h;
   }
-  // all four crushers side by side at true scale, with a 1.8 m person, so the sizes can be compared
+  // the jaws side by side at true scale, with a 1.8 m person, so the sizes can be compared
   const DIMS = [{ L: 1.7, H: 1.55, fw: 0.95, t: 6.5 }, { L: 2.3, H: 2.25, fw: 1.25, t: 16 }, { L: 3.4, H: 3.05, fw: 1.75, t: 50 }, { L: 4.2, H: 3.55, fw: 2.25, t: 100 }, { L: 5.1, H: 4.3, fw: 2.75, t: 165 }];
+  const sizeDims = () => DIMS.filter((d, i) => !TIERS[i].econ || Career.ek(save) >= TIERS[i].econ);   // the PE-1500 only in the longer economy
+  const sizeS = (dims) => Math.min(34, 600 / (dims.reduce((a, d) => a + d.L, 0) + 0.55 * (dims.length - 1) + 0.9));   // one scale for every row of the drawing
   function sizeSVG(cur) {
-    const dims = DIMS.filter((d, i) => !TIERS[i].econ || Career.ek(save) >= TIERS[i].econ);   // the PE-1500 only in the longer economy
-    const S = Math.min(41, 600 / (dims.reduce((a, d) => a + d.L, 0) + 0.55 * (dims.length - 1) + 0.9)), gap = 0.55, base = 205, x0 = 14;
+    const dims = sizeDims();
+    const S = sizeS(dims), gap = 0.55, base = 205, x0 = 14;
     let x = x0 + 0.9 * S, g = '';
     // person (scale figure, 1.8 m)
     const px = x0 + 0.35 * S, ph = 1.8 * S;
@@ -808,6 +810,32 @@
     });
     g += `<line x1="4" y1="${base}" x2="636" y2="${base}" stroke="#6b6457" stroke-width="2"/>`;
     return `<svg viewBox="0 0 640 250" role="img" aria-label="The crushers drawn to the same scale next to a 1.8 m person" style="width:100%;height:auto;font-family:Barlow Condensed, Arial Narrow, sans-serif">${g}</svg>`;
+  }
+  // the other crushers at the scale of the jaws above. Sizes in metres, weights in tonnes, of real machines of the same power
+  // (cones HP100/HP300/HP800 class, gyratory 54-67, impact crusher 13-13, VSI with a 900 mm rotor; the rest from their rotors and rolls).
+  // p: outlines, r: moving parts as circles [x, y, radius], l: lines. Origin at the foot, y up
+  const poly = (...a) => a, sym = (w, ...R) => [...R.map(([x, y]) => [w / 2 + x, y]), ...R.slice().reverse().map(([x, y]) => [w / 2 - x, y])];   // half an outline, bottom to top
+  const coneArt = (w, h) => ({ w, h, p: [sym(w, [.3 * w, 0], [.3 * w, .3 * h], [.4 * w, .36 * h], [.5 * w, .5 * h], [.5 * w, .58 * h], [.36 * w, .8 * h], [.44 * w, h], [.36 * w, h], [.2 * w, .76 * h])], l: [sym(w, [.38 * w, .42 * h], [.05 * w, .78 * h]), poly([0, .5 * h], [w, .5 * h])], r: [] });
+  const OTHERS = [[['kjegle', 7, coneArt(1.7, 1.9)], ['cone1', 18, coneArt(2.4, 2.5)], ['cone2', 69, coneArt(3.9, 4)],
+      ['gyr', 175, { w: 4.8, h: 6.2, p: [sym(4.8, [1.2, 0], [1.2, 1.5], [1.7, 1.7], [1.7, 2.9], [2.4, 5.6], [2.4, 6.2], [2, 6.2], [1.1, 3.1])], l: [sym(4.8, [1, 2.4], [.28, 5.4], [.28, 5.9]), poly([.4, 5.6], [4.4, 5.6]), poly([.7, 2.9], [4.1, 2.9])], r: [] }]],
+    [['hsi', 18, { w: 2.9, h: 2.9, p: [poly([.2, 0], [.2, 1.5], [.5, 2.5], [1.3, 2.9], [1.9, 2.8], [2.2, 2.2], [2.9, 2.3], [2.9, 1.6], [2.6, 1.3], [2.6, 0])], l: [], r: [[1.45, 1.15, .65], [1.45, 1.15, .1]] }],
+      ['vsi', 14, { w: 2.6, h: 2.5, p: [sym(2.6, [1.05, 0], [1.05, .5], [1.3, .6], [1.3, 1.7], [.7, 1.9], [.9, 2.5], [.7, 2.5], [.3, 1.95])], l: [poly([0, .6], [2.6, .6]), poly([.85, 1.45], [1.75, 1.45], [1.75, 1.1], [.85, 1.1], [.85, 1.45]), poly([1.3, 1.1], [1.3, 0])], r: [] }],
+      ['mill', 20, { w: 2.9, h: 2.9, p: [poly([.2, 0], [.1, 1], [.3, 2], [.1, 2.9], [1.7, 2.9], [1.8, 2.1], [2.6, 1.9], [2.8, 1], [2.7, 0])], l: [], r: [[1.45, 1.05, .8], [1.45, 1.05, .32]] }],
+      ['sizer', 27, { w: 3.1, h: 2.1, p: [sym(3.1, [1.2, 0], [1.25, .3], [1.5, .5], [1.5, 1.2], [1.3, 1.4], [1.55, 2.1], [1.4, 2.1], [1.1, 1.4])], l: [], r: [[1.05, .85, .42], [2.05, .85, .42], [1.05, .85, .1], [2.05, .85, .1]] }],
+      ['rolls', 22, { w: 2.9, h: 3, p: [sym(2.9, [1.1, 0], [1.1, .2], [1.4, .4], [1.4, 2.4], [1.15, 2.5], [1.3, 3], [1.1, 3], [.8, 2.5])], l: [poly([.05, 1.35], [2.85, 1.35])], r: [[.88, .85, .42], [2.02, .85, .42], [.88, 1.9, .42], [2.02, 1.9, .42]] }]]];
+  function othersHTML() {
+    const S = sizeS(sizeDims()), gap = 0.6;
+    return OTHERS.map((row) => {
+      const m = row.filter(([id]) => Career.offer(save, id).state !== 'no'); if (!m.length) return '';
+      const H = Math.max(...m.map(x => x[2].h)) * S + 24, W = 640, tot = m.reduce((a, x) => a + x[2].w, 0) * S, sp = Math.min(gap * 2.2 * S, (W - 50 - tot) / m.length), base = H - 2;
+      let x = 44, g = `<g fill="#cfc8b9"><circle cx="22" cy="${base - 1.68 * S}" r="${0.12 * S}"/><rect x="${22 - 0.2 * S}" y="${base - 1.53 * S}" width="${0.4 * S}" height="${0.75 * S}" rx="3"/><rect x="${22 - 0.18 * S}" y="${base - 0.8 * S}" width="${0.15 * S}" height="${0.8 * S}"/><rect x="${22 + 0.03 * S}" y="${base - 0.8 * S}" width="${0.15 * S}" height="${0.8 * S}"/></g>`, lab = `<i style="width:${44 / 6.4}%"></i>`;
+      for (const [id, t, A] of m) {
+        const on = Career.offer(save, id).state === 'own', c = sp + A.w * S, x0 = x + sp / 2, X = (v) => (x0 + v * S).toFixed(1), Y = (v) => (base - v * S).toFixed(1), st = on ? '#ffd000' : '#7c7a74', d = (P) => 'M' + P.map(([a, b]) => X(a) + ' ' + Y(b)).join('L');
+        g += A.p.map(P => `<path d="${d(P)}Z" fill="${on ? '#3d6d9a' : '#3f4247'}" stroke="${st}" stroke-width="${on ? 2.6 : 1.5}" stroke-linejoin="round"/>`).join('') + A.l.map(P => `<path d="${d(P)}" fill="none" stroke="${st}" stroke-width="1.5" stroke-linejoin="round"/>`).join('') + A.r.map(([a, b, r]) => `<circle cx="${X(a)}" cy="${Y(b)}" r="${(r * S).toFixed(1)}" fill="${r > 0.2 ? '#2a2c30' : st}" stroke="${st}" stroke-width="${on ? 2.4 : 1.6}"/>`).join('');
+        lab += `<span class="${on ? 'on' : ''}" style="width:${(c / 6.4).toFixed(2)}%"><b>${CRUSHERS.find(q => q[0] === id)[2]}</b><small>${A.h.toFixed(1)} m · ${t} t</small>${on ? '<em>YOURS</em>' : ''}</span>`; x += c;
+      }
+      return `<div class="szr"><svg viewBox="0 0 640 ${H.toFixed(0)}" role="img" aria-label="The crushers drawn to the same scale next to a 1.8 m person">${g}<line x1="4" y1="${base}" x2="636" y2="${base}" stroke="#6b6457" stroke-width="2"/></svg><div>${lab}</div></div>`;
+    }).join('');
   }
   // ---------- the crushers in one line-up, from the first day: picture, two numbers, one line, the price on a button (docs/PLANT.md 1) ----------
   // [id, kind, name, two key numbers, one line]. The rules are in Career.offer, the pictures in shop_pics.js (tools/shop_pics.cjs)
@@ -845,7 +873,7 @@
         <div class="end">${own ? '<span class="mine">✓ Yours</span>' : o.state === 'small' ? '<span class="mine">You have a bigger one</span>' : offerBtn(o, true)}</div></div>${open ? crusherMore(id, o) : ''}`; }).join('')}</div>`;
   }
   function tabUpgrades(el) {
-    let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}<div class="spec">All ${Career.ek(save) > 1 ? 'five' : 'four'} jaws drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
+    let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
     const C = Career.cos(save);
     html += `<h3>Looks</h3><div class="card"><div class="d">Paint the crusher and the plant in your own colours. Paid with what you earn; it changes nothing but the look.</div>
       <div class="row" style="flex-wrap:wrap">${Career.PAINTS.filter(p => !p.veteran || save.veteran).map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
