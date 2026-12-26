@@ -65,6 +65,7 @@ for 0.25 s (after a move the time starts again). A second finger, a pause or lea
   not call it yourself. `up.breaker` on the sim (1 or 2) changes the sledge for the breaker: game.js sets it from the kit's `breaker`. `sim.start()` should refuse while `liftBusy()`.
 - render.js draws the tools with the jaw's own art over the machine (`drawTools`). `sim.lift`, `sim.pry`, `sim.strike`, `sim.hand` are taken names (the cone's bowl is now `bowlUp`, the mill's own blow `blow`).
 - What holds a block that is really stuck (a kinematic slab, a joint, a jam object) lets go in `hand.free(b, 'pry' | 'chain' | 'sledge')`. The pry bar calls it after 0.8 s of pushing, the chain at once, the sledge when the block splits.
+- Mill and VSI (`MillBase`): `JAMS` on the class says for each stuck stone which tools free it, what to do (`how`) and why another does not work (`no`). `pryStart` / `liftStart` then answer `{ ok: false, why: 'tool', text }`: show `text` as the toast. Until then it stands in the tip line for 4 seconds.
 - The other tools of a machine (`btns` after Start/Stop) go in a small row that unfolds with "More".
 
 ## Files and owners (do not edit the others' files; ask by leaving a note in your report)

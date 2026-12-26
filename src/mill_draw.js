@@ -271,12 +271,17 @@ const rock = (b, L, w) => drawRock(b, L, w);
       for (let i = 0; i < 9; i++) { const a = lerp(HM.GA + 0.1, HM.GB - 0.1, i / 8); plantBolt(g, C.x + Math.cos(a) * (r0 + 21), C.y + Math.sin(a) * (r0 + 21), 6); } painted(g, [[430, 336], [488, 336], [496, 380], [440, 392]], [92, 98, 104], 1, 0.2); plantBolt(g, HG.x, HG.y, 10); painted(g, [[-486, 336], [-430, 336], [-436, 384], [-494, 372]], [92, 98, 104], 1, 0.2);
     }
     function barArt(g) { const P = [[0, -14], [8, -13], [HM.GT, -8], [HM.GT, 8], [8, 13], [0, 14]]; pathOf(g, P); if (Look.on) { const c = g.createLinearGradient(0, 0, HM.GT, 0); c.addColorStop(0, '#e9e6dc'); c.addColorStop(0.18, '#a3a29c'); c.addColorStop(1, '#4b4e52'); g.fillStyle = c; } else g.fillStyle = '#8d8b85'; g.fill(); g.strokeStyle = '#141518'; g.lineWidth = 2; g.stroke(); }
-    function mudArt(g) { g.fillStyle = '#4e3f2c'; g.beginPath(); g.moveTo(0, -16); g.quadraticCurveTo(22, -20, 40, -10); g.lineTo(44, 10); g.quadraticCurveTo(20, 21, 0, 16); g.quadraticCurveTo(-9, 0, 0, -16); g.fill(); g.fillStyle = '#6d583c'; g.beginPath(); g.ellipse(9, -4, 9, 8, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(160,150,136,.8)'; for (const [x, y] of [[16, 6], [26, -5], [6, 8], [32, 5]]) g.fillRect(x, y, 4, 3); }
+    // clay in a slot: six different lumps, each also turned over, so that no two beside each other are alike
+    const mudArt = (k) => (g) => {
+      const N = makeNoise(40 + k), P = []; for (let i = 0; i < 13; i++) { const t = i / 13 * TAU, e = 0.8 + N.r() * 0.3; P.push([19 + Math.cos(t) * 25 * e, Math.sin(t) * 18 * e]); } pathOf(g, P); g.fillStyle = ['#4e3f2c', '#54432e', '#493a29'][k % 3]; g.fill(); g.save(); g.clip();
+      for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? 'rgba(122,99,68,.5)' : 'rgba(50,39,27,.5)'; g.beginPath(); g.ellipse(N.r() * 40, (N.r() - 0.5) * 30, 4 + N.r() * 8, 3 + N.r() * 5, N.r() * 3, 0, TAU); g.fill(); }
+      for (let i = 0; i < 4 + k % 3; i++) { const v = 105 + N.r() * 60 | 0, x = 2 + N.r() * 34, y = (N.r() - 0.5) * 26, r = 1.3 + N.r() * 2.6; g.fillStyle = `rgb(${v},${v - 6},${v - 16})`; pathOf(g, [0, 1, 2, 3, 4].map(q => [x + Math.cos(q * 1.26 + v) * r, y + Math.sin(q * 1.26 + v) * r * 0.8])); g.fill(); } g.restore();
+    };
     function grate(sim) {
       const open = sim.gateA * 0.42, rap = sim.rap > 0 ? Math.sin(sim.time * 190) * 3 : 0, n = sim.nSlot, pt = sim.pitch, w = HM.BAR / 28; ctx.save(); ctx.translate(HG.x, HG.y + rap); ctx.rotate(-open); ctx.translate(-HG.x, -HG.y);
       MK.tiles('millCage', [-520, 320, 520, 820], CR, cage, { light: 0.5, rimA: 0.4 });
       for (let i = 0; i <= n; i++) { const a = HM.GA + i * pt, ca = Math.cos(a), sa = Math.sin(a); ctx.save(); ctx.transform(ca, sa, -sa * w, ca * w, C.x + ca * HM.GR, C.y + sa * HM.GR); spr('millBar', -2, -16, HM.GT + 2, 16, barArt, { light: 0, rimA: 0.3 }); ctx.restore(); }
-      for (let i = 0; i < n; i++) { const c = sim.clog[i]; if (c < 0.12) continue; const a = HM.GA + (i + 0.5) * pt, ca = Math.cos(a), sa = Math.sin(a), q = sim.gapPx / 32 * Math.min(1, 0.35 + c * 0.75); ctx.save(); ctx.transform(ca, sa, -sa * q, ca * q, C.x + ca * HM.GR, C.y + sa * HM.GR); ctx.globalAlpha = Math.min(1, c * 1.6); spr('millMud', -12, -22, 48, 22, mudArt, 0); ctx.restore(); }
+      for (let i = 0; i < n; i++) { const c = sim.clog[i]; if (c < 0.12) continue; const a = HM.GA + (i + 0.5) * pt, ca = Math.cos(a), sa = Math.sin(a), q = sim.gapPx / 32 * Math.min(1, 0.35 + c * 0.75); ctx.save(); ctx.transform(ca, sa, -sa * q, ca * q, C.x + ca * HM.GR, C.y + sa * HM.GR); ctx.globalAlpha = Math.min(1, c * 1.6); const k = (i * 7 + (i / 5 | 0)) % 6; if (i % 3 === 1) ctx.scale(1, -1); spr('millMud' + k, -12, -24, 50, 24, mudArt(k), 0); ctx.restore(); }
       ctx.restore();
     }
     // ---------- the cut housing in front of the stones ----------
