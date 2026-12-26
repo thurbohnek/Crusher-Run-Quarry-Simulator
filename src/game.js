@@ -403,6 +403,7 @@
         <button class="btn" id="bBook">Handbook</button>
         <button class="btn" id="bSet">Settings</button>
         <button class="btn sm snd" id="bSnd">${sndLabel(soundOn())}</button>
+        <button class="btn sm" id="bLang" translate="no" aria-label="Language">🌐 ${langName()}</button>
       </div>${lostNote && !save ? `<p class="muted" id="lostNote">${lostNote}</p>` : ''}
       <div class="copy">© 2026 Studio.grane. All rights reserved.</div></div>`;
     if ($('bResc')) $('bResc').onclick = () => { Sound.init(); Sound.setOn(save.sound); gameOver(true); };
@@ -411,6 +412,16 @@
     $('bBook').onclick = () => { Sound.init(); handbook(() => title()); };
     $('bSet').onclick = () => { Sound.init(); settings(() => title()); };
     $('bSnd').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd').textContent = sndLabel(v); };
+    $('bLang').onclick = () => { Sound.init(); langCard(); };
+  }
+  // the languages, each by its own name: on the title screen, on the card after the update and in Settings
+  const langName = () => (I18N.list.find(([k]) => k === I18N.lang) || ['en', 'English'])[1];
+  const langRow = () => `<div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>`;
+  function wireLang(el, then) { el.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; studioEv('lang', { k: b.dataset.lang }); then(); }); }
+  function langCard() {   // from the title screen
+    if ($('langCard')) return; const d = document.createElement('div'); d.id = 'langCard'; $('ovMain').parentNode.appendChild(d);
+    const shut = () => { d.remove(); title(); };
+    const draw = () => { d.innerHTML = `<div class="pad"><h2>🌐 Language</h2><p class="lead">Tap your language. You can change it any time, here or in Settings.</p>${langRow()}<button class="btn pri" id="langOk">Continue</button></div>`; wireLang(d, draw); $('langOk').onclick = shut; I18N.flush(); }; draw();
   }
   // the head start after the finale ("New company with a head start") waits in storage until a company is started,
   // so closing the app before Start company does not lose it; it is used once
@@ -1034,15 +1045,15 @@
     lookSeen = true; try { localStorage.setItem('rc_look_card', '1'); } catch (e) {}
     const d = document.createElement('div'); d.id = 'lookCard'; $('ovMain').parentNode.appendChild(d);
     const draw = () => {
-      d.innerHTML = `<div class="pad"><h2>Two looks</h2><p class="lead">Choose how the quarry looks. Tap a picture to switch.</p>${lookRow()}<p class="muted">You can switch any time: in Settings, or in the pause menu in the middle of a shift.</p><button class="btn pri" id="lookOk">Continue</button></div>`;
-      d.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); draw(); });
+      d.innerHTML = `<div class="pad"><h2>🌐 Language</h2><p class="lead">New: the game speaks more languages. Tap yours.</p>${langRow()}<h2>Two looks</h2><p class="lead">Choose how the quarry looks. Tap a picture to switch.</p>${lookRow()}<p class="muted">You can switch any time: in Settings, or in the pause menu in the middle of a shift.</p><button class="btn pri" id="lookOk">Continue</button></div>`;
+      d.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); draw(); }); wireLang(d, draw);
       $('lookOk').onclick = () => { Look.told(); d.remove(); if (mode === 'office') renderOffice(); }; I18N.flush();
     }; draw();
   }
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
     return `<h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p></div>
-      <h3>🌐 Language</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
+      <h3>🌐 Language</h3>${langRow()}
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>

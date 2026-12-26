@@ -1486,6 +1486,8 @@ texts: {
 'It takes the place of your impact crusher.': 'Zajmie miejsce twojej udarowej.',
 'Tap again to swap.': 'Stuknij jeszcze raz, żeby wymienić.',
 'In a shift, tap it on the map to run it yourself.': 'W czasie zmiany stuknij ją na planie, żeby samodzielnie ją prowadzić.',
+  'New: the game speaks more languages. Tap yours.': 'Nowość: gra mówi w kilku językach. Dotknij swojego.',
+  'Tap your language. You can change it any time, here or in Settings.': 'Dotknij swojego języka. Możesz go zmienić w każdej chwili, tutaj lub w Ustawieniach.',
 'All crushers drawn to the same scale.': 'Wszystkie kruszarki w tej samej skali.',
 'Height and weight under each.': 'Wysokość i masa pod każdą.',
 'The figure is a 1.8 m person.': 'Postać ma 1,8 m wzrostu.',

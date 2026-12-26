@@ -1488,6 +1488,8 @@ texts: {
 'It takes the place of your impact crusher.': 'Она встанет на место твоей роторной.',
 'Tap again to swap.': 'Нажми ещё раз, чтобы поменять.',
 'In a shift, tap it on the map to run it yourself.': 'В смену нажми на неё на схеме и управляй вручную.',
+  'New: the game speaks more languages. Tap yours.': 'Новое: игра говорит на разных языках. Выберите свой.',
+  'Tap your language. You can change it any time, here or in Settings.': 'Выберите язык. Его можно сменить в любой момент здесь или в настройках.',
 'All crushers drawn to the same scale.': 'Все дробилки в одном масштабе.',
 'Height and weight under each.': 'Под каждой — высота и вес.',
 'The figure is a 1.8 m person.': 'Рост человека — 1,8 м.',

@@ -1490,6 +1490,8 @@ texts: {
 'It takes the place of your impact crusher.': 'Il prend la place de ton concasseur à percussion.',
 'Tap again to swap.': 'Appuie encore pour échanger.',
 'In a shift, tap it on the map to run it yourself.': 'Pendant le poste, touche-le sur le plan pour le conduire toi-même.',
+  'New: the game speaks more languages. Tap yours.': 'Nouveau : le jeu parle plusieurs langues. Touchez la vôtre.',
+  'Tap your language. You can change it any time, here or in Settings.': 'Touchez votre langue. Vous pouvez en changer à tout moment, ici ou dans les Réglages.',
 'All crushers drawn to the same scale.': 'Tous les concasseurs à la même échelle.',
 'Height and weight under each.': 'Hauteur et poids sous chacun.',
 'The figure is a 1.8 m person.': 'Le personnage mesure 1,8 m.',

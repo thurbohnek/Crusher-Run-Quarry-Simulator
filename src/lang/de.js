@@ -593,6 +593,8 @@ texts: {
 'It takes the place of your impact crusher.': 'Er ersetzt deinen Prallbrecher.',
 'Tap again to swap.': 'Tippe noch einmal zum Tauschen.',
 'In a shift, tap it on the map to run it yourself.': 'Tippe in der Schicht auf der Karte darauf, um selbst zu fahren.',
+  'New: the game speaks more languages. Tap yours.': 'Neu: Das Spiel spricht mehr Sprachen. Tippe auf deine.',
+  'Tap your language. You can change it any time, here or in Settings.': 'Tippe auf deine Sprache. Du kannst sie jederzeit hier oder in den Einstellungen ändern.',
 'All crushers drawn to the same scale.': 'Alle Brecher im gleichen Maßstab.',
 'Height and weight under each.': 'Höhe und Gewicht stehen darunter.',
 'The figure is a 1.8 m person.': 'Die Figur ist 1,8 m groß.',

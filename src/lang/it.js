@@ -1480,6 +1480,8 @@ texts: {
 'It takes the place of your impact crusher.': 'Prende il posto del tuo frantoio a urto.',
 'Tap again to swap.': 'Tocca ancora per cambiare.',
 'In a shift, tap it on the map to run it yourself.': 'Durante il turno toccalo sulla mappa per guidarlo tu.',
+  'New: the game speaks more languages. Tap yours.': 'Novità: il gioco parla più lingue. Tocca la tua.',
+  'Tap your language. You can change it any time, here or in Settings.': 'Tocca la tua lingua. Puoi cambiarla quando vuoi, qui o nelle Impostazioni.',
 'All crushers drawn to the same scale.': 'Tutti i frantoi nella stessa scala.',
 'Height and weight under each.': 'Altezza e peso sotto ciascuno.',
 'The figure is a 1.8 m person.': 'La figura è alta 1,8 m.',

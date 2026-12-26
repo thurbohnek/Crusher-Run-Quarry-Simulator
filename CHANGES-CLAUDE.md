@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-26 kl. 15 – ett verk på én linje (gren `machines`, ikke på `main` eller `live`)
+- Alt står på bakkelinja: grovt → mellom → fint, med bånd og sikter. Ingenting under bakken, én bakgrunn, ingen gjennomsiktige maskiner. Steinen henger sammen fra trinn til trinn, belastning vises.
+- Klubbe, spett og kjetting på alle maskiner (`src/hand.js`). Steiner sitter fast til spilleren løsner dem.
+- Hver maskin kjøpes som «Crusher only» eller «Fully equipped», med deler som kan kjøpes etterpå. Gamle selskaper beholder maskinene fullt utstyrt.
+- Ekte steiner i stedet for tegnede hauger. Tonn og verdi i skiftet gjelder hele verket.
+- Språk: knapp på forsiden, og øverst på engangskortet etter oppdateringen (`live` har bare engelsk i dag). De nyeste maskintekstene er ikke oversatt ennå.
+
 ## 2026-12-26 – slagknuser, firevalseknuser og tannvalseknuser: utstyr kjøpes, og fast stein løsnes med verktøy (gren `st-hsi`, ikke pushet)
 - `kit` (`breaker`, `auto`, `vfd`, `hydro`, `guard`) på sim-objektet, `KIT` på definisjonen. Mangler `kit`, har maskinen alt. Uten utstyr kjører spilleren den selv.
 - Fast stein blir liggende til den er løsnet med riktig verktøy fra `src/hand.js` (slegge, hammer, spett, kjetting). Feil verktøy sier hvorfor. Fingeren alene løsner ikke stein lenger, bare stål på materen.
