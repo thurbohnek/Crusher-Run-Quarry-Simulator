@@ -36,7 +36,7 @@ class GyrSim {
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
     this.minMw = 15; this.K = 3.6;                                           // EST: the picture is a slice; the whole ring is about this many slices
     this.SZ = GyrSim.SZ; this.mat = MATS[o.mat || 'gneis']; this.mats = o.mats && o.mats.length ? o.mats : [[this.mat, 1]];
-    this.below = ConeSim.owns(o.plant, 'sizer');             // it stands above the sizer: the apron feeder drops straight into that one's hopper, there is no belt
+    this.below = false;                                      // everything stands on one ground (docs/PLANT.md): the product goes on by belt
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, 95, 170, T.rpm), tph: num(q.tph, 0, T.tph[1], o.tph ?? 1600), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.F = [0, 0]; this.fill = [0, 0]; this.high = [0, 0]; this.level = 0; this.drop = 0; this.clearing = 0; this.tramp = null; this.sumJ = 0; this.good = 0; this.calmT = 0; this.load = 0; this.loadS = 0; this.ease = 0; this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.kick = 0; this.slowT = 0; this.calm = 12; this.sinceJam = 0;
     this.D = { crushes: 0, tramps: 0, trips: 0, trucks: 0, blows: 0, bridges: 0, freed: 0, back: 0 };

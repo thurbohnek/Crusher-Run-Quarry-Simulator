@@ -27,7 +27,7 @@ class MachineSim extends Sim {
     return { seed: s.seed, day: s.day, company: s.company, quarry: s.quarry, cos: s.cos, tier: 1, css: 100, strip: true, feedLv: 3, up: { loader: 1, dust: !!(s.up && s.up.dust) } };
   }
   constructor(save, opt = {}) {
-    super(MachineSim.prep(save), opt); this.src = save; this.plant = new Set(Array.isArray(opt.plant) ? opt.plant : opt.plant instanceof Set ? opt.plant : []); this.G0 = MachineSim.G0; MachineSim.live = this;
+    super(MachineSim.prep(save), opt); this.src = save; this.feed = opt.feed || null; this.plant = new Set(Array.isArray(opt.plant) ? opt.plant : opt.plant instanceof Set ? opt.plant : []); this.G0 = MachineSim.G0; MachineSim.live = this;
     const W = this.world, G = Machine.G, mod = this.mod = opt.machine;
     for (const b of W.bodies.slice()) W.remove(b);                    // (the jaw that Sim built)
     const T = this.tier = mod.T; this.mmpx = T.mmpx; this.W = T.slices; this.TLm = TL * T.slices;
@@ -66,7 +66,7 @@ class MachineSim extends Sim {
   rock() { let t = 0; for (const [, w] of this.dep) t += w; let r = this.rng() * t; for (const [k, w] of this.dep) if ((r -= w) <= 0) { return this.mod.soft ? weathered(MATS[k]) : MATS[k]; } return this.mod.soft ? weathered(MATS[this.dep[0][0]]) : MATS[this.dep[0][0]]; }
   // ---------- feed ----------
   batch(part = 1, big = 1) {
-    const T = this.tier, items = [], mat = this.rock(), [lo, hi, x50] = T.feedMm.map(v => v * big); let a = 0;
+    const T = this.tier, items = [], mat = this.rock(), [lo, hi, x50] = Stone.fed(T.feedMm, this.feed).map(v => v * big); let a = 0;
     const want = part * T.loadA * (0.85 + 0.3 * this.rng()) * clamp(this.set.feed / 300, 0.7, 1.9);   // the faster the feeder, the more the driver brings
     while (a < want && items.length < 60) { const x = clamp(x50 * Math.pow(-Math.log(1 - this.rng() * 0.999) / Math.LN2, 1 / 1.7), lo, hi); items.push({ mm: x, mat }); a += x * x; }
     return items;
@@ -122,7 +122,7 @@ class MachineSim extends Sim {
     const M = this.m, G = Machine.G, F = G.FEED, mod = this.mod;
     if (this.fitT > 0 && M.w < 0.4) { this.fitT -= dt; if (this.fitT <= 0) { this.fitDo(); this.fitDo = null; if (M.state === 'trip') { M.state = 'stop'; M.heat = 0; } if (this.fitRun) this.start(); } }
     this.jamStep(dt); mod.drive(this, dt);
-    { const on = M.state === 'run' && M.feedOk && !this.stopFeed && !this.set.hold, v = on ? this.set.feed / this.mmpx : 0, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
+    { const on = M.state === 'run' && M.feedOk && !this.stopFeed && !this.set.hold && !(this.feed && this.feed.empty), v = on ? this.set.feed / this.mmpx : 0, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
       if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 80) { b.awake = true; b.sleepT = 0; }
       M.feedDeck.surfaceVel.x = v * dx / l; M.feedDeck.surfaceVel.y = v * dy / l; M.feedV = v; }
     for (const b of this.rocks) { b.canSleep = b.x > F.x0 && !b.rock.passed; if (!b.canSleep && !b.awake) b.wake(); }
@@ -274,7 +274,7 @@ class MachineSim extends Sim {
   block(De, x, y, mat = this.rock()) { const fol = this.rng() * Math.PI, s = this._src; this._src = 'blast'; const b = this.addRock(Rocks.genBlockPoly(De / 2 / this.mmpx, mat, this.rng, fol), x, y, this.rng() * TAU, mat, { fol }); this._src = s; return b; }
   // arriving at a machine that has been running all the time: stone in the chamber, on the belt and in the heap, the meters up
   settle() {
-    const M = this.m, G = Machine.G, T = this.tier; if (this.settled) return; this.settled = true; if (M.state !== 'run') return; const mat = this.rock(), put = [], F = G.FEED, k = (F.y1 - F.y0) / (F.x1 - F.x0), f = T.feedMm; for (const b of this.rocks) put.push([b.x, b.y, b.rock.rad]);
+    const M = this.m, G = Machine.G, T = this.tier; if (this.settled) return; this.settled = true; if (M.state !== 'run') return; const mat = this.rock(), put = [], F = G.FEED, k = (F.y1 - F.y0) / (F.x1 - F.x0), f = Stone.fed(T.feedMm, this.feed); for (const b of this.rocks) put.push([b.x, b.y, b.rock.rad]);
     for (const z of [...this.mod.full, { n: 22, x0: F.x0 + 10, x1: F.x0 + (F.x1 - F.x0) * 0.62, y0: F.y0 - 230, y1: F.y0, mm: [f[0] * 1.2, f[1] * 0.85], ok: (x, y, r) => y < F.y0 + (x - F.x0) * k - r }]) for (let n = 0, i = 0; n < z.n && i < z.n * 9; i++) { const d = z.mm[0] + (z.mm[1] - z.mm[0]) * this.rng() ** 1.5, r = d / 2 / this.mmpx * 1.02, x = z.x0 + r + this.rng() * (z.x1 - z.x0 - 2 * r), y = z.y0 + this.rng() * (z.y1 - z.y0); if (z.ok && !z.ok(x, y, r) || put.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < (p[2] + r) ** 2)) continue; const b = this.block(d, x, y, mat); if (!b) continue; b.vy = z.vy || 0; put.push([x, y, r]); n++; }
     const st = this.stacker(), was = this._feeding; this._feeding = true; const q = T.goodTph * 0.8 / 3.6 / this.W, add = (st1, n, f) => { for (let i = 0; i < n; i++) { const m = this.mod.out; this.addPart(330, 1150, 0, 0, q * 0.034, m[0] + (m[1] - m[0]) * this.rng() ** 1.6, mat, true); const p = this.parts[this.parts.length - 1]; p.st = st1; f(p); } };
     add(1, 90, (p) => { p.x = G.BELT_X0 + 20 + this.rng() * 230; p.y = G.BELT_Y - p.r - this.rng() * 5; }); add(2, 150, (p) => { p.s = this.rng() * st.L; p.lift = -p.r - this.rng() * 5; p.x = st.p0.x + st.dir.x * p.s; p.y = st.p0.y + st.dir.y * p.s + p.lift; }); this._feeding = was;
@@ -308,7 +308,7 @@ class MachineSim extends Sim {
     this.gs += ((ok ? good * (1 - 0.5 * clamp((mod.worn(this) - 0.8) / 0.2, 0, 1)) * (this.jam ? 0.5 : 1) : 0) - this.gs) * (1 - Math.exp(-dt * 24 / (ok ? 4 : 1.2)));
     this.avgLoad = (this.avgLoad || 0) + (this.load - (this.avgLoad || 0)) * Math.min(1, dt * 24 / 3);
     if (!S.auto) { this.idle = 0; return; }
-    if (ok) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]);
+    if (ok && !(this.feed && this.feed.empty)) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]);
     this.idle = M.state === 'trip' ? (this.idle || 0) + dt * 24 : 0; if (this.idle > 9) { this.idle = 0; (mod.free || ((s) => s.start()))(this); }
   }
   // what lies on the feeder, and stones that have locked together in front of the opening: the feeder jolts them loose

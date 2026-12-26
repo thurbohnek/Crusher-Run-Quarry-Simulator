@@ -42,7 +42,8 @@ class ConeSim {
     this.rocks = []; this.parts = []; this.fly = []; this.fx = []; this.listeners = []; this.time = 0; this.stepN = 0; this.grid = new Map();
     this.K = 4.2;                                         // EST: the picture is a slice; the whole ring is about this many slices
     this.mat = MATS[o.mat || 'gneis']; this.mats = o.mats && o.mats.length ? o.mats : [[this.mat, 1]];   // mats: [[rock, share], ...] of what the face gives
-    this.below = ConeSim.owns(o.plant, 'vsi');               // it stands above the rock-on-rock crusher: the product falls through the floor onto a screen, and on into that one
+    this.below = false;                                      // everything stands on one ground (docs/PLANT.md): the product goes on by belt
+    this.feed = o.feed || null;                              // the stone of the stage before: { top: mm, tph, empty }, kept up to date from outside
     this.SZ = ConeSim.SZ;
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, T.tph[1] * 1.15, o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0; this.slab = null; this.slabT = 20 + this.rng() * 14; this.kick = 0; this.slowT = 0; this.loadS = 0; this.load = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
@@ -90,7 +91,7 @@ class ConeSim {
     for (let i = 0; i < 900 && !full && this.rocks.length < 54; i++) {
       const low = i < 360, s = i % 2 ? 1 : -1; let x, y, r; if (low ? dn > 44000 : up > 72000) continue;
       if (low) { y = lerp(330, -20, i / 360); const f = this.faceX(y), g = this.gapAt(s * 9, y); r = Math.min(g * 0.42, T.feedMm[1] * k * 0.52 * (0.55 + 0.45 * this.rng())); x = s * (f + g * (0.5 + (this.rng() - 0.5) * 0.3)); if (r < 11) continue; }
-      else { y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(T.feedMm[0] * 1.4, T.feedMm[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
+      else { const f = Stone.fed(T.feedMm, this.feed); y = lerp(-60, -400, Math.pow((i - 360) / 540, 0.8)); r = lerp(f[0] * 1.4, f[1], this.rng()) * k * 0.55; x = (this.rng() - 0.5) * 2 * (322 - r); if (Math.abs(x) < 110 && y > -210 || y > -180 && Math.abs(x) < this.faceX(y) + r) continue; }
       if (put(x, y, r)) if (low) dn += r * r * 2.3; else up += r * r * 2.3;
     }
     if (this.rocks.length > n0) for (let i = 0; i < 70; i++) this.world.step(1 / 240); for (const b of this.rocks) { if (Math.hypot(b.vx, b.vy) > 200) b.vx = b.vy = 0; b.rock.hangT = 0; } this.world.events.length = 0;
@@ -255,11 +256,11 @@ class ConeSim {
     const T = this.tier, on = this.m.state === 'run' && !this.holdFeed && this.clearing <= 0, v = on ? this.feedV : 0;
     this.feedShape.surfaceVel.x = v; this.m.feedV = v ? 1 : 0;
     if (this.level > 1.1) { if (!this.holdFeed) this.event('full'); this.holdFeed = true; } else if (this.level < 0.95) this.holdFeed = false;
-    if (!on) return;
-    const w = this.feedWanted(); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
+    if (!on) return; if (this.feed && this.feed.empty) { this.feedNow = 0; return; }
+    const w = this.feedWanted(), mm = Stone.fed(T.feedMm, this.feed); this.feedNow = w; this.debt += w / 3.6 / this.K * dt;
     const fl = this.set.fines ?? 0.08;
     while (this.debt > 0) {
-      const d = lerp(T.feedMm[0], T.feedMm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
+      const d = lerp(mm[0], mm[1], Math.pow(this.rng(), 1.15)), y = CG.FEED_Y - d / this.mmpx * 0.6 - this.rng() * 26, x = CG.FEED_X0 - this.rng() * 90;
       const b = this.offer(d, x, y, v, 0); if (!b) break; let kg = b.rock.mass;
       const f = kg * fl; for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * 160, CG.FEED_Y - 6 - this.rng() * 8, v, 0, f / 2, lerp(1, T.feedMm[0] * 0.5, this.rng()), this.mat, 0.12); this.take(f); kg += f;
       this.debt -= kg;
