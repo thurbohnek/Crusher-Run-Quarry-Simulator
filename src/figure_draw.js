@@ -75,9 +75,11 @@
   // at the cone: painted by its own store of pictures (plantSpr); at the jaw by sprite(). The feet are cut where the conveyor passes in front of them
   function drawMan(sim, time) {
     const p = manPos(sim); if (!p || RC_X.man) return; const k = p.k, X = (v) => p.x + v * k, Y = (v) => p.y + v * k; if (X(210) < seen.x0 || X(-190) > seen.x1 || Y(-1840) > seen.y1 || Y(10) < seen.y0) return;
+    // (another jaw than last time: its own pictures at once, never the last one's stretched, and those go)
+    if (!sim.isPlant && manOf !== sim.tier.id) { manOf = sim.tier.id; for (const id in jawSpr) if (/^man/.test(id) && !id.endsWith('' + manOf)) { const S = jawSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; } }
     const cone = !!sim.isPlant, st = cone ? null : sim.stacker(), key = [cone ? '' : QK, sim.mmpx, st ? st.head.x | 0 : ''].join('|');
     const pic = (id, x0, y0, x1, y1, f) => { const art = () => { const g = ctx; g.save(); g.translate(p.x, p.y); g.scale(k * 0.991, k * 0.991); f(g);   // (his outline is drawn half outside: 1.8 m over all)
-      g.restore(); }; if (cone) plantSpr(id + sim.tier.id, X(x0), Y(y0), X(x1), Y(y1), art, { light: 0.5, rimA: 0.35, fine: true }); else sprite(id, key, X(x0), Y(y0), X(x1), Y(y1), art); };
+      g.restore(); }; if (cone) plantSpr(id + sim.tier.id, X(x0), Y(y0), X(x1), Y(y1), art, { light: 0.5, rimA: 0.35, fine: true }); else sprite(id + sim.tier.id, key, X(x0), Y(y0), X(x1), Y(y1), art); };
     pic('manB', -172, -1566, 186, 4, (g) => {
       g.fillStyle = plin(g, 0, -34, 0, 0, [0, 'rgba(14,14,24,0)'], [0.6, 'rgba(14,14,24,.5)'], [1, 'rgba(14,14,24,0)']); g.fillRect(-150, -34, 340, 34); manBody(g);
       if (st) { const A = st.p0, B = st.head, at = (x) => ((A.y + (B.y - A.y) * (x - A.x) / (B.x - A.x)) - 6 - p.y) / k, a = p.x - 200 * k, b = Math.min(A.x, p.x + 210 * k); if (b > a) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(-200, at(a)); g.lineTo((b - p.x) / k, at(b)); g.lineTo((b - p.x) / k, 100); g.lineTo(-200, 100); g.fill(); g.restore(); } }
@@ -86,7 +88,7 @@
     const s = STILL ? 0 : time % 17, e = (a, b) => smooth(clamp((s - a) / 0.8, 0, 1)) * (1 - smooth(clamp((s - b) / 0.9, 0, 1))), a = -0.05 + 0.2 * e(5, 8.5) - 0.07 * e(12, 14.5); const g = ctx;
     g.save(); g.translate(X(NECK[0]), Y(NECK[1])); g.rotate(a); g.translate(-X(NECK[0]), -Y(NECK[1])); pic('manH', -140, -1812, 174, -1494, manHead); g.restore();
   }
-  const STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  let manOf = null; const STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
   // a ladder at true size: 400 mm wide, 300 mm between the rungs. x: its middle, from the ground y1 up to y0; up: how far the stiles go on above that (mm)
   function ladder(g, x, y0, y1, mm, up = 0) {

@@ -13539,9 +13539,11 @@ const Render = (() => {
   // at the cone: painted by its own store of pictures (plantSpr); at the jaw by sprite(). The feet are cut where the conveyor passes in front of them
   function drawMan(sim, time) {
     const p = manPos(sim); if (!p || RC_X.man) return; const k = p.k, X = (v) => p.x + v * k, Y = (v) => p.y + v * k; if (X(210) < seen.x0 || X(-190) > seen.x1 || Y(-1840) > seen.y1 || Y(10) < seen.y0) return;
+    // (another jaw than last time: its own pictures at once, never the last one's stretched, and those go)
+    if (!sim.isPlant && manOf !== sim.tier.id) { manOf = sim.tier.id; for (const id in jawSpr) if (/^man/.test(id) && !id.endsWith('' + manOf)) { const S = jawSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; } }
     const cone = !!sim.isPlant, st = cone ? null : sim.stacker(), key = [cone ? '' : QK, sim.mmpx, st ? st.head.x | 0 : ''].join('|');
     const pic = (id, x0, y0, x1, y1, f) => { const art = () => { const g = ctx; g.save(); g.translate(p.x, p.y); g.scale(k * 0.991, k * 0.991); f(g);   // (his outline is drawn half outside: 1.8 m over all)
-      g.restore(); }; if (cone) plantSpr(id + sim.tier.id, X(x0), Y(y0), X(x1), Y(y1), art, { light: 0.5, rimA: 0.35, fine: true }); else sprite(id, key, X(x0), Y(y0), X(x1), Y(y1), art); };
+      g.restore(); }; if (cone) plantSpr(id + sim.tier.id, X(x0), Y(y0), X(x1), Y(y1), art, { light: 0.5, rimA: 0.35, fine: true }); else sprite(id + sim.tier.id, key, X(x0), Y(y0), X(x1), Y(y1), art); };
     pic('manB', -172, -1566, 186, 4, (g) => {
       g.fillStyle = plin(g, 0, -34, 0, 0, [0, 'rgba(14,14,24,0)'], [0.6, 'rgba(14,14,24,.5)'], [1, 'rgba(14,14,24,0)']); g.fillRect(-150, -34, 340, 34); manBody(g);
       if (st) { const A = st.p0, B = st.head, at = (x) => ((A.y + (B.y - A.y) * (x - A.x) / (B.x - A.x)) - 6 - p.y) / k, a = p.x - 200 * k, b = Math.min(A.x, p.x + 210 * k); if (b > a) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(-200, at(a)); g.lineTo((b - p.x) / k, at(b)); g.lineTo((b - p.x) / k, 100); g.lineTo(-200, 100); g.fill(); g.restore(); } }
@@ -13550,7 +13552,7 @@ const Render = (() => {
     const s = STILL ? 0 : time % 17, e = (a, b) => smooth(clamp((s - a) / 0.8, 0, 1)) * (1 - smooth(clamp((s - b) / 0.9, 0, 1))), a = -0.05 + 0.2 * e(5, 8.5) - 0.07 * e(12, 14.5); const g = ctx;
     g.save(); g.translate(X(NECK[0]), Y(NECK[1])); g.rotate(a); g.translate(-X(NECK[0]), -Y(NECK[1])); pic('manH', -140, -1812, 174, -1494, manHead); g.restore();
   }
-  const STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  let manOf = null; const STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
   // a ladder at true size: 400 mm wide, 300 mm between the rungs. x: its middle, from the ground y1 up to y0; up: how far the stiles go on above that (mm)
   function ladder(g, x, y0, y1, mm, up = 0) {
@@ -16658,7 +16660,7 @@ const SHOP_PICS = {
     if (!st) setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
     if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
-    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70);
+    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70); introStart();
     if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
@@ -17232,7 +17234,7 @@ const SHOP_PICS = {
   // A finger anywhere hurries it to the end (the tap itself counts where it landed); nothing with reduced motion
   let intro = null;
   function introStart() {
-    intro = null; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || window.RC_NOINTRO && DEV()) return; } catch (e) { /* old web view */ }
+    intro = null; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || (window.RC_NOINTRO || window.RC_NOTOUR) && DEV()) return; } catch (e) { /* old web view */ }
     const id = st ? 'c' + st.sim.tier.id : 'j' + save.tier; let last = ''; try { last = localStorage.getItem('rc_intro_m'); localStorage.setItem('rc_intro_m', id); } catch (e) { /* no storage */ }
     if (st && !(st.id === 'cone' && st.view === 'near')) return;
     intro = { t: 0, hold: last === id ? 0.15 : 0.6, len: last === id ? 1 : 1.4 }; if (st) { const V = staViews().near, A = staFit(V), Z = Math.max(0.24, A.Z * 0.66); intro.A = A; intro.S = { Z, ox: 1700 * Z, oy: A.oy + 1130 * (A.Z - Z) }; } introStep(0);
@@ -17282,7 +17284,7 @@ const SHOP_PICS = {
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
   cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); if (e.deltaY < 0) yardInto(p.x, p.y); }, { passive: false });
-  $('bView').onclick = () => { if (!sim) return; if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
+  $('bView').onclick = () => { if (!sim) return; if (intro) { intro = null; if (!st) Render.resetView(); } if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
   const vfd = () => save && save.up && save.up.vfd;
@@ -17429,7 +17431,7 @@ const SHOP_PICS = {
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
-    put('bView', Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all');
+    put('bView', Render.isZoomed() && !intro ? '⤡ Close-up' : '⤢ Show all');
     updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }

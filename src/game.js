@@ -1267,7 +1267,7 @@
     if (!st) setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
     if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
-    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70);
+    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70); introStart();
     if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
@@ -1841,7 +1841,7 @@
   // A finger anywhere hurries it to the end (the tap itself counts where it landed); nothing with reduced motion
   let intro = null;
   function introStart() {
-    intro = null; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || window.RC_NOINTRO && DEV()) return; } catch (e) { /* old web view */ }
+    intro = null; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || (window.RC_NOINTRO || window.RC_NOTOUR) && DEV()) return; } catch (e) { /* old web view */ }
     const id = st ? 'c' + st.sim.tier.id : 'j' + save.tier; let last = ''; try { last = localStorage.getItem('rc_intro_m'); localStorage.setItem('rc_intro_m', id); } catch (e) { /* no storage */ }
     if (st && !(st.id === 'cone' && st.view === 'near')) return;
     intro = { t: 0, hold: last === id ? 0.15 : 0.6, len: last === id ? 1 : 1.4 }; if (st) { const V = staViews().near, A = staFit(V), Z = Math.max(0.24, A.Z * 0.66); intro.A = A; intro.S = { Z, ox: 1700 * Z, oy: A.oy + 1130 * (A.Z - Z) }; } introStep(0);
@@ -1891,7 +1891,7 @@
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
   cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); if (e.deltaY < 0) yardInto(p.x, p.y); }, { passive: false });
-  $('bView').onclick = () => { if (!sim) return; if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
+  $('bView').onclick = () => { if (!sim) return; if (intro) { intro = null; if (!st) Render.resetView(); } if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
   const vfd = () => save && save.up && save.up.vfd;
@@ -2038,7 +2038,7 @@
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
-    put('bView', Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all');
+    put('bView', Render.isZoomed() && !intro ? '⤡ Close-up' : '⤢ Show all');
     updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
