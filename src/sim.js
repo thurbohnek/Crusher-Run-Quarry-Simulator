@@ -1233,12 +1233,13 @@ Sim.CHAMBER_MU = 0.3;   // friction between stones in the working chamber (the s
 Sim.QUARRY = 400;
 Sim.FILLREF = 16.2;   // fill measure per bucket: x^2.5 / FILLREF (between the volume and the side-view area of the stones)   // mm: the reference scale of the bench (blast holes, bucket) — fixed, whatever crusher stands below it
 // stones on the feeder and in the jaw before the next truck is let up, and stones in one load, for the two smallest jaws (the bigger ones: 260 and 300)
-Sim.ROOM = [90, 170]; Sim.MAXN = [90, 170]; Sim.truck = truckFor;
+Sim.ROOM = [75, 150]; Sim.MAXN = [75, 150]; Sim.truck = truckFor;
 Sim.BLAST = {
   fine: { f: 0.75, kr: 7, name: 'Fine', desc: 'Tight pattern, more explosive. Small rock, few blocks, costs more per tonne.' },
   normal: { f: 1.0, kr: 0, name: 'Normal', desc: 'Standard pattern for the bench.' },
   coarse: { f: 1.8, n: 1.25, kr: -5, name: 'Coarse', desc: 'Wider pattern, less explosive. Cheaper, but many blocks need breaking: for a big jaw.' },
   xcoarse: { f: 2.4, n: 1.45, kr: -6, name: 'Big holes', desc: 'Large-diameter rig, wide pattern. The cheapest rock per tonne, metre-sized blocks. Only for the biggest crushers.' }
 };
+Sim.BLAST_FOR = { fine: 0, normal: 0, coarse: 1, xcoarse: 2 };   // the smallest jaw each plan is offered for: coarse rock lies across the mouth of a PE-400 most of the day
 Hand.give(Sim);
 Sim.HEAP = 0.9; Sim.WARN = 4; Sim.PRESS = 22;   // (HEAP: with the feeder at full)
