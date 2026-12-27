@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – kjeftene følger standarden, og kjente feil før utgivelse (gren `w-rest`, ikke pushet)
+- Clear tømmer kjeften helt, også for blokker bredere enn åpningen: mannskapet slår dem i stykker mens kjeven står åpen. Haugen på materen blir liggende. Etter Start venter materen til svinghjulet er oppe i fart.
+- Riktig knapp blinker ved kjeften: Clear når motoren er løst ut, Start etterpå, Sledge når en blokk ligger over, − når det er for mye stein, Chain når stål kan nås. Meldingene sier hva man trykker.
+- Sleggen når store blokker på materen når den står på 0, og hele åpningen på de store kjeftene (før nådde den ikke midten fra PE-900 og opp).
+- Blokken som ligger over åpningen når man kommer tilbake fra en annen maskin, svevde opptil 110 px over stålet. Nå hviler den på kanten og materen.
+- Dumperne står etter størrelse, prislappen dekker ikke Tip load, regn og snø faller ikke inne i knusekammeret, uskarpe trær bak kjeglen i Classic er borte, kjeglens meldinger dekker ikke panelene.
+- Nye tester: jaw_clear, jaw_now, jaw_sledge, jaw_chain. Nye tekster på åtte språk. Ikke prøvd på telefon.
+
 ## 27.12.2026 – kjegleknuseren: blinkende knapper, slegge på materen, ekte kjetting (bare `main`)
 - More blinker når Clear er det som hjelper (stein fast eller motor løst ut), og Clear blinker når raden er åpen. Meldingen sier hvor man trykker, og ligger over raden i stedet for på knappene. Uten hydraulikk finnes ikke Clear, og da blinker ingenting.
 - En stor blokk på materen kan slås i stykker med sleggen før den faller ned. Materen må stå på 0, og spillet sier fra når en blokk kommer.
