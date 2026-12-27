@@ -44,8 +44,7 @@ class MachineSim extends Sim {
     const M = this.m, q = (...p) => p.map(([x, y]) => ({ x, y }));
     const fd = new Phys.Body(Phys.STATIC); fd.tag = 'feeder';
     M.feedDeck = fd.addShape(q([F.x0, F.y0], [F.x1, F.y1], [F.x1, F.y1 + 90], [F.x0, F.y0 + 90]), { friction: 0.62, restitution: 0.08, surfaceVel: { x: 0, y: 0 }, tag: 'feeder' });
-    fd.addShape(q([F.x1 - 4, F.y1 - 520], [F.x1 + 36, F.y1 - 520], [F.x1 + 36, F.y1 + 26], [F.x1 - 4, F.y1 + 26]), { friction: 0.5 });
-    W.add(fd); M.feeder = fd;
+    W.add(fd); M.feeder = fd; Machine.backPlate(W, F);
     const ch = new Phys.Body(Phys.STATIC); ch.tag = 'chute';
     ch.addShape(q([G.BELT_X1, 1096], [G.BELT_X1 + 16, 1096], [G.BELT_X1 + 16, G.BELT_Y + 2], [G.BELT_X1, G.BELT_Y + 2]), { friction: 0.4 });
     M.beltShape = ch.addShape(q([G.BELT_X0 - 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y + 30], [G.BELT_X0 - 20, G.BELT_Y + 30]), { friction: 0.85, restitution: 0.05, surfaceVel: { x: -this.beltV, y: 0 }, tag: 'belt' });
@@ -84,6 +83,7 @@ class MachineSim extends Sim {
     const f = this._pf; if (s < 9 && f && f.n === this.stepN && f.k++ % 3 && f.p.mat === mat && f.p.passed === !!passed && this.parts[this.parts.length - 1] === f.p) { f.p.size = (f.p.size * f.p.kg + s * kg) / (f.p.kg + kg); f.p.kg += kg; return; }
     super.addPart(x, y, vx, vy, kg, s, mat, passed); if (s < 9) this._pf = { n: this.stepN, k: 1, p: this.parts[this.parts.length - 1] };
   }
+  tipIn(b) { super.tipIn(b); if (!b.rock.steel) { this.fedKg += b.rock.mass; b.rock.raw = true; } }
   updateLoader(dt) { this._feeding = true; const b = this._src; super.updateLoader(dt); this._src = b; this._feeding = false; }
   dropSteel(dx = 60) {
     const F = Machine.G.FEED, p = Rocks.genSteelPoly(this.rng, this.mmpx), b = this.addRock(p, F.x0 + dx, F.y0 - 110 - (dx > 60 ? 130 : 0), this.rng() * TAU, MATS.steel, {});
@@ -130,7 +130,7 @@ class MachineSim extends Sim {
     for (const b of this.rocks) { b.canSleep = b.x > F.x0 && !b.rock.passed; if (!b.canSleep && !b.awake) b.wake(); }
     this.world.step(dt);
     for (const e of this.world.events) {
-      const a = e.A.body, b = e.B.body, ra = a.rock, rb = b.rock;
+      const a = e.A.body, b = e.B.body, ra = a.rock, rb = b.rock; if (a.load || b.load) continue;
       mod.impact && mod.impact(this, e, ra ? a : b, ra ? e.B : e.A);
       if (e.speed < 260) continue;
       const m = Math.min(ra ? ra.mass : 1e9, rb ? rb.mass : 1e9), v = e.speed * this.mmpx / 1000, belt = e.A.tag === 'belt' || e.B.tag === 'belt';
