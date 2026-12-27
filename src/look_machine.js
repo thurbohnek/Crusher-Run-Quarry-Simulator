@@ -223,7 +223,8 @@ const LookM = (() => {
   function grain() { if (grainC) return grainC; const n = 256; grainC = E.off(n, n); const g = grainC.getContext('2d'), m = g.createImageData(n, n), d = m.data, N = E.makeNoise(5); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = (N.fbm(x / 20, y / 20, 4) - 0.5) * 0.75 + (N.h(x * 3, y * 7) - 0.5) * 0.3, o = (y * n + x) * 4, c = v > 0 ? 255 : 0; d[o] = d[o + 1] = d[o + 2] = c; d[o + 3] = Math.min(110, Math.abs(v) * 300); } g.putImageData(m, 0, 0); return grainC; }
   // every frame: a stone is a chunk with broken faces; each face is as bright as it is turned to the sun
   const hash = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
-  const TN = new Uint8Array(64), TA = [0, 0.34, 0.17, 0.24, 0.46, 0.65];
+  const TN = new Uint8Array(64), TONES = 24;   // the light on a face in fine steps: with a few big ones a face jumped from one tone to another as the stone turned
+  const toneA = (d) => d > 0.05 ? Math.min(0.36, (d - 0.05) * 0.4) : d < 0.05 ? -Math.min(0.62, (0.05 - d) * 0.62) : 0;
   function facets(ctx, b, r, L, spx) {
     const p = r.poly, n = p.length, R = r.rad, ca = Math.cos(b.a), sa = Math.sin(b.a), steel = r.steel, soil = r.mat.soil, C = Math.min(1.15, L.contrast + 0.15), lx = L.lx, ly = L.ly;
     if (!r._in || r._inP !== p) { r._inP = p; const q = r._in = [], id = r.id || 1, ox = (hash(id, 1) - 0.5) * R * 0.3, oy = (hash(id, 2) - 0.5) * R * 0.3; for (let i = 0; i < n; i++) { const k = steel ? 0.86 : soil ? 0.72 : n > 7 ? 0.6 + hash(id, i + 5) * 0.12 : 0.46 + hash(id, i + 5) * 0.3; q.push(p[i].x * k + ox * (1 - k), p[i].y * k + oy * (1 - k)); } }
@@ -231,16 +232,16 @@ const LookM = (() => {
     // the faces are sorted into five tones and each tone is filled once
     for (let i = 0; i < n; i++) {
       const a = p[i], e = p[(i + 1) % n]; let nx = e.y - a.y, ny = a.x - e.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }
-      const d = (nx * ca - ny * sa) * lx + (nx * sa + ny * ca) * ly; TN[i] = d > 0.7 ? 1 : d > (small ? 0.3 : 0.2) ? 2 : d > -0.05 ? 0 : d > -0.4 ? 3 : d > -0.75 ? 4 : 5;
+      const d = (nx * ca - ny * sa) * lx + (nx * sa + ny * ca) * ly; TN[i] = small ? Math.round((d + 1) * 3) * 4 : Math.round((d + 1) * TONES / 2);
     }
-    const k = C * (soil ? 0.6 : 1); for (let t = 1; t < 6; t++) {
-      let any = false; for (let i = 0; i < n; i++) if (TN[i] === t) { if (!any) { ctx.beginPath(); any = true; } const a = p[i], i1 = (i + 1) % n, e = p[i1]; ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.lineTo(q[i1 * 2], q[i1 * 2 + 1]); ctx.lineTo(q[i * 2], q[i * 2 + 1]); ctx.closePath(); }
-      if (any) { ctx.fillStyle = t < 3 ? `rgba(255,244,214,${TA[t] * k})` : `rgba(10,14,34,${TA[t] * k})`; ctx.fill(); }
+    const k = C * (soil ? 0.6 : 1); for (let t = 0; t <= TONES; t++) {
+      const A = toneA(t * 2 / TONES - 1); if (Math.abs(A) < 0.02) continue; let any = false; for (let i = 0; i < n; i++) if (TN[i] === t) { if (!any) { ctx.beginPath(); any = true; } const a = p[i], i1 = (i + 1) % n, e = p[i1]; ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.lineTo(q[i1 * 2], q[i1 * 2 + 1]); ctx.lineTo(q[i * 2], q[i * 2 + 1]); ctx.closePath(); }
+      if (any) { ctx.fillStyle = A > 0 ? `rgba(255,244,214,${A * k})` : `rgba(10,14,34,${-A * k})`; ctx.fill(); }
     }
     if (R * spx > 14 && !soil) { ctx.beginPath(); for (let i = 0; i < n; i++) i ? ctx.lineTo(q[i * 2], q[i * 2 + 1]) : ctx.moveTo(q[0], q[1]); ctx.closePath(); ctx.strokeStyle = `rgba(255,250,236,${0.15 * C})`; ctx.lineWidth = Math.max(0.7 / spx, Math.min(1.8, R * 0.03)); ctx.stroke(); }
   }
-  // the shadow of a stone on whatever lies behind it (the plates, the stones drawn before it)
-  function stoneShadow(ctx, b, L) { const p = b.rock.poly, c = Math.cos(b.a), s = Math.sin(b.a), o = Math.min(11, 3 + b.rock.rad * 0.13); ctx.fillStyle = `rgba(4,6,16,${0.2 + L.shadow * 0.8})`; ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + o * 0.8 + p[i].x * c - p[i].y * s, y = b.y + o + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill(); }
+  // the shadow of a stone on whatever lies close behind it: thin and light. (A big dark one looked like a second stone behind it, most of all in the air)
+  function stoneShadow(ctx, b, L) { const p = b.rock.poly, c = Math.cos(b.a), s = Math.sin(b.a), o = Math.min(3.5, 1.2 + b.rock.rad * 0.04); ctx.fillStyle = `rgba(4,6,16,${0.16 + L.shadow * 0.35})`; ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + o * 0.8 + p[i].x * c - p[i].y * s, y = b.y + o + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill(); }
 
   // ---------- dust: torn wisps instead of round blobs ----------
   const puffs = [];

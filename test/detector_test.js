@@ -27,7 +27,7 @@ for (const tier of [0, 1]) for (const det of [false, true]) {
 { // the shop: from PE-400, and crushers two sizes up
   const s = C.newGame('T'); s.money = 1e9; ok(C.buyUpgrade(s, 'detector') === 'ok' && C.owned(s, 'detector'), 'the detector can be bought with the PE-400');
   const of = C.tierOffers(s); ok(of.length === 4 && of.every((o, i) => o.next.id === i + 1), 'all four bigger crushers are offered'); const m = s.money, o = of[2];
-  ok(C.buyTier(s, 3) === 'ok' && s.tier === 3 && Math.abs(m - s.money - o.price) < 1, 'straight from the PE-400 to the PE-1200, at the price on the button'); ok(C.buyTier(s, 2) === 'no' && s.tier === 3, 'never a smaller one');
+  ok(C.buyTier(s, 3) === 'ok' && s.tier === 3 && Math.abs(m - s.money - o.price) < 1, 'straight from the PE-400 to the PE-1200, at the price on the button'); ok(C.buyTier(s, 3) === 'no' && s.tier === 3, 'not the one he has');
   const p = C.newGame('P'); p.money = C.tierOffers(p)[1].price - 1; ok(C.buyTier(p, 2) === 'money' && p.tier === 0, 'not without the money'); ok(C.buyTier(p) === 'ok' && p.tier === 1, 'the next size as before');
   const old = C.newGame('Old'); old.econ = 1; old.money = 1e9; ok(C.tierOffers(old).length === 3 && C.buyTier(old, 4) === 'no', 'no PE-1500 in the old economy'); }
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

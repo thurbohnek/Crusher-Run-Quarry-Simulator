@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 10.45 – flere kjefter, roligere steiner, båndet foran trafoen, mindre minne i appen
+- Målt av Ørjan i Android-appen (f4c0ca5, full oppløsning): PE-400 55, PE-900 51 (43 MB), kjegle 1800 58 bilder/s (24 MB). Under 32 MB går det altså jevnt.
+- I appen (`SOFT`) får steiner over 96 punkter hvert sitt lerret i riktig størrelse. Serveren, tyngste bilde: PE-400 42 → 33 MB, PE-900 → 29 MB. Ikke målt i appen ennå.
+- Flere kjefter (`save.jaws`): en mindre kjeft kjøpes til full pris, den store blir stående, og man velger i Equipment («Use this one»). Hver har egne plater, remmer, lager, åpning og hydraulikk. Første kjøp av en større går i innbytte som før. Følger bruddet (SITE). Ny test `jaws_test.js`. Fire nye tekster på alle åtte språk (ikke lest av morsmålsbrukere).
+- New: lyset på steinflatene i 24 trinn i stedet for 5 (hoppet når steinen snudde seg), og skyggen bak steinene er tynn og svak.
+- Transportbåndet tegnes foran trafoen og masta (begge utseender).
+
 ## 27.12.2026 kl. 10.10 – TEST-knapp med penger, bare på en telefon på betakanalen
 - Seks testfirmaer (PE-400 dag 1 med 20 milliarder, PE-900, PE-1500, kjegle 800/1200/1800). Eget firma legges i `crtest.keep` og kommer tilbake med «Tilbake til mitt eget firma», eller av seg selv når telefonen går tilbake til vanlig versjon. Sikkerhetskopien i skyen står stille imens. Prøvd på serveren fram og tilbake.
 - Firmaene er flyttet fra `tools/testpage.cjs` til `tools/testcompanies.cjs`; knappen er `tools/betatest.js`.

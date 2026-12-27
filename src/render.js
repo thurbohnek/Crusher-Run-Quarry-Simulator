@@ -1208,7 +1208,7 @@ const Render = (() => {
     }
     yield;
     // stacker conveyor: from the head of the crusher belt up to the left, over the stockpile
-    if (Look.on) LookM.stacker(g, stackerGeom(sim), mm); else { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
+    const conveyor = () => { if (Look.on) LookM.stacker(g, stackerGeom(sim), mm); else { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
       const P0 = st.p0, P1 = st.head, along = (k) => ({ x: P0.x + (P1.x - P0.x) * k, y: P0.y + (P1.y - P0.y) * k });
       for (let k = 0.12; k < 0.95; k += 0.16) { const q = along(k); g.fillStyle = '#34373a'; g.fillRect(q.x - 8, q.y + 30, 16, 1130 - q.y - 30); g.fillRect(q.x - 60, 1120, 120, 12); }
       g.lineCap = 'round';
@@ -1216,7 +1216,9 @@ const Render = (() => {
       g.strokeStyle = '#1c1c1c'; g.lineWidth = 14; g.beginPath(); g.moveTo(P0.x, P0.y); g.lineTo(P1.x, P1.y); g.stroke();
       g.fillStyle = '#2a2b2d'; for (let k = 0.02; k < 1; k += 1200 / mm / st.L) { const q = along(k); g.beginPath(); g.arc(q.x, q.y + 12, 10, 0, TAU); g.fill(); }
       g.fillStyle = '#4a4d50'; g.beginPath(); g.arc(P1.x, P1.y + 6, 26, 0, TAU); g.fill(); g.beginPath(); g.arc(P0.x, P0.y + 6, 22, 0, TAU); g.fill();
-      void ux; void uy; }
+      void ux; void uy; } }; conveyor();
+    // the transformer station and its pylon stand behind the conveyor, but are painted with the plant, after it: the piece of conveyor before it once more
+    const overPower = () => { if (!sim.up.power) return; const x = sim.stacker().head.x + 1500 / mm, q = (Look.on ? Look.size(sim, 1130) : 1) / mm; g.save(); g.beginPath(); g.rect(x - 1000 * q, 1130 - 9000 * q, 10500 * q, 9000 * q); g.clip(); conveyor(); g.restore(); };
     // things that give the scale: a 20 l jerrycan, a shovel against the plinth, a cone, hard hat on a hook
     const P = (v) => v / mm;
     const ground = 1130;
@@ -1231,8 +1233,8 @@ const Render = (() => {
     if (Look.on) {
       const lay = Look.kitLayer(g, sim, C), at = (f) => { const keep = ctx; ctx = lay || g; try { f(); } finally { ctx = keep; } };
       const fl = () => { if (lay && lay !== g) flush(lay.canvas); };
-      at(() => drawBigPlant(sim, C)); fl(); yield; if (lay) { at(() => Look.props(lay, sim, C)); fl(); yield; } at(() => drawYardKit(sim, weather, C)); fl(); yield; at(() => drawRail(sim, C)); if (lay) { fl(); yield; Look.kitDone(g, k); }
-    } else { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } }
+      at(() => drawBigPlant(sim, C)); fl(); yield; if (lay) { at(() => Look.props(lay, sim, C)); fl(); yield; } at(() => drawYardKit(sim, weather, C)); fl(); yield; at(() => drawRail(sim, C)); if (lay) { fl(); yield; Look.kitDone(g, k); } overPower();
+    } else { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } overPower(); }
     void can; void shovel; void cone;   // the operator himself is the size reference now
     void rh;
   }
@@ -2579,7 +2581,7 @@ const Render = (() => {
   const ROOM = 2.6e5; let spent = 0, spentF = -1;
   function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
   const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
-  const PGW = SOFT ? 512 : 1024, PGH = SOFT ? 256 : 512, PAGES = SOFT ? 54 : 14, BIG = SOFT ? 256 : 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
+  const PGW = SOFT ? 512 : 1024, PGH = SOFT ? 256 : 512, PAGES = SOFT ? 54 : 14, BIG = SOFT ? 96 : 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
   function newCell(c, x, y, n, row, pg = 0) { const l = { c, pg, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
   function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r, P.i); }
   // a place of n × n pixels for the picture of own, or null when the sheets are full. (a stone seen very close has a canvas of its own)
@@ -2655,7 +2657,7 @@ const Render = (() => {
   function paintCell(r, a, kind, L, spx) { if (cellRan === frameNo && spriteBudget < 100) return; cellQ.push(r, a, kind, L, spx, QK); r.cq = frameNo; }
   function runCells() { cellRan = frameNo; const q0 = QK; for (let i = 0; i < cellQ.length; i += 6) { QK = cellQ[i + 5]; const r = cellQ[i]; if (r.cv && r.cv.width) paintCellNow(r, cellQ[i + 1], cellQ[i + 2], cellQ[i + 3], cellQ[i + 4]); } cellQ.length = 0; QK = q0; }
   function paintCellNow(r, a, kind, L, spx) {
-    const m = Look.on ? 8 + 2 * Math.min(11, 3 + r.rad * 0.13) : 8, k = Math.min(QK, spx * 1.12), n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + m) * k)));
+    const m = Look.on ? 8 + 2 * Math.min(3.5, 1.2 + r.rad * 0.04) : 8, k = Math.min(QK, spx * 1.12), n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + m) * k)));
     let l = cellOf(r); if (l && closing(l) && l.n === n) { const q = takeCell(n, r); if (q && q.pg !== l.pg) { freeCell(l); r.cell = l = q; } else if (q) freeCell(q); }
     if (l && l.n !== n) { const q = takeCell(n, r); if (!q) return false; freeCell(l); r.cell = l = q; } else if (!l) { l = takeCell(n, r); if (!l) return false; r.cell = l; }
     const g = l.c.getContext('2d'), sz = r.cv.width / (r.cvk || QK), ox = l.x + n / 2, oy = l.y + n / 2;
@@ -2674,7 +2676,7 @@ const Render = (() => {
     const l = cellOf(r); if (r.cq === frameNo) return 0; if (!l || l.look !== Look.on) return r.cv ? 3 : 0; if (l.v !== r.cvn) return r.cv ? 2 : 0;
     const da = Math.abs(a - l.a), dl = Math.abs(L.lx - l.lx) + Math.abs(L.ly - l.ly) + Math.abs(L.contrast - l.con), z = spx / l.spx;
     if (l.kind !== kind || da > 0.45 || dl > 0.4 || z > 1.6 || z < 0.5) return 2;
-    return closing(l) || da > (kind ? 0.25 : 0.1) || dl > 0.05 || (z > 1.08 && l.k < QK) || z < 0.8 ? 1 : 0;
+    return closing(l) || da > (kind ? 0.25 : 0.07) || dl > 0.05 || (z > 1.08 && l.k < QK) || z < 0.8 ? 1 : 0;
   }
   // Classic: the shadow of a stone lies under all the stones, so it is a picture of its own (black, softer, half the size)
   function silOf(r, spx) {
@@ -2718,7 +2720,7 @@ const Render = (() => {
     // (a sheet that is painted on goes whole to the graphics chip again: stones that have only turned a little are taken one sheet a picture, the one with the most of them)
     if (SOFT && litBudget < 1e4 && need[1].length > 1) {
       pageN.fill(0); let m = 0; for (const b of need[1]) { const l = b.rock.cell; if (l.row && ++pageN[l.pg] > pageN[m]) m = l.pg; }
-      let w = 0; for (const b of need[1]) { const l = b.rock.cell; if (l.row && l.pg === m) need[1][w++] = b; } if (w) need[1].length = w;
+      let w = 0; for (const b of need[1]) { const l = b.rock.cell; if (!l.row || l.pg === m) need[1][w++] = b; } if (w) need[1].length = w;
     }
     for (let q = 3; q >= 0; q--) for (const b of need[q]) {
       if (spriteBudget <= 0 && litBudget < 1) break; const r = b.rock;
