@@ -1267,7 +1267,7 @@
     if (!st) setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
     if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
-    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
+    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70);
     if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
@@ -1837,6 +1837,22 @@
   // a machine that says itself why a tool cannot be used there (text): that, and nothing else
   const refuse = (t, ms, c) => st ? toastNow(t, ms, c) : toast(t, ms, c);   // (at a machine at once, not after what the machine is saying)
   const noTool = (Q, r) => { if (!r.text) return false; toastNow(r.text, 3800, 'bad'); Q.emit('deny', { why: 'tool' }); return true; };
+  // the start of a shift: the whole machine with the operator beside it, then in to the ordinary view. Longer when it is another crusher than last time.
+  // A finger anywhere hurries it to the end (the tap itself counts where it landed); nothing with reduced motion
+  let intro = null;
+  function introStart() {
+    intro = null; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || window.RC_NOINTRO && DEV()) return; } catch (e) { /* old web view */ }
+    const id = st ? 'c' + st.sim.tier.id : 'j' + save.tier; let last = ''; try { last = localStorage.getItem('rc_intro_m'); localStorage.setItem('rc_intro_m', id); } catch (e) { /* no storage */ }
+    if (st && !(st.id === 'cone' && st.view === 'near')) return;
+    intro = { t: 0, hold: last === id ? 0.15 : 0.6, len: last === id ? 1 : 1.4 }; if (st) { const V = staViews().near, A = staFit(V), Z = Math.max(0.24, A.Z * 0.66); intro.A = A; intro.S = { Z, ox: 1700 * Z, oy: A.oy + 1130 * (A.Z - Z) }; } introStep(0);
+  }
+  function introStep(dt) {
+    const I = intro; if (!I) return; if (!sim || mode !== 'shift' || (st && !I.A) || (!st && I.A)) { intro = null; return; }
+    I.t += Math.min(dt, 0.05); let u = clamp((I.t - I.hold) / I.len, 0, 1); if (paused) u = 1; if (I.fast !== undefined) u = Math.max(u, I.fast = Math.min(1, I.fast + dt / 0.25)); I.u = u; if (u >= 1) intro = null;
+    if (!I.A) { Render.introView(sim, u); return; }
+    if (u >= 1) { staView('near', true); return; } const e = u * u * (3 - 2 * u), Z = Math.exp(Math.log(I.S.Z) * (1 - e) + Math.log(I.A.Z) * e), k = (Z - I.S.Z) / (I.A.Z - I.S.Z); st.goal = null; st.C = { Z, ox: I.S.ox + (I.A.ox - I.S.ox) * k, oy: I.S.oy + (I.A.oy - I.S.oy) * k };
+  }
+  addEventListener('pointerdown', () => { if (intro && intro.fast === undefined) intro.fast = intro.u || 0; }, true); addEventListener('wheel', () => { if (intro) { intro.fast = 1; introStep(0); } }, { capture: true, passive: true });
   function toWorld(e) { const r = cv.getBoundingClientRect(), c = st ? st.C : Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
   // two fingers (or the mouse wheel) zoom and move the view; a tool action in progress is cancelled
   const touches = new Map(); let pinching = false, pinch = null;
@@ -2571,6 +2587,7 @@
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
     if (sim && mode === 'shift' && !paused && !st) hoistView(dt);
+    introStep(dt);
     if (st) staDraw(dt);
     else if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;

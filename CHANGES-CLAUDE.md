@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – Størrelsen på knuserne synes i bildet (gren w-sz, ikke ute)
+- En operatør på 1,8 m står på bakken ved alle fem kjefteknusere og alle tre kjegler, i New og Classic (`src/figure_draw.js`). Bare pynt: ingen fysikk, ingen trykk.
+- Stiger med 300 mm mellom trinnene til plattformen og ved kjeglens mater; betongblokkene bak kjeglen er 1,2 × 0,6 m uansett maskin.
+- Vanlig visning er ca. 15 % lenger ute og flyttet til venstre, så han er med i bildet. Skiltene på rammen er flyttet, og panelene står litt lavere på PE-400.
+- Test: `test/size_test.js` måler ham i bildet.
+
 ## 27.12.2026 – kjegleknuseren: blinkende knapper, slegge på materen, ekte kjetting (bare `main`)
 - More blinker når Clear er det som hjelper (stein fast eller motor løst ut), og Clear blinker når raden er åpen. Meldingen sier hvor man trykker, og ligger over raden i stedet for på knappene. Uten hydraulikk finnes ikke Clear, og da blinker ingenting.
 - En stor blokk på materen kan slås i stykker med sleggen før den faller ned. Materen må stå på 0, og spillet sier fra når en blokk kommer.

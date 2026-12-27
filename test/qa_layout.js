@@ -195,7 +195,8 @@ function sizes() {
       for (const [n, q] of [['name decal', P.decal], ['type plate', P.plate], ['control box', P.box]]) { const a = scr(q);
         if (a.x0 < F.x0 || a.x1 > F.x1 || a.y0 < F.y0 || a.y1 > F.y1) bad.push(n + ' off the frame');
         G.forEach((g, i) => { if (hit(g, a)) bad.push(`panel ${i} covers the ${n}`); }); }
-      G.forEach((g, i) => { if (g.x0 < F.x0 + 1 || g.x1 > F.x1 - 1 || g.y0 < F.y0 + 1 || g.y1 > F.y1 - 1) bad.push(`panel ${i} not on the frame ${JSON.stringify([g.x0, g.y0, g.x1, g.y1].map(Math.round))} frame ${JSON.stringify([F.x0, F.y0, F.x1, F.y1].map(Math.round))}`); });
+      // (below the frame there are only its feet: with every slider the column may reach a little past it on the smaller ones)
+      G.forEach((g, i) => { if (g.x0 < F.x0 + 1 || g.x1 > F.x1 - 1 || g.y0 < F.y0 + 1 || g.y1 > F.y1 + 90) bad.push(`panel ${i} not on the frame ${JSON.stringify([g.x0, g.y0, g.x1, g.y1].map(Math.round))} frame ${JSON.stringify([F.x0, F.y0, F.x1, F.y1].map(Math.round))}`); });
       // zoom in and out: the panels keep their size and place on the screen
       const sizes = [];
       for (const f of [1.7, 0.55]) { Render.resetView(); Render.zoomAt(sim, 360, 640, f); for (let i = 0; i < 20; i++) await new Promise(q => requestAnimationFrame(q)); sizes.push(panels()); }

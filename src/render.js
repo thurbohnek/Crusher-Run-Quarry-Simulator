@@ -439,19 +439,17 @@ const Render = (() => {
   // where the name decal, the type plate and the control box (emergency stop) sit on the frame, per crusher, in world
   // units: the shift gauges (screen-fixed DOM panels, right of the jaw from 405 board units down) cover the right part of
   // the frame at the start view, so the plates go where the frame stays free at that view (Render.camBase with no zoom):
-  // on the PE-400 in the strip left of the gauges, on the bigger ones (whose frame shows less of its width) in a row above
-  // them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
+  // on the PE-400 in the strip left of the gauges, on the bigger ones in a row above them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
   // Kept inside x ≤ 720 (the cached front layer ends there). test/qa_layout.js checks the gauges stay clear of them.
   const PLATES = [
-    { s: 1, decal: [528, 410, 150], plate: [528, 640], box: [561, 820] },
-    { s: 0.676, decal: [532, 315, 116], plate: [615, 271], box: [556, 742] },
-    { s: 0.575, decal: [563, 315, 150], plate: [563, 324], box: [656, 324] },
-    { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] },
+    { s: 0.56, decal: [513, 410, 150], plate: [513, 640], box: [531, 820] },
+    { s: 0.36, decal: [560, 308, 150], plate: [560, 313], box: [622, 313] },
+    { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] },
+    { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] },
     { s: 0.44, decal: [560, 296, 150], plate: [560, 304], box: [632, 304] }   // PE-1500×2000 (econ 6)
   ];
-  const PLATE1N = Object.assign({}, PLATES[1], { plate: [615, 288] });   // (New: the feeder's beam is deeper and hid the top of the type plate)
   const PLATE4N = { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] };   // (and half of the company's name on the PE-1500)
-  const platesOf = (T) => Look.on && T.id === 1 ? PLATE1N : Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
+  const platesOf = (T) => Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
   // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
   function plateRects(sim) {
     const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
@@ -517,7 +515,10 @@ const Render = (() => {
   // the base zoom shows the small first crusher from further away so its true size reads;
   // the player can pinch / scroll to zoom and drag with two fingers to look around
   const cam = { uz: 1, cx: null, cy: null, zT: 0, zSettled: 1, tier: -1 };
-  function baseZ(sim) { return [0.62, 0.74, 0.87, 1, 1][sim.save.tier ?? 0] ?? 1; }
+  // (27.12.2026: about 15 % further out than before, moved to the left, so that the operator on the ground beside the machine is in the picture: figure_draw.js)
+  const VIEW = [[0.5, 1045], [0.63, 1030], [0.72, 1080], [0.8, 1130], [0.84, 1160]];   // per crusher: scale, and how far down the ground is on a screen of 1560
+  const viewOf = (sim) => VIEW[sim.save.tier ?? 0] || VIEW[4];
+  function baseZ(sim) { return viewOf(sim)[0]; }
   // while the sledge is swung the view eases out around the aim point (the stone stays under the
   // finger) so the whole swing is in sight; it eases back afterwards
   const act = { k: 0, box: null };
@@ -538,7 +539,7 @@ const Render = (() => {
   }
   function camBase(sim) {
     const Z0 = baseZ(sim), Z = Z0 * cam.uz;
-    const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
+    const dcx = Z0 < 0.6 ? -410 + 360 / Z0 : 508 - 146 / Z0, dcy = 1130 - (viewOf(sim)[1] - 780) / Z0;   // (the panels, from 506 on a small phone, start just right of the fixed jaw; at the PE-400 there is room for its plates between them)
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
@@ -575,6 +576,12 @@ const Render = (() => {
     showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
     const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
     cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0; jumped = false;
+  }
+  // the start of a shift: from the whole machine with the operator beside it (u = 0) in to the ordinary view (u = 1)
+  function introView(sim, u) {
+    if (u >= 1) { resetView(); jumped = false; return; }
+    cam.uz = 1; cam.cx = cam.cy = null; const T = camBase(sim), Z = Math.max(0.377, T.Z * 0.54), e = u <= 0 ? 0 : u * u * (3 - 2 * u), g = T.oy + 1130 * T.Z;
+    cam.uz = Math.exp(Math.log(Z / T.Z) * (1 - e)); const Zn = T.Z * cam.uz, x0 = (0 - T.ox) / T.Z; cam.cx = (-800 * (1 - e) + x0 * e) + 360 / Zn; cam.cy = 1130 - (g - CY) / Zn; cam.zT = 0; jumped = false;
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
   // seen from so far away that the gauges would hide the plant: the game puts them in a row at the bottom
@@ -1184,6 +1191,7 @@ const Render = (() => {
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
     }
     yield;
+    if (!sim.up.mobile) ladder(g, -560, G.PLAT_L, 1130, mm, 1000);   // up to the platform: 3 rungs at the PE-400, 13 at the PE-1500
     // the crusher's own frame continues right of the view
     if (Look.on) { if (sim.up.lights) { const l = lampPos(sim, 1); LookM.lamp(g, l.x, l.y, 1130); }   // (this mast stands behind the frame)
       const F = G.FEED; for (const x of F.x1 > 2000 ? [F.x1 - 110, (F.x1 + 1100) / 2] : [F.x1 - 110]) if (x > 1130) LookM.legs(g, [x], F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) + 20, 1130); }   // legs under the free end of the feeder
@@ -2210,7 +2218,7 @@ const Render = (() => {
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
     drawFlywheel(sim);
-    drawPlatform(sim);
+    drawPlatform(sim); drawMan(sim, opt.time || 0);
     LT();
     putLayer(layers.back, 0);
     WT();
@@ -3125,5 +3133,5 @@ const Render = (() => {
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ powerX, yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, introView, manBox, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
