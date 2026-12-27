@@ -955,7 +955,7 @@ texts: {
 "{n0} of today's product was soil and gravel from dirty loads. Customers pay less for it.": '{n0} du produit du jour était de la terre et du gravier de voyages sales. Les clients le paient moins.',
 'A scalper under the grizzly keeps it out of the product.': 'Un scalpeur sous la grille les garde hors du produit.',
 'A scalper under the grizzly keeps it out of the product, and stripping the overburden (Workshop) keeps it out of the loads.': 'Un scalpeur sous la grille les garde hors du produit, et le décapage de la découverte (Atelier) les garde hors des voyages.',
-"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.": '{0:Le} voulait FI ≤ {n0}, mais les gravillons du jour ont un FI de {n1} : 20% de moins sur le prix. Un concasseur à percussion ou un VSI fait des pierres plus cubiques, et des plaques neuves aussi.',
+"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. A bigger cone makes more cubical stones, and so do fresh plates.": '{0:Le} voulait FI ≤ {n0}, mais les gravillons du jour ont un FI de {n1} : 20% de moins sur le prix. Un cône plus gros fait des pierres plus cubiques, et des plaques neuves aussi.',
 '{0}: the order for {n0} t {1} is delivered.': '{0} : la commande de {n0} t {1:de} est livrée.',
 'Completion bonus, Grand Project II': 'Prime de fin de chantier, Grand chantier II',
 'Completion bonus, {0}': 'Prime de fin de chantier, {0}',
@@ -1038,7 +1038,7 @@ texts: {
 'The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.': 'Les roulements n’ont pas été graissés depuis un moment. Graisse-les dans l’Atelier, ça ne prend pas de temps.',
 '{0} needs {n0} t more by day {n1}. Set the CSS for {1} and run a full shift, with overtime if needed.': '{0} : encore {n0} t à livrer d’ici le jour {n1}. Règle le CSS pour {1:du} et fais un poste complet, avec des heures sup s’il le faut.',
 'Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.': 'Ton stock grossit plus vite que le marché n’achète. Prends plus de commandes, ou investis pour faire plus de produits.',
-'Your chippings measure FI {n0}. An impact crusher or VSI makes them more cubical.': 'Tes gravillons ont un FI de {n0}. Un concasseur à percussion ou un VSI les rend plus cubiques.',
+'Your chippings measure FI {n0}. A bigger cone or fresh plates make them more cubical.': 'Tes gravillons ont un FI de {n0}. Un cône plus gros ou des plaques neuves les rendent plus cubiques.',
 'A clean shift. Next: {0}': 'Un poste sans accroc. Ensuite : {0}',
 'A clean shift. Keep the plates fresh and the orders flowing.': 'Un poste sans accroc. Garde des plaques fraîches et des commandes en route.',
 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.': 'Pas de grosse erreur, mais la journée n’a pas payé. Regarde les coûts plus haut : l’usure et le tir se paient à la tonne, vendue ou non.',
@@ -1124,7 +1124,7 @@ texts: {
 'for concrete, washed': 'pour béton, lavé',
 'Big plant': 'Grosse installation',
 'Hydraulic cone crusher, 250 kW': 'Concasseur à cône hydraulique, 250 kW',
-'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': 'Prend la place de ton concasseur secondaire. 40% de capacité en plus, donc moins de roche finit sur le tas de 63/120 que personne n’achète. Des pierres plus rondes : les gravillons sont payés 3% de plus, et l’aplatissement baisse de 3. Consomme plus de courant, et des blindages à la tonne : surtout dans la roche dure.',
+'40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': '40% de capacité en plus, donc moins de roche finit sur le tas de 63/120 que personne n’achète. Des pierres plus rondes : les gravillons sont payés 3% de plus, et l’aplatissement baisse de 3. Consomme plus de courant, et des blindages à la tonne : surtout dans la roche dure.',
 'Transformer station and grid line': 'Poste de transformation et raccordement',
 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.': 'La haute tension directement du réseau. Les lignes en plus laissent tomber leurs groupes diesel et font 75% de ta production au lieu de 60%, et l’électricité coûte 40% de moins. Le cône 600 kW en a besoin.',
 'Large triple-deck screen with long stackers': 'Grand crible à trois étages avec longs convoyeurs',
@@ -1315,7 +1315,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Concasse.¦ Rien à livrer à la main. Après chaque poste, le bon produit part tout seul dans tes commandes, en commençant par le haut de la liste.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Surveille le délai.¦ Un retard coûte 4% par jour, et trois jours de retard annulent la commande. Les heures sup comptent pour le même jour.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90, ce sont des pierres jusqu’à 90 mm. À 90 mm, ce concasseur fait du 0/120 : trop gros. Règle 70 mm, concasse deux postes normaux, et c’est livré.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone or impact crusher turns those into chippings. Finish the old orders before you buy.': 'Un crible change ce que tu vends.¦ Du 0/63 au 0/250, tout est alors séparé en 0/32, 32/63 et 63/120. Un concasseur à cône ou à percussion en fait des gravillons. Termine les anciennes commandes avant d’acheter.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Un crible change ce que tu vends.¦ Du 0/63 au 0/250, tout est alors séparé en 0/32, 32/63 et 63/120. Un concasseur à cône en fait des gravillons. Termine les anciennes commandes avant d’acheter.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'Le FI¦, c’est l’aplatissement des gravillons. Trop plats, ils sont payés 20% de moins, mais ils comptent quand même.',
 
 // ---------- when nothing happens ----------
@@ -1518,7 +1518,7 @@ texts: {
 'It crushes on all sides at once and never stops for air.': 'Il concasse de tous les côtés à la fois et ne s’arrête jamais pour souffler.',
 'It runs on high voltage and fills the large screen, so it needs both.': 'Il marche à la haute tension et remplit le grand crible : il lui faut les deux.',
 'Equipment → Crushers.': 'Matériel → Concasseurs.',
-'Equipment → Crushers: a cone or an impact crusher.': 'Matériel → Concasseurs : un cône ou un concasseur à percussion.',
+'Equipment → Crushers: a cone crusher.': 'Matériel → Concasseurs : un cône.',
 'It needs the transformer station and the large screen too.': 'Il lui faut aussi le poste de transformation et le grand crible.',
 '{0}, run by its crew': '{0}, conduit par son équipe',
 '{0}, run well by you': '{0}, bien conduit par toi',
@@ -2037,7 +2037,7 @@ texts: {
 'With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.': 'Avec ton propre cône, tu choisis avant chaque poste : les mâchoires ou le cône. Le cône avale la pierre grossière que tu as faite aux mâchoires (32/63, 63/120 et plus gros) et en fait des gravillons, qui paient mieux. Un plus gros cône prend de plus grosses pierres. Le concasseur à percussion et le VSI sont conduits par l’équipe.',
 'December 2026': 'Décembre 2026',
 'Run the cone crusher yourself': 'Conduis toi-même le concasseur à cône',
-'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Choisis « Mâchoires » ou « Cône » avant le poste. Le cône fait de ta pierre grossière des gravillons, qui paient mieux. Trois tailles, dans « Matériel ».',
+'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.': 'Choisis « Mâchoires » ou « Cône » avant le poste. Le cône fait de ta pierre grossière des gravillons, qui paient mieux. Trois tailles, dans « Matériel » : prends-en un ou tous, et choisis lequel tourne.',
 'More languages': 'Plus de langues',
 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Allemand, espagnol, français, italien, polonais, portugais, russe et turc. Change de langue dans les Options ou sur l’écran d’accueil.',
 'A new look': 'Un nouveau look',
@@ -2049,7 +2049,7 @@ texts: {
 'More stone in every load, and less dust in front of the jaw.': 'Plus de pierre dans chaque voyage, et moins de poussière devant les mâchoires.',
 'Keep an eye on the jaw': 'Garde un œil sur les mâchoires',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Trop pleines trop longtemps, et le moteur disjoncte. Tu reçois d’abord un avertissement.',
-'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Broyeur à marteaux, broyeur à deux arbres, concasseur à quatre cylindres et concasseur giratoire.',
+'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Concasseur à percussion, VSI à sable, broyeur à marteaux, broyeur à deux arbres, concasseur à quatre cylindres et concasseur giratoire.',
 "See what's new": 'Voir les nouveautés',
 '▲ High': '▲ Haut',
 // ---------- each jaw with what belongs to it (27.12.2026) ----------
@@ -2086,5 +2086,6 @@ texts: {
 '{0} sold for {1}.': '{0} vendu pour {1}.',
 'Used jaws are worth more': 'Les concasseurs d’occasion valent plus',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un concasseur bien entretenu vaut jusqu’à 60% de son prix. Fais-le reprendre, ou vends-le plus tard dans Matériel.',
-'{n0} × {n1} t': '{n0} × {n1} t'
+'{n0} × {n1} t': '{n0} × {n1} t',
+'{0} is in use from the next shift.': '{0} est en service dès le prochain poste.'
 } });

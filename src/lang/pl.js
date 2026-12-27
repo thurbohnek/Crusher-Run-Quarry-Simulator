@@ -951,7 +951,7 @@ texts: {
 "{n0} of today's product was soil and gravel from dirty loads. Customers pay less for it.": '{n0} dzisiejszego produktu to ziemia i żwir z brudnych kursów. Klienci płacą za to mniej.',
 'A scalper under the grizzly keeps it out of the product.': 'Przesiewacz wstępny pod rusztem trzyma je z dala od produktu.',
 'A scalper under the grizzly keeps it out of the product, and stripping the overburden (Workshop) keeps it out of the loads.': 'Przesiewacz wstępny pod rusztem trzyma je z dala od produktu, a zdjęcie nadkładu (Warsztat) z dala od urobku.',
-"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.": '{0}: miało być FI ≤ {n0}, a dzisiejszy grys ma FI {n1}, więc cena jest o 20% niższa. Kruszarka udarowa albo VSI robi foremniejsze kamienie, świeże płyty też.',
+"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. A bigger cone makes more cubical stones, and so do fresh plates.": '{0}: miało być FI ≤ {n0}, a dzisiejszy grys ma FI {n1}, więc cena jest o 20% niższa. Większa stożkowa robi foremniejsze kamienie, świeże płyty też.',
 '{0}: the order for {n0} t {1} is delivered.': '{0}: zlecenie na {n0} t {1:gen} zrealizowane.',
 'Completion bonus, Grand Project II': 'Premia końcowa, Wielki projekt II',
 'Completion bonus, {0}': 'Premia końcowa, {0}',
@@ -1034,7 +1034,7 @@ texts: {
 'The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.': 'Łożyska od jakiegoś czasu nie dostały smaru. Nasmaruj je w Warsztacie, to chwila.',
 '{0} needs {n0} t more by day {n1}. Set the CSS for {1} and run a full shift, with overtime if needed.': '{0} potrzebuje jeszcze {n0} t do dnia {n1}. Ustaw CSS na {1:acc} i zrób pełną zmianę, w razie potrzeby z nadgodzinami.',
 'Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.': 'Hałda rośnie szybciej, niż rynek kupuje. Przyjmij więcej zleceń albo zainwestuj, żeby robić więcej produktów.',
-'Your chippings measure FI {n0}. An impact crusher or VSI makes them more cubical.': 'Twój grys ma FI {n0}. Kruszarka udarowa albo VSI zrobi go bardziej foremnym.',
+'Your chippings measure FI {n0}. A bigger cone or fresh plates make them more cubical.': 'Twój grys ma FI {n0}. Większa stożkowa albo świeże płyty zrobią go bardziej foremnym.',
 'A clean shift. Next: {0}': 'Czysta zmiana. Następny cel: {0}',
 'A clean shift. Keep the plates fresh and the orders flowing.': 'Czysta zmiana. Dbaj o świeże płyty i stały napływ zleceń.',
 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.': 'Bez dużych błędów, ale dzień się nie opłacił. Sprawdź koszty wyżej: za zużycie i strzelanie płacisz od tony, sprzedanej czy nie.',
@@ -1120,7 +1120,7 @@ texts: {
 'for concrete, washed': 'do betonu, płukany',
 'Big plant': 'Duży zakład',
 'Hydraulic cone crusher, 250 kW': 'Hydrauliczna kruszarka stożkowa, 250 kW',
-'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': 'Zastępuje obecną kruszarkę wtórną. 40% większa wydajność, więc mniej skały trafia na hałdę 63/120, której nikt nie kupuje. Foremniejsze kamienie: grys płatny o 3% lepiej, a płaskość spada o 3. Bierze więcej prądu, a wykładziny ścierają się z każdą toną, najszybciej w twardej skale.',
+'40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': '40% większa wydajność, więc mniej skały trafia na hałdę 63/120, której nikt nie kupuje. Foremniejsze kamienie: grys płatny o 3% lepiej, a płaskość spada o 3. Bierze więcej prądu, a wykładziny ścierają się z każdą toną, najszybciej w twardej skale.',
 'Transformer station and grid line': 'Stacja transformatorowa z przyłączem',
 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.': 'Wysokie napięcie prosto z sieci. Dodatkowe linie nie potrzebują agregatów i robią 75% tego, co ty, zamiast 60%, a prąd kosztuje 40% mniej. Wymaga jej kruszarka stożkowa 600 kW.',
 'Large triple-deck screen with long stackers': 'Duży przesiewacz trzypokładowy z długimi taśmami',
@@ -1311,7 +1311,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Krusz.¦ Niczego nie dostarczasz ręcznie. Po każdej zmianie właściwy produkt sam trafia na zlecenia, od góry listy.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Pilnuj terminu.¦ Spóźnienie kosztuje 4% dziennie, a po trzech dniach zlecenie przepada. Nadgodziny liczą się do tego samego dnia.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 to kamienie do 90 mm. Przy 90 mm ta kruszarka robi 0/120: za grubo. Ustaw 70 mm, krusz dwie zwykłe zmiany i gotowe.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone or impact crusher turns those into chippings. Finish the old orders before you buy.': 'Przesiewacz zmienia to, co sprzedajesz.¦ 0/63 do 0/250 dzieli się wtedy na 0/32, 32/63 i 63/120. Kruszarka stożkowa albo udarowa robi z nich grys. Skończ stare zlecenia, zanim kupisz.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Przesiewacz zmienia to, co sprzedajesz.¦ 0/63 do 0/250 dzieli się wtedy na 0/32, 32/63 i 63/120. Kruszarka stożkowa robi z nich grys. Skończ stare zlecenia, zanim kupisz.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ mówi, jak płaski jest grys. Za zbyt płaski płacą 20% mniej, ale i tak się liczy.',
 
 // ---------- when nothing happens ----------
@@ -1514,7 +1514,7 @@ texts: {
 'It crushes on all sides at once and never stops for air.': 'Kruszy ze wszystkich stron naraz i nigdy nie robi przerwy.',
 'It runs on high voltage and fills the large screen, so it needs both.': 'Pracuje na wysokim napięciu i zapełnia duży przesiewacz, więc potrzebuje obu.',
 'Equipment → Crushers.': 'Sprzęt → Kruszarki.',
-'Equipment → Crushers: a cone or an impact crusher.': 'Sprzęt → Kruszarki: stożkowa albo udarowa.',
+'Equipment → Crushers: a cone crusher.': 'Sprzęt → Kruszarki: stożkowa.',
 'It needs the transformer station and the large screen too.': 'Potrzebuje też stacji transformatorowej i dużego przesiewacza.',
 '{0}, run by its crew': '{0}, prowadzi załoga',
 '{0}, run well by you': '{0}, dobrze prowadzona przez ciebie',
@@ -2033,7 +2033,7 @@ texts: {
 'With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.': 'Z własną stożkową wybierasz przed każdą zmianą: szczękowa albo stożkowa. Stożkowa zjada gruby kamień ze szczękowej (32/63, 63/120 i grubszy) i robi z niego grys, za który płacą lepiej. Większa stożkowa bierze większy kamień. Udarową i VSI prowadzi załoga.',
 'December 2026': 'Grudzień 2026',
 'Run the cone crusher yourself': 'Poprowadź kruszarkę stożkową',
-'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Wybierz przed zmianą „Szczękowa” albo „Stożkowa”. Stożkowa robi z twojego grubego kamienia grys, za który płacą lepiej. Trzy wielkości, w zakładce „Sprzęt”.',
+'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.': 'Wybierz przed zmianą „Szczękowa” albo „Stożkowa”. Stożkowa robi z twojego grubego kamienia grys, za który płacą lepiej. Trzy wielkości, w zakładce „Sprzęt”: kup jedną albo wszystkie i wybierz, która pracuje.',
 'More languages': 'Więcej języków',
 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Niemiecki, hiszpański, francuski, włoski, polski, portugalski, rosyjski i turecki. Język zmienisz w Ustawieniach albo na ekranie startowym.',
 'A new look': 'Nowy wygląd',
@@ -2045,7 +2045,7 @@ texts: {
 'More stone in every load, and less dust in front of the jaw.': 'Więcej kamienia w każdym kursie i mniej pyłu przed szczękami.',
 'Keep an eye on the jaw': 'Miej oko na szczęki',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Gdy są za długo za pełne, zadziała wyłącznik silnika. Najpierw pojawi się ostrzeżenie.',
-'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Młyn młotkowy oraz kruszarki: dwuwałowa, czterowalcowa i żyracyjna.',
+'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Kruszarka udarowa, VSI do piasku, młyn młotkowy oraz kruszarki: dwuwałowa, czterowalcowa i żyracyjna.',
 "See what's new": 'Zobacz, co nowego',
 '▲ High': '▲ Dużo',
 // ---------- each jaw with what belongs to it (27.12.2026) ----------
@@ -2082,5 +2082,6 @@ texts: {
 '{0} sold for {1}.': '{0}: sprzedano za {1}.',
 'Used jaws are worth more': 'Używane kruszarki są więcej warte',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Zadbana kruszarka jest warta do 60% swojej ceny. Oddaj ją w rozliczeniu albo sprzedaj później w zakładce Sprzęt.',
-'{n0} × {n1} t': '{n0} × {n1} t'
+'{n0} × {n1} t': '{n0} × {n1} t',
+'{0} is in use from the next shift.': '{0} pracuje od następnej zmiany.'
 } });

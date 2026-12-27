@@ -945,7 +945,7 @@ texts: {
 "{n0} of today's product was soil and gravel from dirty loads. Customers pay less for it.": '{n0} del prodotto di oggi era terra e ghiaia dei carichi sporchi. I clienti lo pagano meno.',
 'A scalper under the grizzly keeps it out of the product.': 'Un prevaglio sotto la griglia le tiene fuori dal prodotto.',
 'A scalper under the grizzly keeps it out of the product, and stripping the overburden (Workshop) keeps it out of the loads.': 'Un prevaglio sotto la griglia le tiene fuori dal prodotto, e togliere il cappellaccio (Officina) le tiene fuori dai carichi.',
-"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.": '{0}: richiesto FI ≤ {n0}, ma la graniglia di oggi ha FI {n1}: il 20% in meno sul prezzo. Un frantoio a urto o un VSI fa pietre più cubiche, e anche le piastre fresche aiutano.',
+"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. A bigger cone makes more cubical stones, and so do fresh plates.": '{0}: richiesto FI ≤ {n0}, ma la graniglia di oggi ha FI {n1}: il 20% in meno sul prezzo. Un cono più grande fa pietre più cubiche, e anche le piastre fresche aiutano.',
 '{0}: the order for {n0} t {1} is delivered.': "{0}: consegnato l'ordine di {n0} t di {1:low}.",
 'Completion bonus, Grand Project II': 'Bonus finale, Grande opera II',
 'Completion bonus, {0}': 'Bonus finale, {0}',
@@ -1028,7 +1028,7 @@ texts: {
 'The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.': "I cuscinetti non vedono grasso da un po'. Ingrassali in Officina, è questione di un attimo.",
 '{0} needs {n0} t more by day {n1}. Set the CSS for {1} and run a full shift, with overtime if needed.': '{0}: mancano {n0} t entro il giorno {n1}. Imposta la CSS per {1:low} e fai un turno intero, con gli straordinari se serve.',
 'Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.': 'Il cumulo cresce più in fretta di quanto compra il mercato. Prendi più ordini, oppure investi per produrre più prodotti.',
-'Your chippings measure FI {n0}. An impact crusher or VSI makes them more cubical.': 'La tua graniglia ha FI {n0}. Un frantoio a urto o un VSI la fa più cubica.',
+'Your chippings measure FI {n0}. A bigger cone or fresh plates make them more cubical.': 'La tua graniglia ha FI {n0}. Un cono più grande o piastre fresche la fanno più cubica.',
 'A clean shift. Next: {0}': 'Un turno pulito. Il prossimo passo: {0}',
 'A clean shift. Keep the plates fresh and the orders flowing.': 'Un turno pulito. Tieni fresche le piastre e fai girare gli ordini.',
 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.': 'Nessun grosso errore, ma la giornata non ha reso. Guarda le spese qui sopra: usura e volata si pagano a tonnellata, venduta o no.',
@@ -1114,7 +1114,7 @@ texts: {
 'for concrete, washed': 'per calcestruzzo, lavata',
 'Big plant': 'Grande impianto',
 'Hydraulic cone crusher, 250 kW': 'Frantoio a cono idraulico, 250 kW',
-'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': "Prende il posto del frantoio secondario che hai. Ha il 40% di capacità in più, quindi meno roccia finisce nel cumulo 63/120 che nessuno compra. Pietre più tonde: la graniglia rende il 3% in più, e l'appiattimento scende di 3. Consuma più corrente, e rivestimenti a tonnellata: di più con la roccia dura.",
+'40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': "Ha il 40% di capacità in più, quindi meno roccia finisce nel cumulo 63/120 che nessuno compra. Pietre più tonde: la graniglia rende il 3% in più, e l'appiattimento scende di 3. Consuma più corrente, e rivestimenti a tonnellata: di più con la roccia dura.",
 'Transformer station and grid line': 'Cabina di trasformazione e linea elettrica',
 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.': 'Alta tensione direttamente dalla rete. Le linee extra fanno a meno dei generatori diesel e producono il 75% di quello che fai tu invece del 60%, e la corrente costa il 40% in meno. Il cono da 600 kW ne ha bisogno.',
 'Large triple-deck screen with long stackers': 'Grande vaglio a tre piani con nastri da cumulo',
@@ -1305,7 +1305,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': "Frantuma.¦ A mano non consegni niente. Dopo ogni turno il prodotto giusto va da solo ai tuoi ordini, partendo dal primo dell'elenco.",
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': "Occhio alla scadenza.¦ Il ritardo costa il 4% al giorno, e dopo tre giorni di ritardo l'ordine è annullato. Gli straordinari contano per lo stesso giorno.",
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 vuol dire pietre fino a 90 mm. A 90 mm questo frantoio fa 0/120: troppo grosso. Metti 70 mm, fai due turni normali ed è consegnato.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone or impact crusher turns those into chippings. Finish the old orders before you buy.': 'Un impianto di vagliatura cambia quello che vendi.¦ Da 0/63 a 0/250 tutto viene diviso in 0/32, 32/63 e 63/120. Un frantoio a cono o a urto ne fa graniglia. Completa i vecchi ordini prima di comprare.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Un impianto di vagliatura cambia quello che vendi.¦ Da 0/63 a 0/250 tutto viene diviso in 0/32, 32/63 e 63/120. Un frantoio a cono ne fa graniglia. Completa i vecchi ordini prima di comprare.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ dice quanto è piatta la graniglia. Se è troppo piatta è pagata il 20% in meno, ma conta lo stesso.',
 
 // ---------- when nothing happens ----------
@@ -1508,7 +1508,7 @@ texts: {
 'It crushes on all sides at once and never stops for air.': 'Frantuma su tutti i lati insieme e non si ferma mai a riprendere fiato.',
 'It runs on high voltage and fills the large screen, so it needs both.': 'Va ad alta tensione e riempie il vaglio grande, quindi gli servono entrambi.',
 'Equipment → Crushers.': 'Attrezzature → Frantoi.',
-'Equipment → Crushers: a cone or an impact crusher.': 'Attrezzature → Frantoi: uno a cono o uno a urto.',
+'Equipment → Crushers: a cone crusher.': 'Attrezzature → Frantoi: uno a cono.',
 'It needs the transformer station and the large screen too.': 'Servono anche la cabina di trasformazione e il vaglio grande.',
 '{0}, run by its crew': '{0}, guidato dalla squadra',
 '{0}, run well by you': '{0}, guidato bene da te',
@@ -2027,7 +2027,7 @@ texts: {
 'With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.': 'Con un cono tuo scegli prima di ogni turno: le mascelle o il cono. Il cono mangia la pietra grossa che hai fatto con le mascelle (32/63, 63/120 e oltre) e ne fa graniglia, che rende di più. Un cono più grande prende pietra più grande. Il frantoio a urto e il VSI li guida la squadra.',
 'December 2026': 'Dicembre 2026',
 'Run the cone crusher yourself': 'Guida tu il frantoio a cono',
-'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Scegli «Mascelle» o «Cono» prima del turno. Il cono fa della tua pietra grossa graniglia, che rende di più. Tre misure, in «Attrezzature».',
+'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.': 'Scegli «Mascelle» o «Cono» prima del turno. Il cono fa della tua pietra grossa graniglia, che rende di più. Tre misure, in «Attrezzature»: comprane uno o tutti e scegli quale usare.',
 'More languages': 'Più lingue',
 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Tedesco, spagnolo, francese, italiano, polacco, portoghese, russo e turco. Cambi lingua nelle Opzioni o nella schermata iniziale.',
 'A new look': 'Una nuova grafica',
@@ -2039,7 +2039,7 @@ texts: {
 'More stone in every load, and less dust in front of the jaw.': 'Più pietra in ogni carico e meno polvere davanti alle mascelle.',
 'Keep an eye on the jaw': "Tieni d'occhio le mascelle",
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Se restano troppo piene troppo a lungo, scatta il relè del motore. Prima arriva un avviso.',
-'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Mulino a martelli, frantoio bialbero, frantoio a quattro rulli e frantoio giratorio.',
+'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Frantoio a urto, VSI per sabbia, mulino a martelli, frantoio bialbero, frantoio a quattro rulli e frantoio giratorio.',
 "See what's new": 'Guarda le novità',
 '▲ High': '▲ Alto',
 // ---------- each jaw with what belongs to it (27.12.2026) ----------
@@ -2076,5 +2076,6 @@ texts: {
 '{0} sold for {1}.': '{0} venduto per {1}.',
 'Used jaws are worth more': 'I frantoi usati valgono di più',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un frantoio ben tenuto vale fino al 60% del suo prezzo. Dallo in permuta o vendilo più tardi in Attrezzature.',
-'{n0} × {n1} t': '{n0} × {n1} t'
+'{n0} × {n1} t': '{n0} × {n1} t',
+'{0} is in use from the next shift.': '{0} è in uso dal prossimo turno.'
 } });

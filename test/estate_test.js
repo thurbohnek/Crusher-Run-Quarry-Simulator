@@ -27,14 +27,15 @@ function rich(C = Career, more = {}) {
 }
 
 // ---------- 1. the early and middle game: the same as before ----------
+const SAME = (x) => typeof x === 'string' ? x.replace(/,?"cones":\{[^}]*\}/g, '').replace(/,?"cone":0/g, '').replace(/a cone or an impact crusher/g, 'a cone crusher').replace(/An impact crusher or a VSI makes/g, 'A bigger cone makes').replace(/An impact crusher or VSI makes|A VSI makes|A bigger cone or fresh plates make/g, 'X') : x;   // (changed on purpose 27.12.2026: several cones, impact crusher and VSI not for sale)
 for (const [tier, days] of [[0, 25], [1, 25], [2, 40]]) {
   const run = (X) => { X.reseed(7); const C = X.Career, s = C.newGame('Same Ltd'), out = []; s.seed = 4242; s.tier = tier; s.up.sikt = tier > 0; s.up.kjegle = tier > 1; s.up.loader = tier; s.money = 3e6; C.genOffers(s);
-    for (let d = 0; d < days; d++) { if (d % 3 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id); if (d === 10) for (const u of OLD.UPGRADES) if (u.req(s) && !C.owned(s, u.id)) out.push(u.id + C.priceOf(s, u) + C.buyUpgrade(s, u.id)); if (d === 8) C.takeLoan(s, 1e5); const r = C.endDay(s, D([300, 900, 2500][tier]), null); C.goalsAfterShift(s, r); const g = C.nextGoal(s); out.push(JSON.stringify(r), JSON.stringify(s), g && g.id, C.loanLimit(s), JSON.stringify(C.canMake(s)), JSON.stringify(C.quarriesDone)); }
+    for (let d = 0; d < days; d++) { if (d % 3 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id); if (d === 10) for (const u of OLD.UPGRADES) if (u.id !== 'hsi' && u.id !== 'vsi' && u.req(s) && !C.owned(s, u.id)) out.push(u.id + C.priceOf(s, u) + C.buyUpgrade(s, u.id)); if (d === 8) C.takeLoan(s, 1e5); const r = C.endDay(s, D([300, 900, 2500][tier]), null); C.goalsAfterShift(s, r); const g = C.nextGoal(s); out.push(JSON.stringify(r), JSON.stringify(s), g && g.id, C.loanLimit(s), JSON.stringify(C.canMake(s)), JSON.stringify(C.quarriesDone)); }
     return out; };
-  const a = run(OLD), b = run(NEW), i = a.findIndex((x, k) => x !== b[k]);
+  const a = run(OLD).map(SAME), b = run(NEW).map(SAME), i = a.findIndex((x, k) => x !== b[k]);
   ok(i < 0 && a.length === b.length, `crusher ${tier}, ${days} shifts on the longer economy: identical to ${BASE}` + (i >= 0 ? `\n   ${a[i].slice(0, 200)}\n   ${b[i].slice(0, 200)}` : ''));
 }
-{ const run = (X) => { X.reseed(7); const C = X.Career, s = rich(C); for (const k in s.up) if (s.up[k] === undefined) delete s.up[k]; const o = []; for (let d = 0; d < 15; d++) { if (s.offers.length) C.acceptOffer(s, s.offers[0].id); const r = C.endDay(s, D(6000), null); o.push(JSON.stringify(r)); } o.push(Math.round(s.money)); return o; }; const a = run(OLD), b = run(NEW);
+{ const run = (X) => { X.reseed(7); const C = X.Career, s = rich(C); for (const k in s.up) if (s.up[k] === undefined) delete s.up[k]; const o = []; for (let d = 0; d < 15; d++) { if (s.offers.length) C.acceptOffer(s, s.offers[0].id); const r = C.endDay(s, D(6000), null); o.push(JSON.stringify(r)); } o.push(Math.round(s.money)); return o; }; const a = run(OLD).map(SAME), b = run(NEW).map(SAME);
   ok(a.join() === b.join(), 'a rich company that buys nothing new: every report and the money as before'); }
 
 // ---------- 2. the big plant ----------
@@ -77,7 +78,7 @@ for (const [tier, days] of [[0, 25], [1, 25], [2, 40]]) {
   NEW.ctx.rcPayMul = () => 2; { const a = J(s), b = J(s); const ra = Career.endDay(a, D(800), null); NEW.ctx.rcPayMul = () => 1; Career.endDay(b, D(800), null); ok(a.estate.net[1] === b.estate.net[1] && ra.lines.some(l => l[0] === 'Double Pay'), 'Double Pay doubles the day\'s pay, not what the manager\'s share is measured by'); } delete NEW.ctx.rcPayMul;
   for (let i = 0; i < 6; i++) Career.endDay(s, D(800), null);
   // save, load, and home again
-  Career.store(s); const l = Career.load(); ok(JSON.stringify(l) === JSON.stringify(Object.assign({}, s, { lastSeen: l.lastSeen })), 'saved and loaded: the same company, field for field'); ok(l.v === 5, 'the save version is still 5');
+  s.up.cones = s.up.cones || {}; Career.store(s); const l = Career.load(); ok(JSON.stringify(l) === JSON.stringify(Object.assign({}, s, { lastSeen: l.lastSeen })), 'saved and loaded: the same company, field for field'); ok(l.v === 5, 'the save version is still 5');
   const away = l.day - day; const n1 = J(l.up); ok(Career.switchQuarry(l, 0) === 'ok' && !l.quarry && l.tier === 4 && l.up.kjegle && l.stock.f816 === 700 && l.contracts[0].made === 100, 'home again: machines, stock and orders as you left them');
   ok(l.contracts[0].due === 121 + away && l.frames[0].next === 121 + away && l.tender.closes === 119 + away && l.tender.bid === 'low', `the order, the frame agreement and the tender waited (${away} days)`);
   ok(JSON.stringify(l.up) === JSON.stringify(top.up) && l.prodAvg === top.prodAvg && JSON.stringify(l.lastHist) === JSON.stringify(top.lastHist), 'the plant is exactly the one you left');

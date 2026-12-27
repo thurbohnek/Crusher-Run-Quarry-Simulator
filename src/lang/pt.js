@@ -946,7 +946,7 @@ texts: {
 "{n0} of today's product was soil and gravel from dirty loads. Customers pay less for it.": '{n0} do produto de hoje era terra e cascalho de cargas sujas. Os clientes pagam menos por isso.',
 'A scalper under the grizzly keeps it out of the product.': 'Uma pré-peneira sob a grelha mantém isso fora do produto.',
 'A scalper under the grizzly keeps it out of the product, and stripping the overburden (Workshop) keeps it out of the loads.': 'Uma pré-peneira sob a grelha mantém isso fora do produto, e o decapeamento (Oficina) mantém fora das cargas.',
-"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.": '{0} queria FI ≤ {n0}, mas o pedrisco de hoje deu FI {n1}: 20% a menos no preço. Um britador de impacto ou um VSI faz pedras mais cúbicas, e mandíbulas novas também ajudam.',
+"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. A bigger cone makes more cubical stones, and so do fresh plates.": '{0} queria FI ≤ {n0}, mas o pedrisco de hoje deu FI {n1}: 20% a menos no preço. Um cônico maior faz pedras mais cúbicas, e mandíbulas novas também ajudam.',
 '{0}: the order for {n0} t {1} is delivered.': '{0}: pedido de {n0} t de {1} entregue.',
 'Completion bonus, Grand Project II': 'Bônus de conclusão, Grande obra II',
 'Completion bonus, {0}': 'Bônus de conclusão, {0}',
@@ -1029,7 +1029,7 @@ texts: {
 'The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.': 'Faz tempo que os rolamentos não são engraxados. Engraxe na Oficina, é na hora.',
 '{0} needs {n0} t more by day {n1}. Set the CSS for {1} and run a full shift, with overtime if needed.': '{0} precisa de mais {n0} t até o dia {n1}. Ajuste a CSS para {1} e faça um turno completo, com hora extra se precisar.',
 'Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.': 'Seu estoque cresce mais rápido do que o mercado compra. Aceite mais pedidos ou invista para fazer mais produtos.',
-'Your chippings measure FI {n0}. An impact crusher or VSI makes them more cubical.': 'Seu pedrisco tem FI {n0}. Um britador de impacto ou VSI o deixa mais cúbico.',
+'Your chippings measure FI {n0}. A bigger cone or fresh plates make them more cubical.': 'Seu pedrisco tem FI {n0}. Um cônico maior ou mandíbulas novas o deixam mais cúbico.',
 'A clean shift. Next: {0}': 'Um turno limpo. A seguir: {0}',
 'A clean shift. Keep the plates fresh and the orders flowing.': 'Um turno limpo. Mantenha as mandíbulas em dia e os pedidos em movimento.',
 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.': 'Nenhum erro grande, mas o dia não deu lucro. Veja os custos acima: desgaste e detonação são pagos por tonelada, vendida ou não.',
@@ -1115,7 +1115,7 @@ texts: {
 'for concrete, washed': 'para concreto, lavada',
 'Big plant': 'Planta grande',
 'Hydraulic cone crusher, 250 kW': 'Britador cônico hidráulico, 250 kW',
-'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': 'Entra no lugar do britador secundário que você tem. 40% mais capacidade, então sobra menos rocha na pilha 63/120, que ninguém compra. Pedras mais arredondadas: o pedrisco rende 3% a mais, e a lamelaridade cai 3. Gasta mais energia e revestimentos por tonelada, mais ainda em rocha dura.',
+'40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': '40% mais capacidade, então sobra menos rocha na pilha 63/120, que ninguém compra. Pedras mais arredondadas: o pedrisco rende 3% a mais, e a lamelaridade cai 3. Gasta mais energia e revestimentos por tonelada, mais ainda em rocha dura.',
 'Transformer station and grid line': 'Subestação e ligação à rede',
 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.': 'Alta tensão direto da rede. As linhas extras dispensam os geradores a diesel e fazem 75% do que você produz, em vez de 60%, e a energia custa 40% menos. O cônico de 600 kW precisa dela.',
 'Large triple-deck screen with long stackers': 'Peneira grande de três decks com correias longas',
@@ -1306,7 +1306,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Brite.¦ Não é preciso entregar nada à mão. Depois de cada turno, o produto certo vai sozinho para os seus pedidos, a partir do topo da lista.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Fique de olho no prazo.¦ Atraso custa 4% por dia, e três dias de atraso cancelam o pedido. A hora extra conta para o mesmo dia.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 quer dizer pedras de até 90 mm. Com 90 mm este britador faz 0/120: grosso demais. Ajuste para 70 mm, brite dois turnos normais, e está entregue.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone or impact crusher turns those into chippings. Finish the old orders before you buy.': 'A peneira muda o que você vende.¦ 0/63 a 0/250 passam a ser separados em 0/32, 32/63 e 63/120. Um britador cônico ou de impacto transforma isso em pedrisco. Conclua os pedidos antigos antes de comprar.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'A peneira muda o que você vende.¦ 0/63 a 0/250 passam a ser separados em 0/32, 32/63 e 63/120. Um britador cônico transforma isso em pedrisco. Conclua os pedidos antigos antes de comprar.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ diz o quanto o pedrisco é chato. Chato demais é pago com 20% a menos, mas ainda conta.',
 
 // ---------- when nothing happens ----------
@@ -1509,7 +1509,7 @@ texts: {
 'It crushes on all sides at once and never stops for air.': 'Ele brita por todos os lados ao mesmo tempo e nunca faz pausa.',
 'It runs on high voltage and fills the large screen, so it needs both.': 'Ele funciona em alta tensão e enche a peneira grande, então precisa das duas coisas.',
 'Equipment → Crushers.': 'Equipamento → Britadores.',
-'Equipment → Crushers: a cone or an impact crusher.': 'Equipamento → Britadores: um cônico ou um de impacto.',
+'Equipment → Crushers: a cone crusher.': 'Equipamento → Britadores: um cônico.',
 'It needs the transformer station and the large screen too.': 'Também precisa da subestação e da peneira grande.',
 '{0}, run by its crew': '{0}, operado pela equipe',
 '{0}, run well by you': '{0}, bem operado por você',
@@ -2028,7 +2028,7 @@ texts: {
 'With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.': 'Com um cônico próprio, você escolhe antes de cada turno: o de mandíbulas ou o cônico. O cônico consome a pedra grossa que você fez no de mandíbulas (32/63, 63/120 e maior) e a transforma em pedrisco, que rende mais. Um cônico maior aceita pedra maior. O britador de impacto e o VSI ficam com a equipe.',
 'December 2026': 'Dezembro de 2026',
 'Run the cone crusher yourself': 'Opere você mesmo o britador cônico',
-'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Escolha “Mandíbulas” ou “Cônico” antes do turno. O cônico transforma a pedra grossa que você fez em pedrisco, que rende mais. Três tamanhos, em “Equipamento”.',
+'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.': 'Escolha “Mandíbulas” ou “Cônico” antes do turno. O cônico transforma a pedra grossa que você fez em pedrisco, que rende mais. Três tamanhos, em “Equipamento”: compre um ou todos e escolha qual usar.',
 'More languages': 'Mais línguas',
 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Alemão, espanhol, francês, italiano, polonês, português, russo e turco. Troque de língua em Opções ou na tela inicial.',
 'A new look': 'Visual novo',
@@ -2040,7 +2040,7 @@ texts: {
 'More stone in every load, and less dust in front of the jaw.': 'Mais pedra em cada carga e menos poeira na frente das mandíbulas.',
 'Keep an eye on the jaw': 'Fique de olho nas mandíbulas',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Se ficarem cheias demais por muito tempo, o relé do motor desarma. Antes, vem um aviso.',
-'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Moinho de martelos e britadores de dois eixos, de quatro rolos e giratório.',
+'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Britador de impacto, VSI de areia, moinho de martelos e britadores de dois eixos, de quatro rolos e giratório.',
 "See what's new": 'Ver as novidades',
 '▲ High': '▲ Alto',
 // ---------- each jaw with what belongs to it (27.12.2026) ----------
@@ -2077,5 +2077,6 @@ texts: {
 '{0} sold for {1}.': '{0} vendido por {1}.',
 'Used jaws are worth more': 'Britadores usados valem mais',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Um britador bem cuidado vale até 60% do preço. Dê na troca ou venda depois em Equipamento.',
-'{n0} × {n1} t': '{n0} × {n1} t'
+'{n0} × {n1} t': '{n0} × {n1} t',
+'{0} is in use from the next shift.': '{0} em uso a partir do próximo turno.'
 } });

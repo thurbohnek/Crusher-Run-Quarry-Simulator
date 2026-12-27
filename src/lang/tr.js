@@ -940,7 +940,7 @@ texts: {
 "{n0} of today's product was soil and gravel from dirty loads. Customers pay less for it.": 'Bugünkü ürünün {n0} kadarı kirli yüklerden gelen toprak ve çakıldı. Müşteriler buna daha az öder.',
 'A scalper under the grizzly keeps it out of the product.': 'Izgara altındaki bir ön elek onu üründen uzak tutar.',
 'A scalper under the grizzly keeps it out of the product, and stripping the overburden (Workshop) keeps it out of the loads.': 'Izgara altındaki bir ön elek onu üründen, örtü tabakasını sıyırmak (Atölye) ise yüklerden uzak tutar.',
-"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.": '{0} FI ≤ {n0} istedi ama bugünkü mıcır FI {n1} çıktı: fiyattan %20 kesildi. Darbeli kırıcı ya da VSI daha kübik taş yapar, taze astarlar da.',
+"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. A bigger cone makes more cubical stones, and so do fresh plates.": '{0} FI ≤ {n0} istedi ama bugünkü mıcır FI {n1} çıktı: fiyattan %20 kesildi. Daha büyük bir konik daha kübik taş yapar, taze astarlar da.',
 '{0}: the order for {n0} t {1} is delivered.': '{0}: {n0} t {1} siparişi teslim edildi.',
 'Completion bonus, Grand Project II': 'Tamamlama primi, Büyük Proje II',
 'Completion bonus, {0}': 'Tamamlama primi, {0}',
@@ -1023,7 +1023,7 @@ texts: {
 'The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.': 'Yataklar bir süredir greslenmedi. Atölye’de gresle, hiç vakit almaz.',
 '{0} needs {n0} t more by day {n1}. Set the CSS for {1} and run a full shift, with overtime if needed.': '{0}: {n1}. güne kadar {n0} t daha gerekiyor. CSS’yi {1} için ayarla ve tam vardiya çalış, gerekirse fazla mesaiyle.',
 'Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.': 'Stokun, pazarın alımından hızlı büyüyor. Daha çok sipariş al ya da daha çok ürün yapabilmek için yatırım yap.',
-'Your chippings measure FI {n0}. An impact crusher or VSI makes them more cubical.': 'Mıcırın FI {n0}. Darbeli kırıcı ya da VSI onu daha kübik yapar.',
+'Your chippings measure FI {n0}. A bigger cone or fresh plates make them more cubical.': 'Mıcırın FI {n0}. Daha büyük bir konik ya da taze astarlar onu daha kübik yapar.',
 'A clean shift. Next: {0}': 'Temiz bir vardiya. Sırada: {0}',
 'A clean shift. Keep the plates fresh and the orders flowing.': 'Temiz bir vardiya. Astarları taze tut, siparişler aksın.',
 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.': 'Büyük bir hata yok ama gün kâr etmedi. Yukarıdaki giderlere bak: aşınma ve patlatma ton başına ödenir, satılsa da satılmasa da.',
@@ -1109,7 +1109,7 @@ texts: {
 'for concrete, washed': 'beton için, yıkanmış',
 'Big plant': 'Büyük tesis',
 'Hydraulic cone crusher, 250 kW': 'Hidrolik konik kırıcı, 250 kW',
-'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': 'Elindeki sekonder kırıcının yerini alır. %40 fazla kapasite, yani kimsenin almadığı 63/120 yığınına daha az kaya gider. Daha yuvarlak taş: mıcır %3 fazla öder ve yassılık 3 düşer. Daha çok elektrik ve ton başına astar harcar: en çok sert kayada.',
+'40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': '%40 fazla kapasite, yani kimsenin almadığı 63/120 yığınına daha az kaya gider. Daha yuvarlak taş: mıcır %3 fazla öder ve yassılık 3 düşer. Daha çok elektrik ve ton başına astar harcar: en çok sert kayada.',
 'Transformer station and grid line': 'Trafo merkezi ve enerji hattı',
 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.': 'Doğrudan şebekeden yüksek gerilim. Ek kırma hatları dizel jeneratörü bırakır ve senin ürettiğinin %60 yerine %75 kadarını yapar; elektrik de %40 ucuzlar. 600 kW’lık konik buna ihtiyaç duyar.',
 'Large triple-deck screen with long stackers': 'Uzun stok bantlı büyük üç katlı elek',
@@ -1300,7 +1300,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Kır.¦ Elle teslim edilecek bir şey yok. Her vardiyadan sonra doğru ürün, listenin başından başlayarak siparişlerine kendiliğinden gider.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Son teslimi izle.¦ Gecikme günde %4 tutar, üç gün gecikince sipariş iptal olur. Fazla mesai aynı güne sayılır.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90, 90 mm’ye kadar taş demektir. Bu kırıcı 90 mm’de 0/120 yapar: fazla iri. 70 mm’ye ayarla, iki normal vardiya kır, teslim edilir.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone or impact crusher turns those into chippings. Finish the old orders before you buy.': 'Elek tesisi sattığını değiştirir.¦ 0/63 ile 0/250 arası ürünler artık 0/32, 32/63 ve 63/120 olarak ayrılır. Konik ya da darbeli kırıcı bunları mıcıra çevirir. Almadan önce eski siparişleri bitir.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Elek tesisi sattığını değiştirir.¦ 0/63 ile 0/250 arası ürünler artık 0/32, 32/63 ve 63/120 olarak ayrılır. Konik kırıcı bunları mıcıra çevirir. Almadan önce eski siparişleri bitir.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ mıcırın ne kadar yassı olduğudur. Fazla yassıya %20 az ödenir ama yine de sayılır.',
 
 // ---------- orders during the shift, and none left ----------
@@ -1498,7 +1498,7 @@ texts: {
 'It crushes on all sides at once and never stops for air.': 'Her yandan aynı anda kırar, hiç ara vermez.',
 'It runs on high voltage and fills the large screen, so it needs both.': 'Yüksek gerilimle çalışır ve büyük eleği doldurur; ikisi de gerekir.',
 'Equipment → Crushers.': 'Ekipman → Kırıcılar.',
-'Equipment → Crushers: a cone or an impact crusher.': 'Ekipman → Kırıcılar: konik ya da darbeli kırıcı.',
+'Equipment → Crushers: a cone crusher.': 'Ekipman → Kırıcılar: konik kırıcı.',
 'It needs the transformer station and the large screen too.': 'Trafo merkezi ve büyük elek de gerekir.',
 '{0}, run by its crew': '{0}, ekibi çalıştırdı',
 '{0}, run well by you': '{0}, sen iyi çalıştırdın',
@@ -1983,7 +1983,7 @@ texts: {
 'With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.': 'Kendi koniğin olunca her vardiyadan önce seçersin: çene ya da konik. Konik, çeneyle ürettiğin iri taşı (32/63, 63/120 ve daha iri) yer ve daha çok kazandıran mıcıra çevirir. Daha büyük konik daha büyük taş alır. Darbeli kırıcıyı ve VSI’yı ekip çalıştırır.',
 'December 2026': 'Aralık 2026',
 'Run the cone crusher yourself': 'Konik kırıcıyı kendin çalıştır',
-'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Vardiyadan önce Çene’yi ya da Konik’i seç. Konik, ürettiğin iri taşı daha çok kazandıran mıcıra çevirir. Üç boy, Ekipman’da.',
+'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.': 'Vardiyadan önce Çene’yi ya da Konik’i seç. Konik, ürettiğin iri taşı daha çok kazandıran mıcıra çevirir. Üç boy, Ekipman’da: birini ya da hepsini al, hangisinin çalışacağını seç.',
 'More languages': 'Daha çok dil',
 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Almanca, İspanyolca, Fransızca, İtalyanca, Lehçe, Portekizce, Rusça ve Türkçe. Dili Ayarlar’dan ya da açılış ekranından değiştir.',
 'A new look': 'Yeni görünüm',
@@ -1995,7 +1995,7 @@ texts: {
 'More stone in every load, and less dust in front of the jaw.': 'Her yükte daha çok taş, çenenin önünde daha az toz.',
 'Keep an eye on the jaw': 'Gözün çenede olsun',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Çok uzun süre fazla dolu kalırsa termik röle atar. Önce bir uyarı gelir.',
-'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Çekiçli değirmen, çift şaftlı kırıcı, dört merdaneli kırıcı ve jiratör kırıcı.',
+'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Darbeli kırıcı, VSI kum kırıcısı, çekiçli değirmen, çift şaftlı kırıcı, dört merdaneli kırıcı ve jiratör kırıcı.',
 "See what's new": 'Yenilikleri gör',
 '▲ High': '▲ Yüksek',
 // ---------- each jaw with what belongs to it (27.12.2026) ----------
@@ -2032,5 +2032,6 @@ texts: {
 '{0} sold for {1}.': '{0} satıldı: {1}.',
 'Used jaws are worth more': 'Kullanılmış kırıcılar daha değerli',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': "Bakımlı bir kırıcı fiyatının %60'ına kadar eder. Takasa ver ya da sonra Ekipman bölümünden sat.",
-'{n0} × {n1} t': '{n0} × {n1} t'
+'{n0} × {n1} t': '{n0} × {n1} t',
+'{0} is in use from the next shift.': '{0} sonraki vardiyadan itibaren kullanımda.'
 } });

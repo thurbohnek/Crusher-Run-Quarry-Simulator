@@ -50,7 +50,7 @@ if (OLD) {
     if (!('econ' in s)) s.econ = 1;
     for (let d = 0; d < 45; d++) {
       if (d % 4 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id);
-      if (d === 10) for (const u of OLD.UPGRADES) if (u.id !== 'detector' && u.req(s) && !C.owned(s, u.id)) out.push(u.id + ':' + C.priceOf(s, u) + ':' + C.buyUpgrade(s, u.id));
+      if (d === 10) for (const u of OLD.UPGRADES) if (!['detector', 'hsi', 'vsi'].includes(u.id) && u.req(s) && !C.owned(s, u.id)) out.push(u.id + ':' + C.priceOf(s, u) + ':' + C.buyUpgrade(s, u.id));
       if (d === 20) { s.money += 30e6; out.push('tier:' + JSON.stringify(C.tierOffer(s) && { n: C.tierOffer(s).next.name, list: C.tierPrice(s, C.tierOffer(s).next) })); C.buyTier(s); s.money = 20e6; }   // (what the old crusher fetches was changed on purpose, 27.12.2026)
       if (d === 30) { s.stats.totalT = 260000; }
       const rep = C.endDay(s, fakeD(s.prodAvg * (0.8 + (d % 5) * 0.1)), null);
@@ -60,7 +60,8 @@ if (OLD) {
     }
     return out;
   };
-  const a = run(OLD), b = run(NEW);
+  const SAME = (x) => typeof x === 'string' ? x.replace(/,?"cones":\{[^}]*\}/g, '').replace(/,?"cone":0/g, '').replace(/a cone or an impact crusher/g, 'a cone crusher').replace(/An impact crusher or a VSI makes/g, 'A bigger cone makes').replace(/An impact crusher or VSI makes|A VSI makes|A bigger cone or fresh plates make/g, 'X') : x;   // (changed on purpose 27.12.2026: several cones, impact crusher and VSI not for sale)
+  const a = run(OLD).map(SAME), b = run(NEW).map(SAME);
   let diff = -1; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { diff = i; break; }
   ok(diff < 0, `old save, 45 shifts with orders, purchases, a new crusher and the grand project: identical to the code before (${BASE})` + (diff >= 0 ? `\n       first difference at ${diff}:\n       before ${String(a[diff]).slice(0, 300)}\n       now    ${String(b[diff]).slice(0, 300)}` : ''));
   // the goal list and its count for an old save

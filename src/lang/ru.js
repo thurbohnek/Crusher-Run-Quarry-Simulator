@@ -953,7 +953,7 @@ texts: {
 "{n0} of today's product was soil and gravel from dirty loads. Customers pay less for it.": '{n0} сегодняшнего продукта — грунт и гравий из грязных рейсов. Клиенты платят за него меньше.',
 'A scalper under the grizzly keeps it out of the product.': 'Предгрохот под колосниками не пустит их в продукт.',
 'A scalper under the grizzly keeps it out of the product, and stripping the overburden (Workshop) keeps it out of the loads.': 'Предгрохот под колосниками не пустит их в продукт, а снятие вскрыши (Мастерская) — в рейсы.',
-"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. An impact crusher or a VSI makes more cubical stones, and so do fresh plates.": '{0}: нужен был FI ≤ {n0}, а у сегодняшнего щебня FI {n1}: скидка 20%. Роторная дробилка или VSI даёт более кубовидные зёрна, свежие щёки тоже.',
+"{0} wanted FI ≤ {n0}, but today's chippings measured FI {n1}: 20% off the price. A bigger cone makes more cubical stones, and so do fresh plates.": '{0}: нужен был FI ≤ {n0}, а у сегодняшнего щебня FI {n1}: скидка 20%. Конусная побольше даёт более кубовидные зёрна, свежие щёки тоже.',
 '{0}: the order for {n0} t {1} is delivered.': '{0}: заказ на {n0} т {1:gen} отгружен.',
 'Completion bonus, Grand Project II': 'Бонус за завершение, Большой проект II',
 'Completion bonus, {0}': 'Бонус за завершение, {0}',
@@ -1036,7 +1036,7 @@ texts: {
 'The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.': 'Подшипники давно не смазаны. Смажь их в мастерской, это не займёт времени.',
 '{0} needs {n0} t more by day {n1}. Set the CSS for {1} and run a full shift, with overtime if needed.': '{0}: нужно ещё {n0} т до {n1}-го дня. Поставь CSS под {1:nom} и отработай полную смену, если надо — сверхурочно.',
 'Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.': 'Склад растёт быстрее, чем покупает рынок. Бери больше заказов или вложись в технику, чтобы делать больше видов продукции.',
-'Your chippings measure FI {n0}. An impact crusher or VSI makes them more cubical.': 'У твоего щебня FI {n0}. С роторной дробилкой или VSI он станет кубовиднее.',
+'Your chippings measure FI {n0}. A bigger cone or fresh plates make them more cubical.': 'У твоего щебня FI {n0}. С конусной побольше или со свежими щёками он станет кубовиднее.',
 'A clean shift. Next: {0}': 'Чистая смена. Дальше: {0}',
 'A clean shift. Keep the plates fresh and the orders flowing.': 'Чистая смена. Следи за щёками и не забывай про заказы.',
 'No big mistakes, but the day did not pay. Check the costs above: wear and blasting are paid per tonne, sold or not.': 'Больших ошибок не было, но день не окупился. Посмотри расходы выше: за износ и взрыв платишь с каждой тонны, продана она или нет.',
@@ -1122,7 +1122,7 @@ texts: {
 'for concrete, washed': 'для бетона, мытый',
 'Big plant': 'Большой завод',
 'Hydraulic cone crusher, 250 kW': 'Гидравлическая конусная дробилка, 250 кВт',
-'Takes the place of the secondary crusher you have. 40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': 'Ставится вместо твоей дробилки второй стадии. Производительность на 40% выше, поэтому меньше породы уходит в кучу 63/120, которую никто не берёт. Зёрна круглее: щебень дороже на 3%, лещадность ниже на 3. Ест больше тока и требует футеровки с каждой тонны, больше всего на твёрдой породе.',
+'40% more capacity, so less rock ends up on the 63/120 pile that nobody buys. Rounder stones: chippings pay 3% more, and flakiness goes down 3. Uses more power, and liners by the tonne: most in hard rock.': 'Производительность на 40% выше, поэтому меньше породы уходит в кучу 63/120, которую никто не берёт. Зёрна круглее: щебень дороже на 3%, лещадность ниже на 3. Ест больше тока и требует футеровки с каждой тонны, больше всего на твёрдой породе.',
 'Transformer station and grid line': 'Подстанция и линия от сети',
 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.': 'Высокое напряжение прямо из сети. Дополнительные линии обходятся без дизель-генераторов и дают 75% от твоего выпуска вместо 60%, а электричество дешевле на 40%. Без неё не поставить конусную на 600 кВт.',
 'Large triple-deck screen with long stackers': 'Большой трёхъярусный грохот с длинными конвейерами',
@@ -1313,7 +1313,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Дроби.¦ Вручную ничего отгружать не надо. После каждой смены нужный продукт сам уходит в заказы, начиная с верхнего.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Следи за сроком.¦ Опоздание стоит 4% в день, а через три дня заказ отменяется. Сверхурочные идут в счёт того же дня.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 — это камни до 90 мм. При 90 мм эта дробилка делает 0/120: слишком крупно. Поставь 70 мм, отработай две обычные смены, и заказ отгружен.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone or impact crusher turns those into chippings. Finish the old orders before you buy.': 'Грохот меняет то, что ты продаёшь.¦ Вместо 0/63 – 0/250 получаются 0/32, 32/63 и 63/120. Конусная или роторная дробилка делает из них мелкий щебень. Закрой старые заказы до покупки.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Грохот меняет то, что ты продаёшь.¦ Вместо 0/63 – 0/250 получаются 0/32, 32/63 и 63/120. Конусная дробилка делает из них мелкий щебень. Закрой старые заказы до покупки.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ — насколько щебень плоский. За слишком плоский платят на 20% меньше, но он всё равно засчитывается.',
 
 // ---------- when nothing happens ----------
@@ -1516,7 +1516,7 @@ texts: {
 'It crushes on all sides at once and never stops for air.': 'Дробит со всех сторон сразу и никогда не делает передышки.',
 'It runs on high voltage and fills the large screen, so it needs both.': 'Она работает на высоком напряжении и загружает большой грохот, так что нужно и то и другое.',
 'Equipment → Crushers.': 'Техника → Дробилки.',
-'Equipment → Crushers: a cone or an impact crusher.': 'Техника → Дробилки: конусная или роторная.',
+'Equipment → Crushers: a cone crusher.': 'Техника → Дробилки: конусная.',
 'It needs the transformer station and the large screen too.': 'Ещё нужны подстанция и большой грохот.',
 '{0}, run by its crew': '{0}, работает бригада',
 '{0}, run well by you': '{0}, хорошая работа за пультом',
@@ -2035,7 +2035,7 @@ texts: {
 'With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.': 'Со своей конусной ты выбираешь перед каждой сменой: щековая или конусная. Конусная ест крупный камень со щековой (32/63, 63/120 и крупнее) и делает из него щебень, за который платят больше. Чем больше конусная, тем крупнее камень она берёт. На роторной и VSI работает бригада.',
 'December 2026': 'Декабрь 2026',
 'Run the cone crusher yourself': 'Конусная дробилка в твоих руках',
-'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.': 'Перед сменой выбери «Щековая» или «Конусная». Конусная делает из твоего крупного камня щебень, за который платят больше. Три размера в «Технике».',
+'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.': 'Перед сменой выбери «Щековая» или «Конусная». Конусная делает из твоего крупного камня щебень, за который платят больше. Три размера в «Технике»: купи одну или все и выбирай, какая работает.',
 'More languages': 'Больше языков',
 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.': 'Немецкий, испанский, французский, итальянский, польский, португальский, русский и турецкий. Язык меняется в настройках или на начальном экране.',
 'A new look': 'Новый вид',
@@ -2047,7 +2047,7 @@ texts: {
 'More stone in every load, and less dust in front of the jaw.': 'Больше камня в рейсе, меньше пыли у дробилки.',
 'Keep an eye on the jaw': 'Следи за щековой',
 'Fill it too high for too long and the motor trips. You get a warning first.': 'Если она слишком долго переполнена, сработает защита мотора. Сначала придёт предупреждение.',
-'Hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Молотковая мельница и дробилки: двухвальная, четырёхвалковая и гирационная.',
+'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.': 'Роторная дробилка, VSI для песка, молотковая мельница и дробилки: двухвальная, четырёхвалковая и гирационная.',
 "See what's new": 'Посмотреть, что нового',
 '▲ High': '▲ Много',
 // ---------- each jaw with what belongs to it (27.12.2026) ----------
@@ -2084,5 +2084,6 @@ texts: {
 '{0} sold for {1}.': '{0}: продано за {1}.',
 'Used jaws are worth more': 'Подержанные дробилки стоят дороже',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ухоженная дробилка стоит до 60% своей цены. Сдай её в зачёт или продай позже в разделе «Техника».',
-'{n0} × {n1} t': '{n0} × {n1} т'
+'{n0} × {n1} t': '{n0} × {n1} т',
+'{0} is in use from the next shift.': '{0} в работе со следующей смены.'
 } });

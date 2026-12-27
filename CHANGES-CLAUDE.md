@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – flere kjegleknusere, og impact/VSI er «Coming soon» (Ørjan ba om det kl. 20.31; bare `main`)
+- Kjegleknusere: spilleren kan eie alle tre størrelsene, velge hvilken som er i bruk og selge de andre (35–60 % av prisen etter slitte foringer). Hver har egne deler, innstillinger og slitasje (`up.cones`). En ny kjegle kjøpes til full pris og bytter ikke ut den gamle.
+- Gamle lagringer: en større kjegle tok plassen til den mindre uten innbytte. De mindre han betalte for, er hans igjen.
+- Impact crusher og VSI er ikke til salgs, men står under «Coming soon». Den som har dem fra før, beholder dem. Tekster som rådet til å kjøpe dem er endret på alle åtte språk.
+- Ny test `test/cones_test.js`; shop_test, shop_ui_test, estate_test og econ6_test følger de nye reglene.
+- fit_test, i18n_test tr kjørt helt ut på d0574c3: grønne. Målt av Ørjan i appen: kjegleknuser 60 bilder/s, PE-1500 57.
+
 ## 27.12.2026 – tallet på Tip load, og jevnere bilde på PE-900 (bare `main`)
 - Tip load viste f.eks. «457 t / load» på en 40-tonner, fordi ett tipp står for mange turer. Nå: «11 × 40 t» (turer × det bilen tar; traktoren 15 t). Alle åtte språk.
 - Oppløsningen går ett lite steg ned (2 → 1,75) når mer enn 12 % av bildene kommer for sent i ti sekunder og det er grafikkbrikken som ikke rekker. Før så spillet bare på snittet. MÅL låser oppløsningen mens den måler.
