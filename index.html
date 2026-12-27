@@ -219,7 +219,7 @@ button{font-family:inherit;color:inherit}
 .plantmap .amber i{background:#ffb52e;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 7px #ffb52e}.plantmap .red{border-color:#ff7a62}.plantmap .red i{background:#ff4a30;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 9px #ff4a30;animation:blink .6s steps(2) infinite}
 .plantmap span{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin:1px 0 0 3px;font-size:max(11.5px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
 .pmt{width:max-content;max-width:calc(100% - max(var(--u)*200,108px));margin-top:3px;padding:calc(var(--u)*5) calc(var(--u)*12) calc(var(--u)*6);border-radius:calc(var(--u)*10);background:rgba(14,15,17,.82)}.plantmap .pmt span{margin:0;text-shadow:none}.plantmap #mapStone{white-space:normal;line-height:1.2;font-weight:600;font-size:max(11px,calc(var(--u)*18))}
-#wrap.sta:not(.hoisting) .toast{bottom:var(--mt)}.plantmap #mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
+#wrap.sta:not(.hoisting) .toast{bottom:var(--mt)}#wrap.sta:not(.hoisting):not(.far) .toast{left:calc(var(--u)*16);transform:none;width:calc(100% - max(var(--u)*188,80px + var(--u)*28) - var(--u)*44)}.plantmap #mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
 #wrap.sta.far .toast,#wrap.sta.far .notice{top:var(--gt,calc(var(--u)*190 + var(--sat)));bottom:auto}
 .notice.trouble{border-color:var(--red);cursor:pointer}.notice.trouble .nt{color:#ff9c88}
 /* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
@@ -3315,6 +3315,12 @@ class Sim {
     const G = Machine.G; let best = null; const w = this.wedge;
     if (w) { if (w.dead || w.rock.passed || this.onHook(w) || w.x > G.FX + 200 || w.x < G.E0.x - 60) this.wedge = null; else return w; }   // (the slab of wedgeIn rocks with the jaw)
     for (const b of this.rocks) if (!b.rock.steel && !b.rock.passed && b.x > G.E0.x && b.x < G.FX + 60 && b.y > G.TOP - 260 && b.y < G.TOP + 120 && b.rock.rad * 2 > G.GAPE * 0.8 && Math.hypot(b.vx, b.vy) < 120 && (!best || b.rock.De > best.rock.De)) best = b;
+    if (best) return best;
+    // an arch higher up: nothing in the chamber, and big stones that hold each other over it. The lowest of them is the one to hit
+    for (const b of this.rocks) if (!b.rock.steel && !b.rock.passed && !b.load && !this.onHook(b)) {
+      if (b.y > G.TOP + 60 && b.x < G.FX && b.rock.rad > 20) return null; if (Math.hypot(b.vx, b.vy) > 60) { if (b.x < G.FX && b.y > G.TOP - 500 && b.rock.rad * 2 > G.GAPE * 0.3) return null; continue; }
+      if (b.x > G.E0.x - 60 && b.x < G.FX + 150 && b.y > -400 && b.rock.rad * 2 > G.GAPE * 0.5 && (!best || b.y + b.rock.rad > best.y + best.rock.rad)) best = b;
+    }
     return best;
   }
   hopperLoad() { let a = 0; const G = Machine.G; for (const b of this.rocks) if (b.y < G.BOT - 40 && !b.rock.steel && !b.rock.passed && (b.y < G.TOP + 20 || b.x > G.FX - Machine.gapAtY(this, b.y) - this.m.toothPx - 40)) a += b.rock.A; return a / (Machine.G.GAPE * (Machine.G.BOT - Machine.G.TOP) * 0.6); }
@@ -15865,7 +15871,7 @@ const SHOP_PICS = {
     if (S === 'trip') return sim.steelIn(true) ? 'tLift' : 'tFeed';
     if (S === 'stop') return tool === 'pry' || tool === 'lift' ? '' : cleared ? sim.steelIn(true) ? 'tLift' : 'tMotor' : H && H.on === 'start' ? sim.steelIn(true) ? 'tLift' : sim.across() ? 'tFeed' : 'tMotor' : '';
     if (S !== 'run') return ''; if (sim.metal && !sim.metal.passed && (M.feedV || 0) === 0 && Sim.feedMm(save) > 0) return 'tLift';
-    if (H && H.on === 'stall') return sim.bridging() || !(Sim.feedMm(save) > 0) ? 'tHammer' : 'fMinus';
+    if (H && H.on === 'stall') return sim.bridging() || !(Sim.feedMm(save) > 250) ? 'tHammer' : 'fMinus';
     if ((sim.heapT || 0) > Sim.WARN && Sim.feedMm(save) > 250) return 'fMinus';
     return H && H.on === 'empty' ? 'tFeed' : '';
   }
@@ -18127,7 +18133,7 @@ const SHOP_PICS = {
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, sim.steelIn(true) ? 'bad' : 'good'); liftFx(e); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') { cleared = true; toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); } liftFx(e); }
         if (!st) cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }

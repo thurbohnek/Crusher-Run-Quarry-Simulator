@@ -700,6 +700,12 @@ class Sim {
     const G = Machine.G; let best = null; const w = this.wedge;
     if (w) { if (w.dead || w.rock.passed || this.onHook(w) || w.x > G.FX + 200 || w.x < G.E0.x - 60) this.wedge = null; else return w; }   // (the slab of wedgeIn rocks with the jaw)
     for (const b of this.rocks) if (!b.rock.steel && !b.rock.passed && b.x > G.E0.x && b.x < G.FX + 60 && b.y > G.TOP - 260 && b.y < G.TOP + 120 && b.rock.rad * 2 > G.GAPE * 0.8 && Math.hypot(b.vx, b.vy) < 120 && (!best || b.rock.De > best.rock.De)) best = b;
+    if (best) return best;
+    // an arch higher up: nothing in the chamber, and big stones that hold each other over it. The lowest of them is the one to hit
+    for (const b of this.rocks) if (!b.rock.steel && !b.rock.passed && !b.load && !this.onHook(b)) {
+      if (b.y > G.TOP + 60 && b.x < G.FX && b.rock.rad > 20) return null; if (Math.hypot(b.vx, b.vy) > 60) { if (b.x < G.FX && b.y > G.TOP - 500 && b.rock.rad * 2 > G.GAPE * 0.3) return null; continue; }
+      if (b.x > G.E0.x - 60 && b.x < G.FX + 150 && b.y > -400 && b.rock.rad * 2 > G.GAPE * 0.5 && (!best || b.y + b.rock.rad > best.y + best.rock.rad)) best = b;
+    }
     return best;
   }
   hopperLoad() { let a = 0; const G = Machine.G; for (const b of this.rocks) if (b.y < G.BOT - 40 && !b.rock.steel && !b.rock.passed && (b.y < G.TOP + 20 || b.x > G.FX - Machine.gapAtY(this, b.y) - this.m.toothPx - 40)) a += b.rock.A; return a / (Machine.G.GAPE * (Machine.G.BOT - Machine.G.TOP) * 0.6); }
