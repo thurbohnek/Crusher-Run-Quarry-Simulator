@@ -2579,7 +2579,7 @@ const Render = (() => {
   const ROOM = 2.6e5; let spent = 0, spentF = -1;
   function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
   const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
-  const PGW = SOFT ? 512 : 1024, PGH = SOFT ? 384 : 512, PAGES = SOFT ? 36 : 14, BIG = 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
+  const PGW = SOFT ? 512 : 1024, PGH = SOFT ? 256 : 512, PAGES = SOFT ? 54 : 14, BIG = SOFT ? 256 : 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
   function newCell(c, x, y, n, row, pg = 0) { const l = { c, pg, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
   function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r, P.i); }
   // a place of n × n pixels for the picture of own, or null when the sheets are full. (a stone seen very close has a canvas of its own)
@@ -2703,6 +2703,7 @@ const Render = (() => {
       if (r.cv && litBudget >= 1 && cellNeed(r, b.a, 0, L, z * RS)) { litBudget--; paintCell(r, b.a, 0, L, z * RS); if (!timeLeft()) litBudget = 0; }
     } } finally { QK = q0; view.camZ = z0; }
   }
+  const pageN = new Uint16Array(PAGES);
   function prepStones(list, L) {
     Rocks.tick(frameNo); fresh(); silBudget = 12; const n = list.length, spx = view.camZ * RS; prepAt = frameNo; prepEnd = performance.now() + (spriteBudget > 100 ? 1e9 : PREP_MS); if (!n) return;
     for (const q of need) q.length = 0;
@@ -2714,6 +2715,11 @@ const Render = (() => {
       else if (!h) { const q = cellNeed(r, b.a, 0, L, spx); if (q) need[q].push(b); }
     }
     if (spriteBudget > 100) litBudget = 1e4;
+    // (a sheet that is painted on goes whole to the graphics chip again: stones that have only turned a little are taken one sheet a picture, the one with the most of them)
+    if (SOFT && litBudget < 1e4 && need[1].length > 1) {
+      pageN.fill(0); let m = 0; for (const b of need[1]) { const l = b.rock.cell; if (l.row && ++pageN[l.pg] > pageN[m]) m = l.pg; }
+      let w = 0; for (const b of need[1]) { const l = b.rock.cell; if (l.row && l.pg === m) need[1][w++] = b; } if (w) need[1].length = w;
+    }
     for (let q = 3; q >= 0; q--) for (const b of need[q]) {
       if (spriteBudget <= 0 && litBudget < 1) break; const r = b.rock;
       if (needSprite(r)) { if (spriteBudget <= 0) continue; paintSprite(r); if (!timeLeft()) spriteBudget = 0; }

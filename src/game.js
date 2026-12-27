@@ -74,7 +74,7 @@
   // - the last good level and the levels that failed are kept on this phone, for each look (rc_q, not in the cloud backup).
   let qRatio = 2, qInit = false, qLook = '', qMem = {}, qBase = 16.7, qIdle = [], qHold = 0, qHeld = [];
   let qAcc = 0, qN = 0, qWork = 0, qT = 0, qWait = 0, qSlow = 0, qRoom = 0, qSteps = 0, qRest = true, qDrawn = 0;
-  const Q_DAY = 864e5, Q_VER = 2; let qMs = [];   // Q_VER: up by one when the drawing has become cheaper, so that a phone is not kept soft by what an older version cost (26.12.2026)
+  const Q_DAY = 864e5, Q_VER = 3; let qMs = [];   // Q_VER: up by one when the drawing has become cheaper, so that a phone is not kept soft by what an older version cost (27.12.2026: the freeze in the Android app)
   try { qMem = JSON.parse(localStorage.getItem('rc_q')) || {}; } catch (e) {} if (!qMem || typeof qMem !== 'object' || qMem.v !== Q_VER) qMem = { v: Q_VER };
   try { if (window.Studio && Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('q'); } catch (e) {}
   const qStore = () => { try { localStorage.setItem('rc_q', JSON.stringify(qMem)); } catch (e) {} };

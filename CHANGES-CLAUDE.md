@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 09.45 – MÅLT I APPEN: 2 → 52 bilder/s, og finpuss
+- Ørjans MÅL i Android-appen (9f5cdf6, PE-400, New, full oppløsning 768×1664): 52 bilder/s, lengste bilde 33 ms (før: 2 bilder/s, 525 ms). FINN FEIL: 60 bilder/s, men i laveste oppløsning (288×624), som spillet husket fra da det hakket.
+- `Q_VER` 2 → 3: husket oppløsning glemmes én gang, så bildet blir skarpt igjen.
+- I appen (`SOFT`): lysarkene er 512×256, og steiner som bare har snudd seg litt males om ett ark per bilde. På serveren: skrevet om 3,7 → 2,0 MB per bilde, kilder 21 → 17 MB. Ikke målt i appen ennå.
+
 ## 27.12.2026 kl. 09.30 – Android-appen tegner de skjulte arkene på prosessoren (bare i betaen)
 - Ørjans FINN FEIL i appen: 19 bilder/s, men 60 uten tegning til skjulte lerret og 60 uten store kilder. Uten tegning til skjermen: fortsatt 21. Bremsen er altså kopier fra store lerret inn i skjulte lerret (steinark → lysark, bakgrunnsbånd → scene). Den gamle versjonen gjorde nesten ingen slike i et skift.
 - `SOFT` (src/util.js): i Android-appen («; wv)» i nettleserens navn) får alle lerret unntatt skjermen `willReadFrequently`. Mindre ark (512), og bakgrunnen tegnes rett fra båndene. Målt på serveren: 10 → 4 MB skrevet om per bilde, 36 → 26 MB kilder. `rc_soft` = 0/1 i localStorage tvinger det av/på.
