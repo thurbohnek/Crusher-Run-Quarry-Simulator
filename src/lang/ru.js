@@ -2091,5 +2091,6 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Плиту заклинило. Нажми «Больше», потом «Очистить».',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Едет большая глыба. Поставь питатель на 0 и расколи её кувалдой, пока она не упала.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Питатель стоит: выбери «Кувалда» и бей по большой глыбе, пока не расколется. Потом снова включи питатель.',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'Питатель работает. Сначала поставь его на 0, потом раскалывай глыбу.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Питатель работает. Сначала поставь его на 0, потом раскалывай глыбу.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Камень вышел, но сталь ещё в дробилке. Вытащи её цепью, затем пуск.'
 } });

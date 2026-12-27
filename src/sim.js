@@ -838,9 +838,26 @@ class Sim {
   }
   clearChamber() {
     const M = this.m; if (M.state !== 'stop' && !(M.state === 'trip')) return false;
-    M.state = 'clearing'; M.emptyT = 0; M.emptying = false; M.clearDur = this.up.hydro ? 8 * 60 / TL : 30 * 60 / TL; M.clearOpenAt = this.up.hydro ? 0.3 : 2.4; M.clearCloseAt = this.up.hydro ? 0.6 : 2.6; /* hydraulic ~8 min, shims and tension rod ~30 min */ M.timer = M.clearDur;
+    M.state = 'clearing'; M.emptyT = M.emptyQ = 0; M.emptying = false; M.clearDur = this.up.hydro ? 8 * 60 / TL : 30 * 60 / TL; M.clearOpenAt = this.up.hydro ? 0.3 : 2.4; M.clearCloseAt = this.up.hydro ? 0.6 : 2.6; /* hydraulic ~8 min, shims and tension rod ~30 min */ M.timer = M.clearDur;
     this.D.clears++; this.emit('clearing', { hydro: !!this.up.hydro });
     return true;
+  }
+
+  // in the chamber, or so low in the opening that it is held between the jaws or lies across them. Steel is not counted: that must out with the chain
+  inJaw(b) { const G = Machine.G, r = b.rock; return !r.passed && !r.steel && !this.onHook(b) && b.x < G.FX + 10 && b.x > G.E0.x - 40 && b.y < G.BOT + 14 && (b.y > G.TOP + 20 || b.y + r.rad * 0.8 > G.TOP + 10 && r.rad * 2 > G.GAPE * 0.45 || b.x < G.FX - 20 && b === this.across()); }
+  across() { if (this._acN !== this.stepN) { this._acN = this.stepN; this._ac = this.bridging(); } return this._ac && !this._ac.dead ? this._ac : null; }
+  steelIn() { const G = Machine.G; return this.rocks.some(b => b.rock.steel && !b.rock.passed && !this.onHook(b) && b.x < G.FX + 10 && b.y > G.TOP - 40 && b.y < G.BOT + 14); }
+  // Clear with the jaw drawn right back: what still hangs (a block wider than the opening, an arch of stones) is broken up by the crew, the lowest first,
+  // blow by blow, and runs out like the rest. It was left there, and the jaw jammed on it again as soon as it was started
+  clearHelp(dt) {
+    const M = this.m, C = M.help || (M.help = new Map()); if (M.emptyT <= dt * 1.5) { C.clear(); M.helpT = 0.9; } if ((M.helpT -= dt) > 0) return; M.helpT = 0.24;
+    const L = []; for (const b of this.rocks) if (this.inJaw(b)) { const q = C.get(b), still = q && Math.hypot(b.x - q.x, b.y - q.y) < 9; C.set(b, { x: b.x, y: b.y, n: still ? q.n + 1 : 0 }); if (still && q.n >= 1) L.push(b); }
+    const D = this.D, was = [D.blows, D.splits, D.spalls];   // (the crew's blows are not the player's)
+    for (const w of L.sort((a, b) => b.y + b.rock.rad - a.y - a.rock.rad).slice(0, 3)) {
+      const h = this.world.rayCast(w.x, w.y - w.rock.rad - 20, w.x, w.y + w.rock.rad, (s) => s.body === w), x = w.x, y = h ? h.y : w.y;
+      this.unwedge(w); w.wake(); this.emit('breaker', { x, y, hit: true }); this.strike(w, x, y, Math.max(500, w.rock.hp * 0.65), 'breaker');
+    }
+    [D.blows, D.splits, D.spalls] = was;
   }
 
   // ---------- main step ----------
@@ -878,7 +895,7 @@ class Sim {
     this.handStep(dt);   // tools that pull on bodies (hand.js)
     if (this.stepN % 30 === 0) this.heapStep(30 * dt);
     // feeder: vibration walks the stones down the pan; speed set by the operator (0 = off)
-    { const F = G.FEED, on = M.state === 'run' || M.state === 'relief';   // interlocked with the crusher
+    { const F = G.FEED, on = (M.state === 'run' || M.state === 'relief') && !(M.runup > 0 && M.w < 0.7 * M.w0);   // interlocked with the crusher, and after a start it waits until the flywheel is up (a heap that ran into a jaw at walking pace stalled it at once)
       const v = (on && !this.metalStop(dt) ? Sim.feedMm(this.save) : 0) / this.mmpx, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
       // stones that fell asleep on a stopped pan are not woken by the pan starting again (a sleeping pair has no
       // contact to see it), so starting the feeder wakes every stone that sleeps on the feeder side of the mouth

@@ -2083,5 +2083,6 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Hay una laja encajada. Toca «Más» y luego «Vaciar».',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Viene un bloque grande. Pon el alimentador a 0 y pártelo con el mazo antes de que caiga.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'El alimentador está parado: elige «Mazo» y golpea el bloque grande hasta que se parta. Luego súbelo otra vez.',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'El alimentador está en marcha. Ponlo primero a 0 y luego parte el bloque.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'El alimentador está en marcha. Ponlo primero a 0 y luego parte el bloque.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'La piedra ha salido, pero el acero sigue en la trituradora. Sácalo con la cadena y luego arranca.'
 } });

@@ -2089,5 +2089,6 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Płyta się zaklinowała. Stuknij „Więcej”, potem „Opróżnij”.',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Nadjeżdża duża bryła. Ustaw podajnik na 0 i rozbij ją młotem, zanim spadnie.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Podajnik stoi: wybierz „Młot” i uderzaj w dużą bryłę, aż pęknie. Potem włącz podajnik z powrotem.',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'Podajnik pracuje. Najpierw ustaw go na 0, potem rozbij bryłę.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Podajnik pracuje. Najpierw ustaw go na 0, potem rozbij bryłę.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Kamień wyszedł, ale stal wciąż jest w szczękach. Wyciągnij ją łańcuchem, potem start.'
 } });

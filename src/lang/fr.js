@@ -2093,5 +2093,6 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Une dalle est coincée à fond. Appuie sur « Plus », puis « Vider ».',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Un gros bloc arrive. Mets « Débit » à 0 et fends-le à la masse avant qu’il tombe.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'L’alimentateur est arrêté : choisis « Masse » et frappe le gros bloc jusqu’à ce qu’il se fende. Puis remonte « Débit ».',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'L’alimentateur tourne. Mets d’abord « Débit » à 0, puis fends le bloc.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'L’alimentateur tourne. Mets d’abord « Débit » à 0, puis fends le bloc.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'La pierre est sortie, mais l’acier est encore dans les mâchoires. Sors-le à la chaîne, puis démarre.'
 } });

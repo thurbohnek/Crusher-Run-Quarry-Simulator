@@ -2039,5 +2039,6 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Bir levha taş iyice sıkıştı. Daha’ya, sonra Temizle’ye dokun.',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Büyük bir blok geliyor. Besleyiciyi 0 yap ve düşmeden önce balyozla yar.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Besleyici duruyor: Balyoz’u seç ve yarılana kadar büyük bloğa vur. Sonra besleyiciyi yeniden aç.',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'Besleyici çalışıyor. Önce 0 yap, sonra bloğu yar.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Besleyici çalışıyor. Önce 0 yap, sonra bloğu yar.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Taş çıktı ama çelik hâlâ kırıcıda. Zincirle çıkar, ardından çalıştır.'
 } });

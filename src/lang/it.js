@@ -2083,5 +2083,6 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Una lastra è incastrata. Tocca «Più», poi «Svuota».',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': "Arriva un blocco grosso. Metti l'alimentatore a 0 e spaccalo con la mazza prima che cada.",
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': "L'alimentatore è fermo: scegli «Mazza» e colpisci il blocco grosso finché si spacca. Poi rialza l'alimentatore.",
-'The feeder runs. Set Feeder to 0 first, then split the block.': "L'alimentatore gira. Mettilo prima a 0, poi spacca il blocco."
+'The feeder runs. Set Feeder to 0 first, then split the block.': "L'alimentatore gira. Mettilo prima a 0, poi spacca il blocco.",
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'La pietra è uscita, ma il ferro è ancora nel frantoio. Tiralo fuori con la catena, poi avvia.'
 } });

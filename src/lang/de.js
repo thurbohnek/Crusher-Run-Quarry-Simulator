@@ -1197,5 +1197,6 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Eine Platte sitzt fest. Tippe auf „Mehr“, dann „Räumen“.',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Ein großer Block kommt. Stell den Aufgeber auf 0 und spalte ihn mit dem Hammer, bevor er fällt.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Der Aufgeber steht: Nimm den Hammer und schlag auf den großen Block, bis er bricht. Dann den Aufgeber wieder hoch.',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'Der Aufgeber läuft. Stell ihn erst auf 0, dann spalte den Block.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Der Aufgeber läuft. Stell ihn erst auf 0, dann spalte den Block.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Das Gestein ist draußen, aber der Stahl steckt noch im Brecher. Hol ihn mit der Kette heraus, dann „Start“.'
 } });
