@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – gjennomspilling med kritisk blikk (gren `sw-play`, ikke pushet)
+- Vaskeanlegget sto rett foran og under knuseren: det blå røret fylte nærbildet på PE-400/600. Står nå helt til venstre, og hjullasteren til høyre når man har det. Skiltene ved kjøreveien flyttet fram fra bak tanken.
+- Haugen med avgrov (FILL 0/63) begravde rammen på PE-400 og nådde materen. Den holder seg nå under renna og inntil rammen.
+- Når knuseren sto, falt steiner i sakte film og kunne bli hengende i lufta (7 av 520 i prøven). Bare en stein som har ligget i ro, holdes nå. Ny `hang_test.js`.
+- Clear tømte sjelden kammeret på PE-400: klokka løp så fort at kjeften var åpen i et halvt sekund. Den står nå åpen til det er tomt, høyst 4 s.
+- «Tripped», «Clearing» og «Start the crusher» vises med en gang, ikke bak tipsene. Meldinger på kontoret ligger over knappene. «▲ High» får plass. Teksten på tegningen i håndboka følger kjeften.
+- `rest_test` feiler på antall steiner (162 mot 130). Det gjorde den også på b5198c4. `i18n_test` ble ikke ferdig innen 9 minutter; 46 ok og ingen feil til da.
+
 ## 27.12.2026 kl. 12.45 – tak på antall steiner i et lass
 - Ørjans video 9377 (c74a26e): dumper nummer to tippet fortsatt flere hundre steiner på PE-400. Lasset var begrenset i tonn, ikke i antall. `Sim.truckLoad`: høyst ca. 55 steiner på PE-400, 110 på PE-600, 240 på de større; neste dumper venter til det er 60/130/240 igjen. Spilt på serveren med hans utstyr: toppen 274 → 147, med fin sprengning 399 → 118. Alle kjefter kan fortsatt overbelastes.
 
