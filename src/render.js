@@ -20,7 +20,7 @@ const Render = (() => {
   const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-  function init(canvas) { cv = canvas; scr = ctx = cv.getContext('2d'); makeTextures(); }
+  function init(canvas) { cv = canvas; ctx = cv.getContext('2d'); makeTextures(); }
   function resize(cssW, cssH, ratio) {
     dpr = ratio; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
     RS = cv.width / W; lastKey = '';
@@ -30,9 +30,7 @@ const Render = (() => {
   // move the view, taken from the extra height of a tall board only (the plant never gets smaller than at 9:16)
   let SB = 0, FT = 0, FB = 0;
   function setInsets(t, b) { const k = Math.min(1, (H - WH) / Math.max(1, t + b)); SB = b; FT = t * k; FB = b * k; return (FT - FB) / 2; }
-  const RC_X = {};   // (what the measuring page on a phone turns off, and its list of what was painted: Render.probe, developer mode)
-  function note(what, mpx, ms) { if (RC_X.log) RC_X.log(what, mpx, ms); }   // ms: how long it took, for work that may be dear without painting much
-  function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); if (RC_X.log) note('nytt lerret', c.width * c.height / 1e6); return c; }
+  function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 
   // ---------- procedural textures ----------
   function makeTextures() {
@@ -70,7 +68,6 @@ const Render = (() => {
   }
   function lightAt(hour, weather) {
     // sun from the left in the morning, right in the afternoon; low and warm at the ends
-    if (Look.on) return Look.light(hour, weather, darkness(hour, view.month));
     const u = clamp((hour - 7) / 8, 0, 1);
     const ang = lerp(-2.35, -0.8, u);                       // direction the light comes FROM (screen)
     const warm = 1 - Math.sin(u * Math.PI);
@@ -103,7 +100,6 @@ const Render = (() => {
   // the sky fills the whole screen; the sun sits where the light comes from
   // k: pixels per unit (the sky is only ever drawn at half resolution, so it is built at that size)
   function buildBg(save, weather, hour, k = RS) {
-    if (Look.on) return Look.sky(save, weather, hour, k);
     const c = off(W * k, H * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const L = lightAt(hour, weather), S = skyCols(weather, L);
     const sky = g.createLinearGradient(0, 0, 0, H * 0.75);
@@ -137,29 +133,8 @@ const Render = (() => {
     if (weather.kind === 'fog') { g.fillStyle = 'rgba(214,218,220,.55)'; g.fillRect(0, 0, W, H); }
     return c;
   }
-  // what stands behind each of the other quarries, painted into the mountains: high peaks at Northern Ridge, the sea and the
-  // port at Harbour Cliffs, a dark table mountain at Black Fell. (Quarry 0 is the view the game always had)
-  function quarryView(g, q, S, RW, ridge, winter) {
-    if (q === 1) { ridge(392, 330, 5.2, [84, 98, 118], 0.22, winter ? 250 : 190, 21.4); ridge(424, 120, 6.4, [58, 70, 76], 0.12, winter ? 350 : null, 12.2); }
-    if (q === 3) {
-      const c = mixc([52, 56, 66], S.hor, 0.16), d = mixc([38, 41, 49], S.hor, 0.12); g.fillStyle = rgb(c); g.beginPath(); g.moveTo(0, 440); g.lineTo(0, 330); g.lineTo(330, 300); g.lineTo(520, 176); g.lineTo(1010, 160); g.lineTo(1180, 262); g.lineTo(RW, 318); g.lineTo(RW, 440); g.fill();
-      g.fillStyle = rgb(d); for (let i = 0; i < 44; i++) { const x = 505 + i * 12, y = 180 - i * 0.36; g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + 5, y + 6); g.lineTo(x + 3 + (i % 3) * 4, y + 62 + (i * 37) % 46); g.lineTo(x - 4, y + 56 + (i * 23) % 40); g.fill(); }
-      g.fillStyle = rgb(mixc(c, [255, 255, 255], 0.14)); g.beginPath(); g.moveTo(520, 176); g.lineTo(1010, 160); g.lineTo(1022, 168); g.lineTo(512, 185); g.fill();
-    }
-    if (q === 2) {
-      const w = g.createLinearGradient(0, 316, 0, 440); w.addColorStop(0, rgb(mixc([96, 136, 152], S.hor, 0.45))); w.addColorStop(1, rgb(mixc([52, 96, 116], S.hor, 0.12))); g.fillStyle = w; g.fillRect(0, 316, RW, 130);
-      g.fillStyle = 'rgba(255,255,255,.16)'; for (let i = 0; i < 90; i++) { const y = 322 + ((i * 53) % 100), l = 12 + (y - 316) * 0.4; g.fillRect((i * 211) % RW, y, l, 1.4); }
-      quarryPort(g, (c) => rgb(mixc(c, S.hor, 0.22)));
-    }
-  }
-  function quarryPort(g, far) {
-      const crane = (x, k) => { g.strokeStyle = far([176, 118, 30]); g.lineWidth = 5 * k; g.beginPath(); g.moveTo(x, 410); g.lineTo(x + 10 * k, 410 - 92 * k); g.lineTo(x + 34 * k, 410 - 92 * k); g.lineTo(x + 44 * k, 410); g.moveTo(x - 62 * k, 410 - 84 * k); g.lineTo(x + 70 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x - 56 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 64 * k, 410 - 84 * k); g.moveTo(x + 22 * k, 410 - 112 * k); g.lineTo(x + 22 * k, 410 - 84 * k); g.stroke(); };
-      g.fillStyle = far([92, 90, 86]); g.fillRect(860, 402, 420, 20); crane(930, 1); crane(1090, 1.1);                                          // the quay and two harbour cranes
-      g.fillStyle = far([132, 44, 34]); g.beginPath(); g.moveTo(520, 372); g.lineTo(748, 372); g.lineTo(728, 396); g.lineTo(540, 396); g.fill(); g.fillStyle = far([226, 224, 214]); g.fillRect(696, 344, 36, 28); g.fillStyle = far([46, 50, 58]); g.fillRect(706, 330, 12, 16); g.fillStyle = far([140, 134, 122]); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(538 + i * 38, 372); g.lineTo(554 + i * 38, 360); g.lineTo(572 + i * 38, 372); g.fill(); }   // a ship loaded with rock
-  }
   // mountains and forest beyond the quarry rim: fractal ridges with snow above a ragged snow line
   function buildRange(save, weather, L, k = RS) {
-    if (Look.on) return Look.range(save, weather, k);
     const RW = 1600, RH = 460, c = off(RW * k, RH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const N = makeNoise(77), S = skyCols(weather, L), month = Career.month(save ? save.day : 1), winter = month <= 3 || month >= 10;
     const ridge = (base, amp, freq, col, haze, snowLine, sd) => {
@@ -193,7 +168,6 @@ const Render = (() => {
     ridge(300, 230, 2.2, [96, 112, 132], 0.45, winter ? 160 : 130, 1.3);
     ridge(360, 170, 3.1, [80, 96, 112], 0.3, winter ? 250 : 215, 4.1);
     ridge(410, 110, 4.6, [70, 82, 88], 0.2, winter ? 350 : null, 7.7);
-    quarryView(g, save && save.quarry, S, RW, ridge, winter);
     // forest: spruce silhouettes of mixed height on the last ridge and in front of it
     for (let x = -6; x < RW + 6; x += 3.2) {
       const n = N.fbm(x * 0.01, 9.3, 3), y = 430 - n * 28, h = 10 + N.r() * 16 + n * 10, w = h * 0.28;
@@ -212,8 +186,7 @@ const Render = (() => {
   function buildFace(save, weather) { return drain(faceGen(save, weather)); }
   // (a generator: the pixel loop yields every 8 rows, so it can be painted in idle time while the office shows)
   // (what it is painted from is read when the generator is made, not when it runs)
-  function* faceGen(save, weather, dep = save ? Career.deposit(save) : { gneis: 1 }, seed = save ? save.seed % 1000 : 0, look = Look.on) {
-    if (look) return yield* Look.faceGen(save, weather, dep, seed);
+  function* faceGen(save, weather, dep = save ? Career.deposit(save) : { gneis: 1 }, seed = save ? save.seed % 1000 : 0) {
     const ppm = FACE.ppm, FW = FACE.Wm * ppm, FH = FACE.Hm * ppm, c = off(FW, FH + 40 * 1), g = c.getContext('2d');
     const N = makeNoise(4242 + seed), id = g.createImageData(FW, FH), d = id.data;
     let rc = [0, 0, 0], tw = 0; for (const k in dep) { const m = MATS[k]; if (!m) continue; const w = dep[k], col = mixc(m.base, m.rind, 0.35); rc = rc.map((v, i) => v + col[i] * w); tw += w; }
@@ -261,8 +234,8 @@ const Render = (() => {
         d[o] = r * (1 - hz) + 200 * hz; d[o + 1] = gg * (1 - hz) + 204 * hz; d[o + 2] = b * (1 - hz) + 206 * hz; d[o + 3] = 255;
       }
     } };
-    for (let y = 0; y < FH; y += 3) { rows(y, Math.min(FH, y + 3)); yield; }
-    g.putImageData(id, 0, 40 * 0); yield;
+    for (let y = 0; y < FH; y += 8) { rows(y, Math.min(FH, y + 8)); yield; }
+    g.putImageData(id, 0, 40 * 0);
     // shading under each crest (the face leans back a little; the overhang casts a soft shadow)
     for (const [t0] of B) { const gr = g.createLinearGradient(0, t0 * ppm, 0, (t0 + 3) * ppm); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, t0 * ppm, FW, 3 * ppm); }
     // haul road ramp climbing diagonally across the lowest two benches
@@ -288,28 +261,26 @@ const Render = (() => {
   function drain(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }
   // tile of the yard surface: compacted crusher dust and gravel, pebbles seen at a low angle (3 m square)
   function buildGravel(weather) { return drain(gravelGen(weather)); }
-  function* gravelGen(weather, look = Look.on) {
-    if (look) return yield* Look.gravelGen(weather);
+  function* gravelGen(weather) {
     const n = 512, c = off(n, n), g = c.getContext('2d'), N = makeNoise(99);
     const winter = weather && (weather.kind === 'snow'), wet = weather && weather.wet > 0.5;
     const base = winter ? [206, 210, 214] : wet ? [104, 98, 88] : [140, 132, 118];
     const id = g.createImageData(n, n), d = id.data;
-    for (let y0 = 0; y0 < n; y0 += 32) {
-      for (let y = y0; y < y0 + 32; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 64, y / 64, 4), h = N.h(x * 3, y * 7), l = 0.86 + f * 0.26 + (h - 0.5) * 0.1, o = (y * n + x) * 4; d[o] = base[0] * l; d[o + 1] = base[1] * l; d[o + 2] = base[2] * l; d[o + 3] = 255; }
+    for (let y0 = 0; y0 < n; y0 += 64) {
+      for (let y = y0; y < y0 + 64; y++) for (let x = 0; x < n; x++) { const f = N.fbm(x / 64, y / 64, 4), h = N.h(x * 3, y * 7), l = 0.86 + f * 0.26 + (h - 0.5) * 0.1, o = (y * n + x) * 4; d[o] = base[0] * l; d[o + 1] = base[1] * l; d[o + 2] = base[2] * l; d[o + 3] = 255; }
       yield;
     }
     g.putImageData(id, 0, 0);
-    for (let i = 0; i < 2600; i++) { if (i % 300 === 299) yield; const x = N.r() * n, y = N.r() * n, r = 0.8 + Math.pow(N.r(), 3) * 7, t = N.r(); g.fillStyle = rgb(mixc(base, t < 0.5 ? [60, 56, 50] : [230, 226, 216], 0.2 + N.r() * 0.3)); g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0, 0, TAU); g.fill(); if (r > 2.5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + r * 0.2, y + r * 0.45, r * 0.9, r * 0.25, 0, 0, TAU); g.fill(); } }
+    for (let i = 0; i < 2600; i++) { const x = N.r() * n, y = N.r() * n, r = 0.8 + Math.pow(N.r(), 3) * 7, t = N.r(); g.fillStyle = rgb(mixc(base, t < 0.5 ? [60, 56, 50] : [230, 226, 216], 0.2 + N.r() * 0.3)); g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0, 0, TAU); g.fill(); if (r > 2.5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + r * 0.2, y + r * 0.45, r * 0.9, r * 0.25, 0, 0, TAU); g.fill(); } }
     if (winter) { g.fillStyle = 'rgba(250,252,253,.5)'; for (let i = 0; i < 160; i++) { g.beginPath(); g.ellipse(N.r() * n, N.r() * n, 6 + N.r() * 30, 2 + N.r() * 6, 0, 0, TAU); g.fill(); } }
     return c;
   }
   // draws sky, range and face for a camera; returns the screen y of the face's top (for the caller)
   // B: the screen box to fill (a cache plane can be bigger than the screen) and which parts to draw
   const SCREEN = { x0: 0, x1: 720, y0: 0, get y1() { return H; }, range: true, face: true };
-  function faceTopOf(sim, C) { return Look.on ? Look.faceTop(sim, C) : C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
+  function faceTopOf(sim, C) { return C.oy + C.Z * 1130 - FACE.Hm * 1000 * C.Z * 0.3 / sim.mmpx - 4; }
   const rangeScale = (Z) => clamp(0.7 + Z * 0.6, 0.72, 1.2);
   function drawFar(g, sim, weather, C, L, B = SCREEN) {
-    if (Look.on) { Look.far(g, sim, weather, C, L, B); return; }
     const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, kp = 0.3;
     const sf = Z * kp / mm;                                   // screen px per mm on the face
     const camMm = C.cx * mm;                                  // camera centre in mm
@@ -337,7 +308,6 @@ const Render = (() => {
   }
   // the yard: the gravel tile at true size, hazier towards the face, tyre tracks to the ramp
   function drawYard(g, sim, weather, C, B = SCREEN) {
-    if (Look.on) { if (B !== SCREEN) drain(Look.yard(g, sim, weather, C, null, B)); return; }   // (on the whole screen it is drawn in drawFar, before the face)
     const mm = sim.mmpx, Z = C.Z, gy = C.oy + Z * 1130, X0 = B.x0, Wd = B.x1 - B.x0, Y1 = B.y1;
     if (gy >= Y1) return;
     const pt = g.createPattern(layers.gravel, 'repeat'), k = 2000 / mm * Z / 512;
@@ -385,31 +355,25 @@ const Render = (() => {
     }
     tracePath(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1.5; g.stroke();
   }
-  function buildMachineBack(sim, k = RS) { return drain(machineBack(sim, k)); }
-  function* machineBack(sim, k) {
+  function buildMachineBack(sim, k = RS) {
     const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
     const G = Machine.G, T = sim.tier, M = sim.m;
     // ground and foundation
     // (the yard and the concrete pad are drawn with the surroundings)
     // concrete foundation and the drive motor on its slide rails, left of the crusher
-    if (Look.on) { if (!sim.up.mobile) Look.concrete(g, -700, 290, 690, 1130, () => { g.moveTo(-10, 690); g.lineTo(166, 690); g.lineTo(290, G.BOT + 40); g.lineTo(290, 1130); g.lineTo(-10, 1130); g.closePath(); }); } else {   // (on tracks: no loose piece of foundation in front of them)
     const fg = g.createLinearGradient(0, 690, 0, 1130); fg.addColorStop(0, '#77736b'); fg.addColorStop(1, '#4d4a44');
     g.fillStyle = fg; g.beginPath(); g.moveTo(-10, 690); g.lineTo(120, 690); g.lineTo(270, G.BOT + 40); g.lineTo(270, 1130); g.lineTo(-10, 1130); g.closePath(); g.fill();
     g.fillStyle = g.createPattern(tex.noise, 'repeat'); g.fill();
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-10, 690, 130, 6); for (const y of [880, 1010]) g.fillRect(-10, y, 200, 2);
-    }
-    if (Look.on) LookM.motor(g); else {
     g.fillStyle = '#2c2d2f'; g.fillRect(-10, 950, 130, 10);
     const mg = g.createLinearGradient(0, 860, 0, 950); mg.addColorStop(0, '#46698c'); mg.addColorStop(0.5, '#5d84a8'); mg.addColorStop(1, '#2d4a66');
     g.fillStyle = mg; g.fillRect(-10, 862, 104, 88);
     g.fillStyle = 'rgba(0,0,0,.28)'; for (let x = -4; x < 90; x += 9) g.fillRect(x, 866, 3, 80);
     g.fillStyle = '#3a3c3f'; g.beginPath(); g.arc(28, 905, 24, 0, TAU); g.fill(); g.fillStyle = '#1a1b1c'; g.beginPath(); g.arc(28, 905, 8, 0, TAU); g.fill();
     g.fillStyle = '#c9c4b6'; g.fillRect(64, 872, 22, 14);
-    }
     drawPlinthKit(g, sim);
     // cheek plate behind the chamber (the near one is cut away)
     const cp = [[60, 270], [G.FX + 60, 270], [G.FX + 60, G.BOT + 40], [250, G.BOT + 40]];
-    if (Look.on) { flush(c); yield; LookM.cheek(g, sim); flush(c); yield; Look.pit(g); flush(c); yield; Look.finish(c, k, { light: 0, rimA: 0.3, cut: true }); return c; }
     painted(g, cp, [52, 56, 60], 0.6, 0.15);
     // liners on the cheek plate
     g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 330; y < G.BOT; y += 120) g.fillRect(120, y, G.FX - 60, 3);
@@ -449,9 +413,7 @@ const Render = (() => {
     { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] },
     { s: 0.44, decal: [560, 296, 150], plate: [560, 304], box: [632, 304] }   // PE-1500×2000 (econ 6)
   ];
-  const PLATE1N = Object.assign({}, PLATES[1], { plate: [615, 288] });   // (New: the feeder's beam is deeper and hid the top of the type plate)
-  const PLATE4N = { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] };   // (and half of the company's name on the PE-1500)
-  const platesOf = (T) => Look.on && T.id === 1 ? PLATE1N : Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
+  const platesOf = (T) => PLATES[T.id] || PLATES[0];
   // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
   function plateRects(sim) {
     const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
@@ -460,18 +422,15 @@ const Render = (() => {
     return { decal: { x0: dx - 2 * s, y0: top, x1: dx + (dw + 6) * s, y1: dy + 4 * s }, plate: { x0: A.plate[0], y0: A.plate[1], x1: A.plate[0] + 150 * s, y1: A.plate[1] + 92 * s },
       box: { x0: A.box[0], y0: A.box[1], x1: A.box[0] + 84 * s, y1: A.box[1] + 122 * s }, frame: { x0: G.FX + 34, y0: 262, x1: 1100, y1: G.BOT + 50 } };
   }
-  function buildMachineFront(sim, k = RS) { return drain(machineFront(sim, k)); }
-  function* machineFront(sim, k) {
+  function buildMachineFront(sim, k = RS) {
     const c = off(W * k, WH * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
-    const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust, xR = W + 10;
-    if (Look.on) { for (const it = LookM.frameGen(g, sim); !it.next().done;) { flush(c); yield; } } else {
+    const G = Machine.G, T = sim.tier, paint = T.paint[0], rust = T.rust;
     // fixed jaw frame (cut-away casting) to the right of the plate
-    painted(g, [[G.FX + 34, 262], [xR, 262], [xR, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
+    painted(g, [[G.FX + 34, 262], [W + 10, 262], [W + 10, G.BOT + 50], [G.FX + 34, G.BOT + 50]], paint, 1, rust);
     g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 420; y < G.BOT; y += 150) { g.fillRect(G.FX + 40, y, W - G.FX, 14); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(G.FX + 40, y - 2, W - G.FX, 2); g.fillStyle = 'rgba(0,0,0,.25)'; }
     // cut face hatching where the casting is sectioned
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
-    }
     // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn, where the shift
     // gauges leave it free (PLATES); the whole name is shown: smaller, or on two lines
     const A = platesOf(T), at = (x, y, x0, y0) => { g.save(); g.translate(x, y); g.scale(A.s, A.s); g.translate(-x0, -y0); };
@@ -485,30 +444,28 @@ const Render = (() => {
       g.globalAlpha = 1; g.restore(); } }
     // type plate
     at(A.plate[0], A.plate[1], 552, 640);
-    if (Look.on) LookM.drop(g, 552, 640, 150, 92);
     g.fillStyle = '#d6cfbe'; g.fillRect(552, 640, 150, 92); g.strokeStyle = '#3a372f'; g.lineWidth = 2; g.strokeRect(555, 643, 144, 86);
     g.fillStyle = '#2a2721'; g.font = '700 21px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left'; g.fillText(T.name, 564, 668);
     g.font = '600 15px "Barlow Condensed", "Arial Narrow", sans-serif';
-    g.fillText(I18N.t(`${T.kw} kW · ${T.rpm} rpm`), 564, 688); g.fillText(I18N.t(`Feed ${T.name.replace('PE-', '')} mm`), 564, 706); g.fillText(I18N.t(`${T.weight} t · built ${T.year}`), 564, 723);
+    g.fillText(`${T.kw} kW · ${T.rpm} rpm`, 564, 688); g.fillText(`Feed ${T.name.replace('PE-', '')} mm`, 564, 706); g.fillText(`${T.weight} t · built ${T.year}`, 564, 723);
     bolt(g, 560, 648, 3); bolt(g, 694, 648, 3); bolt(g, 560, 724, 3); bolt(g, 694, 724, 3);
     g.restore();
     // hopper side plates
     const hopL = [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]];
     const hopR = [[720, 170], [760, 170], [760, 330], [G.FX + 30, 330], [G.FX - 4, 296]];
-    if (!Look.on) painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
+    painted(g, hopL, [88, 86, 82], 0.7, 0.4); void hopR;
     // wear liners (bolted plates) on the hopper
-    if (!Look.on) for (const [x, y] of [[30, 205], [70, 250]]) bolt(g, x, y, 5);   // (the right-hand plate is not drawn, so it has no bolts)
+    for (const [x, y] of [[30, 205], [70, 250]]) bolt(g, x, y, 5);   // (the right-hand plate is not drawn, so it has no bolts)
     // hazard stripes on the lips
     const stripe = (x, y, w, h) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let i = -4; i < w / 10 + 4; i++) { g.fillStyle = (i & 1) ? '#1b1b1b' : '#e9b11c'; g.beginPath(); g.moveTo(x + i * 10, y); g.lineTo(x + i * 10 + 10, y); g.lineTo(x + i * 10, y + h); g.lineTo(x + i * 10 - 10, y + h); g.fill(); } g.restore(); };
-    if (!Look.on) stripe(-40, 142, 44, 10);
+    stripe(-40, 142, 44, 10);
     // skirt boards at the loading point of the belt
     g.fillStyle = '#2b2b2b'; g.fillRect(G.BELT_X1, G.BELT_Y - 64, 16, 66);
     // control box with emergency stop
     at(A.box[0], A.box[1], 612, 820);
-    if (Look.on) LookM.drop(g, 612, 820, 84, 110);
-    g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110); if (Look.on) LookM.glossy(g, 612, 820, 84, 110);
+    g.fillStyle = '#c9c4b6'; g.fillRect(612, 820, 84, 110); g.strokeStyle = '#4b483f'; g.strokeRect(612, 820, 84, 110);
     g.fillStyle = '#d4211a'; g.beginPath(); g.arc(654, 900, 14, 0, TAU); g.fill(); g.fillStyle = '#f2c919'; g.beginPath(); g.arc(654, 900, 20, 0, TAU); g.arc(654, 900, 14, 0, TAU, true); g.fill();
-    g.fillStyle = Look.on ? '#f2ecda' : '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(I18N.t('EMERGENCY STOP'), 654, 934);
+    g.fillStyle = '#2a2721'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('EMERGENCY STOP', 654, 934);
     g.restore();
     return c;
   }
@@ -544,37 +501,38 @@ const Render = (() => {
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
-  function leftMm(sim) { if (Look.on) return Look.leftMm(sim, sim.pileShape(), sim.stacker().head.x); const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
+  function leftMm(sim) { const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
   function plantBox(sim) {
     const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
-    return Yard.box(sim, { x0: st.head.x - (Look.on ? leftMm(sim) : sim.up.vsi && sim.up.cone ? 25000 : sim.up.vsi || sim.up.cone ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
-      y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 });
+    return { x0: st.head.x - (sim.up.vsi ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1: Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm,
+      y0: Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150 };
   }
-  function zoomAt(sim, sx, sy, f) { jumped = false;
+  function zoomAt(sim, sx, sy, f) {
     const c = camBase(sim), wx = (sx - c.ox) / c.Z, wy = (sy - c.oy) / c.Z;
-    cam.uz = clamp(cam.uz * f, (Yard.on(sim) ? 0.012 : 0.02) / c.Z0, 3.2 / c.Z0);
+    cam.uz = clamp(cam.uz * f, 0.02 / c.Z0, 3.2 / c.Z0);
     const Z = c.Z0 * cam.uz, ox = sx - wx * Z, oy = sy - wy * Z;
     cam.cx = (360 - ox) / Z; cam.cy = (CY - oy) / Z; cam.zT = 0.35;
   }
   function panBy(sim, dx, dy) { const c = camBase(sim); cam.cx = c.cx - dx / c.Z; cam.cy = c.cy - dy / c.Z; }
-  let jumped = false, rush = '';   // the button changed the view at once (not a finger)
-  function resetView() { jumped = isZoomed(); cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
+  function resetView() { cam.uz = 1; cam.cx = cam.cy = null; cam.zT = 0.35; }
   // overview: the whole plant from the stockpile to the tipping ramp
-  function showAll(sim) { jumped = true;
+  function showAll(sim) {
+    const st = sim.stacker(), F = Machine.G.FEED, mm = sim.mmpx, g = sim.trGeom();
     // from the stockpile to the truck standing on the ramp (not the empty road behind it)
-    const { x0, x1, y0 } = plantBox(sim), y1 = 1260;
+    const x0 = st.head.x - (sim.up.vsi ? 21000 : sim.up.kjegle || sim.up.hsi ? 17500 : sim.up.sikt ? 16000 : leftMm(sim)) / mm, x1 = Math.max(F.x1, g.hinge.x + g.Lb) + 600 / mm;
+    const y0 = Math.min(st.head.y, g.rampY - (g.spec.H + g.spec.axle + 1600) / mm) - 150, y1 = 1260;
     const Z0 = baseZ(sim), Z = Math.min(710 / (x1 - x0), (H - 640 - FT - FB) / (y1 - y0));
-    cam.uz = clamp(Z / Z0, (Yard.on(sim) ? 0.012 : 0.02) / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
+    cam.uz = clamp(Z / Z0, 0.02 / Z0, 3.2 / Z0); const Zr = Z0 * cam.uz;
     // the plant in the lower part of the free area: under the goal strip, above the gauges, which stand in a row
     // over the tool bar in this view (shell.html .far) instead of covering the crusher
-    const oy = Look.on ? Look.frameAll(sim, Zr, 250 + FT, y0) - 1130 * Zr : 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
+    const oy = 230 + FT + (H - 610 - FT - FB) * 0.62 - (y0 + y1) / 2 * Zr;
     cam.cx = (x0 + x1) / 2; cam.cy = (CY - oy) / Zr; cam.zT = 0.35;
   }
   // the finale: from a close look at the jaw (u = 0) out to the whole quarry (u = 1), eased
   function pullOut(sim, u) {
     showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
     const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
-    cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0; jumped = false;
+    cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0;
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
   // seen from so far away that the gauges would hide the plant: the game puts them in a row at the bottom
@@ -588,9 +546,8 @@ const Render = (() => {
   // placed while the camera moves; a plane is repainted when the view leaves its margin or the zoom
   // has changed more than ~25–40 %. Once the camera has been still for a moment the exact image is
   // painted again.
-  let farC = null, camPrev = '', camStill = 0, planeIdle = 0;
-  const planes = {}, PM = 300;   // (so a zoom out does not repaint them every few frames)
-                                   // margin of a plane, in screen units
+  let sceneC = null, farC = null, sceneKey = '', camPrev = '', camStill = 0, planeIdle = 0;
+  const planes = {}, PM = 110;                                  // margin of a plane, in screen units
   const PLANE_FAR_PX = 1.6e6, PLANE_NEAR_PX = 4e6;
   let gradeTmp = null;
   // soft-light grade on a canvas with transparent parts: grade, then cut back to the original alpha
@@ -604,54 +561,42 @@ const Render = (() => {
   // where a plane painted for camera P sits for camera C: screen = t + k · (screen at P)
   function planeMap(name, sim, P, C) {
     if (name === 'sky') return { k: 1, tx: 0, ty: 0 };
-    if (Look.on && name !== 'yard' && name !== 'near') return Look.planeMap(name, sim, P, C);
     if (name === 'range') { const k = rangeScale(C.Z) / rangeScale(P.Z), y0 = faceTopOf(sim, P) + 12, y1 = faceTopOf(sim, C) + 12; return { k, tx: 360 - 360 * k, ty: y1 - y0 * k }; }
     const k = C.Z / P.Z;
     if (name === 'face') return { k, tx: (252 + 0.3 * C.ox) - (252 + 0.3 * P.ox) * k, ty: (C.oy - 4) - (P.oy - 4) * k };
     return { k, tx: C.ox - P.ox * k, ty: C.oy - P.oy * k };   // yard and the plant: locked to the world
   }
-  // paints one plane for camera C on a canvas of its own; a generator, so the big ones (the yard, the plant) take several frames
-  function* planeGen(name, sim, weather, C, L, baseK, p) {
-    const near = name === 'near', m = p.m, s = p.s, c = p.c, g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+  function paintPlane(name, sim, weather, C, L, baseK) {
+    const near = name === 'near', m = name === 'sky' ? 0 : PM, vw = W + 2 * m, vh = H + 2 * m;
+    const s = Math.min(near ? RS : RS / 2, Math.sqrt((near ? PLANE_NEAR_PX : PLANE_FAR_PX) / (vw * vh)));
+    let p = planes[name];
+    if (!p || p.c.width !== Math.round(vw * s) || p.c.height !== Math.round(vh * s)) { if (p) drop(p.c); p = planes[name] = { c: off(vw * s, vh * s) }; }
+    const g = p.c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.c.width, p.c.height);
     const B = { x0: -m, x1: W + m, y0: -m, y1: H + m, range: name === 'range', face: name === 'face' };
     if (name === 'sky') {
       const u = baseK.u; g.imageSmoothingQuality = 'low';
-      g.drawImage(layers.bgA, 0, 0, c.width, c.height);
-      if (u > 0.01) { g.globalAlpha = u; g.drawImage(layers.bgB, 0, 0, c.width, c.height); g.globalAlpha = 1; }
-      g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgb(L.col, 0.22); g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
-    } else if (near) yield* sceneParts(g, sim, weather, C, m * s, m * s, s);
+      g.drawImage(layers.bgA, 0, 0, p.c.width, p.c.height);
+      if (u > 0.01) { g.globalAlpha = u; g.drawImage(layers.bgB, 0, 0, p.c.width, p.c.height); g.globalAlpha = 1; }
+      g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgb(L.col, 0.22); g.fillRect(0, 0, p.c.width, p.c.height); g.globalCompositeOperation = 'source-over';
+    } else if (near) drawScene(g, sim, weather, C, m * s, m * s, s);
     else {
       g.setTransform(s, 0, 0, s, m * s, m * s);
-      if (name !== 'yard') drawFar(g, sim, weather, C, L, B); else if (Look.on) yield* Look.yard(g, sim, weather, C, null, B); else drawYard(g, sim, weather, C, B);
-      gradeA(c, L.col);
+      if (name === 'yard') drawYard(g, sim, weather, C, B); else drawFar(g, sim, weather, C, L, B);
+      gradeA(p.c, L.col);
     }
+    p.cam = { Z: C.Z, ox: C.ox, oy: C.oy }; p.key = baseK.key; p.s = s; p.m = m; p.band = false;
+    if (name === 'range' || name === 'face') { const ft = faceTopOf(sim, C), y0 = name === 'range' ? ft + 12 - 460 * rangeScale(C.Z) : ft, y1 = name === 'range' ? ft + 12 : C.oy + C.Z * 1130; p.band = y0 >= -m && y1 <= H + m; }
   }
-  let planeJob = null;
-  function dropPlaneJob() { if (!planeJob) return; planeJob.gen.return(); drop(planeJob.p.c); planeJob = null; }
-  // works on the plane; true: it is there now. all: to the end at once
-  function planeStep(name, sim, weather, C, L, baseK, all) {
-    if (planeJob && (planeJob.name !== name || planeJob.fam !== layerGen)) dropPlaneJob();
-    if (!planeJob) {
-      const near = name === 'near', m = name === 'sky' ? 0 : PM, vw = W + 2 * m, vh = H + 2 * m, s = Math.min(near ? RS : RS / 2, Math.sqrt((near ? PLANE_NEAR_PX : PLANE_FAR_PX) * 0.5 / (vw * vh))), cam = Object.assign({}, C);   // (a little softer while it moves)
-      const p = { c: off(vw * s, vh * s), s, m, key: baseK.key, fam: layerGen, cam: { Z: C.Z, ox: C.ox, oy: C.oy }, band: false };
-      if (name === 'range' || name === 'face') { const ft = faceTopOf(sim, C), y0 = name === 'range' ? ft + 12 - 460 * rangeScale(C.Z) : ft, y1 = name === 'range' ? ft + 12 : C.oy + C.Z * 1130, b = Look.on ? Look.band(name, sim, C) : [y0, y1]; p.band = b[0] >= -m && b[1] <= H + m; }
-      planeJob = { name, fam: layerGen, p, gen: planeGen(name, sim, weather, cam, L, baseK, p) };
-    }
-    let r; Look.quick = true; const t0 = performance.now(); try { do r = planeJob.gen.next(); while (!r.done && (all || performance.now() - t0 < 2)); } finally { Look.quick = false; }
-    flush(planeJob.p.c); if (RC_X.log) note('kameraflate ' + name, r.done ? planeJob.p.c.width * planeJob.p.c.height / 1e6 : 0); if (!r.done) return false;
-    if (planes[name]) drop(planes[name].c); planes[name] = planeJob.p; planeJob = null; return true;
-  }
-  // still covers the view, not scaled too far? soon: it is about to run out
-  function planeFits(p, M) { const a0 = M.k * -p.m, a1x = M.k * (W + p.m), a1y = M.k * (H + p.m); return !p.m || !(M.k < 0.75 || M.k > 1.7 || M.tx + a0 > 0 || M.tx + a1x < W || !(p.band || (M.ty + a0 <= 0 && M.ty + a1y >= H))); }
-  function planeSoon(p, M) { const a0 = M.k * -p.m, a1x = M.k * (W + p.m), a1y = M.k * (H + p.m), e = 90; return !!p.m && (M.k > 1.45 || M.k < 0.85 || M.tx + a0 > -e || M.tx + a1x < W + e || !p.band && (M.ty + a0 > -e || M.ty + a1y < H + e)); }
-  let planeDone = false;
   function planeFor(name, sim, weather, C, L, baseK) {
-    let p = planes[name]; const good = () => { p = planes[name]; if (!p || p.key !== baseK.key && p.fam !== layerGen) return null; const M = planeMap(name, sim, p.cam, C); return planeFits(p, M) ? M : null; };   // (the light may have moved a step: no matter while the view moves)
-    let M = good();
-    // one plane at a time is renewed before it has to be, so they do not all run out in the same frame
-    if (M && !planeDone && (planeJob ? planeJob.name === name : planeSoon(p, M))) { planeDone = true; if (planeStep(name, sim, weather, C, L, baseK)) M = good(); }
-    if (!M && planeJob && planeJob.name === name) { planeDone = true; planeStep(name, sim, weather, C, L, baseK, true); M = good(); }
-    if (!M) { const w = planeJob && planeJob.name !== name ? planeJob : null; if (w) planeJob = null; planeDone = true; planeStep(name, sim, weather, C, L, baseK, true); planeJob = w; p = planes[name]; M = { k: 1, tx: 0, ty: 0 }; }
+    let p = planes[name], M = p && p.key === baseK.key ? planeMap(name, sim, p.cam, C) : null;
+    if (M && p.m) {   // still covers the view, not scaled too far?
+      const a0 = M.k * -p.m, a1x = M.k * (W + p.m), a1y = M.k * (H + p.m);
+      // the mountains and the face are bands: if the whole band was inside the plane, there is nothing
+      // above or below it to miss, and only the sides must stay covered
+      const vOk = p.band || (M.ty + a0 <= 0 && M.ty + a1y >= H);
+      if (M.k < 0.75 || M.k > 1.4 || M.tx + a0 > 0 || M.tx + a1x < W || !vOk) M = null;
+    }
+    if (!M) { paintPlane(name, sim, weather, C, L, baseK); p = planes[name]; M = { k: 1, tx: 0, ty: 0 }; }
     return { p, M };
   }
   // unscaled, a plane is put on whole pixels: a plain copy (an offset by a fraction of a pixel is filtered,
@@ -666,175 +611,53 @@ const Render = (() => {
     const DB = DEV() ? window.RC_DBG || {} : {};
     const hw = Math.ceil(cv.width / 2), hh = Math.ceil(cv.height / 2);
     if (!farC || farC.width !== hw || farC.height !== hh) { drop(farC); farC = off(hw, hh); }
-    const f = farC.getContext('2d'), h = RS / 2; planeDone = false;
+    const f = farC.getContext('2d'), h = RS / 2;
     const ft = faceTopOf(sim, C), gy = C.oy + C.Z * 1130;
-    for (const name of Look.on ? ['sky', 'range', 'yard', 'face'] : ['sky', 'range', 'face', 'yard']) {
+    for (const name of ['sky', 'range', 'face', 'yard']) {
       if ((name === 'range' || name === 'face') && DB.far) continue; if (name === 'yard' && DB.yard) continue;
       // a band that is off the screen now is not placed (nor repainted)
-      if (!Look.on && name === 'range' && (ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
+      if (name === 'range' && (ft + 12 < 0 || ft + 12 - 460 * rangeScale(C.Z) > H || ft <= -10)) continue;
       if (name === 'face' && (gy < 0 || ft > H + 10)) continue;
-      if (name === 'yard' && (Look.on ? gy >= H + 200 : gy >= H)) continue;
+      if (name === 'yard' && gy >= H) continue;
       const { p, M } = planeFor(name, sim, weather, C, L, baseK), k = h * M.k / p.s;
       place(f, p.c, k, (M.tx - M.k * p.m) * h, (M.ty - M.k * p.m) * h);
     }
-    if (Look.on) Look.night(f, sim, C, L, RS / 2);
     ctx.setTransform(1, 0, 0, 1, sx * 0.5, sy * 0.5); ctx.drawImage(farC, 0, 0, cv.width, cv.height);
     if (DB.sc) return;
     const { p, M } = planeFor('near', sim, weather, C, L, baseK), k = RS * M.k / p.s;
     place(ctx, p.c, k, (M.tx - M.k * p.m) * RS + sx * 0.5, (M.ty - M.k * p.m) * RS + sy * 0.5);
   }
-  // the machines he owns, standing in the yard (yard_draw.js fills this in; docs/STATIONS.md tells how to draw there cheaply)
-  const YARD = { key: null, still: null, live: null, lamps: null };
-  const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2', 'cone', 'kjegle', 'power', 'screen2', 'wash', 'rail'];
+  const KIT = ['blast', 'lines', 'early', 'sales', 'stockloader', 'grapple', 'truck2'];
   function drawSceneCached(sim, weather, C, sx, sy, L, dt) {
-    if (RC_X.scene && !PREP) { ctx.fillStyle = '#6f7f8f'; ctx.fillRect(0, 0, cv.width, cv.height); return; }   // (measuring)
-    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), YARD.key && !sim.isPlant ? YARD.key(sim) : '', layerGen, Look.tag].join('|');   // (the title screen's crusher has other upgrades than the save)
+    const u = Math.round(clamp((view.hour - 7.5) / 7, 0, 1) * 40) / 40;
+    const base = [RS, H, weather.kind, sim.tier.id, sim.up.loader, KIT.map(k => +(sim.up[k] || 0)).join(''), u, layerGen].join('|');   // (the title screen's crusher has other upgrades than the save)
     const camK = C.Z.toFixed(4) + '|' + C.ox.toFixed(1) + '|' + C.oy.toFixed(1);
-    if (PREP) { if (sim.isPlant && sim.isPlant !== 'bench') sim.near(ctx, C); scenePrep(sim, weather, C, camK, base); return; }   // (the pictures it is put together from, then the surroundings themselves)
-    sceneAt = placeKey(sim, camK, base);
     if (camK !== camPrev) { camPrev = camK; camStill = 0; } else camStill += dt || 0.016;
-    if (Look.tag !== sceneTag) { sceneTag = Look.tag; sceneCam = null; if (SC) freeScene(SC); SC = null; }   // (the other look starts afresh)
-    sceneShow(sim, weather, C, Math.round(sx * 0.5), Math.round(sy * 0.5), L, dt, camK + '|' + base + '|' + (sim.isPlant ? '' : layers.k), camK, { key: base, u: clamp((view.hour - 7.5) / 7, 0, 1) });
-  }
-  let sceneTag = null;
-  // Leaving the jaw for another machine, or back: the finished surroundings are kept, so the way back is one copy. A machine that is
-  // made ready beforehand gets its own painted too, a band at a time
-  const kept = new Map(), KEEP = typeof navigator !== 'undefined' && navigator.deviceMemory < 4 ? 3 : 7; let sceneAt = '', sceneWas = '', prepS = null;
-  function placeKey(sim, camK, base) { const b = base.split('|'), g = String(layerGen), i = b.lastIndexOf(g); if (i >= 0) b.splice(i, 1); return [sim.isPlant ? 'm' + (sim.isPlant === 'bench' ? 'b' + sim.tier.id : sim.isPlant + (sim.tier.id ?? '')) : 'jaw|' + layerFor, camK, ...b].join('|'); }
-  function keepScene(k, S) {
-    giveBands(S.B); S.B = null; S.hb = S.t = 0; if (S.F) { drop(S.F); S.F = null; }
-    const o = kept.get(k); if (o === S) return; if (o) freeScene(o); kept.delete(k); kept.set(k, S); for (const [k0, S0] of kept) { if (kept.size <= KEEP) break; if (k0 === sceneAt || k0 === k || k0.startsWith('jaw')) continue; kept.delete(k0); freeScene(S0); } }
-  function scenePrep(sim, weather, C, camK, base) {
-    const at = placeKey(sim, camK, base); if (kept.has(at)) return; const bench = sim.isPlant === 'bench', old = { bgA: layers.bgA, bgB: layers.bgB, range: layers.range, face: layers.face, gravel: layers.gravel };
-    // the far scene it will stand in: the machines' own (stationPrep has it ready), or the jaw's
-    if (bench ? !layers.bgA || !layers.face || layers.skyKey === 'plant' : !(prePl || layers.skyKey === 'plant')) return;
-    if (!bench) { const f = faceC.get('plant' + weather.kind), g = gravC.get(gravKeyOf(weather)); if (!f || !g) return; if (prePl) { layers.bgA = prePl.bgA; layers.bgB = prePl.bgB; layers.range = prePl.range; } layers.face = f; layers.gravel = g; }
-    try {
-      if (!prepS || prepS.at !== at) { if (prepS) { prepS.J.gen && prepS.J.gen.return(); giveBands(prepS.J.S); } prepS = { at, J: newJob('prep', sim, weather, C, view.hour, '', camK) }; }
-      const J = prepS.J; if (sceneWork(1e5, J)) { keepScene(at, { q: J.q, h: J.hour, A: J.S, F: null, f: 0, B: null, hb: 0, t: 0 }); prepS = null; }
-    } finally { Object.assign(layers, old); }
-    made();
-  }
-  // ---------- the surroundings (26.12.2026): finished pictures, never painted anew in one go ----------
-  // They used to be painted again at every step of the light, 20 to 40 times a shift, each time the whole screen: that was felt as
-  // small jerks. Now the surroundings are painted for a few hours of the day only (knots: morning, noon, afternoon, and where it gets
-  // light or dark), in bands across the screen, each on a canvas of its own (at most one band a picture), long before they are needed.
-  // What is shown (M) is the one for the last hour (A) with the one for the next (B) laid thinly over it, brought up to date one
-  // band at a time: the light changes evenly and a picture costs one copy of the surroundings, as before.
-  // Moving: the last picture is pushed along until the planes are there (one at a time), and the exact one is painted in bands again.
-  let scr = null;   // the screen's own context
-  // drawing on a hidden canvas is saved up by the browser and rastered when the canvas is first used: use one pixel of it now (it is
-  // painted over), so a part's raster falls in its own picture. (On the screen's canvas: a tiny one of its own may be kept by the
-  // processor, and then every use of it fetches the picture back from the graphics chip)
-  function flush(c) { scr.setTransform(1, 0, 0, 1, 0, 0); scr.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); }
-  const BAND_PX = () => Look.on ? 0.55e5 : 1.15e5, TOPM = 8, BOTM = 2;   // a band's size; what it has above (for lit edges) and below (no gap when the picture is stretched)
-  let sceneKey = '', sceneCam = null, sceneCk = '', sceneH = 0, moveN = 0, SC = null, sJob = null, mixI = 0; const PL = ['sky', 'range', 'yard', 'face', 'near'], spareC = [];
-  function bandC(w, h) { for (let i = 0; i < spareC.length; i++) if (spareC[i].width === w && spareC[i].height === h) return spareC.splice(i, 1)[0]; for (let i = spareC.length - 1; i >= 0; i--) if (spareC[i].width !== w) { drop(spareC[i]); spareC.splice(i, 1); } return off(w, h); }
-  function giveBands(L) { if (L) for (const c of L) if (c) { if (spareC.length < 40) spareC.push(c); else drop(c); } }
-  function bandsOf() { const n = Math.max(1, Math.ceil(cv.width * cv.height / BAND_PX())); return { w: cv.width, h: cv.height, n, bh: Math.ceil(cv.height / n / 2) * 2 }; }
-  // one band: q is the plan (bandsOf), i which one, u how far the day has come. A generator
-  let farB = null;
-  function* bandGen(sim, weather, C, L, u, q, i, c) {
-    const y0 = i * q.bh - TOPM, hw = Math.ceil(q.w / 2), hh = c.height / 2, fh = Math.max(hh, Math.ceil(17000 / hw)), h = RS / 2, DB = DEV() && window.RC_DBG || RC_X; if (!farB || farB.width !== hw || farB.height !== fh) { drop(farB); farB = off(hw, fh); }   // (fh: a canvas under 128 x 129 pixels is not on the graphics chip, and every picture copied into it would be read back first)
-    const f = farB.getContext('2d'), fy = -y0 / 2, B = (r, a) => ({ x0: 0, x1: 720, y0: 0, y1: H, range: r, face: a, v0: y0 / RS, v1: (y0 + c.height) / RS }), lay = () => f.setTransform(h, 0, 0, h, 0, fy);
-    f.setTransform(1, 0, 0, 1, 0, fy); f.imageSmoothingQuality = 'low'; f.drawImage(layers.bgA, 0, 0, hw, Math.ceil(q.h / 2)); if (u > 0.001) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, Math.ceil(q.h / 2)); f.globalAlpha = 1; }
-    lay(); if (!DB.far) drawFar(f, sim, weather, C, L, B(true, false)); yield;
-    if (!Look.on) { if (!DB.far) drawFar(f, sim, weather, C, L, B(false, true)); yield; if (!DB.yard) drawYard(f, sim, weather, C); yield; }
-    else { yield* Look.yard(f, sim, weather, C, L, B(false, false)); yield; drawFar(f, sim, weather, C, L, B(false, true)); yield; }
-    f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'soft-light'; f.fillStyle = rgb(L.col, 0.22); f.fillRect(0, 0, hw, hh); f.globalCompositeOperation = 'source-over'; if (Look.on) Look.night(f, sim, C, L, h, fy);
-    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(farB, 0, 0, hw, hh, 0, 0, c.width, c.height); yield;
-    if (!DB.sc) yield* sceneParts(g, sim, weather, C, 0, -y0, RS);
-  }
-  // hours to paint for: between two of them the light goes evenly (it bends at noon, and where night begins and ends)
-  function nextKnot(h) { const K = [11, 15, 19.2], m = view.month; if (m != null) K.push(SUNRISE[m] + 0.5, SUNSET[m] - 0.5, SUNSET[m] + 0.8); let b = 99; for (const k of K) if (k > h + 0.25 && k < b && k <= 19.2) b = k; return b < 99 ? b : 0; }
-  function dropSJob() { if (!sJob) return; sJob.gen && sJob.gen.return(); giveBands(sJob.S); sJob = null; Look.bandY = 0; Look.bandH = 0; }
-  // works on the job for about ms; true when it is finished
-  // a plant that came back with its finished surroundings may lack the pictures they are put together from: one of them a picture
-  let nearG = null;
-  function nearReady(J) {
-    if (J.near || !J.sim.isPlant || J.sim.isPlant === 'bench' || !J.sim.near) return true; if (!nearG) nearG = off(8, 8).getContext('2d');
-    PREP = { until: 0 }; try { swapCtx(nearG, () => J.sim.near(nearG, J.C)); J.near = true; } catch (e) { if (e !== STOP) throw e; } finally { PREP = null; } return !!J.near;
-  }
-  function sceneWork(ms, J = sJob) {
-    if (ms < 1e5 && !nearReady(J)) return false;
-    const now = ms < 1e5; if (now && performance.now() < (J.rest || 0)) return false;   // (after a dear step the next pictures are left alone)
-    const px = J.q.w * J.q.bh * (Look.on ? 3.4 : 1.3); if (now) { if (!room(px)) return false; spend(px); } const t0 = performance.now(), h0 = view.hour; view.hour = J.hour;
-    try { for (;;) {
-      if (!J.gen) { const c = bandC(J.q.w, J.q.bh + TOPM + BOTM); J.S.push(c); J.gen = bandGen(J.sim, J.weather, J.C, J.L, J.u, J.q, J.S.length - 1, c); }
-      Look.bandY = (J.S.length - 1) * J.q.bh - TOPM; Look.bandH = J.q.h; const t1 = performance.now(), r = J.gen.next();
-      if (r.done) { J.gen = null; flush(J.S[J.S.length - 1]); }
-      const t2 = performance.now(), c = t2 - t1; J.cost = Math.max((J.cost || 0) * 0.8, c); note('omgivelser', r.done ? J.q.w * J.q.bh / 1e6 : 0, c); if (c > 4) note('dyrt steg i omgivelser, nr ' + (J.k || 0), 0, c); J.k = r.done ? 0 : (J.k || 0) + 1;
-      if (r.done) { if (now && J.cost > 4) J.rest = t2 + Math.min(120, J.cost * (J.kind === 'next' ? 5 : 1.5)); if (J.S.length === J.q.n) return true; if (ms < 1e6) return false; }
-      else if (t2 - t0 > ms || now && t2 - t0 + J.cost > 4) { if (now && J.cost > 4) J.rest = t2 + Math.min(120, J.cost * (J.kind === 'next' ? 5 : 1.5)); return false; }
-    } } finally { view.hour = h0; Look.bandY = 0; Look.bandH = 0; }
-  }
-  const startJob = (...a) => { dropSJob(); sJob = newJob(...a); };
-  function newJob(kind, sim, weather, C, hour, key, camK) { const h0 = view.hour; view.hour = hour; const J = { kind, key, camK, sim, weather, C: Object.assign({}, C), hour, L: lightAt(hour, weather), u: clamp((hour - 7.5) / 7, 0, 1), q: bandsOf(), S: [], gen: null }; view.hour = h0; return J; }
-  function takeJob(key, camK, C) { const old = SC; sceneWas = sceneAt; SC = { q: sJob.q, h: sJob.hour, A: sJob.S, F: old && old.F && old.F.width === sJob.q.w && old.F.height === sJob.q.h ? old.F : null, f: 0, B: null, hb: 0, t: 0, ck: camK }; if (SC.F) old.F = null; sJob = null; if (old) freeScene(old); sceneKey = key; sceneCk = camK; SC.cam = sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; }
-  function freeScene(S) { drop(S.F); S.F = null; giveBands(S.A); giveBands(S.B); }
-  // puts the shown picture on the screen, at x, y and k times its size
-  function putScene(x, y, kx, ky = kx) {
-    const S = SC, q = S.q, one = kx === 1 && ky === 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (S.f >= q.n) { if (one) ctx.drawImage(S.F, x, y); else ctx.drawImage(S.F, 0, 0, q.w, q.h, x, y, q.w * kx, q.h * ky); return; }
-    for (let i = 0; i < q.n; i++) { const Y = i * q.bh, h = Math.min(q.bh, q.h - Y); if (h <= 0) break; if (one) ctx.drawImage(S.A[i], 0, TOPM, q.w, h, x, y + Y, q.w, h); else { const e = i < q.n - 1 ? BOTM : 0; ctx.drawImage(S.A[i], 0, TOPM, q.w, h + e, x, y + Y * ky, q.w * kx, (h + e) * ky); } }
-  }
-  // The light: what is shown is one picture (F), so the surroundings cost a phone one copy from one canvas. It is put together from the
-  // finished bands, a few a picture, and then follows the hour, one band every third picture. Until it is whole the bands are shown
-  function fillBand(S, i) {
-    const q = S.q, Y = i * q.bh, h = Math.min(q.bh, q.h - Y); if (h <= 0) return; const g = S.F.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(S.A[i], 0, TOPM, q.w, h, 0, Y, q.w, h);
-    if (S.B && S.t > 0) { g.globalAlpha = S.t; g.drawImage(S.B[i], 0, TOPM, q.w, h, 0, Y, q.w, h); g.globalAlpha = 1; } note('lys', q.w * h / 1e6);
-  }
-  function sceneFill() {
-    const S = SC, q = S.q; if (S.f >= q.n) return; if (!S.F) { S.F = off(q.w, q.h); S.f = 0; }
-    for (let n = 0; n < (Look.on ? 2 : 1) && S.f < q.n && room(q.w * q.bh); n++) { spend(q.w * q.bh); fillBand(S, S.f++); }
-  }
-  function sceneLight() {
-    const S = SC; if (!S.B) return; const want = clamp((view.hour - S.h) / (S.hb - S.h), 0, 1); S.t += clamp(want - S.t, -0.0015, 0.0015);
-    if (S.t > 0.997) { giveBands(S.A); S.A = S.B; S.h = S.hb; S.B = null; S.t = 0; return; }   // the hour of B: it is the new A
-    if (S.f < S.q.n || frameNo % 3 || !room(1e5)) return; spend(S.q.w * S.q.bh); fillBand(S, mixI = (mixI + 1) % S.q.n);
-  }
-  const dropPlanes = () => { dropPlaneJob(); for (const n in planes) { drop(planes[n].c); delete planes[n]; } };
-  function sceneShow(sim, weather, C, sx, sy, L, dt, key, camK, baseK) {
-    const show = () => { if (SC.q.w === cv.width && SC.q.h === cv.height) putScene(sx, sy, 1); else putScene(sx, sy, cv.width / SC.q.w, cv.height / SC.q.h); };
-    { const place = (k) => k.slice(0, k.indexOf('|')); if (SC && sceneWas && place(sceneWas) !== place(sceneAt)) { dropSJob(); dropPlanes(); if (sceneH === H) keepScene(sceneWas, SC); else freeScene(SC); SC = null; } }   // another place: this one is kept for the way back
-    if (!SC && kept.has(sceneAt)) { const S = kept.get(sceneAt); kept.delete(sceneAt); if (S.q.w === cv.width && S.q.h === cv.height) { SC = S; sceneWas = sceneAt; sceneKey = key; sceneCk = SC.ck = camK; SC.cam = sceneCam = { Z: C.Z, ox: C.ox, oy: C.oy }; sceneH = H; } else freeScene(S); }
-    // (a screen a little higher or lower, a bar that came or went, or the rounding of another resolution: stretched until the new one is painted)
-    if (SC && sceneH !== H && Math.abs(sceneH / H - 1) < 0.05) { sceneH = H; sceneKey = ''; }
-    if (SC && !sceneCam && SC.cam && sceneH === H) { sceneCam = SC.cam; sceneCk = SC.ck; }   // (the same place after something else was painted in between: what it has is shown until the new is done)
-    if (!SC || !sceneCam || sceneH !== H) {   // the first picture (or a screen of another shape): at once. Another resolution only stretches the old one for a moment
-      note('hele omgivelsene (' + (!SC ? 'nytt sted' : sceneH !== H ? 'ny høyde' : 'nytt kamera') + ')', 0); startJob('now', sim, weather, C, view.hour, key, camK); sceneWork(1e9); takeJob(key, camK, C); show(); return;
+    const key = camK + '|' + base;
+    // moving: place the planes (the first frame of a move paints them)
+    if (key !== sceneKey && sceneC && camStill < 0.12) { drawPlanes(sim, weather, C, sx, sy, L, { key: base, u }); planeIdle = 0; return; }
+    // still for a while: let the planes go
+    if ((planeIdle += dt || 0.016) > 3) for (const n in planes) { drop(planes[n].c); delete planes[n]; }
+    if (key !== sceneKey || !sceneC) {
+      if (!sceneC || sceneC.width !== cv.width || sceneC.height !== cv.height) { drop(sceneC); sceneC = off(cv.width, cv.height); }
+      // the far scene (sky, mountains, quarry face, yard) is soft anyway: paint it at half resolution
+      const hw = Math.ceil(cv.width / 2), hh = Math.ceil(cv.height / 2);
+      if (!farC || farC.width !== hw || farC.height !== hh) { drop(farC); farC = off(hw, hh); }
+      const f = farC.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.imageSmoothingQuality = 'low';
+      f.drawImage(layers.bgA, 0, 0, hw, hh);
+      if (u > 0.01) { f.globalAlpha = u; f.drawImage(layers.bgB, 0, 0, hw, hh); f.globalAlpha = 1; }
+      f.setTransform(RS / 2, 0, 0, RS / 2, 0, 0);
+      const DB = DEV() ? window.RC_DBG || {} : {};
+      if (!DB.far) drawFar(f, sim, weather, C, L);
+      if (!DB.yard) drawYard(f, sim, weather, C);
+      // light grade baked in (cheap at half size)
+      f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'soft-light'; f.fillStyle = rgb(L.col, 0.22); f.fillRect(0, 0, hw, hh); f.globalCompositeOperation = 'source-over';
+      const g = sceneC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(farC, 0, 0, sceneC.width, sceneC.height);
+      if (!DB.sc) drawScene(g, sim, weather, C, 0, 0);
+      sceneKey = key;
     }
-    if (key === sceneKey) {
-      if (sJob && (sJob.kind !== 'next' || sJob.key !== key)) dropSJob();
-      if ((planeIdle += dt || 0.016) > 4) dropPlanes(); moveN = 0;
-      if (!SC.B) { const k = nextKnot(Math.max(SC.h, view.hour)); if (!sJob && k) startJob('next', sim, weather, C, k, key, camK); if (sJob && sceneWork(1.5)) { SC.B = sJob.S; SC.hb = sJob.hour; SC.h = Math.min(SC.h, SC.hb - 0.1); sJob = null; } } else sceneLight();
-      sceneFill(); show(); return;
-    }
-    // a jump (Show all, Close-up), not a finger: the new picture is painted from the first frame, a band in each, and does not wait for the view to rest or for a quiet moment:
-    // a tenth of a second and not half a second of drawn-out edges
-    if (jumped && !sim.isPlant && sceneCk !== camK) { jumped = false; rush = camK; } if (rush !== camK) rush = '';
-    if (sceneCk === camK || camStill >= 0.12 || rush) {   // the view is still, but it is another picture: painted behind the old one (or the planes)
-      // (mq: the machine's own layers are being painted in another detail, and a piece of one stands in the surroundings: those first)
-      if ((!mq || rush) && (!sJob || sJob.key !== key)) startJob('now', sim, weather, C, view.hour, key, camK);
-      if ((!mq || rush) && sceneWork(rush ? 2e5 : 3)) { rush = ''; takeJob(key, camK, C); show(); return; }
-    } else dropSJob();
-    if (sceneCk === camK) { show(); return; }
-    planeIdle = 0;
-    // are the planes there? until then the last picture is pushed along, its edges drawn out
-    let todo = null; for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) { todo = n; break; }
-    if (todo) {
-      // pushed along, everything in the picture follows the machine, the hills and the sky too: right for a small move only. Further than that the quarry
-      // face would fill the screen for a moment and be gone again, so the rest of the planes are painted now
-      const k1 = C.Z / sceneCam.Z, out = Math.max(Math.abs(k1 - 1) * 600, Math.abs(C.ox - sceneCam.ox * k1 - 360 * (1 - k1)), Math.abs(C.oy - sceneCam.oy * k1 - H / 2 * (1 - k1)));
-      if (out > 45) { for (const n of PL) if (!planes[n] || planes[n].fam !== layerGen) planeStep(n, sim, weather, C, L, baseK, true); drawPlanes(sim, weather, C, sx * 2, sy * 2, L, baseK); return; }
-      if (moveN++ > 0) planeStep(todo, sim, weather, C, L, baseK);
-      const k = C.Z / sceneCam.Z, w = cv.width, h = cv.height, x = (C.ox - sceneCam.ox * k) * RS + sx, y = (C.oy - sceneCam.oy * k) * RS + sy, xr = x + w * k, yb = y + h * k, q = SC.q, kx = w / q.w * k, ky = h / q.h * k; putScene(x, y, kx, ky);
-      // what the pushed picture does not reach is filled with its own edge, drawn out
-      const lh = q.h - (q.n - 1) * q.bh; if (y > 0) ctx.drawImage(SC.A[0], 0, TOPM, q.w, 2, x, 0, w * k, y + 1); if (yb < h) ctx.drawImage(SC.A[q.n - 1], 0, TOPM + lh - 2, q.w, 2, x, yb - 1, w * k, h - yb + 1);
-      if (x > 0 || xr < w) for (let i = 0; i < q.n; i++) { const Y = i * q.bh, bh = Math.min(q.bh, q.h - Y); if (x > 0) ctx.drawImage(SC.A[i], 0, TOPM, 2, bh, 0, y + Y * ky, x + 1, bh * ky + 1); if (xr < w) ctx.drawImage(SC.A[i], q.w - 2, TOPM, 2, bh, xr - 1, y + Y * ky, w - xr + 1, bh * ky + 1); }
-      return;
-    }
-    drawPlanes(sim, weather, C, sx * 2, sy * 2, L, baseK);
+    ctx.setTransform(1, 0, 0, 1, sx * 0.5, sy * 0.5); ctx.drawImage(sceneC, 0, 0);
   }
   // the site pickup parked by the stockpiles, side view at true size, nose to the left: a dark grey double cab with
   // black arch flares, a roll bar on the bed, roof rails, the amber beacon of a quarry vehicle and the company's name
@@ -934,7 +757,7 @@ const Render = (() => {
       x += w + P(120);
     }
     // the site pickup parked left of the plant: 5.3 m long, 1.93 m high to the beacon
-    if (!Look.on) { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi && sim.up.cone ? 18200 : sim.up.vsi || sim.up.cone ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
+    { const L = P(5300), PS = sim.pileShape(), x0 = Math.min(sim.stacker().head.x - P(sim.up.vsi ? 14000 : sim.up.kjegle || sim.up.hsi ? 10600 : sim.up.sikt ? 9000 : 6500), PS.stock && PS.stock.R > 0 ? PS.stock.cx - PS.stock.R - P(1500) : Infinity) - L;
       drawPickup(g, x0, gy, P, sim.save && sim.save.company);
     }
   }
@@ -948,7 +771,7 @@ const Render = (() => {
       g.strokeStyle = '#15171a'; g.lineWidth = 5; g.beginPath(); g.moveTo(x + 18, y + h); g.lineTo(x + 18, 864); g.moveTo(x + 50, y + h); g.lineTo(x + 50, 864); g.stroke();
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 4, y + 5, w, h);
       const c = g.createLinearGradient(x, 0, x + w, 0); c.addColorStop(0, '#d9dcd8'); c.addColorStop(1, '#a9adaa'); g.fillStyle = c; g.fillRect(x, y, w, h);
-      g.strokeStyle = '#5b5f60'; g.lineWidth = 2; g.strokeRect(x + 3, y + 3, w - 6, h - 6); if (Look.on) LookM.glossy(g, x, y, w, h);
+      g.strokeStyle = '#5b5f60'; g.lineWidth = 2; g.strokeRect(x + 3, y + 3, w - 6, h - 6);
       g.fillStyle = '#10201a'; g.fillRect(x + 11, y + 12, 44, 24); g.fillStyle = '#6fe08a'; g.font = '700 17px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText('Hz', x + 33, y + 30);
       for (const [dx, col] of [[17, '#46d06a'], [33, '#e9b11c'], [49, '#c0281e']]) { g.fillStyle = col; g.beginPath(); g.arc(x + dx, y + 49, 4.5, 0, TAU); g.fill(); }
       g.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 0; i < 5; i++) g.fillRect(x + 13, y + 68 + i * 7, 40, 3);
@@ -965,14 +788,13 @@ const Render = (() => {
   }
   // on the benches of the quarry face: the drill rig (blast plan) and the extra crushing lines. They hang on the face
   // (same parallax), a little bigger than the distance says so they can be made out in "Show all"
-  function drawBenches(g, sim, C, sf, faceTop, B, o) {   // o: scale and parallax of the New look
+  function drawBenches(g, sim, C, sf, faceTop, B) {
     const up = sim.up; if (!up.blast && !up.lines) return;
-    const mm = sim.mmpx, E = plantBox(sim), Wm = (E.x1 - E.x0) * mm, mid = (E.x0 + E.x1) / 2 * mm, k = o ? o.k : 0.55 * C.Z / mm, kp = o ? o.kp : 0.3;
-    const put = (frac, v, draw) => { const x = 360 + (mid + frac * Wm / kp - C.cx * mm) * sf, y = faceTop + v * 1000 * sf; if (x < B.x0 - 14000 * k || x > B.x1 + 14000 * k) return; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
-    const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); if (Look.on) LookM.lit(g, p.map(([x, y]) => [x, -y]), c); };
+    const mm = sim.mmpx, E = plantBox(sim), Wm = (E.x1 - E.x0) * mm, mid = (E.x0 + E.x1) / 2 * mm, k = 0.55 * C.Z / mm;
+    const put = (frac, v, draw) => { const x = 360 + (mid + frac * Wm / 0.3 - C.cx * mm) * sf, y = faceTop + v * 1000 * sf; if (x < B.x0 - 14000 * k || x > B.x1 + 14000 * k) return; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
+    const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); };
     const shade = (r) => { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, r, 260, 0, 0, TAU); g.fill(); };
-    const Y = Yard.on(sim), HI = Look.on ? 14.1 : 0.4;   // (behind the machines on their bench: up on the next one, in the gaps between them)
-    if (up.blast) put(Y ? 0.31 : -0.3, Y ? HI : 14.1, () => {
+    if (up.blast) put(-0.3, 14.1, () => {
       shade(3600);
       for (let i = 0; i < 5; i++) poly('#ef6b16', [2600 + i * 1100, 0], [2760 + i * 1100, 0], [2680 + i * 1100, 700]);         // the marked, loaded holes
       poly('#1f1f1f', [-2100, 0], [1300, 0], [1500, 350], [1300, 750], [-2100, 750], [-2300, 350]);
@@ -982,7 +804,7 @@ const Render = (() => {
       poly('#e0a21d', [2150, 150], [2500, 150], [2500, 8600], [2150, 8600]); poly('#5a5d60', [2270, 0], [2380, 0], [2380, 7800], [2270, 7800]); poly('#26282b', [2050, 5200], [2600, 5200], [2600, 6100], [2050, 6100]);
     });
     const paint = [[58, 104, 150], [74, 122, 84]];
-    for (let i = 0; i < Math.min(2, up.lines || 0); i++) put((Y ? [-0.01, -0.17] : [0.23, -0.08])[i], Y ? HI : 27.9, () => {
+    for (let i = 0; i < Math.min(2, up.lines || 0); i++) put([0.23, -0.08][i], 27.9, () => {
       const c = rgb(paint[i]), d = rgb(mixc(paint[i], [0, 0, 0], 0.35));
       shade(8200);
       poly('#a39b8c', [-9800, 0], [-4700, 0], [-7250, 1900]); poly('#8b8375', [-7250, 1900], [-4700, 0], [-6600, 0]);           // its pile
@@ -1009,15 +831,13 @@ const Render = (() => {
   // the second truck, and the grapple with its armourstone. Row A stands 4.8 m in front of the plant, row B 11.3 m.
   function drawYardKit(sim, weather, C) {
     const up = sim.up; if (!(up.early || up.sales || up.stockloader || up.truck2 || up.grapple)) return;
-    const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130 + P(4800), yB = 1130 + P(11300), top = H + (Look.on ? 300 : PM);
+    const mm = sim.mmpx, P = (v) => v / mm, E = plantBox(sim), yA = 1130 + P(4800), yB = 1130 + P(11300), top = H + PM;
     const vis = (y, h) => C.oy + (y - P(h)) * C.Z < top;
     if (!vis(yA, 4200)) return;
-    const kA = Look.on ? Look.size(sim, yA) : 1, kB = Look.on ? Look.size(sim, yB) : 1;   // (New: a little bigger the nearer it stands)
-    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); if (Look.on) { const s = Look.size(sim, y); ctx.scale(s / mm, s / mm); Look.shade(ctx, w); } else { ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); } draw(); ctx.restore(); };
-    const near = (x, y, s, draw) => { if (s === 1) { draw(); return; } ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y); draw(); ctx.restore(); };
-    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(ctx, x, -y - h, w, h, c); };                 // y: up from the ground, mm
-    const poly = (c, ...p) => { ctx.fillStyle = c; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)); ctx.closePath(); ctx.fill(); if (Look.on) LookM.lit(ctx, p.map(([x, y]) => [x, -y]), c); };
-    const grad = (x, y, w, h, a, b) => { const g = ctx.createLinearGradient(0, -y - h, 0, -y); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(ctx, x, -y - h, w, h, a === '#ffe9ae' ? 'rgba' : a); };
+    const at = (x, y, w, draw) => { ctx.save(); ctx.translate(x, y); ctx.scale(1 / mm, 1 / mm); ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(w / 2, 30, w * 0.54, 230, 0, 0, TAU); ctx.fill(); draw(); ctx.restore(); };
+    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, -y - h, w, h); };                 // y: up from the ground, mm
+    const poly = (c, ...p) => { ctx.fillStyle = c; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)); ctx.closePath(); ctx.fill(); };
+    const grad = (x, y, w, h, a, b) => { const g = ctx.createLinearGradient(0, -y - h, 0, -y); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(x, -y - h, w, h); };
     const label = (t, x, y, fs, c, maxW) => { ctx.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; const w = ctx.measureText(t).width; if (w > maxW) ctx.font = `700 ${fs * maxW / w}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = c; ctx.fillText(t, x, -y); };
     const cabin = (w, a, b) => {
       for (const x of [150, w - 450]) rect(x, 0, 300, 260, '#6b6a66');
@@ -1025,20 +845,20 @@ const Render = (() => {
       rect(-70, 2680, w + 140, 130, '#4a4e52');
     };
     const window_ = (x, y, w, h) => { rect(x - 60, y - 60, w + 120, h + 120, '#f3f1ea'); grad(x, y, w, h, '#ffe9ae', '#e8bf6a'); rect(x + w / 2 - 25, y, 50, h, '#f3f1ea'); };
-    const wheel = (x, r, rim) => { if (Look.on) { LookM.wheelArt(ctx, x, -r, r, rim); return; } ctx.fillStyle = '#17181a'; ctx.beginPath(); ctx.arc(x, -r, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b2d30'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(x, -r, r * 0.86, 0, TAU); ctx.stroke(); ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(x, -r, r * 0.5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(x, -r, r * 0.2, 0, TAU); ctx.fill(); };
+    const wheel = (x, r, rim) => { ctx.fillStyle = '#17181a'; ctx.beginPath(); ctx.arc(x, -r, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b2d30'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(x, -r, r * 0.86, 0, TAU); ctx.stroke(); ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(x, -r, r * 0.5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(x, -r, r * 0.2, 0, TAU); ctx.fill(); };
     let x = E.x0 + P(900);
     if (up.sales) { at(x, yA, 5600, () => {
       cabin(5600, '#f0ede4', '#c9c4b6');
       rect(500, 250, 950, 2050, '#2f5d8a'); rect(650, 1300, 650, 800, '#ffe2a0'); rect(400, 0, 1150, 240, '#8a8680');
       window_(1950, 1150, 1300, 950); window_(3750, 1150, 1300, 950);
-      rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label(I18N.t('SALES OFFICE'), 2800, 3020, 560, '#f4f1e8', 3500);
-    }); x += P(6700) * kA; }
+      rect(900, 2810, 3800, 800, '#1f2326'); rect(900, 2810, 3800, 70, '#ffb000'); label('SALES OFFICE', 2800, 3020, 560, '#f4f1e8', 3500);
+    }); x += P(6700); }
     if (up.early) { at(x, yA, 3000, () => {
       cabin(3000, '#e0a21d', '#a87412'); rect(300, 250, 850, 2000, '#3a3f45'); window_(1550, 1100, 1050, 850);
       // the clock: six o'clock, when the driver starts
       ctx.fillStyle = '#2b2d30'; ctx.beginPath(); ctx.arc(1500, -3250, 520, 0, TAU); ctx.fill(); ctx.fillStyle = '#f7f4ea'; ctx.beginPath(); ctx.arc(1500, -3250, 430, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 80; ctx.beginPath(); ctx.moveTo(1500, -3620); ctx.lineTo(1500, -2990); ctx.stroke();
-    }); x += P(4100) * kA; }
+    }); x += P(4100); }
     if (up.stockloader) at(Math.max(x, Math.min(sim.stacker().head.x - P(1500), E.x1 - P(8200))), yA, 7400, () => {
       const Y = '#e8b024', D = '#a87a10', K = '#26282b';
       wheel(5500, 800, Y); 
@@ -1059,156 +879,45 @@ const Render = (() => {
       const x0 = E.x0 + P(900), n = clamp(4 + Math.round(((sim.save && sim.save.stock && sim.save.stock.armour) || 0) / 60), 4, 9);   // the stack follows what is in stock
       const B = [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2]];
       at(x0, yB, 6000, () => { for (let i = 0; i < n; i++) { const [a, b] = B[i]; block(850 + a * 1430, -520 - b * 960, 1480, 1060, col, i + 1); } });
-      at(x0 + P(10400), yB, 3600, () => {}); near(x0 + P(12000), yB, kB, () => drawGrapple(sim, x0 + P(12000), yB, col));
+      at(x0 + P(10400), yB, 3600, () => {}); drawGrapple(sim, x0 + P(12000), yB, col);
     }
-    if (up.truck2) { const lv = up.loader || 0, L = sim.trGeom().spec.L + [4100, 4000, 2500, 2700][lv]; const tx = E.x1 - P(L + 900) * kB; at(tx, yB, L, () => {}); near(tx, yB, kB, () => drawTruck(sim, weather, { x: tx, y: yB })); }
-  }
-  // ---------- the big plant (24.12.2026): cones, washing plant, transformer station, rail ----------
-  // Painted into the cached scene like the rest of the yard, so it costs nothing per frame. Units: mm, y up from the ground.
-  function kitPen(sim) {
-    const mm = sim.mmpx, g = ctx, P = (v) => v / mm;
-    const K = {
-      P, at: (x, y, w, draw, sh = 230) => { g.save(); g.translate(x, y); if (Look.on) { const s = Look.size(sim, y); g.scale(s / mm, s / mm); if (w) Look.shade(g, w, 3000); draw(); g.restore(); return; } g.scale(1 / mm, 1 / mm); if (w) { g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(w / 2, 30, w * 0.54, sh, 0, 0, TAU); g.fill(); } draw(); g.restore(); },
-      rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, -y - h, w, h); if (Look.on) LookM.litRect(g, x, -y - h, w, h, c); },
-      poly: (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.closePath(); g.fill(); if (Look.on) LookM.lit(g, p.map(([x, y]) => [x, -y]), c); },
-      line: (c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, -y) : g.moveTo(x, -y)); g.stroke(); },
-      disc: (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, -y, r, 0, TAU); g.fill(); },
-      // a round thing seen from the side: lit from the left, dark at the right edge
-      tube: (x, y, w, h, col, w2 = w) => { const s = g.createLinearGradient(x, 0, x + w, 0); s.addColorStop(0, rgb(mixc(col, [0, 0, 0], 0.25))); s.addColorStop(0.28, rgb(mixc(col, [255, 255, 255], 0.28))); s.addColorStop(0.6, rgb(col)); s.addColorStop(1, rgb(mixc(col, [0, 0, 0], 0.45))); g.fillStyle = s; const d = (w - w2) / 2; g.beginPath(); g.moveTo(x, -y); g.lineTo(x + w, -y); g.lineTo(x + w - d, -y - h); g.lineTo(x + d, -y - h); g.closePath(); g.fill(); },
-      label: (t, x, y, fs, c, maxW) => { g.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; const w = g.measureText(t).width; if (w > maxW) g.font = `700 ${fs * maxW / w}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = c; g.fillText(t, x, -y); },
-      rail: (x0, x1, y) => { K.line('#c9a227', 70, [x0, y + 1050], [x1, y + 1050]); K.line('#c9a227', 45, [x0, y + 560], [x1, y + 560]); for (let x = x0; x <= x1 + 1; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 1300))) K.line('#c9a227', 60, [x, y], [x, y + 1050]); },
-      belt: (x0, y0, x1, y1, legs = 3) => { for (let i = 1; i <= legs; i++) { const k = i / (legs + 0.6), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; K.line('#33363a', 150, [x, 0], [x, y - 150]); }
-        K.line('#4a4e53', 420, [x0, y0 - 120], [x1, y1 - 120]); K.line('#17181a', 150, [x0, y0 + 130], [x1, y1 + 130]); K.disc(x0, y0 + 40, 260, '#5b6066'); K.disc(x1, y1 + 40, 260, '#5b6066'); }
-    };
-    return K;
-  }
-  // behind the stockpiles, beside the screen: the bigger cones (up.cone 1: 250 kW, 2: 600 kW) in place of the first one, and the washing plant
-  function drawBigPlant(sim, C) {
-    const up = sim.up, lv = up.kjegle && !Yard.on(sim) ? up.cone || 0 : 0; if (!(lv || up.screen2 || up.power)) return;
-    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), hx = sim.stacker().head.x, gy = 1130;
-    if (up.screen2) {
-      // two long stackers from under the screen, out over the piles
-      at(hx - P(3600), gy, 0, () => { belt(0, 1700, -7600, 5200, 3); belt(-600, 1200, -13200, 4300, 4); });
-    }
-    if (lv) {
-      const k = lv === 2 ? 1.32 : 1, paint = sim.tier.paint[0], c = (paint[0] + paint[1] + paint[2] < 160) ? [120, 124, 128] : paint, dk = rgb(mixc(c, [0, 0, 0], 0.35));
-      at(hx - P(7700 + (k - 1) * 2600), gy, 0, () => {
-        const g = ctx; g.scale(k, k);
-        // the concrete stand and the steel deck the cone sits on
-        poly('#8b867c', [-2100, 0], [-1700, 2300], [-900, 2300], [-900, 0]); poly('#77726a', [900, 0], [900, 2300], [1700, 2300], [2100, 0]); rect(-2500, 2300, 5000, 260, '#3b3f44'); rect(-900, 1500, 1800, 800, '#1f2124');
-        // motor and belt guard, on the deck to the left
-        rect(-2450, 2560, 420, 520, '#2c2f33'); tube(-3300, 2650, 1150, 780, [66, 104, 140]); rect(-3500, 2300, 1100, 260, '#3b3f44'); line('#3b3f44', 150, [-3300, 2300], [-2100, 900]); poly('#d9a21c', [-2200, 2650], [-1500, 2650], [-1500, 3500], [-2200, 3300]);
-        // main frame, adjustment ring with its hydraulic cylinders, bonnet and feed hopper
-        tube(-1450, 2560, 2900, 1250, c, 2500); rect(-1600, 3780, 3200, 230, dk); tube(-1500, 4010, 3000, 620, c, 2700); for (const x of [-1330, -700, 0, 700, 1330]) { rect(x - 95, 3300, 190, 760, '#c9ccce'); rect(x - 125, 3240, 250, 170, '#26282b'); }
-        tube(-1000, 4630, 2000, 420, mixc(c, [0, 0, 0], 0.15), 1500); poly('#55595e', [-1250, 5900], [1250, 5900], [760, 5030], [-760, 5030]); poly('rgba(255,255,255,.12)', [-1250, 5900], [-500, 5900], [-350, 5030], [-760, 5030]); rect(-1330, 5850, 2660, 130, '#e0a21d');
-        rail(-2450, 2450, 2560); line('#c9a227', 80, [2450, 2560], [3500, 0]); line('#c9a227', 80, [2700, 2700], [3750, 0]); for (let i = 1; i < 8; i++) line('#7c6416', 60, [2450 + i * 131, 2560 - i * 320], [2720 + i * 131, 2560 - i * 320]);
-        label(lv === 2 ? '600 kW' : '250 kW', 0, 2950, 560, 'rgba(255,255,255,.9)', 2000);
-        // the feed belt from the screen, into the hopper
-        g.scale(1 / k, 1 / k); belt(5200, 2500, 700 * k, 6300 * k, 1);
-      });
-      sign(hx - P(7700 + (k - 1) * 2600), gy - P(6300 * k), 'CONE');
-    }
-    // the transformer station: a fenced yard with a transformer, insulators and a pylon carrying the line in
-    if (up.power) at(hx + P(1500), gy, 0, () => {
-      if (!Yard.on(sim)) {   // (with the other machines on their bench the pylon stands up there)
-      line('#7d8388', 170, [900, 0], [1500, 13500]); line('#7d8388', 170, [2700, 0], [2100, 13500]); for (let i = 0; i < 6; i++) { const a = 900 + i * 100, b = 2700 - i * 100, y = i * 2200; line('#8a9095', 80, [a, y], [b - 100, y + 2200]); line('#8a9095', 80, [b, y], [a + 100, y + 2200]); }
-      line('#7d8388', 190, [-700, 11600], [4300, 11600]); line('#7d8388', 190, [-100, 13200], [3700, 13200]);
-      for (const [x, y] of [[-600, 11600], [4200, 11600], [0, 13200], [3600, 13200]]) { rect(x - 90, y - 800, 180, 800, '#7a3f2a'); const g = ctx; g.strokeStyle = 'rgba(30,32,36,.7)'; g.lineWidth = 55; g.beginPath(); g.moveTo(x, 800 - y); g.quadraticCurveTo(x - 24000, 5200 - y, x - 52000, -600 - y); g.stroke(); } }
-      rect(5200, 0, 3600, 350, '#8b867c'); tube(5500, 350, 3000, 2300, [104, 122, 112]); for (let i = 0; i < 8; i++) rect(5620 + i * 370, 500, 130, 1950, 'rgba(0,0,0,.28)'); for (const x of [6000, 7000, 8000]) { tube(x - 110, 2650, 220, 1100, [128, 66, 44]); disc(x, 3850, 130, '#c9ccce'); }
-      poly('#ffd000', [6750, 1300], [7250, 1300], [7000, 1750]); line('#aab0b4', 60, [4700, 1900], [9300, 1900]); for (let x = 4700; x <= 9301; x += 460) line('#aab0b4', 45, [x, 0], [x, 1950]);
-    });
-  }
-  // in front of the plant: the washing plant (in the crew's row) and, nearest to you, the rail siding with its silo and train
-  function drawRail(sim, C) {
-    const up = sim.up; if (!(up.wash || up.rail)) return;
-    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), E = plantBox(sim), g = ctx, yA = 1130 + P(5600), yC = 1130 + P(18200), top = H + (Look.on ? 300 : PM);
-    if (up.wash && C.oy + (yA - P(5400)) * C.Z < top) at(E.x1 - P(17500), yA, 15500, () => {
-      // the sand pile and the dewatering screen that drops it, the cyclones on their tower, the sump and the settling tank
-      poly('#cdb27a', [-300, 0], [1900, 1650], [2200, 1650], [4300, 0]); poly('#e3cd98', [-300, 0], [1900, 1650], [2100, 1650], [1200, 0]);
-      line('#33363a', 170, [3100, 0], [3100, 2500]); line('#33363a', 170, [5700, 0], [5700, 2700]); poly('#2f6f9e', [2100, 2500], [6300, 2900], [6300, 3700], [2100, 3200]); poly('rgba(255,255,255,.18)', [2100, 3000], [6300, 3480], [6300, 3700], [2100, 3200]);
-      for (const x of [6100, 8300]) line('#4a4e53', 190, [x, 0], [x, 4700]); line('#4a4e53', 90, [6100, 300], [8300, 2300]); line('#4a4e53', 90, [8300, 300], [6100, 2300]); rect(5800, 2500, 2800, 180, '#3b3f44'); rail(5850, 8550, 2680);
-      for (const x of [6350, 7450]) { tube(x, 3850, 760, 850, [214, 120, 44]); poly('#b5561f', [x, 3850], [x + 760, 3850], [x + 470, 2750], [x + 290, 2750]); } line('#2f6f9e', 230, [6730, 4650], [6730, 5050], [7830, 5050], [7830, 4650]); line('#2f6f9e', 210, [7830, 5050], [9100, 5050], [9100, 900]);
-      tube(8800, 0, 1300, 1000, [84, 92, 98]);
-      tube(10300, 0, 5000, 2100, [150, 160, 164]); g.fillStyle = '#5f8f9c'; g.beginPath(); g.ellipse(12800, -2100, 2500, 230, 0, 0, TAU); g.fill(); line('#3b3f44', 150, [10300, 2500], [15300, 2500]); rail(10400, 15200, 2560); tube(12500, 2500, 600, 700, [66, 104, 140]); for (let x = 11000; x < 15200; x += 900) rect(x, 0, 60, 2080, 'rgba(0,0,0,.18)');
-      label('SAND', 4200, 2950, 620, '#f4f1e8', 2600);
-    }, 260);
-    if (up.rail && C.oy + (yC - P(9500)) * C.Z < top) {
-      const x0 = E.x0 - P(60000), x1 = E.x1 + P(60000), k = P(1);
-      // ballast, sleepers and two rails, all the way across
-      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0, yC + 700 * k, x1 - x0, 260 * k); g.fillStyle = '#8d877c'; g.fillRect(x0, yC - 120 * k, x1 - x0, 880 * k); g.fillStyle = '#a49d90'; g.fillRect(x0, yC - 120 * k, x1 - x0, 190 * k);
-      g.fillStyle = '#4d4338'; for (let x = x0; x < x1; x += 1500 * k) g.fillRect(x, yC, 620 * k, 560 * k); g.fillStyle = '#b9bec2'; g.fillRect(x0, yC - 40 * k, x1 - x0, 90 * k); g.fillRect(x0, yC + 420 * k, x1 - x0, 100 * k);
-      const base = yC + P(60), sx = E.x0 + P(19000);
-      // the silo stands over the track: legs behind the wagon, two steel bins, the belt that fills them
-      at(sx, base, 0, () => { belt(9200, 700, 2600, 9600, 2); for (const x of [-2600, 2300]) line('#3b3f44', 260, [x, 0], [x, 4900]); });
-      const wagon = (x, full) => at(x, base, 11200, () => {
-        for (const w of [1300, 2700, 8500, 9900]) { disc(w, 470, 470, '#1b1c1e'); disc(w, 470, 210, '#6d7277'); } rect(300, 850, 10600, 260, '#2a2d30');
-        poly('#8c4a33', [300, 3400], [10900, 3400], [10500, 1700], [8400, 1100], [2800, 1100], [700, 1700]); poly('rgba(255,255,255,.12)', [300, 3400], [10900, 3400], [10850, 3150], [350, 3150]); for (let i = 0; i < 7; i++) rect(1500 + i * 1330, 1250, 130, 2100, 'rgba(0,0,0,.28)');
-        if (full) { poly('#8f897d', [700, 3400], [2300, 4050], [4200, 3700], [6100, 4150], [8300, 3750], [10500, 3400]); poly('#a9a295', [700, 3400], [2300, 4050], [2700, 3950], [1900, 3400]); }
-      }, 260);
-      wagon(sx - P(5600), false); wagon(sx + P(6300), true); wagon(sx + P(18200), true);
-      at(sx, base, 0, () => {
-        rect(-2900, 4700, 5700, 330, '#3b3f44'); for (const x of [-2650, 50]) { tube(x, 5900, 2550, 3300, [188, 192, 194]); poly('#83888c', [x, 5900], [x + 2550, 5900], [x + 1600, 4950], [x + 950, 4950]); for (const y of [6700, 7600, 8500]) rect(x, y, 2550, 70, 'rgba(0,0,0,.18)'); } rail(-2700, 2650, 9200);
-        rect(-650, 4100, 1300, 700, '#d9a21c');
-      });
-      // the shunter at the left end, nose to the left
-      at(sx - P(15900), base, 9800, () => {
-        for (const w of [1500, 3100, 6500, 8100]) { disc(w, 520, 520, '#1b1c1e'); disc(w, 520, 230, '#6d7277'); } rect(200, 850, 9400, 420, '#26282b'); rect(500, 1270, 5000, 1700, '#d9a21c'); rect(500, 1270, 5000, 420, '#1f2124'); for (let i = 0; i < 8; i++) rect(900 + i * 520, 1850, 260, 900, 'rgba(0,0,0,.3)');
-        rect(5500, 1270, 2700, 2900, '#d9a21c'); rect(5800, 2650, 950, 1050, '#a9c3cf'); rect(7000, 2650, 950, 1050, '#a9c3cf'); rect(5350, 4170, 3000, 200, '#26282b'); rect(8200, 1270, 1100, 1300, '#d9a21c'); rect(1500, 2970, 300, 500, '#26282b'); disc(560, 2400, 150, '#fff2c0');
-        for (let i = 0; i < 5; i++) poly(i % 2 ? '#1f2124' : '#ffd000', [200 + i * 60, 850], [260 + i * 60, 850], [260 + i * 60, 1270], [200 + i * 60, 1270]);
-      }, 260);
-    }
+    if (up.truck2) { const lv = up.loader || 0, L = sim.trGeom().spec.L + [4100, 4000, 2500, 2700][lv]; at(E.x1 - P(L + 900), yB, L, () => {}); drawTruck(sim, weather, { x: E.x1 - P(L + 900), y: yB }); }
   }
   // k: device pixels per unit (RS on the screen; a cache plane may use less)
-  function drawScene(g, sim, weather, C, sx, sy, k = RS) { drain(sceneParts(g, sim, weather, C, sx, sy, k)); }
-  // (a generator: New paints one part a frame)
-  function* sceneParts(g, sim, weather, C, sx, sy, k) {
-    if (sim.isPlant) { g.setTransform(k * C.Z, 0, 0, k * C.Z, C.ox * k + sx, C.oy * k + sy); sim.near(g, C); return; }
+  function drawScene(g, sim, weather, C, sx, sy, k = RS) {
     const cam = C, mm = sim.mmpx, G = Machine.G, Z = cam.Z;   // pat(): the cached patterns (a pattern can be used on any canvas)
     const wet = weather && weather.wet > 0.5, winter = weather && (weather.kind === 'snow' || weather.kind === 'frost');
     const gy = cam.oy + Z * 1130; void gy; void pat; void wet; void winter;
     // world space at the camera
     g.setTransform(k * Z, 0, 0, k * Z, cam.ox * k + sx, cam.oy * k + sy);
     const T = sim.tier, paint = T.paint[0];
-    if (YARD.still) { yield* YARD.still(g, sim, C, weather, lightAt(view.hour, weather)); yield; }   // (the bench with the other machines is behind it all)
-    if (Look.on) Look.under(g, sim, weather, C, lightAt(view.hour, weather));
-    yield;
     // hopper side walls above the frame
     // supports of the operator platform on the left
-    if (Look.on) LookM.legs(g, [-700, -380, -90], G.PLAT_L + 24, 690); else for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
+    for (const x of [-700, -380, -90]) { g.fillStyle = '#3a3c3f'; g.fillRect(x, G.PLAT_L + 18, 16, 690 - G.PLAT_L - 18); }
     // motor plinth and foundation continue to the left
-    if (Look.on) { Look.concrete(g, -700, 290, 690, 1130, () => g.rect(-700, 690, 702, 440)); LookM.motor(g); } else {
     g.fillStyle = '#6c6860'; g.fillRect(-700, 690, 690, 440); g.fillStyle = pat('noise'); g.fillRect(-700, 690, 690, 440);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
-    }
-    yield;
     // the crusher's own frame continues right of the view
-    if (Look.on) { if (sim.up.lights) { const l = lampPos(sim, 1); LookM.lamp(g, l.x, l.y, 1130); }   // (this mast stands behind the frame)
-      const F = G.FEED; for (const x of F.x1 > 2000 ? [F.x1 - 110, (F.x1 + 1100) / 2] : [F.x1 - 110]) if (x > 1130) LookM.legs(g, [x], F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) + 20, 1130); }   // legs under the free end of the feeder
     g.drawImage(layers.ext, 690, 252, 420, G.BOT + 50 - 242);
     const rh = 1000 / mm;
     drawRefs(g, sim);
     if (sim.up.lights) for (let i = 0; i < LAMPS.length; i++) {
       const l = lampPos(sim, i), base = i === 0 ? G.PLAT_L : 1130;
-      if (Look.on) { if (i === 0) LookM.lamp(g, l.x, l.y, base); continue; }
       g.fillStyle = '#4b4f54'; g.fillRect(l.x - 9, l.y, 18, base - l.y);
       g.fillStyle = '#2f3236'; g.fillRect(l.x - 40, l.y - 26, 80, 30);
       g.fillStyle = '#e9e3d2'; g.fillRect(l.x - 34, l.y - 20, 30, 18); g.fillRect(l.x + 4, l.y - 20, 30, 18);
       g.fillStyle = '#4b4f54'; g.fillRect(l.x - 60, base - 14, 120, 14);
     }
-    yield;
     // earth ramp behind the feeder: the tipper backs up it to the hopper
     { const F = G.FEED, rY = sim.trGeom().rampY, xA = F.x1 + 30, xB = F.x1 + 12000 / mm, xC = xB + 9000 / mm;
-      if (Look.on) Look.ramp(g, sim, weather); else {
       const rg = g.createLinearGradient(0, rY, 0, 1130); rg.addColorStop(0, '#8a7d68'); rg.addColorStop(1, '#5f5546');
       g.fillStyle = rg; g.beginPath(); g.moveTo(xA, 1130); g.lineTo(xA, rY); g.lineTo(xB, rY); g.lineTo(xC, 1130); g.closePath(); g.fill();
       g.fillStyle = pat('noise'); g.fill();
       g.fillStyle = '#5c5850'; g.fillRect(xA - 10, rY - 8, 40, 1130 - rY + 8);   // retaining wall at the hopper
-      }
       g.fillStyle = '#e9b11c'; g.fillRect(xA + 40, rY - 30, 160, 30); g.fillStyle = '#1b1b1b'; for (let i = 0; i < 4; i++) g.fillRect(xA + 52 + i * 40, rY - 30, 18, 30);   // wheel stop
     }
-    yield;
     // stacker conveyor: from the head of the crusher belt up to the left, over the stockpile
-    if (Look.on) LookM.stacker(g, stackerGeom(sim), mm); else { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
+    { const st = stackerGeom(sim), ux = Math.cos(st.a), uy = Math.sin(st.a);
       const P0 = st.p0, P1 = st.head, along = (k) => ({ x: P0.x + (P1.x - P0.x) * k, y: P0.y + (P1.y - P0.y) * k });
       for (let k = 0.12; k < 0.95; k += 0.16) { const q = along(k); g.fillStyle = '#34373a'; g.fillRect(q.x - 8, q.y + 30, 16, 1130 - q.y - 30); g.fillRect(q.x - 60, 1120, 120, 12); }
       g.lineCap = 'round';
@@ -1223,51 +932,14 @@ const Render = (() => {
     const can = (x) => { const w = P(345), h = P(470); g.fillStyle = '#b8261c'; g.fillRect(x, ground - h, w, h); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + w * 0.1, ground - h * 0.92, w * 0.8, P(18)); g.fillStyle = '#8a1c14'; g.fillRect(x + w * 0.55, ground - h - P(60), P(110), P(60)); g.fillRect(x + w * 0.1, ground - h - P(40), P(130), P(40)); };
     const shovel = (x) => { g.save(); g.translate(x, ground); g.rotate(-0.1); g.fillStyle = '#7a4f24'; g.fillRect(-P(18), -P(1250), P(36), P(1000)); g.fillStyle = '#1d1d1d'; g.fillRect(-P(70), -P(1300), P(140), P(60)); g.fillStyle = '#4b5258'; g.beginPath(); g.moveTo(-P(130), -P(250)); g.lineTo(P(130), -P(250)); g.lineTo(P(110), 0); g.lineTo(0, P(40)); g.lineTo(-P(110), 0); g.closePath(); g.fill(); g.restore(); };
     const cone = (x) => { const h = P(750), w = P(380); g.fillStyle = '#ef6b16'; g.beginPath(); g.moveTo(x - w * 0.18, ground - h); g.lineTo(x + w * 0.18, ground - h); g.lineTo(x + w * 0.42, ground - P(40)); g.lineTo(x - w * 0.42, ground - P(40)); g.closePath(); g.fill(); g.fillStyle = '#f2f2ee'; g.fillRect(x - w * 0.3, ground - h * 0.55, w * 0.6, P(90)); g.fillStyle = '#2b2b2b'; g.fillRect(x - w / 2, ground - P(40), w, P(40)); };
-    if (!Look.on) {
     g.fillStyle = '#8a8680'; g.fillRect(-900, 1130, 2600, 34); g.fillStyle = pat('noise'); g.fillRect(-900, 1130, 2600, 34);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-900, 1162, 2600, 4);
-    }
-    yield;
-    if (Look.on) {
-      const lay = Look.kitLayer(g, sim, C), at = (f) => { const keep = ctx; ctx = lay || g; try { f(); } finally { ctx = keep; } };
-      const fl = () => { if (lay && lay !== g) flush(lay.canvas); };
-      at(() => drawBigPlant(sim, C)); fl(); yield; if (lay) { at(() => Look.props(lay, sim, C)); fl(); yield; } at(() => drawYardKit(sim, weather, C)); fl(); yield; at(() => drawRail(sim, C)); if (lay) { fl(); yield; Look.kitDone(g, k); }
-    } else { const keep = ctx; ctx = g; try { drawBigPlant(sim, C); drawYardKit(sim, weather, C); drawRail(sim, C); } finally { ctx = keep; } }
+    { const keep = ctx; ctx = g; try { drawYardKit(sim, weather, C); } finally { ctx = keep; } }
     void can; void shovel; void cone;   // the operator himself is the size reference now
     void rh;
   }
   // ---------- vibrating feeder: pan with side plate, grizzly bars at the mouth end, springs and exciter ----------
-  // the metal detector: a frame around the feeder deck (the far leg behind the stones, the near one in front), with a lamp
-  function drawDetector(sim, time, front) {
-    if (!sim.up.detector) return;
-    const F = Machine.G.FEED, k = Sim.COIL, x = F.x0 + (F.x1 - F.x0) * k, y = F.y0 + (F.y1 - F.y0) * k, h = 178, top = y - h, nw = Look.on, hit = !!sim.metal, on = hit && Math.sin(time * 14) > 0;
-    const post = (px, w, y0, y1, dark) => {
-      if (nw) { const g = ctx.createLinearGradient(px, 0, px + w, 0); g.addColorStop(0, dark ? '#8f5a12' : '#ffb52e'); g.addColorStop(0.5, dark ? '#7a4a0c' : '#f09a12'); g.addColorStop(1, dark ? '#4d2f08' : '#a8640a'); ctx.fillStyle = g; } else ctx.fillStyle = dark ? '#8a5a14' : '#e08a1e';
-      ctx.fillRect(px, y0, w, y1 - y0); if (nw) { ctx.fillStyle = 'rgba(8,10,20,.55)'; ctx.fillRect(px + w - 2, y0, 2, y1 - y0); ctx.fillStyle = 'rgba(255,250,230,.45)'; ctx.fillRect(px, y0, 2, y1 - y0); }
-    };
-    if (!front) { post(x + 34, 13, top + 12, y + 6, true); return; }
-    post(x - 26, 16, top + 18, y + 36, false);
-    // the coil housing across the top, with its name and the lamp
-    ctx.fillStyle = nw ? '#101218' : '#26282b'; ctx.fillRect(x - 74, top - 14, 150, 36);
-    if (nw) { const g = ctx.createLinearGradient(0, top - 11, 0, top + 19); g.addColorStop(0, '#ffc046'); g.addColorStop(1, '#c97a0c'); ctx.fillStyle = g; } else ctx.fillStyle = '#e08a1e';
-    ctx.fillRect(x - 71, top - 11, 144, 30);
-    ctx.fillStyle = '#17181c'; ctx.font = '700 20px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('METAL DETECTOR'), x + 1, top + 11, 132);
-    ctx.fillStyle = '#1b1d21'; ctx.fillRect(x - 12, top - 22, 26, 9);
-    if (on) { ctx.fillStyle = 'rgba(255,70,40,.32)'; ctx.beginPath(); ctx.arc(x + 1, top - 32, 38, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = hit ? on ? '#ff5a36' : '#7c1c10' : '#57c66a'; ctx.beginPath(); ctx.arc(x + 1, top - 24, 11, Math.PI, 0); ctx.lineTo(x + 12, top - 20); ctx.lineTo(x - 10, top - 20); ctx.fill();
-  }
   function drawFeeder(sim, time, front) {
-    if (!front) drawDetector(sim, time, false);
-    feederPan(sim, time, front);
-    if (front) drawDetector(sim, time, true);
-  }
-  // (painted once; its shaking moves the whole pan)
-  function feederPan(sim, time, front) {
-    const F = Machine.G.FEED, mm = sim.mmpx, amp = (sim.m.feedV || 0) > 0 ? 1.6 : 0, t = time * TAU * 16, up = 300 / mm + 14; if (F.x0 - 60 > seen.x1) return;
-    bake((front ? 'feedF' : 'feedB') + (atStation || PREP ? 'm' : ''), [mm, F.x0, F.y0, F.x1, F.y1].join(), F.x0 - 60, Math.min(F.y0, F.y1) - up, F.x1 + 70, Math.max(Math.max(F.y0, F.y1) + 60, front ? 268 : 0), () => feederArt({ mmpx: mm, m: { feedV: 0 } }, 0, front), Math.cos(t) * amp * 0.6, Math.sin(t) * amp);
-  }
-  function feederArt(sim, time, front) {
-    if (Look.on) { LookM.feeder(ctx, sim, time, front); return; }
     const G = Machine.G, F = G.FEED, mm = sim.mmpx, v = sim.m.feedV || 0, P = (x) => x / mm;
     const amp = v > 0 ? 1.6 : 0, j = Math.sin(time * TAU * 16) * amp, jx = Math.cos(time * TAU * 16) * amp * 0.6;   // ~16 Hz throw
     const at = (k) => ({ x: F.x0 + (F.x1 - F.x0) * k + jx, y: F.y0 + (F.y1 - F.y0) * k + j });
@@ -1300,28 +972,22 @@ const Render = (() => {
   function drawScreenPlant(sim, L, P) {
     const st = sim.stacker(), mm = sim.mmpx, Pm = (v) => v / mm, ground = 1130, h = st.head;
     const t = performance.now() / 1000, vib = Math.sin(t * 60) * Pm(4);
-    const big = !!sim.up.screen2, W = Pm(big ? 5400 : 3000), H = Pm(big ? 1750 : 1100), a = big ? 0.13 : 0.21;
+    const W = Pm(3000), H = Pm(1100), a = 0.21;
     const x1 = h.x + Pm(300), y1 = h.y + Pm(500) + vib;      // feed end (right, under the head)
     const ca = Math.cos(a), sa = Math.sin(a);
     const pt = (u, v) => ({ x: x1 - u * ca + v * sa * 0, y: y1 + u * sa + v });
-    const sh = (x0, y0, x1, y1, a, b, c) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(0.4, b); g.addColorStop(1, c); return g; };   // New: light across a part
     // legs
     ctx.strokeStyle = '#3c3e41'; ctx.lineWidth = Math.max(3, Pm(120));
     for (const u of [0.1, 0.9]) { const p = pt(W * u, H); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, ground); ctx.stroke(); }
     // box
     const A = pt(0, 0), B = pt(W, 0), C = pt(W, H), D = pt(0, H);
-    ctx.fillStyle = Look.on ? sh(0, A.y, 0, D.y + (B.y - A.y), '#ffe08a', '#f0b01e', '#8a5c06') : '#c9a227'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.lineTo(D.x, D.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.lineTo(D.x, D.y); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2; ctx.stroke();
-    if (Look.on) { ctx.strokeStyle = 'rgba(255,250,226,.9)'; ctx.lineWidth = Pm(45); ctx.beginPath(); ctx.moveTo(A.x, A.y + Pm(25)); ctx.lineTo(B.x, B.y + Pm(25)); ctx.stroke(); }
     // three decks
     ctx.strokeStyle = '#2a2b2d'; ctx.lineWidth = Math.max(2, Pm(40));
     for (const f of [0.28, 0.55, 0.82]) { const p = pt(0, H * f), q = pt(W, H * f); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
     // exciter motor
     ctx.fillStyle = '#3b4f63'; const m = pt(W * 0.5, -Pm(250)); ctx.fillRect(m.x - Pm(300), m.y, Pm(600), Pm(260));
-    if (big) {   // the long side beams, the drive on both sides and the springs of a big screen
-      ctx.fillRect(m.x - Pm(1500), m.y, Pm(600), Pm(260)); ctx.fillStyle = 'rgba(0,0,0,.28)'; for (const f of [0.02, 0.2, 0.4, 0.6, 0.8, 0.96]) { const q = pt(W * f, 0); ctx.fillRect(q.x - Pm(70), q.y, Pm(140), H); }
-      ctx.strokeStyle = '#d9dcd8'; ctx.lineWidth = Math.max(2, Pm(150)); for (const u of [0.1, 0.9]) { const q = pt(W * u, H); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x, q.y + Pm(380)); ctx.stroke(); }
-    }
     // three piles under the discharge points (sizes from today's grading)
     const D0 = sim.D, tot = Math.max(1e-6, Array.from(D0.hist).reduce((x, y) => x + y, 0));
     const fr = [D0.hist[0] + D0.hist[1] + D0.hist[2] + D0.hist[3], D0.hist[4], Array.from(D0.hist).slice(5).reduce((x, y) => x + y, 0)].map(v => v / tot);
@@ -1336,12 +1002,11 @@ const Render = (() => {
       sign(c, ground, names[k]);
     }
     sign(P.cx, ground, names[2]);
-    if (Yard.on(sim)) return;   // the cone, the impact crusher and the VSI stand in the tower behind
-    if (sim.up.kjegle && !sim.up.cone) {
+    if (sim.up.kjegle) {
       // cone crusher beside the screen; the coarse stream goes through it and back to the screen
       const cx = spots[0].x - Pm(5200), gy = ground;
-      ctx.fillStyle = Look.on ? sh(cx - Pm(900), 0, cx + Pm(900), 0, '#c3cad0', '#7d868d', '#2c3138') : '#6a7378'; ctx.beginPath(); ctx.moveTo(cx - Pm(900), gy); ctx.lineTo(cx - Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(900), gy); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = Look.on ? sh(cx - Pm(500), 0, cx + Pm(500), 0, '#a9b1b8', '#5d666d', '#1f2329') : '#4c5458'; ctx.beginPath(); ctx.moveTo(cx - Pm(500), gy - Pm(1900)); ctx.lineTo(cx, gy - Pm(2500)); ctx.lineTo(cx + Pm(500), gy - Pm(1900)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6a7378'; ctx.beginPath(); ctx.moveTo(cx - Pm(900), gy); ctx.lineTo(cx - Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(900), gy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4c5458'; ctx.beginPath(); ctx.moveTo(cx - Pm(500), gy - Pm(1900)); ctx.lineTo(cx, gy - Pm(2500)); ctx.lineTo(cx + Pm(500), gy - Pm(1900)); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#2b2c2e'; ctx.lineWidth = Math.max(2, Pm(200)); ctx.beginPath(); ctx.moveTo(cx + Pm(400), gy - Pm(2400)); ctx.lineTo(spots[1].x, spots[1].y); ctx.stroke();
       sign(cx, gy - Pm(2700), 'CONE');
     }
@@ -1349,7 +1014,7 @@ const Render = (() => {
       // horizontal shaft impactor: a boxy housing with the rotor and blow bars behind an inspection door
       const cx = spots[0].x - Pm(5200), gy = ground, w = Pm(2600), hh = Pm(2300);
       ctx.fillStyle = '#3a3e42'; ctx.fillRect(cx - w / 2 - Pm(200), gy - Pm(700), w + Pm(400), Pm(700));
-      const hg = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); hg.addColorStop(0, Look.on ? '#ffdf86' : '#d9a62a'); hg.addColorStop(0.5, Look.on ? '#f0b01e' : '#e9b83c'); hg.addColorStop(1, Look.on ? '#7c5204' : '#a87a12');
+      const hg = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); hg.addColorStop(0, '#d9a62a'); hg.addColorStop(0.5, '#e9b83c'); hg.addColorStop(1, '#a87a12');
       ctx.fillStyle = hg; ctx.beginPath(); ctx.moveTo(cx - w / 2, gy - Pm(700)); ctx.lineTo(cx - w / 2, gy - hh); ctx.lineTo(cx + w * 0.2, gy - hh - Pm(500)); ctx.lineTo(cx + w / 2, gy - hh); ctx.lineTo(cx + w / 2, gy - Pm(700)); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#2a2b2d'; ctx.beginPath(); ctx.arc(cx, gy - Pm(1450), Pm(600), 0, TAU); ctx.fill();
       const t = performance.now() / 1000; ctx.strokeStyle = '#8d9196'; ctx.lineWidth = Math.max(1.5, Pm(90));
@@ -1359,9 +1024,9 @@ const Render = (() => {
     }
     if (sim.up.vsi) {
       // vertical shaft impactor: a drum on a stand with the motor beside it, making sand from the fines
-      const cx = sim.up.cone ? h.x - Pm(sim.up.cone > 1 ? 15600 : 14600) : spots[0].x - Pm(8600), gy = ground;
+      const cx = spots[0].x - Pm(8600), gy = ground;
       ctx.fillStyle = '#3a3e42'; ctx.fillRect(cx - Pm(900), gy - Pm(1600), Pm(120), Pm(1600)); ctx.fillRect(cx + Pm(780), gy - Pm(1600), Pm(120), Pm(1600));
-      const dg = ctx.createLinearGradient(cx - Pm(800), 0, cx + Pm(800), 0); dg.addColorStop(0, Look.on ? '#8d99a4' : '#5b6670'); dg.addColorStop(0.4, Look.on ? '#c4ced7' : '#8a96a0'); dg.addColorStop(1, Look.on ? '#2b323a' : '#3e474f');
+      const dg = ctx.createLinearGradient(cx - Pm(800), 0, cx + Pm(800), 0); dg.addColorStop(0, '#5b6670'); dg.addColorStop(0.4, '#8a96a0'); dg.addColorStop(1, '#3e474f');
       ctx.fillStyle = dg; ctx.fillRect(cx - Pm(800), gy - Pm(3300), Pm(1600), Pm(1700));
       ctx.beginPath(); ctx.moveTo(cx - Pm(800), gy - Pm(3300)); ctx.lineTo(cx - Pm(250), gy - Pm(3800)); ctx.lineTo(cx + Pm(250), gy - Pm(3800)); ctx.lineTo(cx + Pm(800), gy - Pm(3300)); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#2a2b2d'; ctx.fillRect(cx - Pm(120), gy - Pm(4400), Pm(240), Pm(650));
@@ -1371,7 +1036,7 @@ const Render = (() => {
     // the stream off the head now falls into the screen, not onto the pile
     void L;
   }
-  function sign(x, gy, txt) { txt = I18N.t(txt);
+  function sign(x, gy, txt) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     const m = ctx.getTransform ? null : null; void m;
     ctx.restore();
@@ -1392,14 +1057,13 @@ const Render = (() => {
   // and only the last 12 tiles are kept (~13 MB): the cache cannot grow over a long session. The mix drifts
   // most in the first minute of a shift and passes the same colours day after day, so 12 (3–4 colours of
   // the 3–4 pile sizes) are mostly found again where 6 were rebuilt (~8 → ~4 tiles a shift, each a hitch)
-  const aggTiles = new Map(), aggLum = new Map(); let aggStale = '';
+  const aggTiles = new Map(), aggLum = new Map();
   const aggKey = (sz, col, soil) => sz.join(',') + '|' + col.map(v => Math.round(v / 20) * 20).join(',') + (soil ? 's' : '');
   function aggTile(sz, col, soil) {
     const ck = aggKey(sz, col, soil);
     const hit = aggTiles.get(ck); if (hit) { aggTiles.delete(ck); aggTiles.set(ck, hit); return hit; }
-    // the rock being crushed changes colour a few times a shift. The new tile is made a little in each picture; the heap keeps the old one until then
-    const pre = sz.join(',') + '|'; for (const [k, t] of aggTiles) if (k.startsWith(pre) && k.endsWith('s') === !!soil) { if (!jobs.has('agg|' + ck)) addJob('agg|' + ck, aggGen(sz, col, soil), () => {}); aggStale = ck; return t; }
-    if (!jobs.has('agg|' + ck)) addJob('agg|' + ck, aggGen(sz, col, soil), () => {}); aggStale = ck; return null;   // (the very first: plain, for a moment)
+    const j = jobs.get('agg|' + ck); if (j) { finishJob('agg|' + ck); const t = aggTiles.get(ck); if (t) return t; }
+    return drain(aggGen(sz, col, soil));
   }
   function* aggGen(sz, col, soil) {
     col = col.map(v => Math.round(v / 20) * 20);
@@ -1411,14 +1075,14 @@ const Render = (() => {
     const nk = sz[1] + (soil ? 's' : ''); let lum = aggLum.get(nk);
     if (!lum) {
       lum = new Float32Array(n * n);   // 1 MB per stone size (a handful of sizes)
-      for (let y = 0; y < n; y++) { if (y % 24 === 23) yield; for (let x = 0; x < n; x++) lum[y * n + x] = soil ? 0.75 + N.fbm(x / 40, y / 40, 4) * 0.4 + (N.h(x * 5, y * 3) - 0.5) * 0.18 : 0.7 + N.fbm(x / 23, y / 23, 3) * 0.45 + (N.h(x * 7, y * 3) - 0.5) * 0.35; }
+      for (let y = 0; y < n; y++) { if (y % 128 === 127) yield; for (let x = 0; x < n; x++) lum[y * n + x] = soil ? 0.75 + N.fbm(x / 40, y / 40, 4) * 0.4 + (N.h(x * 5, y * 3) - 0.5) * 0.18 : 0.7 + N.fbm(x / 23, y / 23, 3) * 0.45 + (N.h(x * 7, y * 3) - 0.5) * 0.35; }
       aggLum.set(nk, lum); if (aggLum.size > 6) aggLum.delete(aggLum.keys().next().value);
     }
-    { const id = g.createImageData(n, n), d = id.data, bc = soil ? col : mixc(base, [0, 0, 0], 0.25); yield; for (let i = 0, o = 0; i < n * n; i++, o += 4) { if (i % 65536 === 65535) yield; const l = lum[i]; d[o] = bc[0] * l; d[o + 1] = bc[1] * l; d[o + 2] = bc[2] * l; d[o + 3] = 255; } g.putImageData(id, 0, 0); }
+    { const id = g.createImageData(n, n), d = id.data, bc = soil ? col : mixc(base, [0, 0, 0], 0.25); for (let i = 0, o = 0; i < n * n; i++, o += 4) { const l = lum[i]; d[o] = bc[0] * l; d[o + 1] = bc[1] * l; d[o + 2] = bc[2] * l; d[o + 3] = 255; } g.putImageData(id, 0, 0); }
     // stones: packed until the tile is covered about twice over; drawn with wrap-around so it tiles
     const count = Math.min(5000, Math.round((soil ? 0.6 : 1.3) * Math.pow(n / (sz[1] / T * n), 2)));
     for (let i = 0; i < count; i++) {
-      if (i % 60 === 59) yield;
+      if (i % 400 === 399) yield;
       let d = sz[0] + (sz[1] - sz[0]) * Math.pow(N.r(), 0.9); if (N.r() < 0.06) d = sz[1] + (sz[2] - sz[1]) * Math.pow(N.r(), 2);
       if (soil && N.r() < 0.7) d *= 0.4;
       const r = Math.min(n * 0.3, d / T * n / 2); if (r < 0.7) continue;
@@ -1452,33 +1116,30 @@ const Render = (() => {
   // more than ~1 % in volume, when the zoom crosses a step (2^¼, painted at the step above so it is
   // only ever shrunk a little) or when the light changes by a step; in between it is stretched to the
   // pile's current size. A pile that would need a huge sprite (seen very close) is drawn directly.
-  let pileFrame = -1; const pileSpr = {}, PILE_PX = 1.6e6; let frameNo = 0;
-  function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { { const S = pileSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } delete pileSpr[id]; } }
+  const pileSpr = {}, PILE_PX = 3e6; let frameNo = 0;
+  function sweepPiles() { for (const id in pileSpr) if (frameNo - pileSpr[id].used > 120) { drop(pileSpr[id].c); delete pileSpr[id]; } }
   function drawPile(sim, id, cx, R, Hh, top, sz, L, wet, colIn) {
     if (R < 2 || Hh < 1 || cx + R * 1.4 < seen.x0 || cx - R * 1.4 > seen.x1) return;
-    if (Look.on) Look.pileShadow(ctx, cx, R, Hh, L);
     const mm = sim.mmpx, Z = view.camZ || 0.3, ground = 1130;
     let col = colIn || pileColor(sim); if (wet) col = mixc(col, [38, 36, 34], 0.3);
     col = col.map(v => Math.round(v / 4) * 4);
-    const nc = Look.on ? 8 : 40, Lq = { lx: L.lx < 0 ? -1 : 1, contrast: Math.round(L.contrast * nc) / nc };
-    const zs = Math.pow(2, Math.ceil(Math.log2(Z) * 4) / 4); let s = zs * RS;
+    const Lq = { lx: L.lx < 0 ? -1 : 1, contrast: Math.round(L.contrast * 40) / 40 };
+    const zs = Math.pow(2, Math.ceil(Math.log2(Z) * 4) / 4), s = zs * RS;
     const big = sz[2] / mm, toe = R * 0.1, jit = Math.min(sz[1] * 1.4 / mm, Hh * 0.025);
     const pad = 4 / zs + big;
     const bx0 = -R * 1.25 - toe - pad, bx1 = R * 1.25 + toe + pad, by0 = -Hh - jit * 3 - pad, by1 = Math.max(R * 0.13, big) + pad;
-    { const p = (bx1 - bx0) * (by1 - by0) * s * s; if (p > PILE_PX) s *= Math.sqrt(PILE_PX / p); }   // (seen very close: a little softer)
     const pw = (bx1 - bx0) * s, ph = (by1 - by0) * s;
+    if (pw * ph > PILE_PX) { drawPileArt(sim, id, cx, R, Hh, top, sz, Lq, wet, colIn, col, Z); return; }
     const key = [zs, RS, col.join(','), Lq.lx, Lq.contrast, wet ? 1 : 0, sz.join(',')].join('|');
-    // a new picture of a heap is painted behind the old one, a part of it a picture, one heap at a time; the old one is stretched until then
-    let S = pileSpr[id]; const V = R * R * Hh, old = S && S.look !== Look.on ? (drop(S.c), drop(S.spare), S = null) : S;
-    if (!S || S.key !== key || S.stale && aggTiles.has(S.stale) || S.job || Math.abs(V / S.V - 1) > 0.02 || Math.abs(top / R - S.tr) > 0.01) {
-      if (!S || pileFrame !== frameNo && room(TILE_PX * 2)) {
-        pileFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); let J = S && S.job;
-        if (!J || J.key !== key) { const w = Math.ceil(pw), h = Math.ceil(ph), o = J ? J.c : S && S.spare; J = { key, w, h, i: 0, V, R, Hh, top, bx0, by0, s, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; if (S) S.spare = null; aggStale = ''; }
-        const art = () => drawPileArt(sim, id, 0, J.R, J.Hh, J.top, sz, Lq, wet, colIn, col, zs, 0); let done = false;
-        do done = tileStep(J, J.s, J.bx0, J.by0, art); while (!S && !done);
-        if (done) { S = pileSpr[id] = { c: J.c, spare: old && old.c, key, V: J.V, R: J.R, H: J.Hh, tr: J.top / J.R, bx0: J.bx0, by0: J.by0, s: J.s, stale: aggStale, look: Look.on, used: frameNo }; if (DEV()) window.__pileN = (window.__pileN || 0) + 1; }
-        else if (S) { S.job = J; ctx.drawImage(J.c, 0, 0, 1, 1, cx, ground - Hh * 0.3, 0.5, 0.5); }
-      }
+    let S = pileSpr[id], V = R * R * Hh;
+    if (S && (S.key !== key || Math.abs(V / S.V - 1) > 0.01 || Math.abs(top / R - S.tr) > 0.01)) S = null;
+    if (!S) {
+      const old = pileSpr[id], w = Math.ceil(pw), h = Math.ceil(ph);
+      const c = old && old.c.width >= w && old.c.height >= h && old.c.width < w * 1.3 && old.c.height < h * 1.3 ? old.c : (old && drop(old.c), off(w, h));
+      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+      g.setTransform(s, 0, 0, s, -bx0 * s, -by0 * s);
+      const keep = ctx; ctx = g; try { drawPileArt(sim, id, 0, R, Hh, top, sz, Lq, wet, colIn, col, zs, 0); } finally { ctx = keep; }
+      S = pileSpr[id] = { c, key, V, R, H: Hh, tr: top / R, bx0, by0, s }; if (DEV()) window.__pileN = (window.__pileN || 0) + 1;
     }
     S.used = frameNo;
     // stretched to the pile as it is now (at most ~0.5 % off)
@@ -1498,12 +1159,10 @@ const Render = (() => {
     ctx.save(); ctx.translate(cx, ground); ctx.scale(1, 0.1); const sg = ctx.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); sg.addColorStop(0, 'rgba(14,12,10,.38)'); sg.addColorStop(1, 'rgba(14,12,10,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.fill(); ctx.restore();
     path(); ctx.save(); ctx.clip();
     // aggregate texture at true size
-    const A = aggTile(sz, col, soil), tileW = (A ? A.T : 700) / mm, scr = tileW * Z * RS;   // world px per tile, screen px per tile
-    if (A) {
-      const mip = scr > 300 ? 0 : scr > 70 ? 1 : 2, img = A.mips[mip], k = tileW / img.width;
-      const pt = ctx.createPattern(img, 'repeat'); pt.setTransform(new DOMMatrix([k, 0, 0, k, cx, ground])); ctx.fillStyle = pt;
-    } else ctx.fillStyle = rgb(col.map(v => v * 0.7));
-    ctx.fillRect(cx - R - toe, ground - Hh - jit * 3, 2 * (R + toe), Hh + jit * 3 + 2);
+    const A = aggTile(sz, col, soil), tileW = A.T / mm, scr = tileW * Z * RS;   // world px per tile, screen px per tile
+    const mip = scr > 300 ? 0 : scr > 70 ? 1 : 2, img = A.mips[mip], k = tileW / img.width;
+    const pt = ctx.createPattern(img, 'repeat'); pt.setTransform(new DOMMatrix([k, 0, 0, k, cx, ground]));
+    ctx.fillStyle = pt; ctx.fillRect(cx - R - toe, ground - Hh - jit * 3, 2 * (R + toe), Hh + jit * 3 + 2);
     // large-scale tone variation so the tile does not read as a repeat
     { const q = ctx.createPattern(tex.rockgrain, 'repeat'), kk = tileW * 3.7 / 256; q.setTransform(new DOMMatrix([kk, 0, 0, kk * 0.8, cx + tileW * 0.37, ground])); ctx.globalAlpha = 0.16; ctx.fillStyle = q; ctx.fillRect(cx - R - toe, ground - Hh - jit * 3, 2 * (R + toe), Hh + jit * 3 + 2); ctx.globalAlpha = 1; }
     // light: the face towards the sun bright, the far face in shadow; damp dark base; sky light on top
@@ -1525,12 +1184,11 @@ const Render = (() => {
     ctx.restore();
     // the big stones that rolled to the toe, and strays on the ground
     const big = sz[2] / mm; if (big * Z * RS > 1.2) {
-      const G9 = []; for (let i = 0; i < 9; i++) { const u = (i - 4) / 4 * 0.2, t = mixc(col, u > 0 ? [255, 255, 255] : [0, 0, 0], Math.abs(u)), q = ctx.createLinearGradient(0, -1, 0, 1); q.addColorStop(0, rgb(mixc(t, [255, 255, 255], 0.25))); q.addColorStop(1, rgb(mixc(t, [0, 0, 0], 0.35))); G9.push(q); }   // nine tones, for all the stones
       for (let i = 0; i < 46; i++) {
         const side = i % 2 ? 1 : -1, u = Nn.r(), d = R - toe * (u * 3.2 - 0.8), x = cx + side * d, r = big * (0.35 + Nn.r() * 0.55) / 2, y = ground - Math.max(0, prof(d)) * (0.2 + Nn.r() * 0.6) - r * 0.7;
-        const tone = (Nn.r() < 0.5 ? 1 : -1) * Nn.r(), gr = G9[Math.round(tone * 4) + 4];
+        const tone = mixc(col, Nn.r() < 0.5 ? [255, 255, 255] : [0, 0, 0], Nn.r() * 0.2), gr = ctx.createLinearGradient(x, y - r, x, y + r); gr.addColorStop(0, rgb(mixc(tone, [255, 255, 255], 0.25))); gr.addColorStop(1, rgb(mixc(tone, [0, 0, 0], 0.35)));
         ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.55, r * 1.05, r * 0.35, 0, 0, TAU); ctx.fill();
-        ctx.save(); ctx.translate(x, y); ctx.scale(r, r); ctx.fillStyle = gr; ctx.beginPath(); const nv = 6, a0 = Nn.r() * 6; for (let j = 0; j < nv; j++) { const a = a0 + j / nv * TAU, rr = 0.75 + Nn.r() * 0.35; ctx[j ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr * 0.8); } ctx.closePath(); ctx.fill(); ctx.restore();
+        ctx.fillStyle = gr; ctx.beginPath(); const nv = 6, a0 = Nn.r() * 6; for (let j = 0; j < nv; j++) { const a = a0 + j / nv * TAU, rr = r * (0.75 + Nn.r() * 0.35); ctx[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); } ctx.closePath(); ctx.fill();
       }
     }
     path(); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = Math.max(0.8 / Z, 1); ctx.stroke();
@@ -1551,12 +1209,10 @@ const Render = (() => {
   // scalper: a chute out of the side of the frame, and the heap of soil and fines under it
   function drawScalper(sim, L) {
     const F = sim.fillShape(), ground = 1130;
-    if (Look.on) sprite('scal', QK, 1080, 800, 1200, 1140, () => LookM.scalper(ctx)); else {
     const tg = ctx.createLinearGradient(0, 820, 0, 900); tg.addColorStop(0, '#6a6e72'); tg.addColorStop(1, '#34373a');
     ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(1090, 820); ctx.lineTo(1190, 870); ctx.lineTo(1190, 900); ctx.lineTo(1090, 862); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#e9b11c'; ctx.fillRect(1090, 812, 8, 52);
     ctx.fillStyle = '#2c2e31'; ctx.fillRect(1150, 880, 10, ground - 880);
-    }
     if (F.R > 2) drawPile(sim, 'fill', F.cx, F.R, F.H, Math.max(F.top, F.R * 0.04), [1, 6, 50], L, sim.weather && sim.weather.wet > 0.5, [118, 98, 74]);
     sign(F.cx + Math.max(F.R, 120) + 40, ground, 'FILL 0/63');
   }
@@ -1564,7 +1220,6 @@ const Render = (() => {
   function drawTracks(sim) {
     if (!sim.up.mobile) return;
     const mm = sim.mmpx, P = (v) => v / mm, gy = 1130, x0 = -700, x1 = 1100, h = P(1050), r = h / 2;
-    if (Look.on) { sprite('trk', QK + '|' + mm, x0 - 6, gy - h - 6, x1 + 6, gy + 6, () => LookM.tracks(ctx, P, gy, x0, x1, h, r)); return; }
     ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.moveTo(x0 + r, gy); ctx.lineTo(x1 - r, gy); ctx.arc(x1 - r, gy - r, r, Math.PI / 2, -Math.PI / 2, true); ctx.lineTo(x0 + r, gy - h); ctx.arc(x0 + r, gy - r, r, -Math.PI / 2, Math.PI / 2, true); ctx.closePath(); ctx.fill();
     const t = performance.now() / 1000 * 0;
     ctx.fillStyle = '#2e2e2e'; for (let x = x0 + r * 0.4 + (t % 1) * P(220); x < x1 - r * 0.4; x += P(220)) { ctx.fillRect(x, gy - P(90), P(150), P(90)); ctx.fillRect(x, gy - h, P(150), P(80)); }
@@ -1577,12 +1232,6 @@ const Render = (() => {
   // operator platform on the left side of the mouth (over the flywheel side), with railing and the scrap skip
   function drawPlatform(sim) {
     const G = Machine.G, mm = sim.mmpx, y = G.PLAT_L, rh = 1000 / mm;
-    if (!Look.on) { if (seen.x0 < 0) bake('plat', [mm, y, sim.save.guard ?? 1, sim.m.guard ? 1 : 0, I18N.paint].join('|'), -800, Math.min(y - rh, -190) - 40, 0, 190, () => platformArt(sim)); return; }
-    platformArt(sim);
-  }
-  function platformArt(sim) {
-    const G = Machine.G, mm = sim.mmpx, y = G.PLAT_L, rh = 1000 / mm;
-    if (Look.on) { if (seen.x0 < 0) sprite('plat', [QK, mm, Math.round((sim.save.guard ?? 1) * 28), sim.m.guard ? 1 : 0, I18N.paint].join('|'), -800, Math.min(y - rh, -170) - 40, 0, 190, () => LookM.platform(ctx, sim, y, rh)); return; }
     // guard plate on the rim over the flywheel and eccentric shaft (dented by blows, or torn off)
     const hp = sim.save.guard ?? 1;
     if (sim.m.guard) {
@@ -1610,7 +1259,7 @@ const Render = (() => {
     const sx0 = -740, sw = 120, sh = Math.min(380 / mm, 160);
     ctx.fillStyle = '#8e2f1f'; ctx.beginPath(); ctx.moveTo(sx0, y - sh); ctx.lineTo(sx0 + sw, y - sh); ctx.lineTo(sx0 + sw - 10, y); ctx.lineTo(sx0 + 10, y); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(sx0, y - sh, sw, 8);
-    ctx.fillStyle = '#e8dccb'; ctx.font = `700 ${Math.max(12, 90 / mm)}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.fillText(I18N.t('SCRAP'), sx0 + sw / 2, y - sh * 0.4);
+    ctx.fillStyle = '#e8dccb'; ctx.font = `700 ${Math.max(12, 90 / mm)}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.fillText('SCRAP', sx0 + sw / 2, y - sh * 0.4);
   }
   // ---------- the operator, at true size, side view facing the mouth (right) ----------
   // On the small crusher you see his boots and legs, as in the films; on the big ones the whole man.
@@ -1717,15 +1366,13 @@ const Render = (() => {
     arm({ x: S.x + P(40), y: S.y + P(20) }, grips[1], false);
   }
 
-  let glowC = null; function glowPic() { if (glowC) return glowC; glowC = off(128, 128); const g = glowC.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,170,40,.35)'); q.addColorStop(1, 'rgba(255,170,40,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return glowC; }   // the light round a beacon
-  let ramG = null;
   // ---------- tipper: tractor with tipping trailer (small plant) or a rigid dump truck ----------
   // ---------- the haul vehicles, drawn in millimetres at true size ----------
   // 0: farm tractor with a heavy dump trailer · 1: articulated dump truck (25 t) · 2: rigid haul truck (40 t)
   // at: { x, y } – the second truck, parked empty with its tail at x on the ground y (drawn into the scene picture)
   function drawTruck(sim, weather, at) {
     const Lo = at ? { busy: true, t: 99, items: [] } : sim.loader, G0 = at && sim.trGeom(), mm = sim.mmpx;
-    const pose = at ? { g: Object.assign({}, G0, { rampY: at.y }), H: { x: at.x, y: at.y + G0.hinge.y - G0.rampY }, tilt: 0, off: 0 } : sim.trPose(Lo.busy ? Lo.t - back : 99), g = pose.g, sp = g.spec;
+    const pose = at ? { g: Object.assign({}, G0, { rampY: at.y }), H: { x: at.x, y: at.y + G0.hinge.y - G0.rampY }, tilt: 0, off: 0 } : sim.trPose(Lo.busy ? Lo.t : 99), g = pose.g, sp = g.spec;
     if (!Lo.busy) return;                                     // it drives off between loads
     const H = pose.H, gy = g.rampY, tl = pose.tilt, wet = weather && weather.wet > 0.5;
     const Lb = sp.L, Hb = sp.H, hy = (H.y - gy) * mm;         // hinge height above the ramp (mm, negative = up)
@@ -1734,29 +1381,37 @@ const Render = (() => {
     const dirt = wet ? 'rgba(70,56,40,' : 'rgba(120,104,84,';
     ctx.save(); ctx.translate(H.x, gy); ctx.scale(1 / mm, 1 / mm);
     const lw = (v) => ctx.lineWidth = v;
-    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); if (Look.on) LookM.litRect(ctx, x, y, w, h, c); };
-    const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); if (Look.on) LookM.lit(ctx, pts, c); };
+    const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+    const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); };
     const lin = (x0, y0, x1, y1, stops) => { const gr = ctx.createLinearGradient(x0, y0, x1, y1); stops.forEach(([t, c]) => gr.addColorStop(t, c)); return gr; };
-    let cap = null;   // New: the still parts are being painted into sprites, what turns or blinks is only noted down
     // a tyre with lugs, a dished steel rim and wheel nuts; mud on the lower half.
     // The shading (the gradients, lit from a fixed side) is cached per tyre size and zoom step in three
     // sprites; only the lugs and the wheel nuts, which turn, are drawn each frame.
     const zs = Math.pow(2, Math.ceil(Math.log2(view.camZ || 0.3) * 4) / 4);
     const tyre = (x, r, rimCol, lug = 'chevron') => {
-      if (cap) { cap.tyres.push([x, r, rimCol, lug]); if (cap.tyres.length === cap.n) ctx = cap.b; return; }
       const cy = -r;
       const rr = r * (lug === 'chevron' ? 0.52 : 0.58);
-      const T = tyreSpr(r, rimCol, lug, dirt, zs / mm, rr), D = r * 1.06, a0 = roll / r, n = T.n;
-      // the still tyre, its tread turning, the rim, the wheel nuts turning, then the hub and the mud caked on the bottom half
-      for (let i = 0; i < 5; i++) { if (i === 1 || i === 3) { ctx.save(); ctx.translate(x, cy); ctx.rotate(a0); ctx.drawImage(T.c, n * i, 0, n, n, -D, -D, D * 2, D * 2); ctx.restore(); } else ctx.drawImage(T.c, n * i, 0, n, n, x - D, cy - D, D * 2, D * 2); }
+      const T = tyreSpr(r, rimCol, lug, dirt, zs / mm, rr);
+      const D = r * 1.06;
+      ctx.drawImage(T[0], x - D, cy - D, D * 2, D * 2);
+      // tread lugs round the rim
+      const n = lug === 'chevron' ? 22 : 30, a0 = roll / r;
+      ctx.fillStyle = '#0a0a0a'; ctx.beginPath();
+      for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU, w = (lug === 'chevron' ? 0.13 : 0.08) * TAU / 6, r0 = r * 0.9, r1 = r * 1.02, sk = lug === 'chevron' ? 0.09 : 0;
+        ctx.moveTo(x + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a + sk) * r1, cy + Math.sin(a + sk) * r1); ctx.lineTo(x + Math.cos(a + sk + w) * r1, cy + Math.sin(a + sk + w) * r1); ctx.lineTo(x + Math.cos(a + w) * r0, cy + Math.sin(a + w) * r0); ctx.closePath(); }
+      ctx.fill();
+      // rim
+      ctx.drawImage(T[1], x - D, cy - D, D * 2, D * 2);
+      ctx.fillStyle = '#c9c9c4'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = a0 + i / 8 * TAU, nx = x + Math.cos(a) * rr * 0.5, ny = cy + Math.sin(a) * rr * 0.5; ctx.moveTo(nx + rr * 0.05, ny); ctx.arc(nx, ny, rr * 0.05, 0, TAU); } ctx.fill();
+      // hub, and mud and dust caked on the bottom half
+      ctx.drawImage(T[2], x - D, cy - D, D * 2, D * 2);
     };
     // grime: a dusty wash rising from the bottom of a box
-    const grime = (x, y0, w, y1, a = 0.45) => { const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, dirt + '0)'); gr.addColorStop(1, dirt + a + ')'); ctx.fillStyle = gr; if (Look.on) ctx.globalCompositeOperation = 'source-atop'; ctx.fillRect(x, y0, w, y1 - y0); if (Look.on) ctx.globalCompositeOperation = 'source-over'; };   // (New: only on the truck itself)
+    const grime = (x, y0, w, y1, a = 0.45) => { const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, dirt + '0)'); gr.addColorStop(1, dirt + a + ')'); ctx.fillStyle = gr; ctx.fillRect(x, y0, w, y1 - y0); };
     const glass = (pts) => { const ys = pts.map(p => p[1]), xs = pts.map(p => p[0]); const gr = ctx.createLinearGradient(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); gr.addColorStop(0, 'rgba(176,206,222,.92)'); gr.addColorStop(0.45, 'rgba(92,124,146,.9)'); gr.addColorStop(0.5, 'rgba(210,228,236,.9)'); gr.addColorStop(0.56, 'rgba(84,112,132,.92)'); gr.addColorStop(1, 'rgba(48,64,78,.95)'); poly(pts, gr); };
-    const beacon = (x, y) => { if (cap) { cap.beacon = [x, y]; return; } const on = (performance.now() / 300 | 0) % 2; rect(x - 90, y - 140, 180, 140, on ? '#ffb020' : '#c77a10'); if (on) ctx.drawImage(glowPic(), x - 700, y - 770, 1400, 1400); };
+    const beacon = (x, y) => { const on = (performance.now() / 300 | 0) % 2; rect(x - 90, y - 140, 180, 140, on ? '#ffb020' : '#c77a10'); if (on) { const bg = ctx.createRadialGradient(x, y - 70, 0, x, y - 70, 700); bg.addColorStop(0, 'rgba(255,170,40,.35)'); bg.addColorStop(1, 'rgba(255,170,40,0)'); ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, y - 70, 700, 0, TAU); ctx.fill(); } };
     let exX = 0, exY = 0;
     const frameY = hy + 120;
-    const under = () => {
     if (lv === 0) {
       // ---- dump trailer: box-section chassis, tandem bogie on flotation tyres, drawbar to the tractor hitch
       const R = sp.wheel;
@@ -1848,41 +1503,28 @@ const Render = (() => {
       rect(fx + 150, -4600, 140, 1200, '#2b2b2b'); exX = fx + 220; exY = -4620;
       grime(-250, frameY, Lb + 2500, frameY + 360, 0.6); grime(fx + 900, -2000, 1200, frameY + 360, 0.45);
     }
-    };
-    const box = [-560, lv > 1 ? -5250 : -3750, Lb + (lv === 0 ? 4300 : lv === 1 ? 4400 : 2750), 120], bbox = [-420, -Hb - 460, Lb + 2320, 260];
-    const off_ = !at && (H.x - 700 / mm > seen.x1 || H.x + box[2] / mm < seen.x0);   // out of the picture: only its load is got ready
-    const T3 = !at && (off_ ? { ex: [0, 0] } : LookM.truckArt([lv, mm, RS, wet ? 1 : 0, Look.tag].join('|'), zs, cam.zT <= 0, () => {
-      const keep = ctx, k = zs * RS / mm, out = {};
-      out.b = LookM.truckSprite('', box, k, 1.4e6, (gb) => { out.a = LookM.truckSprite('', box, k, 1.4e6, (ga) => { cap = { tyres: [], n: lv === 0 ? 4 : 3, b: gb }; ctx = ga; try { under(); } finally { ctx = keep; out.tyres = cap.tyres; out.beacon = cap.beacon; out.ex = [exX, exY]; cap = null; } }); });
-      out.bed = LookM.truckSprite('', bbox, k, 1.4e6, (g) => { ctx = g; try { bed(); } finally { ctx = keep; } });
-      return out;
-    }));
-    if (T3) { [exX, exY] = T3.ex; if (!off_) { LookM.put(ctx, T3.a); for (const q of T3.tyres) tyre(...q); LookM.put(ctx, T3.b); if (T3.beacon) beacon(...T3.beacon); } } else under();
     // exhaust: black smoke when the engine works (backing up the ramp, revving for the tip)
     if (!at && Math.random() < rev * 0.5) puff(H.x + exX / mm, gy + exY / mm, 1, 30 + rev * 40, 8 + rev * 8, rev > 1 ? [40, 38, 36] : [90, 90, 92]);
     // tipping ram from the chassis to the front of the bed
     const c = Math.cos(-tl), sn = Math.sin(-tl), bw = (x, y) => ({ x: x * c - y * sn, y: hy + x * sn + y * c });
     const ramA = { x: Lb * 0.78, y: frameY + 60 }, ramB = bw(Lb * 0.8, 40), ramM = { x: (ramA.x + ramB.x) / 2, y: (ramA.y + ramB.y) / 2 };
     ctx.lineCap = 'round'; ctx.strokeStyle = '#3d4044'; lw(220); ctx.beginPath(); ctx.moveTo(ramA.x, ramA.y); ctx.lineTo(ramM.x, ramM.y); ctx.stroke();
-    ctx.save(); ctx.translate(ramM.x, ramM.y); ctx.strokeStyle = ramG || (ramG = lin(0, 0, 80, 80, [[0, '#e6e8ea'], [1, '#8c9094']])); lw(110); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ramB.x - ramM.x, ramB.y - ramM.y); ctx.stroke(); ctx.restore(); ctx.lineCap = 'butt';
+    ctx.strokeStyle = lin(ramM.x, ramM.y, ramM.x + 80, ramM.y + 80, [[0, '#e6e8ea'], [1, '#8c9094']]); lw(110); ctx.beginPath(); ctx.moveTo(ramM.x, ramM.y); ctx.lineTo(ramB.x, ramB.y); ctx.stroke(); ctx.lineCap = 'butt';
     ctx.restore();
     // load (world units). A heaped load is 300–500 stones; most of them lie wholly behind the side plate of the
     // body: those are not drawn, and their sprites are painted a few at a time while the truck comes (the stone
     // keeps its sprite when it slides out onto the feeder). Painting them all in one frame was a ~0.5 s freeze
     // on a slow phone each time a truck arrived.
-    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb);
-      // New: smaller rock fills the heap between the stones (they are laid out with air around them, and the sky showed through)
-      if (Look.on && !off_) { const n = 26, bw = Lb / mm / n, top = new Float32Array(n); for (const it of Lo.items) if (!it.out) { const x = it.lx - (it.sl || 0), r = it.rad * 0.6; for (let i = Math.max(0, Math.floor((x - r) / bw)); i <= Math.min(n - 1, Math.floor((x + r) / bw)); i++) top[i] = Math.min(top[i], it.ly - r * 0.5); }
-        for (let i = 1; i < n; i++) top[i] = Math.min(top[i], top[i - 1] + bw * 1.1); for (let i = n - 2; i >= 0; i--) top[i] = Math.min(top[i], top[i + 1] + bw * 1.1);   // it lies at its own slope at both ends
-        const m = (Lo.rockMat || MATS.gneis).base, at2 = (x, y) => ctx.lineTo(H.x + x * c2 - y * s2, H.y + x * s2 + y * c2); ctx.fillStyle = rgb([m[0] * 0.7, m[1] * 0.69, m[2] * 0.68]); ctx.beginPath(); at2(0, 0); for (let i = 0; i < n; i++) at2((i + 0.5) * bw, top[i]); at2(n * bw, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = pat('rockgrain'); ctx.fill(); }
-      const Q = Lo.items, nQ = Q.length;
-      for (let i = 0; i < nQ; i++) { const it = Q[i]; if (it.out || behindSide(it, side, lv, mm)) continue; const lx = it.lx - (it.sl || 0); drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl); }
-      if (!at) unspot(); }
+    { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb), hid = [];
+      loadMs = 0;
+      for (const it of Lo.items) if (!it.out) {
+        const lx = it.lx - (it.sl || 0);
+        if (insideBy(side, lx * mm, it.ly * mm, (it.rad + 2) * mm)) { if (!it.cv || it.cvk !== QK || it.cvWet !== wet) hid.push(it); continue; }
+        drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl, wet);
+      }
+      for (const it of hid) { if (loadMs >= LOAD_MS) break; loadSprite(it, wet); } }
     // the body (side plate in front of the load), in its own tilted frame, millimetres
     ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(-tl); ctx.scale(1 / mm, 1 / mm);
-    if (T3) { if (!off_) LookM.put(ctx, T3.bed); } else bed();
-    ctx.restore();
-    function bed() {
     if (lv === 0) {
       const Rc = [168, 44, 32], RcL = [204, 74, 56], RcD = [112, 26, 18];
       poly([[-80, 60], [Lb, 60], [Lb + 40, -Hb], [-80, -Hb * 0.9]], lin(0, -Hb, 0, 60, [[0, rgb(RcL)], [0.2, rgb(Rc)], [1, rgb(RcD)]]));
@@ -1904,21 +1546,17 @@ const Render = (() => {
       ctx.strokeStyle = 'rgba(240,232,210,.28)'; lw(18); for (let i = 0; i < 12; i++) { const x = (i * 0.618 % 1) * Lb, y = -Hb * (0.1 + (i * 0.41 % 1) * 0.7); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 200 + i * 15, y + 30); ctx.stroke(); }
     }
     ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(0, 60, 90, 0, TAU); ctx.fill(); ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(0, 60, 40, 0, TAU); ctx.fill();
-    }
+    ctx.restore();
   }
 
   // the fixed (not turning) layers of a tyre: [black tyre + lit sidewall, rim + ring + hub, centre + mud]
   // k: sprite pixels per millimetre. Kept for the last few sizes only.
   const tyreC = new Map();
   function tyreSpr(r, rimCol, lug, dirt, k, rr) {
-    const key = [r, rimCol.join(','), lug, dirt, k, RS, Look.tag].join('|');
+    const key = [r, rimCol.join(','), lug, dirt, k, RS].join('|');
     let T = tyreC.get(key); if (T) return T;
     const D = r * 1.06, n = clamp(Math.ceil(D * 2 * k * RS), 4, 384), f = n / (D * 2);   // (only shading: soft is fine seen very close)
-    const c = off(n * 5, n), mk = (draw) => draw;   // five pictures side by side
-    const chev = lug === 'chevron', tread = (g) => { const N = chev ? 22 : 30, w = (chev ? 0.13 : 0.08) * TAU / 6, r0 = r * 0.9, r1 = r * 1.02, sk = chev ? 0.09 : 0; g.fillStyle = '#0a0a0a'; g.beginPath();
-      for (let i = 0; i < N; i++) { const a = i / N * TAU; g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a + sk) * r1, Math.sin(a + sk) * r1); g.lineTo(Math.cos(a + sk + w) * r1, Math.sin(a + sk + w) * r1); g.lineTo(Math.cos(a + w) * r0, Math.sin(a + w) * r0); g.closePath(); } g.fill(); };
-    const nuts = (g) => { g.fillStyle = '#c9c9c4'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = Math.cos(a) * rr * 0.5, y = Math.sin(a) * rr * 0.5; g.moveTo(x + rr * 0.05, y); g.arc(x, y, rr * 0.05, 0, TAU); } g.fill(); };
-    if (Look.on) T = [0, 1, 2].map(i => mk((g) => LookM.tyreArt(i, g, r, rr, rimCol, dirt))); else
+    const mk = (draw) => { const c = off(n, n), g = c.getContext('2d'); g.setTransform(f, 0, 0, f, D * f, D * f); draw(g); return c; };
     T = [
       mk((g) => { g.fillStyle = '#121212'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
         const sw = g.createRadialGradient(-r * 0.25, -r * 0.3, r * 0.2, 0, 0, r); sw.addColorStop(0, '#3a3a3a'); sw.addColorStop(0.75, '#1c1c1c'); sw.addColorStop(1, '#0c0c0c');
@@ -1931,9 +1569,8 @@ const Render = (() => {
         const md = g.createLinearGradient(0, 0, 0, r); md.addColorStop(0, dirt + '0)'); md.addColorStop(1, dirt + '.55)');
         g.fillStyle = md; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill(); })
     ];
-    { const g = c.getContext('2d'), P = [T[0], tread, T[1], nuts, T[2]]; for (let i = 0; i < 5; i++) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(n * i, 0, n, n); g.clip(); g.setTransform(f, 0, 0, f, n * i + D * f, D * f); P[i](g); g.restore(); } T = { c, n }; }
     tyreC.set(key, T);
-    if (tyreC.size > 16) { const k0 = tyreC.keys().next().value; tyreC.get(k0).c.width = 0; tyreC.delete(k0); }
+    if (tyreC.size > 16) { const k0 = tyreC.keys().next().value; for (const c of tyreC.get(k0)) c.width = 0; tyreC.delete(k0); }
     return T;
   }
   // the opaque side of the dump body (the plate drawn in front of the load), in the tilted frame of the bed, mm
@@ -1953,33 +1590,19 @@ const Render = (() => {
     }
     return inn;
   }
-  // The load: the sprites and the finished pictures (cells) of its stones are painted while the truck drives, at most LOAD_MS of
-  // painting a frame; a stone keeps both when it slides out onto the feeder
-  const LOAD_MS = 3; let lightNow = null;
-  function loadSprite(it, wet) { it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); if (it.cv) sprPx(it.cv); it.cvWet = wet; it.cvLook = Look.on; it.cvn = (it.cvn || 0) + 1; }
-  const loadStale = (it, wet) => sprFresh() && (!it.cv || !it.cv.width || it.cvk !== QK || it.cvWet !== wet || !!it.cvLook !== Look.on);
-  // one stone of the load made ready for a (its angle in the world); visible: it needs its cell too. true: there was something to do
-  function loadReady(it, a, wet, visible) {
-    if (it.cv) it.cv.used = frameNo; let did = false; if (loadStale(it, wet)) { loadSprite(it, wet); did = true; }
-    if (visible && cellNeed(it, a, 1, lightNow, view.camZ * RS)) { paintCell(it, a, 1, lightNow, view.camZ * RS); did = true; } return did;
+  // sprites of the load: at most LOAD_MS of painting a frame (the rest wait, drawn flat meanwhile)
+  const LOAD_MS = 8; let loadMs = 0;
+  function loadSprite(it, wet) {
+    const t = performance.now();
+    it.cracks = it.cracks || []; it.fresh = 0; it.tox = it.toy = 0; Rocks.renderSprite(it, QK, wet); it.cvWet = wet;
+    loadMs += performance.now() - t;
   }
-  // does the stone lie wholly behind the side plate of the body? (it is asked again only when the stone has slid)
-  function behindSide(it, side, lv, mm) { const sl = it.sl || 0; if (it.inAt !== sl || it.inFor !== lv) { it.inAt = sl; it.inFor = lv; it.in = insideBy(side, (it.lx - sl) * mm, it.ly * mm, (it.rad + 2) * mm); } return it.in; }
-  // at the start of a picture, before anything is copied from the sheets: first the stones one can see, then those behind the side
-  function prepLoad(sim, wet) {
-    const Lo = sim.loader; if (!Lo.busy || !Lo.items || !Lo.items.length) return;
-    const po = sim.trPose(Lo.t - back), sp = po.g.spec, H = po.H, tl = po.tilt, c = Math.cos(-tl), s = Math.sin(-tl), lv = sim.up.loader || 0, mm = sim.mmpx, side = sideOf(lv, sp.L, sp.H), Q = Lo.items, end = performance.now() + LOAD_MS; let n = 12;
-    for (let pass = 0; pass < 2 && n > 0; pass++, n = Math.min(n, 5)) for (let i = 0; i < Q.length && n > 0; i++) {
-      const it = Q[i]; if (it.out || behindSide(it, side, lv, mm) !== (pass === 1)) continue; const lx = it.lx - (it.sl || 0);
-      if (loadReady(it, it.a - tl, wet, !pass && !hid(H.x + lx * c - it.ly * s, H.y + lx * s + it.ly * c, it.rad * 1.5 + 8))) { n--; if (performance.now() > end || sprF === frameNo && (sprA > SPR_PX || sprN >= SPR_N - 1)) n = 0; }
-    }
-  }
-  function drawLoadRock(it, x, y, a) {
-    if (hid(x, y, it.rad * 1.5 + 8)) return;   // (the truck itself also stands outside the close-up)
-    const l = cellOf(it); if (l) { putCell(l, x, y, a); return; }
-    unspot(); ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    if (it.cv) Rocks.putSprite(ctx, it.cv, it.cv.width / (it.cvk || QK));
-    else { ctx.fillStyle = rgb(it.mat.base); polyPath(it.poly); ctx.fill(); }
+  function drawLoadRock(it, x, y, a, wet) {
+    if ((!it.cv || it.cvk !== QK || it.cvWet !== wet) && loadMs < LOAD_MS) loadSprite(it, wet);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    if (it.cv) { const sz = it.cv.width / (it.cvk || QK); ctx.drawImage(it.cv, -sz / 2, -sz / 2, sz, sz); }
+    else { ctx.fillStyle = rgb(it.mat.base); ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); it.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill('evenodd');
     ctx.restore();
   }
   // ---------- the excavator with the sorting grapple, standing at the armourstone stack (Quarry · Sorting grapple) ----------
@@ -1988,7 +1611,7 @@ const Render = (() => {
     const P = (v) => v / sim.mmpx, Pb = { x: Bx - P(800), y: ground - P(1500) }, H = { x: Bx - P(5300), y: ground - P(3300) };
     const E = { x: Bx - P(3600), y: ground - P(4700) };
     const Y = '#e3a620', YD = '#b7840f', YL = '#f4c24a', K = '#1f1f1f', GR = '#4a4d50';
-    const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(Bx + P(x), ground - P(y)) : ctx.moveTo(Bx + P(x), ground - P(y))); ctx.closePath(); ctx.fill(); if (Look.on) LookM.lit(ctx, pts.map(([x, y]) => [Bx + P(x), ground - P(y)]), col === 'rgba(120,150,170,.85)' ? '#a9c3cf' : col); };
+    const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(Bx + P(x), ground - P(y)) : ctx.moveTo(Bx + P(x), ground - P(y))); ctx.closePath(); ctx.fill(); };
     // undercarriage: track frame, rollers, sprocket and idler
     ctx.fillStyle = K; ctx.beginPath(); ctx.moveTo(Bx - P(1350), ground - P(180)); ctx.arc(Bx - P(1180), ground - P(380), P(380), Math.PI * 0.5, Math.PI * 1.5); ctx.lineTo(Bx + P(1180), ground - P(760)); ctx.arc(Bx + P(1180), ground - P(380), P(380), -Math.PI * 0.5, Math.PI * 0.5); ctx.closePath(); ctx.fill();
     ctx.fillStyle = GR; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(Bx - P(800) + i * P(400), ground - P(170), P(110), 0, TAU); ctx.fill(); }
@@ -2011,7 +1634,6 @@ const Render = (() => {
       ctx.fillStyle = col; ctx.beginPath();
       ctx.moveTo(a.x + nx * w0, a.y + ny * w0); ctx.quadraticCurveTo(cx + nx * (w0 + w1) / 2, cy + ny * (w0 + w1) / 2, b.x + nx * w1, b.y + ny * w1);
       ctx.lineTo(b.x - nx * w1, b.y - ny * w1); ctx.quadraticCurveTo(cx - nx * (w0 + w1) / 2, cy - ny * (w0 + w1) / 2, a.x - nx * w0, a.y - ny * w0); ctx.closePath(); ctx.fill();
-      if (Look.on && col[0] === '#') { const u = ny < 0 ? 1 : -1, g = ctx.createLinearGradient(mx + nx * w0 * u, my + ny * w0 * u, mx - nx * w0 * u, my - ny * w0 * u); g.addColorStop(0, 'rgba(255,244,210,.6)'); g.addColorStop(0.35, 'rgba(255,244,210,0)'); g.addColorStop(1, 'rgba(14,20,44,.5)'); ctx.fillStyle = g; ctx.fill(); }
     };
     const side = Math.sign((E.x - Pb.x) * (H.y - Pb.y) - (E.y - Pb.y) * (H.x - Pb.x)) || 1;
     const cyl = (a, b, w, col) => { ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
@@ -2037,9 +1659,9 @@ const Render = (() => {
   // upgrade does not repaint the quarry face. save.up is compared as a string at most 4 times a second.
   // A machine layer is a full 720×1280 picture: its pixel count is capped (~4 Mpx, ~16 MB) so a big iPad
   // zoomed in does not hold two 28 MB canvases; old canvases are emptied (width 0) before new ones are made.
-  const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * WH)), kMax = () => Look.on ? Math.min(kCap, 1.7) : kCap;   // (New: ~2.7 Mpx a layer, a little softer when zoomed far in, but much less to hold and move)
-  let layerFor = '', upStr = '', upObj = null, upT = 0, layerGen = 0;
-  const drop = (c) => { if (c) { c.width = 0; if (c.parts) { for (const p of c.parts) p.c.width = 0; c.parts = null; } } };
+  const LAYER_PX = 4e6, kCap = Math.sqrt(LAYER_PX / (W * WH));
+  let upStr = '', upObj = null, upT = 0, layerGen = 0;
+  const drop = (c) => { if (c) c.width = 0; };
   // a two-entry cache of built canvases (least recently used is emptied when a third is made; the one in use,
   // if given, is never emptied)
   const faceC = new Map(), gravC = new Map();
@@ -2060,23 +1682,24 @@ const Render = (() => {
   function settle(c) { try { if (window.createImageBitmap) createImageBitmap(c, 0, 0, 1, 1).then(b => b.close && b.close(), () => {}); else c.getContext('2d').getImageData(0, 0, 1, 1); } catch (e) { /* ignore */ } }
   function addJob(key, gen, done) { if (jobs.has(key)) return; jobs.set(key, { gen, done }); if (!jobT) jobT = idle(pump); }
   function finishJob(key) { const j = jobs.get(key); if (!j) return; jobs.delete(key); j.done(drain(j.gen)); }
-  function work(left) { while (jobs.size && left()) { const [key, j] = jobs.entries().next().value, r = j.gen.next(); if (r.done) { jobs.delete(key); j.done(r.value); } } }
   function pump(dl) {
-    jobT = 0; const t0 = performance.now(); work(() => dl && dl.timeRemaining ? dl.timeRemaining() > 1 : performance.now() - t0 < 8);
+    jobT = 0;
+    const t0 = performance.now(), left = () => dl && dl.timeRemaining ? dl.timeRemaining() > 1 : performance.now() - t0 < 8;
+    while (jobs.size && left()) {
+      const [key, j] = jobs.entries().next().value;
+      const r = j.gen.next(); if (r.done) { jobs.delete(key); j.done(r.value); }
+    }
     if (jobs.size) jobT = idle(pump);
   }
-  // and a little in every picture, so what a running game waits for (the weather of a new day, a stockpile's new colour) gets done
-  const JOB_MS = 4; function workNow() { if (!jobs.size) return; const t0 = performance.now(); work(() => performance.now() - t0 < JOB_MS); note('himmel, fjell eller maskinlag', 0, performance.now() - t0); }
   function* skyGen(save, weather, k) {
-    const bg = Look.on ? (h) => Look.skyGen(save, weather, h, k / 2) : function* (h) { return buildBg(save, weather, h, k / 2); };
-    const a = yield* bg(7.5); settle(a); yield; const b = yield* bg(14.5); settle(b); yield;
-    const r = Look.on ? yield* Look.rangeGen(save, weather, k * 0.6) : buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
+    const a = buildBg(save, weather, 7.5, k / 2); settle(a); yield;
+    const b = buildBg(save, weather, 14.5, k / 2); settle(b); yield;
+    const r = buildRange(save, weather, lightAt(10, weather), k * 0.6); settle(r);
     return { bgA: a, bgB: b, range: r };
   }
-  // (New: the sky and the hills are soft, so they are kept when only the resolution changes)
-  const skyKeyOf = (save, weather) => [Look.on ? '' : RS, H, save ? save.day : 0, weather.kind, save && save.quarry || 0, Look.tag].join('|');
-  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost', Look.on ? 'N' + weather.kind : ''].join('|');
-  const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow', Look.tag].join('|');
+  const skyKeyOf = (save, weather) => [RS, H, save ? save.day : 0, weather.kind].join('|');
+  const faceKeyOf = (save, weather) => [save ? save.seed % 1000 : '', save ? JSON.stringify(Career.deposit(save)) : '', !!(weather && weather.wet > 0.5), weather.kind === 'snow' || weather.kind === 'frost'].join('|');
+  const gravKeyOf = (weather) => [!!(weather && weather.wet > 0.5), weather.kind === 'snow'].join('|');
   // the stockpiles of a shift start grey (nothing crushed yet) and turn the colour of the rock being crushed
   function prewarm(save, weather) {
     if (!save || !weather || typeof document === 'undefined') return;
@@ -2086,7 +1709,6 @@ const Render = (() => {
     }
     if (!faceC.has(faceK)) addJob('face|' + faceK, faceGen(save, weather), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); });
     if (!gravC.has(gravK)) addJob('grav|' + gravK, gravelGen(weather), (c) => { settle(c); keep(gravC, gravK, () => c, layers.gravel); });
-    if (Look.on && !warmed) { warmed = true; addJob('warm', warmGen(), () => {}); }
     const up = save.up || {}, sz = up.sikt ? [63, 90, 120] : [4, 22, Math.round((save.css || 80) * 1.45)];
     const dep = Career.deposit(save); let t = 0, c = [0, 0, 0];
     for (const key in dep) { const m = MATS[key]; if (!m || m.steel || m.soil) continue; const w = dep[key], col = mixc(m.base, m.fresh, 0.55); c = c.map((v, i) => v + col[i] * w); t += w; }
@@ -2097,90 +1719,54 @@ const Render = (() => {
       const ck = aggKey(z, col, soil); if (!aggTiles.has(ck)) addJob('agg|' + ck, aggGen(z, col, soil), (tile) => { for (const m of tile.mips) settle(m); });
     }
   }
-  // small pictures New makes once (dust wisps, grain): in idle time, not in the first picture that needs them
-  function* warmGen() { for (let i = 0; i < 4; i++) { LookM.puff(i); yield; } LookM.grain(); }
-  let warmed = false;
-  let lookNew = false;   // the look was just switched: all stones are repainted at once, also behind the pause menu
-  // New: a zoom step paints the machine's layers one a frame on new canvases, then changes over
-  let mq = null, mFor = '';
-  const machBase = (sim, save) => [sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : '', I18N.paint, Look.tag, Look.on && sim.up.mobile ? 'm' : ''].join('|');
-  let nqB = '', nqT = 0;
-  function nextQ(sim, save, qk) {
-    if (QK === qk && !mq) return false;
-    const b = machBase(sim, save); if (QK === qk || mFor !== b) { if (mq) { mq.gen.return(); mq = null; } return false; }
-    const k = Math.min(qk, kMax()); if (Math.min(QK, kMax()) === k) return false;
-    if (!mq || mq.qk !== qk || mq.b !== b) { if (mq) mq.gen.return(); const o = {}; mq = { qk, b, o, gen: machGen(sim, k, o) }; }
-    if (!mq.gen.next().done) { for (const n of ['back', 'front', 'ext']) if (mq.o[n] && mq.o[n].width && !mq.o[n].out) { mq.o[n].out = true; flush(mq.o[n]); } return true; }
-    drop(layers.back); drop(layers.front); drop(layers.ext); Object.assign(layers, mq.o); layers.k = k; layers.machKey = [k, b].join('|'); mq = null; return false;
-  }
-  function* machGen(sim, k, o) {
-    let ok = false; try { o.back = yield* machineBack(sim, k); flush(o.back); yield; o.front = yield* machineFront(sim, k); yield; o.ext = yield* extGen(sim, k); yield; ok = true; } finally { if (!ok) { drop(o.back); drop(o.front); drop(o.ext); } }
-  }
-  function buildExt(sim, k) { return drain(extGen(sim, k)); }
-  function* extGen(sim, k) { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); if (Look.on) for (const it = LookM.frameGen(g, sim); !it.next().done;) { flush(c); yield; } else painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); return c; }
   function ensureLayers(sim, save, weather, dt) {
     // detail follows the zoom once the pinch has settled
     if (cam.zT > 0) cam.zT -= dt; else cam.zSettled = camFor(sim).Z;
-    const zq = Look.on ? (cam.zSettled > 1.05 ? 1.5 : cam.zSettled > 0.76 ? 1 : 0.75) : clamp(Math.ceil(cam.zSettled * 4) / 4, 0.75, 1.5);
-    if (layers.back && nextQ(sim, save, RS * zq)) { /* the next step of detail is being painted: the old one until then */ } else QK = RS * zq;
-    // (the keys are texts: put together a few times a second, or when something they hold is another one)
+    const zq = clamp(Math.ceil(cam.zSettled * 4) / 4, 0.75, 1.5);
+    QK = RS * zq;
     const up = save && save.up; upT -= dt;
-    const quick = upT > 0 && up === upObj && lkW === weather && lkK === weather.kind && lkS === save && lkR === RS && lkH === H && lkQ === QK && lkT === Look.tag && lkM === sim && lastKey; if (quick) return;
-    if (up !== upObj || upT <= 0) { upStr = up ? JSON.stringify(up) : ''; upObj = up; upT = 0.25; } lkW = weather; lkK = weather.kind; lkS = save; lkR = RS; lkH = H; lkQ = QK; lkT = Look.tag; lkM = sim;
-    // The surroundings of another day or weather cost ~0.5 s on a fast phone (seconds on an old one). What was not painted while the
-    // office showed is painted now, a little in each picture, and the old surroundings stay until then (wait)
-    const wait = layers.tag === Look.tag && !!layers.bgA; let skyK = skyKeyOf(save, weather), faceK = faceKeyOf(save, weather), gravK = gravKeyOf(weather), late = false;
-    if (wait && layers.skyKey !== skyK && !(preSky && preSky.key === skyK)) { prewarm(save, weather); late = true; skyK = layers.skyKey; }
-    if (wait && layers.faceKey !== faceK && !faceC.has(faceK)) { if (!late) prewarm(save, weather); late = true; faceK = layers.faceKey; }
-    if (wait && layers.gravKey !== gravK && !gravC.has(gravK)) { if (!late) prewarm(save, weather); late = true; gravK = layers.gravKey; }
-    const machK = [Math.min(QK, kMax()), machBase(sim, save)].join('|');   // paint and decal: Equipment · Looks
+    if (up !== upObj || upT <= 0) { upStr = up ? JSON.stringify(up) : ''; upObj = up; upT = 0.25; }
+    const day = save ? save.day : 0;
+    const skyK = skyKeyOf(save, weather); void day;
+    // the quarry face and the yard tile are costly to paint (~0.5 s on a fast phone, seconds on an old one):
+    // their keys hold exactly what they are painted from (not the day), and the last two of each are kept
+    const faceK = faceKeyOf(save, weather);
+    const gravK = gravKeyOf(weather);
+    const machK = [Math.min(QK, kCap), sim.tier.id, sim.tier.paint[0].join(','), save && save.cos && save.cos.decalOn ? 'd' + save.company : '', sim.up.vfd ? 'v' : '', sim.up.autogrease ? 'g' : ''].join('|');   // paint and decal: Equipment · Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
-    if (late) upT = 0;
     if (key === lastKey) return;
-    lastKey = key; const lg = [skyK, faceK, gravK, machBase(sim, save), upStr, RS].join('|'); if (lg !== layerFor) layerGen++; layerFor = lg; layers.tag = Look.tag;   // (more or less detail does not make the surroundings old)
+    lastKey = key; layerGen++;
     if (layers.skyKey !== skyK) {
-      if (layers.skyKey === 'plant') stashSky(); else { drop(layers.bgA); drop(layers.bgB); drop(layers.range); }
+      drop(layers.bgA); drop(layers.bgB); drop(layers.range);
       finishJob('sky|' + skyK);   // painted (or begun) while the office showed?
-      if (!(preSky && preSky.key === skyK)) preSky = Object.assign({ key: skyK }, drain(skyGen(save, weather, RS)));   // (the range is drawn at most at 0.6 × RS: half-size far scene, ≤ 1.2 scale)
-      layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; layers.skyKey = skyK;
+      if (preSky && preSky.key === skyK) { layers.bgA = preSky.bgA; layers.bgB = preSky.bgB; layers.range = preSky.range; preSky = null; }
+      else {
+        layers.bgA = buildBg(save, weather, 7.5, RS / 2); layers.bgB = buildBg(save, weather, 14.5, RS / 2);
+        layers.range = buildRange(save, weather, lightAt(10, weather), RS * 0.6);   // drawn at most at 0.6 × RS (half-size far scene, ≤ 1.2 scale)
+      }
+      layers.skyKey = skyK;
     }
     if (layers.faceKey !== faceK) { finishJob('face|' + faceK); layers.face = keep(faceC, faceK, () => buildFace(save, weather), layers.face); layers.faceKey = faceK; }
     if (layers.gravKey !== gravK) { finishJob('grav|' + gravK); layers.gravel = keep(gravC, gravK, () => buildGravel(weather), layers.gravel); layers.gravKey = gravK; }
     if (layers.machKey !== machK) {
-      const k = Math.min(QK, kMax());
+      const k = Math.min(QK, kCap);
       drop(layers.back); drop(layers.front); drop(layers.ext); layers.back = layers.front = layers.ext = null;
       layers.k = k; layers.back = buildMachineBack(sim, k); layers.front = buildMachineFront(sim, k);
-      layers.ext = buildExt(sim, k);
-      layers.machKey = machK; layers.rs = RS; mFor = machBase(sim, save);
+      { const G = Machine.G, c = off(420 * k, (G.BOT + 50 - 242) * k), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -690 * k, -252 * k); painted(g, [[700, 262], [1100, 262], [1100, G.BOT + 50], [700, G.BOT + 50]], sim.tier.paint[0], 0.85, sim.tier.rust); layers.ext = c; }
+      layers.machKey = machK;
     }
     // (rock sprites follow QK on their own: drawRock repaints a sprite whose scale is not QK)
   }
-  let lkW = null, lkK = '', lkS = null, lkR = 0, lkH = 0, lkQ = 0, lkT = '', lkM = null;
 
-  // The parts of the two machine layers that have anything on them, in world units (look_test.js checks that the rest is empty): the
-  // clear pixels cost a graphics chip as much as the painted ones
-  const CROP = [[[0, 220, 700, 1060]], [[0, 60, 160, 350], [460, 220, 260, 1060]]];
-  // Each is cut out once and the big picture let go: what counts for the browser is the whole canvas, not the piece that is copied from it
-  // (see MB_MAX in test/draw_calls_test.js). Seen close it is cut in lengths, and those outside the screen are not used
-  function layerParts(c, i) {
-    const k = layers.k, P = [], big = k > RS * 1.2; for (const [x, y, w, h] of CROP[i]) { const X = Math.floor(x * k), Y = Math.floor(y * k), u = Math.min(c.width - X, Math.ceil(w * k)), v = Math.min(c.height - Y, Math.ceil(h * k)), n = big ? Math.max(1, Math.round(h / 270)) : 1, s = Math.ceil(v / n);
-      for (let j = 0; j < n; j++) { const y0 = Y + j * s, hh = Math.min(s + (j < n - 1 ? 2 : 0), Y + v - y0), q = off(u, hh); q.getContext('2d').drawImage(c, X, y0, u, hh, 0, 0, u, hh); P.push({ c: q, x: X, y: y0 }); } }
-    if (!DEV()) c.width = c.height = 1; return P;
-  }
-  function putLayer(c, i) { if (!c.parts) c.parts = layerParts(c, i); const k = layers.k; for (const p of c.parts) { const y = p.y / k, x = p.x / k; if (y > seen.y1 || y + p.c.height / k < seen.y0 || x > seen.x1 || x + p.c.width / k < seen.x0) continue; ctx.drawImage(p.c, p.x, p.y); } }
-  // for look_test.js (developer mode only): the share of painted pixels a layer has outside CROP
-  function cropLeft() { return [layers.back, layers.front].map((c, i) => { const q = off(c.width, c.height), g = q.getContext('2d'), k = layers.k; g.drawImage(c, 0, 0); for (const [x, y, w, h] of CROP[i]) g.clearRect(x * k, y * k, w * k, h * k); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 2) n++; return n; }); }
   // what the camera sees, in world units: stones and piles outside it are not drawn (the truck is: its load gets its sprites on the way in) (battery)
   const seen = { x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9 };
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
-  let atStation = false;
   function frame(sim, save, weather, opt) {
-    if (atStation) { atStation = false; lastKey = ''; upT = 0; if (jawQK) QK = jawQK; zoomRest(); sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }   // back from another machine: its picture must not be pushed about under the jaw
     const dt = opt.dt || 0.016;
-    view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
+    view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
     ensureLayers(sim, save, weather, dt);
-    litBudget = 10; spriteBudget = lookNew ? 1e4 : 4; lookNew = false; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
-    const L = lightNow = lightAt(view.hour, weather);
+    spriteBudget = 4; lowQ = dpr < Math.min(2, window.devicePixelRatio || 1) - 0.01;
+    const L = lightAt(view.hour, weather);
     consumeFx(sim, L);
     sweepSprites(sim, dt);
     if (++frameNo % 60 === 0) sweepPiles();
@@ -2191,45 +1777,39 @@ const Render = (() => {
     const sx = (Math.random() - .5) * shake * RS, sy = (Math.random() - .5) * shake * RS;
     const cam = camFor(sim); view.camZ = cam.Z;
     { const m = 24 / cam.Z; seen.x0 = -cam.ox / cam.Z - m; seen.x1 = (W - cam.ox) / cam.Z + m; seen.y0 = -cam.oy / cam.Z - m; seen.y1 = (H - cam.oy) / cam.Z + m; }
-    base = true; baseF = frameNo; back = opt.back || 0; bz = RS * cam.Z; bx = cam.ox * RS + sx; by = cam.oy * RS + sy; wetNow = !!(weather && weather.wet > 0.5);
-    const WT = () => ctx.setTransform(bz, 0, 0, bz, bx, by);   // world units
-    workNow(); const lk = RS * cam.Z / layers.k;
+    const WT = () => ctx.setTransform(RS * cam.Z, 0, 0, RS * cam.Z, cam.ox * RS + sx, cam.oy * RS + sy);   // world units
+    const lk = RS * cam.Z / layers.k;
     const LT = () => ctx.setTransform(lk, 0, 0, lk, cam.ox * RS + sx, cam.oy * RS + sy);             // cached world layers
     // surroundings at true scale (quarry floor, conveyor, catwalk, people's things) behind the machine
-    const DB = DEV() && window.RC_DBG || RC_X;
-    if (!DB.scene && !RC_X.scene) drawSceneCached(sim, weather, cam, sx, sy, L, dt);
+    const DB = DEV() ? window.RC_DBG || {} : {};
+    if (!DB.scene) drawSceneCached(sim, weather, cam, sx, sy, L, dt);
     WT();
-    if (YARD.live && !RC_X.yard) { YARD.live(sim, cam, L, opt.time || 0, opt); WT(); }
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
     drawFlywheel(sim);
     drawPlatform(sim);
     LT();
-    putLayer(layers.back, 0);
+    ctx.drawImage(layers.back, 0, 0);
     WT();
     drawFeeder(sim, opt.time || 0, false);
     drawBelt(sim, opt.time || 0);
     drawToggle(sim);
     // rocks below the jaw first, then the chamber
-    if (!RC_X.truck) prepLoad(sim, wetNow); prepChunks(sim, L);
     drawRockShadows(sim, L);
     for (const b of sim.rocks) if (b.y > Machine.G.BOT) drawRock(b, L, weather);
-    WT();
     if (!DB.jaw) drawPitman(sim, L);
     for (const b of sim.rocks) if (b.y <= Machine.G.BOT) drawRock(b, L, weather);
     drawParts(sim, L);
-    WT();
     drawFixedJaw(sim, L);
     LT();
-    putLayer(layers.front, 1);
+    ctx.drawImage(layers.front, 0, 0);
     WT();
-    if (Look.on && seen.x0 < 130) sprite('lip', QK, -44, 146, 128, 316, () => LookM.lip(ctx, [[-40, 150], [0, 150], [124, 288], [96, 312], [-40, 312]]));   // (the cached layer starts at x 0 and cut it off)
     drawFeeder(sim, opt.time || 0, true);
     drawMagnet(sim, opt.time || 0);
     drawFxBack(L);
     drawTools(sim, opt);
     void drawWorker;   // the operator is not drawn: only his tools
-    if (!DB.truck && !RC_X.truck) drawTruck(sim, weather);
+    if (!DB.truck) drawTruck(sim, weather);
     drawFxFront(L, dt);
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
     drawWeather(weather, dt);
@@ -2238,23 +1818,19 @@ const Render = (() => {
     // by day the 5 % tint is baked into the vignette (one full-screen pass instead of two); the light
     // colour drifts slowly, so it is rounded and the vignette repainted only when it changes.
     // At night the tint has to go under the dark veil, so it stays a pass of its own.
-    const night = L.dark > 0.01, tq = Look.on ? 9 : 3, tc = L.col.map(v => Math.round(v / tq) * tq);
+    const night = L.dark > 0.01, tc = L.col.map(v => Math.round(v / 3) * 3);
     if (night) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, cam, L.dark); }
-    const vk = 'q' + cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(',')) + Look.tag;
+    const vk = cv.width + 'x' + cv.height + (night ? '' : '|' + tc.join(','));
     if (!layers.vig || layers.vigK !== vk) {
-      // (as soft as it is, a quarter of the size is enough: it is painted anew whenever the colour of the light has moved a little)
-      const w = Math.ceil(cv.width / 4), h = Math.ceil(cv.height / 4), v = layers.vig && layers.vig.width === w && layers.vig.height === h ? layers.vig : (drop(layers.vig), off(w, h)), g = v.getContext('2d'); note('vignett', w * h / 1e6);
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
-      if (!night) { g.fillStyle = rgb(tc, 0.05); g.fillRect(0, 0, w, h); }
-      const rg = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, Look.on ? 'rgba(10,12,24,0.32)' : 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
+      const v = layers.vig && layers.vig.width === cv.width && layers.vig.height === cv.height ? layers.vig : (drop(layers.vig), off(cv.width, cv.height)), g = v.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, v.width, v.height);
+      if (!night) { g.fillStyle = rgb(tc, 0.05); g.fillRect(0, 0, v.width, v.height); }
+      const rg = g.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.3, cv.width / 2, cv.height * 0.5, cv.height * 0.78); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = rg; g.fillRect(0, 0, v.width, v.height);
       layers.vig = v; layers.vigK = vk;
     }
-    ctx.drawImage(layers.vig, 0, 0, cv.width, cv.height);
-    if (night && YARD.lamps) { WT(); YARD.lamps(sim, opt); }
-    drawScaleBar(sim, cam); jawQK = QK;
+    ctx.drawImage(layers.vig, 0, 0);
+    drawScaleBar(sim, cam);
   }
-  const zoomRest = () => { cam.zT = 0; };
-  let jawQK = 0;   // the detail the jaw's pictures have (another machine has its own)
   // night: a blue-black veil over everything; with floodlight masts the hopper and the belt stay lit
   const LAMPS = [{ x: -560, y: -620, ax: 230, ay: 320 }, { x: 1080, y: -520, ax: 620, ay: 380 }];
   function lampPos(sim, i) { const l = LAMPS[i]; return i === 1 ? { x: Machine.G.FEED.x0 + 560, y: l.y, ax: l.ax, ay: l.ay } : l; }
@@ -2263,15 +1839,15 @@ const Render = (() => {
   function drawDark(sim, cam, dk) {
     dk = Math.round(dk * 50) / 50;
     const lit = sim.up && sim.up.lights;
-    const key = [Look.tag, cv.width, cv.height, cam.Z.toFixed(4), cam.ox.toFixed(1), cam.oy.toFixed(1), dk, lit ? 1 : 0, Machine.G.FEED.x0].join('|');
-    const dw = Math.ceil(cv.width / 4), dh = Math.ceil(cv.height / 4); if (!darkC || darkC.width !== dw || darkC.height !== dh) { drop(darkC); darkC = off(dw, dh); darkK = ''; }   // (soft: a quarter of the size)
+    const key = [cv.width, cv.height, cam.Z.toFixed(4), cam.ox.toFixed(1), cam.oy.toFixed(1), dk, lit ? 1 : 0, Machine.G.FEED.x0].join('|');
+    if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) { drop(darkC); darkC = off(cv.width, cv.height); darkK = ''; }
     if (key !== darkK) { darkK = key; paintDark(sim, cam, dk, lit); }
     drawDarkTop(sim, cam, dk, lit);
   }
   function paintDark(sim, cam, dk, lit) {
-    const g = darkC.getContext('2d'); note('natt', darkC.width * darkC.height / 1e6);
-    g.setTransform(0.25, 0, 0, 0.25, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.6) * dk * (Look.on ? 0.8 : 1)})`; g.fillRect(0, 0, cv.width, cv.height);
+    const g = darkC.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = `rgba(8,12,28,${(lit ? 0.62 : 0.6) * dk})`; g.fillRect(0, 0, cv.width, cv.height);
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
     if (lit) {
       g.globalCompositeOperation = 'destination-out';
@@ -2291,7 +1867,7 @@ const Render = (() => {
   }
   function drawDarkTop(sim, cam, dk, lit) {
     const toS = (x, y) => ({ x: (cam.ox + x * cam.Z) * RS, y: (cam.oy + y * cam.Z) * RS });
-    ctx.drawImage(darkC, 0, 0, darkC.width * 4, darkC.height * 4);
+    ctx.drawImage(darkC, 0, 0);
     // the lamps themselves: warm glow and a beam cone
     if (lit) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -2299,9 +1875,7 @@ const Render = (() => {
         const l = lampPos(sim, i), h = toS(l.x, l.y), a = toS(l.ax, l.ay);
         const beam = ctx.createLinearGradient(h.x, h.y, a.x, a.y); beam.addColorStop(0, `rgba(255,236,190,${0.16 * dk})`); beam.addColorStop(1, 'rgba(255,236,190,0)');
         const dx = a.x - h.x, dy = a.y - h.y, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len, w = len * 0.55;
-        ctx.fillStyle = beam; if (Look.on) ctx.globalAlpha = 0.16;
-        for (let q = Look.on ? 5 : 1; q > 0; q--) { const w2 = Look.on ? w * q / 5 : w; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(a.x + nx * w2, a.y + ny * w2); ctx.lineTo(a.x - nx * w2, a.y - ny * w2); ctx.closePath(); ctx.fill(); }   // (New: a soft edge)
-        ctx.globalAlpha = 1;
+        ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(a.x + nx * w, a.y + ny * w); ctx.lineTo(a.x - nx * w, a.y - ny * w); ctx.closePath(); ctx.fill();
         const gl = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 26 * RS * cam.Z); gl.addColorStop(0, `rgba(255,250,230,${0.9 * dk})`); gl.addColorStop(1, 'rgba(255,250,230,0)');
         ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(h.x, h.y, 26 * RS * cam.Z, 0, TAU); ctx.fill();
       }
@@ -2327,18 +1901,10 @@ const Render = (() => {
 
   // ---------- moving machine parts ----------
   function drawFlywheel(sim) {
-    const M = sim.m, G = Machine.G, R = clamp(500 / sim.mmpx, 260, 470), th = M.theta - (M.w || 0) * back;
+    const M = sim.m, G = Machine.G, R = clamp(500 / sim.mmpx, 260, 470);
     const cx = G.E0.x, cy = G.E0.y;
-    if (Look.on) { const low = cy + R > 690; if (low) { ctx.save(); ctx.beginPath(); ctx.rect(cx - R - 5, cy - R - 5, R * 2 + 10, 695 - cy + R); ctx.clip(); } Look.flywheel(ctx, sim, R, cx, cy, Math.min(QK, 1.5), th); if (low) ctx.restore(); } else {   // (a big wheel runs down behind the foundation)
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(th); bake('fly', sim.tier.paint[0].join() + '|' + R, -R - 4, -R - 4, R + 4, R + 4, () => flywheelArt(sim.tier.paint[0], R)); ctx.restore();
-    }
-    // belts running down-left to the motor
-    ctx.strokeStyle = '#121212'; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(cx - R * 0.98, cy + 40); ctx.lineTo(28, 905); ctx.stroke();
-    ctx.setLineDash([14, 18]); ctx.lineDashOffset = -th * R * 0.95; ctx.strokeStyle = '#2c2c2c'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(cx - R * 0.98, cy + 40); ctx.lineTo(28, 905); ctx.stroke(); ctx.setLineDash([]);
-  }
-  function flywheelArt(paint, R) {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(M.theta);
+    const paint = sim.tier.paint[0];
     ctx.fillStyle = rgb(mixc(paint, [0, 0, 0], 0.15)); ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.arc(0, 0, R * 0.84, 0, TAU, true); ctx.fill();
     // V-belt grooves on the rim
     ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 3; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(0, 0, R * (0.9 + k * 0.025), 0, TAU); ctx.stroke(); }
@@ -2346,72 +1912,41 @@ const Render = (() => {
     for (let i = 0; i < 6; i++) { ctx.save(); ctx.rotate(i * TAU / 6); ctx.beginPath(); ctx.moveTo(R * 0.12, -14); ctx.lineTo(R * 0.86, -26); ctx.lineTo(R * 0.86, 26); ctx.lineTo(R * 0.12, 14); ctx.fill(); ctx.restore(); }
     ctx.fillStyle = '#26282b'; ctx.beginPath(); ctx.arc(0, 0, R * 0.16, 0, TAU); ctx.fill();
     ctx.fillStyle = '#e8b13a'; ctx.fillRect(R * 0.7, -6, R * 0.14, 12);   // paint mark to see it turn
-    ctx.fillStyle = 'rgba(30,26,22,0.18)'; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();   // dimming so the machine in front reads
+    ctx.restore();
+    // belts running down-left to the motor
+    ctx.strokeStyle = '#121212'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(cx - R * 0.98, cy + 40); ctx.lineTo(28, 905); ctx.stroke();
+    ctx.setLineDash([14, 18]); ctx.lineDashOffset = -M.theta * R * 0.95; ctx.strokeStyle = '#2c2c2c'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cx - R * 0.98, cy + 40); ctx.lineTo(28, 905); ctx.stroke(); ctx.setLineDash([]);
+    // dimming so the machine in front reads
+    ctx.fillStyle = 'rgba(30,26,22,0.18)'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
   }
   // The jaws are drawn once into sprites (rebuilt only when the teeth wear to a new shape or the
   // zoom detail changes) and then just placed each frame: the gradients, clips and patterns of
   // every tooth are far too costly to redo 60 times a second on a phone.
-  const jawSpr = {}; let sprFrame = -1; const wearOnly = (a, b) => { const x = a.split('|'), y = b.split('|'); return x.length >= 3 && x.length === y.length && x[0] === y[0] && x[1] === y[1]; };
+  const jawSpr = {};
   function sprite(id, key, x0, y0, x1, y1, draw) {
-    key += Look.tag;
     let S = jawSpr[id];
-    // Another key (worn teeth, another zoom step): the new picture is painted behind the old one, a part of it a picture, and worn
-    // teeth at most every 12 s. The very first one at once
-    const k = Look.on ? Math.min(kMax(), QK) : QK, fin = (c) => { if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 }); };
-    if (S && S.key !== key && S.look === Look.on) {
-      if (!(S.qk === QK && wearOnly(S.key, key) && frameNo - S.at < 720) && sprFrame !== frameNo && room(TILE_PX * 2)) {
-        sprFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
-        const J = S.job, done = tileStep(J, k, x0, y0, draw, fin); ctx.drawImage(J.c, 0, 0, 1, 1, S.x0 + S.w / 2, S.y0 + S.h / 2, 0.5, 0.5);   // (used once, so that it is rastered now; the old picture covers it)
-        if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo };
-      }
-    } else if (!S || S.key !== key) {
-      const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); note('maskindel ' + id, c.width * c.height / 1e6);
+    if (!S || S.key !== key) {
+      const k = QK, c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d');
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-      const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; } fin(c);
-      if (S) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
+      const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; }
+      S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0 }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
-  }
-  // paints the next part (some 0.1 Mpx) of a picture: on a small canvas, and from there onto J.c, which nobody looks at yet. draw
-  // draws the whole of it on ctx, in units; k: pixels per unit; fin: what is done to the finished pixels (it may look TM of them away)
-  const TM = 14; let TILE_PX = 1.1e5; let tileC = null;
-  function tileStep(J, k, x0, y0, draw, fin) {
-    TILE_PX = Look.on ? 0.75e5 : 1.1e5; if (!J.th) J.th = Math.max(24, Math.floor(TILE_PX / J.w));   // (New: its lit edges are three more copies)
-    const th = J.th, y = J.i * th, h = Math.min(th, J.h - y); if (!tileC || tileC.width !== J.w || tileC.height !== th + TM * 2) { drop(tileC); tileC = off(J.w, th + TM * 2); }
-    const t = tileC.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.globalAlpha = 1; t.clearRect(0, 0, tileC.width, tileC.height); t.setTransform(k, 0, 0, k, -x0 * k, -y0 * k - y + TM);
-    const keep = ctx; ctx = t; try { draw(); } finally { ctx = keep; } if (fin) fin(tileC);
-    const g = J.c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, y, J.w, h); g.drawImage(tileC, 0, TM, J.w, h, 0, y, J.w, h); note('del av bilde', J.w * h / 1e6); J.i++; return y + h >= J.h;
-  }
-  // A part that does not change is painted once per zoom step and then placed (dx, dy: shaken or moved). Unlike sprite() nothing is
-  // added to it. px: the most pixels it may take. At most one is repainted a frame because of the zoom, the others are stretched until then
-  const bakes = {}; let bakeFrame = -1; const FULL = { x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9 };
-  function bake(id, key, x0, y0, x1, y1, draw, dx = 0, dy = 0, px = 1.6e6) {
-    id += Look.tag; let S = bakes[id]; const k = Math.min(QK, Math.sqrt(px / ((x1 - x0) * (y1 - y0))));
-    if (!S || S.key !== key || (S.k !== k && bakeFrame !== frameNo)) {
-      if (RC_X.log) note('fast del ' + id, (x1 - x0) * k * (y1 - y0) * k / 1e6);
-      if (S && S.key === key) bakeFrame = frameNo; const w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k), c = S && S.c.width === w && S.c.height === h ? S.c : (S && drop(S.c), off(w, h)), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-      const keep = ctx, see = Object.assign({}, seen); Object.assign(seen, FULL); ctx = g; try { draw(); } finally { ctx = keep; Object.assign(seen, see); }
-      S = bakes[id] = { key, k, c, x0, y0, w: w / k, h: h / k, P: null };
-      if (w > 900) {   // a long one is cut in pieces, so only those on the screen are used (each picture may use so many Mpx of others and no more)
-        const n = Math.ceil(w / 512), s = Math.ceil(w / n); S.P = []; for (let i = 0; i < n; i++) { const X = i * s, u = Math.min(s + (i < n - 1 ? 2 : 0), w - X), q = off(u, h); q.getContext('2d').drawImage(c, X, 0, u, h, 0, 0, u, h); S.P.push({ c: q, x: X / k, w: u / k }); } drop(c); c.parts = S.P;
-      }
-    }
-    if (S.P) { for (const p of S.P) { const x = S.x0 + dx + p.x; if (x < seen.x1 && x + p.w > seen.x0) ctx.drawImage(p.c, x, S.y0 + dy, p.w, S.h); } return; }
-    ctx.drawImage(S.c, S.x0 + dx, S.y0 + dy, S.w, S.h);
   }
   function drawPitman(sim, L) {
     const M = sim.m, p = M.pit;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of p.shapes) for (const q of s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     x0 = Math.min(x0, -50) - 12; y0 = Math.min(y0, -50) - 12; x1 = Math.max(x1, 50) + 12; y1 = Math.max(y1, 50) + 12;
-    const key = QK + '|' + sim.tier.id + (Look.on ? sim.tier.paint[0] : '') + '|' + M.teethM.map(t => t._k).join(',');
-    ctx.save(); ctx.translate(p.x - p.vx * back, p.y - p.vy * back); ctx.rotate(p.a - p.w * back);
+    const key = QK + '|' + sim.tier.id + '|' + M.teethM.map(t => t._k).join(',');
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
     sprite('pit', key, x0, y0, x1, y1, () => drawPitmanArt(sim, L));
     ctx.restore();
   }
   function drawPitmanArt(sim, L) {
     const M = sim.m, p = M.pit, T = sim.tier;
-    if (Look.on) { LookM.pitman(ctx, M, T, sim.save.wearM); return; }
     // casting body
     for (const s of p.shapes) {
       if (!s.user || !s.user.body) continue;
@@ -2487,7 +2022,6 @@ const Render = (() => {
   function drawFixedArt(sim, L) {
     const M = sim.m, G = Machine.G;
     const base = M.fix.shapes[0];
-    if (Look.on) { LookM.fixedJaw(ctx, M, sim.save.wearF); return; }
     ctx.beginPath(); base.lv.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
     ctx.fillStyle = steelFill(ctx, [74, 74, 72], G.FX, 0, G.FX + 40, 0, 1); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -2495,12 +2029,8 @@ const Render = (() => {
     drawTeeth(M.teethF, sim.save.wearF, L);
   }
   function drawToggle(sim) {
-    const M = sim.m, p = M.pit, an = p.a - p.w * back, c = Math.cos(an), s = Math.sin(an);
-    const a = { x: p.x - p.vx * back + M.Lt.x * c - M.Lt.y * s, y: p.y - p.vy * back + M.Lt.x * s + M.Lt.y * c }, b = M.S;
-    if (Look.on) {
-      const n = sim.up.hydro ? 0 : clamp(Math.round((M.Sset - M.S0.x + 200) / 18), 1, 20), y = Math.round(b.y); void n;
-      bake('seat', [sim.tier.paint[0].join(), n, y].join('|'), -100, Math.min(Machine.G.BOT + 36, y - 60), 8, y + 70, () => LookM.seat(ctx, sim, { x: 0, y }, n), b.x, 0); LookM.toggle(ctx, sim, a, b); return;
-    }
+    const M = sim.m, p = M.pit, c = Math.cos(p.a), s = Math.sin(p.a);
+    const a = { x: p.x + M.Lt.x * c - M.Lt.y * s, y: p.y + M.Lt.x * s + M.Lt.y * c }, b = M.S;
     // frame seat block and shims (more shims = smaller CSS)
     ctx.fillStyle = rgb(sim.tier.paint[1]); ctx.fillRect(b.x - 90, b.y - 46, 70, 92);
     if (sim.up.hydro) {
@@ -2523,324 +2053,128 @@ const Render = (() => {
     for (let i = 0; i <= 12; i++) { const t = 0.55 + i / 12 * 0.4, x = r0.x + (r1.x - r0.x) * t, y = r0.y + (r1.y - r0.y) * t, o = (i % 2 ? 9 : -9); ctx.lineTo(x + o * 0.7, y - o * 0.7); } ctx.stroke();
   }
   function drawBelt(sim, time) {
-    const G = Machine.G, y = G.BELT_Y, x0 = G.BELT_X0 - 20, x1 = G.BELT_X1 + 24, run = time * sim.beltV, o = 46 - run % 46, nu = Look.on;
-    bake('belt', [x0, x1, y].join(), x0 - 6, y - 4, G.BELT_X1 + 60, y + 46, () => beltArt(sim));
-    // what moves: the marks on the belt and the rollers turning
-    ctx.fillStyle = nu ? 'rgba(150,158,170,.4)' : '#262626'; for (let x = x0 + o - 46; x < x1; x += 46) { const a = Math.max(x0, x), b = Math.min(x1, x + (nu ? 20 : 22)); if (b > a) ctx.fillRect(a, y + (nu ? 5 : 3), b - a, nu ? 3 : 2); }
-    const an = -run / 10, c = Math.cos(an), q = Math.sin(an); ctx.beginPath();
-    if (nu) { for (let x = G.BELT_X0 + 36; x < G.BELT_X1 + 36; x += 92) { ctx.moveTo(x + c * 6 + 1.9, y + 30 + q * 6); ctx.arc(x + c * 6, y + 30 + q * 6, 1.9, 0, TAU); } ctx.fillStyle = '#23262c'; ctx.fill(); }
-    else { for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { ctx.moveTo(x + 6, y + 30); ctx.lineTo(x + 6 + c * 9, y + 30 + q * 9); } ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2; ctx.stroke(); }
-  }
-  function beltArt(sim) {
-    const G = Machine.G, y = G.BELT_Y; if (Look.on) { LookM.belt(ctx, sim); return; }
+    const G = Machine.G, y = G.BELT_Y;
     const x0 = G.BELT_X0 - 20, x1 = G.BELT_X1 + 24;
     ctx.fillStyle = '#161616'; ctx.fillRect(x0, y, x1 - x0, 22);
+    ctx.fillStyle = '#262626'; const off = 46 - (time * sim.beltV) % 46;
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y, x1 - x0, 22); ctx.clip();
+    for (let x = x0 + off - 46; x < x1; x += 46) ctx.fillRect(x, y + 3, 22, 2);
+    ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(x0, y, x1 - x0, 2);
-    for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { ctx.fillStyle = '#4a4c4f'; ctx.beginPath(); ctx.arc(x + 6, y + 30, 10, 0, TAU); ctx.fill(); }   // idlers under the belt
+    // idlers turning under the belt
+    for (let x = G.BELT_X0 + 30; x < G.BELT_X1 + 30; x += 92) { ctx.fillStyle = '#4a4c4f'; ctx.beginPath(); ctx.arc(x + 6, y + 30, 10, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2; const a = -time * sim.beltV / 10; ctx.beginPath(); ctx.moveTo(x + 6, y + 30); ctx.lineTo(x + 6 + Math.cos(a) * 9, y + 30 + Math.sin(a) * 9); ctx.stroke(); }
   }
-  let magT = -9, magNew = false;
   function drawMagnet(sim, time) {
     if (!sim.up.magnet) return;
-    // on the smallest crusher the magnet was easy to miss: there it is bigger, with a lamp that flashes when it takes steel
-    if (sim.tier.id === 0) {
-      const G = Machine.G, x0 = G.BELT_X0 - 52, y0 = G.BELT_Y - 122, w = 232;
-      if (magNew) { magNew = false; magT = time; }
-      if (Look.on) sprite('mag0', QK + '|' + I18N.paint, x0 - 16, y0 - 46, x0 + w + 18, y0 + 84, () => LookM.magnet(ctx, x0, y0, w, 62));
-      else {
-        ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0 + 24, y0); ctx.lineTo(x0 + 34, y0 - 40); ctx.moveTo(x0 + w - 24, y0); ctx.lineTo(x0 + w - 34, y0 - 40); ctx.stroke();
-        ctx.fillStyle = '#e2ab1c'; ctx.fillRect(x0, y0, w, 62); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 8, y0 + 62, w + 16, 13);
-        ctx.fillStyle = '#1b1b1b'; ctx.font = '700 28px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + w / 2, y0 + 41, w - 22);
-      }
-      const on = time - magT < 3 && time >= magT && Math.sin(time * 18) > 0;
-      ctx.fillStyle = '#1b1d21'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 11, 0, TAU); ctx.fill(); ctx.fillStyle = on ? '#fff3b0' : '#57c66a'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 7.5, 0, TAU); ctx.fill();
-      if (on) { ctx.fillStyle = 'rgba(255,214,90,.3)'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 30, 0, TAU); ctx.fill(); }
-      return;
-    }
     const G = Machine.G, x0 = G.BELT_X0 - 20, y0 = G.BELT_Y - 92;
-    if (Look.on) { sprite('mag', QK + '|' + I18N.paint, x0 - 14, y0 - 50, x0 + 184, y0 + 60, () => LookM.magnet(ctx, x0, y0)); return; }
     ctx.fillStyle = '#d8a520'; ctx.fillRect(x0, y0, 170, 40); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 6, y0 + 40, 182, 10);
-    ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + 85, y0 + 26);
+    ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('OVERBAND MAGNET', x0 + 85, y0 + 26);
     ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0 + 20, y0); ctx.lineTo(x0 + 30, y0 - 40); ctx.moveTo(x0 + 150, y0); ctx.lineTo(x0 + 140, y0 - 40); ctx.stroke();
     void time;
   }
 
   // ---------- rocks ----------
-  // (25.12.2026) A full plant used to cost a phone ~2000 small paths a picture, and one texture for each stone. Now a stone's
-  // finished picture (its sprite, the light on it, in New also its shadow) lies in a cell on one of a few big sheets, so a heap is
-  // hundreds of copies from the same sheet, which a graphics chip draws in one go. A cell is painted again only when the stone has
-  // turned or the light, the zoom or the stone itself has changed, a few stones a picture (prepStones); until then the old one is
-  // used. All painting on the sheets comes before the first copy from them: a sheet that is written to while it is in use must be
-  // copied by the browser first.
-  // back: how far (s of plant time) the picture lies behind the last physics step; things are drawn where they were then
-  let back = 0;
-  // for measuring on a phone (tools/perfpage.js, developer mode only): parts of the picture left out. Always empty for players
-  // what is painted anew behind the scenes in this picture, for the same page (log is set there only)
-  // how many pixels of hidden pictures have been painted in this picture: what can wait does, so it all does not fall in one (ROOM)
-  const ROOM = 2.6e5; let spent = 0, spentF = -1;
-  function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
-  const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
-  const PGW = 1024, PGH = 512, PAGES = 14, BIG = 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
-  function newCell(c, x, y, n, row, pg = 0) { const l = { c, pg, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
-  function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r, P.i); }
-  // a place of n × n pixels for the picture of own, or null when the sheets are full. (a stone seen very close has a canvas of its own)
-  function takeCell(n, own) {
-    n = Rocks.bucket(n); let l = null;
-    if (n > BIG) { const c = Rocks.takeCanvas(n); if (c) l = newCell(c, 0, 0, n, null); }
-    else for (let t = 0; t < 2 && !l; t++) {
-      for (const P of pages) { if (P.cl) continue; for (const r of P.rows) if (r.n === n && (r.free.length || (r.next + 1) * n <= PGW)) { l = rowCell(P, r); break; } if (l) break; }
-      if (!l) for (const P of pages) {
-        if (P.cl) continue;
-        let r = null; if (P.y + n <= PGH) { P.rows.push(r = { y: P.y, h: n, n, next: 0, free: [], live: 0 }); P.y += n; }
-        else for (let i = 0; i < P.rows.length && !r; i++) {   // rows nobody uses any more, side by side and high enough together
-          let h = 0, j = i; while (j < P.rows.length && !P.rows[j].live && h < n) h += P.rows[j++].h;
-          if (h >= n) { r = { y: P.rows[i].y, h, n, next: 0, free: [], live: 0 }; if (h - n >= 24) { r.h = n; P.rows.splice(i, j - i, r, { y: r.y + n, h: h - n, n: 8, next: 0, free: [], live: 0 }); } else P.rows.splice(i, j - i, r); }
-        }
-        if (r) { l = rowCell(P, r); break; }
-      }
-      if (!l && pages.length < PAGES) { pages.push({ c: off(PGW, PGH), rows: [], y: 0, px: 0, cl: false, i: pages.length }); t--; continue; }
-      if (!l && pages.some(P => P.cl)) { let q = null; for (const P of pages) if (P.cl && (!q || P.px > q.px)) q = P; q.cl = false; t--; } else if (!l && cellSwept !== frameNo) sweepCells(3); else if (!l) break;
-    }
-    if (l) l.own = own; return l;
-  }
-  function freeCell(l) { if (!l.own) return; l.own = null; const i = cells.indexOf(l); if (i >= 0) { cells[i] = cells[cells.length - 1]; cells.pop(); } if (l.row) { const r = l.row; r.free.push(l.x); if (--r.live === 0) { r.next = 0; r.free.length = 0; } } else Rocks.giveCanvas(l.c); }
-  // stones that are gone, or have not been seen for a while, give their cells back
-  // A sheet with a few cells left on it costs a picture as much as a full one (the browser counts whole canvases). So the fullest are kept, as
-  // many as the cells need, and the others are emptied, a few cells a picture, as they are painted anew (cellNeed)
-  function closeSheets() {
-    let all = 0; const L = []; for (const P of pages) { P.px = 0; for (const r of P.rows) P.px += r.live * r.n * r.n; all += P.px; if (P.px) L.push(P); }
-    const keep = Math.ceil(all / (PGW * PGH * 0.55)); L.sort((a, b) => b.px - a.px); for (const P of pages) P.cl = true; for (let i = 0; i < keep && i < L.length; i++) L[i].cl = false;
-  }
-  function sweepCells(age) { cellSwept = frameNo; for (let i = cells.length - 1; i >= 0; i--) if (i < cells.length && frameNo - cells[i].used > age) freeCell(cells[i]); }
-  const cellOf = (r) => { const l = r.cell; return l && l.own === r ? l : null; };
-  // the canvas transform for something at x, y turned by a. In the jaw's own picture (base) it is set in one go
-  let base = false, bz = 1, bx = 0, by = 0;
-  function spot(x, y, a) { const c = Math.cos(a) * bz, s = Math.sin(a) * bz; ctx.setTransform(c, s, -s, c, bx + x * bz, by + y * bz); }
-  function putCell(l, x, y, a) {
-    if (cellQ.length) runCells(); cellRan = frameNo;
-    l.used = frameNo; const s = l.n / l.k;
-    if (base) { spot(x, y, a); ctx.drawImage(l.c, l.x, l.y, l.n, l.n, -s / 2, -s / 2, s, s); }
-    else { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(l.c, l.x, l.y, l.n, l.n, -s / 2, -s / 2, s, s); ctx.restore(); }
-  }
-  const unspot = () => { if (base) ctx.setTransform(bz, 0, 0, bz, bx, by); };
-  // Classic: rounded light over the stone and lit bevels along its edges, in the stone's own coordinates. (The bevels are sorted
-  // into a few tones and each tone is filled once)
-  const bevD = new Float32Array(64); let roundC = null, roundK = '';
-  function roundPic(L) {
-    const key = L.col.map(v => Math.round(v / 3)).join(); if (roundC && key === roundK) return roundC; roundK = key; if (!roundC) roundC = off(1, 64); const g = roundC.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 64);
-    q.addColorStop(0, rgb(L.col, 0.16)); q.addColorStop(0.45, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(14,10,6,0.26)'); g.clearRect(0, 0, 1, 64); g.fillStyle = q; g.fillRect(0, 0, 1, 64); return roundC;
-  }
-  // (g: only a cell with one stone on it)
-  function shadeRock(g, r, a, L, spx) {
-    const p = r.poly, np = Math.min(64, p.length), ca = Math.cos(-a), sa = Math.sin(-a), lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
-    const k = L.contrast * (r.steel ? 1.2 : r.mat.soil ? 0.45 : 1), R = r.rad;
-    // (the light over the whole stone is one small picture, turned towards the sun and laid on what is painted of the stone)
-    const q = R + 4, h = Math.hypot(lx, ly) || 1; g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = Math.min(1, k); g.transform(-ly / h, lx / h, -lx / h, -ly / h, 0, 0); const P = roundPic(L); g.drawImage(P, 0, 0, 1, 64, -q, -R, q * 2, R * 2); g.drawImage(P, 0, 0, 1, 1, -q, -q, q * 2, 4.5); g.drawImage(P, 0, 63, 1, 1, -q, R - 0.5, q * 2, 4.5); g.restore();
-    const bw = clamp(R * 0.07, 1.2, 6); if (lowQ && bw * spx < 0.6) return;
-    for (let i = 0; i < np; i++) { const u = p[i], q = p[(i + 1) % p.length]; let nx = q.y - u.y, ny = u.x - q.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; if (nx * u.x + ny * u.y < 0) { nx = -nx; ny = -ny; } bevD[i] = nx * lx + ny * ly; }
-    for (let t = -4; t < 4; t++) {
-      let any = false; const lo = t / 4, hi = (t + 1) / 4;
-      for (let i = 0; i < np; i++) {
-        const d = bevD[i]; if (Math.abs(d) < 0.12 || d < lo || (d >= hi && t < 3)) continue; if (!any) { g.beginPath(); any = true; }
-        const u = p[i], q = p[(i + 1) % p.length]; let nx = q.y - u.y, ny = u.x - q.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; if (nx * u.x + ny * u.y < 0) { nx = -nx; ny = -ny; }
-        g.moveTo(u.x, u.y); g.lineTo(q.x, q.y); g.lineTo(q.x - nx * bw, q.y - ny * bw); g.lineTo(u.x - nx * bw, u.y - ny * bw); g.closePath();
-      }
-      if (any) { const d = (lo + hi) / 2; g.fillStyle = d > 0 ? rgb(L.col, 0.22 * d * k) : `rgba(14,10,6,${-0.3 * d * k})`; g.fill(); }
-    }
-  }
-  // kind: 0 a stone in the plant, 1 a stone of the load on the truck (without its shadow, which would fall on the sky)
-  const PSE = { x: 0, y: 0, a: 0, rock: null };
-  // Cells are asked for while the sprites are painted and painted after them, just before the first one is copied to the screen: a
-  // sprite sheet that is copied from and then written to again in the same picture is copied whole by the browser (sprFresh)
-  const cellQ = []; let cellRan = -1; const sprFresh = () => cellRan !== frameNo;
-  function paintCell(r, a, kind, L, spx) { if (cellRan === frameNo && spriteBudget < 100) return; cellQ.push(r, a, kind, L, spx, QK); r.cq = frameNo; }
-  function runCells() { cellRan = frameNo; const q0 = QK; for (let i = 0; i < cellQ.length; i += 6) { QK = cellQ[i + 5]; const r = cellQ[i]; if (r.cv && r.cv.width) paintCellNow(r, cellQ[i + 1], cellQ[i + 2], cellQ[i + 3], cellQ[i + 4]); } cellQ.length = 0; QK = q0; }
-  function paintCellNow(r, a, kind, L, spx) {
-    const m = Look.on ? 8 + 2 * Math.min(11, 3 + r.rad * 0.13) : 8, k = Math.min(QK, spx * 1.12), n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + m) * k)));
-    let l = cellOf(r); if (l && closing(l) && l.n === n) { const q = takeCell(n, r); if (q && q.pg !== l.pg) { freeCell(l); r.cell = l = q; } else if (q) freeCell(q); }
-    if (l && l.n !== n) { const q = takeCell(n, r); if (!q) return false; freeCell(l); r.cell = l = q; } else if (!l) { l = takeCell(n, r); if (!l) return false; r.cell = l; }
-    const g = l.c.getContext('2d'), sz = r.cv.width / (r.cvk || QK), ox = l.x + n / 2, oy = l.y + n / 2;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(l.x, l.y, n, n);
-    if (Look.on && !kind) { const c = Math.cos(a) * k, q = Math.sin(a) * k; PSE.a = a; PSE.rock = r; g.setTransform(c, -q, q, c, ox, oy); LookM.stoneShadow(g, PSE, L); }   // (worked out in the world, turned back by the stone's own angle)
-    g.setTransform(k, 0, 0, k, ox, oy); Rocks.putSprite(g, r.cv, sz);
-    if (r.rad * spx >= (lowQ ? 1.5 : 1)) {
-      if (Look.on) { if (!kind || r.rad * spx >= 4) { PSE.a = a; LookM.facets(g, PSE, r, L, spx); } }
-      else if (!kind) shadeRock(g, r, a, L, spx);
-      else { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); r.poly.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.closePath(); g.fill(); }
-    }
-    l.a = a; l.k = k; l.v = r.cvn; l.kind = kind; l.lx = L.lx; l.ly = L.ly; l.con = L.contrast; l.spx = spx; l.used = frameNo; l.look = Look.on; return true;
-  }
-  // how much a stone needs a new picture: 0 not, 1 it has turned or the light has moved a little, 2 more than that, 3 it has none
-  function cellNeed(r, a, kind, L, spx) {
-    const l = cellOf(r); if (r.cq === frameNo) return 0; if (!l || l.look !== Look.on) return r.cv ? 3 : 0; if (l.v !== r.cvn) return r.cv ? 2 : 0;
-    const da = Math.abs(a - l.a), dl = Math.abs(L.lx - l.lx) + Math.abs(L.ly - l.ly) + Math.abs(L.contrast - l.con), z = spx / l.spx;
-    if (l.kind !== kind || da > 0.45 || dl > 0.4 || z > 1.6 || z < 0.5) return 2;
-    return closing(l) || da > (kind ? 0.25 : 0.1) || dl > 0.05 || (z > 1.08 && l.k < QK) || z < 0.8 ? 1 : 0;
-  }
-  // Classic: the shadow of a stone lies under all the stones, so it is a picture of its own (black, softer, half the size)
-  function silOf(r, spx) {
-    let l = r.scell; if (l && l.own !== r.poly) l = null; const k0 = Math.min(QK, spx * 1.25) * 0.6;
-    if (l && !(silBudget >= 1 && closing(l)) && (l.k > k0 * 0.62 && l.k < k0 * 2.2 || silBudget < 1)) return l;
-    if (silBudget < 1) return null;
-    const n = Rocks.bucket(Math.max(8, Math.ceil((r.rad * 2 + 6) * k0))); if (l && (l.n !== n || closing(l))) { freeCell(l); l = null; } if (!l) { l = takeCell(n, r.poly); if (!l) return null; r.scell = l; }
-    const g = l.c.getContext('2d'), p = r.poly; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(l.x, l.y, n, n); g.setTransform(k0, 0, 0, k0, l.x + n / 2, l.y + n / 2);
-    g.fillStyle = 'rgb(10,8,6)'; g.beginPath(); for (let i = 0; i < p.length; i++) i ? g.lineTo(p[i].x, p[i].y) : g.moveTo(p[i].x, p[i].y); g.closePath(); g.fill(); l.k = k0; l.used = frameNo; silBudget--; return l;
-  }
-  const needSprite = (r) => sprFresh() && staleSprite(r), staleSprite = (r) => r.dirty || !r.cv || !r.cv.width || r.cvk !== QK || r.cvWet !== wetNow || !!r.cvLook !== Look.on;
-  // (a few big stones are as much to paint as many small ones: SPR_PX pixels a picture)
-  const SPR_PX = 1.2e5, SPR_N = 5; let sprA = 0, sprN = 0, sprF = -1; function sprPx(c) { if (sprF !== frameNo) { sprF = frameNo; sprA = sprN = 0; } sprN++; sprA += c.width * c.height; spend(c.width * c.height); if ((sprA > SPR_PX || sprN >= SPR_N) && spriteBudget < 100) spriteBudget = Math.min(spriteBudget, 0); note('steinbilder', c.width * c.height / 1e6); }
-  function paintSprite(r) { spriteBudget--; Rocks.renderSprite(r, QK, wetNow); if (r.cv) sprPx(r.cv); r.cvWet = wetNow; r.cvLook = Look.on; r.cvn = (r.cvn || 0) + 1; if (r.cv) sprOwn.add(r); }
-  // The pictures the stones need, the most needed first: at most litBudget cells and spriteBudget sprites, and only so long.
-  // PREP_MS: the time for it (a stone on its way in from the truck has its picture already)
-  let litBudget = 0, silBudget = 0, wetNow = false, prepAt = -1, prepIx = 0, prepEnd = 0; const PREP_MS = 3, need = [[], [], [], []], needA = [];
-  // only the jaw's own picture (frame) sets the base and back; another machine's picture starts without them
-  let baseF = -1; const fresh = () => { if (baseF !== frameNo) { base = false; back = 0; } };
-  const timeLeft = () => performance.now() < prepEnd, lateStones = [];
-  // all the stones of another machine (the lists it has), before the first of them is drawn
-  function prepAll(sim, L, weather) { if (RC_X.stones) return; wetNow = !!(weather && weather.wet > 0.5); const A = [], W = lateStones.splice(0); if (sim) for (const k of ['rocks', 'fly', 'trap']) if (Array.isArray(sim[k])) for (const b of sim[k]) if (b.rock && b.rock.poly) A.push(b); prepStones(A, L);
-    const q0 = QK, z0 = view.camZ; try { for (const { b, q, z } of W) {   // (a machine on the storey above or below has a scale of its own)
-      if (spriteBudget <= 0 && litBudget < 1) break; const r = b.rock; if (!r || r.pf === frameNo) continue; QK = q; view.camZ = z;
-      if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); } if (needSprite(r) && spriteBudget > 0) { paintSprite(r); if (!timeLeft()) spriteBudget = 0; }
-      if (r.cv && litBudget >= 1 && cellNeed(r, b.a, 0, L, z * RS)) { litBudget--; paintCell(r, b.a, 0, L, z * RS); if (!timeLeft()) litBudget = 0; }
-    } } finally { QK = q0; view.camZ = z0; }
-  }
-  function prepStones(list, L) {
-    Rocks.tick(frameNo); fresh(); silBudget = 12; const n = list.length, spx = view.camZ * RS; prepAt = frameNo; prepEnd = performance.now() + (spriteBudget > 100 ? 1e9 : PREP_MS); if (!n) return;
-    for (const q of need) q.length = 0;
-    prepIx = (prepIx + 7) % n;
-    for (let i = 0; i < n; i++) {
-      const b = list[(i + prepIx) % n], r = b.rock; r.pf = frameNo; if (r.cv) r.cv.used = frameNo; if (r.pcv) r.pcv.used = frameNo; const h = hid(b.x, b.y, r.rad * 1.2);
-      if (r.fromLoad && r.cv) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
-      if (needSprite(r)) need[h ? 0 : r.cv ? 2 : 3].push(b);
-      else if (!h) { const q = cellNeed(r, b.a, 0, L, spx); if (q) need[q].push(b); }
-    }
-    if (spriteBudget > 100) litBudget = 1e4;
-    for (let q = 3; q >= 0; q--) for (const b of need[q]) {
-      if (spriteBudget <= 0 && litBudget < 1) break; const r = b.rock;
-      if (needSprite(r)) { if (spriteBudget <= 0) continue; paintSprite(r); if (!timeLeft()) spriteBudget = 0; }
-      if (q && litBudget >= 1 && r.cv && cellNeed(r, b.a, 0, L, spx)) { litBudget--; paintCell(r, b.a, 0, L, spx); if (!timeLeft()) litBudget = Math.min(litBudget, 1); }
-    }
-  }
   // stones whose sprite came from the pool: once a stone has left the simulation (crushed, delivered,
   // scrapped) its canvas goes back, unless a broken piece is still drawn cut out of it
-  const sprOwn = new Set(), hasSpr = (r) => !!(r.cv && r.cv.width); let sprSweepT = 0, sprSim = null; const sprLive = new Set(), sprHeld = new Set();
+  const sprOwn = new Set(); let sprSweepT = 0, sprSim = null;
   function sweepSprites(sim, dt) {
     if ((sprSweepT -= dt) > 0 && sprSim === sim) return;
-    sprSweepT = 0.25; sprSim = sim; sweepCells(45); closeSheets();
-    const live = sprLive, held = sprHeld; live.clear(); held.clear();
+    sprSweepT = 0.25; sprSim = sim;
+    const live = new Set(), held = new Set();
     for (const b of sim.rocks) { live.add(b.rock); if (b.rock.pcv) held.add(b.rock.pcv); }
     for (const r of sprOwn) if (!live.has(r)) { if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
-    live.clear(); held.clear();
   }
   function drawRockShadows(sim, L) {
-    if (RC_X.stones) return;
-    prepStones(sim.rocks, L);
-    if (Look.on) return;   // (New: each stone's shadow is drawn with it, so it falls on the stones behind)
-    const spx = view.camZ * RS, ox = L.sx * 0.6 + 3, oy = 5; let got = true;
-    for (const b of sim.rocks) if (!hid(b.x, b.y, b.rock.rad + 30)) { const l = silOf(b.rock, spx); if (l) l.used = frameNo; else got = false; }
-    const al = ctx.globalAlpha; ctx.globalAlpha = al * L.shadow;
-    for (const b of sim.rocks) { if (hid(b.x, b.y, b.rock.rad + 30)) continue; const l = b.rock.scell; if (l && l.own === b.rock.poly) putCell(l, b.x - b.vx * back + ox, b.y - b.vy * back + oy, b.a - b.w * back); }
-    unspot(); ctx.globalAlpha = al;
-    if (!got) {   // (the first picture, before the shadows have been painted: all in one path)
-      ctx.fillStyle = `rgba(10,8,6,${L.shadow})`; ctx.beginPath();
-      for (const b of sim.rocks) { const r = b.rock; if (r.scell && r.scell.own === r.poly || hid(b.x, b.y, r.rad + 30)) continue; const p = r.poly, a = b.a - b.w * back, c = Math.cos(a), s = Math.sin(a), X = b.x - b.vx * back + ox, Y = b.y - b.vy * back + oy; for (let i = 0; i < p.length; i++) { const x = X + p[i].x * c - p[i].y * s, y = Y + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); }
+    ctx.fillStyle = `rgba(10,8,6,${L.shadow})`;
+    for (const b of sim.rocks) {
+      if (hid(b.x, b.y, b.rock.rad + 30)) continue;
+      const r = b.rock, p = r.poly, c = Math.cos(b.a), s = Math.sin(b.a), ox = L.sx * 0.6 + 3, oy = 5;
+      ctx.beginPath(); for (let i = 0; i < p.length; i++) { const x = b.x + ox + p[i].x * c - p[i].y * s, y = b.y + oy + p[i].x * s + p[i].y * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill();
+    }
+  }
+  function drawRock(b, L, weather) {
+    const r = b.rock;
+    const wet = weather && weather.wet > 0.5;
+    // sprites are costly to paint: a few per frame, the rest wait a frame (flat fill meanwhile)
+    if ((r.dirty || !r.cv || r.cvk !== QK || r.cvWet !== wet) && spriteBudget > 0) { spriteBudget--; Rocks.renderSprite(r, QK, wet); r.cvWet = wet; if (r.cv) sprOwn.add(r); }
+    else if (r.cv && r.fromLoad) { r.fromLoad = false; sprOwn.add(r); }   // the sprite it had in the truck
+    if (hid(b.x, b.y, r.rad * 1.2)) return;
+    if (!r.cv && r.pcv) {
+      const ps = r.pcv.width / (r.pcvk || QK);
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.clip();
+      ctx.drawImage(r.pcv, -r.pox - ps / 2, -r.poy - ps / 2, ps, ps); ctx.restore(); return;
+    }
+    if (r.cv && r.pcv) r.pcv = null;   // own sprite ready: let the parent's go
+    if (!r.cv) {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.beginPath(); r.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+      ctx.fillStyle = `rgb(${r.mat.base[0]},${r.mat.base[1]},${r.mat.base[2]})`; ctx.fill(); ctx.restore(); return;
+    }
+    const sz = r.cv.width / (r.cvk || QK);
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+    ctx.drawImage(r.cv, -sz / 2, -sz / 2, sz, sz);
+    // a phone that has had to lower the resolution draws a pebble under ~3 px across with its sprite alone, and
+    // leaves out bevels under ~half a pixel wide (they cannot be seen; they are up to a dozen paths a stone)
+    const spx = view.camZ * RS;
+    if (r.rad * spx < (lowQ ? 1.5 : 1)) { ctx.restore(); return; }
+    // facet lighting in world space (rotates correctly with the stone)
+    const p = r.poly, ca = Math.cos(-b.a), sa = Math.sin(-b.a);
+    const lx = L.lx * ca - L.ly * sa, ly = L.lx * sa + L.ly * ca;   // towards the light
+    const k = L.contrast * (r.steel ? 1.2 : r.mat.soil ? 0.45 : 1), R = r.rad;
+    const vp = r.vpoly || p;
+    // body: soft rounded light across the whole stone (no hard facet triangles)
+    ctx.beginPath(); vp.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+    const gb = ctx.createLinearGradient(lx * R, ly * R, -lx * R, -ly * R);
+    gb.addColorStop(0, rgb(L.col, 0.16 * k)); gb.addColorStop(0.45, 'rgba(0,0,0,0)'); gb.addColorStop(1, `rgba(14,10,6,${0.26 * k})`);
+    ctx.fillStyle = gb; ctx.fill();
+    // narrow bevels along the edges: lit edges catch light, edges facing away fall into shade
+    const bw = clamp(R * 0.07, 1.2, 6);
+    if (!(lowQ && bw * spx < 0.6)) for (let i = 0; i < p.length; i++) {
+      const a = p[i], q = p[(i + 1) % p.length];
+      let nx = q.y - a.y, ny = -(q.x - a.x); const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      if (nx * a.x + ny * a.y < 0) { nx = -nx; ny = -ny; }          // outward
+      const d = nx * lx + ny * ly;
+      if (Math.abs(d) < 0.12) continue;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.lineTo(q.x - nx * bw, q.y - ny * bw); ctx.lineTo(a.x - nx * bw, a.y - ny * bw); ctx.closePath();
+      ctx.fillStyle = d > 0 ? rgb(L.col, 0.22 * d * k) : `rgba(14,10,6,${-0.3 * d * k})`;
       ctx.fill();
     }
-  }
-  const polyPath = (p) => { ctx.beginPath(); for (let i = 0; i < p.length; i++) i ? ctx.lineTo(p[i].x, p[i].y) : ctx.moveTo(p[i].x, p[i].y); ctx.closePath(); };
-  // Classic: mica glints sparkle as the stone turns. Those inside the stone are found once; they are drawn together after the stones
-  const glint = []; let glintN = 0;
-  function glintsOf(r) { if (r.gl && r.glP === r.poly) return r.gl; const g = r.tex && r.tex.glints, out = []; if (g) for (let i = 0; i < g.length; i += 3) { const x = g[i] - r.tox, y = g[i + 1] - r.toy; if (Math.abs(x) <= r.rad * 0.9 && Math.abs(y) <= r.rad * 0.9 && Poly.contains(r.poly, x, y)) out.push(x, y, g[i + 2]); } r.glP = r.poly; return r.gl = out; }
-  function drawGlints() { if (!glintN) return; if (view.camZ * RS < 0.25) { glintN = 0; return; } ctx.fillStyle = 'rgb(255,252,236)'; const al = ctx.globalAlpha; for (let i = 0; i < glintN; i += 3) { ctx.globalAlpha = al * glint[i + 2]; ctx.fillRect(glint[i] - 1.1, glint[i + 1] - 1.1, 2.2, 2.2); } ctx.globalAlpha = al; glintN = 0; }
-  function drawRock(b, L, weather) {
-    if (RC_X.stones) return;
-    const r = b.rock, x = b.x - b.vx * back, y = b.y - b.vy * back, a = b.a - b.w * back; wetNow = !!(weather && weather.wet > 0.5);
-    if (r.pf !== frameNo) {   // a machine that did not call prepStones: here, one stone at a time
-      // (never between two copies from the sheets: writing to a sheet that has been copied from in this picture makes the browser copy
-      // the whole sheet first, 2 Mpx a time. It waits for the next picture)
-      if (prepAt !== frameNo) prepAll(null, L, weather); if (r.pf !== frameNo) { r.pf = frameNo; if (staleSprite(r) || cellNeed(r, b.a, 0, L, view.camZ * RS)) lateStones.push({ b, q: QK, z: view.camZ }); }
+    // mica glints sparkle as the stone turns
+    const t = r.tex;
+    if (t && t.glints) {
+      const g = t.glints, n = g.length / 3;
+      for (let i = 0; i < n; i++) {
+        const gx = g[i * 3] - r.tox, gy = g[i * 3 + 1] - r.toy; if (Math.abs(gx) > r.rad * 0.9 || Math.abs(gy) > r.rad * 0.9) continue;
+        const ph = Math.cos(g[i * 3 + 2] + b.a * 3);
+        if (ph > 0.93 && Poly.contains(p, gx, gy)) { ctx.fillStyle = `rgba(255,252,236,${(ph - 0.93) * 12})`; ctx.fillRect(gx - 1, gy - 1, 2.2, 2.2); }
+      }
     }
-    if (hid(x, y, r.rad * 1.2)) return;
-    if (r.cv && r.pcv) r.pcv = null;   // own sprite ready: let the parent's go
-    const l = cellOf(r);
-    if (l) {
-      putCell(l, x, y, a); if (Look.on || r.rad * view.camZ * RS < (lowQ ? 1.5 : 1)) return;
-      const g = glintsOf(r); if (!g.length) return; const cb = Math.cos(a), sb = Math.sin(a);
-      for (let i = 0; i < g.length; i += 3) { const ph = Math.cos(g[i + 2] + a * 3); if (ph > 0.93) { glint[glintN++] = x + g[i] * cb - g[i + 1] * sb; glint[glintN++] = y + g[i] * sb + g[i + 1] * cb; glint[glintN++] = Math.min(1, (ph - 0.93) * 12); } }
-      return;
-    }
-    // no finished picture yet: the plain sprite, or a piece cut out of the stone it came from, or its colour
-    unspot(); ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    if (hasSpr(r)) Rocks.putSprite(ctx, r.cv, r.cv.width / (r.cvk || QK));
-    else if (r.pcv && r.pcv.width) { const ps = r.pcv.width / (r.pcvk || QK); polyPath(r.poly); ctx.clip(); ctx.translate(-r.pox, -r.poy); Rocks.putSprite(ctx, r.pcv, ps); }
-    else { polyPath(r.poly); ctx.fillStyle = `rgb(${r.mat.base[0]},${r.mat.base[1]},${r.mat.base[2]})`; ctx.fill(); }
+    // a nipped stone glows dust at its contact
     ctx.restore();
   }
-  // The loose grains are stamped from one sheet of small pictures (colour × size × sixteen directions), so a grain is one copy
-  // instead of two paths and five changes of state, and the graphics chip can take them all in one go. A new colour or size waits
-  // for the next picture (until then the nearest size is used), and new light repaints a few at a time.
-  let GH = 704; const GN = 1024, SOLID = 256, grainAt = new Map(); let grainC = null, grainX = 0, grainY = 4, grainH = 0, grainGen = 1, grainSpx = 0, grainQ = 0, shineN = 0, solidN = 0; const grainWant = [], grainSets = [];
-  function grainReset() { grainAt.clear(); grainSets.length = grainWant.length = 0; grainX = grainH = solidN = 0; grainY = 4; grainGen++; grainQ++; if (grainC) { const g = grainC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, GN, GH); } }
-  // S: all directions of one colour and size. r: the radius it is painted with, x, y: its place, ok: it has been painted
-  function grainPaint(S, L) {
-    const g = grainC.getContext('2d'), n = S.n, r = S.r; g.setTransform(1, 0, 0, 1, 0, 0); if (S.ok) g.clearRect(S.x, S.y, n * 8, n * 2); S.ok = true; S.shine = shineN;
-    // each part of the picture is one path for all sixteen
-    const part = (f) => { g.beginPath(); for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; f(S.x + (i & 7) * n + n / 2, S.y + (i >> 3) * n + n / 2, a, Math.cos(a) * r, Math.sin(a) * r); } g.fill(); };
-    const quad = (x, y, c, s, x0, y0, x1, y1, x2, y2, x3, y3) => { g.moveTo(x + x0 * c - y0 * s, y + x0 * s + y0 * c); g.lineTo(x + x1 * c - y1 * s, y + x1 * s + y1 * c); g.lineTo(x + x2 * c - y2 * s, y + x2 * s + y2 * c); g.lineTo(x + x3 * c - y3 * s, y + x3 * s + y3 * c); g.closePath(); };
-    g.fillStyle = S.col;
-    if (S.soil) { part((x, y, a) => { g.moveTo(x + r * 1.1 * Math.cos(a), y + r * 1.1 * Math.sin(a)); g.ellipse(x, y, r * 1.1, r * 0.85, a, 0, TAU); }); g.fillStyle = 'rgba(0,0,0,.25)'; part((x, y) => { g.moveTo(x + r * 0.95, y + r * 0.3); g.ellipse(x + r * 0.25, y + r * 0.3, r * 0.7, r * 0.45, 0, 0, TAU); }); }
-    else { part((x, y, a, c, s) => quad(x, y, c, s, -1, -0.6, 0.7, -1, 1, 0.5, -0.4, 1)); g.fillStyle = rgb(L.col, 0.2); part((x, y, a, c, s) => quad(x, y, c, s, -0.5, -0.7, 0.5, -0.7, 0.5, -0.3, -0.5, -0.3)); }
-  }
-  function grainColour(col) {   // each colour also has a small plain square, for the grains too small to have a shape
-    let G = grainAt.get(col); if (G) return G; if (solidN >= SOLID) grainReset();
-    G = { col, hard: [], soil: [], x: solidN++ * 4, new: true }; grainAt.set(col, G); grainWant.push(G); return G;
-  }
-  function grainWork(L) {   // before the first copy of this picture
-    if (!grainC) grainC = off(GN, GH); const k = L.col.map(v => Math.round(v / 12)).join() + Look.tag; if (k !== grainKey) { grainKey = k; shineN++; }
-    let n = 0; const g = grainC.getContext('2d');
-    while (grainWant.length && n < 5) {
-      const S = grainWant.shift(); if (S.new) { S.new = false; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = S.col; g.fillRect(S.x, 0, 4, 4); grainQ++; continue; }
-      if (grainX + S.n * 8 > GN) { grainX = 0; grainY += grainH; grainH = 0; } if (grainY + S.n * 2 > GH) { if (GH < 2048) { GH = 2048; drop(grainC); grainC = off(GN, GH); } grainReset(); break; }
-      S.x = grainX; S.y = grainY; grainX += S.n * 8; grainH = Math.max(grainH, S.n * 2); grainPaint(S, L); grainSets.push(S); grainQ++; n++;
-    }
-    for (let i = 0; i < grainSets.length && n < 2; i++) if (grainSets[i].shine !== shineN) { grainPaint(grainSets[i], L); n++; }
-  }
-  let grainKey = '';
-  function grainFor(p, r, px) {   // the set for a grain (kept on it until the zoom or the sheet changes)
-    p.gq = grainQ; p.gr = r; const G = grainAt.get(p.c) || grainColour(p.c); if (G.new) return p.gs = null; p.gx = G.x + 1; if (px < 1 || r < 1.6) return p.gs = null;
-    const st = Math.min(8, Math.ceil(Math.log2(px) * 2 - 0.01)), A = p.soil ? G.soil : G.hard; let S = A[st];
-    if (!S) { S = A[st] = { col: p.c, soil: !!p.soil, r: Math.pow(2, st / 2), n: 0, x: 0, y: 0, ok: false, shine: 0 }; S.n = Math.ceil(S.r * 2.5) + 3; grainWant.push(S); }
-    if (!S.ok) { let d = 99; for (let i = 0; i < A.length; i++) if (A[i] && A[i].ok && Math.abs(i - st) < d) { d = Math.abs(i - st); S = A[i]; } }
-    return p.gs = S.ok ? S : null;
-  }
-  // a whole stone riding the stacker: a cell like the others'
-  function prepChunk(p, L, spx) {
-    const l0 = p.cell && p.cell.own === p ? p.cell : null; if (litBudget < 1 || l0 && !closing(l0) && Math.abs(l0.a - p.rot) <= 0.25 && spx / l0.spx <= 1.6 && spx / l0.spx >= 0.5 && l0.look === Look.on) return;
-    const k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(8, Math.ceil((p.r * 3.2 + 4) * k))); let l = l0; if (l && (l.n !== n || closing(l))) { freeCell(l); l = null; } if (!l) l = p.cell = takeCell(n, p); if (!l) return;
-    litBudget--; const g = l.c.getContext('2d'), keep = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(l.x, l.y, n, n); g.setTransform(k, 0, 0, k, l.x + n / 2, l.y + n / 2); ctx = g; try { chunkArt(p, L); } finally { ctx = keep; } l.a = p.rot; l.k = k; l.spx = spx; l.look = Look.on; l.used = frameNo;
-  }
-  function prepChunks(sim, L) { const spx = view.camZ * RS; for (const p of sim.parts) if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) prepChunk(p, L, spx); }
-  function drawChunk(p, x, y, L, spx) {
-    if (!base) prepChunk(p, L, spx);
-    if (p.cell && p.cell.own === p) { putCell(p.cell, x, y, p.rot); return; }
-    unspot(); ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot); polyPath(p.poly); ctx.fillStyle = p.c; ctx.fill(); ctx.restore();
-  }
-  function chunkArt(p, L) {
-    const P = p.poly, r = p.r; polyPath(P); ctx.fillStyle = p.c; ctx.fill(); if (Look.on) { LookM.chunk(ctx, P, p.rot, r, L); return; }
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
-  }
   function drawParts(sim, L) {
-    fresh(); unspot(); drawGlints(); if (RC_X.chips) return;
-    const spx = view.camZ * RS, P = sim.parts, v1 = sim.beltV || 0; if (spx !== grainSpx) { grainSpx = spx; grainQ++; } grainWork(L);
-    const dir = sim.stacker && back ? sim.stacker().dir : null; let chunks = false;
-    for (let i = 0; i < P.length; i++) {
-      const p = P[i], r = p.r; let x = p.x, y = p.y; if (hid(x, y, r * 2)) continue; if (p.chunk && p.poly) { chunks = true; continue; }
-      if (back) { if (p.st === 1) x += v1 * back; else if (p.st === 2) { if (dir) { x -= dir.x * v1 * back; y -= dir.y * v1 * back; } } else { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } }
-      const S = p.gq === grainQ && p.gr === r ? p.gs : grainFor(p, r, r * spx);
-      if (!S) { if (p.gx) { const h = p.soil || r >= 1.6 ? r * 0.8 : r; ctx.drawImage(grainC, p.gx, 1, 2, 2, x - r, y - h, r * 2, h * 2); } else { ctx.fillStyle = p.c; ctx.fillRect(x - r, y - r, r * 2, r * 2); } continue; }
-      const q = Math.floor(p.rot / TAU * 16) & 15, n = S.n, d = n * r / S.r; ctx.drawImage(grainC, S.x + (q & 7) * n, S.y + (q >> 3) * n, n, n, x - d / 2, y - d / 2, d, d);
+    for (const p of sim.parts) {
+      const r = p.r; if (hid(p.x, p.y, r * 2)) continue;
+      ctx.fillStyle = p.c;
+      if (p.chunk && p.poly) {   // a whole stone riding the stacker
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
+        ctx.restore(); continue;
+      }
+      if (p.fine) {   // a clod of soil: a soft lumpy shape, lit from above, with a few grains of gravel in it
+        const sh = p.sh || [1, 1, 1, 1, 1, 1, 1];
+        ctx.beginPath(); for (let k = 0; k < 7; k++) { const a = p.rot + k / 7 * TAU, rr = r * sh[k]; k ? ctx.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr) : ctx.moveTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(p.x + r * 0.15, p.y + r * 0.35, r * 0.75, r * 0.5, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgb(L.col, 0.12); ctx.beginPath(); ctx.ellipse(p.x - r * 0.2, p.y - r * 0.35, r * 0.55, r * 0.3, 0, 0, TAU); ctx.fill();
+        if (r > 6) { ctx.fillStyle = 'rgba(150,145,135,.8)'; for (let k = 0; k < 3; k++) { const a = p.rot * 3 + k * 2.1; ctx.fillRect(p.x + Math.cos(a) * r * 0.5, p.y + Math.sin(a) * r * 0.45, r * 0.18, r * 0.14); } }
+        continue;
+      }
+      if (p.soil) { ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 1.1, r * 0.85, p.rot, 0, TAU); ctx.fill(); if (r > 2) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x + r * 0.25, p.y + r * 0.3, r * 0.7, r * 0.45, 0, 0, TAU); ctx.fill(); } continue; }   // crumbs of soil
+      if (r < 1.6) { ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2); continue; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.beginPath(); ctx.moveTo(-r, -r * 0.6); ctx.lineTo(r * 0.7, -r); ctx.lineTo(r, r * 0.5); ctx.lineTo(-r * 0.4, r); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = rgb(L.col, 0.2); ctx.fillRect(-r * 0.5, -r * 0.7, r, r * 0.4);
+      ctx.restore();
     }
-    if (chunks) for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) { let x = p.x, y = p.y; if (dir && p.st === 2) { x -= dir.x * v1 * back; y -= dir.y * v1 * back; } else if (back) { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } drawChunk(p, x, y, L, spx); } }
-    unspot();
   }
 
   // ---------- loader bucket (close-up: only the bucket fits in view) ----------
@@ -2911,15 +2245,9 @@ const Render = (() => {
     if (sim.lift && sim.lift.b && sim.lift.b.rock) {
       // the hoist chain comes down from above the picture to a hook; two legs of the sling go round the block
       const l = sim.lift, b = l.b, link = Math.max(6, 28 / mm), lw = Math.max(2, 8 / mm), hr = Math.max(8, 40 / mm);
-      const cm = toolC || camFor(sim), top = Math.min(l.ay - 2 * hr, -cm.oy / cm.Z - link * 2);
+      const cm = camFor(sim), top = Math.min(l.ay - 2 * hr, -cm.oy / cm.Z - link * 2);
       const hy = l.ay - hr * 1.6;   // the bottom link of the hoist chain, just above the hook
       let n = Math.ceil((hy - top) / link); if (n > 400) n = 400;
-      if (Look.on) {
-        const c = Math.cos(b.a), sn = Math.sin(b.a); let pl = null, pr = null, bl = Infinity, brr = Infinity;
-        for (const q of b.rock.poly) { const wx = b.x + q.x * c - q.y * sn, wy = b.y + q.x * sn + q.y * c, dx = wx - b.x; if (wy + dx < bl) { bl = wy + dx; pl = { x: wx, y: wy }; } if (wy - dx < brr) { brr = wy - dx; pr = { x: wx, y: wy }; } }
-        for (const p of [pl, pr]) if (p) LookM.chain(ctx, { x: l.ax, y: l.ay }, p, link * 0.8, lw * 0.9);
-        LookM.chain(ctx, { x: l.ax, y: hy }, { x: l.hx, y: hy - n * link }, link, lw); LookM.hook(ctx, l.ax, l.ay, hr, mm, hy);
-      } else {
       ctx.save(); ctx.lineCap = 'round';
       // shadow line behind the links reads as one chain from afar
       ctx.strokeStyle = 'rgba(20,22,24,.55)'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(l.hx, hy - n * link); ctx.lineTo(l.ax, hy); ctx.stroke();
@@ -2936,17 +2264,15 @@ const Render = (() => {
       ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = Math.max(3, 14 / mm); ctx.beginPath(); ctx.arc(l.ax, l.ay - hr * 0.6, hr * 0.6, 0.3, Math.PI * 1.35); ctx.stroke();
       ctx.fillStyle = '#d99f18'; ctx.fillRect(l.ax - hr * 0.45, hy - hr * 0.5, hr * 0.9, hr * 0.7);
       ctx.restore();
-      }
     }
     const br = opt.breaker;
     if (br && sim.up.breaker) {
       // pedestal boom from the right catwalk; hammer scaled to a real 1.4 m tool, kept readable
-      const B = sim.hand.blow, s = clamp(1.0 / mm, 0.3, 0.7); if (!B || B.own) return;   // (own: the machine draws its boom itself)
+      const B = { x: 690, y: 150 }, s = clamp(1.0 / mm, 0.3, 0.7);
       const tx = br.x, ty = br.y + (br.on ? (Math.random() - .5) * 3 : 0);
       const l1 = 360, l2 = 330, dx = tx - B.x, dy = ty - B.y, d = clamp(Math.hypot(dx, dy), 60, l1 + l2 - 1);
       const base = Math.atan2(dy, dx), cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), a1 = base + Math.acos(clamp(cosA, -1, 1));
       const ex = B.x + Math.cos(a1) * l1, ey = B.y + Math.sin(a1) * l1, a2 = Math.atan2(ty - ey, tx - ex);
-      if (Look.on) { LookM.breaker(ctx, sim, B, { x: ex, y: ey }, { x: tx, y: ty }, a2, s, br.on); return; }
       ctx.save(); ctx.lineCap = 'round';
       ctx.fillStyle = '#3a3936'; ctx.fillRect(B.x - 26, B.y - 12, 52, 34);
       ctx.strokeStyle = '#d99f18'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(ex, ey); ctx.stroke();
@@ -2961,13 +2287,12 @@ const Render = (() => {
 
   // ---------- effects ----------
   function consumeFx(sim, L) {
-    puffs = 0;
     for (const e of sim.fx) {
       if (e._r) continue; e._r = 1;
       const mat = e.mat ? MATS[e.mat] : null;
       const col = mat ? mixc(mat.fresh, [214, 206, 190], 0.5) : [214, 206, 190];
-      if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1, m = Math.min(1.1, e.amount) * k; puff(e.x, e.y, 1 + m * 3, 55 + m * 25, 11 + m * 8, col); }   // water spray keeps most of it down
-      else if (e.t === 'crush') { puff(e.x, e.y, 2 + Math.min(3, e.mass * 0.3), 75, 15, col); if (Look.on) for (let i = Math.min(7, 2 + e.mass * 0.5); i > 0; i--) chip(e.x, e.y, col); else fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
+      if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1; puff(e.x, e.y, Math.min(14, 2 + e.amount * 5 * k), 60 + e.amount * 30 * k, 14 + e.amount * 10 * k, col); }   // water spray keeps most of it down
+      else if (e.t === 'crush') { puff(e.x, e.y, 3 + Math.min(10, e.mass * 0.6), 80, 20, col); fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
       else if (e.t === 'sledge') { for (let i = 0; i < 8; i++) chip(e.x, e.y, col); if (e.onSteel) spark(e.x, e.y, 16); }
       else if (e.t === 'breaker') { if (e.hit) chip(e.x, e.y, col); }
       else if (e.t === 'sparks') spark(e.x, e.y, 10);
@@ -2977,139 +2302,65 @@ const Render = (() => {
       else if (e.t === 'spall' || e.t === 'split') { for (let i = 0; i < 6; i++) chip(e.x, e.y, col); puff(e.x, e.y, 6, 70, 18, col); }
       else if (e.t === 'toggle') { puff(e.x, e.y, 14, 140, 40, [120, 116, 110]); }
       else if (e.t === 'impact' && e.v > 2.2 && e.m > 1 && !e.belt) puff(e.x, e.y, 1, 30, 10, col);
-      else if (e.t === 'magnet') { spark(e.x, e.y, 6); magNew = true; }
+      else if (e.t === 'magnet') spark(e.x, e.y, 6);
     }
   }
-  // A big block breaks in many places at once. Its dust is a puff round the stone, never a cloud that hides the jaw: a few new wisps a picture, fewer the more there are in the air
-  let puffs = 0; const PUFFS = 7, AIR = 46;
   function puff(x, y, n, spd, size, col) {
-    n = Math.min(n, PUFFS - puffs, (AIR - fxp.dust.length) * 0.4 + 1); puffs += Math.max(0, Math.ceil(n));
-    for (let i = 0; i < n; i++) { if (fxp.dust.length > (Look.on ? 110 : 260)) fxp.dust.shift(); const a = Math.random() * TAU, s = spd * (0.3 + Math.random()); fxp.dust.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, r: size * (0.5 + Math.random()), life: 0, max: 1.2 + Math.random() * 2, col }); }
+    for (let i = 0; i < n; i++) { if (fxp.dust.length > 260) fxp.dust.shift(); const a = Math.random() * TAU, s = spd * (0.3 + Math.random()); fxp.dust.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, r: size * (0.5 + Math.random()), life: 0, max: 1.2 + Math.random() * 2, col }); }
   }
   function chip(x, y, col) { if (fxp.chips.length > 140) fxp.chips.shift(); const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, s = 200 + Math.random() * 600; fxp.chips.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 1 + Math.random() * 2.5, rot: Math.random() * 6, vr: (Math.random() - .5) * 30, life: 0, max: 0.5 + Math.random() * 0.6, col }); }
   function spark(x, y, n) { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.8, s = 300 + Math.random() * 700; fxp.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: 0.2 + Math.random() * 0.35 }); } }
   function drawFxBack(L) {
     for (const f of fxp.flashes) { const k = f.life / f.max; ctx.fillStyle = `rgba(255,240,210,${0.25 * (1 - k)})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.6 + k), 0, TAU); ctx.fill(); }
   }
-  // The dust, the flying chips and the sparks. All dust is drawn from one sheet of tinted puffs, and the chips from the same sheet
-  let dustC = null; const DUST_BIG = 36;   // (pixels of the screen, half a puff)
   function drawFxFront(L, dt) {
-    const g = 2400, nu = Look.on, D = fxp.dust, few = Math.min(1, 70 / D.length), keep = 0.97, al = ctx.globalAlpha; puffLight(L);
-    let w = 0;
-    for (let i = 0; i < D.length; i++) { const d = D[i]; d.life += dt; if (d.life > d.max) continue; D[w++] = d; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= keep; d.vy = d.vy * keep - 8 * dt; if (d.pg !== puffGen) puffFor(d, L); }
-    D.length = w;
-    const C = fxp.chips; w = 0;
-    for (let i = 0; i < C.length; i++) { const c = C[i]; c.life += dt; if (c.life > c.max) continue; C[w++] = c; c.vy += g * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; if (c.pg !== puffGen) puffFor(c, L, true); }
-    C.length = w;
-    if (!RC_X.dust && D.length) {
-      // seen close, the big soft puffs lie on top of each other and cover the screen many times over. Then they are put together on a
-      // small canvas (a third of the size: they have no detail to lose) and laid on once
-      const Z3 = base ? bz : 0, sw = cv.width, sh = cv.height, wh = nu ? 1.7 : 2; let area = 0;
-      if (base) for (let i = 0; i < D.length; i++) { const d = D[i], k = d.life / d.max, q = d.r * (1 + k * 2.4) * (nu ? 1.2 + k * 0.6 : 1); if (q * Z3 > DUST_BIG && !hid(d.x, d.y, q)) area += Math.min(q * q * 2 * wh * Z3 * Z3, sw * sh); }
-      const low = area > sw * sh * 1.2 && !RC_X.dustFull; let lg = null, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      if (low) { const w3 = Math.ceil(sw / 3), h3 = Math.ceil(sh / 3); if (!dustC || dustC.width !== w3 || dustC.height !== h3) { drop(dustC); dustC = off(w3, h3); } lg = dustC.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, w3, h3); lg.setTransform(bz / 3, 0, 0, bz / 3, bx / 3, by / 3); }
-      for (let i = D.length - 1; i >= 0; i--) {
-        const d = D[i], k = d.life / d.max, r = d.r * (1 + k * 2.4), q = nu ? r * (1.2 + k * 0.6) : r; if (hid(d.x, d.y, q * 1.4)) continue;
-        const a = nu ? 0.3 * few * (1 - k) * (k < 0.12 ? k * 8.3 : 1) : 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1); if (a < 0.002) continue;
-        const S = d.pp, n = nu ? PN - 1 : 63, x = d.x - q, y = nu ? d.y - q * 0.85 - k * 26 : d.y - q, h = q * wh; let g = ctx;
-        if (low && q * Z3 > DUST_BIG) { g = lg; g.globalAlpha = a; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + q * 2); y1 = Math.max(y1, y + h); } else g.globalAlpha = al * a;
-        g.drawImage(puffSheet, S.x + 0.5, S.y + 0.5, n, n, x, y, q * 2, h);
-      }
-      if (low && x1 > x0) {   // (only the part that has dust, on whole pixels of the small canvas)
-        const X0 = clamp(Math.floor((x0 * bz + bx) / 3), 0, dustC.width), Y0 = clamp(Math.floor((y0 * bz + by) / 3), 0, dustC.height), X1 = clamp(Math.ceil((x1 * bz + bx) / 3), 0, dustC.width), Y1 = clamp(Math.ceil((y1 * bz + by) / 3), 0, dustC.height);
-        if (X1 > X0 && Y1 > Y0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = al; ctx.drawImage(dustC, X0, Y0, X1 - X0, Y1 - Y0, X0 * 3, Y0 * 3, (X1 - X0) * 3, (Y1 - Y0) * 3); unspot(); }
-      }
+    const g = 2400;
+    for (let i = fxp.dust.length - 1; i >= 0; i--) {
+      const d = fxp.dust[i]; d.life += dt; if (d.life > d.max) { fxp.dust.splice(i, 1); continue; }
+      d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy = d.vy * 0.97 - 8 * dt;
+      const k = d.life / d.max, r = d.r * (1 + k * 2.4);
+      ctx.globalAlpha = 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1);
+      ctx.drawImage(tintedPuff(d.col, L), d.x - r, d.y - r, r * 2, r * 2);
     }
-    ctx.globalAlpha = al;
-    if (C.length) {
-      const m = base ? null : ctx.getTransform();
-      for (let i = C.length - 1; i >= 0; i--) {
-        const c = C[i], S = c.pp; if (hid(c.x, c.y, 6)) continue;
-        if (base) spot(c.x, c.y, c.rot); else { const u = Math.cos(c.rot), v = Math.sin(c.rot); ctx.setTransform(m.a * u + m.c * v, m.b * u + m.d * v, m.c * u - m.a * v, m.d * u - m.b * v, m.a * c.x + m.c * c.y + m.e, m.b * c.x + m.d * c.y + m.f); }
-        ctx.drawImage(puffSheet, S.x + 2, S.y + 2, 4, 4, -c.r, -c.r * 0.6, c.r * 2, c.r * 1.2);
-      }
-      if (base) unspot(); else ctx.setTransform(m);
+    ctx.globalAlpha = 1;
+    for (let i = fxp.chips.length - 1; i >= 0; i--) {
+      const c = fxp.chips[i]; c.life += dt; if (c.life > c.max) { fxp.chips.splice(i, 1); continue; }
+      c.vy += g * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.fillStyle = rgb(c.col); ctx.fillRect(-c.r, -c.r * 0.6, c.r * 2, c.r * 1.2); ctx.restore();
     }
-    const Q = fxp.sparks; w = 0;
-    for (let i = 0; i < Q.length; i++) { const s = Q[i]; s.life += dt; if (s.life > s.max) continue; Q[w++] = s; s.vy += g * dt; s.x += s.vx * dt; s.y += s.vy * dt; }
-    Q.length = w;
-    if (w) {   // in five steps of brightness, one path each
-      ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2;
-      for (let t = 0; t < 5; t++) { let any = false; for (let i = 0; i < w; i++) { const s = Q[i]; if (Math.min(4, (1 - s.life / s.max) * 5 | 0) !== t) continue; if (!any) { ctx.beginPath(); any = true; } ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.018, s.y - s.vy * 0.018); } if (any) { ctx.globalAlpha = al * (t + 0.5) / 5; ctx.stroke(); } }
-      ctx.globalAlpha = al;
+    ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2;
+    for (let i = fxp.sparks.length - 1; i >= 0; i--) {
+      const s = fxp.sparks[i]; s.life += dt; if (s.life > s.max) { fxp.sparks.splice(i, 1); continue; }
+      s.vy += g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      ctx.globalAlpha = 1 - s.life / s.max; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.018, s.y - s.vy * 0.018); ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     for (let i = fxp.flashes.length - 1; i >= 0; i--) { const f = fxp.flashes[i]; f.life += dt; if (f.life > f.max) fxp.flashes.splice(i, 1); }
   }
-  // The sheet of puffs: a place for each tint (New: and each of the four torn wisps). The light drifts all shift, so it is rounded
-  // before it is used, and a new tint takes the place of the one used longest ago
-  const PN = 96, PS = 768, PC = PS / PN, puffAt = new Map(); let puffSheet = null, puffTmp = null, puffGen = 0, puffKey = '';
-  function puffLight(L) { const k = L.col.map(v => Math.round(v * 0.35 / 4)).join() + Look.tag; if (!puffSheet) { puffSheet = off(PS, PS); puffTmp = off(PN, PN); } if (k !== puffKey) { puffKey = k; puffGen++; } }
-  function puffFor(d, L, chip) {
-    const nu = Look.on, u = chip ? 'c' : nu ? d.v ?? (d.v = Math.random() * 4 | 0) : '', c = d.col, lc = chip ? c : [0, 1, 2].map(i => Math.round((c[i] * 0.65 + L.col[i] * 0.35) / 6) * 6), key = (lc[0] | 0) + ',' + (lc[1] | 0) + ',' + (lc[2] | 0) + '|' + u + Look.tag; let S = puffAt.get(key);
-    if (S) { puffAt.delete(key); puffAt.set(key, S); }
-    else {
-      const n = puffAt.size; if (n >= PC * PC) { const k0 = puffAt.keys().next().value; S = puffAt.get(k0); puffAt.delete(k0); puffGen++; S = { x: S.x, y: S.y }; } else S = { x: (n % PC) * PN, y: ((n / PC) | 0) * PN };
-      const g = puffSheet.getContext('2d'); g.clearRect(S.x, S.y, PN, PN);
-      if (chip) { g.fillStyle = rgb(c); g.fillRect(S.x, S.y, 8, 8); }
-      else { const t = puffTmp.getContext('2d'); t.globalCompositeOperation = 'copy'; t.drawImage(nu ? LookM.puff(u) : tex.puff, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = rgb(lc); t.fillRect(0, 0, PN, PN); g.drawImage(puffTmp, S.x, S.y); }
-      puffAt.set(key, S);
-    }
-    d.pp = S; d.pg = puffGen;
+  // tinted puff sprites: the light colour drifts all shift, so the tint is rounded (steps of 6) before it
+  // is used as the key, and the cache is small (least recently used goes; its canvas is emptied)
+  const puffCache = new Map();
+  function tintedPuff(col, L) {
+    const lc = mixc(col, L.col, 0.35).map(v => Math.round(v / 6) * 6), key = lc[0] + ',' + lc[1] + ',' + lc[2];
+    let c = puffCache.get(key);
+    if (c) { puffCache.delete(key); puffCache.set(key, c); return c; }
+    c = off(64, 64); const g = c.getContext('2d'); g.drawImage(tex.puff, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(lc); g.fillRect(0, 0, 64, 64); puffCache.set(key, c);
+    if (puffCache.size > 24) { const k0 = puffCache.keys().next().value; puffCache.get(k0).width = 0; puffCache.delete(k0); }
+    return c;
   }
   function drawWeather(w, dt) {
     if (w.kind === 'rain' || w.kind === 'snow') {
       const snow = w.kind === 'snow';
       while (fxp.drops.length < (snow ? 90 : 140)) fxp.drops.push({ x: Math.random() * W, y: Math.random() * H, v: snow ? 60 + Math.random() * 60 : 900 + Math.random() * 500, s: Math.random() });
       ctx.strokeStyle = snow ? 'rgba(255,255,255,.85)' : 'rgba(210,220,230,.35)'; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2;
-      ctx.beginPath();   // all of them in one path
       for (const d of fxp.drops) {
         d.y += d.v * dt; d.x += (snow ? Math.sin(d.y * 0.02 + d.s * 6) * 30 : -60) * dt;
         if (d.y > H) { d.y = -10; d.x = Math.random() * W; }
-        if (snow) { const r = 1.4 + d.s * 1.8; ctx.moveTo(d.x + r, d.y); ctx.arc(d.x, d.y, r, 0, TAU); }
-        else { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 4, d.y + 18); }
+        if (snow) { ctx.beginPath(); ctx.arc(d.x, d.y, 1.4 + d.s * 1.8, 0, TAU); ctx.fill(); }
+        else { ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 4, d.y + 18); ctx.stroke(); }
       }
-      if (snow) ctx.fill(); else ctx.stroke();
     } else fxp.drops.length = 0;
   }
   function viewInfo() { return view; }
-  // ---------- a machine made ready before it is opened: its pictures are painted one at a time, while nothing depends on the time ----------
-  // stationPrep(sim, C, weather, opt) runs one of its frames on a hidden canvas and leaves it as soon as one new picture is ready (the
-  // caches call made()); again and again until a whole frame needs nothing new. Returns true when done. Nothing of the running game is touched
-  let PREP = null; const STOP = {};
-  const made = () => { if (PREP && performance.now() >= PREP.until) throw STOP; };
-  function stationPrep(sim, C, weather, opt) {
-    const sky = sim.isPlant ? 'plant|' + skyKeyOf(null, weather) : '';
-    if (sky && !(prePl && prePl.key === sky) && !(layers.skyKey === 'plant' && plKey === sky)) {   // the far scene of the cone, the gyratory, the mill and the VSI
-      if (prepSky && prepSky.key !== sky) prepSky = null; if (!prepSky) prepSky = { key: sky, gen: skyGen(null, weather, RS) };
-      const t0 = performance.now(); let r; do r = prepSky.gen.next(); while (!r.done && performance.now() - t0 < 5); if (r.done) { dropSky(prePl); prePl = Object.assign({ key: sky }, r.value); prepSky = null; } return false;
-    }
-    if (sim.isPlant) {
-      const faceK = 'plant' + weather.kind, gravK = gravKeyOf(weather); if (!faceC.has(faceK)) { addOnce('face|' + faceK, () => faceGen(null, weather, { gneis: 1 }, 9), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); }); stepJob('face|' + faceK); return false; }
-      if (!gravC.has(gravK)) { addOnce('grav|' + gravK, () => gravelGen(weather), (c) => { settle(c); keep(gravC, gravK, () => c, layers.gravel); }); stepJob('grav|' + gravK); return false; }
-    }
-    const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return true;
-    const c = off(8, 8), k0 = { ctx, QK, fr: frameNo, sb: spriteBudget, lb: litBudget, lq: lowQ, ln: lightNow, nw: lookNew, zs: cam.zSettled, zt: cam.zT, sn: Object.assign({}, seen), vw: Object.assign({}, view) };
-    PREP = { until: performance.now() + (opt && opt.ms || 0) }; let ok = false;
-    try { ctx = c.getContext('2d'); K.frame(sim, C, weather, opt || {}); ok = true; } catch (e) { if (e !== STOP) { PREP = null; throw e; } }
-    finally { PREP = null; ctx = k0.ctx; QK = k0.QK; frameNo = k0.fr + 1; spriteBudget = k0.sb; litBudget = k0.lb; lowQ = k0.lq; lightNow = k0.ln; lookNew = k0.nw; cam.zSettled = k0.zs; cam.zT = k0.zt; Object.assign(seen, k0.sn); Object.assign(view, k0.vw); drop(c); }
-    return ok;
-  }
-  const addOnce = (key, gen, done) => { if (!jobs.has(key)) jobs.set(key, { gen: gen(), done }); };
-  function stepJob(key) { const j = jobs.get(key); if (!j) return false; const t0 = performance.now(); let r; do r = j.gen.next(); while (!r.done && performance.now() - t0 < 5); if (r.done) { jobs.delete(key); j.done(r.value); } return true; }
-  // the sky and the hills of the place that is left are kept for the way back: one set for the jaw, one for the machines
-  let prePl = null, plKey = '', prepSky = null; const dropSky = (o) => { if (o) { drop(o.bgA); drop(o.bgB); drop(o.range); } };
-  function stashSky() {
-    if (!layers.bgA) return; const o = { bgA: layers.bgA, bgB: layers.bgB, range: layers.range }; layers.bgA = layers.bgB = layers.range = null;
-    if (layers.skyKey === 'plant') { if (prePl !== o) dropSky(prePl); prePl = Object.assign({ key: plKey }, o); } else { dropSky(preSky); preSky = Object.assign({ key: layers.skyKey }, o); } layers.skyKey = null;
-  }
-  let PlantKit = null, BenchKit = null;   // set by plant_draw.js (isPlant machines) and bench_draw.js (MachineSim)
-  // a machine the player runs himself (stations.js), either kind. C: camera { Z, ox, oy } · opt: { dt, hour, time, shake }
-  function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; opt = opt || {}; K.frame(sim, C, weather, opt);
-    if (sim.hand && (opt.sledge || opt.aim || opt.breaker || sim.pry || sim.lift && sim.lift.b)) { ctx.save(); ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS, C.oy * RS); toolC = C; try { drawTools(sim, opt); } finally { toolC = null; ctx.restore(); } }   // the operator's tools, over everything
-    return true; }
-  let toolC = null;
-  /*PLANTS*/
-  LookM.bind({ off, drop, pat, makeNoise, seen });
-  Look.bind({ yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

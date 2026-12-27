@@ -108,26 +108,17 @@ const Rocks = (() => {
   }
 
   // ---- textures (local coords of the original block; fragments share it with an offset) ----
-  class Tex {
-    constructor(mat, R, S, fol, n, nb, s0) { this.mat = mat; this.R = R; this.S = S; this.fol = fol; this.n = n; this.nb = nb; this.s0 = s0; this.s1 = 0; this.ng = -1; this.bands = null; this.veins = null; this._spk = null; this._blot = null; this._gl = null; }
-    _fill() {
-      const { mat, S, R, n, nb } = this, rng = makeRng(this.s0), spk = this._spk = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) { spk[i * 4] = rng.range(-S, S); spk[i * 4 + 1] = rng.range(-S, S); spk[i * 4 + 2] = mat.spkR[0] + rng() * (mat.spkR[1] - mat.spkR[0]); spk[i * 4 + 3] = (rng() * mat.spkC.length) | 0; }
-      // mottling and shallow hollows: large stones are never one flat tone
-      const bl = this._blot = new Float32Array(nb * 4);
-      for (let i = 0; i < nb; i++) { bl[i * 4] = rng.range(-S, S); bl[i * 4 + 1] = rng.range(-S, S); bl[i * 4 + 2] = rng.range(5, 22) * (0.6 + R / 160); bl[i * 4 + 3] = rng.range(-1, 1); }
-    }
-    get spk() { if (!this._spk) this._fill(); return this._spk; }
-    get blot() { if (!this._blot) this._fill(); return this._blot; }
-    get glints() { if (this.ng < 0) return null; if (!this._gl) { const rng = makeRng(this.s1), S = this.S, g = this._gl = new Float32Array(this.ng * 3); for (let i = 0; i < this.ng; i++) { g[i * 3] = rng.range(-S, S); g[i * 3 + 1] = rng.range(-S, S); g[i * 3 + 2] = rng() * TAU; } } return this._gl; }
-  }
   function genTex(mat, R, rng, fol) {
     if (mat.steel) return { steel: true, rust: Array.from({ length: 7 }, () => ({ x: rng.range(-R, R), y: rng.range(-R * .4, R * .4), r: rng.range(3, 9) })) };
     const S = R * 1.6, area = (2 * S) * (2 * S);
     const n = Math.min(520, Math.floor(area * mat.spkD));
-    // the speckles, the mottling and the glints are thousands of numbers a stone. They are worked out when the stone is first drawn
-    // (from the same random numbers, which are passed over here), not all at once when a load of hundreds of stones is made
-    const nb = Math.min(46, Math.floor(area / 900) + 3), t = new Tex(mat, R, S, fol, n, nb, rng.seed()); rng.skip(n * 4 + nb * 4);
+    const spk = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { spk[i * 4] = rng.range(-S, S); spk[i * 4 + 1] = rng.range(-S, S); spk[i * 4 + 2] = mat.spkR[0] + rng() * (mat.spkR[1] - mat.spkR[0]); spk[i * 4 + 3] = (rng() * mat.spkC.length) | 0; }
+    const t = { spk, S, fol, bands: null, veins: null, glints: null };
+    // mottling and shallow hollows: large stones are never one flat tone
+    const nb = Math.min(46, Math.floor(area / 900) + 3);
+    t.blot = new Float32Array(nb * 4);
+    for (let i = 0; i < nb; i++) { t.blot[i * 4] = rng.range(-S, S); t.blot[i * 4 + 1] = rng.range(-S, S); t.blot[i * 4 + 2] = rng.range(5, 22) * (0.6 + R / 160); t.blot[i * 4 + 3] = rng.range(-1, 1); }
     if (mat.bands) {
       t.bands = []; let u = -S * 1.2;
       while (u < S * 1.2) { const w = rng.range(mat.bandW[0], mat.bandW[1]); t.bands.push({ u, w, c: rng() < 0.5 ? 0 : 1, wob: rng.range(0, 3), ph: rng() * TAU }); u += w * rng.range(1.2, 2.6); }
@@ -140,7 +131,10 @@ const Rocks = (() => {
         t.veins.push({ pts, w: rng.range(0.8, 2.6), c: rng.int(0, 1) });
       }
     }
-    if (mat.sparkle) { t.ng = Math.floor(area * mat.sparkle); t.s1 = rng.seed(); rng.skip(t.ng * 3); }
+    if (mat.sparkle) {
+      const g = Math.floor(area * mat.sparkle); t.glints = new Float32Array(g * 3);
+      for (let i = 0; i < g; i++) { t.glints[i * 3] = rng.range(-S, S); t.glints[i * 3 + 1] = rng.range(-S, S); t.glints[i * 3 + 2] = rng() * TAU; }
+    }
     return t;
   }
 
@@ -253,29 +247,8 @@ const Rocks = (() => {
   // stone that has left the plant back with releaseSprite. The sprite is drawn centred, so a canvas a
   // little bigger than needed draws the same.
   const pool = new Map(); let poolPx = 0;
-  const POOL_PX = 6e6, POOL_PER = 40;
+  const POOL_PX = 6e6, POOL_PER = 12;
   const bucket = (n) => n <= 64 ? Math.ceil(n / 8) * 8 : n <= 256 ? Math.ceil(n / 16) * 16 : Math.ceil(n / 64) * 64;
-  // The sprites themselves lie together on a few sheets: a canvas of its own for each stone was a new picture for the graphics chip every
-  // time a stone broke, a millisecond or more on a phone. A slot looks like a small canvas (width, height) at x, y of the sheet c.
-  // Nothing may be written to a sheet that has been copied from in the same picture (render.js: all sprites first, then the cells)
-  const SH = 1024, SHEETS = 5, sheets = []; let now = 0; const tick = (t) => { now = t; };
-  // A slot nobody has asked for in a while (its stone is gone without a word) is taken back when the sheets are full: width 0, paint it again
-  function reclaim() { let n = 0; for (const P of sheets) for (const c of [...P.live]) if (now - c.used > 40) { giveCanvas(c); n++; } return n; }
-  function takeSlot(n) {
-    if (typeof document === 'undefined') return null; if (n > 256) return null;
-    for (let t = 0; t < 2; t++) {
-      for (const P of sheets) for (const r of P.rows) if (r.n === n && r.free.length) return slot(P, r);
-      for (const P of sheets) {   // a row nobody uses, high enough and not much too high, or a new one
-        const e = P.rows.find(r => r.live === 0 && r.h >= n && r.h <= n * 1.3 + 8); if (e) { e.n = n; e.free.length = 0; for (let x = Math.floor(SH / n) - 1; x >= 0; x--) e.free.push(x * n); return slot(P, e); }
-        if (P.y + n <= SH) { const r = { y: P.y, h: n, n, free: [], live: 0 }; for (let x = Math.floor(SH / n) - 1; x >= 0; x--) r.free.push(x * n); P.y += n; P.rows.push(r); return slot(P, r); }
-      }
-      if (sheets.length >= SHEETS) { if (t || !reclaim()) return null; continue; } const c = document.createElement('canvas'); c.width = c.height = SH; sheets.push({ c, g: c.getContext('2d'), rows: [], y: 0, live: new Set() });
-    }
-    return null;
-  }
-  function slot(P, r) { r.live++; const c = { sheet: P.c, g: P.g, x: r.free.pop(), y: r.y, width: r.n, height: r.n, row: r, P, used: now }; P.live.add(c); return c; }
-  // the sprite on g, sz units wide, its middle at 0,0
-  function putSprite(g, c, sz) { if (c.sheet) g.drawImage(c.sheet, c.x, c.y, c.width, c.height, -sz / 2, -sz / 2, sz, sz); else g.drawImage(c, -sz / 2, -sz / 2, sz, sz); }
   function takeCanvas(size) {
     const l = pool.get(size);
     if (l && l.length) { poolPx -= size * size; return l.pop(); }
@@ -283,27 +256,23 @@ const Rocks = (() => {
     const c = document.createElement('canvas'); c.width = c.height = size; return c;
   }
   function giveCanvas(c) {
-    if (!c || !c.width) return; if (c.sheet) { c.P.live.delete(c); c.row.free.push(c.x); if (--c.row.live === 0) c.row.free.length = 0; c.width = 0; return; }
+    if (!c || !c.width) return;
     const n = c.width, l = pool.get(n) || []; pool.set(n, l);
     if (l.length >= POOL_PER || poolPx + n * n > POOL_PX) { c.width = 0; return; }
     l.push(c); poolPx += n * n;
   }
   function releaseSprite(r) { if (r && r.cv) { giveCanvas(r.cv); r.cv = null; r.cvk = 0; } }
-  // a soft round spot of a colour, fading out to clear black: one small picture for each colour instead of a gradient for each spot
-  const blobs = {};
-  function blob(c) { if (blobs[c]) return blobs[c]; const n = 64, b = blobs[c] = document.createElement('canvas'); b.width = b.height = n; const g = b.getContext('2d'), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); q.addColorStop(0, `rgb(${c})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, n, n); return b; }
-  // own: on a canvas of its own (the caller goes on painting on it)
-  function renderSprite(r, k, wet, own) {
+  function renderSprite(r, k, wet) {
     const mat = r.mat, p = r.poly;
     const R = r.rad;
     const size = bucket(Math.max(4, Math.ceil((R * 2 + 6) * k)));
     let c = r.cv;
     if (c && c.width !== size) c = null;   // (not pooled: a broken piece may still be drawn from it)
-    if (!c) c = !own && takeSlot(size) || takeCanvas(size);
+    if (!c) c = takeCanvas(size);
     if (!c) return;
-    const g = c.g || c.getContext('2d'), X = c.x || 0, Y = c.y || 0;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(X, Y, size, size);
-    g.setTransform(k, 0, 0, k, X + size / 2, Y + size / 2);
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size);
+    g.setTransform(k, 0, 0, k, size / 2, size / 2);
     // visual outline: the physics shape is convex, but a real broken edge is never a ruler line.
     // Long edges get small notches and steps cut *inwards* (the outline stays inside the body).
     const vp = r.vpoly || (r.vpoly = roughen(p, r.id || 1));
@@ -324,7 +293,7 @@ const Rocks = (() => {
       g.save(); g.clip();
       g.save(); g.translate(-r.tox, -r.toy);
       const bl = t.blot || [];
-      for (let i = 0; i < bl.length / 4; i++) { const x = bl[i * 4], y = bl[i * 4 + 1], rr = bl[i * 4 + 2] * 0.8, v = bl[i * 4 + 3]; g.globalAlpha = v > 0 ? 0.45 : 0.5; g.drawImage(blob(v > 0 ? '140,112,78' : '40,30,20'), x - rr, y - rr, rr * 2, rr * 2); g.globalAlpha = 1; }
+      for (let i = 0; i < bl.length / 4; i++) { const x = bl[i * 4], y = bl[i * 4 + 1], rr = bl[i * 4 + 2] * 0.8, v = bl[i * 4 + 3]; const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, v > 0 ? 'rgba(140,112,78,.45)' : 'rgba(40,30,20,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
       const spk = t.spk, nS = spk.length / 4;
       for (let i = 0; i < nS; i++) { const x = spk[i * 4], y = spk[i * 4 + 1], sz = spk[i * 4 + 2]; g.fillStyle = mat.spkC[spk[i * 4 + 3]]; g.beginPath(); g.ellipse(x, y, sz, sz * 0.75, i, 0, TAU); g.fill(); if (sz > 2.5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + sz * 0.3, y + sz * 0.4, sz * 0.8, sz * 0.4, 0, 0, TAU); g.fill(); } }
       g.restore();
@@ -345,12 +314,13 @@ const Rocks = (() => {
     g.save(); g.translate(-ox, -oy);
     if (t.bands) {
       g.save(); g.rotate(t.fol);
-      for (let c = 0; c < mat.bands.length; c++) { g.beginPath(); for (const b of t.bands) {   // (all bands of a colour in one path)
-        if (b.c !== c) continue; g.moveTo(-t.S * 1.5, b.u);
+      for (const b of t.bands) {
+        const col = mat.bands[b.c]; g.fillStyle = rgb(col, col[3]);
+        g.beginPath(); g.moveTo(-t.S * 1.5, b.u);
         for (let x = -t.S * 1.5; x <= t.S * 1.5; x += 10) g.lineTo(x, b.u + Math.sin(x * 0.05 + b.ph) * b.wob);
         for (let x = t.S * 1.5; x >= -t.S * 1.5; x -= 10) g.lineTo(x, b.u + b.w + Math.sin(x * 0.05 + b.ph + 0.7) * b.wob);
-        g.closePath();
-      } const col = mat.bands[c]; g.fillStyle = rgb(col, col[3]); g.fill(); }
+        g.closePath(); g.fill();
+      }
       g.restore();
     }
     if (t.veins) for (const v of t.veins) {
@@ -369,7 +339,10 @@ const Rocks = (() => {
       for (let i = 0; i < nb; i++) {
         const x = bl[i * 4], y = bl[i * 4 + 1], rr = bl[i * 4 + 2], v = bl[i * 4 + 3];
         if (Math.abs(x - ox) > R + rr || Math.abs(y - oy) > R + rr) continue;
-        g.globalAlpha = v > 0 ? 0.10 * v : -0.16 * v; g.drawImage(v > 0 ? blob('255,250,238') : blob('30,24,16'), x - rr, y - rr, rr * 2, rr * 2); g.globalAlpha = 1;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+        const c0 = v > 0 ? `rgba(255,250,238,${0.10 * v})` : `rgba(30,24,16,${-0.16 * v})`;
+        gr.addColorStop(0, c0); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
         // a shallow hollow: dark rim on the lower side, catch light on the upper
         if (v < -0.55 && rr > 7) { g.strokeStyle = 'rgba(20,15,10,.22)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, rr * 0.35, 0.2, 2.9); g.stroke(); g.strokeStyle = 'rgba(255,250,240,.16)'; g.beginPath(); g.arc(x, y, rr * 0.35, 3.4, 6.0); g.stroke(); }
       }
@@ -383,7 +356,7 @@ const Rocks = (() => {
       if (a.f) { g.strokeStyle = rgb(mat.fresh, 0.38); g.lineWidth = ew; g.stroke(); g.strokeStyle = rgb([Math.min(255, mat.fresh[0] + 18), Math.min(255, mat.fresh[1] + 18), Math.min(255, mat.fresh[2] + 18)], 0.45); g.lineWidth = 1.6; g.stroke(); }
       else { g.strokeStyle = rgb(mat.rind, 0.4); g.lineWidth = ew * 0.9; g.stroke(); g.strokeStyle = rgb(mat.dark, 0.35); g.lineWidth = 2.4; g.stroke(); }
     }
-    void fr; if (typeof Look !== 'undefined' && Look.on) LookM.stone(g, r, R);
+    void fr;
     // cracks
     const df = clamp(r.dmg / r.hp, 0, 1);
     for (const cr of r.cracks) {
@@ -408,9 +381,5 @@ const Rocks = (() => {
     r.cv = c; r.cvk = k; r.dirty = false;
   }
 
-  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, bucket, takeCanvas, giveCanvas, putSprite, tick, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
+  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
 })();
-// The stone a machine is given (docs/PLANT.md, part B). mm: what it is built for [smallest, biggest, (middle)], feed: { top } the biggest from the
-// stage before, or null. Never bigger than it can take; and never under a share of it (least), where the
-// picture would be sand, thousands of bodies and a machine with nothing to bite (EST)
-const Stone = { fed(mm, feed, least = 0.75) { const k = feed && feed.top > 0 ? clamp(feed.top / mm[1], least, 1) : 1; return k === 1 ? mm : mm.map(v => v * k); } };

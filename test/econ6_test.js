@@ -9,7 +9,7 @@
 //  - "What's new" is due once, only for companies started before the longer economy
 // node test/econ6_test.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), cp = require('child_process');
-const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'hand.js', 'sim.js', 'career.js'];
+const FILES = ['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js'];
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
 // a context of its own per source set, with a seeded Math.random and a fixed clock, so two runs can be compared
 function loadFrom(read) {
@@ -17,7 +17,7 @@ function loadFrom(read) {
   const D0 = Date; class FD extends D0 { constructor(...a) { super(...(a.length ? a : [1765000000000])); } static now() { return 1765000000000; } }
   const ctx = { console, Math: M, Date: FD, performance: require('perf_hooks').performance, Set, Map, JSON, Object, Array, Infinity, NaN, isFinite, parseInt, parseFloat, Number, String, Boolean, Error };
   vm.createContext(ctx);
-  const code = FILES.map(f => { try { return read(f); } catch (e) { if (f === 'hand.js') return ''; throw e; } }).join('\n') + '\n;this.__x = { Career, UPGRADES, PRODUCTS, TIERS, Sim, MATS };';
+  const code = FILES.map(read).join('\n') + '\n;this.__x = { Career, UPGRADES, PRODUCTS, TIERS, Sim, MATS };';
   vm.runInContext(code, ctx, { filename: 'bundle.js' });
   ctx.__x.reseed = (s) => { seed = s; };
   ctx.__x.storage = {};
@@ -50,7 +50,7 @@ if (OLD) {
     if (!('econ' in s)) s.econ = 1;
     for (let d = 0; d < 45; d++) {
       if (d % 4 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id);
-      if (d === 10) for (const u of OLD.UPGRADES) if (u.id !== 'detector' && u.req(s) && !C.owned(s, u.id)) out.push(u.id + ':' + C.priceOf(s, u) + ':' + C.buyUpgrade(s, u.id));
+      if (d === 10) for (const u of X.UPGRADES) if (u.req(s) && !C.owned(s, u.id)) out.push(u.id + ':' + C.priceOf(s, u) + ':' + C.buyUpgrade(s, u.id));
       if (d === 20) { s.money += 30e6; out.push('tier:' + JSON.stringify(C.tierOffer(s) && { n: C.tierOffer(s).next.name, p: C.tierOffer(s).price })); C.buyTier(s); }
       if (d === 30) { s.stats.totalT = 260000; }
       const rep = C.endDay(s, fakeD(s.prodAvg * (0.8 + (d % 5) * 0.1)), null);
@@ -79,7 +79,6 @@ if (OLD) {
   const to = Career.tierOffer(s); ok(to && to.next.name === 'PE-1500×2000', 'econ 6 with the PE-1200: the PE-1500×2000 is offered at ' + (to && to.price));
   ok(Career.buyTier(s) === 'ok' && s.tier === 4 && s.up.hydro, 'PE-1500 bought: hydraulic setting as standard');
   ok(!Career.tierOffer(s), 'nothing bigger after the PE-1500');
-  ok(['mill', 'sizer', 'rolls', 'gyr'].every(id => Career.offer(s, id).state !== 'buy' && Career.buyUpgrade(s, id) === 'no'), 'the machines that are coming are not for sale');
   const L4 = UPGRADES.find(u => u.id === 'loader4'), G = UPGRADES.find(u => u.id === 'grapple');
   ok(L4.req(s) && Career.priceOf(s, L4) === 2400000 * 6 && Career.buyUpgrade(s, 'loader4') === 'ok' && s.up.loader === 3 && Career.owned(s, 'loader3') && Career.owned(s, 'loader4'), '60 t hauler bought (needs the 40 t first)');
   ok(NEW.Sim.truckBuckets(3) > NEW.Sim.truckBuckets(2) && NEW.Sim.blastSpec({ up: { loader: 3 }, blastPlan: 'xcoarse' }).maxMm > NEW.Sim.blastSpec({ up: { loader: 2 }, blastPlan: 'xcoarse' }).maxMm, 'the 60 t hauler: bigger loads and bigger blocks');

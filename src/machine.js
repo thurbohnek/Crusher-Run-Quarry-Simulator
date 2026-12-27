@@ -275,7 +275,6 @@ const Machine = (() => {
     // a jammed chamber the jaw cannot close on brakes the shaft hard
     let Tblock = 0;
     if (M.block > 0 && M.w > 0) Tblock = M.block * 6 * M.T0;
-    if (M.press > 0 && M.w > 0) Tblock += M.press * M.T0;   // (rock heaped high over the mouth: Sim.heapStep)
     // shaft dynamics (torque form, so a stalled shaft can restart)
     const dw = (Tm - Tfric - Tblock) / M.I * dt;
     M.w = Math.max(0, M.w + dw);
