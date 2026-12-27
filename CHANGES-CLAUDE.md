@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 11.00 – bytte inn eller beholde begge
+- Når man kjøper en større kjeft, er det to knapper: «Trade in the …» (pris med innbytte, som før) og «Keep both» (full pris). Innbyttet gjelder kjeften som er i bruk. Kjøp av en mindre: full pris, den store blir stående. Oppdatert `jaws_test.js`; to nye tekster på åtte språk.
+
 ## 27.12.2026 kl. 10.45 – flere kjefter, roligere steiner, båndet foran trafoen, mindre minne i appen
 - Målt av Ørjan i Android-appen (f4c0ca5, full oppløsning): PE-400 55, PE-900 51 (43 MB), kjegle 1800 58 bilder/s (24 MB). Under 32 MB går det altså jevnt.
 - I appen (`SOFT`) får steiner over 96 punkter hvert sitt lerret i riktig størrelse. Serveren, tyngste bilde: PE-400 42 → 33 MB, PE-900 → 29 MB. Ikke målt i appen ennå.

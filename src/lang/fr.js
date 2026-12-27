@@ -1481,6 +1481,8 @@ texts: {
 /* chip on a picture: you own this machine, max 11 */ 'Yours': 'À toi',
 /* under a machine in the shop, max 18 */ '✓ Yours': '✓ À toi',
 '✓ In use': '✓ En service',
+'Trade in the {0}': 'Reprise du {0}',
+'Keep both': 'Garder les deux',
 'Use this one': 'Utiliser celui-ci',
 '{0} delivered and in use. Your {1} stays in the yard: choose between them here.': '{0} livré et en service. Ton {1} reste sur le site : choisis entre les deux ici.',
 '{0} is in use from the next shift.': '{0} sera en service dès le prochain poste.',

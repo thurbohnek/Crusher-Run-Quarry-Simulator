@@ -1479,6 +1479,8 @@ texts: {
 /* chip on a picture: you own this machine, max 11 */ 'Yours': 'Твоя',
 /* under a machine in the shop, max 18 */ '✓ Yours': '✓ Твоя',
 '✓ In use': '✓ В работе',
+'Trade in the {0}': 'Сдать {0} в зачёт',
+'Keep both': 'Оставить обе',
 'Use this one': 'Поставить эту',
 '{0} delivered and in use. Your {1} stays in the yard: choose between them here.': '{0}: доставлена и в работе. Твоя {1} остаётся на площадке: выбирай между ними здесь.',
 '{0} is in use from the next shift.': '{0} будет в работе со следующей смены.',

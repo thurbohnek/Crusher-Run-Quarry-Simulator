@@ -787,8 +787,8 @@ const Career = (() => {
   function bought(s, id) { return owned(s, id) && !skipped(s.up).includes(id); }
   function tierValue(s) { return (TIERS[s.tier].price || 180000) * paidK(s, 'tier'); }
   const hasJaw = (s, id) => s.tier === id || !!(s.jaws && s.jaws[id]), topJaw = (s) => Math.max(s.tier, ...Object.keys(s.jaws || {}).map(Number));
-  // an old jaw goes in part exchange for a bigger one, until he keeps more than one: then all of them stay
-  const jawTrade = (s, T) => s.jaws || T.id < s.tier ? 0 : Math.round(tierValue(s) * TRADE);
+  // the jaw in use goes in part exchange for a bigger one, or he pays the full price and keeps both. For a smaller one it is always kept
+  const jawTrade = (s, T) => T.id < s.tier ? 0 : Math.round(tierValue(s) * TRADE);
   function machineValue(s) {   // the machines at the quarry you run: those under a manager are not security for a loan
     let v = tierValue(s); for (const k in s.jaws || {}) v += (TIERS[k].price || 180000) * (s.oldKit !== false && s.veteran && s.veteran.tier === +k ? 1 : ek(s)) + (s.jaws[k].hydro ? valueOf(Object.assign({}, s, { tier: +k }), UPGRADES.find(u => u.id === 'hydro')) * 0.6 : 0);
     for (const u of UPGRADES) if (bought(s, u.id)) v += valueOf(s, u) * 0.6;
@@ -877,7 +877,7 @@ const Career = (() => {
     const O = (state, more) => Object.assign({ id, state, price: 0, parts: [], trade: null }, more), jaw = /^T(\d)$/.exec(id);
     if (jaw) {
       const T = TIERS[+jaw[1]]; if (!T) return O('no'); if (T.id === s.tier) return O('own'); if (hasJaw(s, T.id)) return O('have'); if (T.econ && ek(s) < T.econ) return O('econ');
-      const kr = jawTrade(s, T), price = tierPrice(s, T) - kr; return O('buy', { price, parts: [{ id, price }], trade: kr ? { id: 'T' + s.tier, kr } : null });
+      const kr = jawTrade(s, T), price = tierPrice(s, T) - kr; return O('buy', { price, parts: [{ id, price }], trade: kr ? { id: 'T' + s.tier, kr } : null, keep: kr ? price + kr : 0 });   // keep: the price without the part exchange
     }
     const u = UPGRADES.find(x => x.id === id), C = chainOf(id); if (!u || (LINES[id] && !built(id))) return O('no');
     if (LINES[id] && !isOpen(id)) return O('soon');
@@ -915,11 +915,11 @@ const Career = (() => {
     if (s.veteran && s.veteran.owned) s.veteran.owned = s.veteran.owned.filter(x => x !== id);   // bought again after a rescue: at today's price, with today's value and income
   }
   // any bigger crusher can be bought, not only the next one: whoever saves up may skip a size (to: the wanted tier)
-  function buyTier(s, to) {
+  function buyTier(s, to, keep) {
     const next = to == null ? nextTier(s) : TIERS[to]; if (!next || hasJaw(s, next.id) || (next.econ && ek(s) < next.econ)) return 'no';
-    const trade = jawTrade(s, next);
+    const trade = keep ? 0 : jawTrade(s, next);
     const p = tierPrice(s, next) - trade; if (!(s.money >= p)) return 'money';
-    s.money -= p; putTier(s, next); return 'ok';
+    s.money -= p; putTier(s, next, keep); return 'ok';
   }
   // the jaw in use is put in the yard with everything on it
   function stowJaw(s) { const j = { hydro: !!s.up.hydro, mobile: !!s.up.mobile }; for (const k of JAW) j[k] = s[k]; s.jaws = Object.assign({}, s.jaws, { [s.tier]: j }); }
@@ -928,8 +928,8 @@ const Career = (() => {
     const j = s.jaws && s.jaws[id]; if (!j || s.tier === id) return 'no'; stowJaw(s); const o = Object.assign({}, s.jaws); delete o[id]; s.jaws = o; s.tier = id;
     for (const k of JAW) s[k] = j[k]; s.up.hydro = !!j.hydro; s.up.mobile = !!j.mobile; s.bench = 'mixed'; return 'ok';
   }
-  function putTier(s, next) {
-    if (s.jaws || next.id < s.tier) { stowJaw(s); s.guard = 1; }
+  function putTier(s, next, keep) {
+    if (keep || next.id < s.tier) { stowJaw(s); s.guard = 1; }
     s.tier = next.id;
     s.wearM = null; s.wearF = null; s.plates0 = 0; s.hiMn = false; s.turnedM = s.turnedF = false; s.up.hydro = !!next.hydroStd; s.up.mobile = false; s.bench = 'mixed'; s.spareToggle = 0;
     s.css = Math.round((next.css[0] + next.css[1]) / 2 / 5) * 5; s.bearing = 1; s.vbelt = 1;

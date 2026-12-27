@@ -895,6 +895,11 @@
     const B = (x, bare, lab) => `<button class="btn sm buy wide two ${save.money >= x.price ? bare ? '' : 'pri' : 'short'}" ${bare ? `data-bare="${id}"` : `data-buy="${id}"`}><small>${lab}</small>${kr(x.price)}</button>`;
     return B(b, 1, some ? 'With the parts you have' : 'Crusher only') + B(o, 0, 'Fully equipped');
   }
+  // a bigger jaw: the one in use goes in part exchange, or he keeps both
+  function jawBtns(o) {
+    const B = (price, keep, lab) => `<button class="btn sm buy wide two ${save.money >= price ? keep ? '' : 'pri' : 'short'}" data-tier="${o.id[1]}" ${keep ? 'data-keep="1"' : ''}><small>${lab}</small>${kr(price)}</button>`;
+    return B(o.price, 0, `Trade in the ${TIERS[save.tier].name}`) + B(o.keep, 1, 'Keep both');
+  }
   // the parts still missing on a machine he owns, each with its price
   function kitHTML(id) {
     const L = Career.kitMissing(save, id); if (!L.length) return '';
@@ -914,7 +919,7 @@
     const own = o.state === 'own', have = o.state === 'have', open = shopOpen === id, many = save.jaws && /^T/.test(id);
     return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''} ${id === 'T4' ? 'wide' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${picOf(id)}<em>${kind}</em>${own || have ? '<span class="chip run">Yours</span>' : ''}</button>
       <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${crewed ? '<div class="spec">Run it yourself: coming soon</div>' : ''}${o.state === 'buy' ? offerNote(o) : ''}
-      <div class="end">${own ? `<span class="mine">${many ? '✓ In use' : '✓ Yours'}</span>` : have ? `<button class="btn sm wide" data-usejaw="${id[1]}">Use this one</button>` : o.state === 'buy' || o.state === 'econ' ? offerBtn(o, true) : `<span class="mine">${whyNot(o)}</span>`}</div></div>${open ? crusherMore(id, o) : ''}`;
+      <div class="end">${own ? `<span class="mine">${many ? '✓ In use' : '✓ Yours'}</span>` : have ? `<button class="btn sm wide" data-usejaw="${id[1]}">Use this one</button>` : o.keep ? jawBtns(o) : o.state === 'buy' || o.state === 'econ' ? offerBtn(o, true) : `<span class="mine">${whyNot(o)}</span>`}</div></div>${open ? crusherMore(id, o) : ''}`;
   }
   // one card for the cone, with its three sizes under each other
   function coneCard() {
@@ -956,7 +961,7 @@
     // too dear: say how much is missing. A machine that takes the place of another asks once more
     const short = (o) => { if (save.money >= o.price) return false; const lend = Math.max(0, Career.loanLimit(save) - save.loan); toast(`${kr(Math.ceil(o.price - save.money))} short.${lend > 0 ? ` The bank lends you up to ${kr(lend)}.` : ''}`, 2800); return true; };
     const sure = (b, o) => { if (!o.trade || /^T/.test(o.trade.id) || b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'Yes, swap'; toast(`It takes the place of your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'}. Tap again to swap.`, 3600); return false; };
-    el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { if (!tapOk() || short(Career.offer(save, 'T' + b.dataset.tier))) return; const was = save.tier; if (Career.buyTier(save, +b.dataset.tier) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); if (save.jaws) toast(`${TIERS[save.tier].name} delivered and in use. Your ${TIERS[was].name} stays in the yard: choose between them here.`, 5200, 'good'); else toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
+    el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { const keep = !!b.dataset.keep, o = Career.offer(save, 'T' + b.dataset.tier); if (!tapOk() || short(keep ? { price: o.keep } : o)) return; const was = save.tier; if (Career.buyTier(save, +b.dataset.tier, keep) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); if (save.jaws && save.jaws[was]) toast(`${TIERS[save.tier].name} delivered and in use. Your ${TIERS[was].name} stays in the yard: choose between them here.`, 5200, 'good'); else toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-usejaw]').forEach(b => b.onclick = () => { if (!tapOk() || Career.useJaw(save, +b.dataset.usejaw) !== 'ok') return; Sound.ui('click'); toast(`${TIERS[save.tier].name} is in use from the next shift.`, 2600, 'good'); Career.store(save); renderOffice(); idleDo(prepIdle); });
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };

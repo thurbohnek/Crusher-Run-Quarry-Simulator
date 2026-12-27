@@ -1463,6 +1463,8 @@ texts: {
 'Yours': 'Senin',
 '✓ Yours': '✓ Senin',
 '✓ In use': '✓ Kullanımda',
+'Trade in the {0}': '{0} takasa ver',
+'Keep both': 'İkisini de tut',
 'Use this one': 'Bunu kullan',
 '{0} delivered and in use. Your {1} stays in the yard: choose between them here.': '{0} teslim edildi ve kullanımda. {1} sahada kalıyor: ikisi arasında buradan seç.',
 '{0} is in use from the next shift.': '{0} bir sonraki vardiyadan itibaren kullanımda.',

@@ -584,6 +584,8 @@ texts: {
 'Yours': 'Deins',
 '✓ Yours': '✓ Hast du',
 '✓ In use': '✓ Im Einsatz',
+'Trade in the {0}': '{0} in Zahlung geben',
+'Keep both': 'Beide behalten',
 'Use this one': 'Diesen benutzen',
 '{0} delivered and in use. Your {1} stays in the yard: choose between them here.': '{0} geliefert und im Einsatz. Dein {1} bleibt auf dem Platz: Hier wählst du zwischen beiden.',
 '{0} is in use from the next shift.': '{0} ist ab der nächsten Schicht im Einsatz.',

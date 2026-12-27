@@ -1472,6 +1472,8 @@ texts: {
 /* chip on a picture: you own this machine, max 11 */ 'Yours': 'Seu',
 /* under a machine in the shop, max 18 */ '✓ Yours': '✓ É seu',
 '✓ In use': '✓ Em uso',
+'Trade in the {0}': 'Dar o {0} na troca',
+'Keep both': 'Ficar com os dois',
 'Use this one': 'Usar este',
 '{0} delivered and in use. Your {1} stays in the yard: choose between them here.': '{0} entregue e em uso. Seu {1} fica no pátio: escolha entre eles aqui.',
 '{0} is in use from the next shift.': '{0} estará em uso a partir do próximo turno.',
