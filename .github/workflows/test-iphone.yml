@@ -1,0 +1,30 @@
+name: Test on iPhone simulator
+# Runs the game in WKWebView on two simulated iPhones (tools/iphone). No signing, no upload, no secrets. The log and the pictures go to the branch ci-iphone-test.
+# Speed in a simulator is the Mac's, not a phone's: compare "new" with "old" (what the players have), do not read it as frames on a phone.
+on:
+  push:
+    branches: [iphone-test]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: { group: iphone-test, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pages and companies
+        run: |
+          cp index.html new.html
+          git fetch -q --depth 1 origin live && git show FETCH_HEAD:index.html > old.html
+          node tools/iphone/jobs.js > jobs.json; ls -l *.html jobs.json
+      - name: Run
+        run: |
+          bash tools/iphone/run.sh "Pro Max" out/big || echo "big failed" >> out/big/log.txt
+          bash tools/iphone/run.sh "iPhone 16e" out/small || echo "small failed" >> out/small/log.txt
+      - name: Save (branch ci-iphone-test)
+        if: always()
+        run: |
+          D=$(mktemp -d); cp -r out/* "$D/" || true; find "$D" -name '*.png' -exec sips -Z 1100 {} \; > /dev/null 2>&1 || true
+          cd "$D" && git init -q -b ci-iphone-test && git -c user.name=ci -c user.email=ci@local add . && git -c user.name=ci -c user.email=ci@local commit -qm "iphone $GITHUB_RUN_ID" --allow-empty && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-iphone-test
