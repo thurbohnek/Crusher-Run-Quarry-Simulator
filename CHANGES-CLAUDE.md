@@ -7,6 +7,10 @@
 - Clear tømte sjelden kammeret på PE-400: klokka løp så fort at kjeften var åpen i et halvt sekund. Den står nå åpen til det er tomt, høyst 4 s.
 - «Tripped», «Clearing» og «Start the crusher» vises med en gang, ikke bak tipsene. Meldinger på kontoret ligger over knappene. «▲ High» får plass. Teksten på tegningen i håndboka følger kjeften.
 - `rest_test` feiler på antall steiner (162 mot 130). Det gjorde den også på b5198c4. `i18n_test` ble ikke ferdig innen 9 minutter; 46 ok og ingen feil til da.
+## 27.12.2026 – lasset på dumperen er ekte stein (grenen sw-tip, ikke pushet)
+- Ørjan: «lastebilen har ingen ekte stein på seg; når den tipper, kommer steinen fra et punkt». Nå er lasset ekte steiner i planet. De ligger i topp over kanten når bilen kommer, sklir når planet er bratt nok, og er samme stein hele veien ned på materen. Fingrusen renner over bakkanten sammen med dem. Planet går først ned når det er tomt (tipp 6–9 s, før 6,0).
+- Bakkanten står høyere over materen (0,7–1,5 m, før 0,23), og planet går til 57–60 grader (før 49–52), ellers stoppet haugen på materen lasset. Er materen full og stanset, venter bilen med planet oppe.
+- Bakplata på materen er en egen kropp (`Machine.backPlate`), også for slagmølle, valser og sizer. Ny `tip_test.js`. `heap_test`: PE-1500 stopper senere når den overfylles (111 s, før 85 s), så tidsgrensen i testen er 140 s.
 
 ## 27.12.2026 kl. 12.45 – tak på antall steiner i et lass
 - Ørjans video 9377 (c74a26e): dumper nummer to tippet fortsatt flere hundre steiner på PE-400. Lasset var begrenset i tonn, ikke i antall. `Sim.truckLoad`: høyst ca. 55 steiner på PE-400, 110 på PE-600, 240 på de større; neste dumper venter til det er 60/130/240 igjen. Spilt på serveren med hans utstyr: toppen 274 → 147, med fin sprengning 399 → 118. Alle kjefter kan fortsatt overbelastes.

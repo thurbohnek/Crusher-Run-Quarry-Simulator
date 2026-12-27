@@ -1878,11 +1878,12 @@ const Render = (() => {
     // on a slow phone each time a truck arrived.
     { const c2 = Math.cos(-tl), s2 = Math.sin(-tl), side = sideOf(lv, Lb, Hb);
       // New: smaller rock fills the heap between the stones (they are laid out with air around them, and the sky showed through)
-      if (Look.on && !off_) { const n = 26, bw = Lb / mm / n, top = new Float32Array(n); for (const it of Lo.items) if (!it.out) { const x = it.lx - (it.sl || 0), r = it.rad * 0.6; for (let i = Math.max(0, Math.floor((x - r) / bw)); i <= Math.min(n - 1, Math.floor((x + r) / bw)); i++) top[i] = Math.min(top[i], it.ly - r * 0.5); }
-        for (let i = 1; i < n; i++) top[i] = Math.min(top[i], top[i - 1] + bw * 1.1); for (let i = n - 2; i >= 0; i--) top[i] = Math.min(top[i], top[i + 1] + bw * 1.1);   // it lies at its own slope at both ends
+      if (Look.on && !off_) { const n = 26, bw = Lb / mm / n, top = new Float32Array(n); let left = 0; for (const it of Lo.items) if (!it.out && it.b) { left++; const x = it.lx, r = it.rad * 0.6; for (let i = Math.max(0, Math.floor((x - r) / bw)); i <= Math.min(n - 1, Math.floor((x + r) / bw)); i++) top[i] = Math.min(top[i], it.ly - r * 0.5); }
+        const sl = bw * (1.1 + 2 * tl), low = tl > 0.3 ? Math.min(1, 2.5 * left / Lo.items.length) : 1;   // (it runs out with the stones: lower the fewer are left, and nothing stands on a steep bed)
+        for (let i = 1; i < n; i++) top[i] = Math.min(top[i], top[i - 1] + sl); for (let i = n - 2; i >= 0; i--) top[i] = Math.min(top[i], top[i + 1] + sl); if (low < 1) for (let i = 0; i < n; i++) top[i] *= low;   // it lies at its own slope at both ends
         const m = (Lo.rockMat || MATS.gneis).base, at2 = (x, y) => ctx.lineTo(H.x + x * c2 - y * s2, H.y + x * s2 + y * c2); ctx.fillStyle = rgb([m[0] * 0.7, m[1] * 0.69, m[2] * 0.68]); ctx.beginPath(); at2(0, 0); for (let i = 0; i < n; i++) at2((i + 0.5) * bw, top[i]); at2(n * bw, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = pat('rockgrain'); ctx.fill(); }
       const Q = Lo.items, nQ = Q.length;
-      for (let i = 0; i < nQ; i++) { const it = Q[i]; if (it.out || behindSide(it, side, lv, mm)) continue; const lx = it.lx - (it.sl || 0); drawLoadRock(it, H.x + lx * c2 - it.ly * s2, H.y + lx * s2 + it.ly * c2, it.a - tl); }
+      for (let i = 0; i < nQ; i++) { const it = Q[i]; if (it.out || !it.b || behindSide(it, side, lv, mm)) continue; const b = it.b; drawLoadRock(it, b.x - b.vx * back + (Lo.w ? pose.off : 0), b.y - b.vy * back, b.a - b.w * back); }   // (as drawRock: nothing moves when it goes over the edge)
       if (!at) unspot(); }
     // the body (side plate in front of the load), in its own tilted frame, millimetres
     ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(-tl); ctx.scale(1 / mm, 1 / mm);
@@ -1970,14 +1971,14 @@ const Render = (() => {
     if (visible && cellNeed(it, a, 1, lightNow, view.camZ * RS)) { paintCell(it, a, 1, lightNow, view.camZ * RS); did = true; } return did;
   }
   // does the stone lie wholly behind the side plate of the body? (it is asked again only when the stone has slid)
-  function behindSide(it, side, lv, mm) { const sl = it.sl || 0; if (it.inAt !== sl || it.inFor !== lv) { it.inAt = sl; it.inFor = lv; it.in = insideBy(side, (it.lx - sl) * mm, it.ly * mm, (it.rad + 2) * mm); } return it.in; }
+  function behindSide(it, side, lv, mm) { if (it.inX !== it.lx || it.inY !== it.ly || it.inFor !== lv) { it.inX = it.lx; it.inY = it.ly; it.inFor = lv; it.in = insideBy(side, it.lx * mm, it.ly * mm, (it.rad + 4) * mm); } return it.in; }
   // at the start of a picture, before anything is copied from the sheets: first the stones one can see, then those behind the side
   function prepLoad(sim, wet) {
     const Lo = sim.loader; if (!Lo.busy || !Lo.items || !Lo.items.length) return;
-    const po = sim.trPose(Lo.t - back), sp = po.g.spec, H = po.H, tl = po.tilt, c = Math.cos(-tl), s = Math.sin(-tl), lv = sim.up.loader || 0, mm = sim.mmpx, side = sideOf(lv, sp.L, sp.H), Q = Lo.items, end = performance.now() + LOAD_MS; let n = 12;
+    const po = sim.trPose(Lo.t - back), sp = po.g.spec, lv = sim.up.loader || 0, mm = sim.mmpx, side = sideOf(lv, sp.L, sp.H), Q = Lo.items, ox = Lo.w ? po.off : 0, end = performance.now() + LOAD_MS; let n = 12;
     for (let pass = 0; pass < 2 && n > 0; pass++, n = Math.min(n, 5)) for (let i = 0; i < Q.length && n > 0; i++) {
-      const it = Q[i]; if (it.out || behindSide(it, side, lv, mm) !== (pass === 1)) continue; const lx = it.lx - (it.sl || 0);
-      if (loadReady(it, it.a - tl, wet, !pass && !hid(H.x + lx * c - it.ly * s, H.y + lx * s + it.ly * c, it.rad * 1.5 + 8))) { n--; if (performance.now() > end || sprF === frameNo && (sprA > SPR_PX || sprN >= SPR_N - 1)) n = 0; }
+      const it = Q[i]; if (it.out || !it.b || behindSide(it, side, lv, mm) !== (pass === 1)) continue; const b = it.b;
+      if (loadReady(it, b.a, wet, !pass && !hid(b.x + ox, b.y, it.rad * 1.5 + 8))) { n--; if (performance.now() > end || sprF === frameNo && (sprA > SPR_PX || sprN >= SPR_N - 1)) n = 0; }
     }
   }
   function drawLoadRock(it, x, y, a) {

@@ -68,7 +68,7 @@ const Phys = (() => {
       this.impX = 0; this.impY = 0; this.impAbs = 0; this.touch = [];
       this.dirty = true;
       // every field any code adds later is named here, so all bodies keep one layout (fast property access)
-      this.rock = undefined; this.tag = undefined; this._over = undefined; this._block = false; this._i = 0; this._ord = 0;
+      this.rock = undefined; this.tag = undefined; this._over = undefined; this.load = false; this._block = false; this._i = 0; this._ord = 0;
     }
     addShape(verts, o) { const s = new Shape(this, verts, o); this.shapes.push(s); if (this.world) this.world._addProxy(s); return s; }
     setMass(m, I) {

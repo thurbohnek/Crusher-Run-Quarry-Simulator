@@ -79,6 +79,10 @@ class Sim {
   // ---------- rocks ----------
   static sieveSize(minW, De, thMm) { const v = [minW, De * 1.1, thMm].sort((p, q) => p - q); return v[1]; }
   addRock(poly, x, y, a, mat, o = {}) {
+    const b = this.newBody(poly, x, y, a, mat, o); if (b) { this.world.add(b); this.rocks.push(b); } return b;
+  }
+  // the body of a stone, not yet in any world (the load of a tipper: callLoader)
+  newBody(poly, x, y, a, mat, o = {}) {
     poly = Poly.simplify(poly, 2.4, 0.015);
     if (poly.length < 3) return null;
     if (Poly.area(poly) < 0) poly.reverse();
@@ -94,7 +98,6 @@ class Sim {
     r.cracks = o.cracks || []; r.dmg = o.dmg || 0; r.hp = Rocks.hpJ(mat, pr.De); r.crushT = 0; r.nipped = 0; r.fresh = Poly.freshFrac(poly); r.passed = !!o.passed; r.id = b.id; r.born = this.time; r.steel = !!mat.steel;
     b.rock = r;
     if (o.passed) b.cat = 2;
-    this.world.add(b); this.rocks.push(b);
     return b;
   }
   removeRock(b) { const R = b.rock.mat.soil ? 0 : b.rock.rad;
@@ -912,6 +915,7 @@ class Sim {
     for (const e of ev) {
       if (e.speed < 120) continue;
       const a = e.A.body, b = e.B.body;
+      if (a.load || b.load) continue;   // (still in the bed of the truck: heard as the load that slides)
       const steel = (a.rock && a.rock.steel) || (b.rock && b.rock.steel) || (!a.rock && a.tag !== 'chute') || (!b.rock && b.tag !== 'chute');
       const belt = e.A.tag === 'belt' || e.B.tag === 'belt';
       const m = Math.min(a.rock ? a.rock.mass : 1e9, b.rock ? b.rock.mass : 1e9);
@@ -1084,13 +1088,13 @@ class Sim {
   trGeom() {
     const lv = this.up.loader || 0, mm = this.mmpx, F = Machine.G.FEED, P = (v) => v / mm;
     const spec = [
-      { L: 4200, H: 900, axle: 900, wheel: 560, tilt: 0.85, kind: 'tractor' },
-      { L: 5200, H: 1250, axle: 1150, wheel: 760, tilt: 0.88, kind: 'dumper' },
-      { L: 6400, H: 1600, axle: 1400, wheel: 900, tilt: 0.9, kind: 'dumper' },
-      { L: 7600, H: 1950, axle: 1700, wheel: 1120, tilt: 0.9, kind: 'dumper' }][lv];   // rigid hauler 60 t (econ 6)
-    const hinge = { x: F.x1 - P(250), y: F.y1 - P(230) };          // tail of the bed just above the back of the feeder
+      { L: 4200, H: 900, axle: 900, wheel: 560, drop: 700, tilt: 1, kind: 'tractor' },
+      { L: 5200, H: 1250, axle: 1150, wheel: 760, drop: 1000, tilt: 1.05, kind: 'dumper' },
+      { L: 6400, H: 1600, axle: 1400, wheel: 900, drop: 1400, tilt: 1.05, kind: 'dumper' },
+      { L: 7600, H: 1950, axle: 1700, wheel: 1120, drop: 1500, tilt: 1.05, kind: 'dumper' }][lv];   // rigid hauler 60 t (econ 6)
+    const hinge = { x: F.x1 - P(250), y: F.y1 - P(spec.drop) };          // tail of the bed over the back of the feeder, so high that the load has room under it
     const rampY = hinge.y + P(spec.axle + spec.wheel * 0.2);       // top of the earth ramp the tipper stands on
-    return { spec, rampY, hinge, Lb: P(spec.L), Hb: P(spec.H), T1: 1.6, T2: 3.6, T3: 4.6, T4: 6.0 };
+    return { spec, rampY, hinge, Lb: P(spec.L), Hb: P(spec.H), T1: 1.5, T2: 3.5, T3: 4.4, T4: 5.6 };   // (at T2, the bed fully up, its clock stands until the bed is empty)
   }
   trPose(t) {
     const g = this.trGeom(), mm = this.mmpx;
@@ -1101,63 +1105,131 @@ class Sim {
     else { const k = smooth(clamp((t - g.T3) / (g.T4 - g.T3), 0, 1)); off = k * 9000 / mm; }
     return { H: { x: g.hinge.x + off, y: g.hinge.y }, tilt, off, g };
   }
+  // The load is real stones all the way. While the truck backs up they lie and settle in a small world of their own (L.w, as if the truck already stood
+  // at the feeder; the drawing adds how far off it is). When the bed starts to rise they and the bed go over into the world of the plant with their contacts.
+  // The bed is a driven body (floor and front wall) that turns about the hinge at the tail. A stone belongs to the plant when its middle passes the edge.
   updateLoader(dt) {
     const L = this.loader;
     if (L.cd > 0) L.cd -= dt;
     if (!L.busy) return;
-    L.t += dt; const p1 = this.trPose(L.t);
-    if (L.t > L.dumpAt && !L.dumped) { L.dumped = true; this.D.dumps++; this.emit('dump', { mass: L.estMass }); }
-    if (L.dumped) {
-      // stones slide out over the tail as the bed rises; the ones nearest the tail go first
-      const c = Math.cos(-p1.tilt), sn = Math.sin(-p1.tilt); let outN = 0;
-      for (const it of L.items) {
-        if (it.out) continue;
-        // once the bed is steep enough the stone slides down the floor towards the tail
-        if (p1.tilt > it.thr) it.sl = (it.sl || 0) + dt * (500 / this.mmpx) * (0.4 + 2 * (p1.tilt - it.thr));
-        const lx = it.lx - (it.sl || 0);
-        if (lx > it.rad * 0.9 && L.t < p1.g.T2) continue;   // by full tilt everything has slid out
-        if (++outN > Sim.TIP) continue;   // they leave over the tail a few at a time (all the rest in one step gave a hitch, and a heap of stones inside each other)
-        it.out = true;
-        const ly = Math.min(it.ly, -it.rad * 0.9);
-        const rx = it.rad * 0.6 * c - ly * sn, ry = it.rad * 0.6 * sn + ly * c;
-        this._src = 'blast';
-        const b = this.addRock(it.poly, p1.H.x + rx, p1.H.y + ry, it.a - p1.tilt, it.mat, { fol: it.fol, tex: it.tex });
-        this._src = null;
-        if (!b) continue;
-        // the stone keeps the look it had in the bed: the renderer's sprite of it (same outline, texture and wetness)
-        if (it.cv) { const r = b.rock; r.cv = it.cv; r.cvk = it.cvk; r.cvWet = it.cvWet; r.vpoly = it.vpoly; r.dirty = false; r.cvLook = it.cvLook; r.cvn = it.cvn; r.fromLoad = true; it.cv = null; if (it.cell && it.cell.own === it) { r.cell = it.cell; r.cell.own = r; } it.cell = null; }
-        const sp = 350 / this.mmpx;   // sliding off the bed
-        b.vx = -Math.cos(p1.tilt) * sp + this.rng.range(-40, 40); b.vy = Math.sin(p1.tilt) * sp * 0.5; b.w = this.rng.range(-1.5, 1.5);
-        if (it.mat.steel) this.emit('steelIn');
-        else { this.D.fedT += b.rock.mass * this.TLm / 1000; L.mass += b.rock.mass; if (it.mm > this.tier.feed) this.D.oversizeIn++; }
-        if (!L.fines) {
-          // the fines of the load: crushed-rock gravel and grit, plus soil and gravel from the top of the bench.
-          // They run out over the tail with the stones (spawned over the tip below), as real grains
-          L.fines = true; const share = L.soil ?? 0.1, rockF = L.estMass * 0.06 + (L.gritKg || 0), soilF = L.soilFinesKg || 0;
-          const nR = Math.round(clamp(40 + (L.gritKg || 0) / Math.max(1, L.estMass) * 300, 40, 140)), nS = soilF > 0 ? Math.round(clamp(share * 500, 10, 200)) : 0;
-          L.fq = { mat: L.rockMat || MATS.gneis, rockKg: rockF / nR, soilKg: nS ? soilF / nS : 0, nR, nS, nR0: nR, nS0: nS };
-          this.D.fedT += (rockF + soilF) * this.TLm / 1000;
-          if (share > 0.14) { this.D.dirty = (this.D.dirty || 0) + 1; this.emit('dirty', { share }); }
-        }
-      }
+    const g = this.trGeom(), done = L.gone >= L.items.length && !(L.fq && L.fq.nR + L.fq.nS > 0);
+    if (L.t + dt < g.T2 || done || L.t > g.T2) L.t += dt; else { L.t = g.T2; L.hold += dt; }   // (the bed stands at full tilt until the last stone is over the edge)
+    if (L.t < g.T1) { this.settleLoad(dt, g); return; }
+    if (L.w) this.loadOver();
+    const p1 = this.trPose(L.t);
+    if (L.bed) this.tipLoad(dt, p1);
+    if (L.fell.length) this.clearTail(g, p1);
+    if (!L.dumped && p1.tilt > 0.3) { L.dumped = true; this.D.dumps++; this.emit('dump', { mass: L.estMass }); }
+    if (L.t > g.T3 && L.bed) this.dropBed();
+    if (L.t > L.trT4) { L.busy = false; L.cd = Math.max(0.2, (this.haul ?? 0.4) - Math.max(0, L.hold - 0.4)); L.cd0 = L.cd; }   // (a tip that took longer than six seconds comes off the wait for the next one: as many loads an hour as before)
+  }
+  // the stones in the bed, in its own frame (the hinge at the tail, x towards the cab, y down)
+  inBed(b, g, tilt, o) { const c = Math.cos(tilt), s = Math.sin(tilt), dx = b.x - g.hinge.x, dy = b.y - g.hinge.y; o.lx = dx * c - dy * s; o.ly = dx * s + dy * c; o.la = b.a + tilt; return o; }
+  settleLoad(dt, g) {
+    const L = this.loader, w = L.w; if (!w || L.still) return;
+    if (L.put) { for (let k = Math.ceil(L.items.length * dt * 5); k > 0 && L.nPut < L.items.length; k--) L.put(L.items[L.nPut++]); if (L.nPut >= L.items.length) L.put = null; }   // (a few in each step, in the first fifth of a second while the truck is far off: all at once was a hitch)
+    w.step(dt); w.events.length = 0; let up = 0;
+    for (const it of L.items) { if (!it.b) continue; if (it.b.awake) up++; this.inBed(it.b, g, 0, it); }
+    if (!up && !L.put) L.still = true;
+    // what lies at the back of the feeder, higher than the tail, is pushed in as the truck backs up to it
+    const po = this.trPose(L.t), v = (this.trPose(L.t + 0.01).off - po.off) * 100, x = g.hinge.x + po.off;
+    for (const b of this.rocks) if (!b.rock.passed && b.x + b.rock.rad > x && b.y - b.rock.rad < g.hinge.y && b.x > g.hinge.x - b.rock.rad) { b.wake(); if (b.vx > v - 40) b.vx = v - 40; }
+  }
+  // out of the small world, into the plant's, with every contact as it is
+  loadOver() {
+    const L = this.loader, w = L.w, W = this.world; while (L.put) { L.put(L.items[L.nPut++]); if (L.nPut >= L.items.length) L.put = null; } L.w = null;
+    for (const b of w.bodies) { b.world = W; W.bodies.push(b); if (b.type === Phys.DYNAMIC) { b.wake(); b.canSleep = false; } }
+    for (const s of w.proxies) W.proxies.push(s); for (const a of w.arbs) if (!a.gone) W.arbs.push(a);
+    w.bodies = []; w.proxies = []; w.arbs = []; w.active = [];
+  }
+  tipLoad(dt, p1) {
+    const L = this.loader, g = p1.g, bed = L.bed, fill = L.fill, tl = p1.tilt; let flow = 0, nf = 0, deep = 0, calm = true; const slow = Math.pow(0.5 * 1000 / this.mmpx, 2);
+    // the tailgate (the raised tail of the dump trucks) holds the load until the bed is a third of the way up
+    if (L.gate && tl > 0.36) { this.world.removeShape(L.gate); L.gate = null; for (const it of L.items) it.b.wake(); }
+    // a heap that has grown up to the tail holds the rest back until the feeder has taken some of it: the driver waits with the bed up, and jerks it when a
+    // block has jammed there. With the feeder stopped the stones may lie still meanwhile
+    const run = (this.m.feedV || 0) > 0, lie = L.hold > 3 && !run; L.wait = run && L.hold > 1 && L.gone === L.was ? L.wait + dt : 0; L.was = L.gone; const jerk = L.wait > 1.5 ? 420 / this.mmpx : 0; if (jerk) L.wait = 0;
+    const next = L.t + dt < g.T2 || L.t > g.T2 ? this.trPose(L.t + dt).tilt : tl;
+    bed.w = (-next - bed.a) / dt;
+    if (fill) {   // the gravel under the stones runs out with them: the layer sinks through the floor
+      const want = L.fillH * clamp(L.gone / L.items.length * 1.5, 0, 1); L.sunk = Math.min(want, L.sunk + dt * 1600 / this.mmpx);
+      const s = L.sunk, X = g.hinge.x + Math.sin(next) * s, Y = g.hinge.y + Math.cos(next) * s; fill.w = bed.w; fill.vx = (X - fill.x) / dt; fill.vy = (Y - fill.y) / dt;
     }
-    // fines run out over the tail while the bed is up: a stream of grit, sand and soil
-    if (L.dumped && L.fq && (L.fq.nR + L.fq.nS) > 0 && (p1.tilt > 0.25 || L.t > L.dumpAt + 2.6)) {
-      const f = L.fq, tot0 = f.nR0 + f.nS0, k = L.t > L.dumpAt + 2.6 ? f.nR + f.nS : Math.max(1, Math.round(tot0 * dt / 1.1));
-      for (let i = 0; i < k && (f.nR + f.nS) > 0; i++) {
-        const soil = f.nS > 0 && (f.nR <= 0 || this.rng() < f.nS / (f.nR + f.nS));
-        const F = Machine.G.FEED, sp = (500 + this.rng() * 500) / this.mmpx, x = Math.min(p1.H.x, F.x1 - 60) - this.rng.range(0, 60), y = Math.min(p1.H.y, F.y1 - 30) - this.rng.range(10, 140);
-        const vx = -Math.cos(p1.tilt) * sp + this.rng.range(-30, 30), vy = Math.sin(p1.tilt) * sp * 0.4;
-        if (soil) { f.nS--; const gravel = this.rng() < 0.35; this.addPart(x, y, vx, vy, f.soilKg, gravel ? this.rng.range(6, 30) : this.rng.range(0.3, 4), MATS.jord, false); const q = this.parts[this.parts.length - 1];
-          if (q) { q.soil = true; q.r = clamp(q.r, 1.3, 3.2); if (!gravel) q.c = MATS.jord.soilC[(this.rng() * MATS.jord.soilC.length) | 0]; } }
-        else { f.nR--; this.addPart(x, y, vx, vy, f.rockKg, 0.08 * Sim.QUARRY * Math.pow(this.rng(), 0.7), f.mat, false); const q = this.parts[this.parts.length - 1]; if (q) q.r = Math.max(q.r, 1.8); }
-      }
+    for (const it of L.items) {
+      if (it.out) continue;
+      const b = it.b; b.canSleep = lie; if (!lie) { if (!b.awake) b.wake(); } else if (b.awake) { if (b.vx * b.vx + b.vy * b.vy < slow) { b.vx *= 0.7; b.vy *= 0.7; b.w *= 0.6; } else calm = false; } this.inBed(b, g, tl, it); if (jerk) { b.vx -= Math.cos(tl) * jerk; b.vy += Math.sin(tl) * jerk; }
+      if (it.lx < 3 * it.rad && it.lx < g.Lb * 0.2) { flow += Math.hypot(b.vx, b.vy); nf++; deep = Math.max(deep, -it.ly + it.rad * 0.5); }
+      if (it.lx < 0) this.overTail(it);
     }
-    if (L.t > L.trT4) {
-      // anything that did not slide out (rare) is tipped out at the end
-      if (L.fq && (L.fq.nR + L.fq.nS) > 0) { /* still pouring */ }
-      else if (L.items.every(it => it.out)) { L.busy = false; L.cd = this.haul ?? 0.4; L.cd0 = L.cd; }
+    if ((L.calmT = lie && calm ? (L.calmT || 0) + dt : 0) > 3) { L.calmT = 0; for (const b of this.rocks) if (b.awake && b.vx * b.vx + b.vy * b.vy < slow) { b.awake = false; b.vx = b.vy = b.w = 0; } for (const it of L.items) if (!it.out && it.b.awake) { const b = it.b; b.awake = false; b.vx = b.vy = b.w = 0; } }   // (as the heap in step())
+    this.finesOut(dt, p1, nf ? flow / nf : 0, deep);
+  }
+  // the middle of a stone has passed the edge of the bed: from now on it is a stone of the plant, the same body
+  overTail(it) {
+    const L = this.loader, b = it.b, r = b.rock; it.out = true; L.gone++; b.load = false; b.canSleep = true; L.fell.push(b);
+    // the stone keeps the look it had in the bed: the renderer's sprite of it (same outline, texture and wetness)
+    if (it.cv) { r.cv = it.cv; r.cvk = it.cvk; r.cvWet = it.cvWet; r.vpoly = it.vpoly; r.dirty = false; r.cvLook = it.cvLook; r.cvn = it.cvn; r.fromLoad = true; it.cv = null; if (it.cell && it.cell.own === it) { r.cell = it.cell; r.cell.own = r; } it.cell = null; }
+    this.tipIn(b);
+    if (it.mat.steel) this.emit('steelIn');
+    else { this.D.fedT += r.mass * this.TLm / 1000; L.mass += r.mass; if (it.mm > this.tier.feed) this.D.oversizeIn++; }
+    if (L.fines) return;
+    // the fines of the load: crushed-rock gravel and grit, plus soil and gravel from the top of the bench. They run out over the tail with the stones, as real grains
+    L.fines = true; const share = L.soil ?? 0.1, rockF = L.estMass * 0.06 + (L.gritKg || 0), soilF = L.soilFinesKg || 0;
+    const nR = Math.round(clamp(40 + (L.gritKg || 0) / Math.max(1, L.estMass) * 300, 40, 140)), nS = soilF > 0 ? Math.round(clamp(share * 500, 10, 200)) : 0;
+    L.fq = { mat: L.rockMat || MATS.gneis, rockKg: rockF / nR, soilKg: nS ? soilF / nS : 0, nR, nS, nR0: nR, nS0: nS, due: 0 };
+    this.D.fedT += (rockF + soilF) * this.TLm / 1000;
+    if (share > 0.14) { this.D.dirty = (this.D.dirty || 0) + 1; this.emit('dirty', { share }); }
+  }
+  tipIn(b) { b.rock.born = this.time; this.rocks.push(b); }
+  // grit, sand and soil run out over the edge between the stones, as fast as they do and as deep as the flow is there
+  finesOut(dt, p1, v, deep) {
+    const L = this.loader, f = L.fq; if (!f || f.nR + f.nS <= 0) return;
+    const tot = f.nR0 + f.nS0, all = L.gone >= L.items.length, left = f.nR + f.nS, want = all ? 0 : tot * (1 - Math.min(1, L.gone / L.items.length)) * 0.9;
+    f.due = Math.min(6, f.due + Math.min(tot * dt / 0.7, Math.max(0, left - want))); const c = Math.cos(p1.tilt), s = Math.sin(p1.tilt); v = clamp(v, 600 / this.mmpx, 2600 / this.mmpx); deep = clamp(deep, 30, p1.g.Hb * 0.7);
+    for (; f.due >= 1 && f.nR + f.nS > 0; f.due--) {
+      const soil = f.nS > 0 && (f.nR <= 0 || this.rng() < f.nS / (f.nR + f.nS)), lx = this.rng.range(-4, 26), ly = -3 - deep * Math.pow(this.rng(), 1.6), u = v * this.rng.range(0.8, 1.15);
+      const x = p1.H.x + lx * c + ly * s, y = p1.H.y - lx * s + ly * c, vx = -c * u, vy = s * u;
+      if (soil) { f.nS--; const gravel = this.rng() < 0.35; this.addPart(x, y, vx, vy, f.soilKg, gravel ? this.rng.range(6, 30) : this.rng.range(0.3, 4), MATS.jord, false); const q = this.parts[this.parts.length - 1];
+        if (q) { q.soil = true; q.r = clamp(q.r, 1.3, 3.2); if (!gravel) q.c = MATS.jord.soilC[(this.rng() * MATS.jord.soilC.length) | 0]; } }
+      else { f.nR--; this.addPart(x, y, vx, vy, f.rockKg, 0.08 * Sim.QUARRY * Math.pow(this.rng(), 0.7), f.mat, false); const q = this.parts[this.parts.length - 1]; if (q) q.r = Math.max(q.r, 1.8); }
     }
+  }
+  // stones that are over the edge touch the bed until they are clear of it, and the plate at the back of the feeder only when they are in front of it
+  clearTail(g, p1) {
+    const L = this.loader, x1 = Machine.G.FEED.x1 - 4, o = this._tl || (this._tl = {});
+    for (let i = L.fell.length - 1; i >= 0; i--) {
+      const b = L.fell[i]; if (b.dead) { L.fell.splice(i, 1); continue; }
+      const R = b.rock.rad, free = b.x + R < x1; this.inBed(b, g, p1.tilt, o);
+      if (free && (!L.bed || o.lx < -R)) { b.cat = 1; L.fell.splice(i, 1); }
+      else if (!free && (!L.bed || o.lx < 0) && b.vx > -60) { b.wake(); b.vx = -60; }
+    }
+  }
+  // a load that is broken off (only the tests do it): nothing of it stays behind
+  dropLoad() { const L = this.loader; if (!L.w && L.bed) { for (const it of L.items) if (!it.out && it.b && !it.b.dead) this.world.remove(it.b); this.dropBed(); } L.w = L.bed = L.fill = L.put = L.gate = null; for (const b of L.fell || []) b.cat = 1; }
+  dropBed() { const L = this.loader; for (const b of [L.bed, L.fill]) if (b) this.world.remove(b); L.bed = L.fill = null; }
+  // The excavator has filled the bed: every stone is let down where the heap is lowest, measured from the shape of a heaped load (a slope at the tail, a crown, a
+  // slope to the front wall), on a layer of gravel that fills the bottom of the bed. Then they settle by themselves (settleLoad)
+  fillBed(all, g) {
+    const L = this.loader, Lb = g.Lb, Hb = g.Hb, H = g.hinge, w = L.w = new Phys.World({ gy: this.g, velIters: 6, posIters: 3 }); w.sleepLin = 0.05 * 1000 / this.mmpx; w.sleepAng = 0.4; w.sleepTime = 0.25;
+    let A = 0; for (const it of all) { it.A = Math.abs(Poly.area(it.poly)); it.rr = 0.5 * (it.rad + Math.sqrt(it.A / Math.PI)); A += it.A; }
+    // top: how high the heap is to stand at x, crowned over the sideboards nearer the tail than the cab; the gravel underneath is as high as it takes for these stones to reach it
+    const top = (x) => Hb * Math.min(0.78 + x / Hb * 0.5, 1.62, 1.62 - (x / Lb - 0.5) * 1.3), xa = Lb * 0.03, k = 0.48, at = (x, h) => clamp((x - xa) * k, 0, h);
+    let h0 = Hb * 0.95; for (; h0 > 0; h0 -= Hb * 0.05) { let v = 0; for (let i = 0; i < 20; i++) { const x = (i + 0.5) / 20 * Lb; v += Math.max(0, top(x) - at(x, h0)) * Lb / 20; } if (v * 0.8 > A) break; }
+    h0 = Math.max(0, h0); const xb = xa + h0 / k, floor = (x) => at(x, h0);
+    const bed = L.bed = new Phys.Body(Phys.KINEMATIC, H.x, H.y, 0), q = (...p) => p.map(([x, y]) => ({ x, y })); bed.tag = 'truck'; bed.mask = Sim.LOADCAT;
+    bed.addShape(q([0, 0], [Lb + 80, 0], [Lb + 80, 46], [0, 46]), { friction: 0.45, restitution: 0.08, tag: 'truck' }); bed.addShape(q([Lb, 0], [Lb, -Hb * 4], [Lb + 80, -Hb * 4], [Lb + 80, 0]), { friction: 0.4, tag: 'truck' });
+    L.gate = bed.addShape(q([-60, 0], [-60, -Hb * 3], [0, -Hb * 3], [0, 0]), { friction: 0.4, tag: 'truck' }); w.add(bed); L.fill = null; L.fillH = h0; L.sunk = 0; L.still = false;
+    if (h0 > 4) { const f = L.fill = new Phys.Body(Phys.KINEMATIC, H.x, H.y, 0); f.tag = 'truck'; f.mask = Sim.LOADCAT; f.addShape(q([xa, 0], [xb, -h0], [Lb, -h0], [Lb, 40], [xa, 40]), { friction: 0.8, tag: 'truck' }); w.add(f); }
+    const P = [];
+    for (let i = all.length - 1; i > 0; i--) { const j = (this.rng() * (i + 1)) | 0, t = all[i]; all[i] = all[j]; all[j] = t; }
+    const rest = (x, r) => { let h = floor(x) + r; for (let i = 0; i < P.length; i++) { const o = P[i], d = o.x - x, s = r + o.r; if (o.h + s > h && d < s && d > -s) { const t = o.h + Math.sqrt(s * s - d * d); if (t > h) h = t; } } return h; };
+    L.put = (it) => {
+      const r = it.rr, a = Math.min(Lb * 0.5, it.rad + 6), b = Math.max(Lb * 0.5, Lb - it.rad - 6); let x = 0, h = 0, s = Infinity;
+      for (let k = 0; k < 12; k++) { const X = a + (b - a) * (k + this.rng()) / 12, t = rest(X, r), v = t + r * 0.4 - top(X); if (v < s) { s = v; x = X; h = t; } }
+      for (let d = r * 0.5; d > r * 0.1; d *= 0.6) for (const X of [x - d, x + d]) if (X > a && X < b) { const t = rest(X, r); if (t < h) { h = t; x = X; } }   // it rolls down into the hollow next to it
+      P.push({ x, h, r }); it.lx = x; it.ly = -h; it.la = it.a; it.out = false;
+      it.b = this.newBody(it.poly, H.x + x, H.y - h, it.a, it.mat, { fol: it.fol, tex: it.tex }); it.b.cat = Sim.LOADCAT; it.b.load = true; w.add(it.b);
+    }; L.nPut = 0;
   }
   // metal detector: a coil around the feeder. Steel on the deck from the coil to the lip stops the feeder until it is out
   static get COIL() { const F = Machine.G.FEED; return 175 / (F.x1 - F.x0); }   // where on the deck, 0 = the lip at the jaw, 1 = the far end: near enough to be in the picture close up
@@ -1174,7 +1246,7 @@ class Sim {
   metalPass() { if (!this.metal || !this.metal.b || !this.metal.b.rock) return false; this.metal.b.rock.pass = true; return true; }
   callLoader(items, steel) {
     const L = this.loader; if (L.busy || L.cd > 0) return false;
-    const g = this.trGeom(), mm = this.mmpx;
+    this.dropLoad(); const g = this.trGeom(), mm = this.mmpx;
     // stones under ~14 px across are too small to matter as bodies here: they ride along as grit in the fines stream
     let gritKg = 0;
     const all = [];
@@ -1200,37 +1272,16 @@ class Sim {
       lumpKg += Rocks.props(it.poly, MATS.jord, mm).mass; all.push(it);
     }
     L.soilFinesKg = Math.max(0, soilTot - lumpKg) * 0.6;
-    // load the bed (local frame: hinge at the tail, +x towards the cab, −y up): the excavator drops each
-    // stone where the heap is lowest near the middle, so the load crowns like a real heaped body
-    all.sort((p, q) => q.rad - p.rad);
-    const x0 = g.Lb * 0.05, x1 = g.Lb * 0.95, NB = 48, bw = (x1 - x0) / NB, hm = new Float64Array(NB);
-    let est = 0;
-    for (const it of all) {
-      const d = it.rad * 1.7, w = Math.max(1, Math.ceil(d / bw)), span = NB - w;
-      let best = 0, bestS = Infinity;
-      for (let t = 0; t < 6; t++) {   // a few tries, biased to the middle
-        const u = (this.rng() + this.rng() + this.rng()) / 3, b0 = clamp(Math.round(u * span), 0, Math.max(0, span));
-        let h = 0; for (let k = b0; k < Math.min(NB, b0 + w); k++) h = Math.max(h, hm[k]);
-        const sc = h + Math.abs(u - 0.5) * g.Hb * 0.3; if (sc < bestS) { bestS = sc; best = b0; }
-      }
-      let h = 0; for (let k = best; k < Math.min(NB, best + w); k++) h = Math.max(h, hm[k]);
-      const nh = h + d * 0.82; for (let k = best; k < Math.min(NB, best + w); k++) hm[k] = nh;
-      it.lx = x0 + (best + w / 2) * bw; it.ly = -(h + d / 2);
-      if (!it.mat.steel) est += Rocks.props(it.poly, it.mat, mm).mass;
-    }
-    // the crown rises a little over the side boards (the floor under a thin load is assumed full of fines)
-    { let top = 0; for (const it of all) top = Math.min(top, it.ly - it.rad); const want = -g.Hb * 1.45; if (top > want) { const dy = want - top; for (const it of all) it.ly += dy; } }
-    // stones slide once the bed is steep enough; the ones near the tail and on top go first
-    const order = all.slice().sort((p, q) => (p.lx + p.ly * 0.5) - (q.lx + q.ly * 0.5));
-    order.forEach((it, i) => { it.thr = 0.25 + 0.3 * (i / Math.max(1, order.length - 1)); it.sl = 0; });
-    L.busy = true; L.t = 0; L.dumpAt = g.T1; L.exT3 = g.T4; L.trT4 = g.T4; L.dumped = false; L.rockMat = (all.find(i => i.mat && !i.mat.steel && !i.mat.soil) || {}).mat; L.items = all; L.steel = steel; L.fines = false; L.mass = 0; L.estMass = est; L.gritKg = gritKg;
+    let est = 0; for (const it of all) if (!it.mat.steel) est += Rocks.props(it.poly, it.mat, mm).mass;
+    this.fillBed(all, g);
+    L.busy = true; L.t = 0; L.hold = L.wait = 0; L.gone = L.was = 0; L.fell = []; L.exT3 = g.T4; L.trT4 = g.T4; L.dumped = false; L.rockMat = (all.find(i => i.mat && !i.mat.steel && !i.mat.soil) || {}).mat; L.items = all; L.steel = steel; L.fines = false; L.mass = 0; L.estMass = est; L.gritKg = gritKg;
     this.emit('loaderCome');
     return true;
   }
 
 
 }
-Sim.TIP = 3;           // stones a tipping bed lets go in one step, at most
+Sim.LOADCAT = 4;     // collision group of the stones in a truck's bed, until they are clear of its tail and of the plate behind the feeder
 Sim.GROUND = 1130;   // y of the yard in world px (as drawn)
 Sim.CHAMBER_MU = 0.3;   // friction between stones in the working chamber (the strokes keep the pack loose)
 Sim.QUARRY = 400;

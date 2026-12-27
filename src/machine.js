@@ -51,6 +51,8 @@ const Machine = (() => {
   };
   const mmpxOf = (tier) => tier.gape / G.GAPE;
 
+  // the plate at the back of the feeder: a body of its own, since the load of a tipper (Sim.LOADCAT) lies above and behind it until it has fallen
+  function backPlate(W, F) { const b = new Phys.Body(Phys.STATIC); b.tag = 'feeder'; b.mask = 0xFFFF & ~Sim.LOADCAT; b.addShape(quad(F.x1 - 4, F.y1 - 520, F.x1 + 36, F.y1 - 520, F.x1 + 36, F.y1 + 26, F.x1 - 4, F.y1 + 26), { friction: 0.5 }); W.add(b); }
   function quad(ax, ay, bx, by, cx, cy, dx, dy) { return [{ x: ax, y: ay }, { x: bx, y: by }, { x: cx, y: cy }, { x: dx, y: dy }]; }
 
   // ---------- build ----------
@@ -88,9 +90,8 @@ const Machine = (() => {
     const F = G.FEED; { const Lf = [3300, 4200, 5000, 5600, 6200][sim.save.tier || 0] / mmpx; F.x1 = Math.round(F.x0 + Lf); F.y1 = Math.round(F.y0 - Math.tan(4 * Math.PI / 180) * Lf); }
     M.feedDeck = fd.addShape([{ x: F.x0, y: F.y0 }, { x: F.x1, y: F.y1 }, { x: F.x1, y: F.y1 + 90 }, { x: F.x0, y: F.y0 + 90 }],   // thick, so heavy blocks cannot punch through
       { friction: 0.62, restitution: 0.08, surfaceVel: { x: 0, y: 0 }, tag: 'feeder' });
-    fd.addShape(quad(F.x1 - 4, F.y1 - 520, F.x1 + 36, F.y1 - 520, F.x1 + 36, F.y1 + 26, F.x1 - 4, F.y1 + 26), { friction: 0.5 });   // back plate
     fd.addShape([{ x: G.FX - 4, y: 296 }, { x: F.x0 + 4, y: F.y0 + 2 }, { x: F.x0 + 4, y: F.y0 + 40 }, { x: G.FX + 30, y: 330 }], { friction: 0.55 });   // lip down into the mouth
-    W.add(fd); M.feeder = fd;
+    W.add(fd); M.feeder = fd; backPlate(W, F);
     // under-crusher chute: back skirt and belt
     const ch = new Phys.Body(Phys.STATIC); ch.tag = 'chute';
     ch.addShape(quad(G.BELT_X1, 1040, G.BELT_X1 + 16, 1040, G.BELT_X1 + 16, G.BELT_Y + 2, G.BELT_X1, G.BELT_Y + 2), { friction: 0.5 });   // tail skirt
@@ -478,5 +479,5 @@ const Machine = (() => {
     return { maxM: mxM, maxF: mxF, worst: Math.max(mxM, mxF), avg };
   }
 
-  return { G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
+  return { backPlate, G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
 })();
