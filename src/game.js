@@ -218,7 +218,7 @@
   function onEvent(type, o) {
     if (!sim || sim.demo) return;
     if (type === 'trip') { buzz(160); const worn = Career.wornParts(save)[0], heat = sim.m.tripWhy === 'heat';
-      toastState(sim.steelIn() ? 'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.'
+      toastState(sim.steelIn(true) ? 'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.'
         : heat && worn ? `The motor has tripped. ${worn.text} Tap Clear, then Start. Fix it in the Workshop after the shift.`
           : heat ? 'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.'
             : 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.', 6500, 'bad'); shake = 6; }
@@ -227,7 +227,7 @@
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
     else if (type === 'relief') toast(o && o.steel ? 'The hydraulics opened the jaws and let the steel through.' : 'Overload: the hydraulics opened the jaws for a moment.', 2800);
-    else if (type === 'cleared') { cleared = true; toastState(sim.steelIn() ? 'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.' : sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, sim.steelIn() ? 'bad' : 'good'); }
+    else if (type === 'cleared') { cleared = true; toastState(sim.steelIn(true) ? 'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.' : sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, sim.steelIn(true) ? 'bad' : 'good'); }
   }
 
   // ---------- goals (milestones) ----------
@@ -330,8 +330,8 @@
   let cleared = false;
   function jawCall() {
     const M = sim.m, S = M.state, H = help; if (S !== 'stop') cleared = false; if (sim.lift) return '';
-    if (S === 'trip') return sim.steelIn() ? 'tLift' : 'tFeed';
-    if (S === 'stop') return tool === 'pry' || tool === 'lift' ? '' : cleared ? sim.steelIn() ? 'tLift' : 'tMotor' : H && H.on === 'start' ? sim.steelIn() ? 'tLift' : sim.across() ? 'tFeed' : 'tMotor' : '';
+    if (S === 'trip') return sim.steelIn(true) ? 'tLift' : 'tFeed';
+    if (S === 'stop') return tool === 'pry' || tool === 'lift' ? '' : cleared ? sim.steelIn(true) ? 'tLift' : 'tMotor' : H && H.on === 'start' ? sim.steelIn(true) ? 'tLift' : sim.across() ? 'tFeed' : 'tMotor' : '';
     if (S !== 'run') return ''; if (sim.metal && !sim.metal.passed && (M.feedV || 0) === 0 && Sim.feedMm(save) > 0) return 'tLift';
     if (H && H.on === 'stall') return sim.bridging() || !(Sim.feedMm(save) > 0) ? 'tHammer' : 'fMinus';
     if ((sim.heapT || 0) > Sim.WARN && Sim.feedMm(save) > 250) return 'fMinus';
@@ -361,7 +361,7 @@
     H.said[k] = n + 1; H.t = 0; callTool(jawCall());
     if (k === 'stall') jawSay(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad');
     else if (k === 'empty') jawSay('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000);
-    else jawSay(sim.steelIn() ? 'There is steel in the jaw. Lift it out with the chain, then Start.' : M.state === 'trip' || sim.across() ? 'The jaw is full of rock. Tap Clear, then Start.' : 'The crusher stands still. Tap Start.', 5000);
+    else jawSay(sim.steelIn(true) ? 'There is steel in the jaw. Lift it out with the chain, then Start.' : M.state === 'trip' || sim.across() ? 'The jaw is full of rock. Tap Clear, then Start.' : 'The crusher stands still. Tap Start.', 5000);
   }
   // coach marks: a spotlight on one control and a short line, for the first office visit and the first shift
   function coach(steps, done) {
@@ -2578,7 +2578,7 @@
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, sim.steelIn() ? 'bad' : 'good'); liftFx(e); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, sim.steelIn(true) ? 'bad' : 'good'); liftFx(e); }
         if (!st) cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }

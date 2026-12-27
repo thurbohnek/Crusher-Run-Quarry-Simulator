@@ -855,7 +855,8 @@ class Sim {
   // in the chamber, or so low in the opening that it is held between the jaws or lies across them. Steel is not counted: that must out with the chain
   inJaw(b) { const G = Machine.G, r = b.rock; return !r.passed && !r.steel && !this.onHook(b) && b.x < G.FX + 10 && b.x > G.E0.x - 40 && b.y < G.BOT + 14 && (b.y > G.TOP + 20 || !(this.m.emptyT > 9 && this.m.state === 'clearing') && (b.y + r.rad * 0.8 > G.TOP + 10 && r.rad * 2 > G.GAPE * 0.45 || b.x < G.FX - 20 && b === this.across())); }   // (after nine seconds of clearing only what is down in it: the heap on the feeder must not run through as well)
   across() { if (this._acN !== this.stepN) { this._acN = this.stepN; this._ac = this.bridging(); } return this._ac && !this._ac.dead ? this._ac : null; }
-  steelIn() { const G = Machine.G; return this.rocks.some(b => b.rock.steel && !b.rock.passed && !this.onHook(b) && b.x < G.FX + 10 && b.y > G.TOP - 40 && b.y < G.BOT + 14); }
+  // steel in the jaw. chain: only where the chain gets round it; further down it is Clear that lets it out (with the jaw drawn back it falls through)
+  steelIn(chain) { const G = Machine.G; return this.rocks.some(b => b.rock.steel && !b.rock.passed && !this.onHook(b) && b.x < G.FX + 10 && b.y > G.TOP - 40 && b.y < G.BOT + 14 && (!chain || b.y - b.rock.rad <= this.hand.sling)); }
   // Clear with the jaw drawn right back: what still hangs (a block wider than the opening, an arch of stones) is broken up by the crew, the lowest first,
   // blow by blow, and runs out like the rest. It was left there, and the jaw jammed on it again as soon as it was started
   clearHelp(dt) {
