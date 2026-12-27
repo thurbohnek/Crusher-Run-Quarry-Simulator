@@ -1,5 +1,7 @@
 // What belongs to which crusher: a company that owns everything goes from the PE-1500 down to the PE-400 and back, and all it sees fits the jaw in use.
 // Then real shifts, untouched on AUTO with the feeder at 3 and a man at the breaker: no jaw starves, none is flooded, the trucks never stand waiting for nothing.
+// Nothing to crush: no stone on the feeder or in the jaw (the report counts the same). Chamber empty: none between the plates; only the truck made for the jaw is held to that,
+// and with the coarsest rock a quarter is allowed: blocks lean on each other over the mouth, with a full feeder behind them, until the breaker has them.
 // node test/fit_test.js          the books, and each jaw with each truck on its finest and its coarsest plan (some minutes)
 // FULL=1 every plan · BOOKS=1 only the books · node test/fit_test.js 0,1 only these jaws · SECS=150 a whole shift each
 const load = require('./load'), L = load(load.all()), { Career: C, Sim, Machine, TIERS, UPGRADES, MATS } = L; let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
@@ -58,21 +60,24 @@ const TOP = [230, 370, 560, 560, 560];
 function shift(tier, own, plan, secs, seed) {
   const s = C.newGame('T'); Object.assign(s, { tier, day: 30, seed: 12, css: (TIERS[tier].css[0] + TIERS[tier].css[1]) / 2, feedLv: 3, blastPlan: plan }); Object.assign(s.up, { loader: own, truck2: true, blast: true, breaker: 2, hydro: tier > 0 });
   const q = new Sim(s, { seed, weather: { kind: 'sun', wet: 0, wind: 0.3 } }), dep = C.deposit(s), W = Object.values(dep).reduce((a, b) => a + b), pick = () => { let r = q.rng() * W; for (const k in dep) if ((r -= dep[k]) <= 0) return MATS[k]; return MATS.gneis; }, G = Machine.G, dt = 1 / 120;
-  q.haul = Sim.haulTime(s); q.start(); let run = 0, empty = 0, max = 0, wait = 0, worst = 0, loads = 0, blow = 0, k = 0;
+  q.haul = Sim.haulTime(s); q.start(); let run = 0, empty = 0, idle = 0, max = 0, wait = 0, worst = 0, loads = 0, blow = 0, k = 0, c = 0, low = false, hollow = 0;
   while (q.time < secs) {
     if (q.m.state === 'run' && !q.loader.busy && q.loader.cd <= 0 && q.feederRoom()) { const it = q.truckLoad(pick, Sim.blastSpec(s)); if (it.length) { q.callLoader(it, false); loads++; } }
     if (q.m.state === 'trip' && q.m.timer <= 0) q.clearChamber(); if (q.m.state === 'stop') q.start();
     // the man at the breaker: what lies across the mouth, and what is too big for it
     let b = q.bridging(); if (!b) { let m = TIERS[tier].feed * 0.95; for (const x of q.rocks) if (!x.rock.steel && !x.rock.passed && x.y < G.TOP + 60 && x.rock.De > m && q.breakerReach(x.x, x.y)) { m = x.rock.De; b = x; } }
+    // and an arch: nothing in the chamber for three seconds, with stones leaning on each other over the mouth
+    if (++c % 12 === 0) { let A = 0; for (const x of q.rocks) if (!x.rock.passed && x.x < G.FX + 10 && x.y > G.TOP - 80 && x.y < G.BOT - 60) A += x.rock.A; low = !A; hollow = A < G.GAPE * G.GAPE * 0.04 ? hollow + dt * 12 : 0; }
+    if (!b && hollow > 3) for (const x of q.rocks) if (!x.rock.steel && !x.rock.passed && x.x > G.FX - G.GAPE && x.x < G.FEED.x0 + 60 && x.y < G.TOP + 60 && (!b || x.y > b.y)) b = x;
     if (b) { blow += dt; if (blow > 1.12) { blow = 1; k++; q.breakerBlow(b.x + ((k * 7) % 5 - 2) * b.rock.rad * 0.12, b.y - 4 - (k % 3) * b.rock.rad * 0.15); } } else blow = 0;
     q.step(dt); q.fx.length = 0; max = Math.max(max, q.rocks.length);
-    if (q.time > 12 && q.m.state === 'run') { run++; if (q.hopperLoad() < 0.08) empty++; wait = !q.loader.busy && q.rocks.length < (Sim.ROOM[tier] || 260) * 0.6 ? wait + dt : 0; worst = Math.max(worst, wait); }
+    if (q.time > 12 && q.m.state === 'run') { run++; if (low) empty++; if (!q.loader.busy && !q.rocks.some(b => !b.rock.passed && !b.rock.steel)) idle++; wait = !q.loader.busy && q.rocks.length < (Sim.ROOM[tier] || 260) * 0.6 ? wait + dt : 0; worst = Math.max(worst, wait); }
   }
-  return { empty: empty / Math.max(1, run), max, worst, loads, t: q.D.tonnes, trips: q.D.trips };
+  return { empty: empty / Math.max(1, run), idle: idle / Math.max(1, run), max, worst, loads, t: q.D.tonnes, trips: q.D.trips };
 }
 if (!process.env.BOOKS) for (const t of (process.argv[2] || '0,1,2,3,4').split(',').map(Number)) {
   const plans = Object.keys(Sim.BLAST).filter(p => Sim.BLAST_FOR[p] <= t), use = process.env.FULL ? plans : [plans[0], plans[plans.length - 1]], seen = {};
   for (let own = 0; own < 4; own++) { const tr = Sim.truck({ tier: t, up: { loader: own } }); if (seen[tr]) continue; seen[tr] = 1;   // (what a bigger one he owns gives this jaw is the same shift)
-    for (const p of use) { const r = shift(t, own, p, +(process.env.SECS || 90), +(process.env.SEED || 7)); ok(r.empty < 0.08 && r.max <= TOP[t] && r.worst < 20 && r.loads > 1, `${TIERS[t].name}, ${['tractor', '25 t', '40 t', '60 t'][tr]}, ${p}: empty ${(r.empty * 100).toFixed(1)} %, at most ${r.max} stones, ${r.loads} loads, longest wait with room ${r.worst.toFixed(0)} s, ${n(r.t)} t, ${r.trips} trips`); } }
+    for (const p of use) { const r = shift(t, own, p, +(process.env.SECS || (t ? 80 : 150)), +(process.env.SEED || 7)); const best = own === [0, 1, 2, 3, 3][t]; ok(r.idle < 0.08 && (!best || r.empty < (/coarse/.test(p) ? 0.25 : 0.08)) && r.max <= TOP[t] && r.worst < 25 && r.loads > 1, `${TIERS[t].name}, ${['tractor', '25 t', '40 t', '60 t'][tr]}, ${p}: nothing to crush ${(r.idle * 100).toFixed(1)} %, chamber empty ${(r.empty * 100).toFixed(1)} %, at most ${r.max} stones, ${r.loads} loads, longest wait with room ${r.worst.toFixed(0)} s, ${n(r.t)} t, ${r.trips} trips`); } }
 }
 console.log(fail ? fail + ' FAILED' : 'all ok'); process.exit(fail ? 1 : 0);

@@ -524,7 +524,7 @@
   function jawNowHTML() { return save.jaws && Career.machineToday(save) !== 'cone' ? `<div class="jawnow" id="jawNow"><span><b>Jaw in use: ${TIERS[save.tier].name}</b><small>${truckNow()}</small></span><button class="btn sm" id="bJawNow">Change</button></div>` : ''; }
   // another jaw into use, and what that means for the orders he has taken
   function takeJaw(id) {
-    const told = ordersLost(); if (Career.useJaw(save, id) !== 'ok') return; Sound.ui('click'); toast(`${TIERS[save.tier].name} is in use from the next shift, with this truck: ${truckNow()}.`, 3400, 'good');
+    const told = ordersLost(); if (Career.useJaw(save, id) !== 'ok') return; Sound.ui('click'); tq.length = 0; tCur = null; toastNow(`${TIERS[save.tier].name} is in use from the next shift, with this truck: ${truckNow()}.`, 3400, 'good');
     told(); Career.store(save); renderOffice(); idleDo(prepIdle);
   }
   // asked before the change, told after it: orders he could fill with the jaw he had, and not with this one
