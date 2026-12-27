@@ -1,0 +1,98 @@
+# Standard for alle knusere
+
+Alt Ørjan har bedt om eller funnet feil på, samlet 27.12.2026, slik at neste knuser oppfører seg likt fra første dag.
+**En ny knuser legges ikke ut før hele listen nederst er grønn.** Kommer det et nytt ønske om én knuser, gjelder det alle: skriv det inn her samme dag.
+
+Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel), `src/hand.js` (verktøyene), `src/stations.js` og `docs/STATIONS.md` (rammen).
+
+## 1. Grunnidéen
+- Det er en simulator. Alt skal se ut og virke som ekte. Ingen juks: ingenting dukker opp fra et punkt, går gjennom noe annet eller henger i lufta.
+- Kjernen er at ting setter seg fast, og at spilleren må følge med og løse det selv. Ny utrustning gjør det lettere, men tar det aldri helt bort.
+- Hver knuser skal kunne overbelastes når man ikke følger med. Materen skal ikke være flaskehalsen.
+- En knuser kjøres per skift. Steinen den spiser, er stein spilleren har laget før.
+
+## 2. Stein og fysikk
+- Hauger, lass og stein under maskinen er de ekte steinene, ikke et tegnet haugbilde.
+- Lasset ligger synlig i kassen fra bilen kommer, sklir når kassen er bratt nok, og kassen går ned først når den er tom.
+- En stein skal aldri hvile på ingenting. Når noe under den flyttes eller går i stykker, må den våkne og falle.
+- Ingen stein må kunne kile seg for godt der verktøyene ikke når. Kjør maskinen i minst 90 sekunder med store blokker på flere frø, og mål hvor lenge den tregeste blokken står (`test/cone_block_test.js`: 95 s ble til 11 s da plata fikk hengsel).
+- Antall steiner har et tak per størrelse, ikke bare tonn. En liten knuser skal ikke fylles av hundrevis av steiner.
+- Steiner over kanten faller utenfor, blir liggende der og telles som søl.
+- Lys og skygge på en stein skal være likt fra første bilde, og ikke hoppe når den snur seg.
+
+## 3. Lass og bil hører til knuseren
+- Spillet velger bil og steinstørrelse etter knuseren som er i bruk (`truckFor`), blant det spilleren eier.
+- Tip load viser turer × det bilen tar: «11 × 40 t», aldri en sum som ikke passer til bilen.
+
+## 4. Verktøy: likt overalt
+| Verktøy | Regel |
+|---|---|
+| Slegge | Slår på det spilleren peker på: blokker som stikker opp av åpningen, også når maskinen går, **og store blokker på materen når materen står på 0**. Går materen, sier spillet «Set Feeder to 0 first». Aldri ned i en maskin som går. |
+| Hydraulisk hammer | Tar over for sleggen når den er kjøpt. |
+| Spett | Bare når maskinen står. Løsner stein, ikke stål. |
+| Kjetting | Bare når maskinen står, unntatt stein som stikker opp av åpningen. **Stein og stål dras fysisk opp gjennom det som ligger over.** Steinene må vike, og det kan stoppe helt. Slå aldri av kollisjonene (`mask = 0`). |
+
+- Det teller som ute først når det henger fritt, ikke når kjettingen tar tak.
+- Løsnet stein skal synes: sprekker etter hvert slag, og bitene er den samme steinen med samme vekt.
+
+## 5. Når noe er galt, skal spilleren se hva han må gjøre
+- Knappen som løser problemet **blinker**. Ligger den skjult bak en annen (More), blinker den ytterste til den åpnes, og så den riktige. Klassen heter `now`.
+- Finnes ikke knappen fordi delen ikke er kjøpt, blinker ingenting. Da sier meldingen hvilket verktøy som skal brukes.
+- Meldingen sier handlingen, ikke bare feilen: «Tap More, then Clear. Then Start.»
+- Meldingen må ikke dekke knappen den snakker om.
+- Varsle før det går galt: kammeret for fullt, motoren for tung, stor blokk på vei.
+- Clear må tømme maskinen helt, også store blokker. Etterpå sier spillet hva neste steg er.
+- Samme melding kommer ikke igjen og igjen. Den forsvinner når den ikke lenger stemmer.
+
+## 6. Stål, magnet og detektor
+- Stål i maskinen er et eget problem: motoren stanser, og stålet må ut med kjettingen.
+- Magnet og metalldetektor forklarer hva de gjør, hva de ikke kan gjøre, og viser når de tar noe.
+
+## 7. Kjøp, eie, bruke og selge
+- Alle størrelser vises fra dag 1. Spilleren kan spare og hoppe over størrelser.
+- To priser: bare knuseren, eller fullt utstyrt. En ny knuser kommer ikke med automatisk mating.
+- Å eie en større hindrer aldri at man kjøper eller bruker en mindre. Hver har «Use this one» og «Sell it» med beløp og én bekreftelse.
+- Hver knuser husker sine egne innstillinger, slitasje, deler og bestillinger.
+- Brukt verdi er 60 % i god stand og ned til 35 % utslitt. Beløpet står på knappen.
+- Ingen oppgradering av lagringen må ta noe fra spilleren. Det han har betalt for, er hans.
+- En knuser som ikke er klar, står under «Coming soon» uten pris og knapp. Den som alt eier den, beholder den. Ingen tekst må råde til å kjøpe noe som ikke er til salgs.
+- Bestillinger som ikke lenger kan gjøres etter bytte eller salg, varsles.
+
+## 8. Skjerm og utseende
+- Ingenting ligger under bakkenivå, og ingenting i forgrunnen dekker åpningen eller båndet. Sjekk bånd, svinghjul, stolper og regn mot hverandre.
+- Paneler, priser og meldinger dekker ikke det spilleren må se eller trykke på, stående og liggende.
+- Størrelsen må kunne leses av bildet: se «Størrelse» under.
+- Både New og Classic skal virke, og kunne byttes midt i skiftet.
+- All tekst på engelsk først, så alle språk (`node test/i18n_new.js <kode> --check`). Ingen henvisning til Norge eller stålverket.
+
+### Størrelse
+En spiller skal se om knuseren er liten eller stor uten å lese tall. Bruk ting alle kjenner, i riktig målestokk. Løsningen beskrives her når den er valgt.
+
+## 9. Fart på telefon
+- I Android-appen er skjulte lerret prosessormalt (`SOFT`). Kopier aldri mellom skjulte lerret på grafikkbrikken; det frøs appen.
+- Under 32 MB lerret kopiert til skjermen per bilde. Steiner over 96 px har eget lerret, og bare ett lysark males per bilde.
+- Mål i appen med MÅL. Krav: minst 52 bilder/s, helst 55+. Målt 27.12: PE-400/600 56–57, PE-900 52, PE-1200 55, PE-1500 57, kjegle 60.
+- Hver maskin bygges på forhånd i ledig tid, så den åpner uten hakk.
+
+## 10. Feil vi har gjort før
+- Endret fysikk i en felles fil og glemte at andre maskiner låner metoden (`newBody`: kjeglen krasjet). Kjør testene til alle maskiner etter endring i `sim.js`, `hand.js`, `phys.js`.
+- Målte bare i nettleser, og appen gikk i 2 bilder/s. Nettlesertall gjelder ikke for appen.
+- Prøvde feil bare med pene, små steiner. Prøv alltid med fullt kammer, største stein og flere frø.
+- `node build.js | head` avbryter byggingen. Skriv utskriften til fil.
+
+## Sjekkliste før en knuser åpnes
+Hver linje skal ha en test eller et bilde.
+
+- [ ] 90 s med store blokker, 6 frø per størrelse: ingen står fast der verktøyene ikke når
+- [ ] Slegge i åpningen, slegge på materen, spett, kjetting: alle virker, med og uten hydraulikk
+- [ ] Kjetting i fullt kammer: stål og stein går ikke gjennom andre steiner
+- [ ] Hvert problem (blokk, plate, stål, utløst motor, slitte deler): riktig knapp blinker, meldingen sier hva man gjør, og det løser problemet
+- [ ] Clear tømmer helt. Start virker etterpå
+- [ ] Kan overbelastes, og varsler først
+- [ ] Bar og fullt utstyrt: pris, deler, låste knapper
+- [ ] Eie flere, bytte, selge, lagre, laste, gammel lagring
+- [ ] Riktig bil og riktig tall på Tip load
+- [ ] Meldinger og paneler dekker ingenting, 384 og 320 px, stående og liggende
+- [ ] New og Classic, alle språk
+- [ ] MÅL i appen: 52+
+- [ ] Alle andre maskiners tester er fortsatt grønne

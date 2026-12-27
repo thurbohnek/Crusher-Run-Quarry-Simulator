@@ -29,6 +29,7 @@ Denne fila leses av alle Claude-chatter som jobber i repoet. Svar Ørjan på nor
 Nye native plugins, ikon, nye kjøp/produkter, tillatelser, appnavn. Alt annet kan gå ut via `live`.
 
 ## Spillregler
+- **Ny eller endret knuser: følg `docs/KNUSER-STANDARD.md`.** Den samler alt Ørjan har bedt om for knuserne. Nye ønsker om én knuser gjelder alle og skrives inn der.
 - Bare engelsk i spillet, ingen referanser til Norge eller stålverket.
 - Utviklerverktøy bare på file:/localhost eller med `Studio.dev(true)`.
 - Statistikk sendes bare etter at spilleren har sagt ja (studio-kit 1.4).
