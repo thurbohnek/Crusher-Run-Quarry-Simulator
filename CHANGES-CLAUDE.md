@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 12.45 – tak på antall steiner i et lass
+- Ørjans video 9377 (c74a26e): dumper nummer to tippet fortsatt flere hundre steiner på PE-400. Lasset var begrenset i tonn, ikke i antall. `Sim.truckLoad`: høyst ca. 55 steiner på PE-400, 110 på PE-600, 240 på de større; neste dumper venter til det er 60/130/240 igjen. Spilt på serveren med hans utstyr: toppen 274 → 147, med fin sprengning 399 → 118. Alle kjefter kan fortsatt overbelastes.
+
 ## 27.12.2026 kl. 12.30 – for mange steiner på små kjefter, og haugen faller til ro
 - Ørjans MÅL på PE-400 med 60 t dumper: 44 bilder/s, fysikk 6–18 ms, enkeltbilder 60 ms. Gjenskapt: ett lass ga 700–1250 steiner.
 - Lasset er tilpasset kjeften (`Sim.buckets`): PE-400 og PE-600 får bare det trakta tar, og neste dumper venter til det er plass (80/150/240 steiner). «Driver started early» er også begrenset. Alle kjefter kan fortsatt overbelastes med materen på fullt (`heap_test`).

@@ -5,7 +5,7 @@ function shift(tier, lv, plan, secs) {
   const s = Career.newGame('T'); Object.assign(s, { tier, day: 30, seed: 12, css: (TIERS[tier].css[0] + TIERS[tier].css[1]) / 2, feedLv: lv, blastPlan: plan }); s.up.loader = Math.min(3, tier); s.up.truck2 = tier > 1;
   const q = new Sim(s, { seed: 7, weather: { kind: 'sun', wet: 0, wind: 0.3 } }), dep = Career.deposit(s), W = Object.values(dep).reduce((a, b) => a + b), pick = () => { let r = q.rng() * W; for (const k in dep) if ((r -= dep[k]) <= 0) return MATS[k]; return MATS.gneis; };
   let warn = 0, trip = 0, press = 0; q.on((t) => { if (t === 'heap' && !warn) warn = q.time; if (t === 'trip' && !trip) trip = q.time; }); q.start();
-  while (q.time < secs && !trip) { if (q.m.state === 'run' && !q.loader.busy && q.loader.cd <= 0 && q.feederRoom()) { const it = [], bl = Sim.blastSpec(s); for (let k = 0; k < Sim.truckBuckets(s.up.loader); k++) it.push(...q.makeLoad(pick, bl)); if (it.length) q.callLoader(it, false); } q.step(1 / 120); q.fx.length = 0; press = Math.max(press, q.m.press || 0); }
+  while (q.time < secs && !trip) { if (q.m.state === 'run' && !q.loader.busy && q.loader.cd <= 0 && q.feederRoom()) { const it = q.truckLoad(pick, Sim.blastSpec(s)); if (it.length) q.callLoader(it, false); } q.step(1 / 120); q.fx.length = 0; press = Math.max(press, q.m.press || 0); }
   return { warn, trip, press };
 }
 for (const t of (process.argv[2] || '0,1,2,3,4').split(',').map(Number)) {

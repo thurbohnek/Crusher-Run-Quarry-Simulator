@@ -620,6 +620,13 @@ class Sim {
   // Shot rock from the bench. Its size is set by the quarry and the blast plan, never by the crusher:
   // the same bench feeds a small jaw and a big one, so a bigger machine swallows the blocks a small one chokes on.
   // bl = { f: size factor of the blast plan, n: Rosin-Rammler uniformity (electronic detonators give a narrower curve) }
+  // a whole truck for this jaw: as many bucket loads as it carries, but no more stones at once than the hopper of a small jaw can take (a fine blast put
+  // three hundred on the PE-400 in one go and it choked). The rest comes with the next truck
+  truckLoad(mats, bl) {
+    const max = [55, 110][this.save.tier || 0] || 240, grit = Math.max(14 * this.mmpx, (this.save.css || 80) * 0.7), out = []; let n = 0;
+    for (let i = Sim.buckets(this.save); i > 0 && n < max; i--) for (const it of this.makeLoad(mats, bl)) { if (it.mm >= grit) n++; out.push(it); }
+    return out;
+  }
   makeLoad(mats, bl) {
     if (typeof bl === 'number') bl = { f: bl / 0.3 };
     bl = bl || {};
@@ -673,7 +680,7 @@ class Sim {
     void MG;
   }
   // the back part of the feeder is free: room for the next tipper load
-  feederRoom() { if (this.rocks.length > ([80, 150][this.save.tier || 0] || 240)) return false; const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
+  feederRoom() { if (this.rocks.length > ([60, 130][this.save.tier || 0] || 240)) return false; const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
   // Overfilled when nobody looks after it (docs/CONE-SHIFT.md 3): how high the rock lies over the mouth, in half squares of the gape. How much is too much goes by the feeder: at 3 and
   // under it a heap does nothing (all is as before), at full speed the pan pushes hard on a small one. Over it for WARN seconds: a warning ('heap'). For PRESS
   // seconds: the rock is packed into the mouth and drags on the jaw, the motor climbs and the relay trips. All five sizes, with AUTO or without

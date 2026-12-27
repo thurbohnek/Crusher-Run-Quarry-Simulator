@@ -1689,8 +1689,7 @@
     // a full feeder: AUTO waits for room, he may tip on top of it. The first tap says what it leads to
     if (!sim.feederRoom()) { if (sim.loader.busy) return false; const t = performance.now(); if (t - (tipAnyway || -1e9) > 5000) { tipAnyway = t; toast('The feeder is full. Tap again to tip on top: it can overfill the jaw.', 3400); return false; } tipAnyway = 0; }
     // a full tipper: the tractor trailer carries ~6 bucket loads, the dump trucks 10 and 16; the blast plan sets the rock size
-    const bl = Sim.blastSpec(save), items = [];
-    for (let i = 0; i < Sim.buckets(save); i++) items.push(...sim.makeLoad(pickMat, bl));
+    const bl = Sim.blastSpec(save), items = sim.truckLoad(pickMat, bl);
     sortAtFace(items);
     const steel = sim.rng() < 0.016 && save.day > 2;   // tramp metal: a broken bucket tooth now and then (not in the first two shifts, which teach the rest)
     sim.callLoader(items, steel);
