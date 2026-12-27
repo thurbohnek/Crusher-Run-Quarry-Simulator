@@ -33,7 +33,7 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 | Kjetting | Bare når maskinen står, unntatt stein som stikker opp av åpningen. **Stein og stål dras fysisk opp gjennom det som ligger over.** Steinene må vike, og det kan stoppe helt. Slå aldri av kollisjonene (`mask = 0`). |
 
 - Det teller som ute først når det henger fritt, ikke når kjettingen tar tak.
-- Løsnet stein skal synes: sprekker etter hvert slag, og bitene er den samme steinen med samme vekt.
+- **Sleggen lager én sprekk der spilleren slår. Den blir lenger for hvert slag, og når den når andre siden, deler steinen seg i to langs den.** Aldri mange biter på én gang, og aldri en ferdig sprekk som ikke vokser. Delene er den samme steinen med samme vekt. En stor halvdel kan deles igjen.
 
 ## 5. Når noe er galt, skal spilleren se hva han må gjøre
 - Knappen som løser problemet **blinker**. Ligger den skjult bak en annen (More), blinker den ytterste til den åpnes, og så den riktige. Klassen heter `now`.

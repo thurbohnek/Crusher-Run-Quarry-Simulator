@@ -5774,10 +5774,25 @@ const Stuck = {
   ghostStep() { const b = this.ghost; if (b) { if (b.dead) this.ghost = null; else if (this.lift && this.lift.b === b) { if (this.lift.ph === 'hang' && !b.rock.out) { b.rock.out = 1; this.chainOut(b); } } else if (b.y > -560 || !(this.time - (b.rock.letT ?? (b.rock.letT = this.time)) < 2)) { b.mask = 0xFFFF; b.dirty = true; b.rock.out = 0; b.rock.letT = undefined; this.ghost = null; } } if (this.m.state !== 'trip') this.dug = 0; },
   // the blows: what is stuck takes about ten good ones with the sledge, a second or so with the breaker, and shows its cracks on the way
   splitJ(r) { return 60 * Math.sqrt(r.De) + 700; },
+  // Blow by blow, as at the jaw: ONE crack from where he hits first, longer with every blow, and when it reaches the other side the stone breaks in two along
+  // it. w: how far it has come, 0 … 1. It runs across the stone's long side, so that two short halves come of it. Returns the crack
+  crackOn(b, r, x, y, w) {
+    let c = r.hand; if (!c || !r.cracks.includes(c)) {
+      let xx = 0, yy = 0, xy = 0; for (const q of r.poly) { xx += q.x * q.x; yy += q.y * q.y; xy += q.x * q.y; } const L = Math.atan2(2 * xy, xx - yy) / 2, p = b.toLocal(x, y), ux = Math.cos(L), uy = Math.sin(L), far = Math.max(...r.poly.map(q => Math.abs(q.x * ux + q.y * uy))), t = clamp(p.x * ux + p.y * uy, -far * 0.3, far * 0.3);
+      const side = -p.x * uy + p.y * ux >= 0 ? -1 : 1, a = Math.atan2(ux * side, -uy * side) + (this.rng() - 0.5) * 0.3, back = Sim.prototype.chordFrom.call(this, r, ux * t, uy * t, a + Math.PI) * 0.97;   // from the edge he stands at, inwards
+      c = r.hand = this.addCrack(r, ux * t - Math.cos(a) * back, uy * t - Math.sin(a) * back, a, 0, true); c.chord = Sim.prototype.chordFrom.call(this, r, c.x, c.y, a); c.br = 0.3 + this.rng() * 0.5;
+    }
+    c.len = Math.max(c.len, c.chord * clamp(0.1 + 0.9 * w, 0.1, 1)); r.dirty = true; return c;
+  },
+  halves(r) { const c = r.hand, two = c ? Rocks.lineCells(r.poly, [{ x: c.x, y: c.y, a: c.a }]) : []; return two.length === 2 ? two : Rocks.lineCells(r.poly, [{ x: 0, y: 0, a: c ? c.a : 1.5 }]); },
   strike(b, x, y, E, kind) {
-    const r = b.rock; if (!r || !r.jam) return HandTools.prototype.strike.call(this, b, x, y, E, kind); const need = this.splitJ(r), w0 = (r.handJ || 0) / need; r.handJ = (r.handJ || 0) + E * (kind === 'breaker' ? 0.16 : 0.85); const w = r.handJ / need; this.kick = Math.max(this.kick, 1.4);
-    for (const q of [0.3, 0.64]) if (w0 < q && w >= q) { r.dmg = Math.max(r.dmg, r.hp * (q + 0.1)); const p = b.toLocal(x, y); this.addCrack(r, p.x * 0.7, p.y * 0.7, 1.2 + this.rng() * 1.1 - b.a, 0.9); this.emit('crackle', { x, y, size: r.De }); }
-    if (w < 1) { this.emit('chip', { x, y, mat: r.mat.key }); return 'hit'; } this.handSplit(b, x, y); this.emit('split', { x, y, size: r.De, mass: r.mass, mat: r.mat.key }); this.letGo('split'); return 'split';
+    const r = b.rock; if (!r || b.dead) return 'none'; const jam = !!r.jam, need = jam ? this.splitJ(r) : Rocks.hpJ(r.mat, r.De), w0 = (r.handJ || 0) / need; r.handJ = (r.handJ || 0) + E * (jam ? kind === 'breaker' ? 0.16 : 0.85 : kind === 'breaker' ? 0.85 : 0.7); const w = r.handJ / need;
+    if (jam) this.kick = Math.max(this.kick, 1.4); this.crackOn(b, r, x, y, w); r.dmg = Math.max(r.dmg || 0, r.hp * Math.min(0.5, w * 0.4)); if ((w0 * 3 | 0) < (w * 3 | 0) && w < 1) this.emit('crackle', { x, y, size: r.De });
+    if (w < 1) { this.emit('chip', { x, y, mat: r.mat.key }); return 'hit'; }
+    const cells = this.halves(r), m = r.mass; if (cells.length < 2) { r.handJ = 0; r.hand = null; return 'hit'; }
+    if (!jam && this.hand.free) this.hand.free(b, 'sledge');
+    if (this.pieces) this.pieces(b, cells, { x, y }, m * 0.02); else this.handSplit(b, x, y);
+    this.emit('split', { x, y, size: r.De, mass: m, mat: r.mat.key }); if (jam) this.letGo('split'); return 'split';
   },
   // steel without a guard: it lies in the feed for a moment, a tap picks it off
   tap(x, y, phase) { if (phase !== 'down' || this.has('guard')) return false; for (const b of this.rocks) if (b.rock.steel && b.y < this.hand.mouth.y + 150 && Math.hypot(b.x - x, b.y - y) < b.rock.rad + 90) { this.removeRock(b); if (this.tramp && this.tramp.b === b) this.tramp = null; if (this.metal === b) this.metal = null; this.bal.steelOut++; this.emit('scrap', { x: b.x, y: b.y }); this.event('steelOff'); return true; } return false; }
@@ -6027,7 +6042,8 @@ class ConeSim {
   }
   // ---------- a big block on the open belt can be split there, before it comes down (sledge; the feeder must stand still) ----------
   get bigOn() { return this.hop.find(b => b.user.lodge && !b.user.down && b.x > CG.HOP.r[0] + 40) || null; }
-  bigAt(x, y) { if (y === undefined || y > CG.FEED_Y + 40) return null; const b = this.bigOn; return b && Math.hypot(b.x - x, b.y - y) < b.user.r + 40 ? b : null; }
+  onBelt(b) { return (b.user.lodge || b.user.big) && !b.user.down && b.x > CG.HOP.r[0] + 40; }
+  bigAt(x, y) { if (y === undefined || y > CG.FEED_Y + 40) return null; let best = null, bd = 40; for (const b of this.hop) if (this.onBelt(b)) { const d = Math.hypot(b.x - x, b.y - y) - b.user.r; if (d < bd) { bd = d; best = b; } } return best; }
   sledgeCheck(x, y) {
     const b = this.bigAt(x, y); if (!b) return HandTools.prototype.sledgeCheck.call(this, x);
     const X = clamp(x, b.x - b.user.r * 0.7, b.x + b.user.r * 0.7), h = this.hw.rayCast(X, b.y - 400, X, b.y + 200, s => s.body === b), tg = h ? { b: null, big: b, x: h.x, y: h.y, nx: h.nx, ny: h.ny } : { b: null, big: b, x: b.x, y: b.y - b.user.r * 0.6, nx: 0, ny: -1 };
@@ -6037,18 +6053,17 @@ class ConeSim {
     const c = this.sledgeCheck(x, y), b = c.tg && c.tg.big; if (!b) return HandTools.prototype.sledgeHit.call(this, x, charge); if (!c.ok) { this.emit('whoosh'); return c; }
     const p = b.user, r = p.rock, v = 6 + 6 * charge, E = 0.5 * 5 * v * v, T = c.tg, need = this.splitJ(r) * 0.6, w0 = (r.handJ || 0) / need; this.D.blows = (this.D.blows || 0) + 1; this.emit('sledge', { x: T.x, y: T.y, E, mat: p.mat.key });
     r.handJ = (r.handJ || 0) + E * 0.85; const w = r.handJ / need;
-    for (const q of [0.3, 0.64]) if (w0 < q && w >= q) { r.dmg = Math.max(r.dmg || 0, r.hp * (q + 0.1)); const l = b.toLocal(T.x, T.y); this.addCrack(r, l.x * 0.7, l.y * 0.7, 1.2 + this.rng() * 1.1 - b.a, 0.9); this.emit('crackle', { x: T.x, y: T.y, size: r.De }); }
+    this.crackOn(b, r, T.x, T.y, w); if ((w0 * 3 | 0) < (w * 3 | 0) && w < 1) this.emit('crackle', { x: T.x, y: T.y, size: r.De });
     if (w < 1) { this.emit('chip', { x: T.x, y: T.y, mat: p.mat.key }); return c; }
     this.splitBig(b); this.emit('split', { x: T.x, y: T.y, size: r.De, mass: p.kg, mat: p.mat.key }); return c;
   }
-  // into pieces the chamber takes; together they weigh what the block did
+  // in two along the crack; together they weigh what the block did. A half that is still big can be split again
   splitBig(b) {
-    const p = b.user, u = this.rng, R = p.r, n = 7, seeds = [{ x: 0, y: 0 }]; for (let i = 1; i < n; i++) { const a = i / (n - 1) * TAU + u() * 0.5; seeds.push({ x: Math.cos(a) * R * 0.62, y: Math.sin(a) * R * 0.42 }); }
-    const cells = Rocks.voronoiCells(p.poly, seeds), A = cells.reduce((a, q) => a + Math.abs(Poly.area(q)), 0), c = Math.cos(b.a), s = Math.sin(b.a); if (cells.length < 2 || !(A > 0)) { p.lodge = null; b.mask = 0xFFFF; return; }
+    const p = b.user, cells = this.halves(p.rock), A = cells.reduce((a, q) => a + Math.abs(Poly.area(q)), 0), c = Math.cos(b.a), s = Math.sin(b.a); if (cells.length < 2 || !(A > 0)) { p.lodge = null; b.mask = 0xFFFF; return; }
     this.hw.remove(b); this.hop.splice(this.hop.indexOf(b), 1);
     for (const q of cells) {
       const m = Poly.centroid(q), k = Math.abs(Poly.area(q)) / A, nb = this.addRock(q.map(e => ({ x: e.x - m.x, y: e.y - m.y, f: e.f })), 0, 0, 0, p.mat, { tex: p.rock.tex, tox: (p.rock.tox || 0) + m.x, toy: (p.rock.toy || 0) + m.y }); if (!nb) { this.take(-(p.kg + p.fine) * k); continue; }
-      const r = nb.rock; this.removeRock(nb); this.toHop({ rock: r, poly: r.poly, r: r.rad, A: r.A, kg: p.kg * k, fine: p.fine * k, mat: p.mat, a: b.a }, b.x + m.x * c - m.y * s, b.y + m.x * s + m.y * c, b.vx + (m.x * c - m.y * s) * 0.4, b.vy);
+      const r = nb.rock; this.removeRock(nb); this.toHop({ rock: r, poly: r.poly, r: r.rad, A: r.A, kg: p.kg * k, fine: p.fine * k, mat: p.mat, a: b.a, big: r.rad > 80 ? 1 : 0 }, b.x + m.x * c - m.y * s, b.y + m.x * s + m.y * c, b.vx + (m.x * c - m.y * s) * 0.4, b.vy);
     }
     this.nextJam = this.gapT(); this.kick = 3;
   }

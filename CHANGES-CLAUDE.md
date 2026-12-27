@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – sleggen på kjegleknuseren: én sprekk som vokser, så i to (Ørjan 23.21; bare `main`)
+- Første slag lager én sprekk der han slår. Den blir lenger for hvert slag, og når den når andre siden, deler steinen seg i to langs den. Gjelder blokker på materen, i åpningen og løse steiner. En stor halvdel kan deles igjen.
+- Før kom det ferdige sprekker ved 30 og 64 %, og så sju biter på én gang. Det var min feil fra tidligere i kveld.
+- cone_block_test måler det: 4–5 gode slag på materen, 5–8 på en som sitter fast, én sprekk, to deler, samme vekt.
+
 ## 27.12.2026 – kjegleknuseren: blinkende knapper, slegge på materen, ekte kjetting (bare `main`)
 - More blinker når Clear er det som hjelper (stein fast eller motor løst ut), og Clear blinker når raden er åpen. Meldingen sier hvor man trykker, og ligger over raden i stedet for på knappene. Uten hydraulikk finnes ikke Clear, og da blinker ingenting.
 - En stor blokk på materen kan slås i stykker med sleggen før den faller ned. Materen må stå på 0, og spillet sier fra når en blokk kommer.
