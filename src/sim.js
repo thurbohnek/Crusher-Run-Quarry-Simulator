@@ -538,7 +538,7 @@ class Sim {
   }
   // the scalpings heap beside the crusher (soil and fines from the scalper chute): soil stands steeper
   fillShape() {
-    const mm = this.mmpx, V = (this.fillPileT || 0) / 1.7, tan = Math.tan(38 * Math.PI / 180), hMax = 1.0;   // a loader keeps the scalpings heap low and carts it to the fill stock
+    const mm = this.mmpx, V = (this.fillPileT || 0) / 1.7, tan = Math.tan(38 * Math.PI / 180), hMax = Math.min(1, 190 * mm / 1000);   // (it stays under the mouth of the chute: a metre reached the feeder of a PE-400) a loader keeps the scalpings heap low and carts it to the fill stock
     let h = Math.cbrt(3 * V * tan * tan / Math.PI), r = h / tan, top = 0;
     if (h > hMax) { h = hMax; const rf = h / tan; r = Math.min(Math.sqrt(3 * V / (Math.PI * h)), rf * 1.2); top = Math.max(0, r - rf); }
     return { cx: 1240, R: r * 1000 / mm, H: h * 1000 / mm, top: top * 1000 / mm };

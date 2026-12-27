@@ -1562,7 +1562,8 @@ const Render = (() => {
     ctx.fillStyle = '#e9b11c'; ctx.fillRect(1090, 812, 8, 52);
     ctx.fillStyle = '#2c2e31'; ctx.fillRect(1150, 880, 10, ground - 880);
     }
-    if (F.R > 2) drawPile(sim, 'fill', F.cx, F.R, F.H, Math.max(F.top, F.R * 0.04), [1, 6, 50], L, sim.weather && sim.weather.wet > 0.5, [118, 98, 74]);
+    // (it lies against the end of the frame, not in front of the crusher)
+    if (F.R > 2) { const cut = F.cx - F.R * 1.4 < 1104; if (cut) { ctx.save(); ctx.beginPath(); ctx.rect(1104, 0, 4000, 2000); ctx.clip(); } drawPile(sim, 'fill', F.cx, F.R, F.H, Math.max(F.top, F.R * 0.04), [1, 6, 50], L, sim.weather && sim.weather.wet > 0.5, [118, 98, 74]); if (cut) ctx.restore(); }
     sign(F.cx + Math.max(F.R, 120) + 40, ground, 'FILL 0/63');
   }
   // tracked chassis under a mobile crusher: two crawler tracks (the near one shows) with rollers

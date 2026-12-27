@@ -1958,7 +1958,7 @@
     const n = $('gNeedle'); n.setAttribute('x2', 46 + Math.cos(th) * 34); n.setAttribute('y2', 62 + Math.sin(th) * 34);
     $('gMotor').classList.toggle('hot', st === 'run' && f > 0.72);
     put('gAmp', Math.round(M.amps) + ' A');
-    put('gRpm', st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High · ' + Math.round(M.w * 60 / TAU) : Math.round(M.w * 60 / TAU) + ' rpm');   // words as well as colour
+    put('gRpm', st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High' : Math.round(M.w * 60 / TAU) + ' rpm');   // words as well as colour
     put('gPlate', Math.round(Career.plateLife(save) * 100) + ' %');
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
