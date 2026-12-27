@@ -224,15 +224,16 @@ const Rocks = (() => {
 
   // ---- sprite rendering (texture + fresh faces + weathering rind + cracks) ----
   // small inward notches along long edges (deterministic per stone)
-  function roughen(p, seed) {
-    let h = (seed * 2654435761) >>> 0;
+  // ox, oy: where the stone lies on its texture. The notches belong to the edge, not to the piece: an edge that stays when the stone breaks looks the same
+  function roughen(p, ox = 0, oy = 0) {
+    let h = 1;
     const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
     const out = [];
     for (let i = 0; i < p.length; i++) {
       const a = p[i], b = p[(i + 1) % p.length];
       out.push(a);
       const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
-      if (L < 14) continue;
+      if (L < 14) continue; h = (Math.imul(Math.round(a.x + ox) * 7 + Math.round(b.x + ox) * 13 + 5, 2654435761) ^ Math.imul(Math.round(a.y + oy) * 11 + Math.round(b.y + oy) * 17 + 3, 1597334677)) >>> 0 || 1; rnd();
       // inward normal (polygon is CCW in y-down screen space → test against centroid at origin)
       let nx = -dy / L, ny = dx / L; if (nx * -a.x + ny * -a.y < 0) { nx = -nx; ny = -ny; }
       const n = Math.min(9, Math.floor(L / 9));
@@ -306,7 +307,7 @@ const Rocks = (() => {
     g.setTransform(k, 0, 0, k, X + size / 2, Y + size / 2);
     // visual outline: the physics shape is convex, but a real broken edge is never a ruler line.
     // Long edges get small notches and steps cut *inwards* (the outline stays inside the body).
-    const vp = r.vpoly || (r.vpoly = roughen(p, r.id || 1));
+    const vp = r.vpoly || (r.vpoly = roughen(p, r.tox || 0, r.toy || 0));
     const path = () => { g.beginPath(); g.moveTo(vp[0].x, vp[0].y); for (let i = 1; i < vp.length; i++) g.lineTo(vp[i].x, vp[i].y); g.closePath(); };
     path();
     const t = r.tex;

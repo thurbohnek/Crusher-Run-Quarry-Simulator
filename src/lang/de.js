@@ -1205,5 +1205,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Der Motor hat ausgelöst: Ein Block klemmt. Tippe auf „Räumen“, dann „Start“. Oder hol den Block mit Stange oder Kette heraus.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Ein großer Block kommt. Stell den Aufgeber auf 0 und halte den Hammer darauf, bis er bricht.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'Im Brecher steckt Stahl. Hol ihn mit der Kette heraus, dann „Start“.',
-'The jaw is full of rock. Tap Clear, then Start.': 'Der Brecher ist voll Gestein. Tippe auf „Räumen“, dann „Start“.'
+'The jaw is full of rock. Tap Clear, then Start.': 'Der Brecher ist voll Gestein. Tippe auf „Räumen“, dann „Start“.',
+'Operator beside the crusher: on': 'Bediener neben dem Brecher: an',
+'Operator beside the crusher: off': 'Bediener neben dem Brecher: aus',
+'He is 1.8 m tall and shows how big the crusher is.': 'Er ist 1,8 m groß und zeigt, wie groß der Brecher ist.'
 } });

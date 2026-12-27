@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – steinen forblir den samme steinen, ny mann med av/på (Ørjan 00.11 og 00.21; bare `main`)
+- New: en stein som får et slag eller deler seg, beholder flater, mønster og kanter. Bare bruddet er nytt. Før ble utseendet regnet ut på nytt for hver bit, så delene så ut som nye steiner. Ny test `stone_keep_test`: avvik 1–2 av 255 (18–26 før).
+- Mannen ved knuseren er tegnet på nytt, og kan slås av i Settings → Graphics.
+- Den bevegelige kjeften ble tegnet i forrige knusers farge de første sekundene. Rettet.
+- Lange stopp regnes ikke lenger som «for mange piksler» når spillet velger oppløsning (quality_test).
+- Slått sammen: størrelsesfiguren (w-sz) og småfeilene (w-rest).
+
 ## 27.12.2026 – sleggen på kjegleknuseren: én sprekk som vokser, så i to (Ørjan 23.21; bare `main`)
 - Første slag lager én sprekk der han slår. Den blir lenger for hvert slag, og når den når andre siden, deler steinen seg i to langs den. Gjelder blokker på materen, i åpningen og løse steiner. En stor halvdel kan deles igjen.
 - Før kom det ferdige sprekker ved 30 og 64 %, og så sju biter på én gang. Det var min feil fra tidligere i kveld.

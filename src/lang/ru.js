@@ -2099,5 +2099,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Мотор отключился: застряла глыба. Нажми «Очистить», затем пуск. Или убери глыбу ломом или цепью.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Едет большая глыба. Поставь питатель на 0 и держи на ней молот, пока не расколется.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'В дробилке сталь. Вытащи её цепью, затем пуск.',
-'The jaw is full of rock. Tap Clear, then Start.': 'Дробилка полна камня. Нажми «Очистить», затем пуск.'
+'The jaw is full of rock. Tap Clear, then Start.': 'Дробилка полна камня. Нажми «Очистить», затем пуск.',
+'Operator beside the crusher: on': 'Оператор рядом с дробилкой: да',
+'Operator beside the crusher: off': 'Оператор рядом с дробилкой: нет',
+'He is 1.8 m tall and shows how big the crusher is.': 'Его рост 1,8 м, и по нему видно, какая большая дробилка.'
 } });

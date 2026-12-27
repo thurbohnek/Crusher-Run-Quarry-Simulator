@@ -306,7 +306,7 @@ class ConeSim {
   // a score of shapes for each kind of rock, used by all the stones that wait: { poly (radius about 50), tex }
   static shapes(mat) {
     const L = ConeSim._lib || (ConeSim._lib = new Map()); let a = L.get(mat.key); if (a) return a; L.set(mat.key, a = []); const u = makeRng(97 + mat.key.length);
-    for (let i = 0; i < 20; i++) { const fol = u() * Math.PI, poly = Poly.simplify(Rocks.genBlockPoly(50, mat, u, fol), 5, 0.03); if (Poly.area(poly) < 0) poly.reverse(); a.push({ i, mat, poly, rad: Poly.radius(poly), tex: Rocks.genTex(mat, Poly.radius(poly), u, fol) }); } return a;
+    for (let i = 0; i < 20; i++) { const fol = u() * Math.PI, poly = Poly.simplify(Rocks.genBlockPoly(50, mat, u, fol), 5, 0.03); if (Poly.area(poly) < 0) poly.reverse(); a.push({ i, mat, poly, rad: Poly.radius(poly), tex: Rocks.genTex(mat, Poly.radius(poly), u, fol) }); a[i].tex.lib = 1; } return a;
   }
   stoneOf(kind) {
     if (kind === 'steel') { const poly = this.addSteelPoly(); return { steel: 1, poly, r: Poly.radius(poly), A: Math.abs(Poly.area(poly)), kg: 40, fine: 0, mat: MATS.steel }; }

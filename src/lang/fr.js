@@ -2101,5 +2101,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Le moteur a disjoncté : un bloc est coincé. Appuie sur « Vider », puis démarre. Ou sors le bloc à la barre à mine ou à la chaîne.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Un gros bloc arrive. Mets « Débit » à 0 et garde le BRH dessus jusqu’à ce qu’il se fende.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'Il y a de l’acier dans les mâchoires. Sors-le à la chaîne, puis démarre.',
-'The jaw is full of rock. Tap Clear, then Start.': 'Les mâchoires sont pleines de pierre. Appuie sur « Vider », puis démarre.'
+'The jaw is full of rock. Tap Clear, then Start.': 'Les mâchoires sont pleines de pierre. Appuie sur « Vider », puis démarre.',
+'Operator beside the crusher: on': 'Opérateur à côté du concasseur : oui',
+'Operator beside the crusher: off': 'Opérateur à côté du concasseur : non',
+'He is 1.8 m tall and shows how big the crusher is.': 'Il mesure 1,8 m et montre la taille du concasseur.'
 } });

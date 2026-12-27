@@ -2092,5 +2092,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'O motor desarmou: um bloco está preso. Toque em “Limpar” e depois ligue. Ou tire o bloco com a alavanca ou a corrente.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Vem aí um bloco grande. Ponha o alimentador em 0 e segure o rompedor nele até partir.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'Há aço no britador. Tire-o com a corrente e depois ligue.',
-'The jaw is full of rock. Tap Clear, then Start.': 'O britador está cheio de pedra. Toque em “Limpar” e depois ligue.'
+'The jaw is full of rock. Tap Clear, then Start.': 'O britador está cheio de pedra. Toque em “Limpar” e depois ligue.',
+'Operator beside the crusher: on': 'Operador ao lado do britador: sim',
+'Operator beside the crusher: off': 'Operador ao lado do britador: não',
+'He is 1.8 m tall and shows how big the crusher is.': 'Ele tem 1,8 m e mostra o tamanho do britador.'
 } });

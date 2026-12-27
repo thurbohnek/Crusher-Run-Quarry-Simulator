@@ -2193,6 +2193,7 @@ const Render = (() => {
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   let atStation = false;
   function frame(sim, save, weather, opt) {
+    sprTier = sim.tier ? sim.tier.id : -1;
     if (atStation) { atStation = false; lastKey = ''; upT = 0; if (jawQK) QK = jawQK; zoomRest(); sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }   // back from another machine: its picture must not be pushed about under the jaw
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
@@ -2370,9 +2371,10 @@ const Render = (() => {
   // zoom detail changes) and then just placed each frame: the gradients, clips and patterns of
   // every tooth are far too costly to redo 60 times a second on a phone.
   const jawSpr = {}; let sprFrame = -1; const wearOnly = (a, b) => { const x = a.split('|'), y = b.split('|'); return x.length >= 3 && x.length === y.length && x[0] === y[0] && x[1] === y[1]; };
+  let sprTier = -1;
   function sprite(id, key, x0, y0, x1, y1, draw) {
     key += Look.tag;
-    let S = jawSpr[id];
+    let S = jawSpr[id]; if (S && S.tier !== sprTier) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; S = null; }   // (another jaw than the one in the picture: never the last one's colours)
     // Another key (worn teeth, another zoom step): the new picture is painted behind the old one, a part of it a picture, and worn
     // teeth at most every 12 s. The very first one at once
     const k = Look.on ? Math.min(kMax(), QK) : QK, fin = (c) => { if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 }); };
@@ -2380,13 +2382,13 @@ const Render = (() => {
       if (!(S.qk === QK && wearOnly(S.key, key) && frameNo - S.at < 720) && sprFrame !== frameNo && room(TILE_PX * 2)) {
         sprFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
         const J = S.job, done = tileStep(J, k, x0, y0, draw, fin); ctx.drawImage(J.c, 0, 0, 1, 1, S.x0 + S.w / 2, S.y0 + S.h / 2, 0.5, 0.5);   // (used once, so that it is rastered now; the old picture covers it)
-        if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo };
+        if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo, tier: sprTier };
       }
     } else if (!S || S.key !== key) {
       const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); note('maskindel ' + id, c.width * c.height / 1e6);
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
       const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; } fin(c);
-      if (S) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
+      if (S) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo, tier: sprTier }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
   }
@@ -3145,5 +3147,5 @@ const Render = (() => {
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ powerX, yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, introView, manBox, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, introView, manBox, man, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

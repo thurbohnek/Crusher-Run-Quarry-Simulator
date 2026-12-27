@@ -104,7 +104,7 @@
     ms = Math.min(ms, 100); qMs.push(ms); qAcc += ms; qN++; qT += ms; qWork += work;
     if (qT < 2000) return;
     const wk = qWork / qN; qMs.sort((a, b) => a - b); const keep = Math.max(1, Math.ceil(qMs.length * 0.88)); let avg = 0; for (let i = 0; i < keep; i++) avg += qMs[i] / keep;   // without the slowest eighth: a few hitches (a load, a layer painted) say nothing about the size of the picture
-    const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), miss = qMs.filter(x => x > goal * 1.6).length / qMs.length;   // miss: the share of pictures that came a whole frame late
+    const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), miss = qMs.filter(x => x > goal * 1.6 && x < goal * 4).length / qMs.length;   // miss: the share of pictures that came a frame or two late (a long stop is something else than too many pixels)
     qMs = []; qAcc = qN = qT = qWork = 0;
     if (avg < qBase * 0.9) qBase = avg;                                      // power saving is over
     const over = avg / goal;   // 60 pictures a second are enough, on any screen
@@ -1189,7 +1189,7 @@
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
     return `<h3>What's new</h3><div class="row"><button class="btn sm" id="sNews">See what's new</button></div>
-      <h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p></div>
+      <h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p><div class="row"><button class="btn sm ${Render.man.on ? 'pri' : ''}" id="sMan" aria-pressed="${Render.man.on}">${Render.man.on ? 'Operator beside the crusher: on' : 'Operator beside the crusher: off'}</button></div><p class="muted">He is 1.8 m tall and shows how big the crusher is.</p></div>
       <h3>🌐 Language</h3>${langRow()}
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
@@ -1232,6 +1232,7 @@
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qStart(Math.max(qRatio, 1.5)); resize(); redraw(); };
     document.querySelectorAll('#ovMain [data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); redraw(); });
+    $('sMan').onclick = () => { Render.man.set(!Render.man.on); stillT = 0; studioEv('man', { on: Render.man.on ? 1 : 0 }); redraw(); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();

@@ -2091,5 +2091,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Il motore è scattato: un blocco è incastrato. Tocca «Svuota», poi avvia. Oppure togli il blocco con la leva o la catena.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Arriva un blocco grosso. Metti l\'alimentatore a 0 e tieni il martello sul blocco finché si spacca.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'C\'è del ferro nel frantoio. Tiralo fuori con la catena, poi avvia.',
-'The jaw is full of rock. Tap Clear, then Start.': 'Il frantoio è pieno di pietra. Tocca «Svuota», poi avvia.'
+'The jaw is full of rock. Tap Clear, then Start.': 'Il frantoio è pieno di pietra. Tocca «Svuota», poi avvia.',
+'Operator beside the crusher: on': 'Operatore accanto al frantoio: sì',
+'Operator beside the crusher: off': 'Operatore accanto al frantoio: no',
+'He is 1.8 m tall and shows how big the crusher is.': 'È alto 1,8 m e mostra quanto è grande il frantoio.'
 } });

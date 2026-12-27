@@ -2047,5 +2047,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Motor attı: bir blok sıkıştı. Temizle’ye dokun, ardından çalıştır. Ya da bloğu levye veya zincirle çıkar.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Büyük bir blok geliyor. Besleyiciyi 0 yap ve yarılana kadar çekici üzerinde tut.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'Kırıcıda çelik var. Zincirle çıkar, ardından çalıştır.',
-'The jaw is full of rock. Tap Clear, then Start.': 'Kırıcı taş dolu. Temizle’ye dokun, ardından çalıştır.'
+'The jaw is full of rock. Tap Clear, then Start.': 'Kırıcı taş dolu. Temizle’ye dokun, ardından çalıştır.',
+'Operator beside the crusher: on': 'Kırıcının yanında operatör: açık',
+'Operator beside the crusher: off': 'Kırıcının yanında operatör: kapalı',
+'He is 1.8 m tall and shows how big the crusher is.': 'Boyu 1,8 m ve kırıcının ne kadar büyük olduğunu gösterir.'
 } });

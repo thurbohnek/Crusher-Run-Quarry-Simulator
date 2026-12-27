@@ -2097,5 +2097,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Silnik się wyłączył: bryła utknęła. Stuknij „Opróżnij”, potem start. Albo wyjmij bryłę łomem lub łańcuchem.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Nadjeżdża duża bryła. Ustaw podajnik na 0 i trzymaj na niej młot, aż pęknie.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'W szczękach jest stal. Wyciągnij ją łańcuchem, potem start.',
-'The jaw is full of rock. Tap Clear, then Start.': 'Szczęki są pełne kamienia. Stuknij „Opróżnij”, potem start.'
+'The jaw is full of rock. Tap Clear, then Start.': 'Szczęki są pełne kamienia. Stuknij „Opróżnij”, potem start.',
+'Operator beside the crusher: on': 'Operator obok kruszarki: tak',
+'Operator beside the crusher: off': 'Operator obok kruszarki: nie',
+'He is 1.8 m tall and shows how big the crusher is.': 'Ma 1,8 m wzrostu i pokazuje, jak duża jest kruszarka.'
 } });

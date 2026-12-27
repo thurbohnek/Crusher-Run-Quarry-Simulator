@@ -19,6 +19,7 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 - Antall steiner har et tak per størrelse, ikke bare tonn. En liten knuser skal ikke fylles av hundrevis av steiner.
 - Steiner over kanten faller utenfor, blir liggende der og telles som søl.
 - Lys og skygge på en stein skal være likt fra første bilde, og ikke hoppe når den snur seg.
+- **En stein er den samme steinen hele tiden.** Når den får et slag, en sprekk eller deler seg, beholder den flater, mønster og kanter. Bare bruddflaten er ny, og delene passer sammen. Utseendet regnes derfor ut fra steinens opprinnelige koordinater (`r.tex`, `tox`, `toy`), aldri fra bitens egen form eller id. `test/stone_keep_test.js` måler det i piksler.
 
 ## 3. Lass og bil hører til knuseren
 - Spillet velger bil og steinstørrelse etter knuseren som er i bruk (`truckFor`), blant det spilleren eier.
@@ -68,6 +69,7 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 ### Størrelse
 En spiller skal se om knuseren er liten eller stor uten å lese tall. Bruk ting alle kjenner, i riktig målestokk. Løsningen (27.12.2026, `src/figure_draw.js`):
 - En operatør på 1,8 m står på bakken ved siden av maskinen, og hele ham er med i vanlig visning (ny knuser: gi ham plass i `MAN_…` og i utsnittet). Aldri foran åpningen eller panelene.
+- Mannen kan slås av i Settings → Graphics (`rc_man`). Han er bare pynt, så ingenting i spillet må avhenge av ham.
 - Stiger har 300 mm mellom trinnene og rekkverk er 1 m, i ekte millimeter (`sim.mmpx`). Ikke tegn slike ting i faste piksler.
 - `test/size_test.js` måler høyden hans i bildet ved alle maskiner.
 

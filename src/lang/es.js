@@ -2091,5 +2091,8 @@ texts: {
 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'El motor ha saltado: hay un bloque atascado. Toca «Vaciar» y luego arranca. O saca el bloque con la palanca o la cadena.',
 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Viene un bloque grande. Pon el alimentador a 0 y mantén el martillo encima hasta que se parta.',
 'There is steel in the jaw. Lift it out with the chain, then Start.': 'Hay acero en la trituradora. Sácalo con la cadena y luego arranca.',
-'The jaw is full of rock. Tap Clear, then Start.': 'La trituradora está llena de piedra. Toca «Vaciar» y luego arranca.'
+'The jaw is full of rock. Tap Clear, then Start.': 'La trituradora está llena de piedra. Toca «Vaciar» y luego arranca.',
+'Operator beside the crusher: on': 'Operario junto a la trituradora: sí',
+'Operator beside the crusher: off': 'Operario junto a la trituradora: no',
+'He is 1.8 m tall and shows how big the crusher is.': 'Mide 1,8 m y muestra lo grande que es la trituradora.'
 } });
