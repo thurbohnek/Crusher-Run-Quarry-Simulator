@@ -1039,7 +1039,7 @@ const Render = (() => {
       ctx.fillStyle = '#2b2d30'; ctx.beginPath(); ctx.arc(1500, -3250, 520, 0, TAU); ctx.fill(); ctx.fillStyle = '#f7f4ea'; ctx.beginPath(); ctx.arc(1500, -3250, 430, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 80; ctx.beginPath(); ctx.moveTo(1500, -3620); ctx.lineTo(1500, -2990); ctx.stroke();
     }); x += P(4100) * kA; }
-    if (up.stockloader) at(Math.max(x, Math.min(sim.stacker().head.x - P(1500), E.x1 - P(8200))), yA, 7400, () => {
+    if (up.stockloader) at(up.wash ? Math.min(P(3500), E.x1 - P(8200)) : Math.max(x, Math.min(sim.stacker().head.x - P(1500), E.x1 - P(8200))), yA, 7400, () => {
       const Y = '#e8b024', D = '#a87a10', K = '#26282b';
       wheel(5500, 800, Y); 
       poly(K, [1900, 700], [6400, 700], [6400, 1100], [1900, 1100]);
@@ -1123,8 +1123,9 @@ const Render = (() => {
   // in front of the plant: the washing plant (in the crew's row) and, nearest to you, the rail siding with its silo and train
   function drawRail(sim, C) {
     const up = sim.up; if (!(up.wash || up.rail)) return;
-    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), E = plantBox(sim), g = ctx, yA = 1130 + P(5600), yC = 1130 + P(18200), top = H + (Look.on ? 300 : PM);
-    if (up.wash && C.oy + (yA - P(5400)) * C.Z < top) at(E.x1 - P(17500), yA, 15500, () => {
+    const { P, at, rect, poly, line, disc, tube, label, rail, belt } = kitPen(sim), E = plantBox(sim), g = ctx, yA = 1130 + P(6200), yC = 1130 + P(18200), top = H + (Look.on ? 300 : PM);
+    // (wholly to the left of the crusher and its motor: under it, its blue pipe filled the close-up and seemed to come out of the jaw)
+    if (up.wash && C.oy + (yA - P(5400)) * C.Z < top) at(P(-600 - 15500 * (Look.on ? Look.size(sim, yA) : 1)), yA, 15500, () => {
       // the sand pile and the dewatering screen that drops it, the cyclones on their tower, the sump and the settling tank
       poly('#cdb27a', [-300, 0], [1900, 1650], [2200, 1650], [4300, 0]); poly('#e3cd98', [-300, 0], [1900, 1650], [2100, 1650], [1200, 0]);
       line('#33363a', 170, [3100, 0], [3100, 2500]); line('#33363a', 170, [5700, 0], [5700, 2700]); poly('#2f6f9e', [2100, 2500], [6300, 2900], [6300, 3700], [2100, 3200]); poly('rgba(255,255,255,.18)', [2100, 3000], [6300, 3480], [6300, 3700], [2100, 3200]);

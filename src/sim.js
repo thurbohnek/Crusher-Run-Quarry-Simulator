@@ -20,7 +20,7 @@ class Rock {
   constructor(b) {
     this.body = b; this.mat = null; this.poly = null; this.A = 0.5; this.th = 0.5; this.mass = 0.5; this.De = 0.5; this.minW = 0.5; this.rad = 0.5; this.tex = null; this.tox = 0.5; this.toy = 0.5;
     this.cracks = null; this.dmg = 0.5; this.hp = 0.5; this.crushT = 0.5; this.stage = 0; this.nipped = 0.5; this.fresh = 0.5; this.passed = false; this.dirty = true; this.cv = null; this.id = 0; this.born = 0.5; this.steel = false;
-    this.rub = 0; this.archT = 0; this.jam = 0; this.riding = 0; this.over = false; this.born2 = 0; this.raw = undefined;
+    this.rub = 0; this.archT = 0; this.jam = 0; this.riding = 0; this.over = false; this.born2 = 0; this.raw = undefined; this.still = false; this.rx = 1e9; this.ry = 0.5;
     // the renderer's
     this.cvk = 0; this.cvWet = undefined; this.cvLook = undefined; this.cvn = 0; this.vpoly = undefined; this.fromLoad = false; this.pcv = null; this.pcvk = 0; this.pox = 0.5; this.poy = 0.5; this.cell = null; this.scell = null; this.pf = -1; this.gl = null; this.glP = null; this._in = null; this._inP = null;
   }
@@ -97,7 +97,8 @@ class Sim {
     this.world.add(b); this.rocks.push(b);
     return b;
   }
-  removeRock(b) { for (const q of this.rocks) if (!q.awake) q.wake();
+  removeRock(b) { const R = b.rock.mat.soil ? 0 : b.rock.rad;
+    for (const q of this.rocks) { if (!q.awake) q.wake(); if (R) { const d = 3 * (R + q.rock.rad), dx = q.x - b.x, dy = q.y - b.y; if (dx * dx + dy * dy < d * d) { q.rock.still = false; q.rock.rx = 1e9; } } }   // (what lay on it falls: see `still` in step)
     this.world.remove(b);
     const i = this.rocks.indexOf(b); if (i >= 0) this.rocks.splice(i, 1);
     if (this.pry && this.pry.b === b) this.pry = null;
@@ -884,12 +885,14 @@ class Sim {
     { const top = G.TOP - 80, bot = G.BOT + 30, mu0 = this.weather.wet ? 0.62 : 0.72, muC = Sim.CHAMBER_MU ?? mu0;
       // (but when the crusher stands still they may, and a heap that only creeps comes to rest: it was worked out anew in every picture)
       if (this.pry || this.lift) this.toolT = 2; else if (this.toolT > 0) this.toolT -= dt;   // (and not while a tool pulls on a stone)
-      const rest = !(this.toolT > 0) && M.state !== 'run' && M.state !== 'relief' && M.state !== 'clearing' && Math.abs(M.w) < 0.05; this.world.sleepLin = (rest ? 0.05 : 0.012) * 1000 / this.mmpx; this.world.sleepAng = rest ? 0.4 : 0.12; const slow = Math.pow(0.5 * 1000 / this.mmpx, 2); let calm = rest;
-      for (const b of this.rocks) { const inCh = b.y > top && b.y < bot && b.x < G.FX + 30 && !b.rock.passed; b.canSleep = !inCh || rest; if (inCh && !rest && !b.awake) b.wake(); if (rest && b.awake) { if (b.vx * b.vx + b.vy * b.vy < slow) { b.vx *= 0.7; b.vy *= 0.7; b.w *= 0.6; } else calm = false; }
+      const rest = !(this.toolT > 0) && M.state !== 'run' && M.state !== 'relief' && M.state !== 'clearing' && Math.abs(M.w) < 0.05; this.world.sleepLin = (rest ? 0.05 : 0.012) * 1000 / this.mmpx; this.world.sleepAng = rest ? 0.4 : 0.12; const slow = Math.pow(0.5 * 1000 / this.mmpx, 2); let calm = rest, some = false;
+      // held at rest is only a stone that has been seen to lie: moved less than 15 mm in half a second. One that has lost what it lay on falls as it should
+      if (!rest) this.stillT = this.calmT = 0; else if ((this.stillT = (this.stillT || 0) + dt) >= 0.5 || this.stillT === dt) { const all = this.stillT === dt, e = 15 / this.mmpx; this.stillT = Math.max(dt / 2, this.stillT % 0.5); for (const b of this.rocks) { const r = b.rock, dx = b.x - r.rx, dy = b.y - r.ry; r.still = !all && dx * dx + dy * dy < e * e; r.rx = b.x; r.ry = b.y; } }
+      for (const b of this.rocks) { const inCh = b.y > top && b.y < bot && b.x < G.FX + 30 && !b.rock.passed; b.canSleep = !inCh || (rest && b.rock.still); if (inCh && !rest && !b.awake) b.wake(); if (rest && b.awake) { some = true; if (b.rock.still && b.vx * b.vx + b.vy * b.vy < slow) { b.vx *= 0.7; b.vy *= 0.7; b.w *= 0.6; } else if (b.vx * b.vx + b.vy * b.vy >= slow) calm = false; }
         // every stroke of the jaw shakes the packed chamber: the stones slip past each other instead of arching
         if (!b.rock.steel) { const mu = inCh && b.y > G.TOP ? muC : mu0; for (const sh of b.shapes) sh.friction = mu; } }
       // a big heap is never quite still, all of it at once: when nothing in it has moved faster than a creep for three seconds, it lies
-      if ((this.calmT = calm ? (this.calmT || 0) + dt : 0) > 3) { this.calmT = 0; for (const b of this.rocks) if (b.awake) { b.awake = false; b.vx = b.vy = b.w = 0; } } }
+      if ((this.calmT = calm && some ? (this.calmT || 0) + dt : 0) > 3) { this.calmT = 0; for (const b of this.rocks) if (b.awake && b.rock.still) { b.awake = false; b.vx = b.vy = b.w = 0; } } }
     this.world.step(dt);
     this.keepInFront();
     Machine.crushStep(this, dt);

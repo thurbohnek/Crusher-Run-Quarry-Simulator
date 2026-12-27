@@ -386,7 +386,8 @@ const Look = (() => {
     const cone = (x, z) => at(x, z, 420, 700, () => { rect(0, 0, 420, 50, '#26282b'); poly('#ef6b16', [60, 50], [360, 50], [235, 720], [185, 720]); poly('#f2f2ee', [115, 300], [305, 300], [275, 460], [145, 460]); });
     // round signs by the ramp: a speed limit and "wear a helmet", on posts
     const sign = (x, z, kind) => at(x, z, 90, 2300, () => { rect(-30, 0, 150, 2400, '#6f757b'); disc(45, 2500, 430, kind ? '#1f5fa8' : '#c8281e'); if (!kind) { disc(45, 2500, 320, '#f6f4ee'); g.fillStyle = '#17181a'; g.font = '700 460px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('20', 45, -2490); g.textBaseline = 'alphabetic'; } else { g.fillStyle = '#f6f4ee'; g.beginPath(); g.arc(45, -2520, 200, Math.PI, 0); g.fill(); g.fillRect(-195, -2520, 480, 60); disc(45, 2390, 120, '#f6f4ee'); } });
-    sign(S.xr + 2.9, 8.2, 0); sign(S.xr + 3.9, 8.2, 1); cone(S.xr + 1.9, 8.75); cone(S.xr - 3.6, 8.9);
+    { const x = up.wash || up.rail ? 1.2 : S.xr + 2.9; sign(x, 8.2, 0); sign(x + 1, 8.2, 1); cone(x - 1, 8.75); }   // (not behind the settling tank and the silo)
+    cone(S.xr - 3.6, 8.9);
     // spare tyres and pallets with new jaw plates
     if (!up.early) at(S.x0 + (up.sales ? 8 : 7.6), 4.9, 3300, 900, () => { for (let i = 0; i < 3; i++) { rect(0, i * 300, 1250, 280, '#1c1d20'); rect(60, i * 300 + 210, 1130, 40, '#3a3d42'); } rect(1700, 0, 1500, 150, '#7a6040'); for (let i = 0; i < 3; i++) { rect(1760, 160 + i * 190, 1380, 165, '#5d6268'); for (let j = 0; j < 9; j++) rect(1790 + j * 150, 160 + i * 190, 60, 165, 'rgba(0,0,0,.3)'); } });
     // a container for tools, until there is an office
