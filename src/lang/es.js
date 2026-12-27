@@ -2083,5 +2083,16 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Hay una laja encajada. Toca «Más» y luego «Vaciar».',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Viene un bloque grande. Pon el alimentador a 0 y pártelo con el mazo antes de que caiga.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'El alimentador está parado: elige «Mazo» y golpea el bloque grande hasta que se parta. Luego súbelo otra vez.',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'El alimentador está en marcha. Ponlo primero a 0 y luego parte el bloque.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'El alimentador está en marcha. Ponlo primero a 0 y luego parte el bloque.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'La piedra ha salido, pero el acero sigue en la trituradora. Sácalo con la cadena y luego arranca.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'El motor ha saltado: hay acero en la trituradora. Sácalo con la cadena y luego arranca.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'El motor ha saltado. {0} Toca «Vaciar» y luego arranca. Arréglalo en el Taller después del turno.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'El motor ha saltado: demasiada piedra de golpe. Toca «Vaciar», luego arranca y baja el alimentador con −.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'El motor ha saltado: hay un bloque atascado. Toca «Vaciar» y luego arranca. O saca el bloque con la palanca o la cadena.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Viene un bloque grande. Pon el alimentador a 0 y mantén el martillo encima hasta que se parta.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'Hay acero en la trituradora. Sácalo con la cadena y luego arranca.',
+'The jaw is full of rock. Tap Clear, then Start.': 'La trituradora está llena de piedra. Toca «Vaciar» y luego arranca.',
+'Operator beside the crusher: on': 'Operario junto a la trituradora: sí',
+'Operator beside the crusher: off': 'Operario junto a la trituradora: no',
+'He is 1.8 m tall and shows how big the crusher is.': 'Mide 1,8 m y muestra lo grande que es la trituradora.'
 } });

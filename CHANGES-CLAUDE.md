@@ -1,5 +1,23 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – steinen forblir den samme steinen, ny mann med av/på (Ørjan 00.11 og 00.21; bare `main`)
+- New: en stein som får et slag eller deler seg, beholder flater, mønster og kanter. Bare bruddet er nytt. Før ble utseendet regnet ut på nytt for hver bit, så delene så ut som nye steiner. Ny test `stone_keep_test`: avvik 1–2 av 255 (18–26 før).
+- Mannen ved knuseren er tegnet på nytt, og kan slås av i Settings → Graphics.
+- Den bevegelige kjeften ble tegnet i forrige knusers farge de første sekundene. Rettet.
+- Lange stopp regnes ikke lenger som «for mange piksler» når spillet velger oppløsning (quality_test).
+- Slått sammen: størrelsesfiguren (w-sz) og småfeilene (w-rest).
+
+## 27.12.2026 – sleggen på kjegleknuseren: én sprekk som vokser, så i to (Ørjan 23.21; bare `main`)
+- Første slag lager én sprekk der han slår. Den blir lenger for hvert slag, og når den når andre siden, deler steinen seg i to langs den. Gjelder blokker på materen, i åpningen og løse steiner. En stor halvdel kan deles igjen.
+- Før kom det ferdige sprekker ved 30 og 64 %, og så sju biter på én gang. Det var min feil fra tidligere i kveld.
+- cone_block_test måler det: 4–5 gode slag på materen, 5–8 på en som sitter fast, én sprekk, to deler, samme vekt.
+## 27.12.2026 – Størrelsen på knuserne synes i bildet (gren w-sz, ikke ute)
+- En operatør på 1,8 m står på bakken ved alle fem kjefteknusere og alle tre kjegler, i New og Classic (`src/figure_draw.js`). Bare pynt: ingen fysikk, ingen trykk.
+- Stiger med 300 mm mellom trinnene til plattformen og ved kjeglens mater; betongblokkene bak kjeglen er 1,2 × 0,6 m uansett maskin.
+- Vanlig visning er ca. 15 % lenger ute og flyttet til venstre, så han er med i bildet. Skiltene på rammen er flyttet, og panelene står litt lavere på PE-400.
+- Skiftet begynner med hele maskinen i bildet og går inn til vanlig visning (1–2 s, lengst når knuseren er en annen enn sist). Et trykk skynder på; av med redusert bevegelse; ikke etter pause.
+- Tester: `test/size_test.js` måler ham i bildet, `test/intro_test.js` starten av skiftet.
+
 ## 27.12.2026 – kjegleknuseren: blinkende knapper, slegge på materen, ekte kjetting (bare `main`)
 - More blinker når Clear er det som hjelper (stein fast eller motor løst ut), og Clear blinker når raden er åpen. Meldingen sier hvor man trykker, og ligger over raden i stedet for på knappene. Uten hydraulikk finnes ikke Clear, og da blinker ingenting.
 - En stor blokk på materen kan slås i stykker med sleggen før den faller ned. Materen må stå på 0, og spillet sier fra når en blokk kommer.

@@ -263,13 +263,16 @@ const Render = (() => {
     } };
     for (let y = 0; y < FH; y += 3) { rows(y, Math.min(FH, y + 3)); yield; }
     g.putImageData(id, 0, 40 * 0); yield;
+    if (!save && seed === 9) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= FW + 3; x += 3) g.lineTo(x, (B[0][0] - 1.1 + edge(x / ppm, 0) * 1.3 + (N.fbm(x * 0.09, 5.2, 3) - 0.5) * 0.9) * ppm); g.lineTo(FW, 0); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over'; }   // the turf ends in the open air
     // shading under each crest (the face leans back a little; the overhang casts a soft shadow)
     for (const [t0] of B) { const gr = g.createLinearGradient(0, t0 * ppm, 0, (t0 + 3) * ppm); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, t0 * ppm, FW, 3 * ppm); }
     // haul road ramp climbing diagonally across the lowest two benches
     { g.save(); g.globalAlpha = 0.85; const x0 = FW * 0.62; g.fillStyle = rgb(mixc(rc, [210, 200, 180], 0.35)); g.beginPath(); g.moveTo(x0, FH); g.lineTo(x0 + 80 * ppm, FH); g.lineTo(x0 + 140 * ppm, B[1][0] * ppm); g.lineTo(x0 + 128 * ppm, B[1][0] * ppm); g.closePath(); g.fill();
       g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.moveTo(x0 + 80 * ppm, FH); g.lineTo(x0 + 140 * ppm, B[1][0] * ppm); g.lineTo(x0 + 141 * ppm, B[1][0] * ppm + 4); g.lineTo(x0 + 82 * ppm, FH); g.fill(); g.restore(); }
     // trees and bushes along the rim
-    for (let x = 0; x < FW; x += 2 + N.r() * 5) {
+    // (not behind a machine of the plant: so close up they were a green blur, cut off flat at the top of the picture. The forest on the hills shows instead)
+    const plant = !save && seed === 9;
+    if (!plant) for (let x = 0; x < FW; x += 2 + N.r() * 5) {
       const y = (B[0][0] + edge(x / ppm, 0)) * ppm, h = (3 + N.r() * 9) * ppm * 0.6, birch = N.r() < 0.25;
       if (N.fbm(x * 0.004, 3.3, 2) < 0.38) continue;
       if (birch) { g.fillStyle = winter ? 'rgba(220,224,226,.9)' : rgb(mixc([92, 112, 58], [140, 150, 80], N.r())); g.beginPath(); g.ellipse(x, y - h * 0.6, h * 0.28, h * 0.45, 0, 0, TAU); g.fill(); g.fillStyle = '#d8d6cc'; g.fillRect(x - 0.6, y - h * 0.35, 1.2, h * 0.35); }
@@ -439,19 +442,17 @@ const Render = (() => {
   // where the name decal, the type plate and the control box (emergency stop) sit on the frame, per crusher, in world
   // units: the shift gauges (screen-fixed DOM panels, right of the jaw from 405 board units down) cover the right part of
   // the frame at the start view, so the plates go where the frame stays free at that view (Render.camBase with no zoom):
-  // on the PE-400 in the strip left of the gauges, on the bigger ones (whose frame shows less of its width) in a row above
-  // them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
+  // on the PE-400 in the strip left of the gauges, on the bigger ones in a row above them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
   // Kept inside x ≤ 720 (the cached front layer ends there). test/qa_layout.js checks the gauges stay clear of them.
   const PLATES = [
-    { s: 1, decal: [528, 410, 150], plate: [528, 640], box: [561, 820] },
-    { s: 0.676, decal: [532, 315, 116], plate: [615, 271], box: [556, 742] },
-    { s: 0.575, decal: [563, 315, 150], plate: [563, 324], box: [656, 324] },
-    { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] },
+    { s: 0.56, decal: [513, 410, 150], plate: [513, 640], box: [531, 820] },
+    { s: 0.36, decal: [560, 308, 150], plate: [560, 313], box: [622, 313] },
+    { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] },
+    { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] },
     { s: 0.44, decal: [560, 296, 150], plate: [560, 304], box: [632, 304] }   // PE-1500×2000 (econ 6)
   ];
-  const PLATE1N = Object.assign({}, PLATES[1], { plate: [615, 288] });   // (New: the feeder's beam is deeper and hid the top of the type plate)
   const PLATE4N = { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] };   // (and half of the company's name on the PE-1500)
-  const platesOf = (T) => Look.on && T.id === 1 ? PLATE1N : Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
+  const platesOf = (T) => Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
   // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
   function plateRects(sim) {
     const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
@@ -517,7 +518,10 @@ const Render = (() => {
   // the base zoom shows the small first crusher from further away so its true size reads;
   // the player can pinch / scroll to zoom and drag with two fingers to look around
   const cam = { uz: 1, cx: null, cy: null, zT: 0, zSettled: 1, tier: -1 };
-  function baseZ(sim) { return [0.62, 0.74, 0.87, 1, 1][sim.save.tier ?? 0] ?? 1; }
+  // (27.12.2026: about 15 % further out than before, moved to the left, so that the operator on the ground beside the machine is in the picture: figure_draw.js)
+  const VIEW = [[0.5, 1045], [0.63, 1030], [0.72, 1080], [0.8, 1130], [0.84, 1160]];   // per crusher: scale, and how far down the ground is on a screen of 1560
+  const viewOf = (sim) => VIEW[sim.save.tier ?? 0] || VIEW[4];
+  function baseZ(sim) { return viewOf(sim)[0]; }
   // while the sledge is swung the view eases out around the aim point (the stone stays under the
   // finger) so the whole swing is in sight; it eases back afterwards
   const act = { k: 0, box: null };
@@ -538,7 +542,7 @@ const Render = (() => {
   }
   function camBase(sim) {
     const Z0 = baseZ(sim), Z = Z0 * cam.uz;
-    const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
+    const dcx = Z0 < 0.6 ? -410 + 360 / Z0 : 508 - 146 / Z0, dcy = 1130 - (viewOf(sim)[1] - 780) / Z0;   // (the panels, from 506 on a small phone, start just right of the fixed jaw; at the PE-400 there is room for its plates between them)
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
@@ -575,6 +579,12 @@ const Render = (() => {
     showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
     const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
     cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0; jumped = false;
+  }
+  // the start of a shift: from the whole machine with the operator beside it (u = 0) in to the ordinary view (u = 1)
+  function introView(sim, u) {
+    if (u >= 1) { resetView(); jumped = false; return; }
+    cam.uz = 1; cam.cx = cam.cy = null; const T = camBase(sim), Z = Math.max(0.377, T.Z * 0.54), e = u <= 0 ? 0 : u * u * (3 - 2 * u), g = T.oy + 1130 * T.Z;
+    cam.uz = Math.exp(Math.log(Z / T.Z) * (1 - e)); const Zn = T.Z * cam.uz, x0 = (0 - T.ox) / T.Z; cam.cx = (-800 * (1 - e) + x0 * e) + 360 / Zn; cam.cy = 1130 - (g - CY) / Zn; cam.zT = 0; jumped = false;
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
   // seen from so far away that the gauges would hide the plant: the game puts them in a row at the bottom
@@ -1184,6 +1194,7 @@ const Render = (() => {
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
     }
     yield;
+    if (!sim.up.mobile) ladder(g, -560, G.PLAT_L, 1130, mm, 1000);   // up to the platform: 3 rungs at the PE-400, 13 at the PE-1500
     // the crusher's own frame continues right of the view
     if (Look.on) { if (sim.up.lights) { const l = lampPos(sim, 1); LookM.lamp(g, l.x, l.y, 1130); }   // (this mast stands behind the frame)
       const F = G.FEED; for (const x of F.x1 > 2000 ? [F.x1 - 110, (F.x1 + 1100) / 2] : [F.x1 - 110]) if (x > 1130) LookM.legs(g, [x], F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) + 20, 1130); }   // legs under the free end of the feeder
@@ -2182,6 +2193,7 @@ const Render = (() => {
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   let atStation = false;
   function frame(sim, save, weather, opt) {
+    sprTier = sim.tier ? sim.tier.id : -1;
     if (atStation) { atStation = false; lastKey = ''; upT = 0; if (jawQK) QK = jawQK; zoomRest(); sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }   // back from another machine: its picture must not be pushed about under the jaw
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
@@ -2210,7 +2222,7 @@ const Render = (() => {
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
     drawFlywheel(sim);
-    drawPlatform(sim);
+    drawPlatform(sim); drawMan(sim, opt.time || 0);
     LT();
     putLayer(layers.back, 0);
     WT();
@@ -2239,7 +2251,7 @@ const Render = (() => {
     if (!DB.truck && !RC_X.truck) drawTruck(sim, weather);
     drawFxFront(L, dt);
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
-    drawWeather(weather, dt);
+    drawWeather(weather, dt, dryIn(sim, cam));
     // grade: warm/cool tint and a soft vignette
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // by day the 5 % tint is baked into the vignette (one full-screen pass instead of two); the light
@@ -2359,9 +2371,10 @@ const Render = (() => {
   // zoom detail changes) and then just placed each frame: the gradients, clips and patterns of
   // every tooth are far too costly to redo 60 times a second on a phone.
   const jawSpr = {}; let sprFrame = -1; const wearOnly = (a, b) => { const x = a.split('|'), y = b.split('|'); return x.length >= 3 && x.length === y.length && x[0] === y[0] && x[1] === y[1]; };
+  let sprTier = -1;
   function sprite(id, key, x0, y0, x1, y1, draw) {
     key += Look.tag;
-    let S = jawSpr[id];
+    let S = jawSpr[id]; if (S && S.tier !== sprTier) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; S = null; }   // (another jaw than the one in the picture: never the last one's colours)
     // Another key (worn teeth, another zoom step): the new picture is painted behind the old one, a part of it a picture, and worn
     // teeth at most every 12 s. The very first one at once
     const k = Look.on ? Math.min(kMax(), QK) : QK, fin = (c) => { if (Look.on) Look.finish(c, k, { light: 0, rimA: 0.35 }); };
@@ -2369,13 +2382,13 @@ const Render = (() => {
       if (!(S.qk === QK && wearOnly(S.key, key) && frameNo - S.at < 720) && sprFrame !== frameNo && room(TILE_PX * 2)) {
         sprFrame = frameNo; spend(TILE_PX * (Look.on ? 3.3 : 2)); if (!S.job || S.job.key !== key) { const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k), o = S.job ? S.job.c : S.spare; S.job = { key, w, h, i: 0, c: o && o.width === w && o.height === h ? o : (drop(o), off(w, h)) }; S.spare = null; }
         const J = S.job, done = tileStep(J, k, x0, y0, draw, fin); ctx.drawImage(J.c, 0, 0, 1, 1, S.x0 + S.w / 2, S.y0 + S.h / 2, 0.5, 0.5);   // (used once, so that it is rastered now; the old picture covers it)
-        if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo };
+        if (done) S = jawSpr[id] = { key, c: J.c, spare: S.c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo, tier: sprTier };
       }
     } else if (!S || S.key !== key) {
       const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); note('maskindel ' + id, c.width * c.height / 1e6);
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
       const keep = ctx; ctx = g; try { draw(); } finally { ctx = keep; } fin(c);
-      if (S) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
+      if (S) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); } S = jawSpr[id] = { key, c, x0, y0, w: x1 - x0, h: y1 - y0, look: Look.on, qk: QK, at: frameNo, tier: sprTier }; if (DEV()) window.__sprN = (window.__sprN || 0) + 1;
     }
     ctx.drawImage(S.c, S.x0, S.y0, S.w, S.h);
   }
@@ -3070,7 +3083,15 @@ const Render = (() => {
     }
     d.pp = S; d.pg = puffGen;
   }
-  function drawWeather(w, dt) {
+  // The machine is cut open towards us, so the room between the jaws (and the bowl and the head) has its side plate and roof in real life: no rain or snow is seen
+  // falling in there, only outside it and down into the opening. dry(x, y): is this point of the picture in there
+  function dryIn(sim, C) {
+    if (sim.isPlant) { const H = sim.hand, M = H && H.mouth; if (!M || sim.isPlant !== 'cone') return null; const x0 = C.ox + (M.x0 - 90) * C.Z, x1 = C.ox + (M.x1 + 90) * C.Z, y0 = C.oy + (M.y + 40) * C.Z, y1 = C.oy + 850 * C.Z; return (x, y) => x > x0 && x < x1 && y > y0 && y < y1; }
+    const G = Machine.G, xl = C.ox + (G.E0.x - 20) * C.Z, k = (G.FX - G.E0.x - 150) / (G.BOT - G.TOP), xr = C.ox + (G.FX + 30) * C.Z, y0 = C.oy + (G.TOP + 20) * C.Z, y1 = C.oy + (G.BOT + 20) * C.Z;
+    const p0 = C.ox + (G.BELT_X0 - 60) * C.Z, p1 = C.ox + (G.BELT_X1 + 50) * C.Z, y2 = C.oy + (G.BELT_Y + 50) * C.Z;   // (the pit with the belt is under the machine)
+    return (x, y) => y > y0 && (y < y1 ? x < xr && x > xl + (y - y0) * k : y < y2 && x > p0 && x < p1);
+  }
+  function drawWeather(w, dt, dry) {
     if (w.kind === 'rain' || w.kind === 'snow') {
       const snow = w.kind === 'snow';
       while (fxp.drops.length < (snow ? 90 : 140)) fxp.drops.push({ x: Math.random() * W, y: Math.random() * H, v: snow ? 60 + Math.random() * 60 : 900 + Math.random() * 500, s: Math.random() });
@@ -3079,6 +3100,7 @@ const Render = (() => {
       for (const d of fxp.drops) {
         d.y += d.v * dt; d.x += (snow ? Math.sin(d.y * 0.02 + d.s * 6) * 30 : -60) * dt;
         if (d.y > H) { d.y = -10; d.x = Math.random() * W; }
+        if (dry && (dry(d.x, d.y) || !snow && dry(d.x - 4, d.y + 18))) continue;
         if (snow) { const r = 1.4 + d.s * 1.8; ctx.moveTo(d.x + r, d.y); ctx.arc(d.x, d.y, r, 0, TAU); }
         else { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 4, d.y + 18); }
       }
@@ -3125,5 +3147,5 @@ const Render = (() => {
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ powerX, yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, introView, manBox, man, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

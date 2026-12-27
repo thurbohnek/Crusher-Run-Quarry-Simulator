@@ -2091,5 +2091,16 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Плиту заклинило. Нажми «Больше», потом «Очистить».',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Едет большая глыба. Поставь питатель на 0 и расколи её кувалдой, пока она не упала.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Питатель стоит: выбери «Кувалда» и бей по большой глыбе, пока не расколется. Потом снова включи питатель.',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'Питатель работает. Сначала поставь его на 0, потом раскалывай глыбу.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Питатель работает. Сначала поставь его на 0, потом раскалывай глыбу.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Камень вышел, но сталь ещё в дробилке. Вытащи её цепью, затем пуск.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'Мотор отключился: сталь в дробилке. Вытащи её цепью, затем пуск.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'Мотор отключился. {0} Нажми «Очистить», затем пуск. Почини это в мастерской после смены.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'Мотор отключился: слишком много камня сразу. Нажми «Очистить», затем пуск, и замедли питатель кнопкой −.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Мотор отключился: застряла глыба. Нажми «Очистить», затем пуск. Или убери глыбу ломом или цепью.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Едет большая глыба. Поставь питатель на 0 и держи на ней молот, пока не расколется.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'В дробилке сталь. Вытащи её цепью, затем пуск.',
+'The jaw is full of rock. Tap Clear, then Start.': 'Дробилка полна камня. Нажми «Очистить», затем пуск.',
+'Operator beside the crusher: on': 'Оператор рядом с дробилкой: да',
+'Operator beside the crusher: off': 'Оператор рядом с дробилкой: нет',
+'He is 1.8 m tall and shows how big the crusher is.': 'Его рост 1,8 м, и по нему видно, какая большая дробилка.'
 } });

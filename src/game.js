@@ -104,7 +104,7 @@
     ms = Math.min(ms, 100); qMs.push(ms); qAcc += ms; qN++; qT += ms; qWork += work;
     if (qT < 2000) return;
     const wk = qWork / qN; qMs.sort((a, b) => a - b); const keep = Math.max(1, Math.ceil(qMs.length * 0.88)); let avg = 0; for (let i = 0; i < keep; i++) avg += qMs[i] / keep;   // without the slowest eighth: a few hitches (a load, a layer painted) say nothing about the size of the picture
-    const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), miss = qMs.filter(x => x > goal * 1.6).length / qMs.length;   // miss: the share of pictures that came a whole frame late
+    const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), miss = qMs.filter(x => x > goal * 1.6 && x < goal * 4).length / qMs.length;   // miss: the share of pictures that came a frame or two late (a long stop is something else than too many pixels)
     qMs = []; qAcc = qN = qT = qWork = 0;
     if (avg < qBase * 0.9) qBase = avg;                                      // power saving is over
     const over = avg / goal;   // 60 pictures a second are enough, on any screen
@@ -218,15 +218,16 @@
   function onEvent(type, o) {
     if (!sim || sim.demo) return;
     if (type === 'trip') { buzz(160); const worn = Career.wornParts(save)[0], heat = sim.m.tripWhy === 'heat';
-      toastState(heat && worn ? `The motor overload relay tripped. ${worn.text} Fix it in the Workshop after the shift, and feed slower until then.`
-        : heat ? 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.'
-          : 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
+      toastState(sim.steelIn(true) ? 'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.'
+        : heat && worn ? `The motor has tripped. ${worn.text} Tap Clear, then Start. Fix it in the Workshop after the shift.`
+          : heat ? 'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.'
+            : 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.', 6500, 'bad'); shake = 6; }
     else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); if (sim.up.magnet) toast('The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.', 6500); shake = 14; }
     else if (type === 'heap') { toast('Too much rock over the jaw. Slow the feeder with −, or the motor trips.', 4200, 'bad'); }
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
     else if (type === 'relief') toast(o && o.steel ? 'The hydraulics opened the jaws and let the steel through.' : 'Overload: the hydraulics opened the jaws for a moment.', 2800);
-    else if (type === 'cleared') toastState(sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, 'good');
+    else if (type === 'cleared') { cleared = true; toastState(sim.steelIn(true) ? 'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.' : sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, sim.steelIn(true) ? 'bad' : 'good'); }
   }
 
   // ---------- goals (milestones) ----------
@@ -324,23 +325,43 @@
   // ---------- standing still: when nothing happens and nothing on the screen says why, one clear line and the button to use ----------
   // A block across the mouth stops everything while the motor hums along in the green: no overload, no relay, no message.
   let help = null, helpT = 0;
-  function callTool(id) { for (const k of ['tHammer', 'tFeed', 'tMotor']) $(k).classList.toggle('call', k === id); }
+  function callTool(id) { for (const k of ['tHammer', 'tPry', 'tLift', 'tFeed', 'tMotor', 'fMinus']) { const e = $(k), on = k === id; if (e.classList.contains('now') !== on) e.classList.toggle('now', on); } }
+  // the button that puts right what is wrong now, or '' (docs/KNUSER-STANDARD.md 5). It goes by the machine as it is, so it stops blinking when that is solved
+  let cleared = false;
+  function jawCall() {
+    const M = sim.m, S = M.state, H = help; if (S !== 'stop') cleared = false; if (sim.lift) return '';
+    if (S === 'trip') return sim.steelIn(true) ? 'tLift' : 'tFeed';
+    if (S === 'stop') return tool === 'pry' || tool === 'lift' ? '' : cleared ? sim.steelIn(true) ? 'tLift' : 'tMotor' : H && H.on === 'start' ? sim.steelIn(true) ? 'tLift' : sim.across() ? 'tFeed' : 'tMotor' : '';
+    if (S !== 'run') return ''; if (sim.metal && !sim.metal.passed && (M.feedV || 0) === 0 && Sim.feedMm(save) > 0) return 'tLift';
+    if (H && H.on === 'stall') return sim.bridging() || !(Sim.feedMm(save) > 250) ? 'tHammer' : 'fMinus';
+    if ((sim.heapT || 0) > Sim.WARN && Sim.feedMm(save) > 250) return 'fMinus';
+    return H && H.on === 'empty' ? 'tFeed' : '';
+  }
+  // what he is told about it goes away when it is no longer true
+  let said = '', bigT = 0, bigN = 0, bigB = null;
+  function jawSay(t, ms, kind) { said = t; toast(t, ms, kind); }
+  function sayGone() { for (let i = tq.length - 1; i >= 0; i--) if (tq[i].msg === said) tq.splice(i, 1); if (said && tCur && tCur.msg === said) { clearTimeout(toastT); $('toast').classList.remove('show'); setTimeout(nextToast, 120); } said = ''; }
+  // a block too big for the jaw comes down the feeder: it can be split up there, before it makes trouble. Now and then, not for every block
+  function bigTick(dt) {
+    bigT -= dt; const b = sim.m.state === 'run' && !sim.lift ? sim.bigOn : null; if (!b || b === bigB || bigT > 0 || bigN > 3 || save.day < 2 || (help && help.on) || tCur || nCur) return; bigB = b; bigT = 40; bigN++;
+    if ((sim.m.feedV || 0) > 0) jawSay(sim.up.breaker ? 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.' : 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.', 4600, 'bad');
+  }
   function helpTick(dt) {   // dt in game seconds
-    const M = sim.m, D = sim.D; if (!help) help = { t: 0, q: [], k: '', said: {}, on: '' };
-    const H = help; H.q.push(D.tonnes); if (H.q.length > 13) H.q.shift();
-    const flows = H.q.length < 13 || D.tonnes - H.q[0] > 1.2 || (D.tonnes < 2 && shiftT < 20);   // over the last 6 s; the first load needs time to get there
+    const M = sim.m, D = sim.D; if (!help) { help = { t: 0, q: [], k: '', said: {}, on: '' }; bigT = 8; bigN = 0; bigB = null; }
+    const H = help; H.q.push(D.tonnes); if (H.q.length > 13) H.q.shift(); bigTick(dt);
+    const b = M.state === 'run' ? sim.bridging() : null, n1 = b && b === H.b ? 6 : 13; H.b = b;   // (with a block across the opening it is plain after three seconds)
+    const flows = H.q.length < 13 || D.tonnes - H.q[Math.max(0, H.q.length - n1)] > 1.2 * n1 / 13 || (D.tonnes < 2 && shiftT < 20);   // over the last 6 s; the first load needs time to get there
     const lock = M.state === 'stop' || (M.state === 'trip' && M.timer <= 0);
-    const k = lock ? (tool === 'pry' || tool === 'lift' || sim.lift ? '' : 'start') : M.state !== 'run' ? '' : sim.hopperLoad() > 1 ? (flows ? '' : 'stall') : !autoFeed && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom() ? 'empty' : '';
-    if (k !== H.k) { H.k = k; H.t = 0; H.on = ''; callTool(''); return; }
+    const k = lock ? (tool === 'pry' || tool === 'lift' || sim.lift ? '' : 'start') : M.state !== 'run' ? '' : sim.hopperLoad() > 1 || b ? (flows ? '' : 'stall') : !autoFeed && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom() ? 'empty' : '';
+    if (k !== H.k) { H.k = k; H.t = 0; H.on = ''; sayGone(); return; }
     if (!k) return;
     H.t += dt; if (k === 'stall') D.stallT = (D.stallT || 0) + dt;
     const n = H.said[k] || 0;
-    if (H.t < { start: 7, stall: 2, empty: 5 }[k] || (H.on && H.t < 25) || n >= (k === 'stall' ? 3 : 2) || (k !== 'stall' && save.day > 5)) return;
-    H.said[k] = n + 1; H.on = k; H.t = 0;
-    if (k === 'stall') { const b = sim.bridging();
-      toast(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad'); callTool('tHammer'); }
-    else if (k === 'empty') { toast('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000); callTool('tFeed'); }
-    else { toast(M.state === 'trip' ? 'The relay has cooled. Tap Start. If it trips again, tap Clear first: that empties the jaw.' : 'The crusher stands still. Tap Start.', 5000); callTool('tMotor'); }
+    if (H.t < { start: 7, stall: 2, empty: 5 }[k] || (H.on && H.t < 25) || (k !== 'stall' && M.state !== 'trip' && save.day > 5) || (H.on = k, n >= (k === 'stall' ? 3 : 2))) return;
+    H.said[k] = n + 1; H.t = 0; callTool(jawCall());
+    if (k === 'stall') jawSay(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad');
+    else if (k === 'empty') jawSay('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000);
+    else jawSay(sim.steelIn(true) ? 'There is steel in the jaw. Lift it out with the chain, then Start.' : M.state === 'trip' || sim.across() ? 'The jaw is full of rock. Tap Clear, then Start.' : 'The crusher stands still. Tap Start.', 5000);
   }
   // coach marks: a spotlight on one control and a short line, for the first office visit and the first shift
   function coach(steps, done) {
@@ -1168,7 +1189,7 @@
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
     return `<h3>What's new</h3><div class="row"><button class="btn sm" id="sNews">See what's new</button></div>
-      <h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p></div>
+      <h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p><div class="row"><button class="btn sm ${Render.man.on ? 'pri' : ''}" id="sMan" aria-pressed="${Render.man.on}">${Render.man.on ? 'Operator beside the crusher: on' : 'Operator beside the crusher: off'}</button></div><p class="muted">He is 1.8 m tall and shows how big the crusher is.</p></div>
       <h3>🌐 Language</h3>${langRow()}
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
@@ -1211,6 +1232,7 @@
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qStart(Math.max(qRatio, 1.5)); resize(); redraw(); };
     document.querySelectorAll('#ovMain [data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); redraw(); });
+    $('sMan').onclick = () => { Render.man.set(!Render.man.on); stillT = 0; studioEv('man', { on: Render.man.on ? 1 : 0 }); redraw(); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
@@ -1267,7 +1289,7 @@
     if (!st) setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
     if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
-    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
+    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70); introStart();
     if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
@@ -1837,6 +1859,22 @@
   // a machine that says itself why a tool cannot be used there (text): that, and nothing else
   const refuse = (t, ms, c) => st ? toastNow(t, ms, c) : toast(t, ms, c);   // (at a machine at once, not after what the machine is saying)
   const noTool = (Q, r) => { if (!r.text) return false; toastNow(r.text, 3800, 'bad'); Q.emit('deny', { why: 'tool' }); return true; };
+  // the start of a shift: the whole machine with the operator beside it, then in to the ordinary view. Longer when it is another crusher than last time.
+  // A finger anywhere hurries it to the end (the tap itself counts where it landed); nothing with reduced motion
+  let intro = null;
+  function introStart() {
+    intro = null; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || (window.RC_NOINTRO || window.RC_NOTOUR) && DEV()) return; } catch (e) { /* old web view */ }
+    const id = st ? 'c' + st.sim.tier.id : 'j' + save.tier; let last = ''; try { last = localStorage.getItem('rc_intro_m'); localStorage.setItem('rc_intro_m', id); } catch (e) { /* no storage */ }
+    if (st && !(st.id === 'cone' && st.view === 'near')) return;
+    intro = { t: 0, hold: last === id ? 0.15 : 0.6, len: last === id ? 1 : 1.4 }; if (st) { const V = staViews().near, A = staFit(V), Z = Math.max(0.24, A.Z * 0.66); intro.A = A; intro.S = { Z, ox: 1700 * Z, oy: A.oy + 1130 * (A.Z - Z) }; } introStep(0);
+  }
+  function introStep(dt) {
+    const I = intro; if (!I) return; if (!sim || mode !== 'shift' || (st && !I.A) || (!st && I.A)) { intro = null; return; }
+    I.t += Math.min(dt, 0.05); let u = clamp((I.t - I.hold) / I.len, 0, 1); if (paused) u = 1; if (I.fast !== undefined) u = Math.max(u, I.fast = Math.min(1, I.fast + dt / 0.25)); I.u = u; if (u >= 1) intro = null;
+    if (!I.A) { Render.introView(sim, u); return; }
+    if (u >= 1) { staView('near', true); return; } const e = u * u * (3 - 2 * u), Z = Math.exp(Math.log(I.S.Z) * (1 - e) + Math.log(I.A.Z) * e), k = (Z - I.S.Z) / (I.A.Z - I.S.Z); st.goal = null; st.C = { Z, ox: I.S.ox + (I.A.ox - I.S.ox) * k, oy: I.S.oy + (I.A.oy - I.S.oy) * k };
+  }
+  addEventListener('pointerdown', () => { if (intro && intro.fast === undefined) intro.fast = intro.u || 0; }, true); addEventListener('wheel', () => { if (intro) { intro.fast = 1; introStep(0); } }, { capture: true, passive: true });
   function toWorld(e) { const r = cv.getBoundingClientRect(), c = st ? st.C : Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
   // two fingers (or the mouse wheel) zoom and move the view; a tool action in progress is cancelled
   const touches = new Map(); let pinching = false, pinch = null;
@@ -1875,7 +1913,7 @@
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
   cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); if (e.deltaY < 0) yardInto(p.x, p.y); }, { passive: false });
-  $('bView').onclick = () => { if (!sim) return; if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
+  $('bView').onclick = () => { if (!sim) return; if (intro) { intro = null; if (!st) Render.resetView(); } if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
   const vfd = () => save && save.up && save.up.vfd;
@@ -2022,8 +2060,8 @@
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
-    put('bView', Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all');
-    updateTools(); hoistUi();
+    put('bView', Render.isZoomed() && !intro ? '⤡ Close-up' : '⤢ Show all');
+    updateTools(); hoistUi(); callTool(jawCall());
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
 
@@ -2303,7 +2341,7 @@
     if (hand) {
       for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
       // as Tip load at the jaw: a tap is a load, the AUTO badge is the driver who keeps coming (feed control)
-      if (au) all.push({ t: 'Tip load', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price) : 'AUTO', badgeOn: () => kit.auto ? au.auto.tog() : buyAuto(), locked: !kit.auto, small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
+      if (au) all.push({ t: 'Tip load', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price).replace(/[^\d]\d{3}(?=\D*$)/, 'k') : 'AUTO', priced: !kit.auto && !!offer, badgeOn: () => kit.auto ? au.auto.tog() : buyAuto(), locked: !kit.auto, small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
       extra.push(help);
     } else {
       while (all.length < 3 && !all.some(b => b.help)) all.push(help);
@@ -2313,7 +2351,7 @@
     if (power) all.push(power);
     const row = (T, all, more) => { T.innerHTML = ''; T.style.gridTemplateColumns = `repeat(${all.length},1fr)`; return all.map(b => {
       const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
-      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto'; q.textContent = b.badge; q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); staUi(); }; e.prepend(q); b.q = q; }
+      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto' + (b.priced ? ' price' : ''); q.textContent = b.badge; q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); staUi(); }; e.prepend(q); b.q = q; }
       e.onclick = () => { if (paused || !st) return; Sound.ui('click'); if (more) staMore(false); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; }); };
     st.btns = row($('stTools'), all).concat(extra.length ? row($('stMore'), extra, true) : []); st.auto = au; staMore(false); show('stMoreB', extra.length > 0);
     staUi();
@@ -2557,7 +2595,7 @@
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); liftFx(e); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') { cleared = true; toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); } liftFx(e); }
         if (!st) cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
@@ -2571,6 +2609,7 @@
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
     if (sim && mode === 'shift' && !paused && !st) hoistView(dt);
+    introStep(dt);
     if (st) staDraw(dt);
     else if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;

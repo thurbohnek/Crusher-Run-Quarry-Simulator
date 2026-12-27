@@ -217,7 +217,7 @@ const LookM = (() => {
   // ---------- stones ----------
   // into the stone's own picture (made only when the stone changes): its colour turned up, so the rock types differ, and grain
   const TINT = { marmor: [[250, 240, 218], 0.26], gneis: [[118, 124, 146], 0.26], skifer: [[104, 68, 42], 0.38], granitt: [[214, 122, 96], 0.36], gabbro: [[18, 38, 44], 0.46] };
-  function stone(g, r, R) { const t = TINT[r.mat.key]; if (!t) return; g.fillStyle = rgb(t[0], t[1]); g.fillRect(-R - 4, -R - 4, R * 2 + 8, R * 2 + 8); if (R > 9) { const n = 90, s = Math.max(1, (R * 2 + 6) / 190); g.drawImage(grain(), (r.id * 37) % n, (r.id * 61) % n, 160, 160, -80 * s * 1.2, -80 * s * 1.2, 160 * s * 1.2, 160 * s * 1.2); } }
+  function stone(g, r, R) { const t = TINT[r.mat.key]; if (!t) return; g.fillStyle = rgb(t[0], t[1]); g.fillRect(-R - 4, -R - 4, R * 2 + 8, R * 2 + 8); if (R > 9) { const n = 90, x = r.tex && !r.tex.lib ? r.tex : null, q = x ? x.grain || (x.grain = { id: r.id, R }) : { id: r.id, R }, s = Math.max(1, (q.R * 2 + 6) / 190) * 96, ox = x ? r.tox || 0 : 0, oy = x ? r.toy || 0 : 0; g.drawImage(grain(), (q.id * 37) % n, (q.id * 61) % n, 160, 160, -s - ox, -s - oy, s * 2, s * 2); } }   // (the grain belongs to the whole stone, and its pieces keep their part of it)
   // grain as light and dark specks with their own transparency: laid on plainly (an overlay blend is slow on phones)
   let grainC = null;
   function grain() { if (grainC) return grainC; const n = 256; grainC = E.off(n, n); const g = grainC.getContext('2d'), m = g.createImageData(n, n), d = m.data, N = E.makeNoise(5); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = (N.fbm(x / 20, y / 20, 4) - 0.5) * 0.75 + (N.h(x * 3, y * 7) - 0.5) * 0.3, o = (y * n + x) * 4, c = v > 0 ? 255 : 0; d[o] = d[o + 1] = d[o + 2] = c; d[o + 3] = Math.min(110, Math.abs(v) * 300); } g.putImageData(m, 0, 0); return grainC; }
@@ -225,7 +225,43 @@ const LookM = (() => {
   const hash = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
   const TN = new Uint8Array(64), TONES = 24;   // the light on a face in fine steps: with a few big ones a face jumped from one tone to another as the stone turned
   const toneA = (d) => d > 0.05 ? Math.min(0.36, (d - 0.05) * 0.4) : d < 0.05 ? -Math.min(0.62, (0.05 - d) * 0.62) : 0;
+  // A stone keeps its faces when a flake comes off it or it breaks (Ørjan, 28.12.2026: the halves looked like two new stones). The faces are cut once, for the stone
+  // as it was whole, and lie on its texture, in the texture's own place (tox, toy); a piece shows those that fall inside it, and a new, broken face along the
+  // edges that were not there before. A small piece out of the middle (a fifth or less) is a stone of its own
+  const FACE_MIN = 0.2, area2 = (P) => { let a = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return a; };
+  function hull(P) { const S = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (L) => { const h = []; for (const q of L) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (q[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (q[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(q); } h.pop(); return h; }; return half(S).concat(half(S.reverse())); }
+  function clipTo(S, C) {   // S inside the convex C (both counted the same way round as hull gives)
+    for (let i = 0; i < C.length && S.length; i++) { const a = C[i], b = C[(i + 1) % C.length], ex = b[0] - a[0], ey = b[1] - a[1], side = (q) => ex * (q[1] - a[1]) - ey * (q[0] - a[0]), out = [];
+      for (let j = 0; j < S.length; j++) { const q = S[j], n = S[(j + 1) % S.length], d = side(q), e = side(n); if (d >= 0) out.push(q); if (d >= 0 !== e >= 0) { const t = d / (d - e); out.push([q[0] + (n[0] - q[0]) * t, q[1] + (n[1] - q[1]) * t]); } } S = out; }
+    return S;
+  }
+  // a flat face: its corners and the way it looks. from: an edge of the outline P, inwards to Q
+  const plane = (F, P, Q, i, j, ox, oy) => { const a = P[i], e = P[j]; let nx = e[1] - a[1], ny = a[0] - e[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const mx = (Q[i][0] + Q[j][0]) / 2 - (a[0] + e[0]) / 2, my = (Q[i][1] + Q[j][1]) / 2 - (a[1] + e[1]) / 2; if (nx * mx + ny * my > 0) { nx = -nx; ny = -ny; } F.push({ p: [a, e, Q[j], Q[i]].map(q => [q[0] + ox, q[1] + oy]), nx, ny }); };
+  function facesOf(r) {
+    const t = r.tex, p = r.poly, ox = r.tox || 0, oy = r.toy || 0, P = p.map(q => [q.x + ox, q.y + oy]);
+    if (!t.face) {
+      const F = [], n = p.length, R = r.rad, id = r.id || 1, cx = (hash(id, 1) - 0.5) * R * 0.3, cy = (hash(id, 2) - 0.5) * R * 0.3, Q = p.map((q, i) => { const k = n > 7 ? 0.6 + hash(id, i + 5) * 0.12 : 0.46 + hash(id, i + 5) * 0.3; return [q.x * k + cx * (1 - k), q.y * k + cy * (1 - k)]; }), L = p.map(q => [q.x, q.y]);
+      for (let i = 0; i < n; i++) plane(F, L, Q, i, (i + 1) % n, ox, oy); t.face = { F, P, A: Math.abs(area2(P)), ring: Q.map(q => [q[0] + ox, q[1] + oy]) }; return { F, ring: t.face.ring };
+    }
+    const B = t.face; if (Math.abs(area2(P)) < B.A * FACE_MIN) return null; const C = hull(P), F = [];
+    for (const f of B.F) { const q = clipTo(f.p, C); if (q.length > 2 && Math.abs(area2(q)) > 2) F.push({ p: q, nx: f.nx, ny: f.ny }); }
+    // the broken faces
+    const near = (x, y) => { let d = 1e9; for (let i = 0; i < B.P.length; i++) { const a = B.P[i], b = B.P[(i + 1) % B.P.length], ex = b[0] - a[0], ey = b[1] - a[1], u = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1); d = Math.min(d, Math.hypot(a[0] + ex * u - x, a[1] + ey * u - y)); } return d; };
+    const w = Math.min(16, r.rad * 0.16), Q = P.map(q => { const dx = ox - q[0], dy = oy - q[1], l = Math.hypot(dx, dy) || 1; return [q[0] + dx / l * w, q[1] + dy / l * w]; });
+    for (let i = 0; i < P.length; i++) { const j = (i + 1) % P.length; if (near((P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2) > 3) plane(F, P, Q, i, j, 0, 0); }
+    return { F, ring: clipTo(B.ring, C) };
+  }
   function facets(ctx, b, r, L, spx) {
+    if (r.tex && !r.tex.lib && !r.steel && !r.mat.soil) {
+      if (r._fcP !== r.poly) { r._fcP = r.poly; r._fc = facesOf(r); }
+      const f = r._fc; if (f) {
+        const ca = Math.cos(b.a), sa = Math.sin(b.a), k = Math.min(1.15, L.contrast + 0.15), F = f.F, ox = r.tox || 0, oy = r.toy || 0; for (const q of F) q.t = Math.round(((q.nx * ca - q.ny * sa) * L.lx + (q.nx * sa + q.ny * ca) * L.ly + 1) * TONES / 2);
+        ctx.translate(-ox, -oy);
+        for (let t = 0; t <= TONES; t++) { const A = toneA(t * 2 / TONES - 1); if (Math.abs(A) < 0.02) continue; let any = false; for (const q of F) if (q.t === t) { if (!any) { ctx.beginPath(); any = true; } const P = q.p; ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.closePath(); } if (any) { ctx.fillStyle = A > 0 ? `rgba(255,244,214,${A * k})` : `rgba(10,14,34,${-A * k})`; ctx.fill(); } }
+        if (r.rad * spx > 14 && f.ring.length > 2) { ctx.beginPath(); f.ring.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.strokeStyle = `rgba(255,250,236,${0.15 * k})`; ctx.lineWidth = Math.max(0.7 / spx, Math.min(1.8, r.rad * 0.03)); ctx.stroke(); }
+        ctx.translate(ox, oy); return;
+      }
+    }
     const p = r.poly, n = p.length, R = r.rad, ca = Math.cos(b.a), sa = Math.sin(b.a), steel = r.steel, soil = r.mat.soil, C = Math.min(1.15, L.contrast + 0.15), lx = L.lx, ly = L.ly;
     if (!r._in || r._inP !== p) { r._inP = p; const q = r._in = [], id = r.id || 1, ox = (hash(id, 1) - 0.5) * R * 0.3, oy = (hash(id, 2) - 0.5) * R * 0.3; for (let i = 0; i < n; i++) { const k = steel ? 0.86 : soil ? 0.72 : n > 7 ? 0.6 + hash(id, i + 5) * 0.12 : 0.46 + hash(id, i + 5) * 0.3; q.push(p[i].x * k + ox * (1 - k), p[i].y * k + oy * (1 - k)); } }
     const q = r._in, small = R * spx < 5;

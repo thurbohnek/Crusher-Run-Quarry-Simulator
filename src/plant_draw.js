@@ -45,7 +45,7 @@
       QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); baseF = frameNo; back = 0; base = sim.isPlant === 'cone'; bz = RS * Z; bx = ox * RS + sx; by = oy * RS + sy; if (s === 1 && prepAt !== frameNo) prepAll(sim, L, weather); try { f(); } finally { base = b0; [bz, bx, by] = k0; } QK = q0; view.camZ = z0;
     };
     plantFresh = 0; sim.paint({ at, L, dt, t: opt.time || 0, weather }); nearWork();
-    ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt);
+    ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt, dryIn(sim, C));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const vk = cv.width + 'x' + cv.height;
     // (so soft that a quarter of the size is enough, as at the jaw)
@@ -58,7 +58,7 @@
   // a baked picture, kept for the machine that is shown. Another zoom step: at most one is painted anew each frame, the others are stretched until then
   let plantPics = {}; const plantSets = {}, PIC_PX = 3.2e6; let plantOwner = '';
   function plantSpr(id, x0, y0, x1, y1, f, o) {
-    const A = (x1 - x0) * (y1 - y0), k = Math.min(Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + I18N.paint + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
+    const A = (x1 - x0) * (y1 - y0), k = Math.min(o && o.fine ? RS * clamp(Math.ceil(cam.zSettled * 8) / 8, 0.125, 1.5) : Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + I18N.paint + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
     if (s && s.key !== key && s.tag === Look.tag && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
     if (!s || s.key !== key) {
       const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(c.width / (x1 - x0), 0, 0, c.height / (y1 - y0), -x0 * c.width / (x1 - x0), -y0 * c.height / (y1 - y0)); const keep = ctx; ctx = g; try { f(); } finally { ctx = keep; }
@@ -382,8 +382,9 @@
     }
     // the retaining wall with the ground the dumper drives on; the hopper's far wall, its legs and the frame of the feeder
     const CONW = Look.concrete;
-    function yardWall(g, x0, x1, end) {
-      const T = CG.TERR, G = CG.GROUND, N = makeNoise(x0 < -5000 ? 24 : 25), w = 420, h = 420; if (Look.on) CONW(g, x0, x1, T + 40, G); else { g.fillStyle = plin(g, 0, T, 0, G, [0, '#a39c90'], [1, '#77726a']); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); g.fillStyle = pat('noise'); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); }
+    function yardWall(g, x0, x1, end, mm = 1.43) {
+      const T = CG.TERR, G = CG.GROUND, N = makeNoise(x0 < -5000 ? 24 : 25), w = 1200 / mm, h = 600 / mm;   // (blocks of 1.2 × 0.6 m, whatever the size of the machine)
+      if (Look.on) CONW(g, x0, x1, T + 40, G); else { g.fillStyle = plin(g, 0, T, 0, G, [0, '#a39c90'], [1, '#77726a']); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); g.fillStyle = pat('noise'); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); }
       for (let r = 0, y = T + 50; y < G; y += h, r++) for (let x = CG.EDGE - (r % 2 ? w / 2 : 0); x > x0 - w; x -= w) { if (x - w > x1) continue; const v = N.r(), a = Math.max(x0, x - w), b = Math.min(x1, x), y1 = Math.min(y + h, G); g.fillStyle = v < 0.5 ? `rgba(255,248,232,${0.03 + v * 0.12})` : `rgba(20,20,34,${v * 0.12})`; g.fillRect(a, y, b - a, y1 - y); g.fillStyle = 'rgba(18,18,26,.55)'; g.fillRect(a, y1 - 7, b - a, 7); if (x <= x1) g.fillRect(x - 6, y, 6, y1 - y); g.fillStyle = 'rgba(255,250,234,.34)'; g.fillRect(a, y, b - a, 5); }
       // gravel on top, a kerb at the edge
       g.fillStyle = plin(g, 0, T - 6, 0, T + 50, [0, '#a8977c'], [0.3, '#8b7a61'], [1, '#54493c']); g.fillRect(x0, T - 2, x1 - x0, 52); g.fillStyle = 'rgba(255,240,206,.45)'; g.fillRect(x0, T - 2, x1 - x0, 5); for (let i = 0; i < (x1 - x0) / 18; i++) { const x = x0 + N.r() * (x1 - x0), q = 4 + N.r() * 9; g.fillStyle = N.r() < 0.5 ? 'rgba(206,190,160,.75)' : 'rgba(50,40,32,.5)'; g.beginPath(); g.ellipse(x, T + 6 + N.r() * 34, q, q * 0.6, 0, 0, TAU); g.fill(); }
@@ -391,7 +392,8 @@
     }
     const HP = CG.HOP;
     function feedBack(g, sim) {
-      void sim; const y = CG.FEED_Y, x1 = CG.FEED_X, x0 = HP.l[0] - 40; for (const [x, b] of [[x0 + 20, 1130], [-900, 1130]]) { beam(g, x, y + 60, x, b, 34); g.fillStyle = '#8b8577'; g.fillRect(x - 46, 1112, 92, 20); } beam(g, x0 + 30, 900, -910, 60, 15); beam(g, x0 + 30, 60, -910, -560, 15); beam(g, -900, -330, -400, y + 86, 22);
+      const y = CG.FEED_Y, x1 = CG.FEED_X, x0 = HP.l[0] - 40; for (const [x, b] of [[x0 + 20, 1130], [-900, 1130]]) { beam(g, x, y + 60, x, b, 34); g.fillStyle = '#8b8577'; g.fillRect(x - 46, 1112, 92, 20); } beam(g, x0 + 30, 900, -910, 60, 15); beam(g, x0 + 30, 60, -910, -560, 15); beam(g, -900, -330, -400, y + 86, 22);
+      ladder(g, -935 - 200 / sim.mmpx, y + 88, 1130, sim.mmpx);
       beam(g, HP.R[0] + 26, HP.R[1] + 60, HP.R[0] - 60, y + 40, 26); beam(g, HP.L[0] + 40, HP.L[1] + 120, x0 + 10, y + 40, 26);
       const c = g.createLinearGradient(0, y + 30, 0, y + 92); c.addColorStop(0, '#a0a6ac'); c.addColorStop(0.15, '#666b72'); c.addColorStop(1, '#34373c'); g.fillStyle = c; g.fillRect(x0, y + 34, x1 - 34 - x0, 56); g.fillStyle = 'rgba(6,8,16,.5)'; for (let x = x0 + 10; x < x1 - 100; x += 74) { pathOf(g, [[x + 8, y + 82], [x + 34, y + 44], [x + 60, y + 82]]); g.fill(); }
       // far side of the hopper and of the skirts along the feeder
@@ -477,6 +479,7 @@
       const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
+      drawMan(sim, P.t || 0);
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); unspot(); glintN = 0; if (!RC_X.chips) drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
       head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
@@ -517,7 +520,7 @@
     stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0, kind: 'dumper' }, T1: 1, T2: 2, T3: 3, T4: 4 }; }   /* (T1..T4: the parts of a truck's visit, for the sound of it) */, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
   });
   ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => {
-    plantNear('coneWallB', -9400, CG.TERR - 10, -3000, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -9400, -3000)); plantNear('coneWallA', -3004, CG.TERR - 10, CG.EDGE + 2, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -3004, CG.EDGE, true));
+    plantNear('coneWallB', -9400, CG.TERR - 10, -3000, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -9400, -3000, false, this.mmpx)); plantNear('coneWallA', -3004, CG.TERR - 10, CG.EDGE + 2, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -3004, CG.EDGE, true, this.mmpx));
     plantNear('coneNear', -1020, 820, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneFeedB', -1700, -1500, -100, 1140, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -540, 620, 1700, 1140, () => ConeArt.productBack(ctx, this)); }); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly, this.hop.filter(b => b.user.rock).map(b => b.user), this.loader.load.filter(q => q.rock)) }, P.dt);
