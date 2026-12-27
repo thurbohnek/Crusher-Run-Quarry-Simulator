@@ -2075,5 +2075,15 @@ texts: {
 'More than one jaw': "Plus d'un concasseur à mâchoires",
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': "Garde l'ancien quand tu en achètes un nouveau, et choisis dans Matériel. Chacun a son camion, ses plaques et ses réglages.",
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'Pour Gros, il faut un PE-600 ou plus gros ; pour Gros trous, un PE-900 ou plus gros.',
-'Big holes needs a PE-900 or bigger.': 'Pour Gros trous, il faut un PE-900 ou plus gros.'
+'Big holes needs a PE-900 or bigger.': 'Pour Gros trous, il faut un PE-900 ou plus gros.',
+'You get {0} for it': 'Tu en tires {0}',
+'Yes, sell it': 'Oui, vendre',
+'The {0} is in {1}% condition. Tap again to sell it.': 'Le {0} est en état à {1}%. Appuie encore pour le vendre.',
+'Tap again to sell the {0}.': 'Appuie encore pour vendre le {0}.',
+'{n0} order you have taken can only be done with it.': '{n0} commande acceptée n’est possible qu’avec lui.',
+'{n0} orders you have taken can only be done with it.': '{n0} commandes acceptées ne sont possibles qu’avec lui.',
+'Your extra lines crush less without it.': 'Tes lignes supplémentaires concassent moins sans lui.',
+'{0} sold for {1}.': '{0} vendu pour {1}.',
+'Used jaws are worth more': 'Les concasseurs d’occasion valent plus',
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un concasseur bien entretenu vaut jusqu’à 60% de son prix. Fais-le reprendre, ou vends-le plus tard dans Matériel.'
 } });

@@ -23,7 +23,7 @@ const old = JSON.parse(JSON.stringify(Career.newGame('Old Co'))); delete old.eco
 mem.rc_save_v5 = JSON.stringify(old);
 const o = Career.load();
 ok(o && o.econ === 1, 'a save from before the change loads with econ 1');
-ok(Career.priceOf(o, cone) === cone.price && Career.tierOffer(o).price === Math.round(TIERS[3].price - TIERS[2].price * 0.32), 'old save: old prices for equipment and the next crusher');
+ok(Career.priceOf(o, cone) === cone.price && Career.tierOffer(o).price === TIERS[3].price - Career.jawWorth(o, 2), 'old save: old prices for equipment and the next crusher');
 ok(Career.moveCost(o, q1) === q1.move && Career.grandT(o) === 200000 && Career.starDays(o).join() === '220,320', 'old save: old moving cost, 200,000 t and old star limits');
 Career.nextGoal(o); ok(/200,000 t/.test(Career.GOALS.find(g => g.id === 'grand').how), 'the grand goal text says 200,000 t for an old save');
 Career.store(o); const o2 = Career.load();

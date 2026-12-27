@@ -2066,5 +2066,15 @@ texts: {
 'More than one jaw': 'Mais de um britador de mandíbulas',
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': 'Fique com o antigo ao comprar um novo e escolha entre eles em Equipamento. Cada um tem o próprio caminhão, mandíbulas e ajustes.',
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'Grosso precisa de um PE-600 ou maior; Furos grandes, de um PE-900 ou maior.',
-'Big holes needs a PE-900 or bigger.': 'Furos grandes precisa de um PE-900 ou maior.'
+'Big holes needs a PE-900 or bigger.': 'Furos grandes precisa de um PE-900 ou maior.',
+'You get {0} for it': 'Você recebe {0} por ele',
+'Yes, sell it': 'Sim, vender',
+'The {0} is in {1}% condition. Tap again to sell it.': 'O {0} está com {1}% de condição. Toque de novo para vender.',
+'Tap again to sell the {0}.': 'Toque de novo para vender o {0}.',
+'{n0} order you have taken can only be done with it.': '{n0} pedido aceito só pode ser feito com ele.',
+'{n0} orders you have taken can only be done with it.': '{n0} pedidos aceitos só podem ser feitos com ele.',
+'Your extra lines crush less without it.': 'Suas linhas extras britam menos sem ele.',
+'{0} sold for {1}.': '{0} vendido por {1}.',
+'Used jaws are worth more': 'Britadores usados valem mais',
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Um britador bem cuidado vale até 60% do preço. Dê na troca ou venda depois em Equipamento.'
 } });

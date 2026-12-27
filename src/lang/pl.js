@@ -2071,5 +2071,15 @@ texts: {
 'More than one jaw': 'Więcej niż jedna kruszarka szczękowa',
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': 'Zatrzymaj starą, gdy kupujesz nową, i wybieraj w zakładce Sprzęt. Każda ma własny pojazd, płyty i ustawienia.',
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'Grubo wymaga PE-600 lub większej, Duże otwory PE-900 lub większej.',
-'Big holes needs a PE-900 or bigger.': 'Duże otwory wymagają PE-900 lub większej.'
+'Big holes needs a PE-900 or bigger.': 'Duże otwory wymagają PE-900 lub większej.',
+'You get {0} for it': 'Dostajesz za nią {0}',
+'Yes, sell it': 'Tak, sprzedaj',
+'The {0} is in {1}% condition. Tap again to sell it.': '{0}: stan {1}%. Stuknij jeszcze raz, żeby sprzedać.',
+'Tap again to sell the {0}.': 'Stuknij jeszcze raz, żeby sprzedać: {0}.',
+'{n0} order you have taken can only be done with it.': 'Tylko nią zrobisz {n0} {n0|przyjęte zlecenie|przyjęte zlecenia|przyjętych zleceń}.',
+'{n0} orders you have taken can only be done with it.': 'Tylko nią zrobisz {n0} {n0|przyjęte zlecenie|przyjęte zlecenia|przyjętych zleceń}.',
+'Your extra lines crush less without it.': 'Bez niej dodatkowe linie kruszą mniej.',
+'{0} sold for {1}.': '{0}: sprzedano za {1}.',
+'Used jaws are worth more': 'Używane kruszarki są więcej warte',
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Zadbana kruszarka jest warta do 60% swojej ceny. Oddaj ją w rozliczeniu albo sprzedaj później w zakładce Sprzęt.'
 } });

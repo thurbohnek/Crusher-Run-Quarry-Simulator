@@ -51,7 +51,7 @@ if (OLD) {
     for (let d = 0; d < 45; d++) {
       if (d % 4 === 0 && s.offers.length) C.acceptOffer(s, s.offers[0].id);
       if (d === 10) for (const u of OLD.UPGRADES) if (u.id !== 'detector' && u.req(s) && !C.owned(s, u.id)) out.push(u.id + ':' + C.priceOf(s, u) + ':' + C.buyUpgrade(s, u.id));
-      if (d === 20) { s.money += 30e6; out.push('tier:' + JSON.stringify(C.tierOffer(s) && { n: C.tierOffer(s).next.name, p: C.tierOffer(s).price })); C.buyTier(s); }
+      if (d === 20) { s.money += 30e6; out.push('tier:' + JSON.stringify(C.tierOffer(s) && { n: C.tierOffer(s).next.name, list: C.tierPrice(s, C.tierOffer(s).next) })); C.buyTier(s); s.money = 20e6; }   // (what the old crusher fetches was changed on purpose, 27.12.2026)
       if (d === 30) { s.stats.totalT = 260000; }
       const rep = C.endDay(s, fakeD(s.prodAvg * (0.8 + (d % 5) * 0.1)), null);
       C.checkGoals(s, null);
@@ -117,7 +117,7 @@ if (OLD) {
   ok(Career.loanLimit(s) === lim && Career.machineValue(s) === mv, 'no windfall: the machines are worth what they cost (loan limit ' + lim + ')');
   const res2 = Career.rescueTerms(Object.assign(JSON.parse(JSON.stringify(s)), { money: -400000 }));
   ok(JSON.stringify(res2.sold.map(x => x.v)) === JSON.stringify(res.sold.map(x => x.v)), 'no windfall in a rescue sale');
-  const to2 = Career.tierOffer(s); ok(to2 && to2.next.id === 4 && to2.trade === Math.round(TIERS[3].price * 0.32), 'trade-in of the PE-1200 at what it cost; the PE-1500 is offered');
+  const to2 = Career.tierOffer(s); ok(to2 && to2.next.id === 4 && to2.trade > TIERS[3].price * 0.34 && to2.trade < TIERS[3].price * 0.8, 'trade-in of the PE-1200 at what it cost; the PE-1500 is offered');
   const u = UPGRADES.find(u => u.id === 'vfd'); ok(Career.priceOf(s, u) === u.price * 6, 'a new purchase pays the new price (×6)');
   s.up.vfd = true; ok(Career.machineValue(s) > mv + u.price * 0.6 * 5, 'something bought after the upgrade is worth its new price');
   ok(s.veteran && s.veteran.totalT === 123456 && s.cos.own.includes('bronze'), 'Veteran badge and Founder\'s bronze');

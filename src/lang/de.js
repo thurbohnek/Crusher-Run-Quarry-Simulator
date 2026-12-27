@@ -1179,5 +1179,15 @@ texts: {
 'More than one jaw': 'Mehr als ein Backenbrecher',
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': 'Behalte den alten Brecher, wenn du einen neuen kaufst, und wähle unter Ausrüstung. Jeder hat sein eigenes Fahrzeug, eigene Backen und Einstellungen.',
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'Grob braucht einen PE-600 oder größer, Großbohrlöcher einen PE-900 oder größer.',
-'Big holes needs a PE-900 or bigger.': 'Großbohrlöcher braucht einen PE-900 oder größer.'
+'Big holes needs a PE-900 or bigger.': 'Großbohrlöcher braucht einen PE-900 oder größer.',
+'You get {0} for it': 'Du bekommst {0} dafür',
+'Yes, sell it': 'Ja, verkaufen',
+'The {0} is in {1}% condition. Tap again to sell it.': 'Der {0} ist zu {1}% in Ordnung. Tippe noch einmal zum Verkaufen.',
+'Tap again to sell the {0}.': 'Tippe noch einmal, um den {0} zu verkaufen.',
+'{n0} order you have taken can only be done with it.': '{n0} angenommener Auftrag geht nur mit ihm.',
+'{n0} orders you have taken can only be done with it.': '{n0} angenommene Aufträge gehen nur mit ihm.',
+'Your extra lines crush less without it.': 'Deine Zusatzlinien brechen ohne ihn weniger.',
+'{0} sold for {1}.': '{0} für {1} verkauft.',
+'Used jaws are worth more': 'Gebrauchte Brecher sind mehr wert',
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ein gepflegter Brecher bringt bis zu 60% seines Preises. Gib ihn in Zahlung oder verkaufe ihn später unter Ausrüstung.'
 } });

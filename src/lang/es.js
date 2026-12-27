@@ -2065,5 +2065,15 @@ texts: {
 'More than one jaw': 'Más de una trituradora de mandíbulas',
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': 'Quédate con la vieja cuando compres una nueva y elige entre ellas en Equipos. Cada una tiene su camión, sus placas y sus ajustes.',
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'Grueso necesita una PE-600 o mayor; Barrenos grandes, una PE-900 o mayor.',
-'Big holes needs a PE-900 or bigger.': 'Barrenos grandes necesita una PE-900 o mayor.'
+'Big holes needs a PE-900 or bigger.': 'Barrenos grandes necesita una PE-900 o mayor.',
+'You get {0} for it': 'Te dan {0} por ella',
+'Yes, sell it': 'Sí, vender',
+'The {0} is in {1}% condition. Tap again to sell it.': 'La {0} está al {1}%. Toca otra vez para venderla.',
+'Tap again to sell the {0}.': 'Toca otra vez para vender la {0}.',
+'{n0} order you have taken can only be done with it.': '{n0} pedido aceptado solo se puede hacer con ella.',
+'{n0} orders you have taken can only be done with it.': '{n0} pedidos aceptados solo se pueden hacer con ella.',
+'Your extra lines crush less without it.': 'Tus líneas extra trituran menos sin ella.',
+'{0} sold for {1}.': '{0} vendida por {1}.',
+'Used jaws are worth more': 'Las trituradoras usadas valen más',
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Una trituradora bien cuidada vale hasta el 60% de su precio. Entrégala como parte del pago o véndela después en Equipos.'
 } });

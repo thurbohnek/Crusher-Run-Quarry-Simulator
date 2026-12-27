@@ -2021,5 +2021,15 @@ texts: {
 'More than one jaw': 'Birden fazla çeneli kırıcı',
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': 'Yenisini alırken eskisini tut ve Ekipman bölümünden seç. Her birinin kendi kamyonu, astarları ve ayarları var.',
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'İri için PE-600 veya daha büyüğü, Büyük delik için PE-900 veya daha büyüğü gerekir.',
-'Big holes needs a PE-900 or bigger.': 'Büyük delik için PE-900 veya daha büyüğü gerekir.'
+'Big holes needs a PE-900 or bigger.': 'Büyük delik için PE-900 veya daha büyüğü gerekir.',
+'You get {0} for it': 'Karşılığında {0} alırsın',
+'Yes, sell it': 'Evet, sat',
+'The {0} is in {1}% condition. Tap again to sell it.': '{0} durumu: %{1}. Satmak için tekrar dokun.',
+'Tap again to sell the {0}.': 'Satmak için tekrar dokun: {0}.',
+'{n0} order you have taken can only be done with it.': 'Aldığın {n0} sipariş yalnızca bununla yapılabilir.',
+'{n0} orders you have taken can only be done with it.': 'Aldığın {n0} sipariş yalnızca bununla yapılabilir.',
+'Your extra lines crush less without it.': 'Ek hatların onsuz daha az kırar.',
+'{0} sold for {1}.': '{0} satıldı: {1}.',
+'Used jaws are worth more': 'Kullanılmış kırıcılar daha değerli',
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': "Bakımlı bir kırıcı fiyatının %60'ına kadar eder. Takasa ver ya da sonra Ekipman bölümünden sat."
 } });

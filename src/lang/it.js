@@ -2065,5 +2065,15 @@ texts: {
 'More than one jaw': 'Più di un frantoio a mascelle',
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': 'Tieni quello vecchio quando ne compri uno nuovo, e scegli in Attrezzature. Ognuno ha il suo mezzo, le sue piastre e le sue regolazioni.',
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'Per Grossa serve un PE-600 o più grande, per Fori grandi un PE-900 o più grande.',
-'Big holes needs a PE-900 or bigger.': 'Per Fori grandi serve un PE-900 o più grande.'
+'Big holes needs a PE-900 or bigger.': 'Per Fori grandi serve un PE-900 o più grande.',
+'You get {0} for it': 'Ricevi {0} in cambio',
+'Yes, sell it': 'Sì, vendi',
+'The {0} is in {1}% condition. Tap again to sell it.': '{0}: condizioni al {1}%. Tocca ancora per vendere.',
+'Tap again to sell the {0}.': 'Tocca ancora per vendere: {0}.',
+'{n0} order you have taken can only be done with it.': '{n0} ordine accettato si può fare solo con questo.',
+'{n0} orders you have taken can only be done with it.': '{n0} ordini accettati si possono fare solo con questo.',
+'Your extra lines crush less without it.': 'Senza, le tue linee extra frantumano meno.',
+'{0} sold for {1}.': '{0} venduto per {1}.',
+'Used jaws are worth more': 'I frantoi usati valgono di più',
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un frantoio ben tenuto vale fino al 60% del suo prezzo. Dallo in permuta o vendilo più tardi in Attrezzature.'
 } });

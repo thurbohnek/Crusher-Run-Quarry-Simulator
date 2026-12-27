@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – brukte knusere er verdt mer, og kan selges (Ørjan ba om det kl. 19.55; bare `main`)
+- Innbytte: 60 % av prisen i god stand ned til 35 % utslitt (lager, plater, reimer), med hydraulikk og belter medregnet. Før alltid 32 %. PE-400 er uendret, så starten av spillet går i samme tempo.
+- En knuser som står kan selges under Equipment («Sell it» + bekreftelse). Spilleren får se tilstanden, og beskjed hvis en bestilling bare kan gjøres med den eller ekstralinjene taper på det. Den i bruk kan ikke selges.
+- Knappen for innbytte viser hva man får. Kjøpt på nytt etter salg regnes med dagens pris. Tekster på alle åtte språk.
+- econ6_test: sammenligningen med gammel kode ser bort fra innbyttesummen, resten må fortsatt være likt.
+- Målt av Ørjan i appen (3cd910a eller nyere): 56 bilder/s med tipping, 57 med 60-tonneren, 25–27 MB.
+
 ## 27.12.2026 kl. 16.40 – knuseren bestemmer utstyret, ekte tipping, gjennomspilling
 - Ørjan (video 9378): «Spillet bør vite hva som hører til hvilke knuser», og lasset spawnet fra et punkt. Tre agenter: sw-tip, sw-match, sw-play.
 - **Dumper etter kjeft** (`truckFor`, machine.js): traktor PE-400 (25 t hvis det er alt han eier), 25 t PE-600, 40 t PE-900, 60 t PE-1200/1500. Hver kjeft husker egen sprengning, mating, snitt, restlass og forespørsler. Ekstralinjer, kjegle og marked følger den største kjeften han eier. Butikken sier fra når utstyr ikke passer. `fit_test.js`.

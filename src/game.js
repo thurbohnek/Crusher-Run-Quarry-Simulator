@@ -924,7 +924,7 @@
   }
   // a bigger jaw: the one in use goes in part exchange, or he keeps both
   function jawBtns(o) {
-    const B = (price, keep, lab) => `<button class="btn sm buy wide two ${save.money >= price ? keep ? '' : 'pri' : 'short'}" data-tier="${o.id[1]}" ${keep ? 'data-keep="1"' : ''}><small>${lab}</small>${kr(price)}</button>`;
+    const B = (price, keep, lab) => `<button class="btn sm buy wide two ${save.money >= price ? keep ? '' : 'pri' : 'short'}" data-tier="${o.id[1]}" ${keep ? 'data-keep="1"' : ''}><small>${lab}</small>${kr(price)}${keep ? '' : `<small>You get ${kr(o.trade.kr)} for it</small>`}</button>`;
     return B(o.price, 0, `Trade in the ${TIERS[save.tier].name}`) + B(o.keep, 1, 'Keep both');
   }
   // the parts still missing on a machine he owns, each with its price
@@ -946,7 +946,7 @@
     const own = o.state === 'own', have = o.state === 'have', open = shopOpen === id, many = save.jaws && /^T/.test(id);
     return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''} ${id === 'T4' ? 'wide' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${picOf(id)}<em>${kind}</em>${own || have ? '<span class="chip run">Yours</span>' : ''}</button>
       <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${crewed ? '<div class="spec">Run it yourself: coming soon</div>' : ''}${o.state === 'buy' ? offerNote(o) : ''}
-      <div class="end">${own ? `<span class="mine">${many ? '✓ In use' : '✓ Yours'}</span>` : have ? `<button class="btn sm wide" data-usejaw="${id[1]}">Use this one</button>` : o.keep ? jawBtns(o) : o.state === 'buy' || o.state === 'econ' ? offerBtn(o, true) : `<span class="mine">${whyNot(o)}</span>`}</div></div>${open ? crusherMore(id, o) : ''}`;
+      <div class="end">${own ? `<span class="mine">${many ? '✓ In use' : '✓ Yours'}</span>` : have ? `<button class="btn sm wide" data-usejaw="${id[1]}">Use this one</button><button class="btn sm wide two" data-selljaw="${id[1]}"><small>Sell it</small>${kr(Career.jawWorth(save, +id[1]))}</button>` : o.keep ? jawBtns(o) : o.state === 'buy' || o.state === 'econ' ? offerBtn(o, true) : `<span class="mine">${whyNot(o)}</span>`}</div></div>${open ? crusherMore(id, o) : ''}`;
   }
   // one card for the cone, with its three sizes under each other
   function coneCard() {
@@ -990,6 +990,17 @@
     const sure = (b, o) => { if (!o.trade || /^T/.test(o.trade.id) || b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'Yes, swap'; toast(`It takes the place of your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'}. Tap again to swap.`, 3600); return false; };
     el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { const keep = !!b.dataset.keep, o = Career.offer(save, 'T' + b.dataset.tier); if (!tapOk() || short(keep ? { price: o.keep } : o)) return; const was = save.tier, told = ordersLost(); if (Career.buyTier(save, +b.dataset.tier, keep) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); if (save.jaws && save.jaws[was]) toast(`${TIERS[save.tier].name} delivered and in use. Your ${TIERS[was].name} stays in the yard: choose between them here.`, 5200, 'good'); else toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); told(); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-usejaw]').forEach(b => b.onclick = () => { if (tapOk()) takeJaw(+b.dataset.usejaw); });
+    // sold for good: asked once more, with its condition and what goes with it
+    el.querySelectorAll('[data-selljaw]').forEach(b => b.onclick = () => {
+      if (!tapOk()) return; const id = +b.dataset.selljaw, name = TIERS[id].name, v = Career.jawWorth(save, id);
+      if (!b.dataset.sure) {
+        const L = Career.jawLoss(save, id); b.dataset.sure = 1; b.textContent = 'Yes, sell it';
+        toast(id ? `The ${name} is in ${Math.round(Career.jawState(save, id) * 100)}% condition. Tap again to sell it.` : `Tap again to sell the ${name}.`, 3600);
+        if (L.orders) toast(`${fmt.pl(L.orders, 'order')} you have taken can only be done with it.`, 4200, 'bad'); if (L.lines) toast('Your extra lines crush less without it.', 3600, 'bad'); return;
+      }
+      if (Career.sellJaw(save, id) === 'ok') { studioEv('selljaw', { tier: id }); Sound.ui('cash'); tq.length = 0; tCur = null; toastNow(`${name} sold for ${kr(v)}.`, 3000, 'good'); }
+      Career.store(save); renderOffice();
+    });
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
     el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
@@ -1106,6 +1117,7 @@
   const NEWS = [
     { when: 'December 2026', items: [
       ['More than one jaw', 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.'],
+      ['Used jaws are worth more', 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.'],
       ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment.'],
       ['More languages', 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.'],
       ['A new look', 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.'],

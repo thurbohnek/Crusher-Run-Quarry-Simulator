@@ -799,7 +799,26 @@ const Career = (() => {
   function tierValue(s) { return (TIERS[s.tier].price || 180000) * paidK(s, 'tier'); }
   const hasJaw = (s, id) => s.tier === id || !!(s.jaws && s.jaws[id]), topJaw = (s) => Math.max(s.tier, ...Object.keys(s.jaws || {}).map(Number));
   // the jaw in use goes in part exchange for a bigger one, or he pays the full price and keeps both. For a smaller one it is always kept
-  const jawTrade = (s, T) => T.id < s.tier ? 0 : Math.round(tierValue(s) * TRADE);
+  const jawTrade = (s, T) => T.id < s.tier ? 0 : jawWorth(s, s.tier);
+  // what a used jaw fetches, in part exchange or sold from the yard: 60% of what it cost in perfect order, down to 35% worn out, with what was
+  // bought for it. The PE-400 is an old machine from the start and always fetches the same (it sets the pace of the first days)
+  function jawState(s, id) { const j = id === s.tier ? s : s.jaws && s.jaws[id]; return j ? 0.45 * j.bearing + 0.35 * plateLife(j) + 0.2 * j.vbelt : 0; }
+  function jawWorth(s, id) {
+    const T = TIERS[id], own = id === s.tier ? s.up : s.jaws && s.jaws[id]; if (!T || !own) return 0;
+    const kit = (k) => valueOf(Object.assign({}, s, { tier: id }), UPGRADES.find(u => u.id === k)), cost = (T.price || 180000) * (oldJaw(s, id) ? 1 : ek(s));
+    if (!id) return Math.round(cost * TRADE);
+    return Math.round((cost + (own.hydro && !T.hydroStd ? kit('hydro') : 0) + (own.mobile ? kit('mobile') : 0)) * (0.35 + 0.25 * clamp(jawState(s, id), 0, 1)));
+  }
+  // sells a jaw that stands in the yard; the one in use cannot be sold
+  function sellJaw(s, id) {
+    if (id === s.tier || !s.jaws || !s.jaws[id]) return 'no'; s.money += jawWorth(s, id);
+    const o = Object.assign({}, s.jaws); delete o[id]; if (Object.keys(o).length) s.jaws = o; else delete s.jaws; return 'ok';
+  }
+  // what he loses with it besides the money: the orders only that one can fill, and whether the extra lines keep its pace
+  function jawLoss(s, id) {
+    const t = Object.assign({}, s, { jaws: Object.assign({}, s.jaws) }); delete t.jaws[id];
+    return { orders: s.contracts.filter(c => !canFinish(s, c) && jawFor(s, c) !== null && jawFor(t, c) === null).length, lines: !!s.up.lines && lineJaw(s) === id };
+  }
   function machineValue(s) {   // the machines at the quarry you run: those under a manager are not security for a loan
     let v = tierValue(s); for (const k in s.jaws || {}) v += (TIERS[k].price || 180000) * (oldJaw(s, +k) ? 1 : ek(s)) + (s.jaws[k].mobile ? valueOf(Object.assign({}, s, { tier: +k }), UPGRADES.find(u => u.id === 'mobile')) * 0.6 : 0) + (s.jaws[k].hydro ? valueOf(Object.assign({}, s, { tier: +k }), UPGRADES.find(u => u.id === 'hydro')) * 0.6 : 0);
     for (const u of UPGRADES) if (bought(s, u.id)) v += valueOf(s, u) * 0.6;
@@ -955,6 +974,7 @@ const Career = (() => {
   // the other jaws that can fill an order he has taken, the biggest first (null: none)
   function jawFor(s, o) { for (const id of Object.keys(s.jaws || {}).map(Number).sort((a, b) => b - a)) { const v = asJaw(s, id); v.at = undefined; if (['ok', 'do'].includes(checklist(v, o, true).state)) return id; } return null; }
   function putTier(s, next, keep) {
+    const V = s.veteran; if (V && V.tier === next.id) V.tier = null; if (V && Array.isArray(V.jaws)) V.jaws = V.jaws.filter(x => x !== next.id);   // bought again at today's price: today's value
     const stow = keep || next.id < s.tier; if (stow) { markHist(s); stowJaw(s); s.guard = 1; delete s.lastMain; delete s.carryT; s.greased = false; s.lastGrease = s.day - 1; s.blastPlan = 'normal'; s.prodAvg = 0; s.feedLv = 3; delete s.feedMm; delete s.lastHist; delete s.lastCss; }
     s.tier = next.id;
     s.wearM = null; s.wearF = null; s.plates0 = 0; s.hiMn = false; s.turnedM = s.turnedF = false; s.up.hydro = !!next.hydroStd; s.up.mobile = false; s.bench = 'mixed'; s.spareToggle = 0;
@@ -1614,7 +1634,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useJaw, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
