@@ -1082,6 +1082,8 @@ const Render = (() => {
     };
     return K;
   }
+  // where the transformer station begins: wholly to the left of the crusher (behind it the posts of its fence were pale stripes in the sky)
+  const powerX = (sim) => { const mm = sim.mmpx, q = (Look.on ? Look.size(sim, 1130) : 1) / mm; return Math.min(sim.stacker().head.x + 1500 / mm, -130 - 9400 * q); };
   // behind the stockpiles, beside the screen: the bigger cones (up.cone 1: 250 kW, 2: 600 kW) in place of the first one, and the washing plant
   function drawBigPlant(sim, C) {
     const up = sim.up, lv = up.kjegle && !Yard.on(sim) ? up.cone || 0 : 0; if (!(lv || up.screen2 || up.power)) return;
@@ -1109,7 +1111,7 @@ const Render = (() => {
       sign(hx - P(7700 + (k - 1) * 2600), gy - P(6300 * k), 'CONE');
     }
     // the transformer station: a fenced yard with a transformer, insulators and a pylon carrying the line in
-    if (up.power) at(hx + P(1500), gy, 0, () => {
+    if (up.power) at(powerX(sim), gy, 0, () => {
       if (!Yard.on(sim)) {   // (with the other machines on their bench the pylon stands up there)
       line('#7d8388', 170, [900, 0], [1500, 13500]); line('#7d8388', 170, [2700, 0], [2100, 13500]); for (let i = 0; i < 6; i++) { const a = 900 + i * 100, b = 2700 - i * 100, y = i * 2200; line('#8a9095', 80, [a, y], [b - 100, y + 2200]); line('#8a9095', 80, [b, y], [a + 100, y + 2200]); }
       line('#7d8388', 190, [-700, 11600], [4300, 11600]); line('#7d8388', 190, [-100, 13200], [3700, 13200]);
@@ -1218,7 +1220,7 @@ const Render = (() => {
       g.fillStyle = '#4a4d50'; g.beginPath(); g.arc(P1.x, P1.y + 6, 26, 0, TAU); g.fill(); g.beginPath(); g.arc(P0.x, P0.y + 6, 22, 0, TAU); g.fill();
       void ux; void uy; } }; conveyor();
     // the transformer station and its pylon stand behind the conveyor, but are painted with the plant, after it: the piece of conveyor before it once more
-    const overPower = () => { if (!sim.up.power) return; const x = sim.stacker().head.x + 1500 / mm, q = (Look.on ? Look.size(sim, 1130) : 1) / mm; g.save(); g.beginPath(); g.rect(x - 1000 * q, 1130 - 9000 * q, 10500 * q, 9000 * q); g.clip(); conveyor(); g.restore(); };
+    const overPower = () => { if (!sim.up.power) return; const x = powerX(sim), q = (Look.on ? Look.size(sim, 1130) : 1) / mm; g.save(); g.beginPath(); g.rect(x - 1000 * q, 1130 - 9000 * q, 10500 * q, 9000 * q); g.clip(); conveyor(); g.restore(); };
     // things that give the scale: a 20 l jerrycan, a shovel against the plinth, a cone, hard hat on a hook
     const P = (v) => v / mm;
     const ground = 1130;
@@ -2767,6 +2769,7 @@ const Render = (() => {
       // the whole sheet first, 2 Mpx a time. It waits for the next picture)
       if (prepAt !== frameNo) prepAll(null, L, weather); if (r.pf !== frameNo) { r.pf = frameNo; if (staleSprite(r) || cellNeed(r, b.a, 0, L, view.camZ * RS)) lateStones.push({ b, q: QK, z: view.camZ }); }
     }
+    if (cellQ.length) runCells();   // (not left to the first cell that is copied: when no stone has one yet, none is, and they all stood without light until something lay on the belt)
     if (hid(x, y, r.rad * 1.2)) return;
     if (r.cv && r.pcv) r.pcv = null;   // own sprite ready: let the parent's go
     const l = cellOf(r);
@@ -3118,6 +3121,6 @@ const Render = (() => {
   let toolC = null;
   /*PLANTS*/
   LookM.bind({ off, drop, pat, makeNoise, seen });
-  Look.bind({ yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
+  Look.bind({ powerX, yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
   return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();

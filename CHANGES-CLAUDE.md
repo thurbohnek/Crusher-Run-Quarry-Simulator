@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 11.20 – lyset på steinene kom for sent, og gjerdet bak svinghjulet
+- Målt i appen (eceaf48): PE-1500 57 bilder/s, 27 MB.
+- Ørjans videoer 9368/9369: steinene var flate de første 7–14 sekundene, så fikk alle lys på én gang med et hakk på 51–149 ms. Lysbildene ble malt først når et ferdig lysbilde ble kopiert; hadde ingen stein et, sto alle i kø til noe lå på båndet (tidlig lader, tomt bånd). Nå males de før første stein. Ny test `first_light_test.js` (0 av 16 før).
+- Trafoanlegget står alltid helt til venstre for knuseren. På PE-400 sto gjerdet bak svinghjulet og så ut som blasse striper i himmelen.
+
 ## 27.12.2026 kl. 11.00 – bytte inn eller beholde begge
 - Når man kjøper en større kjeft, er det to knapper: «Trade in the …» (pris med innbytte, som før) og «Keep both» (full pris). Innbyttet gjelder kjeften som er i bruk. Kjøp av en mindre: full pris, den store blir stående. Oppdatert `jaws_test.js`; to nye tekster på åtte språk.
 
