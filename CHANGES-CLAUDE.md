@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – What's new-kort på versjonen spillerne har (Ørjan ba om det kl. 16.00)
+- Kortet kommer én gang per telefon, på kontoret, for et firma som har spilt minst ett skift: språkvalg (English / Türkçe (Beta)) rett i kortet, og hva magneten gjør, ikke gjør og hva som er nytt. Nye spillere får det ikke.
+- Settings → «See what's new» åpner det igjen. Tilbakeknappen lukker det. Gamle firmaer får dette først, så tilbudet om den lengre økonomien.
+- Åtte nye tekster på tyrkisk. Ny test `test/news_test.js`.
+
 ## 27.12.2026 – tyrkisk og magneten, lagt på versjonen spillerne har (Ørjan ba om det kl. 15.07)
 - Tyrkisk (Beta): velges av seg selv på en telefon med tyrkisk, ellers i Settings → Language. Språkmotoren fra `main`, 34 gamle tekster oversatt i tillegg. Engelsk er uendret. Ikke lest av noen med tyrkisk som morsmål.
 - Overband magnet: butikkteksten sier at den henger etter kjeften og ikke kan redde toggle plate, og hva som hjelper. Melding når den tar stål, forklaring når plata ryker, rettet råd fra formannen, større magnet med lampe på PE-400.

@@ -2055,5 +2055,13 @@ texts: {
 'More than one jaw': 'Birden fazla çeneli kırıcı',
 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.': 'Yenisini alırken eskisini tut ve Ekipman bölümünden seç. Her birinin kendi kamyonu, astarları ve ayarları var.',
 'Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.': 'İri için PE-600 veya daha büyüğü, Büyük delik için PE-900 veya daha büyüğü gerekir.',
-'Big holes needs a PE-900 or bigger.': 'Büyük delik için PE-900 veya daha büyüğü gerekir.'
+'Big holes needs a PE-900 or bigger.': 'Büyük delik için PE-900 veya daha büyüğü gerekir.',
+'The game now speaks Turkish too. Tap your language. You can change it any time in Settings.': 'Oyun artık Türkçe de konuşuyor. Dilini seç. İstediğin zaman Ayarlar\'dan değiştirebilirsin.',
+'What it does.': 'Ne yapar?',
+'It hangs over the belt, after the jaw, and lifts off steel before it ends up in the delivery. The steel is sold as scrap.': 'Bandın üstünde, çeneden sonra durur ve çeliği teslimata karışmadan alır. Çelik hurda olarak satılır.',
+'What it cannot do.': 'Ne yapamaz?',
+'It cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.': 'Çeliğin mafsal plakasını kırmasını önleyemez. Çeliği çeneye ulaşmadan zincirle ya da levyeyle çıkar ve Atölye\'de yedek plaka bulundur.',
+'You see it work.': 'Çalıştığını görürsün.',
+'You get a message when the magnet takes steel, and the magnet on the smallest crusher is bigger and has a lamp.': 'Mıknatıs çelik alınca bir mesaj gelir. En küçük kırıcıdaki mıknatıs da artık daha büyük ve lambalı.',
+'Language': 'Dil'
 } });

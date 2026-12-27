@@ -708,7 +708,8 @@
   const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off';
   function settingsHTML() {
     const snd = soundOn(), two = save && save.speed === 2;
-    return `<h3 translate="no">🌐 Language</h3><div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
+    return `<h3>What's new</h3><div class="row"><button class="btn sm" id="sNews">See what's new</button></div>
+      <h3 translate="no">🌐 Language</h3>${langRow()}
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
       <p class="muted" id="sndSt2"></p>
@@ -741,7 +742,7 @@
     $('sBeta').onclick = () => { $('sBeta').disabled = true; $('sBeta').textContent = 'Loading …'; if (save) Career.store(save); Studio.dev(on); L.channel(on ? 'beta' : ''); setTimeout(() => { if (betaOn() !== on) Studio.dev(!on); if ($('sBeta')) $('sBeta').parentNode.remove(); }, 25000); };
   }
   function wireSettings(redraw) {
-    $('sAbout').onclick = aboutTap;
+    $('sAbout').onclick = aboutTap; $('sNews').onclick = newsCard;
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });
@@ -983,11 +984,38 @@
     return `<h3>Economy</h3><p class="muted">${esc(save.company)} runs on the original economy. The upgrade brings the PE-1500×2000, a 60 t hauler, armourstone and Grand Project II, and a longer game. It is optional and one way.</p>
       ${mode === 'shift' ? '<p class="muted">You can upgrade from the office, between shifts.</p>' : `<div class="row"><button class="btn sm" id="sEcon">See the upgrade</button></div>`}`;
   }
+  // ---------- What's new: once on each phone, in the office, and from Settings any time ----------
+  const NEWS_KEY = 'rc_news', NEWS_ID = '2026-12-27';
+  const langRow = () => `<div class="row" translate="no">${I18N.list.map(([k, n]) => `<button class="btn sm ${I18N.lang === k ? 'pri' : ''}" data-lang="${k}" lang="${k}">${n}</button>`).join('')}</div>`;
+  function newsSeen() { try { return localStorage.getItem(NEWS_KEY) === NEWS_ID; } catch (e) { return true; } }   // no storage: never, instead of every time
+  function newsMark() { try { localStorage.setItem(NEWS_KEY, NEWS_ID); } catch (e) { /* ignore */ } }
+  function newsCard() {
+    if ($('newsCard')) return; newsMark();
+    const d = document.createElement('div'); d.id = 'newsCard'; $('ovMain').parentNode.appendChild(d);
+    const draw = () => {
+      d.innerHTML = `<div class="pad"><h2>What's new</h2>
+      <h3>🌐 Language</h3><p class="lead">The game now speaks Turkish too. Tap your language. You can change it any time in Settings.</p>${langRow()}
+      <h3>Overband magnet</h3><ul class="wn">
+        <li><b>What it does.</b> It hangs over the belt, after the jaw, and lifts off steel before it ends up in the delivery. The steel is sold as scrap.</li>
+        <li><b>What it cannot do.</b> It cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.</li>
+        <li><b>You see it work.</b> You get a message when the magnet takes steel, and the magnet on the smallest crusher is bigger and has a lamp.</li></ul>
+      <button class="btn pri" id="newsOk">Continue</button></div>`;
+      d.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; studioEv('lang', { k: b.dataset.lang }); draw(); });
+      $('newsOk').onclick = () => { d.remove(); if (mode === 'office') renderOffice(); };
+      I18N.flush();
+    };
+    draw(); studioEv('news', {});
+  }
   let wnTries = 0;
   function whatsNewCheck() {
+    if (save && mode === 'office' && !fin && !newsSeen()) {
+      if (!(save.stats.days > 0)) newsMark();   // a new player: nothing here is news
+      else if ($('adCard') || $('wnCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }
+      else newsCard();
+    }
     if (!save || !Career.whatsNewDue(save)) return;
     if (mode !== 'office' || fin) return;   // never in a shift, on the report or in the finale
-    if ($('adCard') || $('wnCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
+    if ($('adCard') || $('wnCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
     save.whatsNew6 = 'seen'; Career.store(save); studioEv('whatsnew', { day: save.day });
     upgradeDialog('new');
   }
@@ -1166,6 +1194,7 @@
     if (kitDlg()) return true;   // a studio kit dialog is open: leave the game as it is
     if ($('wnLater')) { $('wnLater').click(); return true; }
     if ($('adCardOk')) { $('adCardOk').click(); return true; }
+    if ($('newsOk')) { $('newsOk').click(); return true; }
     if (!$('coach').classList.contains('hidden')) { $('coachSkip').click(); return true; }
     const ovOn = !$('ovMain').classList.contains('hidden');
     if (mode === 'shift') {
