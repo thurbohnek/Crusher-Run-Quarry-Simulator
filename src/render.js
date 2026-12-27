@@ -263,13 +263,16 @@ const Render = (() => {
     } };
     for (let y = 0; y < FH; y += 3) { rows(y, Math.min(FH, y + 3)); yield; }
     g.putImageData(id, 0, 40 * 0); yield;
+    if (!save && seed === 9) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= FW + 3; x += 3) g.lineTo(x, (B[0][0] - 1.1 + edge(x / ppm, 0) * 1.3 + (N.fbm(x * 0.09, 5.2, 3) - 0.5) * 0.9) * ppm); g.lineTo(FW, 0); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over'; }   // the turf ends in the open air
     // shading under each crest (the face leans back a little; the overhang casts a soft shadow)
     for (const [t0] of B) { const gr = g.createLinearGradient(0, t0 * ppm, 0, (t0 + 3) * ppm); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, t0 * ppm, FW, 3 * ppm); }
     // haul road ramp climbing diagonally across the lowest two benches
     { g.save(); g.globalAlpha = 0.85; const x0 = FW * 0.62; g.fillStyle = rgb(mixc(rc, [210, 200, 180], 0.35)); g.beginPath(); g.moveTo(x0, FH); g.lineTo(x0 + 80 * ppm, FH); g.lineTo(x0 + 140 * ppm, B[1][0] * ppm); g.lineTo(x0 + 128 * ppm, B[1][0] * ppm); g.closePath(); g.fill();
       g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.moveTo(x0 + 80 * ppm, FH); g.lineTo(x0 + 140 * ppm, B[1][0] * ppm); g.lineTo(x0 + 141 * ppm, B[1][0] * ppm + 4); g.lineTo(x0 + 82 * ppm, FH); g.fill(); g.restore(); }
     // trees and bushes along the rim
-    for (let x = 0; x < FW; x += 2 + N.r() * 5) {
+    // (not behind a machine of the plant: so close up they were a green blur, cut off flat at the top of the picture. The forest on the hills shows instead)
+    const plant = !save && seed === 9;
+    if (!plant) for (let x = 0; x < FW; x += 2 + N.r() * 5) {
       const y = (B[0][0] + edge(x / ppm, 0)) * ppm, h = (3 + N.r() * 9) * ppm * 0.6, birch = N.r() < 0.25;
       if (N.fbm(x * 0.004, 3.3, 2) < 0.38) continue;
       if (birch) { g.fillStyle = winter ? 'rgba(220,224,226,.9)' : rgb(mixc([92, 112, 58], [140, 150, 80], N.r())); g.beginPath(); g.ellipse(x, y - h * 0.6, h * 0.28, h * 0.45, 0, 0, TAU); g.fill(); g.fillStyle = '#d8d6cc'; g.fillRect(x - 0.6, y - h * 0.35, 1.2, h * 0.35); }
@@ -2247,7 +2250,7 @@ const Render = (() => {
     if (!DB.truck && !RC_X.truck) drawTruck(sim, weather);
     drawFxFront(L, dt);
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
-    drawWeather(weather, dt);
+    drawWeather(weather, dt, dryIn(sim, cam));
     // grade: warm/cool tint and a soft vignette
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // by day the 5 % tint is baked into the vignette (one full-screen pass instead of two); the light
@@ -3078,7 +3081,15 @@ const Render = (() => {
     }
     d.pp = S; d.pg = puffGen;
   }
-  function drawWeather(w, dt) {
+  // The machine is cut open towards us, so the room between the jaws (and the bowl and the head) has its side plate and roof in real life: no rain or snow is seen
+  // falling in there, only outside it and down into the opening. dry(x, y): is this point of the picture in there
+  function dryIn(sim, C) {
+    if (sim.isPlant) { const H = sim.hand, M = H && H.mouth; if (!M || sim.isPlant !== 'cone') return null; const x0 = C.ox + (M.x0 - 90) * C.Z, x1 = C.ox + (M.x1 + 90) * C.Z, y0 = C.oy + (M.y + 40) * C.Z, y1 = C.oy + 850 * C.Z; return (x, y) => x > x0 && x < x1 && y > y0 && y < y1; }
+    const G = Machine.G, xl = C.ox + (G.E0.x - 20) * C.Z, k = (G.FX - G.E0.x - 150) / (G.BOT - G.TOP), xr = C.ox + (G.FX + 30) * C.Z, y0 = C.oy + (G.TOP + 20) * C.Z, y1 = C.oy + (G.BOT + 20) * C.Z;
+    const p0 = C.ox + (G.BELT_X0 - 60) * C.Z, p1 = C.ox + (G.BELT_X1 + 50) * C.Z, y2 = C.oy + (G.BELT_Y + 50) * C.Z;   // (the pit with the belt is under the machine)
+    return (x, y) => y > y0 && (y < y1 ? x < xr && x > xl + (y - y0) * k : y < y2 && x > p0 && x < p1);
+  }
+  function drawWeather(w, dt, dry) {
     if (w.kind === 'rain' || w.kind === 'snow') {
       const snow = w.kind === 'snow';
       while (fxp.drops.length < (snow ? 90 : 140)) fxp.drops.push({ x: Math.random() * W, y: Math.random() * H, v: snow ? 60 + Math.random() * 60 : 900 + Math.random() * 500, s: Math.random() });
@@ -3087,6 +3098,7 @@ const Render = (() => {
       for (const d of fxp.drops) {
         d.y += d.v * dt; d.x += (snow ? Math.sin(d.y * 0.02 + d.s * 6) * 30 : -60) * dt;
         if (d.y > H) { d.y = -10; d.x = Math.random() * W; }
+        if (dry && (dry(d.x, d.y) || !snow && dry(d.x - 4, d.y + 18))) continue;
         if (snow) { const r = 1.4 + d.s * 1.8; ctx.moveTo(d.x + r, d.y); ctx.arc(d.x, d.y, r, 0, TAU); }
         else { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 4, d.y + 18); }
       }

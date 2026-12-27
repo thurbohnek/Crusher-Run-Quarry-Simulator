@@ -45,7 +45,7 @@
       QK = RS * clamp(Math.ceil(cam.zSettled * s * 4) / 4, 0.25, 1.5); ctx.setTransform(RS * Z, 0, 0, RS * Z, ox * RS + sx, oy * RS + sy); baseF = frameNo; back = 0; base = sim.isPlant === 'cone'; bz = RS * Z; bx = ox * RS + sx; by = oy * RS + sy; if (s === 1 && prepAt !== frameNo) prepAll(sim, L, weather); try { f(); } finally { base = b0; [bz, bx, by] = k0; } QK = q0; view.camZ = z0;
     };
     plantFresh = 0; sim.paint({ at, L, dt, t: opt.time || 0, weather }); nearWork();
-    ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt);
+    ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt, dryIn(sim, C));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const vk = cv.width + 'x' + cv.height;
     // (so soft that a quarter of the size is enough, as at the jaw)

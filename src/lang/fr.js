@@ -2093,5 +2093,13 @@ texts: {
 'A slab is wedged fast. Tap More, then Clear.': 'Une dalle est coincée à fond. Appuie sur « Plus », puis « Vider ».',
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Un gros bloc arrive. Mets « Débit » à 0 et fends-le à la masse avant qu’il tombe.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'L’alimentateur est arrêté : choisis « Masse » et frappe le gros bloc jusqu’à ce qu’il se fende. Puis remonte « Débit ».',
-'The feeder runs. Set Feeder to 0 first, then split the block.': 'L’alimentateur tourne. Mets d’abord « Débit » à 0, puis fends le bloc.'
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'L’alimentateur tourne. Mets d’abord « Débit » à 0, puis fends le bloc.',
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'La pierre est sortie, mais l’acier est encore dans les mâchoires. Sors-le à la chaîne, puis démarre.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'Le moteur a disjoncté : de l’acier dans les mâchoires. Sors-le à la chaîne, puis démarre.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'Le moteur a disjoncté. {0} Appuie sur « Vider », puis démarre. Répare ça à l’Atelier après le poste.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'Le moteur a disjoncté : trop de pierre d’un coup. Appuie sur « Vider », puis démarre, et ralentis l’alimentateur avec −.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Le moteur a disjoncté : un bloc est coincé. Appuie sur « Vider », puis démarre. Ou sors le bloc à la barre à mine ou à la chaîne.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Un gros bloc arrive. Mets « Débit » à 0 et garde le BRH dessus jusqu’à ce qu’il se fende.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'Il y a de l’acier dans les mâchoires. Sors-le à la chaîne, puis démarre.',
+'The jaw is full of rock. Tap Clear, then Start.': 'Les mâchoires sont pleines de pierre. Appuie sur « Vider », puis démarre.'
 } });

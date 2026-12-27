@@ -34,11 +34,11 @@ const O = (id, key, t, x) => Object.assign({ id, cust: 'Customer ' + id, job: 'j
   // in the shift
   p = await open(mk(s => { s.contracts = [O(1, 'k063', 300)]; s.autoFeed = false; })); await p.click('#bShift'); await p.waitForTimeout(300);
   const toastHas = async (re, s) => { for (let i = 0; i < s * 4; i++) { const t = await p.evaluate(() => document.getElementById('toast').classList.contains('show') ? document.getElementById('toast').textContent : ''); if (re.test(t)) return true; await p.waitForTimeout(250); } return false; };
-  ok(await toastHas(/The jaw is empty. Tap Tip load/, 40) && await p.$eval('#tFeed', e => e.classList.contains('call')), 'an empty jaw: one line, and Tip load lights up'); await shot(p, 'help_empty');
+  ok(await toastHas(/The jaw is empty. Tap Tip load/, 40) && await p.$eval('#tFeed', e => e.classList.contains('now')), 'an empty jaw: one line, and Tip load lights up'); await shot(p, 'help_empty');
   // a slab across the mouth, with rock on the feeder behind it
   await p.click('#tFeed'); await p.evaluate(() => { const s = __rcSim(); s.D.tonnes += 30; s.D.hist[8] += 30; s.D.byMat.gneis = 30; s.addRock([[-270, -60], [270, -60], [270, 60], [-270, 60]].map(([x, y]) => ({ x, y })), 280, 130, 0, MATS.gabbro, {}); });
   ok(await toastHas(/Nothing comes out: a block lies across the opening/, 90), 'a block across the mouth: it says so'); await shot(p, 'help_block');
-  ok(await p.$eval('#tHammer', e => e.classList.contains('call')), 'and the sledge lights up');
+  ok(await p.$eval('#tHammer', e => e.classList.contains('now')), 'and the sledge lights up');
   ok(await p.$eval('#goal', e => e.classList.contains('ord') && /Customer 1 wants/.test(e.textContent)), 'the strip under the HUD says that the order wants another product'); await shot(p, 'order_strip');
   ok(!errs.length, 'no page errors ' + errs.join('; '));
   await b.close(); console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
