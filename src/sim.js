@@ -796,6 +796,14 @@ class Sim {
     }
     return 'hit';
   }
+  // A block that lies on the feeder pan (not yet out over the mouth) can be split there, from the walkway beside it, when the pan stands still
+  onPan(b) { const F = Machine.G.FEED; return !!b && !!b.rock && !b.rock.passed && !b.load && b.x - b.rock.rad * 0.5 > Machine.G.FX && b.x < F.x1 && b.y < F.y0 + 20; }
+  sledgeCheck(x) {
+    const tg = this.topHit(x); if (!tg || !this.onPan(tg.b)) return HandTools.prototype.sledgeCheck.call(this, x);
+    return (this.m.feedV || 0) > 0 ? { ok: false, why: 'feeder', tg } : { ok: true, tg };
+  }
+  // the biggest block on the pan that is too big for the jaw, on its way to the mouth
+  get bigOn() { let w = null; for (const b of this.rocks) if (!b.rock.steel && !b.rock.mat.soil && b.rock.rad * 2 > Machine.G.GAPE * 1.05 && this.onPan(b) && b.x < Machine.G.FX + Machine.G.GAPE * 2.2 && (!w || b.x < w.x)) w = b; return w; }
   jawStill() { const st = this.m.state; return st === 'stop' || st === 'trip' || st === 'broken'; }
   // where the tools of hand.js can work on the jaw: over the mouth from the walkway, in the chamber when it stands
   get hand() {
@@ -803,6 +811,7 @@ class Sim {
     return this._hand = {
       get mouth() { return { x0: G().E0.x, x1: G().FX, y: G().TOP }; }, solid: (b) => b === m().pit || b === m().fix || b === m().hop,
       worker: (x) => ({ x: clamp(x - 300, -460, -200), y: G().PLAT_L - 10 }),   // both feet on the platform (it ends at x = −40)
+      get reach() { return Math.max(1350, 760 * q.mmpx); },   // over the whole opening of the big ones too: the game sends him to a block there with the sledge, and it could not be reached from 900 mm up
       get blow() { return { x: 690, y: 150, r: 640, x0: 90, low: G().TOP + (G().BOT - G().TOP) * 0.38 }; }, inside: (x, y) => q.inChamber(x, y), get running() { return m().state === 'run'; },
       get kg() { return [3000, 5000, 9000, 14000][q.up.loader || 0]; }, inMouth: (b) => b.x < G().FX + 30 && b.y > G().TOP - 40, get sling() { return G().TOP + (G().BOT - G().TOP) * 0.28; }, free: (b) => q.unwedge(b), over: (b) => b.x - (b.rock.rad || 30) < G().FX + 40,
       // the underside of a hanging block stays above this line: well clear of the operator platform, the mouth and the feeder pan

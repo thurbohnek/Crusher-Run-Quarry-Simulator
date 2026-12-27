@@ -24,7 +24,7 @@ class HandTools {
   topHit(x) {
     if (this.hand.top) return this.hand.top(x);
     let best = null;
-    const h = this.world.rayCast(x, -2500, x, 1300, s => (!!s.body.rock && !this.onHook(s.body)) || this.hand.solid(s.body));
+    const h = this.world.rayCast(x, -2500, x, 1300, s => (!!s.body.rock && !s.body.load && !this.onHook(s.body)) || this.hand.solid(s.body));
     if (h && h.shape.body.rock) best = { b: h.shape.body, x: h.x, y: h.y, nx: h.nx, ny: h.ny };
     else if (h) best = { b: null, x: h.x, y: h.y, nx: h.nx, ny: h.ny, steelHit: true };
     return best;
