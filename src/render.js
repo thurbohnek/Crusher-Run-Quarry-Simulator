@@ -785,7 +785,7 @@ const Render = (() => {
     if (S.B && S.t > 0) { g.globalAlpha = S.t; g.drawImage(S.B[i], 0, TOPM, q.w, h, 0, Y, q.w, h); g.globalAlpha = 1; } note('lys', q.w * h / 1e6);
   }
   function sceneFill() {
-    const S = SC, q = S.q; if (S.f >= q.n) return; if (!S.F) { S.F = off(q.w, q.h); S.f = 0; }
+    const S = SC, q = S.q; if (SOFT || S.f >= q.n) return; if (!S.F) { S.F = off(q.w, q.h); S.f = 0; }
     for (let n = 0; n < (Look.on ? 2 : 1) && S.f < q.n && room(q.w * q.bh); n++) { spend(q.w * q.bh); fillBand(S, S.f++); }
   }
   function sceneLight() {
@@ -2579,7 +2579,7 @@ const Render = (() => {
   const ROOM = 2.6e5; let spent = 0, spentF = -1;
   function spend(px) { if (spentF !== frameNo) { spentF = frameNo; spent = 0; } spent += px; }
   const room = (px) => spentF !== frameNo || spent === 0 || spent + px <= ROOM;
-  const PGW = 1024, PGH = 512, PAGES = 14, BIG = 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
+  const PGW = SOFT ? 512 : 1024, PGH = SOFT ? 384 : 512, PAGES = SOFT ? 36 : 14, BIG = 340, pages = [], cells = []; let cellSwept = 0; const closing = (l) => !!l.row && pages[l.pg].cl;
   function newCell(c, x, y, n, row, pg = 0) { const l = { c, pg, x, y, n, row, used: frameNo, own: null, k: 1, a: 0, v: 0, kind: 0, lx: 0, ly: 0, con: 0, spx: 1 }; cells.push(l); return l; }
   function rowCell(P, r) { r.live++; const x = r.free.length ? r.free.pop() : r.next++ * r.n; return newCell(P.c, x, r.y, r.n, r, P.i); }
   // a place of n × n pixels for the picture of own, or null when the sheets are full. (a stone seen very close has a canvas of its own)

@@ -11,6 +11,12 @@
   const cv = () => el('cv'), mainOn = (g) => g.canvas === cv(), px = (a) => (a && a.width || 0) * (a && a.height || 0), sheet = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#a86'; g.fillRect(0, 0, n, n); return { c, g }; };
   let S = [], T = [];
   const put = (g, c, i, n) => g.drawImage(c, (i * 37) % (c.width - n + 1), (i * 53) % (c.height - n + 1), n, n, (i * 71) % 700, (i * 113) % 1500, n, n), touch = (s, i) => { s.g.fillStyle = i & 1 ? '#875' : '#b97'; s.g.fillRect((i * 29) % (s.c.width - 8), (i * 17) % (s.c.height - 8), 8, 8); };
+  // what the game does with stones: a sprite sheet is written to, stones are copied to the sheets with the light on, and those to the screen
+  const CH = [null, null]; function chain(g, i, cpu) {
+    const M = CH[cpu] || (CH[cpu] = [0, 1, 2, 3].map(() => { const c = document.createElement('canvas'); c.width = c.height = cpu ? 512 : 1024; const q = c.getContext('2d', { willReadFrequently: !!cpu }); q.fillStyle = '#a86'; q.fillRect(0, 0, c.width, c.height); return { c, g: q }; }));
+    touch(M[0], i); touch(M[1], i); for (let j = 0; j < 12; j++) { const q = M[2 + (j & 1)].g; q.globalCompositeOperation = j % 3 ? 'source-over' : 'source-atop'; q.drawImage(M[j >> 1 & 1].c, j * 40, 0, 40, 40, j * 40, (i + j) % 8 * 40, 40, 40); }
+    for (let j = 0; j < 300; j++) put(g, M[2 + (j & 1)].c, j, 40);
+  }
   // [name, a picture of its own while the game stands still (g: the screen, i: picture number)] or [name, null, what the game may not draw (kind, where, from)]
   const TRY = [
     ['Spillet som det er'],
@@ -24,6 +30,8 @@
     ['STILLE: skriv/kopier 10 ganger', (g, i) => { for (let j = 0; j < 10; j++) { touch(S[0], i + j); put(g, S[0].c, j, 64); } }],
     ['STILLE: 100 små bilder', (g) => { for (let j = 0; j < 100; j++) put(g, T[j].c, j, 64); }],
     ['STILLE: 100 små, skrevet nå', (g, i) => { for (let j = 0; j < 100; j++) { touch(T[j], i); put(g, T[j].c, j, 64); } }],
+    ['STILLE: ark → ark → skjerm, brikken', (g, i) => chain(g, i, 0)],
+    ['STILLE: ark → ark → skjerm, prosessor', (g, i) => chain(g, i, 1)],
     ['Spillet igjen'],
     ['Uten HUD og knapper', null, null, true],
     ['Tegner ingenting', null, () => true],
@@ -50,7 +58,7 @@
       btn.textContent = `LETER ${++n}/${TRY.length}`; if (draw) frozen = frozen || []; else if (frozen) { const q = frozen; frozen = null; for (const f of q) requestAnimationFrame(f); }
       skip = no || null; if (bare) document.head.appendChild(hide); await count(700, draw); const r = await count(SEC, draw); hide.remove(); skip = null; out.push([name, r.f.toFixed(0), r.w.toFixed(0), r.js.toFixed(1)]);
     }
-    const c = cv(), g = c.getContext('2d'), w = document.createElement('canvas').getContext('webgl'), e = w && w.getExtension('WEBGL_debug_renderer_info'), info = [w ? w.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : w.RENDERER) : 'ingen webgl', `lerret ${c.width}×${c.height}`, 'mistet ' + (g.isContextLost ? g.isContextLost() : '?'), g.imageSmoothingQuality, JSON.stringify(g.getContextAttributes ? g.getContextAttributes() : {}), Look.on ? 'new' : 'classic', `minne ${navigator.deviceMemory || '?'} GB`, `heap ${performance.memory ? (performance.memory.usedJSHeapSize / 1e6).toFixed(0) : '?'} MB`, navigator.userAgent].join(' · ');
+    const c = cv(), g = c.getContext('2d'), w = document.createElement('canvas').getContext('webgl'), e = w && w.getExtension('WEBGL_debug_renderer_info'), info = [w ? w.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : w.RENDERER) : 'ingen webgl', `lerret ${c.width}×${c.height}`, 'mistet ' + (g.isContextLost ? g.isContextLost() : '?'), g.imageSmoothingQuality, JSON.stringify(g.getContextAttributes ? g.getContextAttributes() : {}), Look.on ? 'new' : 'classic', `SOFT ${typeof SOFT !== 'undefined' && SOFT}`, `minne ${navigator.deviceMemory || '?'} GB`, `heap ${performance.memory ? (performance.memory.usedJSHeapSize / 1e6).toFixed(0) : '?'} MB`, navigator.userAgent].join(' · ');
     const x = document.createElement('div'); x.id = 'rcFindRes'; x.style.cssText = 'position:fixed;left:3%;right:3%;top:4%;max-height:90%;overflow:auto;z-index:100001;background:#111;color:#fff;border:1px solid #ffb84d;border-radius:10px;padding:10px;font:12px system-ui';
     x.innerHTML = '<b>Ferdig – trykk Kopier og lim inn</b><table style="width:100%;border-collapse:collapse;margin:6px 0"></table><div style="color:#9ab;font-size:10px;word-break:break-word"></div><div style="margin-top:8px"><button data-c>Kopier</button> <button data-x>Lukk</button></div>';
     const tb = x.querySelector('table'), head = ['', 'bilder/s', 'lengste', 'kode ms']; for (const r of [head, ...out]) { const tr = tb.insertRow(); tr.style.borderTop = '1px solid #333'; for (const v of r) { const td = tr.insertCell(); td.textContent = v; td.style.padding = '2px'; } } x.querySelector('div').textContent = info;

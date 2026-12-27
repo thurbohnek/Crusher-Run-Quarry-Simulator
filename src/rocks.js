@@ -258,7 +258,7 @@ const Rocks = (() => {
   // The sprites themselves lie together on a few sheets: a canvas of its own for each stone was a new picture for the graphics chip every
   // time a stone broke, a millisecond or more on a phone. A slot looks like a small canvas (width, height) at x, y of the sheet c.
   // Nothing may be written to a sheet that has been copied from in the same picture (render.js: all sprites first, then the cells)
-  const SH = 1024, SHEETS = 5, sheets = []; let now = 0; const tick = (t) => { now = t; };
+  const SH = SOFT ? 512 : 1024, SHEETS = SOFT ? 20 : 5, sheets = []; let now = 0; const tick = (t) => { now = t; };
   // A slot nobody has asked for in a while (its stone is gone without a word) is taken back when the sheets are full: width 0, paint it again
   function reclaim() { let n = 0; for (const P of sheets) for (const c of [...P.live]) if (now - c.used > 40) { giveCanvas(c); n++; } return n; }
   function takeSlot(n) {

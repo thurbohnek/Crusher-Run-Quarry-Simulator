@@ -5,6 +5,11 @@
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
 const GAME_VERSION = '1.0.7';
+// The Android app (a WebView, not Chrome): copying from picture to picture on the graphics chip before they reach the screen stops the app's
+// graphics for tens to hundreds of milliseconds a picture (measured on Ørjan's phone 27.12.2026: 2-19 pictures a second, 60 in Chrome on the same
+// phone). There all hidden canvases are painted by the processor, on smaller sheets, and only the finished sheets go to the chip. rc_soft '0'/'1' forces it
+const SOFT = (() => { try { const f = localStorage.getItem('rc_soft'); return f === '1' || f !== '0' && /; wv\)/.test(navigator.userAgent); } catch (e) { return false; } })();
+if (SOFT) { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return t === '2d' && !o && this.id !== 'cv' ? f.call(this, t, { willReadFrequently: true }) : f.apply(this, arguments); }; }
 /* ============================================================
    util.js — math, seeded RNG, convex polygon helpers
    ============================================================ */

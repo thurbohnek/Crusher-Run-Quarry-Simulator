@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 09.30 – Android-appen tegner de skjulte arkene på prosessoren (bare i betaen)
+- Ørjans FINN FEIL i appen: 19 bilder/s, men 60 uten tegning til skjulte lerret og 60 uten store kilder. Uten tegning til skjermen: fortsatt 21. Bremsen er altså kopier fra store lerret inn i skjulte lerret (steinark → lysark, bakgrunnsbånd → scene). Den gamle versjonen gjorde nesten ingen slike i et skift.
+- `SOFT` (src/util.js): i Android-appen («; wv)» i nettleserens navn) får alle lerret unntatt skjermen `willReadFrequently`. Mindre ark (512), og bakgrunnen tegnes rett fra båndene. Målt på serveren: 10 → 4 MB skrevet om per bilde, 36 → 26 MB kilder. `rc_soft` = 0/1 i localStorage tvinger det av/på.
+- IKKE målt i appen ennå. iPhone-appen og nettlesere er uendret; iPhone-appen er ikke målt med den nye versjonen.
+- FINN FEIL har to nye prøver: ark → ark → skjerm på brikken og på prosessoren.
+
 ## 27.12.2026 kl. 02.30 – målt i appen, og FINN FEIL-knapp i betaen
 - Ørjans MÅL i APPEN (PE-400, lerret 768×1664, Chrome 159): 2–4 bilder/s med alle innstillinger, også Classic og halv oppløsning. Spillets egen kode bruker ca. 50 av 525 ms; resten er utenfor.
 - Målt på serveren, gammel mot ny versjon: kilder per bilde 10 mot 32–38 MB, og lerret skrevet i etter at de er kopiert fra 0 mot 8–11 MB. Gjelder begge utseender. Mistenkt, ikke bevist.
