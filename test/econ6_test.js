@@ -82,7 +82,7 @@ if (OLD) {
   ok(['mill', 'sizer', 'rolls', 'gyr'].every(id => Career.offer(s, id).state !== 'buy' && Career.buyUpgrade(s, id) === 'no'), 'the machines that are coming are not for sale');
   const L4 = UPGRADES.find(u => u.id === 'loader4'), G = UPGRADES.find(u => u.id === 'grapple');
   ok(L4.req(s) && Career.priceOf(s, L4) === 2400000 * 6 && Career.buyUpgrade(s, 'loader4') === 'ok' && s.up.loader === 3 && Career.owned(s, 'loader3') && Career.owned(s, 'loader4'), '60 t hauler bought (needs the 40 t first)');
-  ok(NEW.Sim.truckBuckets(3) > NEW.Sim.truckBuckets(2) && NEW.Sim.blastSpec({ up: { loader: 3 }, blastPlan: 'xcoarse' }).maxMm > NEW.Sim.blastSpec({ up: { loader: 2 }, blastPlan: 'xcoarse' }).maxMm, 'the 60 t hauler: bigger loads and bigger blocks');
+  ok(NEW.Sim.truckBuckets(3) > NEW.Sim.truckBuckets(2) && NEW.Sim.blastSpec({ tier: 4, up: { loader: 3 }, blastPlan: 'xcoarse' }).maxMm > NEW.Sim.blastSpec({ tier: 4, up: { loader: 2 }, blastPlan: 'xcoarse' }).maxMm, 'the 60 t hauler: bigger loads and bigger blocks');
   ok(Career.armourShare(s) === 0 && Career.advise(s, 'armour').needs.includes('sorting grapple'), 'no grapple: no armourstone, the order says what it needs');
   ok(G.req(s) && Career.buyUpgrade(s, 'grapple') === 'ok' && Career.canMake(s).includes('armour'), 'sorting grapple bought: armourstone can be made');
   s.blastPlan = 'xcoarse'; s.armourSort = 'over'; const a1 = Career.armourShare(s); s.armourSort = 'big'; const a2 = Career.armourShare(s); s.armourSort = 'off'; const a3 = Career.armourShare(s);
