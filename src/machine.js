@@ -307,7 +307,7 @@ const Machine = (() => {
       // the jaw stays back until what is in the chamber has run out (a block too big for the opening is broken up on the way: Sim.clearHelp).
       // The clock does not run ahead meanwhile (game.js): it was over in half a second, and on a PE-400 the stones were still there
       const next = M.timer - dt * (sim.skip || 1), shut = M.clearCloseAt || 1.6;
-      M.emptying = next <= shut && M.emptyT < 60 && (sim.rocks.some(b => sim.inJaw(b)) ? (M.emptyQ = 1) : (M.emptyQ = (M.emptyQ || 0) - dt)) > 0;   // (and nothing more on its way in for a moment)
+      M.emptying = next <= shut && M.emptyT < 60 && (sim.rocks.some(b => sim.inJaw(b) || M.emptyT < 9 && !b.rock.passed && b.vy > 50 && b.x > G.E0.x && b.x < G.FX + 30 && b.y < G.TOP + 20 && b.y > G.TOP - 400) ? (M.emptyQ = 1) : (M.emptyQ = (M.emptyQ || 0) - dt)) > 0;   // (and nothing more on its way in for a moment)
       if (M.emptying) { M.emptyT += dt; sim.clearHelp(dt); M.timer = shut; } else M.timer = next;
       const el = M.clearDur - M.timer;
       target = M.emptying || el > M.clearOpenAt && M.timer > shut ? M.Sset - 95 - (M.emptyT > 0.7 ? 85 : 0) : M.Sset;   // (all the shims out, if a block is still wedged)
