@@ -72,7 +72,7 @@
     owned: (s) => !!s.up.kjegle, make,
     ui: {
       top: -1800,   // the highest thing: the hopper with a heap on it
-      views: () => ({ Close: ConeSim.near, Whole: ConeSim.far(typeof Render !== 'undefined' && Render.plant && Render.plant.W ? Render.plant.H / Render.plant.W : 2.1), Side: [90, -170, 640, 460] }),
+      views: (s) => ({ Close: s && s.tier ? ConeSim.nearOf(s.tier) : ConeSim.near, Whole: ConeSim.far(typeof Render !== 'undefined' && Render.plant && Render.plant.W ? Render.plant.H / Render.plant.W : 2.1), Side: [90, -170, 640, 460] }),
       rows: (s) => [
         // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
         { id: 'feed', lab: 'Feeder', min: 0, max: ConeSim.maxTph(s.tier), step: s.has('vfd') ? 5 : ConeSim.maxTph(s.tier) / 5, big: s.has('vfd') ? 10 : ConeSim.maxTph(s.tier) / 5, get: () => s.set.tph, set: (v) => { s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,

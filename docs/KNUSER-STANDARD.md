@@ -66,7 +66,10 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 - All tekst på engelsk først, så alle språk (`node test/i18n_new.js <kode> --check`). Ingen henvisning til Norge eller stålverket.
 
 ### Størrelse
-En spiller skal se om knuseren er liten eller stor uten å lese tall. Bruk ting alle kjenner, i riktig målestokk. Løsningen beskrives her når den er valgt.
+En spiller skal se om knuseren er liten eller stor uten å lese tall. Bruk ting alle kjenner, i riktig målestokk. Løsningen (27.12.2026, `src/figure_draw.js`):
+- En operatør på 1,8 m står på bakken ved siden av maskinen, og hele ham er med i vanlig visning (ny knuser: gi ham plass i `MAN_…` og i utsnittet). Aldri foran åpningen eller panelene.
+- Stiger har 300 mm mellom trinnene og rekkverk er 1 m, i ekte millimeter (`sim.mmpx`). Ikke tegn slike ting i faste piksler.
+- `test/size_test.js` måler høyden hans i bildet ved alle maskiner.
 
 ## 9. Fart på telefon
 - I Android-appen er skjulte lerret prosessormalt (`SOFT`). Kopier aldri mellom skjulte lerret på grafikkbrikken; det frøs appen.

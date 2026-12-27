@@ -672,6 +672,8 @@ ConeSim.KIT = ['auto', 'vfd', 'hydro', 'guard'];                 // no breaker: 
 ConeSim.RATE = { slab: 0.16, block: 0.16, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: how often a problem comes while nobody is looking, per minute of play
 // the first view is the one the station opens with: as close as the jaw's, the chamber clear of the panels at the right
 ConeSim.near = [-960, -1000, 640, 1160];
+// a small cone is seen from a little further away than a big one, and the operator beside it (figure_draw.js) is in the picture at all three
+ConeSim.nearOf = (T) => { const [x0, Z] = [[-1150, 0.34], [-1026, 0.37], [-962, 0.3875]][T.id] || [-960, 0.3875]; return [x0, -1000, x0 + 620 / Z, 1160]; };
 // the same scene from further away: from the skip of the dumper to the heap, with the ground just above the panels. ar: how tall the picture is for its width
 ConeSim.far = (ar = 2.1) => { const x0 = -2480, x1 = 2330, Z = 716 / (x1 - x0), y1 = 1330; return [x0, Math.min(-2300, y1 - (720 * ar - 552) / Z), x1, y1]; };
 ConeSim.SKIP = 1180; ConeSim.LOAD = 470000; ConeSim.LYING = 85; ConeSim.OVER = 0.8; ConeSim.SIEVE = [4, 8, 16, 32, 63, 120];   // the dumper's skip and its load (areas in the picture); stones that lie on the ground at most; how hard an overfull hopper presses (EST)

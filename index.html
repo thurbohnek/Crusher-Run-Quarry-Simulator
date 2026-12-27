@@ -104,8 +104,9 @@ button{font-family:inherit;color:inherit}
 #safeP{position:absolute;left:0;top:0;width:var(--sab);height:var(--sat);visibility:hidden;pointer-events:none}
 .gauges{position:absolute;right:calc(var(--u)*6);top:calc(var(--u)*(405 + var(--xh,0)));display:flex;flex-direction:column;pointer-events:none}
 .gcol{display:flex;flex-direction:column;gap:calc(var(--u)*7);align-items:stretch;width:max(calc(var(--u)*188),calc(80px + var(--u)*28))}
+#gauges{top:calc(var(--u)*(405 + var(--xh,0) + var(--gd,0)))}   /* --gd: a little lower at the PE-400, whose frame is so low that the operator beside it is taller (game.js) */
 /* the whole plant in view: the gauges stand in a row on the empty yard over the tool bar, not on top of the crusher */
-.far .gauges{left:calc(var(--u)*10);right:calc(var(--u)*10);top:auto;bottom:calc(var(--u)*150 + var(--sab))}
+.far .gauges,.far #gauges{left:calc(var(--u)*10);right:calc(var(--u)*10);top:auto;bottom:calc(var(--u)*150 + var(--sab))}
 .far .gcol{flex-direction:row;width:auto;align-items:stretch}.far .gcol .gauge{flex:1 1 0;min-width:0}.far .fc{justify-content:flex-start;gap:calc(var(--u)*14)}.far .fc button{flex:0 1 max(48px,calc(var(--u)*84))}
 .far .toast{bottom:calc(var(--u)*418 + var(--sab))}
 .feedctl{pointer-events:auto;touch-action:none}
@@ -6372,6 +6373,8 @@ ConeSim.KIT = ['auto', 'vfd', 'hydro', 'guard'];                 // no breaker: 
 ConeSim.RATE = { slab: 0.16, block: 0.16, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: how often a problem comes while nobody is looking, per minute of play
 // the first view is the one the station opens with: as close as the jaw's, the chamber clear of the panels at the right
 ConeSim.near = [-960, -1000, 640, 1160];
+// a small cone is seen from a little further away than a big one, and the operator beside it (figure_draw.js) is in the picture at all three
+ConeSim.nearOf = (T) => { const [x0, Z] = [[-1150, 0.34], [-1026, 0.37], [-962, 0.3875]][T.id] || [-960, 0.3875]; return [x0, -1000, x0 + 620 / Z, 1160]; };
 // the same scene from further away: from the skip of the dumper to the heap, with the ground just above the panels. ar: how tall the picture is for its width
 ConeSim.far = (ar = 2.1) => { const x0 = -2480, x1 = 2330, Z = 716 / (x1 - x0), y1 = 1330; return [x0, Math.min(-2300, y1 - (720 * ar - 552) / Z), x1, y1]; };
 ConeSim.SKIP = 1180; ConeSim.LOAD = 470000; ConeSim.LYING = 85; ConeSim.OVER = 0.8; ConeSim.SIEVE = [4, 8, 16, 32, 63, 120];   // the dumper's skip and its load (areas in the picture); stones that lie on the ground at most; how hard an overfull hopper presses (EST)
@@ -6457,7 +6460,7 @@ Hand.give(ConeSim);
     owned: (s) => !!s.up.kjegle, make,
     ui: {
       top: -1800,   // the highest thing: the hopper with a heap on it
-      views: () => ({ Close: ConeSim.near, Whole: ConeSim.far(typeof Render !== 'undefined' && Render.plant && Render.plant.W ? Render.plant.H / Render.plant.W : 2.1), Side: [90, -170, 640, 460] }),
+      views: (s) => ({ Close: s && s.tier ? ConeSim.nearOf(s.tier) : ConeSim.near, Whole: ConeSim.far(typeof Render !== 'undefined' && Render.plant && Render.plant.W ? Render.plant.H / Render.plant.W : 2.1), Side: [90, -170, 640, 460] }),
       rows: (s) => [
         // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
         { id: 'feed', lab: 'Feeder', min: 0, max: ConeSim.maxTph(s.tier), step: s.has('vfd') ? 5 : ConeSim.maxTph(s.tier) / 5, big: s.has('vfd') ? 10 : ConeSim.maxTph(s.tier) / 5, get: () => s.set.tph, set: (v) => { s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
@@ -10783,19 +10786,17 @@ const Render = (() => {
   // where the name decal, the type plate and the control box (emergency stop) sit on the frame, per crusher, in world
   // units: the shift gauges (screen-fixed DOM panels, right of the jaw from 405 board units down) cover the right part of
   // the frame at the start view, so the plates go where the frame stays free at that view (Render.camBase with no zoom):
-  // on the PE-400 in the strip left of the gauges, on the bigger ones (whose frame shows less of its width) in a row above
-  // them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
+  // on the PE-400 in the strip left of the gauges, on the bigger ones in a row above them. s = drawing scale (1 = the PE-400's plate, 150 × 92); decal = [x, baseline, band width before scaling].
   // Kept inside x ≤ 720 (the cached front layer ends there). test/qa_layout.js checks the gauges stay clear of them.
   const PLATES = [
-    { s: 1, decal: [528, 410, 150], plate: [528, 640], box: [561, 820] },
-    { s: 0.676, decal: [532, 315, 116], plate: [615, 271], box: [556, 742] },
-    { s: 0.575, decal: [563, 315, 150], plate: [563, 324], box: [656, 324] },
-    { s: 0.5, decal: [556, 344, 150], plate: [556, 352], box: [637, 352] },
+    { s: 0.56, decal: [513, 410, 150], plate: [513, 640], box: [531, 820] },
+    { s: 0.36, decal: [560, 308, 150], plate: [560, 313], box: [622, 313] },
+    { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] },
+    { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] },
     { s: 0.44, decal: [560, 296, 150], plate: [560, 304], box: [632, 304] }   // PE-1500×2000 (econ 6)
   ];
-  const PLATE1N = Object.assign({}, PLATES[1], { plate: [615, 288] });   // (New: the feeder's beam is deeper and hid the top of the type plate)
   const PLATE4N = { s: 0.44, decal: [560, 313, 150], plate: [560, 321], box: [632, 321] };   // (and half of the company's name on the PE-1500)
-  const platesOf = (T) => Look.on && T.id === 1 ? PLATE1N : Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
+  const platesOf = (T) => Look.on && T.id === 4 ? PLATE4N : PLATES[T.id] || PLATES[0];
   // read-only, for the tests: the world rectangles of the decal band, the type plate, the control box and the frame
   function plateRects(sim) {
     const A = platesOf(sim.tier), G = Machine.G, s = A.s, [dx, dy, dw] = A.decal;
@@ -10861,7 +10862,10 @@ const Render = (() => {
   // the base zoom shows the small first crusher from further away so its true size reads;
   // the player can pinch / scroll to zoom and drag with two fingers to look around
   const cam = { uz: 1, cx: null, cy: null, zT: 0, zSettled: 1, tier: -1 };
-  function baseZ(sim) { return [0.62, 0.74, 0.87, 1, 1][sim.save.tier ?? 0] ?? 1; }
+  // (27.12.2026: about 15 % further out than before, moved to the left, so that the operator on the ground beside the machine is in the picture: figure_draw.js)
+  const VIEW = [[0.5, 1045], [0.63, 1030], [0.72, 1080], [0.8, 1130], [0.84, 1160]];   // per crusher: scale, and how far down the ground is on a screen of 1560
+  const viewOf = (sim) => VIEW[sim.save.tier ?? 0] || VIEW[4];
+  function baseZ(sim) { return viewOf(sim)[0]; }
   // while the sledge is swung the view eases out around the aim point (the stone stays under the
   // finger) so the whole swing is in sight; it eases back afterwards
   const act = { k: 0, box: null };
@@ -10882,7 +10886,7 @@ const Render = (() => {
   }
   function camBase(sim) {
     const Z0 = baseZ(sim), Z = Z0 * cam.uz;
-    const dcx = 360 - 40 * (1 - Z0) / Z0 * 1 + 120 * (1 - Z0) / 0.38, dcy = Math.max(640 + 60 * (1 - Z0) / Z0, Machine.G.BELT_Y + 40 - 480 / Z0);
+    const dcx = Z0 < 0.6 ? -410 + 360 / Z0 : 508 - 146 / Z0, dcy = 1130 - (viewOf(sim)[1] - 780) / Z0;   // (the panels, from 506 on a small phone, start just right of the fixed jaw; at the PE-400 there is room for its plates between them)
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
     const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
@@ -10919,6 +10923,12 @@ const Render = (() => {
     showAll(sim); const T = { uz: cam.uz, cx: cam.cx, cy: cam.cy };
     const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), S = { uz: 1.0, cx: 330, cy: 560 };
     cam.uz = Math.exp(Math.log(S.uz) * (1 - e) + Math.log(T.uz) * e); cam.cx = S.cx * (1 - e) + T.cx * e; cam.cy = S.cy * (1 - e) + T.cy * e; cam.zT = 0; jumped = false;
+  }
+  // the start of a shift: from the whole machine with the operator beside it (u = 0) in to the ordinary view (u = 1)
+  function introView(sim, u) {
+    if (u >= 1) { resetView(); jumped = false; return; }
+    cam.uz = 1; cam.cx = cam.cy = null; const T = camBase(sim), Z = Math.max(0.377, T.Z * 0.54), e = u <= 0 ? 0 : u * u * (3 - 2 * u), g = T.oy + 1130 * T.Z;
+    cam.uz = Math.exp(Math.log(Z / T.Z) * (1 - e)); const Zn = T.Z * cam.uz, x0 = (0 - T.ox) / T.Z; cam.cx = (-800 * (1 - e) + x0 * e) + 360 / Zn; cam.cy = 1130 - (g - CY) / Zn; cam.zT = 0; jumped = false;
   }
   function lookAt(sim, wx, wy, Z) { cam.uz = Z / baseZ(sim); cam.cx = wx; cam.cy = wy; cam.zT = 0.35; }
   // seen from so far away that the gauges would hide the plant: the game puts them in a row at the bottom
@@ -11528,6 +11538,7 @@ const Render = (() => {
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-700, 690, 690, 6);
     }
     yield;
+    if (!sim.up.mobile) ladder(g, -560, G.PLAT_L, 1130, mm, 1000);   // up to the platform: 3 rungs at the PE-400, 13 at the PE-1500
     // the crusher's own frame continues right of the view
     if (Look.on) { if (sim.up.lights) { const l = lampPos(sim, 1); LookM.lamp(g, l.x, l.y, 1130); }   // (this mast stands behind the frame)
       const F = G.FEED; for (const x of F.x1 > 2000 ? [F.x1 - 110, (F.x1 + 1100) / 2] : [F.x1 - 110]) if (x > 1130) LookM.legs(g, [x], F.y0 + (F.y1 - F.y0) * (x - F.x0) / (F.x1 - F.x0) + 20, 1130); }   // legs under the free end of the feeder
@@ -12554,7 +12565,7 @@ const Render = (() => {
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
     drawFlywheel(sim);
-    drawPlatform(sim);
+    drawPlatform(sim); drawMan(sim, opt.time || 0);
     LT();
     putLayer(layers.back, 0);
     WT();
@@ -13472,6 +13483,105 @@ const Render = (() => {
  * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
  */
 /* ============================================================
+   figure_draw.js — things everybody knows, at true size, so that the size of a crusher is seen and not read (Ørjan, 27.12.2026):
+   the operator, 1.8 m from the soles to the top of the helmet, and ladders with 300 mm between the rungs.
+   A piece of render.js (build.js puts it in at the mark for the plants). All of it is drawn in millimetres.
+   He is scenery: no physics, no taps. He stands on the ground at the drive side: behind the stacker conveyor at the jaw,
+   by the leg of the feeder at the cone.
+   ============================================================ */
+  const MAN = { h: 1800, x0: -168, x1: 186 };   // his height and how far he reaches to each side of his middle, mm
+  // where the middle of his feet is, in the machine's own units. Clear of the mouth and, at the ordinary view, inside the picture and left of the panels
+  const MAN_JAW = [-250, -180, -112, -66, -44], MAN_CONE = [-905, -868, -838];
+  function manPos(sim) { const cone = sim.isPlant === 'cone'; if (sim.isPlant && !cone) return null; const x = (cone ? MAN_CONE : MAN_JAW)[sim.tier.id]; return x === undefined ? null : { x, y: cone ? CG.GROUND : 1130, k: 1 / sim.mmpx }; }
+  // read-only, for the tests: his box in the machine's units
+  function manBox(sim) { const p = manPos(sim); return p && { x0: p.x + MAN.x0 * p.k, x1: p.x + MAN.x1 * p.k, y0: p.y - MAN.h * p.k, y1: p.y, mm: sim.mmpx }; }
+
+  // a soft closed outline through points; a point with a third value 1 is a corner
+  function softPath(g, P) {
+    const n = P.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; g.beginPath(); const s = P[0][2] ? P[0] : mid(P[n - 1], P[0]); g.moveTo(s[0], s[1]);
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; if (a[2]) g.lineTo(a[0], a[1]); const e = b[2] ? b : mid(a, b); if (a[2]) g.lineTo(e[0], e[1]); else g.quadraticCurveTo(a[0], a[1], e[0], e[1]); } g.closePath();
+  }
+  const MANC = { vis: [206, 224, 52], navy: [44, 52, 72], boot: [58, 44, 34], glove: [70, 72, 76], skin: [196, 146, 112], shell: [236, 236, 230], tape: [214, 218, 220] };
+  // cloth: lit from the upper left, in the shade on the other side; f: folds and seams, drawn inside it
+  function cloth(g, P, c, dark, f) {
+    const xs = P.map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs); softPath(g, P); c = mixc(c, [18, 22, 40], dark || 0);
+    if (Look.on) g.fillStyle = plin(g, x0, 0, x1, 0, [0, rgb(mixc(c, [255, 246, 220], 0.22))], [0.35, rgb(c)], [1, rgb(mixc(c, [14, 20, 46], 0.42))]); else g.fillStyle = plin(g, x0, 0, x1, 0, [0, rgb(c)], [0.6, rgb(c)], [1, rgb(mixc(c, [20, 20, 30], 0.25))]);
+    g.fill(); if (f) { g.save(); g.clip(); f(x0, x1); g.restore(); softPath(g, P); } g.strokeStyle = 'rgba(12,14,26,.42)'; g.lineWidth = 4.5; g.stroke();
+  }
+  const fold = (g, w, a, ...p) => { g.strokeStyle = `rgba(12,16,34,${a})`; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.stroke(); g.lineCap = 'butt'; };
+  // a reflective tape across a piece of clothing (inside its clip): silver on orange
+  const tape = (g, x0, y0, x1, y1, w = 46) => { for (const [c, k] of [['#e2701c', 1.45], [rgb(MANC.tape), 1]]) { g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } g.strokeStyle = 'rgba(40,46,60,.35)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x0, y0 + w * 0.3); g.lineTo(x1, y1 + w * 0.3); g.stroke(); };
+  // all of him but the head, seen from the side, facing the mouth (right). mm, the ground at 0
+  function manBody(g) {
+    const leg = (dx, dk) => {
+      // boot: sole, leather, toe cap
+      const B = [[-66, -6, 1], [-70, -70], [-62, -150, 1], [62, -150, 1], [70, -92], [120, -78], [172, -52], [176, -8, 1]].map(([x, y, c]) => [x + dx, y, c]); cloth(g, B, MANC.boot, dk, () => { g.fillStyle = 'rgba(255,240,210,.14)'; g.fillRect(dx + 92, -84, 90, 40); });
+      g.fillStyle = '#17171a'; g.fillRect(dx - 70, -22, 248, 22);
+      const T = [[104, -960, 1], [112, -760], [84, -560], [80, -480], [66, -300], [76, -104, 1], [-70, -98, 1], [-78, -320], [-58, -500], [-84, -700], [-104, -860], [-92, -980, 1]].map(([x, y, c]) => [x + dx, y, c]);
+      cloth(g, T, MANC.navy, dk, () => { tape(g, dx - 120, -262, dx + 120, -270); tape(g, dx - 120, -372, dx + 120, -380); fold(g, 9, 0.35, dx - 70, -500, dx - 10, -480, dx + 50, -520); fold(g, 8, 0.28, dx + 80, -470, dx + 10, -440, dx - 40, -455); fold(g, 9, 0.3, dx - 60, -140, dx, -118, dx + 70, -150); fold(g, 8, 0.22, dx + 90, -860, dx + 20, -800, dx - 30, -820); if (dk) { g.fillStyle = 'rgba(8,10,24,.34)'; g.fillRect(dx - 200, -1000, 400, 1000); } });
+    };
+    leg(24, 0.35);
+    // the far arm: only its forearm shows in front of him
+    cloth(g, [[70, -1130, 1], [142, -1120], [150, -930], [140, -880, 1], [84, -880, 1], [70, -1000]], MANC.vis, 0.34, () => tape(g, 40, -950, 180, -950, 36)); cloth(g, [[88, -886], [142, -886], [150, -820], [120, -770], [92, -800]], MANC.glove, 0.3);
+    leg(-46, 0);
+    // the jacket
+    const J = [[-60, -1512, 1], [48, -1500, 1], [104, -1440], [142, -1290], [146, -1080], [126, -960], [128, -820, 1], [-140, -806, 1], [-122, -980], [-126, -1080], [-160, -1250], [-150, -1420]];
+    cloth(g, J, MANC.vis, 0, () => {
+      tape(g, -220, -1012, 220, -1026); tape(g, -220, -900, 220, -912);
+      // the braces over the shoulder, the pocket and the radio on it, the zip
+      g.save(); g.lineJoin = 'round'; for (const [c, w] of [['#e2701c', 62], [rgb(MANC.tape), 42]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(74, -1040); g.quadraticCurveTo(84, -1300, 20, -1520); g.moveTo(-104, -1040); g.quadraticCurveTo(-116, -1300, -58, -1520); g.stroke(); } g.restore();
+      fold(g, 10, 0.24, -130, -1130, -60, -1090, 10, -1120); fold(g, 9, 0.2, 130, -1150, 70, -1130, 30, -1150); fold(g, 9, 0.22, -130, -850, -30, -830, 60, -852); if (Look.on) { g.fillStyle = plin(g, 0, -1100, 0, -800, [0, 'rgba(20,30,30,0)'], [1, 'rgba(20,30,40,.24)']); g.fillRect(-200, -1100, 400, 300); }
+    });
+    // the near arm, a little bent, a glove at the end
+    cloth(g, [[8, -872], [22, -790], [66, -752], [84, -800], [78, -880]], MANC.glove, 0, () => { fold(g, 6, 0.5, 50, -760, 52, -800, 48, -830); fold(g, 6, 0.5, 70, -770, 70, -810, 64, -840); });
+    cloth(g, [[-34, -1448], [44, -1430], [56, -1330], [36, -1180], [52, -1090], [92, -880, 1], [6, -862, 1], [-44, -1040], [-66, -1140], [-82, -1300], [-72, -1410]], MANC.vis, 0.05, () => { tape(g, -120, -1236, 100, -1206, 40); tape(g, -60, -960, 130, -990, 36); fold(g, 9, 0.34, -60, -1130, -10, -1120, 40, -1160); fold(g, 8, 0.26, -56, -1090, -10, -1090, 36, -1120); });
+    // collar
+    cloth(g, [[-74, -1486, 1], [58, -1476, 1], [54, -1540], [40, -1552, 1], [-62, -1560, 1], [-72, -1530]], MANC.vis, 0.16);
+  }
+  // the head: helmet, ear muffs and safety glasses, no face to know anybody by. It turns about the neck
+  const NECK = [-6, -1520];
+  function manHead(g) {
+    cloth(g, [[-52, -1500, 1], [36, -1500, 1], [40, -1570], [-54, -1600]], MANC.skin, 0.28);
+    cloth(g, [[-92, -1700, 1], [94, -1700, 1], [97, -1668], [116, -1636], [98, -1622], [98, -1590], [80, -1556], [36, -1546], [-20, -1572], [-74, -1590], [-98, -1640]], MANC.skin, 0, () => { g.fillStyle = 'rgba(60,36,26,.42)'; softPath(g, [[-110, -1710, 1], [-34, -1710, 1], [-38, -1610], [-80, -1570], [-120, -1600]]); g.fill(); fold(g, 5, 0.4, 98, -1596, 86, -1594, 74, -1598); });
+    // the arm of the glasses and the dark lens
+    g.fillStyle = '#23262c'; g.fillRect(-10, -1672, 90, 9); softPath(g, [[62, -1688, 1], [106, -1686, 1], [110, -1660], [88, -1640], [64, -1650]]); g.fillStyle = plin(g, 60, -1690, 110, -1640, [0, '#7f8d96'], [0.4, '#2c343c'], [1, '#14181e']); g.fill();
+    // ear muff
+    g.strokeStyle = '#24262b'; g.lineWidth = 14; g.beginPath(); g.moveTo(-18, -1650); g.lineTo(-14, -1720); g.stroke(); cloth(g, [[-58, -1690], [18, -1690], [24, -1640], [14, -1592], [-50, -1592], [-64, -1640]], [206, 60, 34], 0);
+    // the helmet: shell, ridge, brim
+    cloth(g, [[-126, -1694, 1], [-130, -1772], [-84, -1816], [20, -1816], [96, -1780], [112, -1700, 1]], MANC.shell, 0, () => { g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(-52, -1770, 34, 14, -0.5, 0, TAU); g.fill(); fold(g, 6, 0.2, -70, -1700, -60, -1770, -10, -1800); fold(g, 6, 0.2, 40, -1700, 40, -1765, 10, -1800); g.fillStyle = 'rgba(30,36,54,.24)'; g.fillRect(-150, -1712, 300, 20); });
+    cloth(g, [[-134, -1704, 1], [104, -1712, 1], [168, -1694], [166, -1682, 1], [96, -1688], [-134, -1686, 1]], MANC.shell, 0.1);
+  }
+  // at the cone: painted by its own store of pictures (plantSpr); at the jaw by sprite(). The feet are cut where the conveyor passes in front of them
+  function drawMan(sim, time) {
+    const p = manPos(sim); if (!p || RC_X.man) return; const k = p.k, X = (v) => p.x + v * k, Y = (v) => p.y + v * k; if (X(210) < seen.x0 || X(-190) > seen.x1 || Y(-1840) > seen.y1 || Y(10) < seen.y0) return;
+    // (another jaw than last time: its own pictures at once, never the last one's stretched, and those go)
+    if (!sim.isPlant && manOf !== sim.tier.id) { manOf = sim.tier.id; for (const id in jawSpr) if (/^man/.test(id) && !id.endsWith('' + manOf)) { const S = jawSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; } }
+    const cone = !!sim.isPlant, st = cone ? null : sim.stacker(), key = [cone ? '' : QK, sim.mmpx, st ? st.head.x | 0 : ''].join('|');
+    const pic = (id, x0, y0, x1, y1, f) => { const art = () => { const g = ctx; g.save(); g.translate(p.x, p.y); g.scale(k * 0.991, k * 0.991); f(g);   // (his outline is drawn half outside: 1.8 m over all)
+      g.restore(); }; if (cone) plantSpr(id + sim.tier.id, X(x0), Y(y0), X(x1), Y(y1), art, { light: 0.5, rimA: 0.35, fine: true }); else sprite(id + sim.tier.id, key, X(x0), Y(y0), X(x1), Y(y1), art); };
+    pic('manB', -172, -1566, 186, 4, (g) => {
+      g.fillStyle = plin(g, 0, -34, 0, 0, [0, 'rgba(14,14,24,0)'], [0.6, 'rgba(14,14,24,.5)'], [1, 'rgba(14,14,24,0)']); g.fillRect(-150, -34, 340, 34); manBody(g);
+      if (st) { const A = st.p0, B = st.head, at = (x) => ((A.y + (B.y - A.y) * (x - A.x) / (B.x - A.x)) - 6 - p.y) / k, a = p.x - 200 * k, b = Math.min(A.x, p.x + 210 * k); if (b > a) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(-200, at(a)); g.lineTo((b - p.x) / k, at(b)); g.lineTo((b - p.x) / k, 100); g.lineTo(-200, 100); g.fill(); g.restore(); } }
+    });
+    // he watches the mouth, and looks down at the drive now and then
+    const s = STILL ? 0 : time % 17, e = (a, b) => smooth(clamp((s - a) / 0.8, 0, 1)) * (1 - smooth(clamp((s - b) / 0.9, 0, 1))), a = -0.05 + 0.2 * e(5, 8.5) - 0.07 * e(12, 14.5); const g = ctx;
+    g.save(); g.translate(X(NECK[0]), Y(NECK[1])); g.rotate(a); g.translate(-X(NECK[0]), -Y(NECK[1])); pic('manH', -140, -1812, 174, -1494, manHead); g.restore();
+  }
+  let manOf = null; const STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+
+  // a ladder at true size: 400 mm wide, 300 mm between the rungs. x: its middle, from the ground y1 up to y0; up: how far the stiles go on above that (mm)
+  function ladder(g, x, y0, y1, mm, up = 0) {
+    const P = (v) => v / mm, w = P(400), t = Math.max(3, P(50)), r = Math.max(2.4, P(32)), c = Look.on ? [233, 166, 22] : [225, 163, 28];
+    const bar = (a, b, d, h) => { g.fillStyle = 'rgba(8,10,20,.35)'; g.fillRect(a + t * 0.35, b + t * 0.3, d, h); if (d > h) g.fillStyle = plin(g, 0, b, 0, b + h, [0, rgb(mixc(c, [255, 246, 214], 0.5))], [0.5, rgb(c)], [1, rgb(mixc(c, [40, 24, 4], 0.5))]); else g.fillStyle = plin(g, a, 0, a + d, 0, [0, rgb(mixc(c, [255, 246, 214], 0.5))], [0.5, rgb(c)], [1, rgb(mixc(c, [40, 24, 4], 0.55))]); g.fillRect(a, b, d, h); };
+    for (let y = y1 - P(300); y > y0 + r; y -= P(300)) bar(x - w / 2, y - r / 2, w, r); for (const s of [-1, 1]) bar(x + s * w / 2 - t / 2, y0 - P(up), t, y1 - y0 + P(up));
+  }
+
+/*
+ * Crusher Run: Quarry Simulator
+ * Copyright (c) 2026 Ørjan Grane (Studio.grane). All rights reserved.
+ * Proprietary software. See LICENSE. Unauthorised copying, modification or distribution is prohibited.
+ */
+/* ============================================================
    plant_draw.js — drawing for machines that are not the jaw: the frame around them, and the cone crusher (cone.js).
    This file is a piece of render.js: build.js puts it inside the Render closure at the mark for the plants, so it uses the
    same stones, dust, sky and ground as the game (drawRock, tintedPuff, painted, Look). Both looks: New has lit castings and
@@ -13526,7 +13636,7 @@ const Render = (() => {
   // a baked picture, kept for the machine that is shown. Another zoom step: at most one is painted anew each frame, the others are stretched until then
   let plantPics = {}; const plantSets = {}, PIC_PX = 3.2e6; let plantOwner = '';
   function plantSpr(id, x0, y0, x1, y1, f, o) {
-    const A = (x1 - x0) * (y1 - y0), k = Math.min(Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + I18N.paint + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
+    const A = (x1 - x0) * (y1 - y0), k = Math.min(o && o.fine ? RS * clamp(Math.ceil(cam.zSettled * 8) / 8, 0.125, 1.5) : Math.max(QK, RS * 0.4), Math.sqrt(PIC_PX / A)), key = k.toFixed(3) + Look.tag + I18N.paint + (o && o.key !== undefined ? o.key : ''); let s = plantPics[id];
     if (s && s.key !== key && s.tag === Look.tag && plantFresh++ > 0) { ctx.drawImage(s.c, x0, y0, x1 - x0, y1 - y0); return; }
     if (!s || s.key !== key) {
       const c = off((x1 - x0) * k, (y1 - y0) * k), g = c.getContext('2d'); g.setTransform(c.width / (x1 - x0), 0, 0, c.height / (y1 - y0), -x0 * c.width / (x1 - x0), -y0 * c.height / (y1 - y0)); const keep = ctx; ctx = g; try { f(); } finally { ctx = keep; }
@@ -13850,8 +13960,9 @@ const Render = (() => {
     }
     // the retaining wall with the ground the dumper drives on; the hopper's far wall, its legs and the frame of the feeder
     const CONW = Look.concrete;
-    function yardWall(g, x0, x1, end) {
-      const T = CG.TERR, G = CG.GROUND, N = makeNoise(x0 < -5000 ? 24 : 25), w = 420, h = 420; if (Look.on) CONW(g, x0, x1, T + 40, G); else { g.fillStyle = plin(g, 0, T, 0, G, [0, '#a39c90'], [1, '#77726a']); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); g.fillStyle = pat('noise'); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); }
+    function yardWall(g, x0, x1, end, mm = 1.43) {
+      const T = CG.TERR, G = CG.GROUND, N = makeNoise(x0 < -5000 ? 24 : 25), w = 1200 / mm, h = 600 / mm;   // (blocks of 1.2 × 0.6 m, whatever the size of the machine)
+      if (Look.on) CONW(g, x0, x1, T + 40, G); else { g.fillStyle = plin(g, 0, T, 0, G, [0, '#a39c90'], [1, '#77726a']); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); g.fillStyle = pat('noise'); g.fillRect(x0, T + 40, x1 - x0, G - T - 40); }
       for (let r = 0, y = T + 50; y < G; y += h, r++) for (let x = CG.EDGE - (r % 2 ? w / 2 : 0); x > x0 - w; x -= w) { if (x - w > x1) continue; const v = N.r(), a = Math.max(x0, x - w), b = Math.min(x1, x), y1 = Math.min(y + h, G); g.fillStyle = v < 0.5 ? `rgba(255,248,232,${0.03 + v * 0.12})` : `rgba(20,20,34,${v * 0.12})`; g.fillRect(a, y, b - a, y1 - y); g.fillStyle = 'rgba(18,18,26,.55)'; g.fillRect(a, y1 - 7, b - a, 7); if (x <= x1) g.fillRect(x - 6, y, 6, y1 - y); g.fillStyle = 'rgba(255,250,234,.34)'; g.fillRect(a, y, b - a, 5); }
       // gravel on top, a kerb at the edge
       g.fillStyle = plin(g, 0, T - 6, 0, T + 50, [0, '#a8977c'], [0.3, '#8b7a61'], [1, '#54493c']); g.fillRect(x0, T - 2, x1 - x0, 52); g.fillStyle = 'rgba(255,240,206,.45)'; g.fillRect(x0, T - 2, x1 - x0, 5); for (let i = 0; i < (x1 - x0) / 18; i++) { const x = x0 + N.r() * (x1 - x0), q = 4 + N.r() * 9; g.fillStyle = N.r() < 0.5 ? 'rgba(206,190,160,.75)' : 'rgba(50,40,32,.5)'; g.beginPath(); g.ellipse(x, T + 6 + N.r() * 34, q, q * 0.6, 0, 0, TAU); g.fill(); }
@@ -13859,7 +13970,8 @@ const Render = (() => {
     }
     const HP = CG.HOP;
     function feedBack(g, sim) {
-      void sim; const y = CG.FEED_Y, x1 = CG.FEED_X, x0 = HP.l[0] - 40; for (const [x, b] of [[x0 + 20, 1130], [-900, 1130]]) { beam(g, x, y + 60, x, b, 34); g.fillStyle = '#8b8577'; g.fillRect(x - 46, 1112, 92, 20); } beam(g, x0 + 30, 900, -910, 60, 15); beam(g, x0 + 30, 60, -910, -560, 15); beam(g, -900, -330, -400, y + 86, 22);
+      const y = CG.FEED_Y, x1 = CG.FEED_X, x0 = HP.l[0] - 40; for (const [x, b] of [[x0 + 20, 1130], [-900, 1130]]) { beam(g, x, y + 60, x, b, 34); g.fillStyle = '#8b8577'; g.fillRect(x - 46, 1112, 92, 20); } beam(g, x0 + 30, 900, -910, 60, 15); beam(g, x0 + 30, 60, -910, -560, 15); beam(g, -900, -330, -400, y + 86, 22);
+      ladder(g, -935 - 200 / sim.mmpx, y + 88, 1130, sim.mmpx);
       beam(g, HP.R[0] + 26, HP.R[1] + 60, HP.R[0] - 60, y + 40, 26); beam(g, HP.L[0] + 40, HP.L[1] + 120, x0 + 10, y + 40, 26);
       const c = g.createLinearGradient(0, y + 30, 0, y + 92); c.addColorStop(0, '#a0a6ac'); c.addColorStop(0.15, '#666b72'); c.addColorStop(1, '#34373c'); g.fillStyle = c; g.fillRect(x0, y + 34, x1 - 34 - x0, 56); g.fillStyle = 'rgba(6,8,16,.5)'; for (let x = x0 + 10; x < x1 - 100; x += 74) { pathOf(g, [[x + 8, y + 82], [x + 34, y + 44], [x + 60, y + 82]]); g.fill(); }
       // far side of the hopper and of the skirts along the feeder
@@ -13945,6 +14057,7 @@ const Render = (() => {
       const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
+      drawMan(sim, P.t || 0);
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); unspot(); glintN = 0; if (!RC_X.chips) drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
       head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
@@ -13985,7 +14098,7 @@ const Render = (() => {
     stacker() { const x = -9000 / this.mmpx, a = { x, y: 300 }; return { head: a, p0: { x: 0, y: 1000 } }; }, trGeom() { return { hinge: { x: 9000 / this.mmpx, y: 0 }, Lb: 0, rampY: 300, spec: { H: 0, axle: 0, kind: 'dumper' }, T1: 1, T2: 2, T3: 3, T4: 4 }; }   /* (T1..T4: the parts of a truck's visit, for the sound of it) */, pileShape() { return {}; }, fillShape() { return { R: 0, cx: 0, top: 0 }; }
   });
   ConeSim.prototype.near = function (g, C) { void C; swapCtx(g, () => {
-    plantNear('coneWallB', -9400, CG.TERR - 10, -3000, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -9400, -3000)); plantNear('coneWallA', -3004, CG.TERR - 10, CG.EDGE + 2, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -3004, CG.EDGE, true));
+    plantNear('coneWallB', -9400, CG.TERR - 10, -3000, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -9400, -3000, false, this.mmpx)); plantNear('coneWallA', -3004, CG.TERR - 10, CG.EDGE + 2, CG.GROUND + 4, () => ConeArt.yardWall(ctx, -3004, CG.EDGE, true, this.mmpx));
     plantNear('coneNear', -1020, 820, 1200, 1240, () => ConeArt.near(ctx, this)); ConeArt.backPic(this); plantNear('coneFeedB', -1700, -1500, -100, 1140, () => ConeArt.feedBack(ctx, this)); plantNear('coneBelt', -540, 620, 1700, 1140, () => ConeArt.productBack(ctx, this)); }); };
   ConeSim.prototype.paint = function (P) {
     sweepSprites({ rocks: this.rocks.concat(this.fly, this.hop.filter(b => b.user.rock).map(b => b.user), this.loader.load.filter(q => q.rock)) }, P.dt);
@@ -15257,7 +15370,7 @@ const rock = (b, L, w) => drawRock(b, L, w);
   })();
   LookM.bind({ off, drop, pat, makeNoise, seen });
   Look.bind({ powerX, yardOn: Yard.on, turn: () => sprFrame === frameNo ? false : (sprFrame = frameNo, true), get H() { return H; }, get RS() { return RS; }, off, drop, pat, makeNoise, layers, view, drawBenches, drawPickup, plantBox, port: quarryPort, get FB() { return FB; }, get light() { return lightAt(view.hour, view.weather); }, changed() { lastKey = ''; lookNew = true; } });
-  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
+  return { get plant() { return PlantKit; }, get bench() { return BenchKit; }, station, stationPrep, get probe() { return DEV() ? RC_X : null; }, get cropLeft() { return DEV() ? cropLeft : null; }, init, resize, decalFit, plateRects, frame, prewarm, viewInfo, camFor, camBase, setAction, zoomAt, panBy, resetView, showAll, lookAt, pullOut, introView, manBox, isZoomed, isFar, yardHit: Yard.hit, yardLayout: Yard.layout, yardNear: Yard.near, showAround: Yard.around, setInsets, darkness, sunset: (m) => SUNSET[m], sunrise: (m) => SUNRISE[m], get RS() { return RS; } };
 })();
 
 /* ---- shop_pics.js ---- */
@@ -16562,7 +16675,7 @@ const SHOP_PICS = {
     if (!st) setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
     if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
-    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro);
+    cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70); introStart();
     if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
@@ -17132,6 +17245,22 @@ const SHOP_PICS = {
   // a machine that says itself why a tool cannot be used there (text): that, and nothing else
   const refuse = (t, ms, c) => st ? toastNow(t, ms, c) : toast(t, ms, c);   // (at a machine at once, not after what the machine is saying)
   const noTool = (Q, r) => { if (!r.text) return false; toastNow(r.text, 3800, 'bad'); Q.emit('deny', { why: 'tool' }); return true; };
+  // the start of a shift: the whole machine with the operator beside it, then in to the ordinary view. Longer when it is another crusher than last time.
+  // A finger anywhere hurries it to the end (the tap itself counts where it landed); nothing with reduced motion
+  let intro = null;
+  function introStart() {
+    intro = null; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || (window.RC_NOINTRO || window.RC_NOTOUR) && DEV()) return; } catch (e) { /* old web view */ }
+    const id = st ? 'c' + st.sim.tier.id : 'j' + save.tier; let last = ''; try { last = localStorage.getItem('rc_intro_m'); localStorage.setItem('rc_intro_m', id); } catch (e) { /* no storage */ }
+    if (st && !(st.id === 'cone' && st.view === 'near')) return;
+    intro = { t: 0, hold: last === id ? 0.15 : 0.6, len: last === id ? 1 : 1.4 }; if (st) { const V = staViews().near, A = staFit(V), Z = Math.max(0.24, A.Z * 0.66); intro.A = A; intro.S = { Z, ox: 1700 * Z, oy: A.oy + 1130 * (A.Z - Z) }; } introStep(0);
+  }
+  function introStep(dt) {
+    const I = intro; if (!I) return; if (!sim || mode !== 'shift' || (st && !I.A) || (!st && I.A)) { intro = null; return; }
+    I.t += Math.min(dt, 0.05); let u = clamp((I.t - I.hold) / I.len, 0, 1); if (paused) u = 1; if (I.fast !== undefined) u = Math.max(u, I.fast = Math.min(1, I.fast + dt / 0.25)); I.u = u; if (u >= 1) intro = null;
+    if (!I.A) { Render.introView(sim, u); return; }
+    if (u >= 1) { staView('near', true); return; } const e = u * u * (3 - 2 * u), Z = Math.exp(Math.log(I.S.Z) * (1 - e) + Math.log(I.A.Z) * e), k = (Z - I.S.Z) / (I.A.Z - I.S.Z); st.goal = null; st.C = { Z, ox: I.S.ox + (I.A.ox - I.S.ox) * k, oy: I.S.oy + (I.A.oy - I.S.oy) * k };
+  }
+  addEventListener('pointerdown', () => { if (intro && intro.fast === undefined) intro.fast = intro.u || 0; }, true); addEventListener('wheel', () => { if (intro) { intro.fast = 1; introStep(0); } }, { capture: true, passive: true });
   function toWorld(e) { const r = cv.getBoundingClientRect(), c = st ? st.C : Render.camFor(sim); const sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H; return { x: (sx - c.ox) / c.Z, y: (sy - c.oy) / c.Z }; }
   // two fingers (or the mouse wheel) zoom and move the view; a tool action in progress is cancelled
   const touches = new Map(); let pinching = false, pinch = null;
@@ -17170,7 +17299,7 @@ const SHOP_PICS = {
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
   cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); if (e.deltaY < 0) yardInto(p.x, p.y); }, { passive: false });
-  $('bView').onclick = () => { if (!sim) return; if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
+  $('bView').onclick = () => { if (!sim) return; if (intro) { intro = null; if (!st) Render.resetView(); } if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
   const vfd = () => save && save.up && save.up.vfd;
@@ -17317,7 +17446,7 @@ const SHOP_PICS = {
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
-    put('bView', Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all');
+    put('bView', Render.isZoomed() && !intro ? '⤡ Close-up' : '⤢ Show all');
     updateTools(); hoistUi();
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
@@ -17866,6 +17995,7 @@ const SHOP_PICS = {
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself
     if (sim && mode === 'shift' && !paused && !st) hoistView(dt);
+    introStep(dt);
     if (st) staDraw(dt);
     else if (sim) {
       const hour = mode === 'shift' ? 7 + 8 * shiftT / DAY_LEN : mode === 'finale' && fin ? Math.min(19.2, 13.5 + fin.t * 0.14) : 10.5;

@@ -4,6 +4,12 @@
 - Første slag lager én sprekk der han slår. Den blir lenger for hvert slag, og når den når andre siden, deler steinen seg i to langs den. Gjelder blokker på materen, i åpningen og løse steiner. En stor halvdel kan deles igjen.
 - Før kom det ferdige sprekker ved 30 og 64 %, og så sju biter på én gang. Det var min feil fra tidligere i kveld.
 - cone_block_test måler det: 4–5 gode slag på materen, 5–8 på en som sitter fast, én sprekk, to deler, samme vekt.
+## 27.12.2026 – Størrelsen på knuserne synes i bildet (gren w-sz, ikke ute)
+- En operatør på 1,8 m står på bakken ved alle fem kjefteknusere og alle tre kjegler, i New og Classic (`src/figure_draw.js`). Bare pynt: ingen fysikk, ingen trykk.
+- Stiger med 300 mm mellom trinnene til plattformen og ved kjeglens mater; betongblokkene bak kjeglen er 1,2 × 0,6 m uansett maskin.
+- Vanlig visning er ca. 15 % lenger ute og flyttet til venstre, så han er med i bildet. Skiltene på rammen er flyttet, og panelene står litt lavere på PE-400.
+- Skiftet begynner med hele maskinen i bildet og går inn til vanlig visning (1–2 s, lengst når knuseren er en annen enn sist). Et trykk skynder på; av med redusert bevegelse; ikke etter pause.
+- Tester: `test/size_test.js` måler ham i bildet, `test/intro_test.js` starten av skiftet.
 
 ## 27.12.2026 – kjegleknuseren: blinkende knapper, slegge på materen, ekte kjetting (bare `main`)
 - More blinker når Clear er det som hjelper (stein fast eller motor løst ut), og Clear blinker når raden er åpen. Meldingen sier hvor man trykker, og ligger over raden i stedet for på knappene. Uten hydraulikk finnes ikke Clear, og da blinker ingenting.

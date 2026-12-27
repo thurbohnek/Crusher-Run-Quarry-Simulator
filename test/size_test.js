@@ -1,0 +1,33 @@
+// The size of a crusher is seen in the picture: the operator is 1.8 m within 2 % at all eight machines, in both looks, stands on the ground, inside the ordinary view, and
+// covers neither the opening, the panels nor the top strip. He is measured in the pixels: the same still picture with and without him. node test/size_test.js   (needs rock-crusher.html)
+const { chromium } = require('playwright'), fs = require('fs'), load = require('./load'), { Career, TIERS, CONES } = load(load.all()), TC = require('../tools/testcompanies.cjs'); let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
+(async () => {
+  const b = await chromium.launch(), html = fs.readFileSync(process.env.HTML || 'rock-crusher.html', 'utf8'), seen = {};
+  for (const [w, h] of process.argv[2] ? [process.argv[2].split('x').map(Number)] : [[384, 832], [320, 640]]) for (const look of w === 384 ? ['new', 'classic'] : ['new']) for (const it of ['j0', 'j1', 'j2', 'j3', 'j4', 'c0', 'c1', 'c2']) {
+    const k = +it[1], cone = it[0] === 'c', s = cone ? JSON.parse(JSON.stringify(TC['cone' + k])) : Career.newGame('Size Co'); if (cone) s.sta = { set: {}, seen: { cone: 1 } }; else { s.money = 3e8; s.day = 30; s.stats.days = 29; if (k) Career.buyTier(s, k, true); } s.tut = { coachOffice: 1, coachShift: 1 }; s.lastSeen = Date.now();
+    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 1.5, reducedMotion: 'reduce' }); await c.addInitScript(([v, l]) => { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_look', l); localStorage.setItem('rc_look_card', '1'); localStorage.setItem('rc_save_v5', v); }, [JSON.stringify(s), look]);
+    const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', r => r.request().url().startsWith('http://t.local/') ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
+    await p.goto('http://t.local/'); await p.waitForSelector('#bCont'); await p.evaluate(() => bCont.click()); await p.waitForTimeout(600); await p.evaluate(() => { for (const i of ['lookOk', 'adCardOk', 'newsOk']) document.getElementById(i)?.click(); bShift.click(); }); await p.waitForTimeout(2600);
+    const r = await p.evaluate(() => {
+      const S = __rcSta(), jaw = S.id === 'jaw', sim = jaw ? S.jaw : S.sim, C = jaw ? Render.camFor(sim) : S.C, B = Render.manBox(sim), W = wrap.getBoundingClientRect(), u = W.width / 720, scr = { x0: C.ox + B.x0 * C.Z, x1: C.ox + B.x1 * C.Z, y0: C.oy + B.y0 * C.Z, y1: C.oy + B.y1 * C.Z };
+      const weather = { kind: 'overcast', temp: 9, wet: 0 }, cv = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], rnd = Math.random;
+      // two still pictures of the same moment
+      const grab = (hide) => { Render.probe.man = hide; Math.random = () => 0.5; for (let i = 0; i < 6; i++) if (jaw) Render.frame(sim, sim.save, weather, { dt: 1e-6, hour: 10, time: 1 }); else Render.station(sim, C, weather, { dt: 1e-6, hour: 10, time: 1 }); Math.random = rnd; const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const g = o.getContext('2d'); g.drawImage(cv, 0, 0); return g.getImageData(0, 0, o.width, o.height).data; };
+      for (let i = 0; i < 8; i++) grab(false); const a = grab(false), q = grab(true), q2 = grab(true); Render.probe.man = false; const n = cv.width, box = { x0: 1e9, x1: -1, y0: 1e9, y1: -1 }; let noise = 0; const row = new Int32Array(cv.height), col = new Int32Array(n);
+      const qx = n / 720, mx = (B.x1 - B.x0) * C.Z * 0.12, my = (B.y1 - B.y0) * C.Z * 0.12;   // (looked for around him only: lamps and dust elsewhere are not him)
+      for (let i = 0; i < a.length; i += 4) { const X = (i / 4 % n) / qx, Y = ((i / 4 / n) | 0) / qx; if (X < scr.x0 - mx || X > scr.x1 + mx || Y < scr.y0 - my || Y > scr.y1 + my) continue; if (Math.abs(q[i] - q2[i]) + Math.abs(q[i + 1] - q2[i + 1]) + Math.abs(q[i + 2] - q2[i + 2]) > 30) noise++; if (Math.abs(a[i] - q[i]) + Math.abs(a[i + 1] - q[i + 1]) + Math.abs(a[i + 2] - q[i + 2]) > 30 && Math.abs(q[i] - q2[i]) + Math.abs(q[i + 1] - q2[i + 1]) + Math.abs(q[i + 2] - q2[i + 2]) < 12) { row[(i / 4 / n) | 0]++; col[(i / 4) % n]++; } }
+      for (let y = 0; y < row.length; y++) if (row[y] > 2) { box.y0 = Math.min(box.y0, y); box.y1 = y + 1; } for (let x = 0; x < n; x++) if (col[x] > 2) { box.x0 = Math.min(box.x0, x); box.x1 = x + 1; }
+      const f = 720 / n; for (const i in box) box[i] *= f; const el = (e) => { const r = e.getBoundingClientRect(); return { x0: (r.left - W.left) / u, x1: (r.right - W.left) / u, y0: (r.top - W.top) / u, y1: (r.bottom - W.top) / u }; };
+      const panels = [...document.querySelectorAll('#gauges .gauge, #stG .gauge, #tools, #stTools, #hud')].filter(e => e.getClientRects().length).map(el);
+      const G = Machine.G, open = jaw ? { x0: 54, x1: G.FX, y0: G.TOP - 150, y1: G.BOT } : { x0: CG.HOP ? -430 : 0, x1: 430, y0: -500, y1: 400 }, O = { x0: C.ox + open.x0 * C.Z, x1: C.ox + open.x1 * C.Z, y0: C.oy + open.y0 * C.Z, y1: C.oy + open.y1 * C.Z };
+      return { mm: sim.mmpx, Z: C.Z, scr, box, noise, panels, O, ground: C.oy + 1130 * C.Z, goal: el(goal).y1 };
+    });
+    // (his boots stand behind the conveyor at the jaw, so there the soles are taken from the ground line he stands on)
+    const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1, tall = (r.ground - r.box.y0) / r.Z * r.mm / 1000, T = `${w}x${h} ${look} ${cone ? CONES[k].name : TIERS[k].name}: `;
+    ok(Math.abs(tall - 1.8) <= 0.036, T + `he is ${tall.toFixed(3)} m tall in the picture (${(r.ground - r.box.y0).toFixed(0)} of 720 wide)`); ok(r.box.y1 <= r.ground + 3 && Math.abs(r.scr.y1 - r.ground) < 0.5, T + 'he stands on the ground, not below it');
+    ok(r.box.x0 >= 0 && r.scr.x0 >= -1 && r.scr.x1 <= 720, T + `the whole of him is in the ordinary view (from ${r.scr.x0.toFixed(0)})`); ok(!hit(r.box, r.O) && !hit(r.scr, r.O), T + 'clear of the opening'); ok(!r.panels.some(q => hit(r.scr, q) || hit(r.box, q)), T + 'clear of the panels');
+    if (r.noise) console.log('     noise ' + r.noise); ok(!errs.length, T + 'no page errors ' + errs.join()); if (look === 'new' && w === 384) seen[it] = r.ground - r.box.y0; await c.close();
+  }
+  if (seen.j0) { ok(seen.j0 > seen.j4 * 2, `beside the PE-400 he is ${(seen.j0 / seen.j4).toFixed(1)} times as tall in the picture as beside the PE-1500`); ok(seen.c0 > seen.c2 * 1.7, `beside the Cone 800 ${(seen.c0 / seen.c2).toFixed(1)} times as tall as beside the Cone 1800`); }
+  await b.close(); console.log(fail ? fail + ' FAILED' : 'all ok'); process.exit(fail ? 1 : 0);
+})();
