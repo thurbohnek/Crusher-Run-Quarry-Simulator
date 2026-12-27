@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – skjult betabryter
+- Sju raske trykk på versjonslinjen nederst i Settings gir en knapp som bytter akkurat den telefonen til betaen (`main`) og tilbake. Lagringen er den samme. Vanlige spillere ser ingenting.
+- Ellers er spillet likt 457f199.
+
 ## 2026-12-23 – batteribruk (klager fra iPhone) – `07e8b28` (gren `battery`, ikke pushet)
 - Pause: bildet ble tegnet 60 ganger i sekundet selv om det sto stille. Nå tegnes det bare når utsnittet endres. Hovedtråden gikk fra 100 % til 3–4 % (målt i nettleser her).
 - Tittelskjermen: 30 bilder i sekundet (ca. 95 % → 50 %). Skift: høyst ca. 60 på 120 Hz-skjermer.

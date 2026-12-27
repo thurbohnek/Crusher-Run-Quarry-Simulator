@@ -7822,14 +7822,24 @@ const Render = (() => {
       <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
       <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the <a href="https://studio.grane.app/crusher/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
       <h3>About</h3>
-      <p class="muted">Crusher Run: Quarry Simulator · version ${GAME_VERSION}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
+      <p class="muted" id="sAbout">Crusher Run: Quarry Simulator · version ${GAME_VERSION}${betaOn() ? ' · beta' : ''}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
   }
   // the shop needs the kit's ads/store to be ready (they start after the server switches load): when they get ready
   // while Settings is open, it is redrawn so the shop appears at once
   let setRedraw = null, setShop = '', ownN = 0;
   const shopRefresh = () => { if (!setRedraw || !$('sSnd') || shopHTML() === setShop) return; const ov = $('ovMain'), top = ov.scrollTop; setRedraw(); ov.scrollTop = top; };
   if (window.Studio && Studio.on) { Studio.on('adsReady', shopRefresh); Studio.on('iapReady', shopRefresh); }
+  // the developer's own phone: seven quick taps on the version in Settings switch this phone to the beta channel (the branch main) and back. The save is the same
+  const betaOn = () => { try { return !!window.Studio && Studio.store.get('kit.channel', '') === 'beta'; } catch (e) { return false; } };
+  let abN = 0, abT = 0;
+  function aboutTap() {
+    const L = window.Studio && Studio.live, n = performance.now(); if (!L || !L.channel) return; abN = n - abT < 700 ? abN + 1 : 1; abT = n; if (abN < 7) return; abN = 0;
+    const on = !betaOn(), el = $('sAbout'); if (!el || $('sBeta')) return;
+    const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<button class="btn sm pri" id="sBeta">${on ? 'Use the beta version on this phone' : 'Back to the normal version'}</button>`; el.after(d);
+    $('sBeta').onclick = () => { $('sBeta').disabled = true; $('sBeta').textContent = 'Loading …'; if (save) Career.store(save); Studio.dev(on); L.channel(on ? 'beta' : ''); setTimeout(() => { if (betaOn() !== on) Studio.dev(!on); if ($('sBeta')) $('sBeta').parentNode.remove(); }, 25000); };
+  }
   function wireSettings(redraw) {
+    $('sAbout').onclick = aboutTap;
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
