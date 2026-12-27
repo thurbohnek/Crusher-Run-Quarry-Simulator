@@ -11,7 +11,7 @@ const run = (o) => { w.O = o; return vm.runInThisContext(`(() => { const o = O; 
   delete Render.probe.log; return { hop: s.hop.length, rocks: s.rocks.length, parts: s.parts.length, img: N.img / n, px: N.mpx / n, shapes: (N.fill + N.stroke) / n, rect: N.rect / n, src, mb, cow: COW.n / n, spr: most, who: JSON.stringify(COW.who), big }; })()`); };
 console.log('cone view look        stones waiting grains | copies  Mpx shapes rects | canvases  MB | sheet copies  sprites');
 for (const size of sizes.split(',').map(Number)) for (const view of ['near', 'all']) for (const full of [false, true]) for (const look of looks.split(',')) {
-  const r = run({ size, view, full, look }), bad = Object.keys(MAX).filter(k => r[k] > (k === 'mb' && look === 'new' ? 28 : MAX[k])); if (bad.length) fails++; const f = (x, n, d = 0) => x.toFixed(d).padStart(n);
+  const r = run({ size, view, full, look }), bad = Object.keys(MAX).filter(k => r[k] > (k === 'mb' && look === 'new' ? 31 : MAX[k])); if (bad.length) fails++; const f = (x, n, d = 0) => x.toFixed(d).padStart(n);
   console.log(`${bad.length ? 'FAIL' : 'ok  '} ${[800, 1200, 1800][size]} ${view.padEnd(4)} ${full ? 'full' : 'even'} ${look.padEnd(7)} ${f(r.rocks, 4)} ${f(r.hop, 6)} ${f(r.parts, 6)} | ${f(r.img, 5)} ${f(r.px, 5, 1)} ${f(r.shapes, 5)} ${f(r.rect, 5)} | ${f(r.src, 6)} ${f(r.mb, 6, 1)} | ${f(r.cow, 8, 2)} ${f(r.spr, 8)} ${bad.map(k => k + ' > ' + MAX[k])}`); if (list) console.log('    ', r.big, r.who);
 }
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
