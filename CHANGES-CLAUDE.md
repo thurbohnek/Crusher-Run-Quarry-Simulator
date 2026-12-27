@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 02.30 – målt i appen, og FINN FEIL-knapp i betaen
+- Ørjans MÅL i APPEN (PE-400, lerret 768×1664, Chrome 159): 2–4 bilder/s med alle innstillinger, også Classic og halv oppløsning. Spillets egen kode bruker ca. 50 av 525 ms; resten er utenfor.
+- Målt på serveren, gammel mot ny versjon: kilder per bilde 10 mot 32–38 MB, og lerret skrevet i etter at de er kopiert fra 0 mot 8–11 MB. Gjelder begge utseender. Mistenkt, ikke bevist.
+- FINN FEIL (tools/findpage.js): 24 korte forsøk på ca. 80 s. Bare på en telefon på betakanalen.
+
 ## 27.12.2026 – skjult betabryter og MÅL i appen
 - Sju raske trykk på versjonslinjen nederst i Settings gir en knapp som bytter akkurat den telefonen til betaen (`main`) og tilbake. Lagringen er den samme. Vanlige spillere ser ingenting.
 - MÅL-knappen (tools/perfpage.js) er med i siden, men starter bare på en telefon som er byttet til betaen. Skal brukes til å finne frysingen på PE-400 i appen.
