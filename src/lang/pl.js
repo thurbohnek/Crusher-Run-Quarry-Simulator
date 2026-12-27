@@ -2090,5 +2090,12 @@ texts: {
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Nadjeżdża duża bryła. Ustaw podajnik na 0 i rozbij ją młotem, zanim spadnie.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Podajnik stoi: wybierz „Młot” i uderzaj w dużą bryłę, aż pęknie. Potem włącz podajnik z powrotem.',
 'The feeder runs. Set Feeder to 0 first, then split the block.': 'Podajnik pracuje. Najpierw ustaw go na 0, potem rozbij bryłę.',
-'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Kamień wyszedł, ale stal wciąż jest w szczękach. Wyciągnij ją łańcuchem, potem start.'
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Kamień wyszedł, ale stal wciąż jest w szczękach. Wyciągnij ją łańcuchem, potem start.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'Silnik się wyłączył: stal w szczękach. Wyciągnij ją łańcuchem, potem start.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'Silnik się wyłączył. {0} Stuknij „Opróżnij”, potem start. Napraw to w Warsztacie po zmianie.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'Silnik się wyłączył: za dużo kamienia naraz. Stuknij „Opróżnij”, potem start, i zwolnij podajnik przyciskiem −.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Silnik się wyłączył: bryła utknęła. Stuknij „Opróżnij”, potem start. Albo wyjmij bryłę łomem lub łańcuchem.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Nadjeżdża duża bryła. Ustaw podajnik na 0 i trzymaj na niej młot, aż pęknie.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'W szczękach jest stal. Wyciągnij ją łańcuchem, potem start.',
+'The jaw is full of rock. Tap Clear, then Start.': 'Szczęki są pełne kamienia. Stuknij „Opróżnij”, potem start.'
 } });

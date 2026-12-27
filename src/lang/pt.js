@@ -2085,5 +2085,12 @@ texts: {
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Vem aí um bloco grande. Ponha o alimentador em 0 e parta-o com a marreta antes que caia.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'O alimentador está parado: escolha “Marreta” e bata no bloco grande até partir. Depois suba o alimentador de novo.',
 'The feeder runs. Set Feeder to 0 first, then split the block.': 'O alimentador está ligado. Ponha em 0 primeiro e depois parta o bloco.',
-'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'A pedra saiu, mas o aço ainda está no britador. Tire-o com a corrente e depois ligue.'
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'A pedra saiu, mas o aço ainda está no britador. Tire-o com a corrente e depois ligue.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'O motor desarmou: há aço no britador. Tire-o com a corrente e depois ligue.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'O motor desarmou. {0} Toque em “Limpar” e depois ligue. Conserte na Oficina depois do turno.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'O motor desarmou: pedra demais de uma vez. Toque em “Limpar”, depois ligue, e reduza o alimentador com −.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'O motor desarmou: um bloco está preso. Toque em “Limpar” e depois ligue. Ou tire o bloco com a alavanca ou a corrente.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Vem aí um bloco grande. Ponha o alimentador em 0 e segure o rompedor nele até partir.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'Há aço no britador. Tire-o com a corrente e depois ligue.',
+'The jaw is full of rock. Tap Clear, then Start.': 'O britador está cheio de pedra. Toque em “Limpar” e depois ligue.'
 } });

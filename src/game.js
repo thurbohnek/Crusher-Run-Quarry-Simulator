@@ -218,15 +218,16 @@
   function onEvent(type, o) {
     if (!sim || sim.demo) return;
     if (type === 'trip') { buzz(160); const worn = Career.wornParts(save)[0], heat = sim.m.tripWhy === 'heat';
-      toastState(heat && worn ? `The motor overload relay tripped. ${worn.text} Fix it in the Workshop after the shift, and feed slower until then.`
-        : heat ? 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.'
-          : 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
+      toastState(sim.steelIn() ? 'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.'
+        : heat && worn ? `The motor has tripped. ${worn.text} Tap Clear, then Start. Fix it in the Workshop after the shift.`
+          : heat ? 'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.'
+            : 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.', 6500, 'bad'); shake = 6; }
     else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); if (sim.up.magnet) toast('The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.', 6500); shake = 14; }
     else if (type === 'heap') { toast('Too much rock over the jaw. Slow the feeder with −, or the motor trips.', 4200, 'bad'); }
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
     else if (type === 'relief') toast(o && o.steel ? 'The hydraulics opened the jaws and let the steel through.' : 'Overload: the hydraulics opened the jaws for a moment.', 2800);
-    else if (type === 'cleared') toastState(sim.steelIn() ? 'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.' : sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, sim.steelIn() ? 'bad' : 'good');
+    else if (type === 'cleared') { cleared = true; toastState(sim.steelIn() ? 'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.' : sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, sim.steelIn() ? 'bad' : 'good'); }
   }
 
   // ---------- goals (milestones) ----------
@@ -324,23 +325,43 @@
   // ---------- standing still: when nothing happens and nothing on the screen says why, one clear line and the button to use ----------
   // A block across the mouth stops everything while the motor hums along in the green: no overload, no relay, no message.
   let help = null, helpT = 0;
-  function callTool(id) { for (const k of ['tHammer', 'tFeed', 'tMotor']) $(k).classList.toggle('call', k === id); }
+  function callTool(id) { for (const k of ['tHammer', 'tPry', 'tLift', 'tFeed', 'tMotor', 'fMinus']) { const e = $(k), on = k === id; if (e.classList.contains('now') !== on) e.classList.toggle('now', on); } }
+  // the button that puts right what is wrong now, or '' (docs/KNUSER-STANDARD.md 5). It goes by the machine as it is, so it stops blinking when that is solved
+  let cleared = false;
+  function jawCall() {
+    const M = sim.m, S = M.state, H = help; if (S !== 'stop') cleared = false; if (sim.lift) return '';
+    if (S === 'trip') return sim.steelIn() ? 'tLift' : 'tFeed';
+    if (S === 'stop') return tool === 'pry' || tool === 'lift' ? '' : cleared ? sim.steelIn() ? 'tLift' : 'tMotor' : H && H.on === 'start' ? sim.steelIn() ? 'tLift' : sim.across() ? 'tFeed' : 'tMotor' : '';
+    if (S !== 'run') return ''; if (sim.metal && !sim.metal.passed && (M.feedV || 0) === 0 && Sim.feedMm(save) > 0) return 'tLift';
+    if (H && H.on === 'stall') return sim.bridging() || !(Sim.feedMm(save) > 0) ? 'tHammer' : 'fMinus';
+    if ((sim.heapT || 0) > Sim.WARN && Sim.feedMm(save) > 250) return 'fMinus';
+    return H && H.on === 'empty' ? 'tFeed' : '';
+  }
+  // what he is told about it goes away when it is no longer true
+  let said = '', bigT = 0, bigN = 0, bigB = null;
+  function jawSay(t, ms, kind) { said = t; toast(t, ms, kind); }
+  function sayGone() { for (let i = tq.length - 1; i >= 0; i--) if (tq[i].msg === said) tq.splice(i, 1); if (said && tCur && tCur.msg === said) { clearTimeout(toastT); $('toast').classList.remove('show'); setTimeout(nextToast, 120); } said = ''; }
+  // a block too big for the jaw comes down the feeder: it can be split up there, before it makes trouble. Now and then, not for every block
+  function bigTick(dt) {
+    bigT -= dt; const b = sim.m.state === 'run' && !sim.lift ? sim.bigOn : null; if (!b || b === bigB || bigT > 0 || bigN > 3 || save.day < 2 || (help && help.on) || tCur || nCur) return; bigB = b; bigT = 40; bigN++;
+    if ((sim.m.feedV || 0) > 0) jawSay(sim.up.breaker ? 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.' : 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.', 4600, 'bad');
+  }
   function helpTick(dt) {   // dt in game seconds
-    const M = sim.m, D = sim.D; if (!help) help = { t: 0, q: [], k: '', said: {}, on: '' };
-    const H = help; H.q.push(D.tonnes); if (H.q.length > 13) H.q.shift();
-    const flows = H.q.length < 13 || D.tonnes - H.q[0] > 1.2 || (D.tonnes < 2 && shiftT < 20);   // over the last 6 s; the first load needs time to get there
+    const M = sim.m, D = sim.D; if (!help) { help = { t: 0, q: [], k: '', said: {}, on: '' }; bigT = 8; bigN = 0; bigB = null; }
+    const H = help; H.q.push(D.tonnes); if (H.q.length > 13) H.q.shift(); bigTick(dt);
+    const b = M.state === 'run' ? sim.bridging() : null, n1 = b && b === H.b ? 6 : 13; H.b = b;   // (with a block across the opening it is plain after three seconds)
+    const flows = H.q.length < 13 || D.tonnes - H.q[Math.max(0, H.q.length - n1)] > 1.2 * n1 / 13 || (D.tonnes < 2 && shiftT < 20);   // over the last 6 s; the first load needs time to get there
     const lock = M.state === 'stop' || (M.state === 'trip' && M.timer <= 0);
-    const k = lock ? (tool === 'pry' || tool === 'lift' || sim.lift ? '' : 'start') : M.state !== 'run' ? '' : sim.hopperLoad() > 1 ? (flows ? '' : 'stall') : !autoFeed && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom() ? 'empty' : '';
-    if (k !== H.k) { H.k = k; H.t = 0; H.on = ''; callTool(''); return; }
+    const k = lock ? (tool === 'pry' || tool === 'lift' || sim.lift ? '' : 'start') : M.state !== 'run' ? '' : sim.hopperLoad() > 1 || b ? (flows ? '' : 'stall') : !autoFeed && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom() ? 'empty' : '';
+    if (k !== H.k) { H.k = k; H.t = 0; H.on = ''; sayGone(); return; }
     if (!k) return;
     H.t += dt; if (k === 'stall') D.stallT = (D.stallT || 0) + dt;
     const n = H.said[k] || 0;
-    if (H.t < { start: 7, stall: 2, empty: 5 }[k] || (H.on && H.t < 25) || n >= (k === 'stall' ? 3 : 2) || (k !== 'stall' && save.day > 5)) return;
-    H.said[k] = n + 1; H.on = k; H.t = 0;
-    if (k === 'stall') { const b = sim.bridging();
-      toast(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad'); callTool('tHammer'); }
-    else if (k === 'empty') { toast('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000); callTool('tFeed'); }
-    else { toast(M.state === 'trip' ? 'The relay has cooled. Tap Start. If it trips again, tap Clear first: that empties the jaw.' : 'The crusher stands still. Tap Start.', 5000); callTool('tMotor'); }
+    if (H.t < { start: 7, stall: 2, empty: 5 }[k] || (H.on && H.t < 25) || (k !== 'stall' && M.state !== 'trip' && save.day > 5) || (H.on = k, n >= (k === 'stall' ? 3 : 2))) return;
+    H.said[k] = n + 1; H.t = 0; callTool(jawCall());
+    if (k === 'stall') jawSay(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad');
+    else if (k === 'empty') jawSay('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000);
+    else jawSay(sim.steelIn() ? 'There is steel in the jaw. Lift it out with the chain, then Start.' : M.state === 'trip' || sim.across() ? 'The jaw is full of rock. Tap Clear, then Start.' : 'The crusher stands still. Tap Start.', 5000);
   }
   // coach marks: a spotlight on one control and a short line, for the first office visit and the first shift
   function coach(steps, done) {
@@ -2023,7 +2044,7 @@
     put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
     put('bView', Render.isZoomed() ? '⤡ Close-up' : '⤢ Show all');
-    updateTools(); hoistUi();
+    updateTools(); hoistUi(); callTool(jawCall());
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
 

@@ -1,0 +1,25 @@
+// What is wrong at the jaw: the button that puts it right blinks, the message says what to press and does not cover it, and pressing it helps. SHOT=prefix saves pictures. node test/jaw_now_test.js
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), load = require('./load'), { Career } = load(load.all()); let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
+(async () => {
+  const b = await chromium.launch(), html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8'), out = process.env.SHOT;
+  for (const [w, h, tier] of [[384, 832, 0], [320, 640, 1], [832, 384, 0]]) {
+    const s = Career.newGame('Now Ltd'); s.money = 3e8; s.day = 30; s.stats.days = 29; s.tut = { coachOffice: 1, coachShift: 1, t2: 1, t3: 1, t4: 1, t5: 1 }; if (tier) Career.buyTier(s, tier, true); s.lastSeen = Date.now();
+    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 1.5 }); await c.addInitScript(v => { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', v); window.RC_NOTOUR = 1; }, JSON.stringify(s));
+    const p = await c.newPage(), er = []; p.on('pageerror', e => er.push(e.message)); await p.route('**/*', r => r.request().url().startsWith('http://localhost/') ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
+    await p.goto('http://localhost/'); await p.waitForSelector('#bCont'); await p.evaluate(() => bCont.click()); await p.waitForTimeout(1500); await p.evaluate(() => { for (const i of ['lookOk', 'newsOk', 'adCardOk']) { const e = document.getElementById(i); if (e) e.click(); } bShift.click(); }); await p.waitForTimeout(2500);
+    const at = `${w}x${h} `, ff = (t) => p.evaluate(n => { const s = __rcSim(); for (let i = 0; i < n * 120; i++) s.step(1 / 120); }, t), q = () => p.evaluate(() => { const L = [...document.querySelectorAll('.now')].filter(e => e.getClientRects().length), t = toast.getBoundingClientRect(); return { on: L.map(e => e.id).join(), say: toast.classList.contains('show') ? toast.innerText.trim() : '', over: toast.classList.contains('show') && L.some(e => { const r = e.getBoundingClientRect(); return r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top; }), st: __rcSim().m.state }; });
+    const until = async (f, ms = 15000) => { await p.evaluate(() => { const n = document.querySelector('#notice:not(.hidden) [data-n="1"]') || document.querySelector('#notice:not(.hidden)'); if (n) n.click(); }); return p.waitForFunction(f, null, { timeout: ms }).then(() => true, () => false); }, shot = async (n) => { if (out) await p.screenshot({ path: `${out}-${w}-${n}.png` }); };
+    await p.evaluate(() => tFeed.click()); await ff(8); await p.waitForTimeout(600); let r = await q(); ok(!r.on, at + 'nothing wrong: nothing blinks ' + r.on);
+    // tripped, with stone in the jaw
+    await p.evaluate(() => __rcSim().event('trip')); await p.waitForTimeout(700); r = await q(); ok(r.on === 'tFeed' && /Tap Clear, then Start/.test(r.say), `${at}tripped: ${r.on} blinks (${r.say})`); ok(!r.over, '   the message does not cover it'); await shot('trip');
+    await p.click('#tFeed'); await until(() => __rcSim().m.state === 'stop', 60000); await p.waitForTimeout(400); r = await q(); ok(r.on === 'tMotor', '   cleared: Start blinks (' + r.say + ')'); await shot('cleared');
+    await p.click('#tMotor'); await p.waitForTimeout(400); r = await q(); ok(!r.on && r.st === 'run', '   started: the blinking stops');
+    // a block across the opening
+    await ff(6); await p.evaluate(() => { const s = __rcSim(); if (s.m.state !== 'run') { s.m.state = 'run'; s.m.w = s.m.w0; s.m.heat = 0; } while (s.rocks.length) s.removeRock(s.rocks[0]); s.wedgeIn(); }); ok(await until(() => tHammer.classList.contains('now'), 30000), '   a block across the opening: the sledge blinks'); await until(() => /Pick Sledge/.test(toast.innerText) && toast.classList.contains('show'), 9000); r = await q(); ok(/Pick Sledge/.test(r.say) && !r.over, '   ' + r.say); await shot('block');
+    await p.evaluate(() => { const s = __rcSim(); if (s.wedge) { const w = s.wedge; s.unwedge(w); s.removeRock(w); } }); ok(await until(() => !tHammer.classList.contains('now')), '   it is gone: the blinking stops'); await p.waitForTimeout(1600); r = await q(); ok(!/Pick Sledge/.test(r.say), '   and so does the message');
+    // too much rock over the jaw
+    await p.evaluate(() => { const s = __rcSim(); s.save.feedLv = 5; s.heapT = 6; s.mouthHeap = () => 3; s.event('heap', {}); }); ok(await until(() => fMinus.classList.contains('now')), '   too much rock: − at the feeder blinks'); await p.waitForTimeout(300); r = await q(); ok(!r.over, '   ' + r.say); await shot('heap'); for (let i = 0; i < 3; i++) await p.click('#fMinus'); ok(await until(() => !fMinus.classList.contains('now')), '   turned down: it stops'); await p.evaluate(() => { delete __rcSim().mouthHeap; });
+    ok(!er.length, at + 'no errors ' + er); await c.close();
+  }
+  await b.close(); console.log(bad ? bad + ' failed' : 'all ok'); process.exit(bad ? 1 : 0);
+})();

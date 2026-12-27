@@ -2040,5 +2040,12 @@ texts: {
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Büyük bir blok geliyor. Besleyiciyi 0 yap ve düşmeden önce balyozla yar.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Besleyici duruyor: Balyoz’u seç ve yarılana kadar büyük bloğa vur. Sonra besleyiciyi yeniden aç.',
 'The feeder runs. Set Feeder to 0 first, then split the block.': 'Besleyici çalışıyor. Önce 0 yap, sonra bloğu yar.',
-'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Taş çıktı ama çelik hâlâ kırıcıda. Zincirle çıkar, ardından çalıştır.'
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Taş çıktı ama çelik hâlâ kırıcıda. Zincirle çıkar, ardından çalıştır.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'Motor attı: kırıcıda çelik var. Zincirle çıkar, ardından çalıştır.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'Motor attı. {0} Temizle’ye dokun, ardından çalıştır. Vardiyadan sonra Atölye’de onar.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'Motor attı: bir anda çok fazla taş. Temizle’ye dokun, ardından çalıştır ve besleyiciyi − ile yavaşlat.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Motor attı: bir blok sıkıştı. Temizle’ye dokun, ardından çalıştır. Ya da bloğu levye veya zincirle çıkar.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Büyük bir blok geliyor. Besleyiciyi 0 yap ve yarılana kadar çekici üzerinde tut.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'Kırıcıda çelik var. Zincirle çıkar, ardından çalıştır.',
+'The jaw is full of rock. Tap Clear, then Start.': 'Kırıcı taş dolu. Temizle’ye dokun, ardından çalıştır.'
 } });

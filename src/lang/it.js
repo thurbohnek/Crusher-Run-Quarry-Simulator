@@ -2084,5 +2084,12 @@ texts: {
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': "Arriva un blocco grosso. Metti l'alimentatore a 0 e spaccalo con la mazza prima che cada.",
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': "L'alimentatore è fermo: scegli «Mazza» e colpisci il blocco grosso finché si spacca. Poi rialza l'alimentatore.",
 'The feeder runs. Set Feeder to 0 first, then split the block.': "L'alimentatore gira. Mettilo prima a 0, poi spacca il blocco.",
-'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'La pietra è uscita, ma il ferro è ancora nel frantoio. Tiralo fuori con la catena, poi avvia.'
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'La pietra è uscita, ma il ferro è ancora nel frantoio. Tiralo fuori con la catena, poi avvia.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'Il motore è scattato: ferro nel frantoio. Tiralo fuori con la catena, poi avvia.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'Il motore è scattato. {0} Tocca «Svuota», poi avvia. Sistemalo in Officina dopo il turno.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'Il motore è scattato: troppa pietra in una volta. Tocca «Svuota», poi avvia, e rallenta l\'alimentatore con −.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Il motore è scattato: un blocco è incastrato. Tocca «Svuota», poi avvia. Oppure togli il blocco con la leva o la catena.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Arriva un blocco grosso. Metti l\'alimentatore a 0 e tieni il martello sul blocco finché si spacca.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'C\'è del ferro nel frantoio. Tiralo fuori con la catena, poi avvia.',
+'The jaw is full of rock. Tap Clear, then Start.': 'Il frantoio è pieno di pietra. Tocca «Svuota», poi avvia.'
 } });

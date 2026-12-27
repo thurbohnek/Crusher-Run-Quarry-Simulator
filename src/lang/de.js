@@ -1198,5 +1198,12 @@ texts: {
 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Ein großer Block kommt. Stell den Aufgeber auf 0 und spalte ihn mit dem Hammer, bevor er fällt.',
 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Der Aufgeber steht: Nimm den Hammer und schlag auf den großen Block, bis er bricht. Dann den Aufgeber wieder hoch.',
 'The feeder runs. Set Feeder to 0 first, then split the block.': 'Der Aufgeber läuft. Stell ihn erst auf 0, dann spalte den Block.',
-'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Das Gestein ist draußen, aber der Stahl steckt noch im Brecher. Hol ihn mit der Kette heraus, dann „Start“.'
+'The stone is out, but the steel is still in the jaw. Lift it out with the chain, then Start.': 'Das Gestein ist draußen, aber der Stahl steckt noch im Brecher. Hol ihn mit der Kette heraus, dann „Start“.',
+'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.': 'Der Motor hat ausgelöst: Stahl im Brecher. Hol ihn mit der Kette heraus, dann „Start“.',
+'The motor has tripped. {0} Tap Clear, then Start. Fix it in the Workshop after the shift.': 'Der Motor hat ausgelöst. {0} Tippe auf „Räumen“, dann „Start“. Bring das nach der Schicht in der Werkstatt in Ordnung.',
+'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.': 'Der Motor hat ausgelöst: zu viel Gestein auf einmal. Tippe auf „Räumen“, dann „Start“, und mach den Aufgeber mit − langsamer.',
+'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.': 'Der Motor hat ausgelöst: Ein Block klemmt. Tippe auf „Räumen“, dann „Start“. Oder hol den Block mit Stange oder Kette heraus.',
+'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.': 'Ein großer Block kommt. Stell den Aufgeber auf 0 und halte den Hammer darauf, bis er bricht.',
+'There is steel in the jaw. Lift it out with the chain, then Start.': 'Im Brecher steckt Stahl. Hol ihn mit der Kette heraus, dann „Start“.',
+'The jaw is full of rock. Tap Clear, then Start.': 'Der Brecher ist voll Gestein. Tippe auf „Räumen“, dann „Start“.'
 } });
