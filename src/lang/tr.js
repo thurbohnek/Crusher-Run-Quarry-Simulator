@@ -2031,5 +2031,6 @@ texts: {
 'Your extra lines crush less without it.': 'Ek hatların onsuz daha az kırar.',
 '{0} sold for {1}.': '{0} satıldı: {1}.',
 'Used jaws are worth more': 'Kullanılmış kırıcılar daha değerli',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': "Bakımlı bir kırıcı fiyatının %60'ına kadar eder. Takasa ver ya da sonra Ekipman bölümünden sat."
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': "Bakımlı bir kırıcı fiyatının %60'ına kadar eder. Takasa ver ya da sonra Ekipman bölümünden sat.",
+'{n0} × {n1} t': '{n0} × {n1} t'
 } });

@@ -1189,5 +1189,6 @@ texts: {
 'Your extra lines crush less without it.': 'Deine Zusatzlinien brechen ohne ihn weniger.',
 '{0} sold for {1}.': '{0} für {1} verkauft.',
 'Used jaws are worth more': 'Gebrauchte Brecher sind mehr wert',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ein gepflegter Brecher bringt bis zu 60% seines Preises. Gib ihn in Zahlung oder verkaufe ihn später unter Ausrüstung.'
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ein gepflegter Brecher bringt bis zu 60% seines Preises. Gib ihn in Zahlung oder verkaufe ihn später unter Ausrüstung.',
+'{n0} × {n1} t': '{n0} × {n1} t'
 } });

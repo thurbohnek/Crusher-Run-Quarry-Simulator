@@ -2076,5 +2076,6 @@ texts: {
 'Your extra lines crush less without it.': 'Suas linhas extras britam menos sem ele.',
 '{0} sold for {1}.': '{0} vendido por {1}.',
 'Used jaws are worth more': 'Britadores usados valem mais',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Um britador bem cuidado vale até 60% do preço. Dê na troca ou venda depois em Equipamento.'
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Um britador bem cuidado vale até 60% do preço. Dê na troca ou venda depois em Equipamento.',
+'{n0} × {n1} t': '{n0} × {n1} t'
 } });

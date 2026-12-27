@@ -2085,5 +2085,6 @@ texts: {
 'Your extra lines crush less without it.': 'Tes lignes supplémentaires concassent moins sans lui.',
 '{0} sold for {1}.': '{0} vendu pour {1}.',
 'Used jaws are worth more': 'Les concasseurs d’occasion valent plus',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un concasseur bien entretenu vaut jusqu’à 60% de son prix. Fais-le reprendre, ou vends-le plus tard dans Matériel.'
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un concasseur bien entretenu vaut jusqu’à 60% de son prix. Fais-le reprendre, ou vends-le plus tard dans Matériel.',
+'{n0} × {n1} t': '{n0} × {n1} t'
 } });

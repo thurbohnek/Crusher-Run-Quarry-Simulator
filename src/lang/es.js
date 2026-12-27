@@ -2075,5 +2075,6 @@ texts: {
 'Your extra lines crush less without it.': 'Tus líneas extra trituran menos sin ella.',
 '{0} sold for {1}.': '{0} vendida por {1}.',
 'Used jaws are worth more': 'Las trituradoras usadas valen más',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Una trituradora bien cuidada vale hasta el 60% de su precio. Entrégala como parte del pago o véndela después en Equipos.'
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Una trituradora bien cuidada vale hasta el 60% de su precio. Entrégala como parte del pago o véndela después en Equipos.',
+'{n0} × {n1} t': '{n0} × {n1} t'
 } });

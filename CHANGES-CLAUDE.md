@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – tallet på Tip load, og jevnere bilde på PE-900 (bare `main`)
+- Tip load viste f.eks. «457 t / load» på en 40-tonner, fordi ett tipp står for mange turer. Nå: «11 × 40 t» (turer × det bilen tar; traktoren 15 t). Alle åtte språk.
+- Oppløsningen går ett lite steg ned (2 → 1,75) når mer enn 12 % av bildene kommer for sent i ti sekunder og det er grafikkbrikken som ikke rekker. Før så spillet bare på snittet. MÅL låser oppløsningen mens den måler.
+- Målt av Ørjan i appen, før denne endringen: PE-900 52 bilder/s (16 % sene), PE-1200 55 (10 %) med tipping. 27 MB.
+
 ## 27.12.2026 – brukte knusere er verdt mer, og kan selges (Ørjan ba om det kl. 19.55; bare `main`)
 - Innbytte: 60 % av prisen i god stand ned til 35 % utslitt (lager, plater, reimer), med hydraulikk og belter medregnet. Før alltid 32 %. PE-400 er uendret, så starten av spillet går i samme tempo.
 - En knuser som står kan selges under Equipment («Sell it» + bekreftelse). Spilleren får se tilstanden, og beskjed hvis en bestilling bare kan gjøres med den eller ekstralinjene taper på det. Den i bruk kan ikke selges.

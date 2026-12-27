@@ -2083,5 +2083,6 @@ texts: {
 'Your extra lines crush less without it.': 'Без неё дополнительные линии дробят меньше.',
 '{0} sold for {1}.': '{0}: продано за {1}.',
 'Used jaws are worth more': 'Подержанные дробилки стоят дороже',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ухоженная дробилка стоит до 60% своей цены. Сдай её в зачёт или продай позже в разделе «Техника».'
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ухоженная дробилка стоит до 60% своей цены. Сдай её в зачёт или продай позже в разделе «Техника».',
+'{n0} × {n1} t': '{n0} × {n1} т'
 } });

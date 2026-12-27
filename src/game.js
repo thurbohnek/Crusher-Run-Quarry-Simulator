@@ -73,7 +73,7 @@
   //   down in a shift the drawing is held for a few frames to see whether the phone itself is that slow (qHold).
   // - the last good level and the levels that failed are kept on this phone, for each look (rc_q, not in the cloud backup).
   let qRatio = 2, qInit = false, qLook = '', qMem = {}, qBase = 16.7, qIdle = [], qHold = 0, qHeld = [];
-  let qAcc = 0, qN = 0, qWork = 0, qT = 0, qWait = 0, qSlow = 0, qRoom = 0, qSteps = 0, qRest = true, qDrawn = 0;
+  let qAcc = 0, qN = 0, qWork = 0, qT = 0, qWait = 0, qSlow = 0, qRoom = 0, qSteps = 0, qLate = 0, qRest = true, qDrawn = 0;
   const Q_DAY = 864e5, Q_VER = 3; let qMs = [];   // Q_VER: up by one when the drawing has become cheaper, so that a phone is not kept soft by what an older version cost (27.12.2026: the freeze in the Android app)
   try { qMem = JSON.parse(localStorage.getItem('rc_q')) || {}; } catch (e) {} if (!qMem || typeof qMem !== 'object' || qMem.v !== Q_VER) qMem = { v: Q_VER };
   try { if (window.Studio && Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('q'); } catch (e) {}
@@ -82,7 +82,7 @@
   // the highest level to try now: under one that failed, for an hour the first time, then a day, then three
   const qTop = () => { const m = qOf(), top = Math.min(qMax(), window.devicePixelRatio || 1); return m.bad && Date.now() < m.until && Date.now() > m.until - 8 * Q_DAY ? Math.min(top, Math.max(0.75, m.bad - 0.25)) : top; };
   function qStart(def) { qLook = Look.tag; const g = qOf().good; qRatio = Math.max(0.75, Math.min(g >= 0.75 && g <= 2 ? g : def, qTop())); qReset(); }
-  function qReset() { qMs = []; qAcc = qN = qT = qWork = qSlow = qRoom = 0; qWait = 1500; qHold = 0; }
+  function qReset() { qMs = []; qLate = 0; qAcc = qN = qT = qWork = qSlow = qRoom = 0; qWait = 1500; qHold = 0; }
   function qSet(v) { qRatio = v; qReset(); resize(); qFresh = true; }   // (a canvas that gets a new size is empty: it is painted at once, or one picture is blank)
   let qFresh = false;
   // a new shift: two changes again. The first seconds are not measured
@@ -104,16 +104,21 @@
     ms = Math.min(ms, 100); qMs.push(ms); qAcc += ms; qN++; qT += ms; qWork += work;
     if (qT < 2000) return;
     const wk = qWork / qN; qMs.sort((a, b) => a - b); const keep = Math.max(1, Math.ceil(qMs.length * 0.88)); let avg = 0; for (let i = 0; i < keep; i++) avg += qMs[i] / keep;   // without the slowest eighth: a few hitches (a load, a layer painted) say nothing about the size of the picture
+    const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), miss = qMs.filter(x => x > goal * 1.6).length / qMs.length;   // miss: the share of pictures that came a whole frame late
     qMs = []; qAcc = qN = qT = qWork = 0;
     if (avg < qBase * 0.9) qBase = avg;                                      // power saving is over
-    const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), over = avg / goal;   // 60 pictures a second are enough, on any screen
+    const over = avg / goal;   // 60 pictures a second are enough, on any screen
     if (over > 1.26) {   // (when nearly all of it is our own work and not the graphics chip's, fewer pixels hardly help: not under 1.5)
       qRoom = 0;
       if (qRatio > (wk > avg * 0.75 && over < 1.8 ? 1.5 : 0.75) && qSteps < 2 && ++qSlow >= 2) { qSlow = 0; qHold = 7; qHeld = []; qDrawn = over; }
       return;
     }
-    qSlow = 0; qRoom = over < 1.08 && wk < goal * 0.6 ? qRoom + 2000 : 0;
-    const m = qOf(); if (!saver && over < 1.15 && m.good !== qRatio) { m.good = qRatio; qStore(); }
+    // steady small hitches: the average is fine, but every eighth picture or more is late for ten seconds and it is not our own work. One small step
+    // down (2 → 1.75), which is hardly seen on a phone, and never under 1.5
+    qSlow = 0; qLate = miss > 0.12 && wk < goal * 0.6 && !saver ? qLate + 1 : 0;
+    if (qLate >= 5 && qRatio > 1.5 && qSteps < 2) { qLate = 0; qRoom = 0; qHold = 7; qHeld = []; qDrawn = over; return; }
+    qRoom = over < 1.08 && miss < 0.06 && wk < goal * 0.6 ? qRoom + 2000 : 0;
+    const m = qOf(); if (!saver && over < 1.15 && miss <= 0.12 && m.good !== qRatio) { m.good = qRatio; qStore(); }
     if (qRoom >= 45000 && qSteps < 2 && qRatio <= qTop() - 0.5) { qSteps++; qSet(qRatio + 0.5); }
   }
   // the drawing is held: are the frames of the phone itself this far apart? (the first two still carry the last pictures)
@@ -529,6 +534,8 @@
     ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow('The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; go(); });
   }
   // with several jaws: which one runs today, and with which truck
+  // the day runs fast, so one tip on the screen stands for many trips: said as trips × what the truck carries
+  function tripText() { const c = [15, 25, 40, 60][truckFor(save)], n = Math.max(1, Math.round(lastLoadT / c)); return n + ' × ' + c + ' t'; }
   const TRUCKS = ['Tractor with trailer', 'Dump truck 25 t', 'Dump truck 40 t', 'Rigid hauler 60 t'], truckNow = () => TRUCKS[truckFor(save)];
   function jawNowHTML() { return save.jaws && Career.machineToday(save) !== 'cone' ? `<div class="jawnow" id="jawNow"><span><b>Jaw in use: ${TIERS[save.tier].name}</b><small>${truckNow()}</small></span><button class="btn sm" id="bJawNow">Change</button></div>` : ''; }
   // another jaw into use, and what that means for the orders he has taken
@@ -1768,7 +1775,7 @@
     $('tAuto').classList.toggle('on', autoFeed);
     const stopped = st === 'stop' || st === 'trip';
     put('tFeedName', stopped ? 'Clear' : 'Tip load');
-    put('tFeedSub', stopped ? (sim.up.hydro ? 'open setting' : 'remove shims') : sim.loader.busy ? 'tipping …' : sim.loader.cd > 0 ? 'hauling …' : lastLoadT ? Math.round(lastLoadT) + ' t / load' : 'tipper');
+    put('tFeedSub', stopped ? (sim.up.hydro ? 'open setting' : 'remove shims') : sim.loader.busy ? 'tipping …' : sim.loader.cd > 0 ? 'hauling …' : lastLoadT ? tripText() : 'tipper');
     const m = $('tMotor');
     m.classList.toggle('green', st === 'run' || st === 'relief'); m.classList.toggle('red', st === 'trip' || st === 'broken');
     put('tMotorName', st === 'run' || st === 'relief' ? 'Stop' : st === 'broken' ? 'Replacing' : st === 'clearing' ? 'Clearing' : 'Start');

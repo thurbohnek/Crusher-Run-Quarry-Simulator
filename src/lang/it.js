@@ -2075,5 +2075,6 @@ texts: {
 'Your extra lines crush less without it.': 'Senza, le tue linee extra frantumano meno.',
 '{0} sold for {1}.': '{0} venduto per {1}.',
 'Used jaws are worth more': 'I frantoi usati valgono di più',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un frantoio ben tenuto vale fino al 60% del suo prezzo. Dallo in permuta o vendilo più tardi in Attrezzature.'
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un frantoio ben tenuto vale fino al 60% del suo prezzo. Dallo in permuta o vendilo più tardi in Attrezzature.',
+'{n0} × {n1} t': '{n0} × {n1} t'
 } });

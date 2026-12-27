@@ -2081,5 +2081,6 @@ texts: {
 'Your extra lines crush less without it.': 'Bez niej dodatkowe linie kruszą mniej.',
 '{0} sold for {1}.': '{0}: sprzedano za {1}.',
 'Used jaws are worth more': 'Używane kruszarki są więcej warte',
-'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Zadbana kruszarka jest warta do 60% swojej ceny. Oddaj ją w rozliczeniu albo sprzedaj później w zakładce Sprzęt.'
+'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Zadbana kruszarka jest warta do 60% swojej ceny. Oddaj ją w rozliczeniu albo sprzedaj później w zakładce Sprzęt.',
+'{n0} × {n1} t': '{n0} × {n1} t'
 } });
