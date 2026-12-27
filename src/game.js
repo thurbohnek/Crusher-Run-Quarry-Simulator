@@ -2324,7 +2324,7 @@
     if (hand) {
       for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
       // as Tip load at the jaw: a tap is a load, the AUTO badge is the driver who keeps coming (feed control)
-      if (au) all.push({ t: 'Tip load', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price) : 'AUTO', badgeOn: () => kit.auto ? au.auto.tog() : buyAuto(), locked: !kit.auto, small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
+      if (au) all.push({ t: 'Tip load', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price).replace(/[^\d]\d{3}(?=\D*$)/, 'k') : 'AUTO', priced: !kit.auto && !!offer, badgeOn: () => kit.auto ? au.auto.tog() : buyAuto(), locked: !kit.auto, small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
       extra.push(help);
     } else {
       while (all.length < 3 && !all.some(b => b.help)) all.push(help);
@@ -2334,7 +2334,7 @@
     if (power) all.push(power);
     const row = (T, all, more) => { T.innerHTML = ''; T.style.gridTemplateColumns = `repeat(${all.length},1fr)`; return all.map(b => {
       const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
-      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto'; q.textContent = b.badge; q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); staUi(); }; e.prepend(q); b.q = q; }
+      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto' + (b.priced ? ' price' : ''); q.textContent = b.badge; q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); staUi(); }; e.prepend(q); b.q = q; }
       e.onclick = () => { if (paused || !st) return; Sound.ui('click'); if (more) staMore(false); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; }); };
     st.btns = row($('stTools'), all).concat(extra.length ? row($('stMore'), extra, true) : []); st.auto = au; staMore(false); show('stMoreB', extra.length > 0);
     staUi();

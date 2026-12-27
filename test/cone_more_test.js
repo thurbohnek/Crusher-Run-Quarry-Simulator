@@ -9,6 +9,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     await p.goto('http://localhost/'); await p.waitForSelector('#bCont'); await p.evaluate(() => bCont.click()); await p.waitForTimeout(2500); await p.evaluate(() => { for (const i of ['lookOk', 'newsOk', 'adCardOk']) { const e = document.getElementById(i); if (e) e.click(); } bShift.click(); });
     await p.waitForFunction(() => window.__rcSta && __rcSta() && __rcSta().id === 'cone' && !__rcSta().busy, null, { timeout: 60000 }); await p.waitForTimeout(2500);
     const q = () => p.evaluate(() => ({ more: stMoreB.classList.contains('now'), clear: !!document.querySelector('#stMore .tb.now'), jam: !!__rcSta().sim.jam, m: __rcSta().sim.m.state, say: toast.innerText })), T = bare ? 'bare: ' : '';
+    ok(await p.evaluate(() => { const a = document.querySelector('#stAuto svg').getBoundingClientRect(), b = document.querySelector('#stAuto .auto').getBoundingClientRect(); return !document.querySelector('#stAuto .price') || a.right <= b.left + 1; }), T + 'the price does not cover the icon of Tip load');
     let r = await q(); ok(!r.more && !r.clear, T + 'nothing wrong: More is quiet');
     for (const kind of ['block', 'slab', 'trip']) {
       await p.evaluate(k => __rcSta().sim.cause(k), kind); await p.waitForTimeout(3500); r = await q();
