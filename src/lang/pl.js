@@ -1503,7 +1503,8 @@ texts: {
 'You can run it yourself in a shift: up to {n0} more for what it makes.': 'Na zmianie możesz ją prowadzić samodzielnie: do {n0} więcej za jej produkcję.',
 
 // ---------- machine descriptions, reports ----------
-'It brings bigger blocks than your jaw can take: many must be broken first.': 'Przywozi bryły większe, niż połkną twoje szczęki: wiele trzeba najpierw rozbić.',
+'It works with the PE-1200 and the PE-1500. A smaller crusher gets the smaller truck that suits it.': 'Pracuje z PE-1200 i PE-1500. Mniejsza kruszarka dostaje mniejsze wozidło, które do niej pasuje.',
+'It works with the PE-900 and bigger. A smaller crusher gets the smaller truck that suits it.': 'Pracuje z PE-900 i większymi. Mniejsza kruszarka dostaje mniejsze wozidło, które do niej pasuje.',
 'Machines you run': 'Maszyny, które prowadzisz',
 'A small mill with swinging hammers, on its own heap of soft stone.': 'Mały młyn z wahliwymi młotkami i własną hałdą miękkiego kamienia.',
 'It makes garden gravel and lime for the farms.': 'Robi żwirek ogrodowy i wapno dla rolników.',

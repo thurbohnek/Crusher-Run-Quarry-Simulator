@@ -1497,7 +1497,8 @@ texts: {
 'You can run it yourself in a shift: up to {n0} more for what it makes.': 'Puoi guidarlo tu durante il turno: fino al {n0} in più per quello che produce.',
 
 // ---------- machine descriptions, reports ----------
-'It brings bigger blocks than your jaw can take: many must be broken first.': 'Porta blocchi più grandi di quelli che le tue mascelle accettano: molti vanno prima rotti.',
+'It works with the PE-1200 and the PE-1500. A smaller crusher gets the smaller truck that suits it.': 'Lavora con il PE-1200 e il PE-1500. Un frantoio più piccolo riceve il camion più piccolo adatto.',
+'It works with the PE-900 and bigger. A smaller crusher gets the smaller truck that suits it.': 'Lavora con il PE-900 e più grandi. Un frantoio più piccolo riceve il camion più piccolo adatto.',
 'Machines you run': 'Macchine che guidi tu',
 'A small mill with swinging hammers, on its own heap of soft stone.': 'Un piccolo mulino a martelli oscillanti, con un suo cumulo di pietra tenera.',
 'It makes garden gravel and lime for the farms.': 'Fa ghiaia da giardino e calce per i campi.',

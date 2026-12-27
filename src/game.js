@@ -1213,7 +1213,7 @@
     if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
-      if (save.up.early) { const e = []; for (let i = 0; i < Math.min(Sim.buckets(save) * (save.up.truck2 ? 2 : 1), 144); i++) e.push(...sim.makeLoad(pickMat, x50)); sortAtFace(e); items.push(...e); }
+      if (save.up.early) { const e = []; for (let i = 0; i < Sim.buckets(save) * (save.up.truck2 ? 2 : 1); i++) e.push(...sim.makeLoad(pickMat, x50)); sortAtFace(e); items.push(...e); }
       if (items.length) sim.preload(items);
       if (save.up.early) setTimeout(() => toast('The driver started early: the feeder is loaded and ready.', 3000, 'good'), 1200);
       else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${fmt.n(carry)} t). Start crushing.`, 3000), 1200);
@@ -1230,7 +1230,7 @@
   // 15:00 — the shift is over, but you may stay on overtime (e.g. to get a stuck block out)
   const OT_MAX = 1.5;   // until 19:00
   let otEnd = OT_MAX;   // today's limit (sunset without floodlights), as a fraction of the shift
-  function otRate() { return Math.round((3400 / 8 + [4400, 6900, 11200, 15800][save.up.loader] / 8) * 1.5); }
+  function otRate() { return Math.round((3400 / 8 + [4400, 6900, 11200, 15800][truckFor(save)] / 8) * 1.5); }
   function askOvertime() {
     staHelp(false); staTapEnd();
     otAsked = true; paused = true; tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
@@ -2521,7 +2521,7 @@
   }
   function save0Feed() {
     const mats = () => [MATS.marmor, MATS.gneis, MATS.skifer][(sim.rng() * 3) | 0];
-    if (sim.finale) { const bl = Sim.blastSpec({ up: sim.save.up, blastPlan: 'normal' }), it = []; for (let i = 0; i < Sim.truckBuckets(sim.save.up.loader); i++) it.push(...sim.makeLoad(mats, bl)); sim.callLoader(it, false); return; }
+    if (sim.finale) { const bl = Sim.blastSpec({ up: sim.save.up, blastPlan: 'normal' }), it = []; for (let i = 0; i < Sim.buckets(sim.save); i++) it.push(...sim.makeLoad(mats, bl)); sim.callLoader(it, false); return; }
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
   // the machine that is run instead of the jaw, for tests: { id, def, sim, C, go(id), step(n), view(name) } · go('jaw') goes back

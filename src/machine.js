@@ -31,6 +31,11 @@ const TIERS = [
     note: 'The biggest jaw in the catalogue. 400 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
 ];
 
+// What belongs to which crusher (Ørjan, 27.12.2026: nobody backs a 60 t hauler up to the smallest jaw). The game picks the truck itself among those he owns:
+// the tractor for the PE-400 (the 25 t dump truck when that is all he has bought), 25 t for the PE-600, 40 t for the PE-900, 60 t for the two biggest
+const TRUCK_FOR = [0, 1, 2, 3, 3];
+function truckFor(save) { const own = save && save.up && save.up.loader || 0, t = save && save.tier || 0; return t === 0 && own === 1 ? 1 : Math.min(own, TRUCK_FOR[t] ?? 3); }
+
 const Machine = (() => {
   // ---------- fixed layout (px) ----------
   const G = {

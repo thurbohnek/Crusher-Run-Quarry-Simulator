@@ -42,9 +42,9 @@ const UPGRADES = [
   { id: 'magnet', group: 'Equipment', name: 'Overband magnet', price: 95000, desc: 'Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.', note: (s) => s.tier >= 1 && !s.up.hydro ? 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.' : s.up.hydro ? '' : 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.' },
   { id: 'detector', group: 'Equipment', name: 'Metal detector on the feeder', price: 45000, desc: 'A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.' },
   { id: 'loader2', group: 'Equipment', name: 'Dump truck 25 t', price: 650000, desc: 'A dump truck instead of the tractor. Bigger loads, and the feeder stays full.' },
-  { id: 'loader4', group: 'Equipment', name: 'Rigid hauler 60 t', price: 2400000, desc: 'A rigid-frame quarry hauler, loaded by a big face shovel: 60 t a load, the only truck that keeps a PE-1500 fed. The bigger shovel also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.', econ: 6, note: (s) => s.tier < 3 ? 'It brings bigger blocks than your jaw can take: many must be broken first.' : '' },
+  { id: 'loader4', group: 'Equipment', name: 'Rigid hauler 60 t', price: 2400000, desc: 'A rigid-frame quarry hauler, loaded by a big face shovel: 60 t a load, the only truck that keeps a PE-1500 fed. The bigger shovel also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.', econ: 6, note: (s) => s.tier < 3 ? 'It works with the PE-1200 and the PE-1500. A smaller crusher gets the smaller truck that suits it.' : '' },
   { id: 'truck2', group: 'Equipment', name: 'Second truck and driver', price: 420000, desc: 'Two trucks on the haul road: one tips while the other is loading at the bench. The feed never waits for the haul. A bigger crusher needs it. Extra driver and diesel per day.' },
-  { id: 'loader3', group: 'Equipment', name: 'Dump truck 40 t', price: 1450000, desc: 'A big dump truck for a big quarry and a big crusher.', note: (s) => s.tier < 2 ? 'It brings bigger blocks than your jaw can take: many must be broken first.' : '' },
+  { id: 'loader3', group: 'Equipment', name: 'Dump truck 40 t', price: 1450000, desc: 'A big dump truck for a big quarry and a big crusher.', note: (s) => s.tier < 2 ? 'It works with the PE-900 and bigger. A smaller crusher gets the smaller truck that suits it.' : '' },
   { id: 'grapple', group: 'Quarry', name: 'Sorting grapple for armourstone', price: 520000, desc: 'An excavator with a sorting grapple at the face. It picks the blocks too big for your jaw out of each load and stacks them as armourstone 1–6 t for breakwaters and river banks. Blocks you set aside with the chain go to the stack too. Under Workshop you choose how big a block must be to be sorted out.', econ: 6 },
   { id: 'blast', group: 'Quarry', name: 'Electronic detonators and new blast plan', price: 120000, desc: 'More even blasting: fewer oversize blocks, more rock that fits the jaw. Drilling and blasting costs a little more per tonne.' },
   { id: 'scalper', group: 'Quarry', name: 'Scalper (pre-screen under the grizzly)', price: 165000, desc: 'The soil, sand and grit that fall through the grizzly go down a chute to their own pile instead of into your product. Dirty loads no longer spoil the price; the scalpings are sold as cheap fill.' },
@@ -173,13 +173,14 @@ const Career = (() => {
     return out;
   }
   // s.jaws: the jaw crushers he owns besides the one in use, { size: its own things }. Only there when there are any
-  const JAW = ['css', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'spareToggle', 'guard', 'bearing', 'vbelt'];
+  const JAW = ['css', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'spareToggle', 'guard', 'bearing', 'vbelt', 'blastPlan', 'prodAvg', 'lastHist', 'lastCss', 'feedLv', 'feedMm'];   // (its own blast plan and feed as well, and what it makes in a shift)
   function healJaws(x) {
     if (x.jaws === undefined) return; if (!obj(x.jaws)) { delete x.jaws; return; } const o = {};
     for (const k in x.jaws) { const T = /^\d$/.test(k) && TIERS[+k], j = x.jaws[k]; if (!T || +k === x.tier || !obj(j)) continue;
       const q = o[k] = { hydro: !!j.hydro || !!T.hydroStd, mobile: !!j.mobile }; for (const f of JAW) q[f] = j[f];
       q.css = Number.isFinite(j.css) ? clamp(j.css, T.css[0], T.css[1]) : Math.round((T.css[0] + T.css[1]) / 2 / 5) * 5; for (const f of ['plates0', 'spareToggle']) if (!(q[f] >= 0)) q[f] = 0; for (const f of ['guard', 'bearing', 'vbelt']) if (!(q[f] >= 0 && q[f] <= 1)) q[f] = 1;
-      for (const f of ['wearM', 'wearF']) if (!Array.isArray(q[f]) || !q[f].every(Number.isFinite)) q[f] = null; for (const f of ['turnedM', 'turnedF', 'hiMn']) q[f] = !!q[f]; }
+      for (const f of ['wearM', 'wearF']) if (!Array.isArray(q[f]) || !q[f].every(Number.isFinite)) q[f] = null; for (const f of ['turnedM', 'turnedF', 'hiMn']) q[f] = !!q[f];
+      if (!['fine', 'normal', 'coarse', 'xcoarse'].includes(q.blastPlan)) q.blastPlan = 'normal'; if (!(q.prodAvg >= 0)) q.prodAvg = 0; if (!Array.isArray(q.lastHist) || !q.lastHist.every(Number.isFinite) || !(q.lastCss > 0)) { delete q.lastHist; delete q.lastCss; } for (const f of ['feedLv', 'feedMm']) if (!(q[f] >= 0)) delete q[f]; }
     if (Object.keys(o).length) x.jaws = o; else delete x.jaws;
   }
   // s.sta: the machines the player has run himself (stations.js): { set: { id: what the machine wants to remember }, seen: { id: 1 } }.
@@ -922,14 +923,14 @@ const Career = (() => {
     s.money -= p; putTier(s, next, keep); return 'ok';
   }
   // the jaw in use is put in the yard with everything on it
-  function stowJaw(s) { const j = { hydro: !!s.up.hydro, mobile: !!s.up.mobile }; for (const k of JAW) j[k] = s[k]; s.jaws = Object.assign({}, s.jaws, { [s.tier]: j }); }
+  function stowJaw(s) { const j = { hydro: !!s.up.hydro, mobile: !!s.up.mobile }; for (const k of JAW) if (s[k] !== undefined) j[k] = s[k]; s.jaws = Object.assign({}, s.jaws, { [s.tier]: j }); }
   // takes a jaw he owns into use
   function useJaw(s, id) {
     const j = s.jaws && s.jaws[id]; if (!j || s.tier === id) return 'no'; stowJaw(s); const o = Object.assign({}, s.jaws); delete o[id]; s.jaws = o; s.tier = id;
-    for (const k of JAW) s[k] = j[k]; s.up.hydro = !!j.hydro; s.up.mobile = !!j.mobile; s.bench = 'mixed'; return 'ok';
+    for (const k of JAW) if (j[k] === undefined) delete s[k]; else s[k] = j[k]; s.up.hydro = !!j.hydro; s.up.mobile = !!j.mobile; s.bench = 'mixed'; return 'ok';
   }
   function putTier(s, next, keep) {
-    if (keep || next.id < s.tier) { stowJaw(s); s.guard = 1; }
+    if (keep || next.id < s.tier) { stowJaw(s); s.guard = 1; s.blastPlan = 'normal'; s.prodAvg = 0; s.feedLv = 3; delete s.feedMm; delete s.lastHist; delete s.lastCss; }
     s.tier = next.id;
     s.wearM = null; s.wearF = null; s.plates0 = 0; s.hiMn = false; s.turnedM = s.turnedF = false; s.up.hydro = !!next.hydroStd; s.up.mobile = false; s.bench = 'mixed'; s.spareToggle = 0;
     s.css = Math.round((next.css[0] + next.css[1]) / 2 / 5) * 5; s.bearing = 1; s.vbelt = 1;
@@ -1054,7 +1055,7 @@ const Career = (() => {
     // costs
     const fedT = Math.max(0, D.fedT - (D.leftT || 0)) + linesT * 1.08;
     const bl = Sim.blastSpec(s), blastKr = (fedT + (D.armourFaceT || 0)) * (28 + bl.kr);   // blocks sorted out at the face were blasted too
-    const loaderKr = [4400, 6900, 11200, 15800][s.up.loader] * Q(s).haul * ((CN ? 0 : 1) + s.up.lines * 0.8) * (s.up.mobile ? 0.6 : 1) * (s.up.truck2 ? 1.85 : 1);
+    const loaderKr = [4400, 6900, 11200, 15800][truckFor(s)] * Q(s).haul * ((CN ? 0 : 1) + s.up.lines * 0.8) * (s.up.mobile ? 0.6 : 1) * (s.up.truck2 ? 1.85 : 1);
     const energyKr = (D.kWh * (1 + (CN ? 0 : s.up.lines * 0.6)) + (CN ? linesT * 0.25 : 0)) * 1.35 * (s.up.power ? 0.6 : 1) + (s.up.sikt ? 600 : 0) + (s.up.kjegle && !CN && !idle ? 2400 : 0) + (s.up.hsi ? 2100 : 0) + (s.up.vsi && !idle ? 1800 : 0) + (s.up.scalper ? 150 : 0) + (s.up.power ? 0.6 : 1) * ((s.up.kjegle && !CN && !idle ? [0, 4200, 9800][s.up.cone || 0] : 0) + (s.up.screen2 ? 1300 : 0) + (s.up.wash && !idle ? 2600 : 0));
     const royalty = ((CN ? 0 : D.tonnes) + linesT) * 8;
     const fixed = [1400, 2600, 5200, 9800, 14000][s.tier] + (s.up.sikt ? 800 : 0) + (s.up.kjegle ? 1900 : 0) + (s.up.hsi ? 1500 : 0) + (s.up.vsi ? 1200 : 0) + s.up.lines * 6500 + (s.up.kjegle ? [0, 2400, 6200][s.up.cone || 0] : 0) + (s.up.screen2 ? 1200 : 0) + (s.up.wash ? 2200 : 0) + (s.up.power ? 1800 : 0);
@@ -1079,7 +1080,7 @@ const Career = (() => {
       ['Landowner royalty (per tonne)', -royalty], ['Insurance, permits, office', -fixed]);
     if (D.otHours > 0.05) { rep.otHours = D.otHours; rep.costs.push(['Overtime ' + D.otHours.toFixed(1) + ' h (50% premium)', -Math.round(D.otHours * (wage / 8 + loaderKr / 8 * (1 + s.up.lines * 0.3)) * 1.5)]); }
     if (crew) rep.costs.push(['Crew, extra lines', -crew]);
-    if (s.up.early) rep.costs.push(['Driver early start (½ h)', -Math.round([4400, 6900, 11200, 15800][s.up.loader] / 16)]);
+    if (s.up.early) rep.costs.push(['Driver early start (½ h)', -Math.round([4400, 6900, 11200, 15800][truckFor(s)] / 16)]);
     if (CN) rep.costs = rep.costs.filter(c => c[1] !== 0 || c[0].startsWith('Your own'));
     if (s.up.sales) rep.costs.push(['Sales office', -900]);
     if (s.up.stockloader) rep.costs.push(['Wheel loader, stockpile (driver and diesel)', -1400]);

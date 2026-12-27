@@ -1505,7 +1505,8 @@ texts: {
 'You can run it yourself in a shift: up to {n0} more for what it makes.': 'В смену ей можно управлять вручную: до {n0} больше за её продукцию.',
 
 // ---------- machine descriptions, reports ----------
-'It brings bigger blocks than your jaw can take: many must be broken first.': 'Он возит глыбы больше, чем глотает твоя дробилка: многие придётся сначала разбить.',
+'It works with the PE-1200 and the PE-1500. A smaller crusher gets the smaller truck that suits it.': 'Работает с PE-1200 и PE-1500. Дробилка поменьше получает самосвал поменьше, который ей подходит.',
+'It works with the PE-900 and bigger. A smaller crusher gets the smaller truck that suits it.': 'Работает с PE-900 и крупнее. Дробилка поменьше получает самосвал поменьше, который ей подходит.',
 'Machines you run': 'Машины под твоим управлением',
 'A small mill with swinging hammers, on its own heap of soft stone.': 'Небольшая мельница с качающимися молотками и своей кучей мягкого камня.',
 'It makes garden gravel and lime for the farms.': 'Делает садовый гравий и известь для ферм.',

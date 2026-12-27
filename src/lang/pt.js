@@ -1498,7 +1498,8 @@ texts: {
 'You can run it yourself in a shift: up to {n0} more for what it makes.': 'Você pode operar no turno: até {n0} a mais pelo que ele produz.',
 
 // ---------- machine descriptions, reports ----------
-'It brings bigger blocks than your jaw can take: many must be broken first.': 'Traz blocos maiores do que o seu britador engole: muitos precisam ser quebrados antes.',
+'It works with the PE-1200 and the PE-1500. A smaller crusher gets the smaller truck that suits it.': 'Trabalha com o PE-1200 e o PE-1500. Um britador menor recebe o caminhão menor que combina com ele.',
+'It works with the PE-900 and bigger. A smaller crusher gets the smaller truck that suits it.': 'Trabalha com o PE-900 e maiores. Um britador menor recebe o caminhão menor que combina com ele.',
 'Machines you run': 'Máquinas que você opera',
 'A small mill with swinging hammers, on its own heap of soft stone.': 'Um moinho pequeno de martelos oscilantes, com sua própria pilha de pedra macia.',
 'It makes garden gravel and lime for the farms.': 'Faz pedrisco de jardim e calcário para as fazendas.',

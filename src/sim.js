@@ -40,7 +40,7 @@ class Sim {
     this.world.sleepLin = 0.012 * 1000 / this.mmpx;   // 12 mm/s
     this.m = { pendingJ: 0 };
     const up = save.up || {};
-    this.up = up;
+    this.up = Object.create(up, { loader: { value: truckFor(save), writable: true, enumerable: true, configurable: true } });   // (what he owns, with the truck that belongs to this jaw)
     this.health = (0.75 + 0.25 * (save.bearing ?? 1)) * (0.82 + 0.18 * (save.vbelt ?? 1));
     this.rocks = []; this.parts = []; this.fx = []; this.time = 0; this.stepN = 0;
     this.weather = opt.weather || { wet: 0 };
@@ -623,7 +623,7 @@ class Sim {
   // a whole truck for this jaw: as many bucket loads as it carries, but no more stones at once than the hopper of a small jaw can take (a fine blast put
   // three hundred on the PE-400 in one go and it choked). The rest comes with the next truck
   truckLoad(mats, bl) {
-    const max = [55, 110][this.save.tier || 0] || 240, grit = Math.max(14 * this.mmpx, (this.save.css || 80) * 0.7), out = []; let n = 0;
+    const max = Sim.MAXN[this.save.tier || 0] || 300, grit = Math.max(14 * this.mmpx, (this.save.css || 80) * 0.7), out = []; let n = 0;
     for (let i = Sim.buckets(this.save); i > 0 && n < max; i--) for (const it of this.makeLoad(mats, bl)) { if (it.mm >= grit) n++; out.push(it); }
     return out;
   }
@@ -646,13 +646,12 @@ class Sim {
   }
   static blastSpec(save) {
     const P = Sim.BLAST[save.blastPlan || 'normal'] || Sim.BLAST.normal, el = save.up && save.up.blast;
-    const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(save.up && save.up.loader) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.3, 0.4) };   // (maxMm: one block is at most three tenths of a load: with 0.6 two or three giants were the whole load and the jaw ran empty)
+    const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(truckFor(save)) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.3, 0.4) };   // (maxMm: one block is at most three tenths of a load: with 0.6 two or three giants were the whole load and the jaw ran empty)
   }
   static truckBuckets(lv) { return [24, 60, 96, 144][lv || 0]; }
-  // the load tipped at this jaw: a big truck tips no more than a small hopper holds (a 60 t hauler put over a thousand stones on the PE-400), and comes again
-  static buckets(save) { return Math.min(Sim.truckBuckets(save.up && save.up.loader), [36, 84][save.tier || 0] || 144); }
+  static buckets(save) { return Sim.truckBuckets(truckFor(save)); }
   // minutes of haul from the bench and back, as game seconds; a second truck waits ready while the first is away
-  static haulTime(save) { const u = save.up || {}; let h = [2.6, 3.0, 3.4, 3.8][u.loader || 0]; if (u.truck2) h *= 0.3; if (save.plant === 'mobile') h *= 0.55; return h; }
+  static haulTime(save) { const u = save.up || {}; let h = [2.6, 3.0, 3.4, 3.8][truckFor(save)]; if (u.truck2) h *= 0.3; if (save.plant === 'mobile') h *= 0.55; return h; }
   dump(items, steel) {
     this._src = 'blast';
     const MG = Machine.G;
@@ -680,7 +679,7 @@ class Sim {
     void MG;
   }
   // the back part of the feeder is free: room for the next tipper load
-  feederRoom() { if (this.rocks.length > ([60, 130][this.save.tier || 0] || 240)) return false; const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
+  feederRoom() { if (this.rocks.length > (Sim.ROOM[this.save.tier || 0] || 260)) return false; const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
   // Overfilled when nobody looks after it (docs/CONE-SHIFT.md 3): how high the rock lies over the mouth, in half squares of the gape. How much is too much goes by the feeder: at 3 and
   // under it a heap does nothing (all is as before), at full speed the pan pushes hard on a small one. Over it for WARN seconds: a warning ('heap'). For PRESS
   // seconds: the rock is packed into the mouth and drags on the jaw, the motor climbs and the relay trips. All five sizes, with AUTO or without
@@ -1233,6 +1232,8 @@ Sim.GROUND = 1130;   // y of the yard in world px (as drawn)
 Sim.CHAMBER_MU = 0.3;   // friction between stones in the working chamber (the strokes keep the pack loose)
 Sim.QUARRY = 400;
 Sim.FILLREF = 16.2;   // fill measure per bucket: x^2.5 / FILLREF (between the volume and the side-view area of the stones)   // mm: the reference scale of the bench (blast holes, bucket) — fixed, whatever crusher stands below it
+// stones on the feeder and in the jaw before the next truck is let up, and stones in one load, for the two smallest jaws (the bigger ones: 260 and 300)
+Sim.ROOM = [90, 170]; Sim.MAXN = [90, 170]; Sim.truck = truckFor;
 Sim.BLAST = {
   fine: { f: 0.75, kr: 7, name: 'Fine', desc: 'Tight pattern, more explosive. Small rock, few blocks, costs more per tonne.' },
   normal: { f: 1.0, kr: 0, name: 'Normal', desc: 'Standard pattern for the bench.' },
