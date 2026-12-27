@@ -1135,7 +1135,7 @@
     const L = window.Studio && Studio.live, n = performance.now(); if (!L || !L.channel) return; abN = n - abT < 700 ? abN + 1 : 1; abT = n; if (abN < 7) return; abN = 0;
     const on = !betaOn(), el = $('sAbout'); if (!el || $('sBeta')) return;
     const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<button class="btn sm pri" id="sBeta">${on ? 'Use the beta version on this phone' : 'Back to the normal version'}</button>`; el.after(d);
-    $('sBeta').onclick = () => { $('sBeta').disabled = true; $('sBeta').textContent = 'Loading …'; if (save) Career.store(save); Studio.dev(on); L.channel(on ? 'beta' : ''); setTimeout(() => { if (betaOn() !== on) Studio.dev(!on); if ($('sBeta')) $('sBeta').parentNode.remove(); }, 25000); };
+    $('sBeta').onclick = () => { $('sBeta').disabled = true; $('sBeta').textContent = 'Loading …'; if (save) Career.store(save); if (!on && window.__rcOwn) __rcOwn(); /* a test company with test money stays in the beta (tools/betatest.js) */ Studio.dev(on); L.channel(on ? 'beta' : ''); setTimeout(() => { if (betaOn() !== on) Studio.dev(!on); if ($('sBeta')) $('sBeta').parentNode.remove(); }, 25000); };
   }
   function wireSettings(redraw) {
     $('sAbout').onclick = aboutTap;

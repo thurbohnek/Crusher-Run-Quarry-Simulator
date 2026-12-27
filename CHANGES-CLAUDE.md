@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 10.10 – TEST-knapp med penger, bare på en telefon på betakanalen
+- Seks testfirmaer (PE-400 dag 1 med 20 milliarder, PE-900, PE-1500, kjegle 800/1200/1800). Eget firma legges i `crtest.keep` og kommer tilbake med «Tilbake til mitt eget firma», eller av seg selv når telefonen går tilbake til vanlig versjon. Sikkerhetskopien i skyen står stille imens. Prøvd på serveren fram og tilbake.
+- Firmaene er flyttet fra `tools/testpage.cjs` til `tools/testcompanies.cjs`; knappen er `tools/betatest.js`.
+
 ## 27.12.2026 kl. 09.45 – MÅLT I APPEN: 2 → 52 bilder/s, og finpuss
 - Ørjans MÅL i Android-appen (9f5cdf6, PE-400, New, full oppløsning 768×1664): 52 bilder/s, lengste bilde 33 ms (før: 2 bilder/s, 525 ms). FINN FEIL: 60 bilder/s, men i laveste oppløsning (288×624), som spillet husket fra da det hakket.
 - `Q_VER` 2 → 3: husket oppløsning glemmes én gang, så bildet blir skarpt igjen.
