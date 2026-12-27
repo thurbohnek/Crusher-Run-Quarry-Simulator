@@ -2033,5 +2033,11 @@ texts: {
 'Used jaws are worth more': 'Kullanılmış kırıcılar daha değerli',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': "Bakımlı bir kırıcı fiyatının %60'ına kadar eder. Takasa ver ya da sonra Ekipman bölümünden sat.",
 '{n0} × {n1} t': '{n0} × {n1} t',
-'{0} is in use from the next shift.': '{0} sonraki vardiyadan itibaren kullanımda.'
+'{0} is in use from the next shift.': '{0} sonraki vardiyadan itibaren kullanımda.',
+'The motor has tripped. Tap More, then Clear. Then Start.': 'Motor attı. Önce Daha’ya, sonra Temizle’ye dokun. Ardından çalıştır.',
+'A block is stuck. Split it, or tap More, then Clear.': 'Bir blok sıkıştı. Onu yar ya da Daha’ya, sonra Temizle’ye dokun.',
+'A slab is wedged fast. Tap More, then Clear.': 'Bir levha taş iyice sıkıştı. Daha’ya, sonra Temizle’ye dokun.',
+'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Büyük bir blok geliyor. Besleyiciyi 0 yap ve düşmeden önce balyozla yar.',
+'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Besleyici duruyor: Balyoz’u seç ve yarılana kadar büyük bloğa vur. Sonra besleyiciyi yeniden aç.',
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Besleyici çalışıyor. Önce 0 yap, sonra bloğu yar.'
 } });

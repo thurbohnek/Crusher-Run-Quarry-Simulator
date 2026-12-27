@@ -2077,5 +2077,11 @@ texts: {
 'Used jaws are worth more': 'I frantoi usati valgono di più',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un frantoio ben tenuto vale fino al 60% del suo prezzo. Dallo in permuta o vendilo più tardi in Attrezzature.',
 '{n0} × {n1} t': '{n0} × {n1} t',
-'{0} is in use from the next shift.': '{0} è in uso dal prossimo turno.'
+'{0} is in use from the next shift.': '{0} è in uso dal prossimo turno.',
+'The motor has tripped. Tap More, then Clear. Then Start.': 'Il motore è scattato. Tocca «Più», poi «Svuota». Poi avvia.',
+'A block is stuck. Split it, or tap More, then Clear.': 'Un blocco è incastrato. Spaccalo, o tocca «Più», poi «Svuota».',
+'A slab is wedged fast. Tap More, then Clear.': 'Una lastra è incastrata. Tocca «Più», poi «Svuota».',
+'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': "Arriva un blocco grosso. Metti l'alimentatore a 0 e spaccalo con la mazza prima che cada.",
+'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': "L'alimentatore è fermo: scegli «Mazza» e colpisci il blocco grosso finché si spacca. Poi rialza l'alimentatore.",
+'The feeder runs. Set Feeder to 0 first, then split the block.': "L'alimentatore gira. Mettilo prima a 0, poi spacca il blocco."
 } });

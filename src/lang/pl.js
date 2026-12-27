@@ -2083,5 +2083,11 @@ texts: {
 'Used jaws are worth more': 'Używane kruszarki są więcej warte',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Zadbana kruszarka jest warta do 60% swojej ceny. Oddaj ją w rozliczeniu albo sprzedaj później w zakładce Sprzęt.',
 '{n0} × {n1} t': '{n0} × {n1} t',
-'{0} is in use from the next shift.': '{0} pracuje od następnej zmiany.'
+'{0} is in use from the next shift.': '{0} pracuje od następnej zmiany.',
+'The motor has tripped. Tap More, then Clear. Then Start.': 'Silnik się wyłączył. Stuknij „Więcej”, potem „Opróżnij”. Potem start.',
+'A block is stuck. Split it, or tap More, then Clear.': 'Bryła utknęła. Rozbij ją albo stuknij „Więcej”, potem „Opróżnij”.',
+'A slab is wedged fast. Tap More, then Clear.': 'Płyta się zaklinowała. Stuknij „Więcej”, potem „Opróżnij”.',
+'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Nadjeżdża duża bryła. Ustaw podajnik na 0 i rozbij ją młotem, zanim spadnie.',
+'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Podajnik stoi: wybierz „Młot” i uderzaj w dużą bryłę, aż pęknie. Potem włącz podajnik z powrotem.',
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Podajnik pracuje. Najpierw ustaw go na 0, potem rozbij bryłę.'
 } });

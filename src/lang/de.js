@@ -1191,5 +1191,11 @@ texts: {
 'Used jaws are worth more': 'Gebrauchte Brecher sind mehr wert',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ein gepflegter Brecher bringt bis zu 60% seines Preises. Gib ihn in Zahlung oder verkaufe ihn später unter Ausrüstung.',
 '{n0} × {n1} t': '{n0} × {n1} t',
-'{0} is in use from the next shift.': '{0} ist ab der nächsten Schicht im Einsatz.'
+'{0} is in use from the next shift.': '{0} ist ab der nächsten Schicht im Einsatz.',
+'The motor has tripped. Tap More, then Clear. Then Start.': 'Der Motor hat ausgelöst. Tippe auf „Mehr“, dann „Räumen“. Dann „Start“.',
+'A block is stuck. Split it, or tap More, then Clear.': 'Ein Block steckt fest. Spalte ihn, oder tippe auf „Mehr“, dann „Räumen“.',
+'A slab is wedged fast. Tap More, then Clear.': 'Eine Platte sitzt fest. Tippe auf „Mehr“, dann „Räumen“.',
+'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Ein großer Block kommt. Stell den Aufgeber auf 0 und spalte ihn mit dem Hammer, bevor er fällt.',
+'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Der Aufgeber steht: Nimm den Hammer und schlag auf den großen Block, bis er bricht. Dann den Aufgeber wieder hoch.',
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Der Aufgeber läuft. Stell ihn erst auf 0, dann spalte den Block.'
 } });

@@ -60,15 +60,18 @@ const Stuck = {
   get jam() { const S = this.stuck; if (!S || S.ph !== 'jam' || S.b.dead) return null; const b = S.b, r = b.rock; return { x: b.x, y: b.y - Math.min(r.rad, r.minW / this.mmpx * 0.6 + 20), work: clamp((r.handJ || 0) / this.splitJ(r), 0, 1), b, kind: S.kind, tool: b.y - r.rad * 0.7 < this.hand.mouth.y + 26 ? 'hammer' : 'bar', hand: false }; },
   // a tool has got hold of a stone (hand.js: the bar after 0.8 s of pushing, the chain at once, the sledge when it splits)
   handFree(b, how) {
-    const r = b.rock, trip = this.m.state === 'trip' && !this.has('hydro'); if (how === 'chain') { this.ghost = b; b.mask = 0; }
+    const r = b.rock, trip = this.m.state === 'trip' && !this.has('hydro'); 
+    // the chain pulls it up through whatever lies on top, as at the jaw: stones have to give way, and it can come to a stop. It counts as out when it hangs clear (ghostStep)
+    if (how === 'chain') { this.ghost = b; b.mask = 0xFFFB; if (this.stuck && this.stuck.b === b) this.letGo('chain'); return; }
     if (r.steel) { if (how === 'pry') { this.note = ['The bar cannot shift steel. Use the chain.', this.time + 5]; return; } if (this.tramp && this.tramp.b === b) this.tramp = null; if (trip) this.unTrip(); return; }
     if (this.stuck && this.stuck.b === b) this.letGo(how); else if (trip && how === 'pry' && this.inChamber(b)) this.crush(b, { ang: 0, cm: { x: b.x - 9, y: b.y }, cf: { x: b.x + 9, y: b.y }, n: 2, s: b.x > 0 ? 1 : 0 });
     if (trip && ++this.dug >= Stuck.DIG) this.unTrip();
   },
   // tripped without hydraulics: three stones loosened or lifted out, or the steel, and it can be started again
   unTrip() { this.m.state = 'stop'; this.m.heat = Math.min(this.m.heat, 0.3); this.dug = 0; this.event('dug'); },
-  // stones the chain carries pass the others; back to normal when it lets go
-  ghostStep() { const b = this.ghost; if (b && (!this.lift || this.lift.b !== b || this.lift.ph === 'hang')) { b.mask = 0xFFFF; b.dirty = true; this.ghost = null; } if (this.m.state !== 'trip') this.dug = 0; },
+  // a stone in the chain: only the hinged plate over the bowl gives way to it. Back to normal when it has dropped past that
+  chainOut(b) { const trip = this.m.state === 'trip' && !this.has('hydro'); if (b.rock.steel) { if (this.tramp && this.tramp.b === b) this.tramp = null; if (trip) this.unTrip(); } else if (trip && ++this.dug >= Stuck.DIG) this.unTrip(); },
+  ghostStep() { const b = this.ghost; if (b) { if (b.dead) this.ghost = null; else if (this.lift && this.lift.b === b) { if (this.lift.ph === 'hang' && !b.rock.out) { b.rock.out = 1; this.chainOut(b); } } else if (b.y > -560 || !(this.time - (b.rock.letT ?? (b.rock.letT = this.time)) < 2)) { b.mask = 0xFFFF; b.dirty = true; b.rock.out = 0; b.rock.letT = undefined; this.ghost = null; } } if (this.m.state !== 'trip') this.dug = 0; },
   // the blows: what is stuck takes about ten good ones with the sledge, a second or so with the breaker, and shows its cracks on the way
   splitJ(r) { return 60 * Math.sqrt(r.De) + 700; },
   strike(b, x, y, E, kind) {
@@ -186,8 +189,7 @@ class ConeSim {
     if (this.source === 'belt') {
       const f = new Phys.Body(Phys.STATIC); f.tag = 'feed'; const y = CG.FEED_Y, d = y + 650;
       this.feedShape = f.addShape([{ x: -760, y }, { x: CG.FEED_X, y }, { x: CG.FEED_X - 10, y: y + 40 }, { x: -760, y: y + 40 }], { friction: 0.85, restitution: 0.02, surfaceVel: { x: 0, y: 0 }, tag: 'belt' });
-      for (const v of ConeSim.plate(d)) f.addShape(v, { friction: 0.25, restitution: 0.02 });   // the plate that stops the throw of the belt
-      W.add(f);
+      W.add(f); this.flapBody(W, d);   // the plate that stops the throw of the belt
     }
     this.buildYard(); this.lift0 = this.cssLift(this.set.css); this.pose(0, true);
   }
@@ -235,7 +237,7 @@ class ConeSim {
   // on the belt and down into the hopper like the others; there it lodges
   jamStep(dt) {
     this.stuckStep(dt); this.ghostStep(); if (this.source !== 'belt') return; const on = this.m.state === 'run' && this.clearing <= 0;
-    for (const b of this.rocks) if (b.rock.lodge) { const q = b.rock.lodge; q.t += dt; if (this.stuck) { b.rock.lodge = null; break; } if (b.y > (q.kind === 'slab' ? -330 : -440) || q.t > 9) this.lodge(b, q.kind, this.stuckPose(q.kind, b.x > 0 ? 1 : 0)); break; }
+    for (const b of this.rocks) if (b.rock.lodge) { const q = b.rock.lodge; q.t += dt; if (this.stuck) { if (b.y > -520) { b.rock.lodge = null; b.mask = 0xFFFF; } break; } if (b.y > (q.kind === 'slab' ? -330 : -440) || q.t > 9) b.mask = 0xFFFF, this.lodge(b, q.kind, this.stuckPose(q.kind, b.x > 0 ? 1 : 0)); break; }
     if (on && !this.has('guard') && (this.steelT -= dt) <= 0) { this.steelT = 95 + this.rng() * 70; this.steelDue = 1; }
   }
   inChamber(b) { return b.y > -420 && b.y < 400; }
@@ -300,7 +302,7 @@ class ConeSim {
   buildYard() {
     const W = this.hw = new Phys.World({ gy: this.g, velIters: 5, posIters: 1 }), b = new Phys.Body(Phys.STATIC), o = { friction: 0.4, restitution: 0.03 }, q = (f, ...p) => b.addShape(p.map(([x, y]) => ({ x, y })), f), H = CG.HOP, y = CG.FEED_Y, G = CG.GROUND; W.sleepLin = 14; this.hop = [];
     q(o, [H.L[0] - 40, H.L[1]], H.L, H.l, [H.l[0] - 40, H.l[1]]); q({ friction: 0.2, restitution: 0.02 }, [H.L[0] - 150, H.L[1] - 50], H.L, [H.L[0], H.L[1] + 30], [H.L[0] - 150, H.L[1] - 20]); q(o, H.R, [H.R[0] + 40, H.R[1]], [H.r[0] + 40, H.r[1]], H.r); q(o, [H.l[0] - 40, y - 60], [H.l[0], y - 60], [H.l[0], y + 40], [H.l[0] - 40, y + 40]);
-    for (const v of ConeSim.plate(y + 650)) b.addShape(v, { friction: 0.25, restitution: 0.02 });   // (in both worlds: a stone changes over anywhere between the belt and the rim)
+    this.flapBody(W, y + 650);   // (in both worlds: a stone changes over anywhere between the belt and the rim)
     this.pan = q({ friction: 0.95, restitution: 0.02, surfaceVel: { x: 0, y: 0 } }, [H.l[0] - 40, y], [CG.FEED_X, y], [CG.FEED_X - 40, y + 130], [H.l[0] - 40, y + 130]);
     { const t = new Phys.Body(Phys.STATIC); t.cat = 2; t.addShape([[CG.AWAY, CG.TERR], [CG.EDGE, CG.TERR], [CG.EDGE, G], [CG.AWAY, G]].map(([x, y]) => ({ x, y })), o); W.add(t); }   // (what runs over the hopper on this side falls down in front of the wall)
     q({ friction: 0.8, restitution: 0.02 }, [CG.AWAY, G], [CG.HEAP, G], [CG.HEAP, G + 60], [CG.AWAY, G + 60]);
@@ -315,6 +317,41 @@ class ConeSim {
   }
   noPile() { if (!this._empty) { this._empty = true; this.event('pileEmpty'); } }
   // the plate that hangs across the end of the belt, and the steel post it hangs from (drawn in plant_draw.js, coneFeedPlate)
+  // The plate hangs in a hinge. The big blocks push it aside (they do not feel it, and it is drawn leaning on them): one of them could wedge
+  // between the belt and the plate and close the feeder for good (seen on the Cone 1200, 27.12.2026)
+  flapBody(W, d) { const f = new Phys.Body(Phys.STATIC); f.tag = 'feed'; f.cat = 4; for (const v of ConeSim.plate(d)) f.addShape(v, { friction: 0.25, restitution: 0.02 }); W.add(f); }
+  // how far it is pushed out now (radians), eased. The hinge is at 104, -830
+  get flap() {
+    let far = 88; const see = (b, r) => { if (b.y > -960 && b.y < -560 && b.x < 160) far = Math.max(far, b.x + r * 0.86); }; for (const b of this.hop) if (b.user.lodge && !b.user.down) see(b, b.user.r); for (const b of this.rocks) if (b.rock.lodge || b === this.ghost) see(b, b.rock.rad);
+    const to = clamp((far - 88) / 165, 0, 1.15), dt = clamp(this.time - (this._ft ?? this.time), 0, 0.1); this._ft = this.time; return this._flap = (this._flap || 0) + (to - (this._flap || 0)) * Math.min(1, dt * (to > (this._flap || 0) ? 14 : 5));
+  }
+  // ---------- a big block on the open belt can be split there, before it comes down (sledge; the feeder must stand still) ----------
+  get bigOn() { return this.hop.find(b => b.user.lodge && !b.user.down && b.x > CG.HOP.r[0] + 40) || null; }
+  bigAt(x, y) { if (y === undefined || y > CG.FEED_Y + 40) return null; const b = this.bigOn; return b && Math.hypot(b.x - x, b.y - y) < b.user.r + 40 ? b : null; }
+  sledgeCheck(x, y) {
+    const b = this.bigAt(x, y); if (!b) return HandTools.prototype.sledgeCheck.call(this, x);
+    const X = clamp(x, b.x - b.user.r * 0.7, b.x + b.user.r * 0.7), h = this.hw.rayCast(X, b.y - 400, X, b.y + 200, s => s.body === b), tg = h ? { b: null, big: b, x: h.x, y: h.y, nx: h.nx, ny: h.ny } : { b: null, big: b, x: b.x, y: b.y - b.user.r * 0.6, nx: 0, ny: -1 };
+    return this.fv > 1 ? { ok: false, why: 'feeder', tg } : { ok: true, tg };
+  }
+  sledgeHit(x, charge, y) {
+    const c = this.sledgeCheck(x, y), b = c.tg && c.tg.big; if (!b) return HandTools.prototype.sledgeHit.call(this, x, charge); if (!c.ok) { this.emit('whoosh'); return c; }
+    const p = b.user, r = p.rock, v = 6 + 6 * charge, E = 0.5 * 5 * v * v, T = c.tg, need = this.splitJ(r) * 0.6, w0 = (r.handJ || 0) / need; this.D.blows = (this.D.blows || 0) + 1; this.emit('sledge', { x: T.x, y: T.y, E, mat: p.mat.key });
+    r.handJ = (r.handJ || 0) + E * 0.85; const w = r.handJ / need;
+    for (const q of [0.3, 0.64]) if (w0 < q && w >= q) { r.dmg = Math.max(r.dmg || 0, r.hp * (q + 0.1)); const l = b.toLocal(T.x, T.y); this.addCrack(r, l.x * 0.7, l.y * 0.7, 1.2 + this.rng() * 1.1 - b.a, 0.9); this.emit('crackle', { x: T.x, y: T.y, size: r.De }); }
+    if (w < 1) { this.emit('chip', { x: T.x, y: T.y, mat: p.mat.key }); return c; }
+    this.splitBig(b); this.emit('split', { x: T.x, y: T.y, size: r.De, mass: p.kg, mat: p.mat.key }); return c;
+  }
+  // into pieces the chamber takes; together they weigh what the block did
+  splitBig(b) {
+    const p = b.user, u = this.rng, R = p.r, n = 7, seeds = [{ x: 0, y: 0 }]; for (let i = 1; i < n; i++) { const a = i / (n - 1) * TAU + u() * 0.5; seeds.push({ x: Math.cos(a) * R * 0.62, y: Math.sin(a) * R * 0.42 }); }
+    const cells = Rocks.voronoiCells(p.poly, seeds), A = cells.reduce((a, q) => a + Math.abs(Poly.area(q)), 0), c = Math.cos(b.a), s = Math.sin(b.a); if (cells.length < 2 || !(A > 0)) { p.lodge = null; b.mask = 0xFFFF; return; }
+    this.hw.remove(b); this.hop.splice(this.hop.indexOf(b), 1);
+    for (const q of cells) {
+      const m = Poly.centroid(q), k = Math.abs(Poly.area(q)) / A, nb = this.addRock(q.map(e => ({ x: e.x - m.x, y: e.y - m.y, f: e.f })), 0, 0, 0, p.mat, { tex: p.rock.tex, tox: (p.rock.tox || 0) + m.x, toy: (p.rock.toy || 0) + m.y }); if (!nb) { this.take(-(p.kg + p.fine) * k); continue; }
+      const r = nb.rock; this.removeRock(nb); this.toHop({ rock: r, poly: r.poly, r: r.rad, A: r.A, kg: p.kg * k, fine: p.fine * k, mat: p.mat, a: b.a }, b.x + m.x * c - m.y * s, b.y + m.x * s + m.y * c, b.vx + (m.x * c - m.y * s) * 0.4, b.vy);
+    }
+    this.nextJam = this.gapT(); this.kick = 3;
+  }
   static plate(d) { return [[[84, d - 730], [122, d - 730], [110, d - 560], [70, d - 560]], [[101, d - 905], [128, d - 905], [122, d - 730], [90, d - 730]]].map(P => P.map(([x, y]) => ({ x, y }))); }
   // one stone after the other is laid in the skip while the dumper is still far away: s along its floor from the lip, h above it
   loadOne() {
@@ -337,7 +374,7 @@ class ConeSim {
   }
   skipPos(it) { const L = this.loader, c = Math.cos(L.tilt), s = Math.sin(L.tilt); return { x: CG.LIP[0] + L.x - it.s * c + it.h * s, y: CG.LIP[1] - it.s * s - it.h * c }; }
   toHop(it, x, y, vx, vy) { const b = new Phys.Body(Phys.DYNAMIC, x, y, it.a || 0); let v = it.poly; for (let e = 0.1; v.length > 6 && e < 0.4; e += 0.06) { const q = Poly.simplify(it.poly, it.r * e * 2, e); if (q.length >= 4) v = q; }   // (six corners are enough while they wait)
-    b.addShape(v, { friction: 0.38, restitution: 0.04 }); b.setMass(it.kg, it.kg * Poly.inertia(it.poly)); b.linDamp = 0.1; b.angDamp = 1.8; b.vx = vx; b.vy = vy; b.user = it; this.hw.add(b); this.hop.push(b); return b; }
+    b.addShape(v, { friction: 0.38, restitution: 0.04 }); b.setMass(it.kg, it.kg * Poly.inertia(it.poly)); b.linDamp = 0.1; b.angDamp = 1.8; b.vx = vx; b.vy = vy; b.user = it; if (it.lodge) b.mask = 0xFFFB; this.hw.add(b); this.hop.push(b); return b; }
   // ---------- the feeder, the hopper's stones, what has gone over the rim ----------
   feedStep(dt) {
     if (this.source !== 'belt') return; if (this.stepN % 120 === 1) { const m = this.mm(); this.finer = Math.pow(this.tier.feedMm[1] / m[1], 3); }   // (smaller stones break faster: the same tonnes)
@@ -380,8 +417,8 @@ class ConeSim {
   // off the end of the feeder into the chamber's own world, as the same stone
   toCone(b, p) {
     if (!p.steel) this.inKg.push([this.time, p.kg + p.fine]); let q;
-    if (p.steel) { q = this.addRock(p.poly, b.x, b.y, b.a, MATS.steel); this.metal = q; } else { const o = p.rock || p.sh; q = this.addRock(p.poly, b.x, b.y, b.a, p.mat, { tex: p.rock ? p.rock.tex : ConeSim.texAt(p.sh.tex, p.k) }); }
-    if (!q) { if (!p.steel) this.take(-(p.kg + p.fine)); return; } if (!p.steel) { q.setMass(p.kg, p.kg * Poly.inertia(q.rock.poly)); q.rock.mass = p.kg; } q.vx = b.vx; q.vy = b.vy; q.w = b.w; if (p.sh) { q.rock.was = p; q.rock.wasT = 0; } if (p.lodge) q.rock.lodge = { kind: p.lodge, t: 0 };
+    if (p.steel) { q = this.addRock(p.poly, b.x, b.y, b.a, MATS.steel); this.metal = q; } else { const o = p.rock || p.sh; q = this.addRock(p.poly, b.x, b.y, b.a, p.mat, p.rock ? { tex: p.rock.tex, tox: p.rock.tox, toy: p.rock.toy } : { tex: ConeSim.texAt(p.sh.tex, p.k) }); }
+    if (!q) { if (!p.steel) this.take(-(p.kg + p.fine)); return; } if (!p.steel) { q.setMass(p.kg, p.kg * Poly.inertia(q.rock.poly)); q.rock.mass = p.kg; } q.vx = b.vx; q.vy = b.vy; q.w = b.w; if (p.sh) { q.rock.was = p; q.rock.wasT = 0; } if (p.lodge) { q.rock.lodge = { kind: p.lodge, t: 0 }; q.mask = 0xFFFB; }
     for (let i = 0; i < 2 && p.fine > 0; i++) this.grain(b.x + (this.rng() - 0.5) * p.r, b.y + p.r * 0.5 - this.rng() * 8, b.vx, 0, p.fine / 2, lerp(1, this.tier.feedMm[0] * 0.5, this.rng()), p.mat, 0.12);
   }
   static texAt(t, k) { void k; return t; }

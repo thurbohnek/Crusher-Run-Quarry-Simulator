@@ -2077,5 +2077,11 @@ texts: {
 'Used jaws are worth more': 'Las trituradoras usadas valen más',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Una trituradora bien cuidada vale hasta el 60% de su precio. Entrégala como parte del pago o véndela después en Equipos.',
 '{n0} × {n1} t': '{n0} × {n1} t',
-'{0} is in use from the next shift.': '{0} se usa desde el próximo turno.'
+'{0} is in use from the next shift.': '{0} se usa desde el próximo turno.',
+'The motor has tripped. Tap More, then Clear. Then Start.': 'El motor ha saltado. Toca «Más» y luego «Vaciar». Después, arranca.',
+'A block is stuck. Split it, or tap More, then Clear.': 'Hay un bloque atascado. Pártelo, o toca «Más» y luego «Vaciar».',
+'A slab is wedged fast. Tap More, then Clear.': 'Hay una laja encajada. Toca «Más» y luego «Vaciar».',
+'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Viene un bloque grande. Pon el alimentador a 0 y pártelo con el mazo antes de que caiga.',
+'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'El alimentador está parado: elige «Mazo» y golpea el bloque grande hasta que se parta. Luego súbelo otra vez.',
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'El alimentador está en marcha. Ponlo primero a 0 y luego parte el bloque.'
 } });

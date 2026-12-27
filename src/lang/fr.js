@@ -2087,5 +2087,11 @@ texts: {
 'Used jaws are worth more': 'Les concasseurs d’occasion valent plus',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Un concasseur bien entretenu vaut jusqu’à 60% de son prix. Fais-le reprendre, ou vends-le plus tard dans Matériel.',
 '{n0} × {n1} t': '{n0} × {n1} t',
-'{0} is in use from the next shift.': '{0} est en service dès le prochain poste.'
+'{0} is in use from the next shift.': '{0} est en service dès le prochain poste.',
+'The motor has tripped. Tap More, then Clear. Then Start.': 'Le moteur a disjoncté. Appuie sur « Plus », puis « Vider ». Ensuite, démarre.',
+'A block is stuck. Split it, or tap More, then Clear.': 'Un bloc est coincé. Fends-le, ou appuie sur « Plus », puis « Vider ».',
+'A slab is wedged fast. Tap More, then Clear.': 'Une dalle est coincée à fond. Appuie sur « Plus », puis « Vider ».',
+'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Un gros bloc arrive. Mets « Débit » à 0 et fends-le à la masse avant qu’il tombe.',
+'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'L’alimentateur est arrêté : choisis « Masse » et frappe le gros bloc jusqu’à ce qu’il se fende. Puis remonte « Débit ».',
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'L’alimentateur tourne. Mets d’abord « Débit » à 0, puis fends le bloc.'
 } });

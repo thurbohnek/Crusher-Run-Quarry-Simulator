@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – kjegleknuseren: blinkende knapper, slegge på materen, ekte kjetting (bare `main`)
+- More blinker når Clear er det som hjelper (stein fast eller motor løst ut), og Clear blinker når raden er åpen. Meldingen sier hvor man trykker, og ligger over raden i stedet for på knappene. Uten hydraulikk finnes ikke Clear, og da blinker ingenting.
+- En stor blokk på materen kan slås i stykker med sleggen før den faller ned. Materen må stå på 0, og spillet sier fra når en blokk kommer.
+- Feil rettet: på Cone 1200 kunne en blokk kile seg mellom materen og styreplata i over ett minutt (målt 95 s, nå høyst 11 s). Plata henger nå i et hengsel.
+- Kjettingen drar stål og stein opp gjennom steinene som ligger over; før gikk de rett gjennom. Stålet teller som ute når det henger fritt. Kjeften var alt slik.
+- Nye tester: cone_more, cone_block, cone_chain. cone_run (84), cone_draw, cone_shift, cone_money grønne. Alle nye tekster på åtte språk. Ikke prøvd på telefon.
+
 ## 27.12.2026 – flere kjegleknusere, og impact/VSI er «Coming soon» (Ørjan ba om det kl. 20.31; bare `main`)
 - Kjegleknusere: spilleren kan eie alle tre størrelsene, velge hvilken som er i bruk og selge de andre (35–60 % av prisen etter slitte foringer). Hver har egne deler, innstillinger og slitasje (`up.cones`). En ny kjegle kjøpes til full pris og bytter ikke ut den gamle.
 - Gamle lagringer: en større kjegle tok plassen til den mindre uten innbytte. De mindre han betalte for, er hans igjen.

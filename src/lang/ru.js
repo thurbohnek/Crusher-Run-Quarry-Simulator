@@ -2085,5 +2085,11 @@ texts: {
 'Used jaws are worth more': 'Подержанные дробилки стоят дороже',
 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.': 'Ухоженная дробилка стоит до 60% своей цены. Сдай её в зачёт или продай позже в разделе «Техника».',
 '{n0} × {n1} t': '{n0} × {n1} т',
-'{0} is in use from the next shift.': '{0} в работе со следующей смены.'
+'{0} is in use from the next shift.': '{0} в работе со следующей смены.',
+'The motor has tripped. Tap More, then Clear. Then Start.': 'Мотор отключился. Нажми «Больше», потом «Очистить». Затем пуск.',
+'A block is stuck. Split it, or tap More, then Clear.': 'Глыба застряла. Расколи её или нажми «Больше», потом «Очистить».',
+'A slab is wedged fast. Tap More, then Clear.': 'Плиту заклинило. Нажми «Больше», потом «Очистить».',
+'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.': 'Едет большая глыба. Поставь питатель на 0 и расколи её кувалдой, пока она не упала.',
+'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.': 'Питатель стоит: выбери «Кувалда» и бей по большой глыбе, пока не расколется. Потом снова включи питатель.',
+'The feeder runs. Set Feeder to 0 first, then split the block.': 'Питатель работает. Сначала поставь его на 0, потом раскалывай глыбу.'
 } });

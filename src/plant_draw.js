@@ -407,7 +407,9 @@
     function feed(sim, run) {
       const g = ctx, y = CG.FEED_Y, x0 = HP.l[0] - 30, x1 = CG.FEED_X; if (seen.y0 > y + 120) return; idlers(g, x0 + 30, x1 - 60, y + 26, 118, run / 11); rubber(g, x0, y, x1, y, run);
       for (const x of [x0, x1 - 2]) { g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(x, y + 24, 24, 0, TAU); g.fill(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); const a = run / 24; g.moveTo(x - Math.cos(a) * 20, y + 24 - Math.sin(a) * 20); g.lineTo(x + Math.cos(a) * 20, y + 24 + Math.sin(a) * 20); g.stroke(); }
-      const d = y + 650; spr('coneFeedPlate', -290, d - 930, 220, d - 540, () => { const g = ctx; painted(g, [[84, d - 730], [120, d - 730], [106, d - 560], [70, d - 560]], [104, 106, 106], 1, 0.25); beam(g, 104, d - 700, 116, d - 900, 18); beam(g, 126, d - 890, -250, d - 904, 20); beam(g, -250, d - 904, -262, y - 300, 22); for (const y of [d - 700, d - 600]) bolt(g, 100 - (y - d + 700) * 0.09, y, 7); }, { light: 0.8 });
+      const d = y + 650; spr('coneFeedPlate', -290, d - 930, 220, d - 540, () => { const g = ctx; beam(g, 104, d - 700, 116, d - 900, 18); beam(g, 126, d - 890, -250, d - 904, 20); beam(g, -250, d - 904, -262, y - 300, 22); }, { light: 0.8 });
+      const F = sim.flap || 0; g.save(); if (F > 0.004) { g.translate(104, d - 700); g.rotate(-F); g.translate(-104, 700 - d); }   // the plate hangs in a hinge and leans on a big block
+      spr('coneFeedFlap', 50, d - 750, 150, d - 540, () => { const g = ctx; painted(g, [[84, d - 730], [120, d - 730], [106, d - 560], [70, d - 560]], [104, 106, 106], 1, 0.25); for (const y of [d - 700, d - 600]) bolt(g, 100 - (y - d + 700) * 0.09, y, 7); }, { light: 0.8 }); g.restore();
     }
     // ---------- stones that wait: a sheet of the score of shapes they are cut from (ConeSim.shapes), one copy each. Painted before the first copy from it
     const waitS = {}, WC = 128;

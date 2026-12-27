@@ -1939,7 +1939,7 @@
         br = { x: p.x, y: p.y, on: true, t: 0 };
       } else {
         if (sl) return;
-        sl = { state: 'charge', x: p.x, t: 0, charge: 0, sx0: scr(e).x, wx0: p.x };
+        sl = { state: 'charge', x: p.x, y: p.y, t: 0, charge: 0, sx0: scr(e).x, wx0: p.x };
       }
     } else if (tool === 'pry') {
       const r = Q.pryStart(p.x, p.y);
@@ -1963,7 +1963,7 @@
     if (e.pointerId !== pid || pinching) return; const Q = act();
     if (panP) { if (pinching) { panP = null; return; } const q = scr(e); if (flick) { flick.q = q; flick.far = Math.max(flick.far, Math.hypot(q.x - flick.p.x, q.y - flick.p.y)); } Render.panBy(sim, clamp(q.x - panP.x, -120, 120), clamp(q.y - panP.y, -120, 120)); panP = q; return; }
     const p = toWorld(e);
-    if (sl && sl.state === 'charge') sl.x = p.x;
+    if (sl && sl.state === 'charge') { sl.x = p.x; sl.y = p.y; }
     if (br) { if (Q.breakerReach(p.x, p.y)) { br.x = p.x; br.y = p.y; } }
     if (Q && Q.pry) { Q.pry.tx = p.x; Q.pry.ty = p.y; }
   });
@@ -1971,10 +1971,11 @@
     if (e.pointerId !== pid) return; pid = null; const Q = act();
     if (panP) { panP = null; const F = flick; if (e.type === 'pointercancel') flick = null; else if (F && F.far < 12 && performance.now() - F.t < 400) { flick = null; yardTap(F.p); } else flickEnd(); return; }
     if (sl && sl.state === 'charge') {
-      const c = Q.sledgeCheck(sl.x);
+      const c = Q.sledgeCheck(sl.x, sl.y);
       if (c.ok) { sl.state = 'swing'; sl.t = 0; }
       else {
         if (noTool(Q, c)) { /* the machine has said why */ }
+        else if (c.why === 'feeder') { refuse('The feeder runs. Set Feeder to 0 first, then split the block.', 3600, 'bad'); Q.emit('deny'); }
         else if (c.why === 'running') { refuse(st ? 'Deadly! Never swing a sledgehammer into a machine that runs. Only on top of blocks sticking up in the feed opening.' : 'Deadly! Never swing a sledgehammer down in the jaw while it runs. Only on top of blocks sticking up in the feed opening.', 4200, 'bad'); Q.emit('deny'); }
         else if (c.why === 'deep') refuse('You can\'t reach down there with the sledgehammer. Use the pry bar or chain.', 2800);
         else if (c.why === 'reach') refuse('You can\'t reach that from the walkway.', 2200);
@@ -2344,6 +2345,7 @@
       else write(r.sub, '');
     }
     for (const b of st.btns) { write(b.e.querySelector('span'), String(val(b.t))); write(b.e.querySelector('small'), val(b.small) || ''); if (b.q && !b.locked) b.q.classList.toggle('on', !!st.auto.auto.get()); klass(b.e, 'tb ' + (val(b.cls) || '')); }
+    { const b = $('stMoreB'); b.classList.toggle('now', !b.classList.contains('on') && !!$('stMore').querySelector('.tb.now')); }   // the button he needs lies under More: More blinks until it is opened
   }
   const vis1 = (id) => $(id).getClientRects().length > 0;
   function staHud() {
@@ -2352,7 +2354,9 @@
     {   // More: over the scale bar, in Show all over the row of panels; the toasts over it
       const b = $('stMoreB'); if (b.getClientRects().length) {
         const w = wrap.getBoundingClientRect(), u = w.width / 720, base = wrap.classList.contains('far') ? $('stG') : $('stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;
-        if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; wrap.style.setProperty('--mt', y + h + 8 + 'px'); } }
+        if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; }
+        const T = y + h + 8 + ($('stMore').offsetHeight || -6) + 6; if (b._t !== T) { b._t = T; wrap.style.setProperty('--mt', T + 'px'); }   // (the messages stand over the open row, not on its buttons)
+      }
     }
     put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); }
       if (far) { const g = $(vis1('goal') ? 'goal' : 'hud').getBoundingClientRect(), y = Math.round(g.bottom - wrap.getBoundingClientRect().top) + 8; if (st.gt !== y) wrap.style.setProperty('--gt', (st.gt = y) + 'px'); } }   // (Show all: messages in the open sky under the order, off the machine, its belt and the panels)
@@ -2545,8 +2549,8 @@
         // sledge timing
         if (sl) {
           sl.t += dt;
-          if (sl.state === 'charge') { sl.charge = Math.min(1, sl.t / 1.0); const c = act().sledgeCheck(sl.x); sl.tg = c.tg; sl.ok = c.ok; }
-          else if (sl.state === 'swing' && sl.t >= 0.32) { const r = act().sledgeHit(sl.x, sl.charge); buzz(18 + Math.round(sl.charge * 22)); shake = Math.max(shake, 2 + 3 * sl.charge); sl.state = 'recover'; sl.t = 0; if (r && r.tg) sl.tg = r.tg; hint('t3', 'Blows on corners and edges knock off flakes. The block only splits once the cracks have grown. Strike along the crack.'); }
+          if (sl.state === 'charge') { sl.charge = Math.min(1, sl.t / 1.0); const c = act().sledgeCheck(sl.x, sl.y); sl.tg = c.tg; sl.ok = c.ok; }
+          else if (sl.state === 'swing' && sl.t >= 0.32) { const r = act().sledgeHit(sl.x, sl.charge, sl.y); buzz(18 + Math.round(sl.charge * 22)); shake = Math.max(shake, 2 + 3 * sl.charge); sl.state = 'recover'; sl.t = 0; if (r && r.tg) sl.tg = r.tg; hint('t3', 'Blows on corners and edges knock off flakes. The block only splits once the cracks have grown. Strike along the crack.'); }
           else if (sl.state === 'recover' && sl.t > 0.55) sl = null;
         }
         if (br) { br.t -= sdt; if (br.t <= 0) { br.t = 0.125; act().breakerBlow(br.x, br.y); shake = Math.max(shake, 1.5); } }
@@ -2584,7 +2588,7 @@
     sim.callLoader(sim.makeLoad(mats, 0.22), false);
   }
   // the machine that is run instead of the jaw, for tests: { id, def, sim, C, go(id), step(n), view(name) } · go('jaw') goes back
-  window.__rcSta = () => DEV() ? { id: st ? st.id : 'jaw', busy: stBusy, kept: Object.values(kept).map(p => ({ id: p.id, done: p.done, left: !!p.heard })), plant, fixing: fixing && { ...fixing }, trouble: st ? staTrouble(st.sim) : null, flat: st && st.view, def: st && st.def, sim: st && st.sim, C: st && st.C, jaw: sim, go: staGo, view: staView, step: (n) => { for (let i = 0; i < n && st; i++) st.sim.step(STEP); } } : undefined;
+  window.__rcSta = () => DEV() ? { C: st && st.C, id: st ? st.id : 'jaw', busy: stBusy, kept: Object.values(kept).map(p => ({ id: p.id, done: p.done, left: !!p.heard })), plant, fixing: fixing && { ...fixing }, trouble: st ? staTrouble(st.sim) : null, flat: st && st.view, def: st && st.def, sim: st && st.sim, C: st && st.C, jaw: sim, go: staGo, view: staView, step: (n) => { for (let i = 0; i < n && st; i++) st.sim.step(STEP); } } : undefined;
   window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)
   // for automated tests (developer mode only): run the shift clock on by some hours, e.g. __rcSkip(8) → 15:00 and the overtime
   // question on the next frame. Returns the new clock hour, or undefined outside developer mode or a shift.
