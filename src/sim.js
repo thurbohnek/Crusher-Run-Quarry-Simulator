@@ -1028,12 +1028,28 @@ class Sim {
   // a block has wedged while he is away (on), or the crew has got it out: nothing comes out meanwhile
   rateHold(on) { if (this.rate) this.rate.hold = !!on; }
   unwedge(b) { if (!b || b !== this.wedge || b.dead) return; this.wedge = null; if (b.type === Phys.KINEMATIC) { b.type = Phys.DYNAMIC; b.setMass(b.rock.mass, b.rock.mass * Poly.inertia(b.rock.poly)); b.wake(); } }
+  // lay the slab down on what carries it: the rim over the swing jaw at one end, the edge of the feeder at the other, turned so that it touches both (it was
+  // left where it was made, a hand's breadth over the steel, and looked as if it floated)
+  layAcross(b) {
+    const M = this.m, W = this.world, on = (s) => s.body === M.hop || s.body === M.feeder || s.body === M.fix || s.body === M.pit, P = b.rock.poly;
+    const gap = (a) => {   // the free fall left under each half
+      const c = Math.cos(a), n = Math.sin(a), V = P.map(q => ({ x: b.x + q.x * c - q.y * n, y: b.y + q.x * n + q.y * c })), G2 = [Infinity, Infinity]; let x0 = Infinity, x1 = -Infinity; for (const q of V) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); }
+      for (let x = x0 + 1; x < x1; x += 4) {
+        let low = -Infinity; for (let i = 0; i < V.length; i++) { const p = V[i], q = V[(i + 1) % V.length]; if ((p.x <= x) !== (q.x <= x)) low = Math.max(low, p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x)); }
+        const h = W.rayCast(x, -100, x, 900, on), k = x < b.x ? 0 : 1; if (h) G2[k] = Math.min(G2[k], h.y - low);
+      }
+      return G2;
+    };
+    let lo = -0.5, hi = 0.5; for (let i = 0; i < 14; i++) { const a = (lo + hi) / 2, [l, r] = gap(a); if (l > r) hi = a; else lo = a; }
+    const a = (lo + hi) / 2, d = Math.min(...gap(a)); if (!isFinite(d)) return; b.a = a; b.y += d; b.dirty = true;
+  }
   // he comes to it: a real block lies across the mouth, on both jaws, and what lay there before has gone through. Broken with the ordinary tools
   wedgeIn() {
     const G = Machine.G, mats = Object.keys(this.D.byMat).filter(k => MATS[k] && !MATS[k].soil && !MATS[k].steel), mat = MATS[mats.sort((a, b) => this.D.byMat[b] - this.D.byMat[a])[0]] || MATS.gneis;
     // a slab, wider than the mouth and a good deal thinner
     const w = G.GAPE * 0.64, h = G.GAPE * 0.38, q = () => 0.86 + this.rng() * 0.18, P = [[-1, 0.25], [-0.8, -0.8], [-0.1, -1.05], [0.62, -0.9], [1, -0.15], [0.86, 0.75], [0.1, 1], [-0.7, 0.85]].map(([a, c]) => ({ x: a * w * q(), y: c * h * q(), f: false }));
     const x = G.FX - G.GAPE * 0.5, y = G.TOP - h * 1.5; this._src = 'blast'; const b = this.addRock(P, x, y, 0.05, mat, { fol: 0 }); this._src = null; if (!b) return null; b.vx = b.vy = b.w = 0;
+    this.layAcross(b);
     // its weight comes from the stones that lay there and on the feeder: the plant holds as much stone as before
     let kg = b.rock.mass; const near = (o) => o.x > G.E0.x - 40 && o.x - o.rock.rad * 0.6 < x + w * 1.05 && o.y > y - h * 4;
     const L = this.rocks.filter(o => o !== b && !o.rock.passed && !this.onHook(o)).sort((a, c) => near(c) - near(a) || a.x - c.x);

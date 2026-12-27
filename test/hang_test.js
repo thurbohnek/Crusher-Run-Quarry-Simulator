@@ -14,4 +14,10 @@ const run = (q, t) => { for (const e = q.time + t; q.time < e;) { q.step(1 / 60)
 { let left = [];
   for (const [t, seed] of [[0, 1], [0, 2], [0, 5], [1, 1], [1, 3], [2, 1]]) { const q = make(t, seed); run(q, 9); q.event('trip'); run(q, 2); q.clearChamber(); let T = 0; while (q.m.state === 'clearing' && T < 20) { q.skip = q.m.emptying ? 1 : 14; q.step(1 / 60); q.fx.length = 0; T += 1 / 60; } q.skip = 1; run(q, 1.5); left.push(q.rocks.filter(b => !b.rock.passed && b.y > G.TOP + 40 && b.x < G.FX + 20).length); if (T > 8) left.push('slow'); }
   ok(left.every(n => n < 3), `after Clear: ${left} stones left in the chamber`); }
+// the block that lies across the mouth when he comes back from another machine rests on the rim at one end and on the feeder at the other. (The swing jaw under it moves by some 20 px)
+{ let worst = 0, into = 0, ends = 0, n = 0; for (const t of [0, 1, 2]) for (const seed of [1, 2, 3, 4, 5]) { const q = make(t, seed); run(q, 9); const b = q.wedgeIn(); q.step(1 / 60); const M = q.m, on = (s) => [M.hop, M.feeder, M.fix, M.pit].includes(s.body);
+  const c = Math.cos(b.a), z = Math.sin(b.a), V = b.rock.poly.map(p => ({ x: b.x + p.x * c - p.y * z, y: b.y + p.x * z + p.y * c })), gap = [1e9, 1e9];
+  for (let x = Math.min(...V.map(p => p.x)) + 2; x < Math.max(...V.map(p => p.x)); x += 2) { let low = -1e9; V.forEach((p, i) => { const r = V[(i + 1) % V.length]; if ((p.x <= x) !== (r.x <= x)) low = Math.max(low, p.y + (r.y - p.y) * (x - p.x) / (r.x - p.x)); }); const h = q.world.rayCast(x, -100, x, 900, on); if (h) gap[x < b.x ? 0 : 1] = Math.min(gap[x < b.x ? 0 : 1], h.y - low); }
+  n++; worst = Math.max(worst, ...gap); into = Math.min(into, ...gap); if (gap.every(d => d < 24)) ends++; }
+  ok(ends === n && into > -14, `a block across the mouth lies on both edges in ${ends} of ${n} (air under it ${worst.toFixed(0)} px, into the steel ${(-into).toFixed(0)} px)`); }
 console.log(fail ? fail + ' FAILED' : 'all ok'); process.exit(fail ? 1 : 0);
