@@ -157,11 +157,14 @@
   }
   function noticeTick(dt) { if (nCur && (nCur.left -= dt) <= 0) nextNotice(); }
   function clearNotices() { nq.length = 0; nCur = null; $('notice').classList.add('hidden'); }
+  // in the office above the choice of the day and Start shift, not on top of them (renderOffice calls it too: its foot has another height on every tab)
+  function toastPlace() { const f = mode === 'office' && document.querySelector('#ovMain:not(.hidden) .foot'); $('toast').style.bottom = f ? f.offsetHeight + 8 + 'px' : ''; }
   function nextToast() {
     const el = $('toast'); if (nCur) { tCur = null; el.classList.remove('show'); return; }   // a notice is up: the toasts wait
     tCur = tq.shift() || null;
     if (!tCur) { el.classList.remove('show'); return; }
     el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
+    toastPlace();
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? 2600 : tCur.ms));
   }
   // a toast never takes a tap from what is under it (tools, the hopper, the report's buttons): it lets every tap through
@@ -494,6 +497,7 @@
       <div class="foot${Career.hasCone(save) ? " td" : ""}">${todayHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
+    toastPlace();
     { const tb = $('tabsBar'), on = tb.querySelector('.on'), fade = () => tb.classList.toggle('more', tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4);   // a fading edge shows the row scrolls
       if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20; fade(); tb.onscroll = fade; }
     $('bShift').onclick = startShift; wireToday(ov);
@@ -1002,8 +1006,8 @@
         <path d="M172 110 L420 110" stroke="#ffd000" stroke-dasharray="6 6"/>
         <path d="M305 438 L420 438" stroke="#8fc46a" stroke-width="3"/>
         <g fill="#f1ece2" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="17">
-          <text x="18" y="190">Flywheel + eccentric shaft</text>
-          <text x="180" y="300" transform="rotate(-67 180 300)">Swing jaw (pitman)</text>
+          <text x="212" y="48">Flywheel + eccentric shaft</text>
+          <text x="166" y="190" transform="rotate(69 166 190)">Swing jaw (pitman)</text>
           <text x="452" y="250">Fixed jaw</text>
           <text x="250" y="102">Feed opening (gape)</text>
           <text x="318" y="430">CSS</text>
