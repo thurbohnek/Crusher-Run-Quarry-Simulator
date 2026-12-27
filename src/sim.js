@@ -835,7 +835,7 @@ class Sim {
   }
   clearChamber() {
     const M = this.m; if (M.state !== 'stop' && !(M.state === 'trip')) return false;
-    M.state = 'clearing'; M.clearDur = this.up.hydro ? 8 * 60 / TL : 30 * 60 / TL; M.clearOpenAt = this.up.hydro ? 0.3 : 2.4; M.clearCloseAt = this.up.hydro ? 0.6 : 2.6; /* hydraulic ~8 min, shims and tension rod ~30 min */ M.timer = M.clearDur;
+    M.state = 'clearing'; M.emptyT = 0; M.emptying = false; M.clearDur = this.up.hydro ? 8 * 60 / TL : 30 * 60 / TL; M.clearOpenAt = this.up.hydro ? 0.3 : 2.4; M.clearCloseAt = this.up.hydro ? 0.6 : 2.6; /* hydraulic ~8 min, shims and tension rod ~30 min */ M.timer = M.clearDur;
     this.D.clears++; this.emit('clearing', { hydro: !!this.up.hydro });
     return true;
   }
@@ -882,7 +882,7 @@ class Sim {
       if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 60 && b.y < G.TOP + 40) { b.awake = true; b.sleepT = 0; }
       M.feedDeck.surfaceVel.x = v * dx / l; M.feedDeck.surfaceVel.y = v * dy / l; M.feedV = v; }
     // stones in the crushing chamber never doze off: the jaw keeps them moving
-    { const top = G.TOP - 80, bot = G.BOT + 30, mu0 = this.weather.wet ? 0.62 : 0.72, muC = Sim.CHAMBER_MU ?? mu0;
+    { const top = G.TOP - 80, bot = G.BOT + 30, mu0 = this.weather.wet ? 0.62 : 0.72, muC = M.emptying ? 0.2 : Sim.CHAMBER_MU ?? mu0;   // (emptied by Clear: helped down with the bar)
       // (but when the crusher stands still they may, and a heap that only creeps comes to rest: it was worked out anew in every picture)
       if (this.pry || this.lift) this.toolT = 2; else if (this.toolT > 0) this.toolT -= dt;   // (and not while a tool pulls on a stone)
       const rest = !(this.toolT > 0) && M.state !== 'run' && M.state !== 'relief' && M.state !== 'clearing' && Math.abs(M.w) < 0.05; this.world.sleepLin = (rest ? 0.05 : 0.012) * 1000 / this.mmpx; this.world.sleepAng = rest ? 0.4 : 0.12; const slow = Math.pow(0.5 * 1000 / this.mmpx, 2); let calm = rest, some = false;

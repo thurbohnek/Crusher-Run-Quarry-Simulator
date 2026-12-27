@@ -165,7 +165,7 @@
     if (!tCur) { el.classList.remove('show'); return; }
     el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
     toastPlace();
-    clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? 2600 : tCur.ms));
+    clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? (tCur.kind === 'bad' ? 4500 : 2600) : tCur.ms));
   }
   // a toast never takes a tap from what is under it (tools, the hopper, the report's buttons): it lets every tap through
   // (pointer-events:none) and a tap on it only dismisses it on the way
@@ -176,6 +176,10 @@
     const q = tq.filter(t => t.msg !== msg); tq.length = 0; tq.push({ msg, ms, kind }, ...(tCur ? [tCur] : []), ...q.slice(0, 2));
     clearTimeout(toastT); nextToast();
   }
+  // what the crusher itself just did (tripped, clearing, ready): at once, in front of the tips, and in place of what it said before. In the
+  // queue behind the tips "tripped" came many seconds late, and "slackening the shims" after the crusher stood ready again
+  let stMsg = '';
+  function toastState(msg, ms, kind) { for (let i = tq.length - 1; i >= 0; i--) if (tq[i].msg === stMsg) tq.splice(i, 1); if (tCur && tCur.msg === stMsg && msg !== stMsg) tCur = null; stMsg = msg; toastNow(msg, ms, kind); }
   const buzz = (pat) => { try { if (save && save.haptics !== false && navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* ignore */ } };
   // saving: a write that fails (storage full, private mode) is told once per session; a save that could not be read
   // (Career.load: kept in a backup key) is told on the title, and a fallback to the daily backup with a toast
@@ -208,7 +212,7 @@
   function onEvent(type, o) {
     if (!sim || sim.demo) return;
     if (type === 'trip') { buzz(160); const worn = Career.wornParts(save)[0], heat = sim.m.tripWhy === 'heat';
-      toast(heat && worn ? `The motor overload relay tripped. ${worn.text} Fix it in the Workshop after the shift, and feed slower until then.`
+      toastState(heat && worn ? `The motor overload relay tripped. ${worn.text} Fix it in the Workshop after the shift, and feed slower until then.`
         : heat ? 'The motor overload relay tripped: too much rock at once. Turn the feeder down, let the relay cool, then press Start.'
           : 'The motor overload relay tripped. The crusher is stopped and locked out. Lift or pry the block free, or open the jaw setting (Clear).', 6500, 'bad'); shake = 6; }
     else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); if (sim.up.magnet) toast('The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.', 6500); shake = 14; }
@@ -216,7 +220,7 @@
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
     else if (type === 'relief') toast(o && o.steel ? 'The hydraulics opened the jaws and let the steel through.' : 'Overload: the hydraulics opened the jaws for a moment.', 2800);
-    else if (type === 'cleared') toast(sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, 'good');
+    else if (type === 'cleared') toastState(sim.up.hydro ? 'The setting is back at the set CSS. Start the crusher.' : 'Shims are back in and the tension rod is tightened. Start the crusher.', 3600, 'good');
   }
 
   // ---------- goals (milestones) ----------
@@ -1676,7 +1680,7 @@
   $('tFeed').onclick = () => {
     if (mode !== 'shift') return;
     const st = sim.m.state;
-    if (st === 'stop' || st === 'trip') { if (sim.clearChamber()) toast(sim.up.hydro ? 'The hydraulics pull the jaw back.' : 'Slackening the tension rod and knocking out the shims. The jaw drops back and the chamber empties.', 4200); return; }
+    if (st === 'stop' || st === 'trip') { if (sim.clearChamber()) toastState(sim.up.hydro ? 'The hydraulics pull the jaw back.' : 'Slackening the tension rod and knocking out the shims. The jaw drops back and the chamber empties.', 4200); return; }
     feed();
   };
   // econ 6: the sorting grapple takes the big blocks out of the load at the face; they are stacked as armourstone
@@ -2466,7 +2470,7 @@
     const dt = Math.min(0.05, pace(now - last) / 1000); last = now;
     if (sim && !(mode === 'shift' && paused)) {
       // real time (1×) or 2×; while the plant stands waiting for a repair, time is spooled forward
-      const waiting = mode === 'shift' && !st && (sim.m.state === 'broken' || sim.m.state === 'clearing' || (sim.m.state === 'trip' && sim.m.timer > 0));
+      const waiting = mode === 'shift' && !st && (sim.m.state === 'broken' || (sim.m.state === 'clearing' && !sim.m.emptying) || (sim.m.state === 'trip' && sim.m.timer > 0));
       // the view is a close-up of a small machine; at true clock speed it reads like a miniature film
       // (everything looks too fast). Like miniature filming, time is slowed by √(true size / perceived size).
       const timeK = clamp(Math.sqrt(720 * sim.mmpx / 3000), 0.45, 1);

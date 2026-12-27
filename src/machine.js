@@ -303,11 +303,16 @@ const Machine = (() => {
     let target = M.Sset;
     if (M.state === 'relief') { target = M.Sset - 70; M.timer -= dt; if (M.timer <= 0) M.state = 'run'; }
     if (M.state === 'clearing') {
-      M.timer -= dt * (sim.skip || 1); const el = M.clearDur - M.timer;
-      target = el > M.clearOpenAt && M.timer > (M.clearCloseAt || 1.6) ? M.Sset - 95 : M.Sset;
+      // the jaw stays back until what is in the chamber has run out (4 s at most: a block too big for the opening must be broken or lifted).
+      // The clock does not run ahead meanwhile (game.js): it was over in half a second, and on a PE-400 the stones were still there
+      const next = M.timer - dt * (sim.skip || 1), shut = M.clearCloseAt || 1.6, G = Machine.G;
+      M.emptying = next <= shut && M.emptyT < 4 && sim.rocks.some(b => !b.rock.passed && !b.rock.steel && b.x < G.FX + 20 && b.y > G.TOP + 40 && b.y < G.BOT + 14);
+      if (M.emptying) { M.emptyT += dt; M.timer = Math.min(M.timer, shut + 0.05); } else M.timer = next;
+      const el = M.clearDur - M.timer;
+      target = el > M.clearOpenAt && M.timer > (M.clearCloseAt || 1.6) ? M.Sset - 95 - (M.emptyT > 0.7 ? 85 : 0) : M.Sset;   // (all the shims out, if a block is still wedged)
       if (M.timer <= 0) { M.state = 'stop'; sim.event('cleared'); }
     }
-    const rate = (M.state === 'relief' ? 900 : M.state === 'clearing' ? (sim.up.hydro ? 260 : 45) : 300) * (M.state === 'clearing' ? (sim.skip || 1) : 1);
+    const rate = (M.state === 'relief' ? 900 : M.state === 'clearing' ? (sim.up.hydro ? 260 : M.emptying ? 360 : 45) : 300) * (M.state === 'clearing' ? (sim.skip || 1) : 1);
     const d = target - M.S.x; M.S.x += clamp(d, -rate * dt, rate * dt);
     // broken toggle: pitman bottom swings back freely
     if (M.toggleBroken) M.phiFree = lerp(M.phiFree, M.phiOpen, 1 - Math.exp(-dt * 3));
