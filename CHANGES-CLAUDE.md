@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 16.40 – knuseren bestemmer utstyret, ekte tipping, gjennomspilling
+- Ørjan (video 9378): «Spillet bør vite hva som hører til hvilke knuser», og lasset spawnet fra et punkt. Tre agenter: sw-tip, sw-match, sw-play.
+- **Dumper etter kjeft** (`truckFor`, machine.js): traktor PE-400 (25 t hvis det er alt han eier), 25 t PE-600, 40 t PE-900, 60 t PE-1200/1500. Hver kjeft husker egen sprengning, mating, snitt, restlass og forespørsler. Ekstralinjer, kjegle og marked følger den største kjeften han eier. Butikken sier fra når utstyr ikke passer. `fit_test.js`.
+- **Tippingen er ekte:** steinene er fysiske legemer i kassen, kommer i topp over kanten, sklir ved 26–37°, renner ut over lemmen, og kassen går ned når den er tom. `tip_test.js`. Tonnene er uendret.
+- **Gjennomspilling:** vaskeanlegget sto under knuseren, scalpings-haugen dekket ramma, steiner hang i lufta når kjeften sto, Clear tømte ikke PE-400, meldinger kom for sent og dekket knapper m.m. `hang_test.js`.
+- Funnet ved sammenslåing: kjeglen krasjet (`newBody`), rettet. Ett blankt bilde når oppløsningen byttes, rettet.
+- `live` fikk samtidig tyrkisk og magneten på den gamle versjonen (`8126103`).
+- Ikke målt på telefon ennå.
+
 ## 27.12.2026 – gjennomspilling med kritisk blikk (gren `sw-play`, ikke pushet)
 - Vaskeanlegget sto rett foran og under knuseren: det blå røret fylte nærbildet på PE-400/600. Står nå helt til venstre, og hjullasteren til høyre når man har det. Skiltene ved kjøreveien flyttet fram fra bak tanken.
 - Haugen med avgrov (FILL 0/63) begravde rammen på PE-400 og nådde materen. Den holder seg nå under renna og inntil rammen.

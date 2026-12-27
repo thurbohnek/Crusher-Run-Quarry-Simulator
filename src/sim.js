@@ -1287,7 +1287,7 @@ Sim.CHAMBER_MU = 0.3;   // friction between stones in the working chamber (the s
 Sim.QUARRY = 400;
 Sim.FILLREF = 16.2;   // fill measure per bucket: x^2.5 / FILLREF (between the volume and the side-view area of the stones)   // mm: the reference scale of the bench (blast holes, bucket) — fixed, whatever crusher stands below it
 // stones on the feeder and in the jaw before the next truck is let up, and stones in one load, for the two smallest jaws (the bigger ones: 260 and 300)
-Sim.ROOM = [75, 150]; Sim.MAXN = [75, 150]; Sim.truck = truckFor;
+Sim.ROOM = [85, 150]; Sim.MAXN = [80, 130]; Sim.truck = truckFor;
 Sim.BLAST = {
   fine: { f: 0.75, kr: 7, name: 'Fine', desc: 'Tight pattern, more explosive. Small rock, few blocks, costs more per tonne.' },
   normal: { f: 1.0, kr: 0, name: 'Normal', desc: 'Standard pattern for the bench.' },

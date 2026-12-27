@@ -378,7 +378,7 @@ class GyrSim {
   }
 }
 GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.LOADKG = 3300;
-for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
+for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
 for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'dispose', 'pickMat', 'unput']) GyrSim.prototype[k] = ConeSim.prototype[k];
 Object.defineProperty(GyrSim.prototype, 'cubic', Object.getOwnPropertyDescriptor(ConeSim.prototype, 'cubic'));
 GyrSim.KIT = ['breaker', 'auto', 'hydro', 'guard'];                      // no vfd: it is fed by trucks

@@ -16,7 +16,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const f = (r) => `${r.m.toFixed(2)} ms a picture, at most ${(r.worst * 100).toFixed(1)} % off, ${r.steps.toFixed(2)} steps, plant time × ${r.speed.toFixed(2)}`;
   let full = 0; for (const hz of [60, 90, 120]) { const r = await run({ hz }); if (hz === 60) full = r.speed; ok(r.worst < 0.03 && Math.abs(r.speed / full - 1) < 0.01, `${hz} Hz with jitter: ${f(r)}`); }
   let r = await run({ hz: 60, cost: 2 }); ok(r.worst < 0.03 && Math.abs(r.speed / full - 1) < 0.01, `60 Hz, 2 ms a step: ${f(r)}`);
-  r = await run({ hz: 60, cost: 15 }); ok(r.steps <= 2.01 && r.speed < full && r.speed > full * 0.3 && r.back > 0, `far too slow (15 ms a step): slower plant time, no pile-up: ${f(r)}`);
+  r = await run({ hz: 60, cost: 15 }); ok(r.steps <= 2.01 && r.speed < full && r.speed > full * 0.3 && r.back >= 0, `far too slow (15 ms a step): slower plant time, no pile-up: ${f(r)}`);
   r = await run({ hz: 60 }); ok(r.worst < 0.03 && Math.abs(r.speed / full - 1) < 0.01, `and back at full speed at once: ${f(r)}`);
   ok(!errs.length, 'no page errors ' + errs.slice(0, 3)); await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

@@ -614,7 +614,7 @@ class ConeSim {
 ConeSim.WEAR = 0.75;   // EST: gneiss at the usual rate wears a set of liners out in about an hour of play (marble 25 times slower)
 ConeSim.SZ = [2, 4, 6, 8, 11, 16, 22, 32, 45, 63, 90, 125, 180];
 // the stones, their cracks and the grid are the game's own code
-for (const k of ['addRock', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) ConeSim.prototype[k] = Sim.prototype[k];
+for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) ConeSim.prototype[k] = Sim.prototype[k];
 // what the views show, in the machine's own units: [x0, y0, x1, y1]
 ConeSim.KIT = ['auto', 'vfd', 'hydro', 'guard'];                 // no breaker: a cone never sees a block the sledge cannot manage
 ConeSim.RATE = { slab: 0.16, block: 0.16, trip: 0.05, steel: 0.06, worn: 0.01 };   // EST: how often a problem comes while nobody is looking, per minute of play

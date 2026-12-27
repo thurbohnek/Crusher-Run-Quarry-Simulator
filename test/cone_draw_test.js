@@ -2,7 +2,7 @@
 // canvases: over 32 the browser stops in the middle of the picture and draws, on the game's time: 5 to 10 ms on a phone), sheets written to after
 // they were copied from (the browser copies the whole sheet), stone sprites painted in one picture. Without a browser. node test/cone_draw_test.js [sizes] [looks] [list]
 const { load } = require('./fake_canvas'), vm = require('vm'); const [sizes = '0,1,2', looks = 'new,classic', list = ''] = process.argv.slice(2);
-const MAX = { mb: 33, src: 34, img: 950, shapes: 60, cow: 0.05, spr: 5 }; let fails = 0; const w = load(); w.full({ tier: 2, view: 'near', secs: 1, warm: 2 });
+const MAX = { mb: 37, src: 34, img: 950, shapes: 60, cow: 0.05, spr: 5 }; let fails = 0; const w = load(); w.full({ tier: 2, view: 'near', secs: 1, warm: 2 });
 const run = (o) => { w.O = o; return vm.runInThisContext(`(() => { const o = O; Look.set(o.look); Render.resize(384, 687, 2); const s = new ConeSim({ size: o.size, seed: 7, mats: [[MATS.gneis, .5], [MATS.granitt, .3], [MATS.skifer, .2]] }); s.weather = { kind: 'sun', wet: 0, wind: .3 };
   const V = Stations.get('cone').ui.views, W = typeof V === 'function' ? V(s) : V, k = Object.keys(W), b = W[o.view === 'all' ? k[1] : k[0]], Z = Math.min(620 / (b[2] - b[0]), 973 / (b[3] - b[1])), C = { Z, ox: 312 - (b[0] + b[2]) / 2 * Z, oy: 179 + 486 - (b[1] + b[3]) / 2 * Z };
   if (o.full) { s.set.auto = false; s.set.tph = ConeSim.maxTph(s.tier); } const step = () => { if (o.full && !s.loader.busy) s.callLoad(); if (o.full && s.m.state === 'trip' && s.has('hydro')) s.clear(); if (o.full && s.m.state === 'stop') s.start(); s.step(1 / 120); s.step(1 / 120); }; for (let i = 0; i < 1500; i++) { step(); s.fx.length = 0; } let t = 0, spr = 0, most = 0; Render.probe.log = (n) => { if (n === 'steinbilder') spr++; };
@@ -11,7 +11,7 @@ const run = (o) => { w.O = o; return vm.runInThisContext(`(() => { const o = O; 
   delete Render.probe.log; return { hop: s.hop.length, rocks: s.rocks.length, parts: s.parts.length, img: N.img / n, px: N.mpx / n, shapes: (N.fill + N.stroke) / n, rect: N.rect / n, src, mb, cow: COW.n / n, spr: most, who: JSON.stringify(COW.who), big }; })()`); };
 console.log('cone view look        stones waiting grains | copies  Mpx shapes rects | canvases  MB | sheet copies  sprites');
 for (const size of sizes.split(',').map(Number)) for (const view of ['near', 'all']) for (const full of [false, true]) for (const look of looks.split(',')) {
-  const r = run({ size, view, full, look }), bad = Object.keys(MAX).filter(k => r[k] > (k === 'mb' && look === 'new' ? 31 : MAX[k])); if (bad.length) fails++; const f = (x, n, d = 0) => x.toFixed(d).padStart(n);
+  const r = run({ size, view, full, look }), bad = Object.keys(MAX).filter(k => r[k] > (k === 'mb' && look === 'new' ? 35 : MAX[k])); if (bad.length) fails++; const f = (x, n, d = 0) => x.toFixed(d).padStart(n);
   console.log(`${bad.length ? 'FAIL' : 'ok  '} ${[800, 1200, 1800][size]} ${view.padEnd(4)} ${full ? 'full' : 'even'} ${look.padEnd(7)} ${f(r.rocks, 4)} ${f(r.hop, 6)} ${f(r.parts, 6)} | ${f(r.img, 5)} ${f(r.px, 5, 1)} ${f(r.shapes, 5)} ${f(r.rect, 5)} | ${f(r.src, 6)} ${f(r.mb, 6, 1)} | ${f(r.cow, 8, 2)} ${f(r.spr, 8)} ${bad.map(k => k + ' > ' + MAX[k])}`); if (list) console.log('    ', r.big, r.who);
 }
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -83,7 +83,8 @@
   const qTop = () => { const m = qOf(), top = Math.min(qMax(), window.devicePixelRatio || 1); return m.bad && Date.now() < m.until && Date.now() > m.until - 8 * Q_DAY ? Math.min(top, Math.max(0.75, m.bad - 0.25)) : top; };
   function qStart(def) { qLook = Look.tag; const g = qOf().good; qRatio = Math.max(0.75, Math.min(g >= 0.75 && g <= 2 ? g : def, qTop())); qReset(); }
   function qReset() { qMs = []; qAcc = qN = qT = qWork = qSlow = qRoom = 0; qWait = 1500; qHold = 0; }
-  function qSet(v) { qRatio = v; qReset(); resize(); }
+  function qSet(v) { qRatio = v; qReset(); resize(); qFresh = true; }   // (a canvas that gets a new size is empty: it is painted at once, or one picture is blank)
+  let qFresh = false;
   // a new shift: two changes again. The first seconds are not measured
   function qShift() { qSteps = 0; qReset(); }
   // nothing is drawn: learn the phone's own pace, and use the pause to go up a step
@@ -2477,13 +2478,14 @@
     // battery: at most 60 pictures a second in a shift (a 120 Hz screen would double the work), 30 behind the title and
     // with Battery saver on. The physics keeps its own fixed step either way.
     const raf = now - lastRaf; lastRaf = now; rhythm(raf);
-    if (qHold > 0) { if (mode === 'shift' && !paused) { qualityHold(raf); return; } qHold = 0; }
+    if (qHold > 0) { if (mode === 'shift' && !paused) { qualityHold(raf); if (!qFresh) return; } qHold = 0; }
     const gap = saver || (mode !== 'shift' && mode !== 'finale') ? 30 : 10;
     if (now - last < (period ? (Math.ceil(gap / period - 0.1) - 0.5) * period : gap) && now >= last) return;   // (a whole number of the screen's periods, with room for the jitter)
     const since = now - last, t0 = performance.now();
     try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'frame' }); } }
     // measured in a shift only; a paused picture that stands still is not drawn, so the frames are the phone's own
     if (mode === 'shift' && paused) { if (stillT && now - stillT > 700) qualityRest(raf); } else if (mode === 'shift') qualityTick(since, performance.now() - t0);
+    if (qFresh) { qFresh = false; if (mode === 'shift') { const p = last; try { frameBody(now); } catch (e) { /* the next picture */ } last = p; } }
   }
   function frameBody(now) {
     const dt = Math.min(0.05, pace(now - last) / 1000); last = now;
