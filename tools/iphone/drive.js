@@ -2,7 +2,7 @@
 (() => {
   const J = window.CRJOB, out = (s) => webkit.messageHandlers.cr.postMessage(String(s)), wait = (t) => new Promise(r => setTimeout(r, t)), el = (i) => document.getElementById(i);
   addEventListener('error', e => out('ERROR ' + e.message + ' @' + e.lineno)); addEventListener('unhandledrejection', e => out('REJECT ' + (e.reason && e.reason.message || e.reason)));
-  localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', JSON.stringify(J.save)); localStorage.setItem('rc_news', '2026-12-27'); if (J.soft !== undefined) localStorage.setItem('rc_soft', J.soft); window.RC_NOTOUR = 1;
+  localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_save_v5', JSON.stringify(J.save)); localStorage.setItem('rc_news', '2026-12-27'); if (J.soft !== undefined) localStorage.setItem('rc_soft', J.soft); window.RC_NOTOUR = 1; localStorage.setItem('rc_look', J.look || 'classic');
   // every canvas alive and its size: the iPhone stops drawing when they are too big together
   const all = [], mk = document.createElement; document.createElement = function (t, ...a) { const e = mk.call(this, t, ...a); if (String(t).toLowerCase() === 'canvas') all.push(new WeakRef(e)); return e; };
   const mb = () => { let m = 0, n = 0; for (const r of all) { const c = r.deref(); if (c && c.width * c.height > 1) { m += c.width * c.height * 4 / 1048576; n++; } } return [m, n]; };
@@ -14,9 +14,9 @@
   addEventListener('DOMContentLoaded', async () => { try {
     for (let i = 0; i < 80 && !el('bCont'); i++) await wait(250); if (!el('bCont')) { out('NO TITLE: ' + document.body.innerText.slice(0, 160).replace(/\s+/g, ' ')); out('DONE'); return; }
     if (J.first) out(`UA ${navigator.userAgent} · screen ${screen.width}x${screen.height} @${devicePixelRatio} · view ${innerWidth}x${innerHeight}`);
-    const t0 = performance.now(); el('bCont').click(); await wait(2500); for (const k of ['lookOk', 'newsOk', 'wnLater', 'adCardOk']) if (el(k)) { el(k).click(); await wait(300); } if (J.shot) { out('SHOT office'); await wait(2500); }
-    el('bShift').click(); await wait(9000); out('shift  ' + await measure(12)); const [m, n] = mb(); out(`memory ${m.toFixed(0)} MB in ${n} canvases now, at most ${peak.toFixed(0)} MB · canvas ${el('cv').width}x${el('cv').height} · colours ${alive()}`);
-    if (J.shot) { out('SHOT shift'); await wait(2500); }
+    const t0 = performance.now(); el('bCont').click(); await wait(2500); for (const k of ['lookOk', 'newsOk', 'wnLater', 'adCardOk']) if (el(k)) { el(k).click(); await wait(300); } if (J.shot) { out('SHOT office'); await wait(9000); }
+    el('bShift').click(); await wait(9000); out('shift  ' + await measure(15)); const [m, n] = mb(); out(`memory ${m.toFixed(0)} MB in ${n} canvases now, at most ${peak.toFixed(0)} MB · canvas ${el('cv').width}x${el('cv').height} · colours ${alive()}`);
+    if (J.shot) { out('SHOT shift'); await wait(9000); }
     if (J.away) { out('GOAWAY'); await wait(9000); out('after  ' + await measure(6) + ' · colours ' + alive()); }
     void t0; out('DONE'); } catch (e) { out('ERROR ' + (e && e.stack || e)); out('DONE'); } });
 })();
