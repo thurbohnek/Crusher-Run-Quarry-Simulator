@@ -263,13 +263,16 @@ const Render = (() => {
     } };
     for (let y = 0; y < FH; y += 3) { rows(y, Math.min(FH, y + 3)); yield; }
     g.putImageData(id, 0, 40 * 0); yield;
+    if (!save && seed === 9) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= FW + 3; x += 3) g.lineTo(x, (B[0][0] - 1.1 + edge(x / ppm, 0) * 1.3 + (N.fbm(x * 0.09, 5.2, 3) - 0.5) * 0.9) * ppm); g.lineTo(FW, 0); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over'; }   // the turf ends in the open air
     // shading under each crest (the face leans back a little; the overhang casts a soft shadow)
     for (const [t0] of B) { const gr = g.createLinearGradient(0, t0 * ppm, 0, (t0 + 3) * ppm); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, t0 * ppm, FW, 3 * ppm); }
     // haul road ramp climbing diagonally across the lowest two benches
     { g.save(); g.globalAlpha = 0.85; const x0 = FW * 0.62; g.fillStyle = rgb(mixc(rc, [210, 200, 180], 0.35)); g.beginPath(); g.moveTo(x0, FH); g.lineTo(x0 + 80 * ppm, FH); g.lineTo(x0 + 140 * ppm, B[1][0] * ppm); g.lineTo(x0 + 128 * ppm, B[1][0] * ppm); g.closePath(); g.fill();
       g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.moveTo(x0 + 80 * ppm, FH); g.lineTo(x0 + 140 * ppm, B[1][0] * ppm); g.lineTo(x0 + 141 * ppm, B[1][0] * ppm + 4); g.lineTo(x0 + 82 * ppm, FH); g.fill(); g.restore(); }
     // trees and bushes along the rim
-    for (let x = 0; x < FW; x += 2 + N.r() * 5) {
+    // (not behind a machine of the plant: so close up they were a green blur, cut off flat at the top of the picture. The forest on the hills shows instead)
+    const plant = !save && seed === 9;
+    if (!plant) for (let x = 0; x < FW; x += 2 + N.r() * 5) {
       const y = (B[0][0] + edge(x / ppm, 0)) * ppm, h = (3 + N.r() * 9) * ppm * 0.6, birch = N.r() < 0.25;
       if (N.fbm(x * 0.004, 3.3, 2) < 0.38) continue;
       if (birch) { g.fillStyle = winter ? 'rgba(220,224,226,.9)' : rgb(mixc([92, 112, 58], [140, 150, 80], N.r())); g.beginPath(); g.ellipse(x, y - h * 0.6, h * 0.28, h * 0.45, 0, 0, TAU); g.fill(); g.fillStyle = '#d8d6cc'; g.fillRect(x - 0.6, y - h * 0.35, 1.2, h * 0.35); }
