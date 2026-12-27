@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 – skjult betabryter og MÅL i appen
+- Sju raske trykk på versjonslinjen nederst i Settings gir en knapp som bytter akkurat den telefonen til betaen (`main`) og tilbake. Lagringen er den samme. Vanlige spillere ser ingenting.
+- MÅL-knappen (tools/perfpage.js) er med i siden, men starter bare på en telefon som er byttet til betaen. Skal brukes til å finne frysingen på PE-400 i appen.
+- Samme bryter er lagt inn i den gamle versjonen på `live`.
+
 ## 2026-12-27 kl. 01.10 – `live` rullet tilbake til innholdet i `457f199` (`94d2c13`)
 - Ørjans video fra APPEN (New, PE-400): 2–4 bilder/s fra steinen knuses, så 6,2 s full stans. Samme telefon og samme knuser på testsiden: 60 bilder/s. Årsaken er ikke funnet; den er altså knyttet til appen (WebView), ikke bare til koden. New hadde aldri vært kjørt i appen før utslippet.
 - `main` (og beta-kanalen) har fortsatt den nye versjonen. Ikke legg den i `live` før den er målt i selve appen.
