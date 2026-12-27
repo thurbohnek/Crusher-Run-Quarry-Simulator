@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2026-12-27 kl. 01.10 – `live` rullet tilbake til innholdet i `457f199` (`94d2c13`)
+- Ørjans video fra APPEN (New, PE-400): 2–4 bilder/s fra steinen knuses, så 6,2 s full stans. Samme telefon og samme knuser på testsiden: 60 bilder/s. Årsaken er ikke funnet; den er altså knyttet til appen (WebView), ikke bare til koden. New hadde aldri vært kjørt i appen før utslippet.
+- `main` (og beta-kanalen) har fortsatt den nye versjonen. Ikke legg den i `live` før den er målt i selve appen.
+- Spill lagret i den nye versjonen åpner riktig i den gamle (prøvd på kontoret og midt i skift, med og uten kjegle).
+
 ## 2026-12-27 – ut til `main` og `live` (Ørjan sa ja 00:45)
 - Kjegleknuser man kjører selv (tre størrelser, én maskin per skift), ny grafikk, åtte oversettelser med tyrkisk, «What's new», overfylling av alle kjefter, Big holes, magnetforklaring. Slagknuser og VSI som før; hammermølle, sizer, firevalse og gyratory vises som «Coming soon».
 - MÅL på Ørjans telefon i New: kjegle 60 bilder/s, tegning 2,1 ms; stor kjeft 60 bilder/s, 2,6 ms. PE-400 og PE-900 er ikke målt på telefon.
