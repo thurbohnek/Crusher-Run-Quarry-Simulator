@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 27.12.2026 kl. 12.30 – for mange steiner på små kjefter, og haugen faller til ro
+- Ørjans MÅL på PE-400 med 60 t dumper: 44 bilder/s, fysikk 6–18 ms, enkeltbilder 60 ms. Gjenskapt: ett lass ga 700–1250 steiner.
+- Lasset er tilpasset kjeften (`Sim.buckets`): PE-400 og PE-600 får bare det trakta tar, og neste dumper venter til det er plass (80/150/240 steiner). «Driver started early» er også begrenset. Alle kjefter kan fortsatt overbelastes med materen på fullt (`heap_test`).
+- Når knuseren står, faller haugen til ro og koster nesten ingenting (11 → 0,1 ms på serveren). En avrundingsfeil i kjevens fart holdt hele haugen våken. Av mens spett eller kjetting er i bruk. Ny `rest_test.js`.
+- Gammel feil: en stein på rampen bak materen telte som full mater, så ingen dumper kom mer og knuseren gikk tom. Den skyves nå inn på materen.
+- Trafoanlegget står klar av motorfundamentet også.
+
 ## 27.12.2026 kl. 11.20 – lyset på steinene kom for sent, og gjerdet bak svinghjulet
 - Målt i appen (eceaf48): PE-1500 57 bilder/s, 27 MB.
 - Ørjans videoer 9368/9369: steinene var flate de første 7–14 sekundene, så fikk alle lys på én gang med et hakk på 51–149 ms. Lysbildene ble malt først når et ferdig lysbilde ble kopiert; hadde ingen stein et, sto alle i kø til noe lå på båndet (tidlig lader, tomt bånd). Nå males de før første stein. Ny test `first_light_test.js` (0 av 16 før).

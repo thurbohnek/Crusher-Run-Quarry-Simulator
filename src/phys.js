@@ -203,6 +203,8 @@ const Phys = (() => {
   const grow = (a, n) => { if (a.length >= n) return a; const b = new a.constructor(Math.max(n, a.length * 2)); b.set(a); return b; };
 
   // ---------- world ----------
+  // does a driven body (the jaw) move? (one that stands still had 1e-15 left, and kept the whole heap awake)
+  const moves = (b) => Math.abs(b.vx) + Math.abs(b.vy) > 1e-6 || Math.abs(b.w) > 1e-9;
   class World {
     constructor(o = {}) {
       this.gx = o.gx ?? 0; this.gy = o.gy ?? 900;
@@ -302,7 +304,7 @@ const Phys = (() => {
           if (!aAw && !bAw) {
             // a sleeping body touching a moving kinematic one must wake
             const kin = ba.type === KINEMATIC ? ba : bbd.type === KINEMATIC ? bbd : null;
-            if (!kin || (kin.vx === 0 && kin.vy === 0 && kin.w === 0)) continue;
+            if (!kin || !moves(kin)) continue;
           }
           const S1 = A.id < B.id ? A : B, S2 = A.id < B.id ? B : A;
           const b1 = S1.body, b2 = S2.body;
@@ -551,7 +553,7 @@ const Phys = (() => {
         if (da && db && U[a._ord] >= 0 && U[b._ord] >= 0) { const ra = find(a._ord), rb = find(b._ord); if (ra !== rb) U[ra] = rb; }
         const svA = arb.A.surfaceVel, svB = arb.B.surfaceVel, sv = (svA && (svA.x || svA.y)) || (svB && (svB.x || svB.y));   // a stopped feeder does not keep rocks awake
         // a moving kinematic body (the swing jaw) or a running conveyor wakes whatever sleeps against it
-        const kb = b.type === KINEMATIC && (b.vx || b.vy || b.w), ka = a.type === KINEMATIC && (a.vx || a.vy || a.w);
+        const kb = b.type === KINEMATIC && moves(b), ka = a.type === KINEMATIC && moves(a);
         if (a.type === DYNAMIC && !a.awake && (kb || sv)) { a.awake = true; a.sleepT = 0; }
         if (b.type === DYNAMIC && !b.awake && (ka || sv)) { b.awake = true; b.sleepT = 0; }
         if (da && (sv || kb)) a._block = true;

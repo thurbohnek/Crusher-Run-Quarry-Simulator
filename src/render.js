@@ -1082,8 +1082,8 @@ const Render = (() => {
     };
     return K;
   }
-  // where the transformer station begins: wholly to the left of the crusher (behind it the posts of its fence were pale stripes in the sky)
-  const powerX = (sim) => { const mm = sim.mmpx, q = (Look.on ? Look.size(sim, 1130) : 1) / mm; return Math.min(sim.stacker().head.x + 1500 / mm, -130 - 9400 * q); };
+  // where the transformer station begins: wholly to the left of the crusher and its motor (behind them the posts of its fence were pale stripes in the sky)
+  const powerX = (sim) => { const mm = sim.mmpx, q = (Look.on ? Look.size(sim, 1130) : 1) / mm; return Math.min(sim.stacker().head.x + 1500 / mm, -740 - 9400 * q); };
   // behind the stockpiles, beside the screen: the bigger cones (up.cone 1: 250 kW, 2: 600 kW) in place of the first one, and the washing plant
   function drawBigPlant(sim, C) {
     const up = sim.up, lv = up.kjegle && !Yard.on(sim) ? up.cone || 0 : 0; if (!(lv || up.screen2 || up.power)) return;

@@ -1213,7 +1213,7 @@
     if (atCone) carry0 = save.carryT || 0; else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
       if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
-      if (save.up.early) { const e = []; for (let i = 0; i < Sim.truckBuckets(save.up.loader) * (save.up.truck2 ? 2 : 1); i++) e.push(...sim.makeLoad(pickMat, x50)); sortAtFace(e); items.push(...e); }
+      if (save.up.early) { const e = []; for (let i = 0; i < Math.min(Sim.buckets(save) * (save.up.truck2 ? 2 : 1), 144); i++) e.push(...sim.makeLoad(pickMat, x50)); sortAtFace(e); items.push(...e); }
       if (items.length) sim.preload(items);
       if (save.up.early) setTimeout(() => toast('The driver started early: the feeder is loaded and ready.', 3000, 'good'), 1200);
       else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${fmt.n(carry)} t). Start crushing.`, 3000), 1200);
@@ -1690,7 +1690,7 @@
     if (!sim.feederRoom()) { if (sim.loader.busy) return false; const t = performance.now(); if (t - (tipAnyway || -1e9) > 5000) { tipAnyway = t; toast('The feeder is full. Tap again to tip on top: it can overfill the jaw.', 3400); return false; } tipAnyway = 0; }
     // a full tipper: the tractor trailer carries ~6 bucket loads, the dump trucks 10 and 16; the blast plan sets the rock size
     const bl = Sim.blastSpec(save), items = [];
-    for (let i = 0; i < Sim.truckBuckets(save.up.loader); i++) items.push(...sim.makeLoad(pickMat, bl));
+    for (let i = 0; i < Sim.buckets(save); i++) items.push(...sim.makeLoad(pickMat, bl));
     sortAtFace(items);
     const steel = sim.rng() < 0.016 && save.day > 2;   // tramp metal: a broken bucket tooth now and then (not in the first two shifts, which teach the rest)
     sim.callLoader(items, steel);

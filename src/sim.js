@@ -97,7 +97,7 @@ class Sim {
     this.world.add(b); this.rocks.push(b);
     return b;
   }
-  removeRock(b) {
+  removeRock(b) { for (const q of this.rocks) if (!q.awake) q.wake();
     this.world.remove(b);
     const i = this.rocks.indexOf(b); if (i >= 0) this.rocks.splice(i, 1);
     if (this.pry && this.pry.b === b) this.pry = null;
@@ -642,6 +642,8 @@ class Sim {
     const n = P.n || 1.4; return { f: P.f * (el ? 0.92 : 1), n: el ? n + 0.5 : n, kr: P.kr + (el ? 3 : 0), maxMm: Math.pow(Sim.truckBuckets(save.up && save.up.loader) * 4.5 * Math.pow(0.36 * Sim.QUARRY, 2) * Sim.FILLREF * 0.3, 0.4) };   // (maxMm: one block is at most three tenths of a load: with 0.6 two or three giants were the whole load and the jaw ran empty)
   }
   static truckBuckets(lv) { return [24, 60, 96, 144][lv || 0]; }
+  // the load tipped at this jaw: a big truck tips no more than a small hopper holds (a 60 t hauler put over a thousand stones on the PE-400), and comes again
+  static buckets(save) { return Math.min(Sim.truckBuckets(save.up && save.up.loader), [36, 84][save.tier || 0] || 144); }
   // minutes of haul from the bench and back, as game seconds; a second truck waits ready while the first is away
   static haulTime(save) { const u = save.up || {}; let h = [2.6, 3.0, 3.4, 3.8][u.loader || 0]; if (u.truck2) h *= 0.3; if (save.plant === 'mobile') h *= 0.55; return h; }
   dump(items, steel) {
@@ -671,7 +673,7 @@ class Sim {
     void MG;
   }
   // the back part of the feeder is free: room for the next tipper load
-  feederRoom() { const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
+  feederRoom() { if (this.rocks.length > ([80, 150][this.save.tier || 0] || 240)) return false; const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
   // Overfilled when nobody looks after it (docs/CONE-SHIFT.md 3): how high the rock lies over the mouth, in half squares of the gape. How much is too much goes by the feeder: at 3 and
   // under it a heap does nothing (all is as before), at full speed the pan pushes hard on a small one. Over it for WARN seconds: a warning ('heap'). For PRESS
   // seconds: the rock is packed into the mouth and drags on the jaw, the motor climbs and the relay trips. All five sizes, with AUTO or without
@@ -874,9 +876,14 @@ class Sim {
       M.feedDeck.surfaceVel.x = v * dx / l; M.feedDeck.surfaceVel.y = v * dy / l; M.feedV = v; }
     // stones in the crushing chamber never doze off: the jaw keeps them moving
     { const top = G.TOP - 80, bot = G.BOT + 30, mu0 = this.weather.wet ? 0.62 : 0.72, muC = Sim.CHAMBER_MU ?? mu0;
-      for (const b of this.rocks) { const inCh = b.y > top && b.y < bot && b.x < G.FX + 30 && !b.rock.passed; b.canSleep = !inCh; if (inCh && !b.awake) b.wake();
+      // (but when the crusher stands still they may, and a heap that only creeps comes to rest: it was worked out anew in every picture)
+      if (this.pry || this.lift) this.toolT = 2; else if (this.toolT > 0) this.toolT -= dt;   // (and not while a tool pulls on a stone)
+      const rest = !(this.toolT > 0) && M.state !== 'run' && M.state !== 'relief' && M.state !== 'clearing' && Math.abs(M.w) < 0.05; this.world.sleepLin = (rest ? 0.05 : 0.012) * 1000 / this.mmpx; this.world.sleepAng = rest ? 0.4 : 0.12; const slow = Math.pow(0.5 * 1000 / this.mmpx, 2); let calm = rest;
+      for (const b of this.rocks) { const inCh = b.y > top && b.y < bot && b.x < G.FX + 30 && !b.rock.passed; b.canSleep = !inCh || rest; if (inCh && !rest && !b.awake) b.wake(); if (rest && b.awake) { if (b.vx * b.vx + b.vy * b.vy < slow) { b.vx *= 0.7; b.vy *= 0.7; b.w *= 0.6; } else calm = false; }
         // every stroke of the jaw shakes the packed chamber: the stones slip past each other instead of arching
-        if (!b.rock.steel) { const mu = inCh && b.y > G.TOP ? muC : mu0; for (const sh of b.shapes) sh.friction = mu; } } }
+        if (!b.rock.steel) { const mu = inCh && b.y > G.TOP ? muC : mu0; for (const sh of b.shapes) sh.friction = mu; } }
+      // a big heap is never quite still, all of it at once: when nothing in it has moved faster than a creep for three seconds, it lies
+      if ((this.calmT = calm ? (this.calmT || 0) + dt : 0) > 3) { this.calmT = 0; for (const b of this.rocks) if (b.awake) { b.awake = false; b.vx = b.vy = b.w = 0; } } }
     this.world.step(dt);
     this.keepInFront();
     Machine.crushStep(this, dt);
@@ -958,6 +965,8 @@ class Sim {
         this.parts.push({ src: 'rock', x: b.x, y: b.y, vx: 0, vy: 0, r: Math.max(2, r.rad * 0.8), kg: r.mass, size: sz, mat: r.mat, c, st: 2, s: 0, lift: -r.rad * 0.6, passed: true, rot: b.a, chunk: true, poly: r.poly, counted: !r.mat.steel });
         continue;
       }
+      // a stone left lying on the ramp behind the pan is pushed onto it (it counted as a full pan: no truck came again and the crusher ran empty)
+      if (!r.passed && b.x > Machine.G.FEED.x1 - 20 && !this.loader.busy && b.vx * b.vx + b.vy * b.vy < 900 && !(this.lift && this.lift.b === b)) { b.x = Machine.G.FEED.x1 - 60 - r.rad; b.y = Machine.G.FEED.y1 - 40 - r.rad * 1.2; b.vx = -60; b.vy = 0; b.wake && b.wake(); continue; }
       if (!r.passed && b.x > Machine.G.FEED.x1 + 20 && b.y > Machine.G.FEED.y1 + 120) { b.x = Machine.G.FEED.x1 - 200; b.y = Machine.G.FEED.y1 - 200; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
       if (!r.passed && b.y <= 1360 && (b.x < -100 || b.x > Machine.G.FEED.x1 + 400)) { b.x = this.rng.range(260, 560); b.y = 40; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
       if (b.y > 1360 || b.x < -100 || b.x > Machine.G.FEED.x1 + 400) {
