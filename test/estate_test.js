@@ -61,7 +61,7 @@ for (const [tier, days] of [[0, 25], [1, 25], [2, 40]]) {
 
 // ---------- 3. several quarries ----------
 {
-  const s = rich(); s.money = 400e6; NEW.reseed(3); Career.genOffers(s);
+  const s = rich(); s.up.cones = {}; s.money = 400e6; NEW.reseed(3); Career.genOffers(s);
   s.contracts = [{ id: 1, cust: 'A', job: 'x', key: 'f816', t: 5000, price: 160, days: 5, due: 121, made: 100 }]; s.frames = [{ id: 5, cust: 'B', key: 'f816', tw: 500, price: 150, weeks: 4, left: 3, done: 1, week: 1, next: 121 }]; s.tender = { id: 9, cust: 'C', job: 'y', key: 'f816', t: 1000, base: 150, days: 6, closes: 119, bid: 'low' }; s.stock = { f816: 700 };
   ok(!Career.developed(rich(Career, { tier: 2 })) && Career.buyQuarry(rich(Career, { tier: 2, money: 1e9 }), 1) === 'no' && Career.buyQuarry(rich(Career, { econ: 1, money: 1e9 }), 1) === 'no', 'only for a developed quarry on the longer economy');
   ok(Career.buyQuarry(rich(Career, { money: 1000 }), 1) === 'money', 'not without the money');
@@ -78,7 +78,7 @@ for (const [tier, days] of [[0, 25], [1, 25], [2, 40]]) {
   NEW.ctx.rcPayMul = () => 2; { const a = J(s), b = J(s); const ra = Career.endDay(a, D(800), null); NEW.ctx.rcPayMul = () => 1; Career.endDay(b, D(800), null); ok(a.estate.net[1] === b.estate.net[1] && ra.lines.some(l => l[0] === 'Double Pay'), 'Double Pay doubles the day\'s pay, not what the manager\'s share is measured by'); } delete NEW.ctx.rcPayMul;
   for (let i = 0; i < 6; i++) Career.endDay(s, D(800), null);
   // save, load, and home again
-  s.up.cones = s.up.cones || {}; Career.store(s); const l = Career.load(); ok(JSON.stringify(l) === JSON.stringify(Object.assign({}, s, { lastSeen: l.lastSeen })), 'saved and loaded: the same company, field for field'); ok(l.v === 5, 'the save version is still 5');
+  Career.store(s); const l = Career.load(); ok(JSON.stringify(l) === JSON.stringify(Object.assign({}, s, { lastSeen: l.lastSeen })), 'saved and loaded: the same company, field for field'); ok(l.v === 5, 'the save version is still 5');
   const away = l.day - day; const n1 = J(l.up); ok(Career.switchQuarry(l, 0) === 'ok' && !l.quarry && l.tier === 4 && l.up.kjegle && l.stock.f816 === 700 && l.contracts[0].made === 100, 'home again: machines, stock and orders as you left them');
   ok(l.contracts[0].due === 121 + away && l.frames[0].next === 121 + away && l.tender.closes === 119 + away && l.tender.bid === 'low', `the order, the frame agreement and the tender waited (${away} days)`);
   ok(JSON.stringify(l.up) === JSON.stringify(top.up) && l.prodAvg === top.prodAvg && JSON.stringify(l.lastHist) === JSON.stringify(top.lastHist), 'the plant is exactly the one you left');
