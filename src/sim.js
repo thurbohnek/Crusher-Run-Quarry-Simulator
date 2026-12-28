@@ -523,11 +523,16 @@ class Sim {
     }
     return this._st;
   }
-  // The pile shows what is delivered today (28.12): the tonnes are weighed as the stone goes onto the stacker belt, half an hour of the shift before it lands. From the first
-  // stone that lands the heap counts what is on its way too, and grows evenly up to it
-  pileTons() { const t = this.pileT || 0; return t > 0 ? Math.max(t, Math.min(this.pileSee || 0, t + (this.onWay || 0))) : 0; }
+  // The pile shows what is delivered today (28.12), and the belt carries what it grows by. A stone in the chamber stands for some 200 like it, so what the belt scale has weighed
+  // runs out as a stream: q, still to be spread on the belt; c, the tonnes in each piece of the belt from the crusher to the head; land, on the pile. Their sum is what is weighed
+  pileTons() { return this.flow ? this.flow.land : this.pileT || 0; }
   pileShare() { const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
-  pileGrow(dt) { let k = 0; for (const p of this.parts) if (p.counted && (p.st === 2 || p.st === 3)) k += p.kg; this.onWay = k * this.TLm / 1000; const t = this.pileT > 0 ? this.pileT + this.onWay : 0; this.pileSee = t > 0 ? (this.pileSee || 0) + (t - (this.pileSee || 0)) * Math.min(1, dt * 1.2) : 0; }
+  pileGrow() {
+    let k = 0; for (const p of this.parts) if (p.counted && p.st > 1 && p.st < 4) k += p.kg; const W = (this.pileT || 0) + k * this.TLm / 1000, F = this.flow || (this.flow = { c: new Array(Sim.FLOW).fill(0), q: 0, land: W, n: 0, out: 0, at: 0 });
+    let on = 0; for (const v of F.c) on += v; const d = W - F.land - F.q - on;
+    if (d < -0.5 || d > 150) { F.c.fill(0); F.q = 0; F.land = W; F.out = 0; } else F.q = Math.max(0, F.q + d);   // (another day, or a shift taken up again)
+    const go = F.q * 0.11 + Math.min(F.q, 0.004), end = F.c.pop(); F.q -= go; F.c.unshift(go); F.land += end; F.out += (end - F.out) * 0.4; F.n++; F.at = this.time;
+  }
   pileShape() {
     const st = this.stacker(), mm = this.mmpx, V = this.pileTons() * (this.up.sikt ? this.pileShare()[2] : 1) / 1.6;   // m³ (bulk 1.6 t/m³). With a screening plant the smaller sizes lie in piles of their own (render.js)
     const tan = Math.tan(36 * Math.PI / 180), hMax = Math.max(0.3, (st.ground - st.head.y) * mm / 1000 - 0.5) * (this.up.stockloader ? 0.7 : 1);   // a wheel loader keeps the pile low and wide
@@ -561,7 +566,7 @@ class Sim {
   stackerStep(p, dt) {
     const st = this.stacker();
     if (p.st === 2) {                     // riding up the incline
-      p.s += this.beltV * 2 * dt;   // (2.5 m/s, as a stacker runs)
+      p.s += this.beltV * Sim.STACK * dt;
       const lift = Math.min(-p.r, p.lift ?? -p.r);
       p.x = st.p0.x + st.dir.x * p.s - st.dir.y * 0; p.y = st.p0.y + st.dir.y * p.s + lift;
       if (p.s >= st.L) { p.st = 3; p.vx = st.dir.x * this.beltV; p.vy = st.dir.y * this.beltV; }
@@ -608,6 +613,8 @@ class Sim {
     if (save.up && save.up.vfd && save.feedMm != null) return clamp(save.feedMm, 0, 420);
     return steps[clamp(lv, 0, 5)];
   }
+  static STACK = 4;
+  static FLOW = 22;   // pieces of the stacker belt, one a tenth of a second: 5 m/s (the shift itself runs 190 times as fast)
   static sieveBin(mm) { const S = [4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600]; for (let i = 0; i < S.length; i++) if (mm <= S[i]) return i; return S.length; }
   deliver(kg, sizeMm, mat, src = 'rock', toPile = true) {
     if (mat.steel) { this.D.steelOut++; this.D.claimKr = (this.D.claimKr || 0) + 6000; this.emit('steelOut'); return; }
@@ -906,7 +913,7 @@ class Sim {
     }
   }
   step(dt) {
-    this.time += dt; this.stepN++; if (this.stepN % 12 === 0) this.pileGrow(dt * 12);
+    this.time += dt; this.stepN++; if (this.stepN % 12 === 0) this.pileGrow();
     const M = this.m, G = Machine.G;
     // repair and cool-down time can be spooled (skip > 1) without speeding up the physics
     const sk = this.skip || 1;

@@ -1348,9 +1348,9 @@ const Render = (() => {
       // chute down to the pile
       ctx.strokeStyle = '#55585c'; ctx.lineWidth = Math.max(2, Pm(180)); ctx.beginPath(); ctx.moveTo(spots[k].x, spots[k].y); ctx.lineTo(c, ground - Math.max(sz.hh, Pm(600)) - Pm(200)); ctx.stroke();
       if (sz.r > 2) drawPile(sim, 'side' + k, c, sz.r, sz.hh, sz.r * 0.03, k ? [32, 45, 63] : (sim.up.kjegle || sim.up.hsi ? [2, 6, 16] : [2, 12, 32]), L, sim.weather && sim.weather.wet > 0.5);
-      sign(c, ground, names[k], 2 - k, fr[k] * sim.D.tonnes);
+      signs.push([c, ground, names[k], 2 - k, fr[k] * tons]);
     }
-    sign(P.cx, ground, names[2], 0, fr[2] * sim.D.tonnes);
+    signs.push([P.cx, ground, names[2], 0, fr[2] * tons]);
     if (Yard.on(sim)) return;   // the cone, the impact crusher and the VSI stand in the tower behind
     if (sim.up.kjegle && !sim.up.cone) {
       // cone crusher beside the screen; the coarse stream goes through it and back to the screen
@@ -1388,6 +1388,7 @@ const Render = (() => {
   }
   // a board on a post, drawn in world units but always the same size on the screen: a player could not read the old ones (28.12). up: a taller post, so that two signs close together do not cover each other
   // tons: how much lies there, for a pile that can grow no higher
+  const signs = [];   // the signs at the piles: drawn after the stones that fall on them
   function sign(x, gy, txt, up, tons) { txt = I18N.t(txt); if (tons >= 0.5) txt += ' · ' + I18N.t(Math.round(tons).toLocaleString('en-US') + ' t');
     const s = signK / Math.max(0.01, view.camZ || 0.2), hgt = 19 * s, post = (18 + (up || 0) * 22) * s; ctx.font = `700 ${14 * s}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     const w = ctx.measureText(txt).width + 12 * s;
@@ -1454,7 +1455,19 @@ const Render = (() => {
   function pileColor(sim) {
     let t = 0, c = [0, 0, 0]; const bm = sim.D.byMat || {};
     for (const k in bm) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; const w = bm[k]; const col = mixc(m.base, m.fresh, 0.55); c = [c[0] + col[0] * w, c[1] + col[1] * w, c[2] + col[2] * w]; t += w; }
+    // the rock of the bench weighs in as 300 t: the first stones of a day do not colour the whole pile, and it does not change colour as it grows (28.12)
+    const D = sim._mix && sim._mix.d === sim.D ? sim._mix : (sim._mix = { d: sim.D, m: sim.save && typeof Career !== 'undefined' ? Career.deposit(sim.save) : {} }); let u = 0; for (const k in D.m) if (MATS[k] && !MATS[k].steel && !MATS[k].soil) u += D.m[k];
+    if (u > 0) for (const k in D.m) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; const w = D.m[k] / u * 300, q = mixc(m.base, m.fresh, 0.55); c = [c[0] + q[0] * w, c[1] + q[1] * w, c[2] + q[2] * w]; t += w; }
     return t > 0 ? c.map(v => v / t) : [160, 156, 148];
+  }
+  // the stream on the stacker belt and off its head (sim.flow): what the pile grows by
+  function drawFlow(sim) {
+    const F = sim.flow; if (!F || !sim.stacker) return; const st = sim.stacker(), N = F.c.length, mm = sim.mmpx, P = (v) => v / mm, one = 1.1 / (view.camZ * RS), len = st.L / N, f = clamp((sim.time - F.at) / 0.1, 0, 1), base = pileColor(sim), cols = [0.82, 1, 1.16].map(k => rgb(base.map(v => Math.min(255, v * k)))), nx = st.dir.y, ny = -st.dir.x;
+    const R = (i, j) => { const v = Math.sin((i * 12.9898 + j * 78.233) % 6283) * 43758.5453; return v - Math.floor(v); }; const B = [[], [], []];
+    for (let i = 0; i < N; i++) { const t = F.c[i]; if (t < 0.002) continue; const h = Math.min(330, 90 + 330 * Math.sqrt(t)), n = Math.min(9, 2 + Math.round(t * 14)), id = F.n - i;
+      for (let j = 0; j < n; j++) { const s = (i + f + R(id, j)) * len; if (s > st.L) continue; const z = Math.max(one, P(50 + 110 * R(id, j + 31) * (h / 200))), u = P(h) * R(id, j + 57) * (1 - Math.abs(R(id, j) - 0.5)), x = st.p0.x + st.dir.x * s - nx * u, y = st.p0.y + st.dir.y * s - Math.abs(ny) * u; B[(R(id, j + 7) * 3) | 0].push(x, y, z); } }
+    if (F.out > 0.002) { const Q = sim.pileShape(), yb = sim.up.sikt ? st.head.y + P(700) : st.ground - Q.H, n = Math.min(46, 8 + Math.round(F.out * 60)), T = sim.time * 1.5; for (let j = 0; j < n; j++) { const a = (T + R(j, 3)) % 1, x = st.head.x + (st.cx - st.head.x) * (sim.up.sikt ? 0.3 : 1) * Math.sqrt(a) + P(160) * (R(j, 9) - 0.5), y = st.head.y - P(60) + (yb - st.head.y) * a * a; B[(R(j, 7) * 3) | 0].push(x, y, Math.max(one, P(50 + 100 * R(j, 5)))); } }
+    unspot(); for (let k = 0; k < 3; k++) { const L = B[k]; if (!L.length) continue; ctx.fillStyle = cols[k]; ctx.beginPath(); for (let i = 0; i < L.length; i += 3) { const z = L[i + 2]; ctx.rect(L[i] - z / 2, L[i + 1] - z, z, z); } ctx.fill(); }
   }
   const strHash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 100003; return h; };
   const pileEdge = {};
@@ -1557,7 +1570,7 @@ const Render = (() => {
       for (let i = n - 1; i >= 0; i--) { const x = S.cx + S.R - rc - (n > 1 ? i * (2 * S.R - 2 * rc) / (n - 1) : S.R - rc), hh = S.H * (0.82 + 0.18 * ((i * 7 + 3) % 5) / 4); drawPile(sim, 'stock' + i, x, hh / Math.tan(36 * Math.PI / 180), hh, hh * 0.05, sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet); }
     }
     drawPile(sim, 'main', P.cx, P.R, P.H, Math.max(P.top, P.R * 0.03), sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet);
-    if (sim.up.sikt) drawScreenPlant(sim, L, P); else if (sim.pileName && P.H > 0) sign(P.cx, 1130, sim.pileName, 0, sim.D.tonnes);
+    if (sim.up.sikt) drawScreenPlant(sim, L, P); else if (sim.pileName && P.H > 0) signs.push([P.cx, 1130, sim.pileName, 0, sim.pileTons()]);
     if (sim.up.scalper) drawScalper(sim, L);
   }
   // scalper: a chute out of the side of the frame, and the heap of soil and fines under it
@@ -2232,7 +2245,7 @@ const Render = (() => {
     WT();
     if (!DB.jaw) drawPitman(sim, L);
     for (const b of sim.rocks) if (b.y <= Machine.G.BOT) drawRock(b, L, weather);
-    drawParts(sim, L);
+    drawParts(sim, L); if (signs.length) { unspot(); for (const a of signs) sign(...a); signs.length = 0; }
     WT();
     drawFixedJaw(sim, L);
     LT();
@@ -2852,17 +2865,17 @@ const Render = (() => {
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
   }
   function drawParts(sim, L) {
-    fresh(); unspot(); drawGlints(); if (RC_X.chips) return;
-    const spx = view.camZ * RS, P = sim.parts, v1 = sim.beltV || 0; if (spx !== grainSpx) { grainSpx = spx; grainQ++; } grainWork(L);
+    fresh(); unspot(); drawFlow(sim); drawGlints(); if (RC_X.chips) return;
+    const spx = view.camZ * RS, P = sim.parts, v1 = sim.beltV || 0, v2 = v1 * Sim.STACK; if (spx !== grainSpx) { grainSpx = spx; grainQ++; } grainWork(L);
     const dir = sim.stacker && back ? sim.stacker().dir : null; let chunks = false;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], r = p.r; let x = p.x, y = p.y; if (hid(x, y, r * 2)) continue; if (p.chunk && p.poly) { chunks = true; continue; }
-      if (back) { if (p.st === 1) x += v1 * back; else if (p.st === 2) { if (dir) { x -= dir.x * v1 * back; y -= dir.y * v1 * back; } } else { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } }
+      if (back) { if (p.st === 1) x += v1 * back; else if (p.st === 2) { if (dir) { x -= dir.x * v2 * back; y -= dir.y * v2 * back; } } else { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } }
       const S = p.gq === grainQ && p.gr === r ? p.gs : grainFor(p, r, r * spx);
       if (!S) { if (p.gx) { const h = p.soil || r >= 1.6 ? r * 0.8 : r; ctx.drawImage(grainC, p.gx, 1, 2, 2, x - r, y - h, r * 2, h * 2); } else { ctx.fillStyle = p.c; ctx.fillRect(x - r, y - r, r * 2, r * 2); } continue; }
       const q = Math.floor(p.rot / TAU * 16) & 15, n = S.n, d = n * r / S.r; ctx.drawImage(grainC, S.x + (q & 7) * n, S.y + (q >> 3) * n, n, n, x - d / 2, y - d / 2, d, d);
     }
-    if (chunks) for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) { let x = p.x, y = p.y; if (dir && p.st === 2) { x -= dir.x * v1 * back; y -= dir.y * v1 * back; } else if (back) { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } drawChunk(p, x, y, L, spx); } }
+    if (chunks) for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) { let x = p.x, y = p.y; if (dir && p.st === 2) { x -= dir.x * v2 * back; y -= dir.y * v2 * back; } else if (back) { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } drawChunk(p, x, y, L, spx); } }
     unspot();
   }
 

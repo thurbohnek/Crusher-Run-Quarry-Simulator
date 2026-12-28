@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – haugen vokser av steinen på båndet (Ørjans video 19.45; bare `main`)
+- Én stein i knuseren står for ca. 200, så båndet var nesten tomt mens haugen vokste av seg selv. Nå går det vekta har målt, ut som en jevn strøm på båndet (`sim.flow`) og faller ned på haugen. Haug og skilt viser det som har landet, høyst 5 sekunder etter telleren.
+- Haugen skifter ikke farge lenger: bergarten i bruddet teller med fra start.
+
 ## 28.12.2026 – haugene viser mengden som er knust (Ørjan 19.21; bare `main`)
 - Haugen lå en halvtime etter tonnene, fordi den først vokste når steinen landet. Nå regnes steinen på båndet med, og båndet går 2,5 m/s. Med sikteverk får hovedhaugen bare sin del (over 63 mm), ikke alt.
 - Haugen når toppen av båndet ved ca. 150 t og blir ikke høyere. Skiltet viser derfor også tonnene, f.eks. «0/90 · 250 t». Ny test: `pile_test`.
