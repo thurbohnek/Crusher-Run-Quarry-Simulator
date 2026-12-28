@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – What's new-kort for kveldens utgivelse (Ørjan 21.22; bare `main`)
+- Kortet dukker opp én gang på kontoret hos dem som har hatt kortet om språk og utseende. Nye oppdateringer: legg en ny del øverst i `NEWS` og bytt `NEWS_ID`.
+
 ## 28.12.2026 – til alle spillere (Ørjans ja 21.15)
 - `588c305` lagt på `live`: større tekst, skilt på haugene med tonn, ekte stein på båndet, og lyden på iPhone etter en tur ut av appen (ikke prøvd på ekte iPhone).
 - Rulle tilbake: legg innholdet i 2d38446 på `live` og kjør Games live.

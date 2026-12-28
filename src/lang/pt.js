@@ -2108,5 +2108,15 @@ texts: {
 "{n0} min left": "faltam {n0} min",
 "Locked out. The fitters change the liners: about 40 minutes.": "Bloqueado. Os montadores trocam os revestimentos: cerca de 40 minutos.",
 "Cone liners": "Revestimentos do cone",
-"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre turnos não se perde tempo. Durante o turno, o britador precisa ficar vazio e bloqueado por cerca de 40 minutos. Os revestimentos são pagos por tonelada britada."
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre turnos não se perde tempo. Durante o turno, o britador precisa ficar vazio e bloqueado por cerca de 40 minutos. Os revestimentos são pagos por tonelada britada.",
+"New in this update": "Novidades desta atualização",
+"Earlier news": "Novidades anteriores",
+"Larger text": "Texto maior",
+"Buttons, gauges and labels are easier to read in the whole game.": "Botões, medidores e rótulos ficaram mais fáceis de ler em todo o jogo.",
+"Signs on the piles": "Placas nas pilhas",
+"They tell you what lies in the pile and how many tonnes.": "Elas mostram o que há na pilha e quantas toneladas.",
+"Your own stone on the belt": "Sua própria pedra na correia",
+"The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "A correia leva a pedra que sai do britador, e a pilha cresce quando ela cai.",
+"New liners in the cone": "Revestimentos novos no cone",
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "O cone precisa ficar vazio e parado por cerca de 40 minutos. Na Oficina, entre turnos, não se perde tempo."
 } });

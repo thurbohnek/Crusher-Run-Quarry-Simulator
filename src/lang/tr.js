@@ -2063,5 +2063,15 @@ texts: {
 "{n0} min left": "{n0} dk kaldı",
 "Locked out. The fitters change the liners: about 40 minutes.": "Kilitlendi. Montajcılar astarları değiştiriyor: yaklaşık 40 dakika.",
 "Cone liners": "Koni astarları",
-"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Vardiya aralarında zaman kaybı olmaz. Vardiyada kırıcının yaklaşık 40 dakika boş ve kilitli durması gerekir. Astarların ücreti kırılan ton başına ödenir."
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Vardiya aralarında zaman kaybı olmaz. Vardiyada kırıcının yaklaşık 40 dakika boş ve kilitli durması gerekir. Astarların ücreti kırılan ton başına ödenir.",
+"New in this update": "Bu güncellemedeki yenilikler",
+"Earlier news": "Önceki yenilikler",
+"Larger text": "Daha büyük yazı",
+"Buttons, gauges and labels are easier to read in the whole game.": "Düğmeler, göstergeler ve etiketler oyunun her yerinde daha kolay okunuyor.",
+"Signs on the piles": "Yığınlarda tabelalar",
+"They tell you what lies in the pile and how many tonnes.": "Yığında ne olduğunu ve kaç ton olduğunu gösterirler.",
+"Your own stone on the belt": "Bantta kendi taşın",
+"The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Bant, kırıcıdan çıkan taşı taşır ve taş düştükçe yığın büyür.",
+"New liners in the cone": "Konide yeni astarlar",
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Konili kırıcı yaklaşık 40 dakika boş ve durmuş olmalı. Vardiya aralarında Atölye bölümünde zaman kaybı olmaz."
 } });

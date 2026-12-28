@@ -2107,5 +2107,15 @@ texts: {
 "{n0} min left": "quedan {n0} min",
 "Locked out. The fitters change the liners: about 40 minutes.": "Bloqueada. Los montadores cambian los forros: unos 40 minutos.",
 "Cone liners": "Forros del cono",
-"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre turnos no se pierde tiempo. Durante el turno, la trituradora debe estar vacía y bloqueada unos 40 minutos. Los forros se pagan por tonelada triturada."
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre turnos no se pierde tiempo. Durante el turno, la trituradora debe estar vacía y bloqueada unos 40 minutos. Los forros se pagan por tonelada triturada.",
+"New in this update": "Novedades de esta actualización",
+"Earlier news": "Novedades anteriores",
+"Larger text": "Texto más grande",
+"Buttons, gauges and labels are easier to read in the whole game.": "Los botones, indicadores y etiquetas se leen mejor en todo el juego.",
+"Signs on the piles": "Carteles en los montones",
+"They tell you what lies in the pile and how many tonnes.": "Indican qué hay en el montón y cuántas toneladas.",
+"Your own stone on the belt": "Tu propia piedra en la cinta",
+"The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "La cinta lleva la piedra que sale de la trituradora, y el montón crece cuando cae.",
+"New liners in the cone": "Forros nuevos en el cono",
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "El cono debe estar vacío y parado unos 40 minutos. En el Taller, entre turnos, no se pierde tiempo."
 } });

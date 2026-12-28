@@ -2117,5 +2117,15 @@ texts: {
 "{n0} min left": "encore {n0} min",
 "Locked out. The fitters change the liners: about 40 minutes.": "Consigné. Les monteurs changent les blindages : environ 40 minutes.",
 "Cone liners": "Blindages du cône",
-"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre deux postes, aucun temps n'est perdu. Pendant un poste, le concasseur doit rester vide et consigné environ 40 minutes. Les blindages se paient à la tonne concassée."
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre deux postes, aucun temps n'est perdu. Pendant un poste, le concasseur doit rester vide et consigné environ 40 minutes. Les blindages se paient à la tonne concassée.",
+"New in this update": "Nouveautés de cette mise à jour",
+"Earlier news": "Nouveautés précédentes",
+"Larger text": "Texte plus grand",
+"Buttons, gauges and labels are easier to read in the whole game.": "Les boutons, les cadrans et les libellés sont plus lisibles dans tout le jeu.",
+"Signs on the piles": "Panneaux sur les tas",
+"They tell you what lies in the pile and how many tonnes.": "Ils indiquent ce que contient le tas et combien de tonnes.",
+"Your own stone on the belt": "Votre propre pierre sur le tapis",
+"The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Le tapis transporte la pierre qui sort du concasseur, et le tas grandit quand elle tombe.",
+"New liners in the cone": "Blindages neufs dans le cône",
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Le cône doit rester vide et arrêté environ 40 minutes. À l'Atelier, entre deux postes, aucun temps n'est perdu."
 } });

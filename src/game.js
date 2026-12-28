@@ -499,7 +499,7 @@
     renderOffice();
     Render.prewarm(save, Career.weather(save, save.day));   // the next shift's sky, quarry face and tiles, in idle time
     setTimeout(officeCoach, 350); setTimeout(() => idleDo(prepIdle), 1500);
-    setTimeout(lookCheck, 500); setTimeout(whatsNewCheck, 700);
+    setTimeout(lookCheck, 500); setTimeout(whatsNewCheck, 700); setTimeout(newsCheck, 900);
   }
   // A redraw after a purchase or a setting keeps the place you were at; only a new tab starts at the top.
   // (Setting innerHTML empties the scroller for a moment, and the browser snaps it back to the top.)
@@ -1154,7 +1154,15 @@
     if (mode === 'office' && save) Render.prewarm(save, Career.weather(save, save.day));
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
+  // The newest update first. NEWS_ID: change it with every update that is worth a card; those who played before then see that part once (newsCheck)
+  const NEWS_ID = '2026-12-28';
   const NEWS = [
+    { when: 'New in this update', items: [
+      ['Larger text', 'Buttons, gauges and labels are easier to read in the whole game.'],
+      ['Signs on the piles', 'They tell you what lies in the pile and how many tonnes.'],
+      ['Your own stone on the belt', 'The belt carries the stone that comes out of the crusher, and the pile grows as it lands.'],
+      ['New liners in the cone', 'The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.']
+    ] },
     { when: 'December 2026', items: [
       ['More than one jaw', 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.'],
       ['Used jaws are worth more', 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.'],
@@ -1169,21 +1177,28 @@
       ['Coming soon', 'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.']
     ] }
   ];
-  function newsCard() {
+  function newsCard(last) {
     if ($('newsCard')) return; const d = document.createElement('div'); d.id = 'newsCard'; $('ovMain').parentNode.appendChild(d);
-    d.innerHTML = `<div class="pad"><h2>What's new</h2>${NEWS.map(n => `<p class="lab">${n.when}</p><ul class="wn">${n.items.map(([a, b]) => `<li><b>${a}</b><br><span>${b}</span></li>`).join('')}</ul>`).join('')}<button class="btn pri" id="newsOk">Back</button></div>`;
-    $('newsOk').onclick = () => d.remove(); studioEv('news', {}); I18N.flush();
+    d.innerHTML = `<div class="pad"><h2>What's new</h2>${(last === true ? NEWS.slice(0, 1) : NEWS).map(n => `<p class="lab">${n.when}</p><ul class="wn">${n.items.map(([a, b]) => `<li><b>${a}</b><br><span>${b}</span></li>`).join('')}</ul>`).join('')}${last === true ? '<button class="btn" id="newsAll">Earlier news</button>' : ''}<button class="btn pri" id="newsOk">${last === true ? 'Continue' : 'Back'}</button></div>`;
+    $('newsOk').onclick = () => d.remove(); if ($('newsAll')) $('newsAll').onclick = () => { d.remove(); newsCard(); }; studioEv('news', last === true ? { k: NEWS_ID } : {}); I18N.flush();
+  }
+  // once for everybody who has had the card about languages and looks (that one leads to all the news itself)
+  function newsCheck() {
+    let seen = true; try { seen = localStorage.getItem('rc_news') === NEWS_ID; } catch (e) {}
+    if (seen || !save || mode !== 'office' || fin || !(save.stats.days >= 1) || (window.RC_NOTOUR && DEV())) return;
+    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { setTimeout(newsCheck, 1000); return; }
+    let had = false; try { had = localStorage.getItem('rc_look_card') === '1'; if (had) localStorage.setItem('rc_news', NEWS_ID); } catch (e) {} if (had) newsCard(true);
   }
   let lookSeen = false;
   function lookCheck() {   // once for everybody who played before: there are two looks, and one can switch any time
     let seen = lookSeen; try { seen = seen || localStorage.getItem('rc_look_card') === '1'; } catch (e) {}
     if (seen || !save || mode !== 'office' || fin || !(save.stats.days >= 1) || (window.RC_NOTOUR && DEV())) return;
     if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { setTimeout(lookCheck, 1000); return; }
-    lookSeen = true; try { localStorage.setItem('rc_look_card', '1'); } catch (e) {}
+    lookSeen = true; try { localStorage.setItem('rc_look_card', '1'); localStorage.setItem('rc_news', NEWS_ID); } catch (e) {}
     const d = document.createElement('div'); d.id = 'lookCard'; $('ovMain').parentNode.appendChild(d);
     const draw = () => {
       d.innerHTML = `<div class="pad"><h2>🌐 Language</h2><p class="lead">New: the game speaks more languages. Tap yours.</p>${langRow()}<h2>Two looks</h2><p class="lead">Choose how the quarry looks. Tap a picture to switch.</p>${lookRow()}<p class="muted">You can switch any time: in Settings, or in the pause menu in the middle of a shift.</p><button class="btn" id="lookNews">What's new</button><button class="btn pri" id="lookOk">Continue</button></div>`;
-      $('lookNews').onclick = newsCard;
+      $('lookNews').onclick = () => newsCard();
       d.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); draw(); }); wireLang(d, draw);
       $('lookOk').onclick = () => { studioEv('look-card', { k: Look.on ? 'new' : 'classic', lang: I18N.lang }); Look.told(); d.remove(); if (mode === 'office') renderOffice(); }; I18N.flush();
     }; draw();
@@ -1226,7 +1241,7 @@
   }
   function wireSettings(redraw) {
     $('sAbout').onclick = aboutTap;
-    $('sNews').onclick = newsCard;
+    $('sNews').onclick = () => newsCard();
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });

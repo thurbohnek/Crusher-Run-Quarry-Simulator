@@ -1221,5 +1221,15 @@ texts: {
 "{n0} min left": "noch {n0} Min.",
 "Locked out. The fitters change the liners: about 40 minutes.": "Gesperrt. Die Monteure wechseln die Mäntel: etwa 40 Minuten.",
 "Cone liners": "Kegelmäntel",
-"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Zwischen den Schichten kostet der Wechsel keine Zeit. In der Schicht muss der Brecher etwa 40 Minuten leer und gesperrt stehen. Bezahlt werden die Mäntel pro gebrochener Tonne."
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Zwischen den Schichten kostet der Wechsel keine Zeit. In der Schicht muss der Brecher etwa 40 Minuten leer und gesperrt stehen. Bezahlt werden die Mäntel pro gebrochener Tonne.",
+"New in this update": "Neu in diesem Update",
+"Earlier news": "Frühere Neuigkeiten",
+"Larger text": "Größere Schrift",
+"Buttons, gauges and labels are easier to read in the whole game.": "Tasten, Anzeigen und Beschriftungen sind im ganzen Spiel leichter zu lesen.",
+"Signs on the piles": "Schilder an den Halden",
+"They tell you what lies in the pile and how many tonnes.": "Sie zeigen, was in der Halde liegt und wie viele Tonnen es sind.",
+"Your own stone on the belt": "Dein eigener Stein auf dem Band",
+"The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Das Band trägt den Stein, der aus dem Brecher kommt, und die Halde wächst, wenn er landet.",
+"New liners in the cone": "Neue Mäntel im Kegelbrecher",
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Der Kegelbrecher muss etwa 40 Minuten leer und gestoppt stehen. In der Werkstatt zwischen den Schichten kostet es keine Zeit."
 } });

@@ -2115,5 +2115,15 @@ texts: {
 "{n0} min left": "осталось {n0} мин",
 "Locked out. The fitters change the liners: about 40 minutes.": "Заблокирована. Монтажники меняют футеровку: около 40 минут.",
 "Cone liners": "Футеровка конуса",
-"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Между сменами время не теряется. Во время смены дробилка должна стоять пустой и заблокированной около 40 минут. За футеровку платят с каждой раздробленной тонны."
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Между сменами время не теряется. Во время смены дробилка должна стоять пустой и заблокированной около 40 минут. За футеровку платят с каждой раздробленной тонны.",
+"New in this update": "Новое в этом обновлении",
+"Earlier news": "Прежние новости",
+"Larger text": "Текст крупнее",
+"Buttons, gauges and labels are easier to read in the whole game.": "Кнопки, приборы и подписи легче читать во всей игре.",
+"Signs on the piles": "Таблички у куч",
+"They tell you what lies in the pile and how many tonnes.": "Они показывают, что лежит в куче и сколько там тонн.",
+"Your own stone on the belt": "Ваш камень на ленте",
+"The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Лента несёт камень, который выходит из дробилки, и куча растёт, когда он падает.",
+"New liners in the cone": "Новая футеровка в конусе",
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Конусная дробилка должна стоять пустой около 40 минут. В разделе Мастерская между сменами время не теряется."
 } });
