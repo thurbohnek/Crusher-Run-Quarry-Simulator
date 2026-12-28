@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – bare knust stein på båndet, mindre haug (Ørjans video 20.18; bare `main`)
+- De tegnede firkantene er borte. Hver stein som kommer ut av knuseren, går nå opp båndet som 6–11 biter av seg selv, med hver sin del av tonnene. Haugen vokser bare når de lander.
+- Haugen tegnes i egen målestokk: et helt skift med full fart (cap × 8 t) gir 80 t tegnet haug, så den vokser hele skiftet. Skiltet viser de virkelige tonnene.
+- Rettet: litt finstoff (ca. 2 %) forsvant fra haugen når det var mange korn. Telleren og pengene var riktige.
+
 ## 28.12.2026 – haugen vokser av steinen på båndet (Ørjans video 19.45; bare `main`)
 - Én stein i knuseren står for ca. 200, så båndet var nesten tomt mens haugen vokste av seg selv. Nå går det vekta har målt, ut som en jevn strøm på båndet (`sim.flow`) og faller ned på haugen. Haug og skilt viser det som har landet, høyst 5 sekunder etter telleren.
 - Haugen skifter ikke farge lenger: bergarten i bruddet teller med fra start.

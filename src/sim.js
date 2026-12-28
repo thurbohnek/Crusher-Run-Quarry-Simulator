@@ -374,7 +374,7 @@ class Sim {
     if (this.parts.length > 1700) {
       // the oldest grain already on the stacker or the pile makes room; raw material is never counted as product
       const j = this.parts.findIndex(q => q.st >= 2 && q.st <= 4);
-      if (j >= 0) { const q = this.parts[j]; if (q.st < 4) { if (q.counted) this.pileT = (this.pileT || 0) + q.kg * this.TLm / 1000; else this.deliver(q.kg, q.size, q.mat, q.src); } this.parts.splice(j, 1); }
+      if (j >= 0) { const q = this.parts[j]; if (q.st < 4) { if (q.counted) this.pileT = (this.pileT || 0) + q.kg * this.TLm / 1000; else this.deliver(q.kg, q.size, q.mat, q.src); } q.st = 9; this.parts.splice(j, 1); }   // (9: gone, so that no more grain is bundled with it)
       else if (passed) { this.deliver(kg, sizeMm, mat, this._src || 'other'); return; }
       else if (this.parts.length > 1800) this.mergeGrains(1600);
     }
@@ -432,7 +432,7 @@ class Sim {
           // weighed by the belt scale as it goes onto the stacker; grains travel on in small bundles
           this.deliver(p.kg, p.size, p.mat, p.src, false); p.counted = true;
           const lt = this._lastT;
-          if (lt && lt.st === 2 && lt.s < 30 && !lt.chunk && lt.mat === p.mat && lt.kg < 3) { lt.kg += p.kg; lt.r = Math.min(6, Math.max(lt.r, p.r) * 1.04); this.parts.splice(i, 1); continue; }
+          if (lt && lt.st === 2 && lt.s < 30 && !lt.chunk && lt.mat === p.mat && lt.kg < 3 && this.parts.length > 450) { lt.kg += p.kg; lt.r = Math.min(6, Math.max(lt.r, p.r) * 1.04); this.parts.splice(i, 1); continue; }
           p.st = 2; p.s = 0; p.lift = p.y - MG.BELT_Y; this._lastT = p;
         }
         continue;
@@ -523,18 +523,15 @@ class Sim {
     }
     return this._st;
   }
-  // The pile shows what is delivered today (28.12), and the belt carries what it grows by. A stone in the chamber stands for some 200 like it, so what the belt scale has weighed
-  // runs out as a stream: q, still to be spread on the belt; c, the tonnes in each piece of the belt from the crusher to the head; land, on the pile. Their sum is what is weighed
-  pileTons() { return this.flow ? this.flow.land : this.pileT || 0; }
+  // The pile is made of the stones that ride up the belt, and of nothing else (Ørjan 28.12): a stone in the chamber stands for some 200 like it, so it goes up as a handful of
+  // pieces of itself (ride), each with its share of the tonnes, and the pile grows as they land. It is drawn to a scale of its own: the stones on the screen could never build
+  // a pile of all the tonnes in seconds, so a full shift of this jaw (80 t of it drawn) fills it up. The sign says the tonnes
+  pileTons() { const t = this.pileT || 0, v = this.pileSee; return v === undefined || v > t || t - v > 60 ? t : v; }
+  pileDrawn() { return this.pileTons() * Math.min(1, 80 / (this.tier.cap[1] * 8)); }
   pileShare() { const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
-  pileGrow() {
-    let k = 0; for (const p of this.parts) if (p.counted && p.st > 1 && p.st < 4) k += p.kg; const W = (this.pileT || 0) + k * this.TLm / 1000, F = this.flow || (this.flow = { c: new Array(Sim.FLOW).fill(0), q: 0, land: W, n: 0, out: 0, at: 0 });
-    let on = 0; for (const v of F.c) on += v; const d = W - F.land - F.q - on;
-    if (d < -0.5 || d > 150) { F.c.fill(0); F.q = 0; F.land = W; F.out = 0; } else F.q = Math.max(0, F.q + d);   // (another day, or a shift taken up again)
-    const go = F.q * 0.11 + Math.min(F.q, 0.004), end = F.c.pop(); F.q -= go; F.c.unshift(go); F.land += end; F.out += (end - F.out) * 0.4; F.n++; F.at = this.time;
-  }
+  pileGrow(dt) { const t = this.pileT || 0, v = this.pileTons(); this.pileSee = v + (t - v) * Math.min(1, dt * 2); }
   pileShape() {
-    const st = this.stacker(), mm = this.mmpx, V = this.pileTons() * (this.up.sikt ? this.pileShare()[2] : 1) / 1.6;   // m³ (bulk 1.6 t/m³). With a screening plant the smaller sizes lie in piles of their own (render.js)
+    const st = this.stacker(), mm = this.mmpx, V = this.pileDrawn() * (this.up.sikt ? this.pileShare()[2] : 1) / 1.6;   // m³ (bulk 1.6 t/m³). With a screening plant the smaller sizes lie in piles of their own (render.js)
     const tan = Math.tan(36 * Math.PI / 180), hMax = Math.max(0.3, (st.ground - st.head.y) * mm / 1000 - 0.5) * (this.up.stockloader ? 0.7 : 1);   // a wheel loader keeps the pile low and wide
     let h = Math.cbrt(3 * V * tan * tan / Math.PI), r = h / tan, top = 0;
     // a full stockpile does not grow over the plant: a loader keeps pushing it back into the stock area
@@ -566,6 +563,7 @@ class Sim {
   stackerStep(p, dt) {
     const st = this.stacker();
     if (p.st === 2) {                     // riding up the incline
+      if (p.wait > 0) { p.wait -= dt; return false; }   // one of the handful: not on the belt yet
       p.s += this.beltV * Sim.STACK * dt;
       const lift = Math.min(-p.r, p.lift ?? -p.r);
       p.x = st.p0.x + st.dir.x * p.s - st.dir.y * 0; p.y = st.p0.y + st.dir.y * p.s + lift;
@@ -613,8 +611,7 @@ class Sim {
     if (save.up && save.up.vfd && save.feedMm != null) return clamp(save.feedMm, 0, 420);
     return steps[clamp(lv, 0, 5)];
   }
-  static STACK = 4;
-  static FLOW = 22;   // pieces of the stacker belt, one a tenth of a second: 5 m/s (the shift itself runs 190 times as fast)
+  static STACK = 2;   // the stacker belt against the belt under the jaw: 2.5 m/s
   static sieveBin(mm) { const S = [4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600]; for (let i = 0; i < S.length; i++) if (mm <= S[i]) return i; return S.length; }
   deliver(kg, sizeMm, mat, src = 'rock', toPile = true) {
     if (mat.steel) { this.D.steelOut++; this.D.claimKr = (this.D.claimKr || 0) + 6000; this.emit('steelOut'); return; }
@@ -913,7 +910,7 @@ class Sim {
     }
   }
   step(dt) {
-    this.time += dt; this.stepN++; if (this.stepN % 12 === 0) this.pileGrow();
+    this.time += dt; this.stepN++; if (this.stepN % 12 === 0) this.pileGrow(dt * 12);
     const M = this.m, G = Machine.G;
     // repair and cool-down time can be spooled (skip > 1) without speeding up the physics
     const sk = this.skip || 1;
@@ -1020,7 +1017,9 @@ class Sim {
         const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);
         const c = r.mat.grav ? r.mat.grav[1] : '#999';
         if (!r.mat.steel) this.deliver(r.mass, sz, r.mat, 'rock', false);
-        this.parts.push({ src: 'rock', x: b.x, y: b.y, vx: 0, vy: 0, r: Math.max(2, r.rad * 0.8), kg: r.mass, size: sz, mat: r.mat, c, st: 2, s: 0, lift: -r.rad * 0.6, passed: true, rot: b.a, chunk: true, poly: r.poly, counted: !r.mat.steel });
+{ let on = 0; if (!r.mat.steel) for (const q of this.parts) if (q.chunk) on++; const n = r.mat.steel || on > 130 ? 0 : clamp(Math.round(6 + r.mass * 0.4), 6, 11), kg = r.mass / (n + 1), rr = Math.max(2, r.rad * 0.8);
+          for (let j = 0; j <= n; j++) { const k = j ? 0.5 + 0.5 * Math.random() : 1, f = j & 1 ? -1 : 1, poly = j ? r.poly.map(q => ({ x: q.x * k * f, y: q.y * k })) : r.poly; if (f < 0) poly.reverse();   // (turned, mirrored and a little smaller: the pieces of one stone are not alike)
+            this.parts.push({ src: 'rock', x: j ? -1e6 : b.x, y: b.y, vx: 0, vy: 0, r: rr * k, kg, size: sz, mat: r.mat, c, st: 2, s: 0, lift: -r.rad * k * (0.6 + (j % 3) * 0.2), passed: true, rot: j ? Math.random() * TAU : b.a, chunk: true, poly, counted: !r.mat.steel, wait: j ? j * 0.11 + Math.random() * 0.12 : 0 }); } }
         continue;
       }
       // a stone left lying on the ramp behind the pan is pushed onto it (it counted as a full pan: no truck came again and the crusher ran empty)

@@ -1342,7 +1342,7 @@ const Render = (() => {
     const fr = sim.pileShare();
     const tons = sim.pileTons(), names = sim.up.kjegle || sim.up.hsi ? ['0/4–16/32', '32/63', '63/120'] : ['0/32', '32/63', '63/120'];
     const spots = [pt(W * 0.2, H), pt(W * 0.55, H), pt(W + Pm(300), H)];
-    const side = (k) => { const V = tons * fr[k] / 1.6, hh = Math.min(Pm(3500), Math.cbrt(Math.max(0, V) * 3 * 0.53 / Math.PI) * 1000 / mm), r = hh / 0.73; return { r, hh }; };
+    const side = (k) => { const V = sim.pileDrawn() * fr[k] / 1.6, hh = Math.min(Pm(3500), Math.cbrt(Math.max(0, V) * 3 * 0.53 / Math.PI) * 1000 / mm), r = hh / 0.73; return { r, hh }; };
     for (let k = 0; k < 2; k++) {
       const c = spots[k].x - Pm(1500) - k * Pm(2600), sz = side(k);
       // chute down to the pile
@@ -1459,15 +1459,6 @@ const Render = (() => {
     const D = sim._mix && sim._mix.d === sim.D ? sim._mix : (sim._mix = { d: sim.D, m: sim.save && typeof Career !== 'undefined' ? Career.deposit(sim.save) : {} }); let u = 0; for (const k in D.m) if (MATS[k] && !MATS[k].steel && !MATS[k].soil) u += D.m[k];
     if (u > 0) for (const k in D.m) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; const w = D.m[k] / u * 300, q = mixc(m.base, m.fresh, 0.55); c = [c[0] + q[0] * w, c[1] + q[1] * w, c[2] + q[2] * w]; t += w; }
     return t > 0 ? c.map(v => v / t) : [160, 156, 148];
-  }
-  // the stream on the stacker belt and off its head (sim.flow): what the pile grows by
-  function drawFlow(sim) {
-    const F = sim.flow; if (!F || !sim.stacker) return; const st = sim.stacker(), N = F.c.length, mm = sim.mmpx, P = (v) => v / mm, one = 1.1 / (view.camZ * RS), len = st.L / N, f = clamp((sim.time - F.at) / 0.1, 0, 1), base = pileColor(sim), cols = [0.82, 1, 1.16].map(k => rgb(base.map(v => Math.min(255, v * k)))), nx = st.dir.y, ny = -st.dir.x;
-    const R = (i, j) => { const v = Math.sin((i * 12.9898 + j * 78.233) % 6283) * 43758.5453; return v - Math.floor(v); }; const B = [[], [], []];
-    for (let i = 0; i < N; i++) { const t = F.c[i]; if (t < 0.002) continue; const h = Math.min(330, 90 + 330 * Math.sqrt(t)), n = Math.min(9, 2 + Math.round(t * 14)), id = F.n - i;
-      for (let j = 0; j < n; j++) { const s = (i + f + R(id, j)) * len; if (s > st.L) continue; const z = Math.max(one, P(50 + 110 * R(id, j + 31) * (h / 200))), u = P(h) * R(id, j + 57) * (1 - Math.abs(R(id, j) - 0.5)), x = st.p0.x + st.dir.x * s - nx * u, y = st.p0.y + st.dir.y * s - Math.abs(ny) * u; B[(R(id, j + 7) * 3) | 0].push(x, y, z); } }
-    if (F.out > 0.002) { const Q = sim.pileShape(), yb = sim.up.sikt ? st.head.y + P(700) : st.ground - Q.H, n = Math.min(46, 8 + Math.round(F.out * 60)), T = sim.time * 1.5; for (let j = 0; j < n; j++) { const a = (T + R(j, 3)) % 1, x = st.head.x + (st.cx - st.head.x) * (sim.up.sikt ? 0.3 : 1) * Math.sqrt(a) + P(160) * (R(j, 9) - 0.5), y = st.head.y - P(60) + (yb - st.head.y) * a * a; B[(R(j, 7) * 3) | 0].push(x, y, Math.max(one, P(50 + 100 * R(j, 5)))); } }
-    unspot(); for (let k = 0; k < 3; k++) { const L = B[k]; if (!L.length) continue; ctx.fillStyle = cols[k]; ctx.beginPath(); for (let i = 0; i < L.length; i += 3) { const z = L[i + 2]; ctx.rect(L[i] - z / 2, L[i + 1] - z, z, z); } ctx.fill(); }
   }
   const strHash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 100003; return h; };
   const pileEdge = {};
@@ -2865,7 +2856,7 @@ const Render = (() => {
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
   }
   function drawParts(sim, L) {
-    fresh(); unspot(); drawFlow(sim); drawGlints(); if (RC_X.chips) return;
+    fresh(); unspot(); drawGlints(); if (RC_X.chips) return;
     const spx = view.camZ * RS, P = sim.parts, v1 = sim.beltV || 0, v2 = v1 * Sim.STACK; if (spx !== grainSpx) { grainSpx = spx; grainQ++; } grainWork(L);
     const dir = sim.stacker && back ? sim.stacker().dir : null; let chunks = false;
     for (let i = 0; i < P.length; i++) {
