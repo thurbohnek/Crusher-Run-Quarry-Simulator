@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – til alle spillere (Ørjans ja 21.15)
+- `588c305` lagt på `live`: større tekst, skilt på haugene med tonn, ekte stein på båndet, og lyden på iPhone etter en tur ut av appen (ikke prøvd på ekte iPhone).
+- Rulle tilbake: legg innholdet i 2d38446 på `live` og kjør Games live.
+
 ## 28.12.2026 – bare knust stein på båndet, mindre haug (Ørjans video 20.18; bare `main`)
 - De tegnede firkantene er borte. Hver stein som kommer ut av knuseren, går nå opp båndet som 6–11 biter av seg selv, med hver sin del av tonnene. Haugen vokser bare når de lander.
 - Haugen tegnes i egen målestokk: et helt skift med full fart (cap × 8 t) gir 80 t tegnet haug, så den vokser hele skiftet. Skiltet viser de virkelige tonnene.
