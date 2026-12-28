@@ -1138,7 +1138,7 @@
     const dp = own || pr;   // Double Pay is only described when it can be bought or is owned
     return `<h3>${dp ? 'Double Pay' : 'Ads'}</h3>
       <div class="row">${own ? '<button class="btn sm pri" disabled>Double Pay: yours</button>' : pr ? `<button class="btn sm pri" id="sBuy">Double Pay forever · ${esc(pr)}</button>` : ''}${iap ? '<button class="btn sm" id="sRest">Restore purchases</button>' : ''}${ch ? '<button class="btn sm" id="sPriv">Privacy choices (ads)</button>' : ''}</div>
-      ${dp ? '<p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>' : ''}`;
+      ${dp ? '<p class="muted">Double Pay: every shift pays twice, for good, and no more full-screen ads. Bought once; on a new phone, tap Restore purchases.</p>' : ''}${own && ads ? '<p class="muted">With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.</p>' : ''}`;
   }
   // the sound choice: the company's, or before there is one, remembered on its own (before, with no company the
   // button could only ever turn the sound off: it read "on" from a default that never changed)
@@ -1149,7 +1149,7 @@
   // the two looks side by side, and switching between them: in Settings, on the one-time card and in the pause menu, any time
   const lookRow = () => `<div class="row lookrow">${['new', 'classic'].map(k => { const on = Look.on === (k === 'new'); return `<button class="btn sm look ${on ? 'pri' : ''}" data-look="${k}" aria-pressed="${on}"><i style="background-image:url(${Look.thumb[k]})"></i><span>${on ? '✓ ' : ''}${k === 'new' ? 'New' : 'Classic'}</span></button>`; }).join('')}</div>`;
   function setLook(v) {
-    Look.told(); Look.set(v); try { localStorage.setItem('rc_look', v); } catch (e) {} stillT = 0; studioEv('look', { k: v });
+    Look.told(); Look.set(v); try { localStorage.setItem('rc_look', v); } catch (e) {} stillT = 0; studioEv('look', { k: v, at: $('lookCard') ? 'card' : mode === 'shift' ? 'pause' : 'settings' });
     if (mode === 'office' && save) Render.prewarm(save, Career.weather(save, save.day));
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
@@ -1160,6 +1160,7 @@
       ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.'],
       ['More languages', 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.'],
       ['A new look', 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.'],
+      ['See how big the crusher is', 'An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.'],
       ['Easier orders', 'Every order shows what it needs, and you are told in the shift when one is finished.'],
       ['Magnet and metal detector', 'The game now explains what each of them does, and shows it when the magnet takes steel.'],
       ['Fuller loads with Big holes', 'More stone in every load, and less dust in front of the jaw.'],
@@ -1183,7 +1184,7 @@
       d.innerHTML = `<div class="pad"><h2>🌐 Language</h2><p class="lead">New: the game speaks more languages. Tap yours.</p>${langRow()}<h2>Two looks</h2><p class="lead">Choose how the quarry looks. Tap a picture to switch.</p>${lookRow()}<p class="muted">You can switch any time: in Settings, or in the pause menu in the middle of a shift.</p><button class="btn" id="lookNews">What's new</button><button class="btn pri" id="lookOk">Continue</button></div>`;
       $('lookNews').onclick = newsCard;
       d.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); draw(); }); wireLang(d, draw);
-      $('lookOk').onclick = () => { Look.told(); d.remove(); if (mode === 'office') renderOffice(); }; I18N.flush();
+      $('lookOk').onclick = () => { studioEv('look-card', { k: Look.on ? 'new' : 'classic', lang: I18N.lang }); Look.told(); d.remove(); if (mode === 'office') renderOffice(); }; I18N.flush();
     }; draw();
   }
   function settingsHTML() {
@@ -2657,8 +2658,8 @@
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-15a';
-    Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, mode, gv: GV } : { mode, gv: GV };
+    const GV = '2026-12-28a', now = () => ({ mode, gv: GV, look: Look.on ? 'new' : 'classic', gl: I18N.lang });   // look, gl: the graphics and the language in use, so one can see who plays with what
+    Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, ...now() } : now();
   }
   title();
 })();

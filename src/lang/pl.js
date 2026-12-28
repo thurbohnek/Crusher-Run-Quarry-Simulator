@@ -2100,5 +2100,8 @@ texts: {
 'The jaw is full of rock. Tap Clear, then Start.': 'Szczęki są pełne kamienia. Stuknij „Opróżnij”, potem start.',
 'Operator beside the crusher: on': 'Operator obok kruszarki: tak',
 'Operator beside the crusher: off': 'Operator obok kruszarki: nie',
-'He is 1.8 m tall and shows how big the crusher is.': 'Ma 1,8 m wzrostu i pokazuje, jak duża jest kruszarka.'
+'He is 1.8 m tall and shows how big the crusher is.': 'Ma 1,8 m wzrostu i pokazuje, jak duża jest kruszarka.',
+"See how big the crusher is": "Zobacz, jak duża jest kruszarka",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Obok stoi operator o wzroście 1,8 m. Możesz go wyłączyć w Ustawieniach.",
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Z podwójną wypłatą żadna reklama nie pojawia się sama. Film z premią po zmianie jest dobrowolny."
 } });

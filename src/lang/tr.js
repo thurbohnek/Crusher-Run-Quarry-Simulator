@@ -2050,5 +2050,8 @@ texts: {
 'The jaw is full of rock. Tap Clear, then Start.': 'Kırıcı taş dolu. Temizle’ye dokun, ardından çalıştır.',
 'Operator beside the crusher: on': 'Kırıcının yanında operatör: açık',
 'Operator beside the crusher: off': 'Kırıcının yanında operatör: kapalı',
-'He is 1.8 m tall and shows how big the crusher is.': 'Boyu 1,8 m ve kırıcının ne kadar büyük olduğunu gösterir.'
+'He is 1.8 m tall and shows how big the crusher is.': 'Boyu 1,8 m ve kırıcının ne kadar büyük olduğunu gösterir.',
+"See how big the crusher is": "Kırıcının ne kadar büyük olduğunu gör",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Yanında 1,8 m boyunda bir operatör duruyor. Onu Ayarlar'dan kapatabilirsin.",
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Çift Kazanç ile hiçbir reklam kendiliğinden çıkmaz. Vardiya sonrası bonus videosu isteğe bağlıdır."
 } });

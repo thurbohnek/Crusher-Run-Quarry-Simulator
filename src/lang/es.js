@@ -2094,5 +2094,8 @@ texts: {
 'The jaw is full of rock. Tap Clear, then Start.': 'La trituradora está llena de piedra. Toca «Vaciar» y luego arranca.',
 'Operator beside the crusher: on': 'Operario junto a la trituradora: sí',
 'Operator beside the crusher: off': 'Operario junto a la trituradora: no',
-'He is 1.8 m tall and shows how big the crusher is.': 'Mide 1,8 m y muestra lo grande que es la trituradora.'
+'He is 1.8 m tall and shows how big the crusher is.': 'Mide 1,8 m y muestra lo grande que es la trituradora.',
+"See how big the crusher is": "Mira lo grande que es la trituradora",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Un operario de 1,8 m está a su lado. Puedes ocultarlo en Ajustes.",
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Con la Paga doble no aparece ningún anuncio por sí solo. El vídeo de bonificación tras un turno es opcional."
 } });

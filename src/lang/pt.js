@@ -2095,5 +2095,8 @@ texts: {
 'The jaw is full of rock. Tap Clear, then Start.': 'O britador está cheio de pedra. Toque em “Limpar” e depois ligue.',
 'Operator beside the crusher: on': 'Operador ao lado do britador: sim',
 'Operator beside the crusher: off': 'Operador ao lado do britador: não',
-'He is 1.8 m tall and shows how big the crusher is.': 'Ele tem 1,8 m e mostra o tamanho do britador.'
+'He is 1.8 m tall and shows how big the crusher is.': 'Ele tem 1,8 m e mostra o tamanho do britador.',
+"See how big the crusher is": "Veja o tamanho do britador",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Um operador de 1,8 m fica ao lado. Você pode ocultá-lo nas Configurações.",
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Com o Pagamento em dobro, nenhum anúncio aparece sozinho. O vídeo de bônus depois do turno é opcional."
 } });

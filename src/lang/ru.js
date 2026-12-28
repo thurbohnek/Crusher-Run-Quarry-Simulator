@@ -2102,5 +2102,8 @@ texts: {
 'The jaw is full of rock. Tap Clear, then Start.': 'Дробилка полна камня. Нажми «Очистить», затем пуск.',
 'Operator beside the crusher: on': 'Оператор рядом с дробилкой: да',
 'Operator beside the crusher: off': 'Оператор рядом с дробилкой: нет',
-'He is 1.8 m tall and shows how big the crusher is.': 'Его рост 1,8 м, и по нему видно, какая большая дробилка.'
+'He is 1.8 m tall and shows how big the crusher is.': 'Его рост 1,8 м, и по нему видно, какая большая дробилка.',
+"See how big the crusher is": "Видно, насколько велика дробилка",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Рядом стоит оператор ростом 1,8 м. Его можно убрать в настройках.",
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "С двойной оплатой реклама не появляется сама. Бонусное видео после смены — по желанию."
 } });

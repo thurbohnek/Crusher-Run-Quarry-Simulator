@@ -1208,5 +1208,8 @@ texts: {
 'The jaw is full of rock. Tap Clear, then Start.': 'Der Brecher ist voll Gestein. Tippe auf „Räumen“, dann „Start“.',
 'Operator beside the crusher: on': 'Bediener neben dem Brecher: an',
 'Operator beside the crusher: off': 'Bediener neben dem Brecher: aus',
-'He is 1.8 m tall and shows how big the crusher is.': 'Er ist 1,8 m groß und zeigt, wie groß der Brecher ist.'
+'He is 1.8 m tall and shows how big the crusher is.': 'Er ist 1,8 m groß und zeigt, wie groß der Brecher ist.',
+"See how big the crusher is": "Sieh, wie groß der Brecher ist",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Ein 1,8 m großer Bediener steht daneben. In den Optionen kannst du ihn ausblenden.",
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Mit „Doppelter Lohn“ kommt keine Werbung von selbst. Das Bonusvideo nach einer Schicht ist freiwillig."
 } });

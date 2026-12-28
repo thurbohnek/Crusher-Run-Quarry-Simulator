@@ -2104,5 +2104,8 @@ texts: {
 'The jaw is full of rock. Tap Clear, then Start.': 'Les mâchoires sont pleines de pierre. Appuie sur « Vider », puis démarre.',
 'Operator beside the crusher: on': 'Opérateur à côté du concasseur : oui',
 'Operator beside the crusher: off': 'Opérateur à côté du concasseur : non',
-'He is 1.8 m tall and shows how big the crusher is.': 'Il mesure 1,8 m et montre la taille du concasseur.'
+'He is 1.8 m tall and shows how big the crusher is.': 'Il mesure 1,8 m et montre la taille du concasseur.',
+"See how big the crusher is": "Voyez la taille du concasseur",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Un opérateur de 1,8 m se tient à côté. Vous pouvez le masquer dans les Réglages.",
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Avec la Double paie, aucune publicité ne s'affiche d'elle-même. La vidéo bonus après un poste est facultative."
 } });

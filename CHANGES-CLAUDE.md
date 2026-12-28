@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – klargjøring til alle (bare `main`)
+- Gamle selskaper prøvd fra `live` (2f3da2d) til denne: fire ulike lagringer, penger, dag, lån, omdømme, ordrer, lager og maskiner like etterpå. Den som har den store kjeglen, får også de mindre han har betalt.
+- Statistikken (bare med samtykke) sender nå `look` og `gl` (grafikk og språk i bruk) med start/beat, `look` sier hvor det ble byttet, og `look-card` hva som ble valgt på kortet. `gv` = 2026-12-28a.
+- Double Pay: Settings sier at ingen reklame kommer av seg selv, og at bonusvideoen er frivillig. What's new nevner mannen.
+
 ## 28.12.2026 – steinen forblir den samme steinen, ny mann med av/på (Ørjan 00.11 og 00.21; bare `main`)
 - New: en stein som får et slag eller deler seg, beholder flater, mønster og kanter. Bare bruddet er nytt. Før ble utseendet regnet ut på nytt for hver bit, så delene så ut som nye steiner. Ny test `stone_keep_test`: avvik 1–2 av 255 (18–26 før).
 - Mannen ved knuseren er tegnet på nytt, og kan slås av i Settings → Graphics.
