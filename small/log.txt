@@ -1,0 +1,108 @@
+PHONE 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483 iPhone 16e iOS-26-2
+START warmup
+BACK
+warmup UA Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 · screen 390x844 @3 · view 390x844
+warmup shift  1.1 fps, late 100 %, over 100 ms 18, longest 3954 ms, own code 19.2 ms a picture
+warmup memory 103 MB in 114 canvases now, at most 121 MB · canvas 780x1688 · colours 226
+warmup DONE
+START new PE-400
+new PE-400 SHOT office
+new PE-400 shift  2.0 fps, late 100 %, over 100 ms 29, longest 1293 ms, own code 11.4 ms a picture
+new PE-400 memory 88 MB in 122 canvases now, at most 99 MB · canvas 780x1688 · colours 237
+new PE-400 SHOT shift
+new PE-400 DONE
+START new PE-600
+new PE-600 SHOT office
+new PE-600 shift  3.4 fps, late 90 %, over 100 ms 45, longest 1384 ms, own code 12.1 ms a picture
+new PE-600 memory 86 MB in 119 canvases now, at most 104 MB · canvas 585x1266 · colours 240
+new PE-600 SHOT shift
+new PE-600 DONE
+START new PE-900
+new PE-900 SHOT office
+new PE-900 shift  6.2 fps, late 89 %, over 100 ms 71, longest 1057 ms, own code 14.3 ms a picture
+new PE-900 memory 62 MB in 88 canvases now, at most 80 MB · canvas 390x844 · colours 273
+new PE-900 SHOT shift
+new PE-900 GOAWAY
+AWAY
+new PE-900 after  17.0 fps, late 64 %, over 100 ms 4, longest 231 ms, own code 11.3 ms a picture · colours 270
+new PE-900 DONE
+BACK
+START new PE-1200
+new PE-1200 SHOT office
+new PE-1200 shift  5.7 fps, late 93 %, over 100 ms 65, longest 793 ms, own code 21.2 ms a picture
+new PE-1200 memory 80 MB in 90 canvases now, at most 92 MB · canvas 488x1055 · colours 218
+new PE-1200 SHOT shift
+new PE-1200 DONE
+START new PE-1500
+new PE-1500 SHOT office
+new PE-1500 shift  9.3 fps, late 66 %, over 100 ms 51, longest 559 ms, own code 13.3 ms a picture
+new PE-1500 memory 60 MB in 77 canvases now, at most 75 MB · canvas 390x844 · colours 179
+new PE-1500 SHOT shift
+new PE-1500 DONE
+START new Cone 800
+new Cone 800 SHOT office
+new Cone 800 shift  6.2 fps, late 74 %, over 100 ms 54, longest 1172 ms, own code 11.5 ms a picture
+new Cone 800 memory 84 MB in 110 canvases now, at most 99 MB · canvas 585x1266 · colours 218
+new Cone 800 SHOT shift
+new Cone 800 DONE
+START new Cone 1200
+new Cone 1200 SHOT office
+new Cone 1200 shift  8.5 fps, late 74 %, over 100 ms 51, longest 1126 ms, own code 10.4 ms a picture
+new Cone 1200 memory 78 MB in 128 canvases now, at most 99 MB · canvas 390x844 · colours 237
+new Cone 1200 SHOT shift
+new Cone 1200 DONE
+START new Cone 1800
+new Cone 1800 SHOT office
+new Cone 1800 shift  8.8 fps, late 82 %, over 100 ms 54, longest 725 ms, own code 11.9 ms a picture
+new Cone 1800 memory 71 MB in 107 canvases now, at most 99 MB · canvas 390x844 · colours 213
+new Cone 1800 SHOT shift
+new Cone 1800 DONE
+START compare players-have PE-400
+compare players-have PE-400 shift  6.5 fps, late 19 %, over 100 ms 11, longest 2814 ms, own code 3.7 ms a picture
+compare players-have PE-400 memory 46 MB in 194 canvases now, at most 61 MB · canvas 683x1477 · colours 78
+compare players-have PE-400 DONE
+START compare classic PE-400
+compare classic PE-400 shift  30.9 fps, late 13 %, over 100 ms 34, longest 592 ms, own code 4.0 ms a picture
+compare classic PE-400 memory 88 MB in 86 canvases now, at most 89 MB · canvas 585x1266 · colours 131
+compare classic PE-400 DONE
+START compare new PE-400
+compare new PE-400 shift  8.6 fps, late 60 %, over 100 ms 56, longest 699 ms, own code 6.4 ms a picture
+compare new PE-400 memory 71 MB in 115 canvases now, at most 100 MB · canvas 390x844 · colours 231
+compare new PE-400 DONE
+START compare new, soft PE-400
+compare new, soft PE-400 shift  8.7 fps, late 95 %, over 100 ms 67, longest 404 ms, own code 10.2 ms a picture
+compare new, soft PE-400 memory 57 MB in 109 canvases now, at most 89 MB · canvas 390x844 · colours 241
+compare new, soft PE-400 DONE
+START compare players-have PE-900
+compare players-have PE-900 shift  20.0 fps, late 18 %, over 100 ms 25, longest 2106 ms, own code 7.5 ms a picture
+compare players-have PE-900 memory 45 MB in 298 canvases now, at most 51 MB · canvas 585x1266 · colours 111
+compare players-have PE-900 DONE
+START compare classic PE-900
+compare classic PE-900 shift  6.1 fps, late 95 %, over 100 ms 78, longest 912 ms, own code 17.7 ms a picture
+compare classic PE-900 memory 42 MB in 59 canvases now, at most 70 MB · canvas 390x844 · colours 139
+compare classic PE-900 DONE
+START compare new PE-900
+compare new PE-900 shift  5.9 fps, late 88 %, over 100 ms 65, longest 684 ms, own code 14.0 ms a picture
+compare new PE-900 memory 71 MB in 83 canvases now, at most 96 MB · canvas 390x844 · colours 275
+compare new PE-900 DONE
+START compare new, soft PE-900
+compare new, soft PE-900 shift  2.6 fps, late 100 %, over 100 ms 39, longest 1073 ms, own code 24.3 ms a picture
+compare new, soft PE-900 memory 59 MB in 113 canvases now, at most 72 MB · canvas 585x1266 · colours 269
+compare new, soft PE-900 DONE
+START compare players-have PE-1500
+compare players-have PE-1500 shift  11.5 fps, late 57 %, over 100 ms 60, longest 942 ms, own code 15.3 ms a picture
+compare players-have PE-1500 memory 28 MB in 295 canvases now, at most 44 MB · canvas 390x844 · colours 80
+compare players-have PE-1500 DONE
+START compare classic PE-1500
+compare classic PE-1500 shift  38.5 fps, late 14 %, over 100 ms 19, longest 705 ms, own code 6.2 ms a picture
+compare classic PE-1500 memory 87 MB in 91 canvases now, at most 102 MB · canvas 585x1266 · colours 101
+compare classic PE-1500 DONE
+START compare new PE-1500
+compare new PE-1500 shift  43.3 fps, late 11 %, over 100 ms 17, longest 198 ms, own code 5.6 ms a picture
+compare new PE-1500 memory 102 MB in 125 canvases now, at most 102 MB · canvas 780x1688 · colours 184
+compare new PE-1500 DONE
+START compare new, soft PE-1500
+compare new, soft PE-1500 shift  2.4 fps, late 83 %, over 100 ms 30, longest 862 ms, own code 17.4 ms a picture
+compare new, soft PE-1500 memory 61 MB in 134 canvases now, at most 71 MB · canvas 585x1266 · colours 188
+compare new, soft PE-1500 DONE
+END
