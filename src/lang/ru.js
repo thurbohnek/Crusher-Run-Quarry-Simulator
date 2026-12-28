@@ -2128,5 +2128,8 @@ texts: {
 "The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Конусная дробилка должна стоять пустой около 40 минут. В разделе Мастерская между сменами время не теряется.",
 "No video right now. Try again in {n0} s": "Сейчас видео нет. Повторите через {n0} с",
 "Looking for a video …": "Ищем видео …",
-"There was no video to show, so you get the bonus anyway.": "Видео не нашлось, поэтому бонус ваш и без него."
+"The phone could not reach Google's ads. Check the connection, and turn off a VPN or an ad blocker.": "Телефон не смог связаться с рекламой Google. Проверьте соединение и отключите VPN или блокировщик рекламы.",
+"Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "У Google сейчас нет видео для вас. Так бывает, если вы посмотрели уже много или в вашем регионе их мало.",
+"The video could not be loaded. It is not your fault. Try again later.": "Не удалось загрузить видео. Вы тут ни при чём. Попробуйте позже.",
+"You get the bonus anyway.": "Бонус вы всё равно получаете."
 } });

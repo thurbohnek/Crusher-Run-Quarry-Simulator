@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – spilleren får vite hvorfor det ikke kom noen video; til alle (Ørjans ja 22.03)
+- Kortet sier om telefonen ikke nådde Google (nett, VPN, reklameblokkering), om Google ikke hadde noen video, eller om den ikke kunne lastes. På `live` sammen med letingen og bonusen uten video.
+- Ønske fra en tysk iPhone-spiller: spille på PC med samme lagring. Ikke laget.
+
 ## 28.12.2026 – ingen video, bonus likevel (Ørjan 21.58; bare `main`)
 - Finnes det ingen bonusvideo, leter spillet tre ganger (ca. 10 s). Kommer det fortsatt ingen, får spilleren bonusen uten video, opptil 3 ganger om dagen (`GIFTS`). Gjelder skiftbonus og «while you were away». Statistikk: `ad` med `what: 'gift'`.
 

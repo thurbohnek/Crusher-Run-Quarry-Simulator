@@ -1478,7 +1478,9 @@
   // never pays, even if its answer comes later (the caller has moved on by then).
   const VID_MAX = () => (DEV() && window.__rcVidMax) || 330000;   // (28.12) was 60 s: a long video that was watched to the end said "The video did not load". The kit (1.4.15) has its own limits: 15 s to load, 4 min to show
   // (28.12) why no video came: Google's own answer (3: none to show right now, 2: no net, 1: asked too often) goes to the statistics, and the button waits a little before the next try
-  let adHear = false; function hearAds() { if (adHear) return; try { const A = Studio.plugin && Studio.plugin('AdMob'); if (!A || !A.addListener) return; adHear = true; for (const [n, w] of [['FailedToLoad', 'load'], ['FailedToShow', 'show']]) { const h = A.addListener('onRewardedVideoAd' + n, (e) => studioEv('ad-fail', { w, c: e && e.code, m: String(e && e.message || '').slice(0, 100) })); if (h && h.catch) h.catch(() => {}); } } catch (e) { /* the video goes on without */ } }
+  // the player is told why, too (Ørjan 28.12). The same numbers on iPhone and Android for these two, but not for 1 and 0/11: those get the general words
+  let vidCode = NaN; const vidWhy = () => navigator.onLine === false || vidCode === 2 ? 'The phone could not reach Google\'s ads. Check the connection, and turn off a VPN or an ad blocker.' : vidCode === 3 || vidCode === 1 && Studio.ios ? 'Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.' : 'The video could not be loaded. It is not your fault. Try again later.';
+  let adHear = false; function hearAds() { if (adHear) return; try { const A = Studio.plugin && Studio.plugin('AdMob'); if (!A || !A.addListener) return; adHear = true; for (const [n, w] of [['FailedToLoad', 'load'], ['FailedToShow', 'show']]) { const h = A.addListener('onRewardedVideoAd' + n, (e) => { vidCode = +(e && e.code); studioEv('ad-fail', { w, c: e && e.code, m: String(e && e.message || '').slice(0, 100) }); }); if (h && h.catch) h.catch(() => {}); } } catch (e) { /* the video goes on without */ } }
   const VID_WAIT = 20; function vidWait(b) { const t0 = b.textContent, src = I18N.srcOf(b) || t0; let n = VID_WAIT; b.disabled = true; const tick = () => { if (!b.isConnected) return; if (n <= 0) { b.textContent = src; b.disabled = false; return; } b.textContent = `No video right now. Try again in ${n--} s`; setTimeout(tick, 1000); }; tick(); }
   // (28.12, Ørjan: "terrible that they get no ad when they want one") Google does not always have a video. Then the game looks again, three times in all, and if there still is none
   // the player gets the bonus without it ('gift'): he did what was asked of him. GIFTS times a day, so that a phone that blocks ads does not live on it
@@ -1489,13 +1491,13 @@
     let tm = 0; const t0 = performance.now(), late = new Promise(r => { tm = setTimeout(() => r('late'), VID_MAX()); }), src = b && I18N.srcOf(b.firstChild || b);
     try {
       for (let n = 1; ; n++) {
-        const n0 = kitMsgN; hush = true; let ok; try { ok = await Promise.race([Promise.resolve(k.ads.rewarded()).then(x => !!x), late]); } finally { hush = false; }
+        const n0 = kitMsgN; hush = true; vidCode = NaN; let ok; try { ok = await Promise.race([Promise.resolve(k.ads.rewarded()).then(x => !!x), late]); } finally { hush = false; }
         if (ok || !kitSaid(n0, /No video/)) return ok;
         if (n >= 3 || performance.now() - t0 > 20000) break;
         if (b && b.isConnected) b.textContent = 'Looking for a video …'; await new Promise(r => setTimeout(r, 4000));
       }
       if (gift()) { studioEv('ad', { what: 'gift' }); return 'gift'; }
-      toast('No video is ready right now. Try again in a moment.', 2600); return false;
+      toast(vidWhy(), 6000); return false;
     } finally { clearTimeout(tm); if (b && b.isConnected && src) b.textContent = src; }
   }
   // what the kit itself has told the player (its own toast: "No video is ready right now", "Purchases restored" …), so
@@ -1552,13 +1554,13 @@
     const keep = () => { Career.keepEcon(save); Career.store(save); d.remove(); studioEv('econ-keep', { from }); toast('Nothing changes. The upgrade stays under Settings if you change your mind.', 3600); if (mode === 'office') renderOffice(); };
     $('wnKeep').onclick = keep; $('wnLater').onclick = keep;
   }
-  function adCard(title, big, text, good) {
+  function adCard(title, big, text, good, more) {
     const old = $('adCard'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'adCard';
     d.style.cssText = 'position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:calc(var(--u)*30);background:rgba(8,8,10,.7)';
     d.innerHTML = `<div class="pad" style="background:#17191c;border-left:calc(var(--u)*8) solid ${good ? 'var(--green)' : 'var(--amber)'};border-radius:calc(var(--u)*10);max-width:calc(var(--u)*600);width:100%;box-sizing:border-box">
       <h2>${esc(title)}</h2>${big ? `<b style="font-family:var(--disp);font-weight:400;font-size:calc(var(--u)*64);line-height:1;color:var(--green)">${esc(big)}</b>` : ''}
-      <p class="lead">${esc(text)}</p><div class="row"><button class="btn pri" id="adCardOk">OK</button></div></div>`;
+      ${more ? `<p class="lead"><b>${esc(more)}</b></p>` : ''}<p class="lead">${esc(text)}</p><div class="row"><button class="btn pri" id="adCardOk">OK</button></div></div>`;
     $('ovMain').parentNode.appendChild(d);
     $('adCardOk').onclick = () => { d.remove(); if (awayPend && mode === 'office' && !$('adCard')) awayCheck(awayPend); };   // time away that came while the card was open
   }
@@ -1599,7 +1601,7 @@
       rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push([own || free ? 'Video bonus' : 'Video bonus: pay doubled', add]);
       Career.store(save); Sound.ui('cash'); if (!free) studioEv('ad', { what: 'shift-pay' });
       if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
-      adCard(own ? 'Bonus added' : 'Pay doubled', '+' + kr(add), free ? 'There was no video to show, so you get the bonus anyway.' : 'Added to the account. You now have ' + kr(save.money) + '.', true);
+      adCard(own ? 'Bonus added' : 'Pay doubled', '+' + kr(add), free ? vidWhy() : 'Added to the account. You now have ' + kr(save.money) + '.', true, free ? 'You get the bonus anyway.' : '');
     };
     if ($('bNewOrd')) $('bNewOrd').onclick = () => { $('bOff').click(); if (mode === 'office') goRequests(); };
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { const seen = save.lastSeen; tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(seen); } };   // awayCheck: the app may have waited in the background on the report
@@ -1628,7 +1630,7 @@
         try { ok = await watchVideo(k, b); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
         const free = ok === 'gift'; if (ok !== true && !free || a.vid) { b.disabled = false; b.textContent = ok === 'late' ? 'The video did not load. Try again?' : 'The video did not finish. Try again?'; return; }
         a.vid = 1; Career.addStock(save, a.prod); Career.store(save); Sound.ui('cash'); if (!free) studioEv('ad', { what: 'away' });
-        adCard('Tonnes doubled', '+' + tt(a.t * 2) + ' t', free ? 'There was no video to show, so you get the bonus anyway.' : 'The crew\'s output is doubled. It is all in the stockpile.', true);
+        adCard('Tonnes doubled', '+' + tt(a.t * 2) + ' t', free ? vidWhy() : 'The crew\'s output is doubled. It is all in the stockpile.', true, free ? 'You get the bonus anyway.' : '');
         if (mode === 'office') renderOffice();
       };
     }

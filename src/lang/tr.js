@@ -2076,5 +2076,8 @@ texts: {
 "The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Konili kırıcı yaklaşık 40 dakika boş ve durmuş olmalı. Vardiya aralarında Atölye bölümünde zaman kaybı olmaz.",
 "No video right now. Try again in {n0} s": "Şu an video yok. {n0} sn sonra yeniden dene",
 "Looking for a video …": "Video aranıyor …",
-"There was no video to show, so you get the bonus anyway.": "Gösterilecek video yoktu, bonusu yine de alıyorsun."
+"The phone could not reach Google's ads. Check the connection, and turn off a VPN or an ad blocker.": "Telefon Google reklamlarına ulaşamadı. Bağlantını kontrol et, VPN veya reklam engelleyiciyi kapat.",
+"Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "Google'ın şu an sana göstereceği bir video yok. Çok video izlediysen ya da bölgende az reklam varsa böyle olur.",
+"The video could not be loaded. It is not your fault. Try again later.": "Video yüklenemedi. Bu senin hatan değil. Daha sonra yeniden dene.",
+"You get the bonus anyway.": "Bonusu yine de alıyorsun."
 } });

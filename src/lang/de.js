@@ -1234,5 +1234,8 @@ texts: {
 "The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Der Kegelbrecher muss etwa 40 Minuten leer und gestoppt stehen. In der Werkstatt zwischen den Schichten kostet es keine Zeit.",
 "No video right now. Try again in {n0} s": "Gerade kein Video. Neuer Versuch in {n0} s",
 "Looking for a video …": "Video wird gesucht …",
-"There was no video to show, so you get the bonus anyway.": "Es gab kein Video, also bekommst du den Bonus trotzdem."
+"The phone could not reach Google's ads. Check the connection, and turn off a VPN or an ad blocker.": "Das Handy hat Googles Werbung nicht erreicht. Prüfe die Verbindung und schalte VPN oder Werbeblocker aus.",
+"Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "Google hat gerade kein Video für dich. Das kommt vor, wenn du schon viele gesehen hast oder es bei dir wenige gibt.",
+"The video could not be loaded. It is not your fault. Try again later.": "Das Video konnte nicht geladen werden. Es liegt nicht an dir. Versuch es später noch einmal.",
+"You get the bonus anyway.": "Den Bonus bekommst du trotzdem."
 } });

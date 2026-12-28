@@ -2120,5 +2120,8 @@ texts: {
 "The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "El cono debe estar vacío y parado unos 40 minutos. En el Taller, entre turnos, no se pierde tiempo.",
 "No video right now. Try again in {n0} s": "Ahora no hay vídeo. Inténtalo en {n0} s",
 "Looking for a video …": "Buscando un vídeo …",
-"There was no video to show, so you get the bonus anyway.": "No había ningún vídeo, así que recibes la bonificación igualmente."
+"The phone could not reach Google's ads. Check the connection, and turn off a VPN or an ad blocker.": "El teléfono no pudo conectar con los anuncios de Google. Revisa la conexión y desactiva la VPN o el bloqueador de anuncios.",
+"Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "Google no tiene ningún vídeo para ti ahora. Pasa cuando ya has visto muchos o hay pocos en tu zona.",
+"The video could not be loaded. It is not your fault. Try again later.": "No se pudo cargar el vídeo. No es culpa tuya. Inténtalo más tarde.",
+"You get the bonus anyway.": "Recibes la bonificación igualmente."
 } });
