@@ -2127,5 +2127,6 @@ texts: {
 "Your own stone on the belt": "Votre propre pierre sur le tapis",
 "The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Le tapis transporte la pierre qui sort du concasseur, et le tas grandit quand elle tombe.",
 "New liners in the cone": "Blindages neufs dans le cône",
-"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Le cône doit rester vide et arrêté environ 40 minutes. À l'Atelier, entre deux postes, aucun temps n'est perdu."
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Le cône doit rester vide et arrêté environ 40 minutes. À l'Atelier, entre deux postes, aucun temps n'est perdu.",
+"No video right now. Try again in {n0} s": "Pas de vidéo pour le moment. Réessayez dans {n0} s"
 } });

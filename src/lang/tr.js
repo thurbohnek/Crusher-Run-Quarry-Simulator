@@ -2073,5 +2073,6 @@ texts: {
 "Your own stone on the belt": "Bantta kendi taşın",
 "The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Bant, kırıcıdan çıkan taşı taşır ve taş düştükçe yığın büyür.",
 "New liners in the cone": "Konide yeni astarlar",
-"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Konili kırıcı yaklaşık 40 dakika boş ve durmuş olmalı. Vardiya aralarında Atölye bölümünde zaman kaybı olmaz."
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Konili kırıcı yaklaşık 40 dakika boş ve durmuş olmalı. Vardiya aralarında Atölye bölümünde zaman kaybı olmaz.",
+"No video right now. Try again in {n0} s": "Şu an video yok. {n0} sn sonra yeniden dene"
 } });

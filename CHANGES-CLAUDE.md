@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – «No video is ready»: årsaken i statistikken (video fra iPhone-testeren; bare `main`)
+- Googles svar når en bonusvideo ikke kommer, sendes nå som `ad-fail` (c: 3 = ingen reklame å vise, 2 = nettverk, 1 = ugyldig forespørsel eller for mange). Knappen teller ned 20 s før neste forsøk.
+- Til den felles chatten: kitet (`40-ads.js`) henter videoen først når spilleren trykker. Henter det den på forhånd, kan knappen skjules når det ikke finnes noen video.
+
 ## 28.12.2026 – What's new-kortet til alle (Ørjans ja 21.32)
 - `2d7ed90` lagt på `live`.
 

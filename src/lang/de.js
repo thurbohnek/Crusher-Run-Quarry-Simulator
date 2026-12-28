@@ -1231,5 +1231,6 @@ texts: {
 "Your own stone on the belt": "Dein eigener Stein auf dem Band",
 "The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Das Band trägt den Stein, der aus dem Brecher kommt, und die Halde wächst, wenn er landet.",
 "New liners in the cone": "Neue Mäntel im Kegelbrecher",
-"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Der Kegelbrecher muss etwa 40 Minuten leer und gestoppt stehen. In der Werkstatt zwischen den Schichten kostet es keine Zeit."
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Der Kegelbrecher muss etwa 40 Minuten leer und gestoppt stehen. In der Werkstatt zwischen den Schichten kostet es keine Zeit.",
+"No video right now. Try again in {n0} s": "Gerade kein Video. Neuer Versuch in {n0} s"
 } });

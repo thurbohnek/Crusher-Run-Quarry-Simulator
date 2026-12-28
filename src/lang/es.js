@@ -2117,5 +2117,6 @@ texts: {
 "Your own stone on the belt": "Tu propia piedra en la cinta",
 "The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "La cinta lleva la piedra que sale de la trituradora, y el montón crece cuando cae.",
 "New liners in the cone": "Forros nuevos en el cono",
-"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "El cono debe estar vacío y parado unos 40 minutos. En el Taller, entre turnos, no se pierde tiempo."
+"The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "El cono debe estar vacío y parado unos 40 minutos. En el Taller, entre turnos, no se pierde tiempo.",
+"No video right now. Try again in {n0} s": "Ahora no hay vídeo. Inténtalo en {n0} s"
 } });

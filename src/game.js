@@ -1477,15 +1477,19 @@
   // 'late': a last way out, longer than all the kit's own limits together: after VID_MAX without an answer the game gives up. That attempt
   // never pays, even if its answer comes later (the caller has moved on by then).
   const VID_MAX = () => (DEV() && window.__rcVidMax) || 330000;   // (28.12) was 60 s: a long video that was watched to the end said "The video did not load". The kit (1.4.15) has its own limits: 15 s to load, 4 min to show
+  // (28.12) why no video came: Google's own answer (3: none to show right now, 2: no net, 1: asked too often) goes to the statistics, and the button waits a little before the next try
+  let adHear = false; function hearAds() { if (adHear) return; try { const A = Studio.plugin && Studio.plugin('AdMob'); if (!A || !A.addListener) return; adHear = true; for (const [n, w] of [['FailedToLoad', 'load'], ['FailedToShow', 'show']]) { const h = A.addListener('onRewardedVideoAd' + n, (e) => studioEv('ad-fail', { w, c: e && e.code, m: String(e && e.message || '').slice(0, 100) })); if (h && h.catch) h.catch(() => {}); } } catch (e) { /* the video goes on without */ } }
+  const VID_WAIT = 20; function vidWait(b) { const t0 = b.textContent, src = I18N.srcOf(b) || t0; let n = VID_WAIT; b.disabled = true; const tick = () => { if (!b.isConnected) return; if (n <= 0) { b.textContent = src; b.disabled = false; return; } b.textContent = `No video right now. Try again in ${n--} s`; setTimeout(tick, 1000); }; tick(); }
   async function watchVideo(k) {
+    hearAds();
     for (let i = 0; i < 200 && Studio.ads && Studio.ads.busy; i++) await new Promise(r => setTimeout(r, 250));
     let tm = 0; const late = new Promise(r => { tm = setTimeout(() => r('late'), VID_MAX()); });
     try { return await Promise.race([Promise.resolve(k.ads.rewarded()).then(x => !!x), late]); } finally { clearTimeout(tm); }
   }
   // what the kit itself has told the player (its own toast: "No video is ready right now", "Purchases restored" …), so
   // the game does not say it a second time. The kit's toast is still the one shown.
-  let kitMsgN = 0;
-  const kitSaid = (n0) => kitMsgN !== n0;
+  let kitMsgN = 0, kitMsg = '';
+  const kitSaid = (n0, re) => kitMsgN !== n0 && (!re || re.test(kitMsg));
   // ---------- the longer economy for companies started before it (econ 6): told once, chosen freely, one way ----------
   function econSettingsHTML() {
     if (Career.ek(save) > 1) return save.veteran ? `<h3>Economy</h3><p class="muted">${esc(save.company)} runs on the longer economy since day ${save.veteran.day}. <span class="vet">★ Veteran</span></p>` : '';
@@ -1576,7 +1580,7 @@
       $('bVid').disabled = true; adOn = true;
       const n0 = kitMsgN; let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
       if (ok !== true || rep.vid) {
-        if ($('bVid')) $('bVid').disabled = false;
+        if ($('bVid')) { if (!rep.vid && kitSaid(n0, /No video/)) vidWait($('bVid')); else $('bVid').disabled = false; }
         if (!rep.vid && mode === 'report' && lastReport === rep && (ok === 'late' || !kitSaid(n0))) adCard('No bonus this time', '', ok === 'late' ? 'The video did not load, so nothing was added. Today\'s pay is already in the account, and you can try the video again.' : 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false);   // when the kit has already said "No video is ready", that is the one message
         return;
       }
@@ -2668,7 +2672,7 @@
     Studio.hooks.grant = (id) => { ownN++; if (id === PAY_PID) own(true); };
     Studio.hooks.owned = (id) => { ownN++; if (id === PAY_PID) own(false); };
     // the kit's own toast stays as it is (its look, above the kit's dialogs); the game only notes that the kit said something
-    Studio.hooks.toast = (text, ms) => { kitMsgN++; const h = Studio.hooks.toast; Studio.hooks.toast = null; try { Studio.toast(text, ms); } finally { Studio.hooks.toast = h; } };
+    Studio.hooks.toast = (text, ms) => { kitMsgN++; kitMsg = String(text || ''); const h = Studio.hooks.toast; Studio.hooks.toast = null; try { Studio.toast(text, ms); } finally { Studio.hooks.toast = h; } };
     Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report' && mode !== 'finale';   // a quiet live update never cuts off a paused shift or its report
