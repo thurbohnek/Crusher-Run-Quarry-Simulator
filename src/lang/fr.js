@@ -1495,7 +1495,7 @@ texts: {
 'Tap again to swap.': 'Appuie encore pour échanger.',
 'In a shift, tap it on the map to run it yourself.': 'Pendant le poste, touche-le sur le plan pour le conduire toi-même.',
   'New: the game speaks more languages. Tap yours.': 'Nouveau : le jeu parle plusieurs langues. Touche la tienne.',
-  'Tap your language. You can change it any time, here or in Settings.': 'Touchez votre langue. Vous pouvez en changer à tout moment, ici ou dans les Réglages.',
+  'Tap your language. You can change it any time, here or in Settings.': 'Touchez votre langue. Vous pouvez en changer à tout moment, ici ou dans les Options.',
 'All crushers drawn to the same scale.': 'Tous les concasseurs à la même échelle.',
 'Height and weight under each.': 'Hauteur et poids sous chacun.',
 'The figure is a 1.8 m person.': 'Le personnage mesure 1,8 m.',
@@ -2106,6 +2106,6 @@ texts: {
 'Operator beside the crusher: off': 'Opérateur à côté du concasseur : non',
 'He is 1.8 m tall and shows how big the crusher is.': 'Il mesure 1,8 m et montre la taille du concasseur.',
 "See how big the crusher is": "Voyez la taille du concasseur",
-"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Un opérateur de 1,8 m se tient à côté. Vous pouvez le masquer dans les Réglages.",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Un opérateur de 1,8 m se tient à côté. Vous pouvez le masquer dans les Options.",
 "With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Avec la Double paie, aucune publicité ne s'affiche d'elle-même. La vidéo bonus après un poste est facultative."
 } });

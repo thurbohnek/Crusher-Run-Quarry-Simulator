@@ -2096,6 +2096,6 @@ texts: {
 'Operator beside the crusher: off': 'Operatore accanto al frantoio: no',
 'He is 1.8 m tall and shows how big the crusher is.': 'È alto 1,8 m e mostra quanto è grande il frantoio.',
 "See how big the crusher is": "Guarda quanto è grande il frantoio",
-"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Accanto c'è un operatore alto 1,8 m. Puoi nasconderlo nelle Impostazioni.",
+"An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Accanto c'è un operatore alto 1,8 m. Puoi nasconderlo nelle Opzioni.",
 "With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Con la Paga doppia nessuna pubblicità parte da sola. Il video bonus dopo un turno è facoltativo."
 } });
