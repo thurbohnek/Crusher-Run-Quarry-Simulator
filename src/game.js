@@ -593,7 +593,7 @@
       chart = `<svg class="chart" viewBox="0 0 ${W2} ${H2 + 20}" role="img" aria-label="Output and result for recent days">
         ${h.map((d, i) => `<rect x="${i * bw + 4}" y="${H2 - d.t / mx * (H2 - 20)}" width="${bw - 8}" height="${d.t / mx * (H2 - 20)}" fill="#6b6457"/><text x="${i * bw + bw / 2}" y="${H2 + 16}" fill="#a59f92" font-size="13" text-anchor="middle">${d.day}</text>`).join('')}
         <polyline fill="none" stroke="#ffd000" stroke-width="3" points="${h.map((d, i) => `${i * bw + bw / 2},${H2 - (d.net - mn) / (mxn - mn) * (H2 - 30) - 10}`).join(' ')}"/>
-      </svg><div class="row muted" style="font-size:max(10.5px,calc(var(--u)*18))"><span>Bars: tonnes delivered</span><span style="color:#ffd000">Line: result per day</span></div>`;
+      </svg><div class="row muted" style="font-size:max(12.5px,calc(var(--u)*18))"><span>Bars: tonnes delivered</span><span style="color:#ffd000">Line: result per day</span></div>`;
     }
     const stock = Object.entries(save.stock).filter(([, t]) => t > 0.5);
     const g = Career.nextGoal(save), nd = Career.goalsDone(save);
@@ -1538,7 +1538,7 @@
     ov.innerHTML = `<div class="pad">
       <span class="lab">${cap(rep.date)}${early ? ' · ended early' : ''}${rep.otHours > 0.05 ? ' · overtime ' + rep.otHours.toFixed(1) + ' h' : ''}</span>
       <h2>Shift over${rep.newBest ? ' · best day so far' : ''}</h2>
-      <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:max(10px,.5em);color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
+      <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:max(12px,.5em);color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
       ${(rep.finished || []).map(x => `<div class="card fin"><i>✓</i><div><div class="t">Order finished: ${esc(x.c.cust)}</div><div class="d">${tt(x.c.t)} t of ${PRODUCTS[x.c.key].name}${x.kr ? ` · ${kr(x.kr)} today` : ''}</div></div></div>`).join('')}
       ${noBook ? `<p class="noord">${save.contracts.length ? 'You have no order you can finish.' : 'You have no orders left.'} ${Career.forecast(save) < 0 ? 'Without a new one you will probably lose money tomorrow.' : 'Without a new one you will earn little tomorrow.'}</p>` : ''}
       ${rep.at === 'cone' ? `<h3>Fed to the cone</h3><div class="ledger" id="repFed">${Object.entries(rep.fed || {}).map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('')}${rep.spillT > 0.5 ? row('Spilled over the rim', tt(rep.spillT) + ' t', 'neg') : ''}</div>` : ''}

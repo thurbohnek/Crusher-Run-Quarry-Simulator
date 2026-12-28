@@ -1118,7 +1118,7 @@ const Render = (() => {
         // the feed belt from the screen, into the hopper
         g.scale(1 / k, 1 / k); belt(5200, 2500, 700 * k, 6300 * k, 1);
       });
-      sign(hx - P(7700 + (k - 1) * 2600), gy - P(6300 * k), 'CONE');
+      sign(hx - P(7700 + (k - 1) * 2600), gy - P(6300 * k), 'CONE', 1);
     }
     // the transformer station: a fenced yard with a transformer, insulators and a pylon carrying the line in
     if (up.power) at(powerX(sim), gy, 0, () => {
@@ -1359,7 +1359,7 @@ const Render = (() => {
       ctx.fillStyle = Look.on ? sh(cx - Pm(900), 0, cx + Pm(900), 0, '#c3cad0', '#7d868d', '#2c3138') : '#6a7378'; ctx.beginPath(); ctx.moveTo(cx - Pm(900), gy); ctx.lineTo(cx - Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(700), gy - Pm(1900)); ctx.lineTo(cx + Pm(900), gy); ctx.closePath(); ctx.fill();
       ctx.fillStyle = Look.on ? sh(cx - Pm(500), 0, cx + Pm(500), 0, '#a9b1b8', '#5d666d', '#1f2329') : '#4c5458'; ctx.beginPath(); ctx.moveTo(cx - Pm(500), gy - Pm(1900)); ctx.lineTo(cx, gy - Pm(2500)); ctx.lineTo(cx + Pm(500), gy - Pm(1900)); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#2b2c2e'; ctx.lineWidth = Math.max(2, Pm(200)); ctx.beginPath(); ctx.moveTo(cx + Pm(400), gy - Pm(2400)); ctx.lineTo(spots[1].x, spots[1].y); ctx.stroke();
-      sign(cx, gy - Pm(2700), 'CONE');
+      sign(cx, gy - Pm(2700), 'CONE', 1);
     }
     if (sim.up.hsi && !sim.up.kjegle) {
       // horizontal shaft impactor: a boxy housing with the rotor and blow bars behind an inspection door
@@ -2329,8 +2329,8 @@ const Render = (() => {
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
     const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 206 : 0);   // over the gauges when they stand in a row
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
-    // the label stays at least ~10.5 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
-    const fs = Math.max(17, 10.5 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
+    // the label stays at least 13 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
+    const fs = Math.max(17, 13 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
     ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
     ctx.fillStyle = 'rgba(14,15,17,.55)'; ctx.fillRect(x - 8, y - 12 - fs, Math.max(len, ctx.measureText(lab).width) + 16, fs + 22);
     ctx.fillStyle = '#f1ece2'; ctx.fillRect(x, y, len, 4);

@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – lyden etter en tur ut av appen (tilbakemelding, iPhone; bare `main`)
+- På iPhone bygges lyden på nytt ved første trykk etter at spilleren kommer tilbake, som etter reklame. De ferdige lydene gjenbrukes, så det tar ingen tid. På andre telefoner skjer det bare hvis lyden står stille. Ny test: `sound_back_test`. Ikke prøvd på en ekte iPhone.
+
+## 28.12.2026 – større tekst i hele spillet (Ørjan 18.03; bare `main`)
+- Alle tekster er målt på 390 og 320 px brede telefoner. Minste etikett var 9–10 px, nå 12 (11,5 på de aller smaleste telefonene). Vanlig tekst er minst 14 og knapper minst 13,5. Målestokken er 13.
+- Sjekket på engelsk, tysk, russisk og fransk at teksten får plass. Regel: ny tekst i `shell.html` skal ha `max(12px, …)` eller mer.
+- `2d38446` (skilt, slitedeler, lydfeil) lagt på `live` med Ørjans ja kl. 18.03.
+
 ## 28.12.2026 – feil ved slegge i kjegla (fra spillerstatistikken; bare `main`)
 - «The provided value is non-finite»: et slag på en stein i kjegla sendte lyden uten vekt, og bildet ble hoppet over. Rettet i kjegla, og lydkoden hopper nå over en lyd med ugyldige tall i stedet for å stoppe bildet. Ny test: `sound_nan_test`.
 

@@ -259,7 +259,11 @@ const Sound = (() => {
     // background (Capacitor 'pause' – the web view does not always fire visibilitychange), wake it again when it comes back
     // (12.12b) also silence the output first: on some Android web views suspend() alone did not stop it
     const sleep = () => { try { if (out) { out.gain.cancelScheduledValues(0); out.gain.value = 0; } if (ac && ac.state === 'running') suspendAc(); } catch (e) {} };
-    const wake = () => { try { if (out) out.gain.value = on ? GAIN : 0; } catch (e) {} unlock(); };
+    const wake = () => { try { if (out) out.gain.value = on ? GAIN : 0; } catch (e) {} away = true; unlock(); };
+    // (28.12) back from another app: an iPhone can say 'running' and still be silent. So the first touch builds a new context there, as after an ad, with the finished
+    // sounds taken along (no work, no pause). On other phones only when the clock of the old one stands still
+    const back = () => { if (!away || !ac || !on || document.hidden) return; away = false; if (IOS) { reset(true); return; } const a = ac, t = a.currentTime; setTimeout(() => { if (ac === a && on && !document.hidden && !(a.state === 'running' && a.currentTime > t)) again = true; }, 700); };
+    for (const ev of ['touchend', 'click']) document.addEventListener(ev, () => { if (again) { again = false; reset(true); } else back(); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
     addEventListener('pagehide', sleep);
     try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', sleep); AP.addListener('resume', wake); } } catch (e) {}
@@ -312,6 +316,7 @@ const Sound = (() => {
     B(() => { banks.scrape = [scrape(0.22), scrape(0.3), scrape(0.4)]; });
     B(() => { banks.motorLoop = motorLoop(); banks.feederLoop = feederLoop(); banks.dieselLoop = dieselLoop(); });
     B(() => { banks.chain = Array.from({ length: 3 }, () => modal(0.3, plateModes(2600 + rnd() * 800, 0.05, 5), 0.001, 0.9)); });
+    if (kept && kept.SR === SR) { banks = kept.banks; steps.length = 0; } kept = null;
     let i = 0; const g0 = ++gen;
     const run = () => {
       if (g0 !== gen) return;
@@ -354,7 +359,8 @@ const Sound = (() => {
   const GAIN = 2.2;
   // sound off: the output fades, and a second later the whole context is suspended (the oscillators, noise
   // loops, reverb and compressors then cost nothing); turning it on again (a tap) wakes it
-  let mutedT = 0;
+  let mutedT = 0, away = false, again = false, kept = null;
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function setOn(v) { on = v; mutedT = 0; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); if (v && ac && ac.state !== 'running') { try { resumeAc(); } catch (e) { /* ignore */ } } }
 
   function play(b, o = {}) {
@@ -608,9 +614,9 @@ const Sound = (() => {
   }
   // after a full-screen ad (studio kit hook audioReset): iOS can leave the old context silent, so build a new one.
   // It may start suspended; the first tap resumes it (hook/unlock above).
-  function reset() {
+  function reset(keep) {
     if (!ac) return;
-    const old = ac; ac = null; ready = false; master = null; out = null; buses = {}; banks = {}; live = {}; voices = 0;
+    const old = ac; kept = keep === true && ready ? { SR, banks } : null; machOn = false; ac = null; ready = false; master = null; out = null; buses = {}; banks = {}; live = {}; voices = 0;
     try { old.close(); } catch (e) { /* ignore */ }
     init();
   }
