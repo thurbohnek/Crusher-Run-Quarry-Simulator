@@ -1480,11 +1480,23 @@
   // (28.12) why no video came: Google's own answer (3: none to show right now, 2: no net, 1: asked too often) goes to the statistics, and the button waits a little before the next try
   let adHear = false; function hearAds() { if (adHear) return; try { const A = Studio.plugin && Studio.plugin('AdMob'); if (!A || !A.addListener) return; adHear = true; for (const [n, w] of [['FailedToLoad', 'load'], ['FailedToShow', 'show']]) { const h = A.addListener('onRewardedVideoAd' + n, (e) => studioEv('ad-fail', { w, c: e && e.code, m: String(e && e.message || '').slice(0, 100) })); if (h && h.catch) h.catch(() => {}); } } catch (e) { /* the video goes on without */ } }
   const VID_WAIT = 20; function vidWait(b) { const t0 = b.textContent, src = I18N.srcOf(b) || t0; let n = VID_WAIT; b.disabled = true; const tick = () => { if (!b.isConnected) return; if (n <= 0) { b.textContent = src; b.disabled = false; return; } b.textContent = `No video right now. Try again in ${n--} s`; setTimeout(tick, 1000); }; tick(); }
-  async function watchVideo(k) {
-    hearAds();
-    for (let i = 0; i < 200 && Studio.ads && Studio.ads.busy; i++) await new Promise(r => setTimeout(r, 250));
-    let tm = 0; const late = new Promise(r => { tm = setTimeout(() => r('late'), VID_MAX()); });
-    try { return await Promise.race([Promise.resolve(k.ads.rewarded()).then(x => !!x), late]); } finally { clearTimeout(tm); }
+  // (28.12, Ørjan: "terrible that they get no ad when they want one") Google does not always have a video. Then the game looks again, three times in all, and if there still is none
+  // the player gets the bonus without it ('gift'): he did what was asked of him. GIFTS times a day, so that a phone that blocks ads does not live on it
+  const GIFTS = 3; let hush = false;
+  function gift() { const d = new Date().toDateString(); let g = null; try { g = JSON.parse(localStorage.getItem('rc_gift')); } catch (e) {} if (!g || g.d !== d) g = { d, n: 0 }; if (g.n >= GIFTS) return false; g.n++; try { localStorage.setItem('rc_gift', JSON.stringify(g)); } catch (e) { return false; } return true; }
+  async function watchVideo(k, b) {
+    hearAds(); for (let i = 0; i < 200 && Studio.ads && Studio.ads.busy; i++) await new Promise(r => setTimeout(r, 250));
+    let tm = 0; const t0 = performance.now(), late = new Promise(r => { tm = setTimeout(() => r('late'), VID_MAX()); }), src = b && I18N.srcOf(b.firstChild || b);
+    try {
+      for (let n = 1; ; n++) {
+        const n0 = kitMsgN; hush = true; let ok; try { ok = await Promise.race([Promise.resolve(k.ads.rewarded()).then(x => !!x), late]); } finally { hush = false; }
+        if (ok || !kitSaid(n0, /No video/)) return ok;
+        if (n >= 3 || performance.now() - t0 > 20000) break;
+        if (b && b.isConnected) b.textContent = 'Looking for a video …'; await new Promise(r => setTimeout(r, 4000));
+      }
+      if (gift()) { studioEv('ad', { what: 'gift' }); return 'gift'; }
+      toast('No video is ready right now. Try again in a moment.', 2600); return false;
+    } finally { clearTimeout(tm); if (b && b.isConnected && src) b.textContent = src; }
   }
   // what the kit itself has told the player (its own toast: "No video is ready right now", "Purchases restored" …), so
   // the game does not say it a second time. The kit's toast is still the one shown.
@@ -1578,16 +1590,16 @@
       const k = kitAds(); if (!k || rep.vid || adOn) return;
       const add = rep.baseIncome ?? rep.income, own = ownPay();   // the amount the button offered. With Double Pay the pay is doubled already: the video is a bonus of one ordinary pay
       $('bVid').disabled = true; adOn = true;
-      const n0 = kitMsgN; let ok = false; try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
-      if (ok !== true || rep.vid) {
+      const n0 = kitMsgN; let ok = false; try { ok = await watchVideo(k, $('bVid')); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
+      const free = ok === 'gift'; if (ok !== true && !free || rep.vid) {
         if ($('bVid')) { if (!rep.vid && kitSaid(n0, /No video/)) vidWait($('bVid')); else $('bVid').disabled = false; }
         if (!rep.vid && mode === 'report' && lastReport === rep && (ok === 'late' || !kitSaid(n0))) adCard('No bonus this time', '', ok === 'late' ? 'The video did not load, so nothing was added. Today\'s pay is already in the account, and you can try the video again.' : 'The video did not finish, so nothing was added. Today\'s pay is already in the account, and you can try the video again.', false);   // when the kit has already said "No video is ready", that is the one message
         return;
       }
-      rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push([own ? 'Video bonus' : 'Video bonus: pay doubled', add]);
-      Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'shift-pay' });
+      rep.vid = 1; save.money += add; rep.money = save.money; rep.netDay += add; rep.lines.push([own || free ? 'Video bonus' : 'Video bonus: pay doubled', add]);
+      Career.store(save); Sound.ui('cash'); if (!free) studioEv('ad', { what: 'shift-pay' });
       if (mode === 'report' && lastReport === rep) { const top = $('ovMain').scrollTop; showReport(rep, early); $('ovMain').scrollTop = top; }   // not when the player has left the report while the video loaded
-      adCard(own ? 'Bonus added' : 'Pay doubled', '+' + kr(add), 'Added to the account. You now have ' + kr(save.money) + '.', true);
+      adCard(own ? 'Bonus added' : 'Pay doubled', '+' + kr(add), free ? 'There was no video to show, so you get the bonus anyway.' : 'Added to the account. You now have ' + kr(save.money) + '.', true);
     };
     if ($('bNewOrd')) $('bNewOrd').onclick = () => { $('bOff').click(); if (mode === 'office') goRequests(); };
     $('bOff').onclick = () => { if (pendingFinale) { pendingFinale = false; finale(); return; } if (save.over) gameOver(); else { const seen = save.lastSeen; tab = 'overview'; office(); $('ovMain').scrollTop = 0; awayCheck(seen); } };   // awayCheck: the app may have waited in the background on the report
@@ -1613,10 +1625,10 @@
       b.onclick = async () => {
         const k = kitAds(); if (!k || adOn || a.vid) return;
         b.disabled = true; adOn = true; let ok = false;
-        try { ok = await watchVideo(k); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
-        if (ok !== true || a.vid) { b.disabled = false; b.textContent = ok === 'late' ? 'The video did not load. Try again?' : 'The video did not finish. Try again?'; return; }
-        a.vid = 1; Career.addStock(save, a.prod); Career.store(save); Sound.ui('cash'); studioEv('ad', { what: 'away' });
-        adCard('Tonnes doubled', '+' + tt(a.t * 2) + ' t', 'The crew\'s output is doubled. It is all in the stockpile.', true);
+        try { ok = await watchVideo(k, b); } catch (e) {} finally { setTimeout(() => { adOn = false; }, 1000); }
+        const free = ok === 'gift'; if (ok !== true && !free || a.vid) { b.disabled = false; b.textContent = ok === 'late' ? 'The video did not load. Try again?' : 'The video did not finish. Try again?'; return; }
+        a.vid = 1; Career.addStock(save, a.prod); Career.store(save); Sound.ui('cash'); if (!free) studioEv('ad', { what: 'away' });
+        adCard('Tonnes doubled', '+' + tt(a.t * 2) + ' t', free ? 'There was no video to show, so you get the bonus anyway.' : 'The crew\'s output is doubled. It is all in the stockpile.', true);
         if (mode === 'office') renderOffice();
       };
     }
@@ -2672,7 +2684,7 @@
     Studio.hooks.grant = (id) => { ownN++; if (id === PAY_PID) own(true); };
     Studio.hooks.owned = (id) => { ownN++; if (id === PAY_PID) own(false); };
     // the kit's own toast stays as it is (its look, above the kit's dialogs); the game only notes that the kit said something
-    Studio.hooks.toast = (text, ms) => { kitMsgN++; kitMsg = String(text || ''); const h = Studio.hooks.toast; Studio.hooks.toast = null; try { Studio.toast(text, ms); } finally { Studio.hooks.toast = h; } };
+    Studio.hooks.toast = (text, ms) => { kitMsgN++; kitMsg = String(text || ''); if (hush && /No video/.test(kitMsg)) return; const h = Studio.hooks.toast; Studio.hooks.toast = null; try { Studio.toast(text, ms); } finally { Studio.hooks.toast = h; } };
     Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report' && mode !== 'finale';   // a quiet live update never cuts off a paused shift or its report

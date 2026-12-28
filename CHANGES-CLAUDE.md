@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – ingen video, bonus likevel (Ørjan 21.58; bare `main`)
+- Finnes det ingen bonusvideo, leter spillet tre ganger (ca. 10 s). Kommer det fortsatt ingen, får spilleren bonusen uten video, opptil 3 ganger om dagen (`GIFTS`). Gjelder skiftbonus og «while you were away». Statistikk: `ad` med `what: 'gift'`.
+
 ## 28.12.2026 – «No video is ready»: årsaken i statistikken (video fra iPhone-testeren; bare `main`)
 - Googles svar når en bonusvideo ikke kommer, sendes nå som `ad-fail` (c: 3 = ingen reklame å vise, 2 = nettverk, 1 = ugyldig forespørsel eller for mange). Knappen teller ned 20 s før neste forsøk.
 - Til den felles chatten: kitet (`40-ads.js`) henter videoen først når spilleren trykker. Henter det den på forhånd, kan knappen skjules når det ikke finnes noen video.

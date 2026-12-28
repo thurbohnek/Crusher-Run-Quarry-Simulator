@@ -2128,5 +2128,7 @@ texts: {
 "The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Le tapis transporte la pierre qui sort du concasseur, et le tas grandit quand elle tombe.",
 "New liners in the cone": "Blindages neufs dans le cône",
 "The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Le cône doit rester vide et arrêté environ 40 minutes. À l'Atelier, entre deux postes, aucun temps n'est perdu.",
-"No video right now. Try again in {n0} s": "Pas de vidéo pour le moment. Réessayez dans {n0} s"
+"No video right now. Try again in {n0} s": "Pas de vidéo pour le moment. Réessayez dans {n0} s",
+"Looking for a video …": "Recherche d'une vidéo …",
+"There was no video to show, so you get the bonus anyway.": "Il n'y avait pas de vidéo : vous recevez quand même le bonus."
 } });

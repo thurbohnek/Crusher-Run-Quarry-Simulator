@@ -2126,5 +2126,7 @@ texts: {
 "The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Лента несёт камень, который выходит из дробилки, и куча растёт, когда он падает.",
 "New liners in the cone": "Новая футеровка в конусе",
 "The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Конусная дробилка должна стоять пустой около 40 минут. В разделе Мастерская между сменами время не теряется.",
-"No video right now. Try again in {n0} s": "Сейчас видео нет. Повторите через {n0} с"
+"No video right now. Try again in {n0} s": "Сейчас видео нет. Повторите через {n0} с",
+"Looking for a video …": "Ищем видео …",
+"There was no video to show, so you get the bonus anyway.": "Видео не нашлось, поэтому бонус ваш и без него."
 } });

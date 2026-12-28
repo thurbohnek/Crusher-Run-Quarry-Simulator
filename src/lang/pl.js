@@ -2124,5 +2124,7 @@ texts: {
 "The belt carries the stone that comes out of the crusher, and the pile grows as it lands.": "Taśma niesie kamień, który wychodzi z kruszarki, a hałda rośnie, gdy na nią spada.",
 "New liners in the cone": "Nowe okładziny w stożku",
 "The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.": "Kruszarka stożkowa musi stać pusta i zatrzymana przez około 40 minut. W Warsztacie między zmianami nie traci się czasu.",
-"No video right now. Try again in {n0} s": "Brak filmu. Spróbuj ponownie za {n0} s"
+"No video right now. Try again in {n0} s": "Brak filmu. Spróbuj ponownie za {n0} s",
+"Looking for a video …": "Szukam filmu …",
+"There was no video to show, so you get the bonus anyway.": "Nie było filmu, więc i tak dostajesz premię."
 } });
