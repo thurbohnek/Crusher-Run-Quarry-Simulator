@@ -30,18 +30,20 @@
     const more = sim.settings; sim.settings = () => Object.assign({ css: sim.set.css, rpm: sim.set.rpm, auto: !!sim.set.auto, tph: Math.round(sim.set.tph || 0) }, more ? more.call(sim) : {}, { size });
     return sim;
   }
-  const M0 = (s) => s.m.state;
+  const M0 = (s) => s.m.state, fitMin = (s) => Math.max(1, Math.ceil(s.fitT / ConeSim.FIT * 40));
   // what Clear puts right: a tripped motor, or a stone that is stuck. Clear lies under More, so both say so (`now`: game.js staUi)
   const needClear = (s) => s.has('hydro') && !(s.clearing > 0) && (M0(s) === 'trip' || !!s.jam);
   const BIG = 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.', BIG0 = 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.';
   const TRIPPED = 'The motor has tripped. Tap More, then Clear. Then Start.';
   function start(s) {
     if (M0(s) === 'run') { s.stop(); return null; }
+    if (s.fitT > 0) return ['The fitters are still at work.', 'warn'];
     if (M0(s) === 'trip') return [s.has('hydro') ? TRIPPED : Stuck.tripText(s), 'bad'];
     if (s.clearing > 0) return ['Wait until the bowl is down again.', 'warn'];
     s.start(); return null;
   }
   function tip(s) {
+    if (s.fitT > 0) return ['New liners: the fitters are at work, about ' + fitMin(s) + ' min left.', ''];
     const M = s.m, J = needClear(s) && M.state !== 'trip' && !(s.note && s.time < s.note[1]) && s.jam; if (J) return [J.tool === 'hammer' ? 'A block is stuck. Split it, or tap More, then Clear.' : 'A slab is wedged fast. Tap More, then Clear.', 'bad'];
     const st = Stuck.tip(s); if (st) return st; const big = s.bigOn && !(s.up && s.up.breaker) && M.state === 'run' ? s.fv > 1 || s.set.tph > 0 ? BIG : BIG0 : null; if (big) return [big, 'warn'];   // it can be split up there, before it makes trouble (with the sledge: the breaker takes its place on the button, and its boom does not reach the feeder)
     if (M.state === 'trip') return [TRIPPED, 'bad'];
@@ -62,7 +64,7 @@
     if (!s.loader.busy && s.waiting() < 0.12) return [s.set.auto ? 'The dumper is on its way.' : 'The hopper is empty. Tip a load.', s.set.auto ? '' : 'warn'];
     if (!(s.set.tph > 0)) return ['The feeder stands still.', 'warn'];
     if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Speed up the feeder.', 'warn'];
-    if (s.wear > 0.8) return ['The liners are nearly worn out. Change them.', 'warn'];
+    if (s.wear > 0.8) return ['The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.', 'warn'];
     if (s.cssTrue > s.tier.cssStd * 1.2 && s.set.css >= s.tier.cssStd) return ['Worn liners leave a wide gap. Close the setting a little.', 'warn'];
     if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. Running well.', ''];
     return ['Filling the chamber.', ''];
@@ -81,9 +83,9 @@
         { id: 'rpm', lab: 'Speed', min: Math.round(s.tier.rpm * 0.7 / 10) * 10, max: Math.round(s.tier.rpm * 1.25 / 10) * 10, step: 10, get: () => s.set.rpm, set: (v) => s.setRpm(v), show: (v) => `${n(v)} <small>rpm</small>` }
       ],
       btns: (s) => [
-        { t: () => M0(s) === 'run' ? 'Stop' : 'Start', small: () => M0(s) === 'trip' ? 'clear first' : 'crusher', cls: () => M0(s) === 'run' ? 'red' : M0(s) === 'stop' && !(s.clearing > 0) ? 'green' : '', on: () => start(s) },
+        { t: () => M0(s) === 'run' ? 'Stop' : 'Start', small: () => s.fitT > 0 ? 'locked out' : M0(s) === 'trip' ? 'clear first' : 'crusher', cls: () => M0(s) === 'run' ? 'red' : M0(s) === 'stop' && !(s.clearing > 0) && !(s.fitT > 0) ? 'green' : '', on: () => start(s) },
         ...(s.has('hydro') ? [{ t: 'Clear', small: 'lift the bowl', cls: () => needClear(s) ? 'call now' : '', on: () => s.clear() ? ['The cylinders lift the bowl. The chamber empties onto the belt.', 'warn'] : null }] : []),
-        ...(s.reline ? [{ t: 'New liners', small: () => `${Math.round((s.wear || 0) * 100)}% worn`, cls: () => s.wear > 0.85 ? 'call' : '', on: () => { s.reline(); return 'New liners in the head and the bowl.'; } }] : [])
+        ...(s.reline ? [{ t: 'New liners', small: () => s.fitT > 0 ? `${fitMin(s)} min left` : `${Math.round((s.wear || 0) * 100)}% worn`, cls: () => s.wear > 0.85 ? 'call' : '', on: () => { const no = s.relineNo(); if (no) return [no, 'warn']; s.reline(); return 'Locked out. The fitters change the liners: about 40 minutes.'; } }] : [])
       ],
       gauges: (s) => [
         { lab: 'Motor', sub: '', get: () => s.loadS || 0, max: 1.5, band: null, hot: 1.02 },

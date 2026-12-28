@@ -1211,5 +1211,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'Er ist 1,8 m groß und zeigt, wie groß der Brecher ist.',
 "See how big the crusher is": "Sieh, wie groß der Brecher ist",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Ein 1,8 m großer Bediener steht daneben. In den Optionen kannst du ihn ausblenden.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Mit „Doppelter Lohn“ kommt keine Werbung von selbst. Das Bonusvideo nach einer Schicht ist freiwillig."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Mit „Doppelter Lohn“ kommt keine Werbung von selbst. Das Bonusvideo nach einer Schicht ist freiwillig.",
+"The motor has tripped. Clear it first.": "Der Motor hat ausgelöst. Erst räumen.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Aufgeber auf 0, leer laufen lassen und Stopp drücken. Niemand wechselt Mäntel in einem laufenden Brecher.",
+"There is stone in the chamber. Tap Clear first.": "Im Brechraum liegt Gestein. Erst auf Räumen tippen.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "Im Brechraum liegt Gestein. Starten, leer laufen lassen und wieder stoppen.",
+"New liners: the fitters are at work, about {n0} min left.": "Neue Mäntel: Die Monteure arbeiten, noch etwa {n0} Min.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "Die Mäntel sind fast verschlissen. Nach der Schicht in der Werkstatt wechseln, oder den Brecher stoppen und es jetzt tun.",
+"{n0} min left": "noch {n0} Min.",
+"Locked out. The fitters change the liners: about 40 minutes.": "Gesperrt. Die Monteure wechseln die Mäntel: etwa 40 Minuten.",
+"Cone liners": "Kegelmäntel",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Zwischen den Schichten kostet der Wechsel keine Zeit. In der Schicht muss der Brecher etwa 40 Minuten leer und gesperrt stehen. Bezahlt werden die Mäntel pro gebrochener Tonne."
 } });

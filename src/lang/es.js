@@ -2097,5 +2097,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'Mide 1,8 m y muestra lo grande que es la trituradora.',
 "See how big the crusher is": "Mira lo grande que es la trituradora",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Un operario de 1,8 m está a su lado. Puedes ocultarlo en Ajustes.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Con la Paga doble no aparece ningún anuncio por sí solo. El vídeo de bonificación tras un turno es opcional."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Con la Paga doble no aparece ningún anuncio por sí solo. El vídeo de bonificación tras un turno es opcional.",
+"The motor has tripped. Clear it first.": "El motor ha saltado. Primero hay que vaciarla.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Pon Alimentador a 0, deja que se vacíe y pulsa Parar. Nadie cambia forros en una trituradora en marcha.",
+"There is stone in the chamber. Tap Clear first.": "Hay piedra en la cámara. Toca Vaciar primero.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "Hay piedra en la cámara. Arráncala, deja que se vacíe y párala otra vez.",
+"New liners: the fitters are at work, about {n0} min left.": "Forros nuevos: los montadores trabajan, quedan unos {n0} min.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "Los forros están casi gastados. Cámbialos en el Taller después del turno, o para la trituradora y hazlo ahora.",
+"{n0} min left": "quedan {n0} min",
+"Locked out. The fitters change the liners: about 40 minutes.": "Bloqueada. Los montadores cambian los forros: unos 40 minutos.",
+"Cone liners": "Forros del cono",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre turnos no se pierde tiempo. Durante el turno, la trituradora debe estar vacía y bloqueada unos 40 minutos. Los forros se pagan por tonelada triturada."
 } });

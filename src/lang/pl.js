@@ -2103,5 +2103,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'Ma 1,8 m wzrostu i pokazuje, jak duża jest kruszarka.',
 "See how big the crusher is": "Zobacz, jak duża jest kruszarka",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Obok stoi operator o wzroście 1,8 m. Możesz go wyłączyć w Ustawieniach.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Z podwójną wypłatą żadna reklama nie pojawia się sama. Film z premią po zmianie jest dobrowolny."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Z podwójną wypłatą żadna reklama nie pojawia się sama. Film z premią po zmianie jest dobrowolny.",
+"The motor has tripped. Clear it first.": "Silnik się wyłączył. Najpierw opróżnij kruszarkę.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Ustaw Podajnik na 0, poczekaj, aż się opróżni, i naciśnij Stop. Nikt nie wymienia okładzin w pracującej kruszarce.",
+"There is stone in the chamber. Tap Clear first.": "W komorze jest kamień. Najpierw stuknij Opróżnij.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "W komorze jest kamień. Uruchom ją, poczekaj, aż się opróżni, i znów zatrzymaj.",
+"New liners: the fitters are at work, about {n0} min left.": "Nowe okładziny: monterzy pracują, zostało ok. {n0} min.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "Okładziny są prawie zużyte. Wymień je w zakładce Warsztat po zmianie albo zatrzymaj kruszarkę i zrób to teraz.",
+"{n0} min left": "zostało {n0} min",
+"Locked out. The fitters change the liners: about 40 minutes.": "Zablokowana. Monterzy wymieniają okładziny: około 40 minut.",
+"Cone liners": "Okładziny stożka",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Między zmianami nie traci się czasu. W trakcie zmiany kruszarka musi stać pusta i zablokowana przez około 40 minut. Za okładziny płaci się od pokruszonej tony."
 } });

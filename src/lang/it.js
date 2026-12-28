@@ -2097,5 +2097,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'È alto 1,8 m e mostra quanto è grande il frantoio.',
 "See how big the crusher is": "Guarda quanto è grande il frantoio",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Accanto c'è un operatore alto 1,8 m. Puoi nasconderlo nelle Opzioni.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Con la Paga doppia nessuna pubblicità parte da sola. Il video bonus dopo un turno è facoltativo."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Con la Paga doppia nessuna pubblicità parte da sola. Il video bonus dopo un turno è facoltativo.",
+"The motor has tripped. Clear it first.": "Il motore è scattato. Prima bisogna svuotarlo.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Porta Alimentaz. a 0, fallo girare a vuoto e premi Stop. Nessuno cambia i rivestimenti in un frantoio in marcia.",
+"There is stone in the chamber. Tap Clear first.": "C'è pietra nella camera. Prima tocca Svuota.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "C'è pietra nella camera. Avvialo, lascialo svuotare e fermalo di nuovo.",
+"New liners: the fitters are at work, about {n0} min left.": "Rivestimenti nuovi: i montatori sono al lavoro, ancora circa {n0} min.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "I rivestimenti sono quasi consumati. Cambiali in Officina dopo il turno, oppure ferma il frantoio e fallo ora.",
+"{n0} min left": "ancora {n0} min",
+"Locked out. The fitters change the liners: about 40 minutes.": "Bloccato. I montatori cambiano i rivestimenti: circa 40 minuti.",
+"Cone liners": "Rivestimenti del cono",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Tra un turno e l'altro non si perde tempo. Durante il turno il frantoio deve restare vuoto e bloccato per circa 40 minuti. I rivestimenti si pagano per tonnellata frantumata."
 } });

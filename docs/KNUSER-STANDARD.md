@@ -45,6 +45,11 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 - Clear må tømme maskinen helt, også store blokker. Etterpå sier spillet hva neste steg er.
 - Samme melding kommer ikke igjen og igjen. Den forsvinner når den ikke lenger stemmer.
 
+### Slitedeler (28.12.2026)
+- **Slitedeler byttes aldri på en maskin som går.** Den må være stoppet, tom og låst ute. Går den, eller er det stein i kammeret, sier knappen hva som må gjøres først.
+- Bytte midt i skiftet tar ca. 40 minutter av skiftet (12,5 s spilletid, som toggle-plata). Panelet viser hvor lenge det er igjen, og Start og Clear er sperret så lenge.
+- Mellom skiftene byttes de i Workshop uten tapt tid. Spillet sier fra i god tid, så det lønner seg å planlegge.
+
 ## 6. Stål, magnet og detektor
 - Stål i maskinen er et eget problem: motoren stanser, og stålet må ut med kjettingen.
 - Magnet og metalldetektor forklarer hva de gjør, hva de ikke kan gjøre, og viser når de tar noe.

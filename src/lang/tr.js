@@ -2053,5 +2053,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'Boyu 1,8 m ve kırıcının ne kadar büyük olduğunu gösterir.',
 "See how big the crusher is": "Kırıcının ne kadar büyük olduğunu gör",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Yanında 1,8 m boyunda bir operatör duruyor. Onu Ayarlar'dan kapatabilirsin.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Çift Kazanç ile hiçbir reklam kendiliğinden çıkmaz. Vardiya sonrası bonus videosu isteğe bağlıdır."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Çift Kazanç ile hiçbir reklam kendiliğinden çıkmaz. Vardiya sonrası bonus videosu isteğe bağlıdır.",
+"The motor has tripped. Clear it first.": "Motor koruması attı. Önce boşalt.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Besleyici ayarını 0 yap, boşalmasını bekle ve Durdur düğmesine bas. Çalışan kırıcıda kimse astar değiştirmez.",
+"There is stone in the chamber. Tap Clear first.": "Haznede taş var. Önce Temizle düğmesine dokun.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "Haznede taş var. Çalıştır, boşalmasını bekle ve yeniden durdur.",
+"New liners: the fitters are at work, about {n0} min left.": "Yeni astarlar: montajcılar çalışıyor, yaklaşık {n0} dk kaldı.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "Astarlar neredeyse bitti. Vardiyadan sonra Atölye bölümünde değiştir ya da kırıcıyı durdurup şimdi yap.",
+"{n0} min left": "{n0} dk kaldı",
+"Locked out. The fitters change the liners: about 40 minutes.": "Kilitlendi. Montajcılar astarları değiştiriyor: yaklaşık 40 dakika.",
+"Cone liners": "Koni astarları",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Vardiya aralarında zaman kaybı olmaz. Vardiyada kırıcının yaklaşık 40 dakika boş ve kilitli durması gerekir. Astarların ücreti kırılan ton başına ödenir."
 } });

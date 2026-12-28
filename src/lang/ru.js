@@ -2105,5 +2105,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'Его рост 1,8 м, и по нему видно, какая большая дробилка.',
 "See how big the crusher is": "Видно, насколько велика дробилка",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Рядом стоит оператор ростом 1,8 м. Его можно убрать в настройках.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "С двойной оплатой реклама не появляется сама. Бонусное видео после смены — по желанию."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "С двойной оплатой реклама не появляется сама. Бонусное видео после смены — по желанию.",
+"The motor has tripped. Clear it first.": "Сработала защита двигателя. Сначала очистите дробилку.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Поставьте Питатель на 0, дайте дробилке опустеть и нажмите Стоп. Никто не меняет футеровку в работающей дробилке.",
+"There is stone in the chamber. Tap Clear first.": "В камере камень. Сначала нажмите Очистить.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "В камере камень. Запустите, дайте опустеть и снова остановите.",
+"New liners: the fitters are at work, about {n0} min left.": "Новая футеровка: монтажники работают, осталось около {n0} мин.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "Футеровка почти изношена. Замените её после смены в разделе Мастерская или остановите дробилку и сделайте это сейчас.",
+"{n0} min left": "осталось {n0} мин",
+"Locked out. The fitters change the liners: about 40 minutes.": "Заблокирована. Монтажники меняют футеровку: около 40 минут.",
+"Cone liners": "Футеровка конуса",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Между сменами время не теряется. Во время смены дробилка должна стоять пустой и заблокированной около 40 минут. За футеровку платят с каждой раздробленной тонны."
 } });

@@ -510,7 +510,7 @@
     if (tab === 'quarries' && !quarriesOn()) tab = 'overview';
     const w = Career.weather(save, save.day);
     const wIcon = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[w.kind];
-    const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop' + (Career.wornParts(save).length ? ' (!)' : '')], ['equipment', 'Equipment'], ...(quarriesOn() ? [['quarries', 'Quarries' + (Career.ownCount(save) > 1 ? ` (${Career.ownCount(save)})` : '')]] : []), ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
+    const tabs = [['overview', 'Overview'], ['orders', 'Orders' + (save.offers.length ? ` (${save.offers.length})` : '')], ['workshop', 'Workshop' + (Career.wornParts(save).length || save.up.kjegle && Career.coneState(save, save.up.cone || 0) < 0.2 ? ' (!)' : '')], ['equipment', 'Equipment'], ...(quarriesOn() ? [['quarries', 'Quarries' + (Career.ownCount(save) > 1 ? ` (${Career.ownCount(save)})` : '')]] : []), ['bank', 'Bank'], ['hb', 'Handbook'], ['set', 'Settings']];
     ov.innerHTML = `
       <div class="ofhead">
         <div class="row" style="justify-content:space-between"><span class="lab">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · ${Career.ownCount(save) > 1 ? Career.QUARRIES[save.quarry || 0].name + ' · ' : ''}day ${save.day}</span><span class="lab">${wIcon}, ${w.temp} °C${(() => { const m = Career.month(save.day); if (Render.sunrise(m) > 7.2 || Render.sunset(m) < 17) { const hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); return ' · daylight ' + hm(Render.sunrise(m)) + '–' + hm(Render.sunset(m)); } return ''; })()}</span></div>
@@ -832,6 +832,7 @@
         <button class="btn sm" id="bPlatesMn">22% Mn plates · ${kr(Math.round(T.plates * 1.6))}</button></div>
         <div class="spec">${save.hiMn ? 'Fitted now: high-manganese (22% Mn) plates, about 40% longer life.' : 'Fitted now: standard 14% Mn plates. The 22% Mn plates cost 60% more and last about 40% longer: worth it in hard, abrasive rock.'}</div>
       </div>
+      ${save.up.kjegle ? `<h3>Cone liners</h3><div class="card">${meter(Career.coneState(save, save.up.cone || 0), CONES[save.up.cone || 0].name)}<div class="d">Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.</div><div class="row"><button class="btn sm" id="bLiners" ${Career.coneState(save, save.up.cone || 0) > 0.995 ? 'disabled' : ''}>New liners</button></div></div>` : ''}
       <h3>Guard plate</h3>
       <div class="card">${meter(save.guard ?? 1, 'Plate over flywheel and eccentric shaft')}<div class="d">Stops rock tipping over behind the swing jaw. It takes the blows when the hopper is overfilled. If it's smashed, rock can fall onto the shaft and the belt.</div><div class="row"><button class="btn sm ${(save.guard ?? 1) < 0.5 ? 'pri' : ''}" id="bGuard" ${(save.guard ?? 1) >= 1 ? 'disabled' : ''}>New plate · ${kr([9000, 16000, 30000, 52000, 76000][save.tier])}</button></div></div>
       <h3>Drive</h3>
@@ -843,7 +844,7 @@
     const sld = $('iCss');
     sld.oninput = () => { save.css = +sld.value; $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = makes(); Career.store(save); };
     const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
-    act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
+    act('bLiners', () => Career.newLiners(save)); act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
     for (const k in Sim.BLAST) act('bBl_' + k, () => { save.blastPlan = k; return 'ok'; });
     for (const o of Career.SORTS) act('bSort_' + o.k, () => { save.armourSort = o.k; return 'ok'; });
     act('bStrip', () => { save.strip = !save.strip; return 'ok'; });
@@ -2085,7 +2086,7 @@
   // stone comes out of the jaw: it turns, and no slab lies across it. (Not bridging(): while he is away the jaw's stones stand still, and one that rests in the mouth means nothing)
   const jawGives = () => jawLive() && !sim.wedge && !(sim.rate && sim.rate.hold);
   const jawLive = () => sim.m.state === 'run' || sim.m.state === 'relief';
-  const staState = (m, clearing) => m.state === 'trip' || m.state === 'broken' ? ['Tripped', 'bad'] : m.state === 'stop' ? ['Stopped', 'stop'] : clearing || m.state === 'clearing' ? ['Clearing', 'warn'] : ['Running', 'run'];
+  const staState = (m, clearing, fit) => fit ? ['Locked out', 'stop'] : m.state === 'trip' || m.state === 'broken' ? ['Tripped', 'bad'] : m.state === 'stop' ? ['Stopped', 'stop'] : clearing || m.state === 'clearing' ? ['Clearing', 'warn'] : ['Running', 'run'];
   // what is wrong with a simulated machine right now, whatever its author calls it: null | { kind, text }
   function staTrouble(s) { const p = s.problem !== undefined ? s.problem : s.jam || null; return p ? { kind: p.kind || 'stuck', text: p.text || '', x: p.x, y: p.y } : null; }
 
@@ -2389,7 +2390,7 @@
   const vis1 = (id) => $(id).getClientRects().length > 0;
   function staHud() {
     if (!st) return; staUi(); staTips(0.1);
-    const [t, c] = staState(st.sim.m, st.sim.clearing > 0); put('hState', t); klass($('hState'), 'chip ' + c);
+    const [t, c] = staState(st.sim.m, st.sim.clearing > 0, st.sim.fitT > 0); put('hState', t); klass($('hState'), 'chip ' + c);
     {   // More: over the scale bar, in Show all over the row of panels; the toasts over it
       const b = $('stMoreB'); if (b.getClientRects().length) {
         const w = wrap.getBoundingClientRect(), u = w.width / 720, base = wrap.classList.contains('far') ? $('stG') : $('stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;

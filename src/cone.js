@@ -124,7 +124,7 @@ class ConeSim {
     this.set = { css: num(q.css, T.css[0], T.css[1], o.css ?? T.cssStd), rpm: num(q.rpm, T.rpm * 0.7, T.rpm * 1.25, T.rpm), tph: num(q.tph, 0, ConeSim.maxTph(T), o.tph ?? 0), auto: typeof q.auto === 'boolean' ? q.auto : o.auto ?? true };
     this.wear = num(q.wear, 0, 1, o.wear ?? 0); this.good = 0; this.calmT = 0; this.stuck = null; this.dug = 0; this.kit = o.kit; this.nextJam = this.gapT() * 0.5; this.steelT = 50 + this.rng() * 60; this.kick = 0; this.slowT = 0; this.loadS = 0; this.load = 0;   // wear: 0 new liners, 1 worn out; good: how well it is run just now
     this.source = o.source || 'belt';                     // 'belt': its own feed belt; 'ext': something above drops stones in (offer)
-    this.debt = 0; this.pileT = 0; this.bowlUp = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0;
+    this.debt = 0; this.pileT = 0; this.bowlUp = [0, 0]; this.liftV = [0, 0]; this.F = [0, 0]; this.fill = [0, 0]; this.level = 0; this.tramp = null; this.clearing = 0; this.fitT = num(q.fit, 0, ConeSim.FIT, 0);
     this.sumJ = 0; this.D = { crushes: 0, bounces: 0, tramps: 0, trips: 0, spill: 0, loads: 0, fedKg: 0, madeKg: 0, spillKg: 0 }; this.grade = new Float64Array(7); this.lying = []; this.driver = 0; this.lam = this.lam0 = 0.085 * T.mmpx ** 3 / 1.728 * 1.6;   // fedKg, madeKg, spillKg: kilos of the shift
     this.bal = { in: 0, out: 0, spill: 0, steelIn: 0, steelOut: 0 };
     this.hist = new Float64Array(this.SZ.length + 1); this.flatKg = 0; this.shapeKg = 0; this.outKg = []; this.tphOut = 0; this.inKg = []; this.tphIn = 0;
@@ -214,8 +214,12 @@ class ConeSim {
   get wearMm() { return this.wear * this.tier.cssStd * 0.38; }
   get cssTrue() { return this.set.css + this.wearMm; }
   // new manganese in bowl and head. The game decides what it costs
-  reline() { this.wear = 0; this.wornOut = false; this.emit('reline'); this.event('reline'); return true; }
-  settings() { const s = this.set; return { css: +s.css.toFixed(1), rpm: Math.round(s.rpm), tph: Math.round(s.tph), auto: !!s.auto, wear: +this.wear.toFixed(5) }; }
+  // New liners (28.12): never in a machine that runs. It stands, empty and locked out; the bowl comes up and the fitters need about 40 minutes of the shift
+  // (FIT: 12.5 s of play, like the jaw's toggle plate). relineNo() says what has to be done first; null: they can begin
+  relineNo() { const M = this.m; return this.fitT > 0 ? 'The fitters are still at work.' : M.state === 'trip' ? 'The motor has tripped. Clear it first.' : M.state === 'run' ? 'Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.' : this.clearing > 0 ? 'Wait until the bowl is down again.' : this.stuck || this.level > 0.25 ? `There is stone in the chamber. ${this.has('hydro') ? 'Tap Clear first.' : 'Start it, let it run empty, and stop again.'}` : null; }
+  reline() { if (this.relineNo()) return false; this.fitT = ConeSim.FIT; this.emit('clearing', { hydro: this.has('hydro') }); return true; }
+  relined() { this.fitT = 0; this.wear = 0; this.wornOut = false; this.emit('reline'); this.event('reline'); }
+  settings() { const s = this.set; return { css: +s.css.toFixed(1), rpm: Math.round(s.rpm), tph: Math.round(s.tph), auto: !!s.auto, wear: +this.wear.toFixed(5), ...(this.fitT > 0 ? { fit: +this.fitT.toFixed(1) } : {}) }; }
   dispose() { for (const b of this.rocks.slice()) this.removeRock(b); this.hop.length = this.loader.load.length = this.rocks.length = this.parts.length = this.fly.length = this.fx.length = this.listeners.length = 0; this.grid.clear(); }
   get tphNow() { return this.tphOut; }
   // gap across the parallel zone now (mm), side 0 = left, 1 = right
@@ -241,7 +245,7 @@ class ConeSim {
   setRpm(r) { const M = this.m; this.set.rpm = r; M.w0 = r / 60 * TAU; M.T0 = M.Prated / (this.tier.rpm / 60 * TAU); M.wSync = M.w0 / (1 - M.slip); M.I = 2 * M.Prated * (this.tier.runT || 0.9) / Math.pow(this.tier.rpm / 60 * TAU, 2); }
   // without hydraulics the ring is turned by hand, and only while the machine stands
   setCss(v) { if (!this.has('hydro') && this.m.state === 'run') { this.note = ['Stop the machine first. Without hydraulics the gap is changed by hand.', this.time + 4]; return; } this.set.css = clamp(v, this.tier.css[0], this.tier.css[1]); }
-  start() { const M = this.m; if (M.state !== 'stop') return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
+  start() { const M = this.m; if (M.state !== 'stop' || this.fitT > 0) return false; M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 6; this.emit('start'); return true; }
   stop() { const M = this.m; if (M.state !== 'run') return false; M.state = 'stop'; this.emit('stop'); return true; }
   // ---------- what sticks: a long flat slab across the opening on one side, or a block the jaw let through, too big for the feed opening ----------
   stuckPose(kind, s) { const k = s ? 1 : -1; return kind === 'slab' ? { x: k * 254, y: -92 + this.bowlB.y, a: k * -0.34 } : { x: k * 164, y: -204 + this.bowlB.y * 0.4, a: k * 0.4 }; }
@@ -257,7 +261,7 @@ class ConeSim {
   }
   inChamber(b) { return b.y > -420 && b.y < 400; }
   // the clearing stroke: the cylinders push the bowl right up and the chamber empties; possible when the head stands or runs
-  clear() { if (this.clearing > 0 || !this.has('hydro')) return false; this.clearing = 3.4; if (this.m.state === 'trip') this.m.state = 'stop'; this.emit('clearing', { hydro: true }); return true; }
+  clear() { if (this.clearing > 0 || this.fitT > 0 || !this.has('hydro')) return false; this.clearing = 3.4; if (this.m.state === 'trip') this.m.state = 'stop'; this.emit('clearing', { hydro: true }); return true; }
   on(fn) { this.listeners.push(fn); }
   event(t, o) { for (const f of this.listeners) f(t, o || {}); }
   drive(dt) {
@@ -284,14 +288,14 @@ class ConeSim {
   bowlStep(dt) {
     const T = this.tier, k = 1 / this.mmpx, M = this.m;
     const turn = this.has('hydro') ? 26 : 5, want0 = this.cssLift(this.set.css); if (this.has('hydro') || M.state !== 'run') this.lift0 += clamp(want0 - this.lift0, -turn * k * dt, turn * k * dt); else if (Math.abs(want0 - this.lift0) > 0.5) this.set.css = clamp(this.lift0 * this.mmpx * -this.n.y - this.wearMm, T.css[0], T.css[1]);   // the ring is turned by hydraulic motors: 26 mm up or down a second
-    this.clearing = Math.max(0, this.clearing - dt);
+    this.clearing = Math.max(0, this.clearing - dt); if (this.fitT > 0) { M.w *= Math.exp(-dt * 1.5); if (M.w < 0.4 && (this.fitT -= dt) <= 0) this.relined(); }   // (they wait until the head stands)
     const top = 92 * k * (T.mmpx / 1.2);
     for (const s of [0, 1]) {
       const over = this.F[s] / T.Fc - 1; let want = over > 0 ? Math.min(26 * k * T.mmpx / 1.2, over * 60 * k * T.mmpx / 1.2) : 0, up = 700 * k, dn = 150 * k;
       if (this.tramp && this.tramp.s === s) { want = Math.max(want, this.tramp.up); up = 420 * k; }
-      if (this.clearing > 0.7) { want = top; up = 90 * k; dn = 60 * k; }
+      if (this.clearing > 0.7 || this.fitT > 1) { want = top; up = 90 * k; dn = 60 * k; }
       const l0 = this.bowlUp[s], l = l0 + clamp(want - l0, -dn * dt, up * dt); this.bowlUp[s] = l;
-      if (over > 0 && l0 < 1.5 && l >= 1.5 && !this.tramp && !this.clearing) { this.D.bounces++; this.bounceT = 0.5; this.bounceRate = (this.bounceRate || 0) + 1; this.emit('relief', { x: (s ? 1 : -1) * 600, y: 330 }); this.event('bounce', { s }); }
+      if (over > 0 && l0 < 1.5 && l >= 1.5 && !this.tramp && !this.clearing && !(this.fitT > 0)) { this.D.bounces++; this.bounceT = 0.5; this.bounceRate = (this.bounceRate || 0) + 1; this.emit('relief', { x: (s ? 1 : -1) * 600, y: 330 }); this.event('bounce', { s }); }
       if (l0 > 1.5 && l <= 1.5 && !this.clearing) this.emit('impact', { x: (s ? 1 : -1) * 600, y: 330, v: 1.4, m: 200, steel: true });
       if (l > 1.5 && over > 0) M.block = Math.max(M.block, 0.35 + Math.min(1, over));
     }
@@ -663,6 +667,7 @@ class ConeSim {
     if (this.stepN % 30 === 0) this.watch(dt * 30);
   }
 }
+ConeSim.FIT = 12.5;   // about 40 minutes of the shift
 ConeSim.WEAR = 0.75;   // EST: gneiss at the usual rate wears a set of liners out in about an hour of play (marble 25 times slower)
 ConeSim.SZ = [2, 4, 6, 8, 11, 16, 22, 32, 45, 63, 90, 125, 180];
 // the stones, their cracks and the grid are the game's own code

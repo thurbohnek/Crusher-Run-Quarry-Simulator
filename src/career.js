@@ -849,6 +849,7 @@ const Career = (() => {
   }
   // what a used cone fetches, by the same rule as a jaw: its liners are what wears
   function coneState(s, i) { const cur = (s.up.cone || 0) === i, S = cur ? s.sta && s.sta.set && s.sta.set.cone : obj(s.up.cones) && s.up.cones[i] && s.up.cones[i].set; return S && (S.size === undefined || S.size === i) && S.wear > 0 ? clamp(1 - S.wear, 0, 1) : 1; }
+  function newLiners(s) { const q = s.sta && s.sta.set && s.sta.set.cone; if (!q || !(q.wear > 0)) return 'no'; q.wear = 0; delete q.fit; return 'ok'; }   // between shifts
   function coneWorth(s, i) { return hasConeOf(s.up, i) ? Math.round(valueOf(s, UPGRADES.find(u => u.id === CONE_OF[i])) * (0.35 + 0.25 * coneState(s, i))) : 0; }
   // sells a cone that is not in use
   function sellCone(s, i) {
@@ -1669,7 +1670,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, coneWorth, coneState, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, coneWorth, coneState, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,

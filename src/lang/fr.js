@@ -2107,5 +2107,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'Il mesure 1,8 m et montre la taille du concasseur.',
 "See how big the crusher is": "Voyez la taille du concasseur",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Un opérateur de 1,8 m se tient à côté. Vous pouvez le masquer dans les Options.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Avec la Double paie, aucune publicité ne s'affiche d'elle-même. La vidéo bonus après un poste est facultative."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Avec la Double paie, aucune publicité ne s'affiche d'elle-même. La vidéo bonus après un poste est facultative.",
+"The motor has tripped. Clear it first.": "Le moteur a disjoncté. Il faut d'abord vider.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Mettez Débit à 0, laissez tourner à vide et appuyez sur Arrêt. Personne ne change les blindages d'un concasseur en marche.",
+"There is stone in the chamber. Tap Clear first.": "Il y a de la pierre dans la chambre. Touchez d'abord Vider.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "Il y a de la pierre dans la chambre. Démarrez, laissez-le se vider, puis arrêtez.",
+"New liners: the fitters are at work, about {n0} min left.": "Blindages neufs : les monteurs travaillent, encore {n0} min environ.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "Les blindages sont presque usés. Changez-les à l'Atelier après le poste, ou arrêtez le concasseur et faites-le maintenant.",
+"{n0} min left": "encore {n0} min",
+"Locked out. The fitters change the liners: about 40 minutes.": "Consigné. Les monteurs changent les blindages : environ 40 minutes.",
+"Cone liners": "Blindages du cône",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre deux postes, aucun temps n'est perdu. Pendant un poste, le concasseur doit rester vide et consigné environ 40 minutes. Les blindages se paient à la tonne concassée."
 } });

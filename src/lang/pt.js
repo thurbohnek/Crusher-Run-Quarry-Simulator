@@ -2098,5 +2098,15 @@ texts: {
 'He is 1.8 m tall and shows how big the crusher is.': 'Ele tem 1,8 m e mostra o tamanho do britador.',
 "See how big the crusher is": "Veja o tamanho do britador",
 "An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.": "Um operador de 1,8 m fica ao lado. Você pode ocultá-lo nas Opções.",
-"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Com o Pagamento em dobro, nenhum anúncio aparece sozinho. O vídeo de bônus depois do turno é opcional."
+"With Double Pay no ad comes by itself. The bonus video after a shift is your own choice.": "Com o Pagamento em dobro, nenhum anúncio aparece sozinho. O vídeo de bônus depois do turno é opcional.",
+"The motor has tripped. Clear it first.": "O motor desarmou. Limpe primeiro.",
+"Set Feeder to 0, let it run empty, and press Stop. Nobody changes liners in a running crusher.": "Ponha Alimentador em 0, deixe esvaziar e toque em Parar. Ninguém troca revestimentos com o britador em marcha.",
+"There is stone in the chamber. Tap Clear first.": "Há pedra na câmara. Toque em Limpar primeiro.",
+"There is stone in the chamber. Start it, let it run empty, and stop again.": "Há pedra na câmara. Ligue, deixe esvaziar e pare de novo.",
+"New liners: the fitters are at work, about {n0} min left.": "Revestimentos novos: os montadores estão trabalhando, faltam cerca de {n0} min.",
+"The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.": "Os revestimentos estão quase gastos. Troque na Oficina depois do turno, ou pare o britador e troque agora.",
+"{n0} min left": "faltam {n0} min",
+"Locked out. The fitters change the liners: about 40 minutes.": "Bloqueado. Os montadores trocam os revestimentos: cerca de 40 minutos.",
+"Cone liners": "Revestimentos do cone",
+"Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.": "Entre turnos não se perde tempo. Durante o turno, o britador precisa ficar vazio e bloqueado por cerca de 40 minutos. Os revestimentos são pagos por tonelada britada."
 } });

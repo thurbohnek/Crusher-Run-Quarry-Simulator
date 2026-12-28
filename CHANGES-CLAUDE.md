@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – foringer byttes ikke lenger på en kjegle som går (Ørjan 09.06; bare `main`)
+- Før: «New liners» byttet med ett trykk mens kjegla gikk. Nå må den være stoppet og tom. Byttet tar ca. 40 minutter av skiftet, med Start og Clear sperret, og panelet viser tiden som er igjen.
+- Workshop har fått «Cone liners»: bytte mellom skiftene uten tapt tid. Prisen er som før, per tonn.
+- Regelen gjelder alle knusere og står i `docs/KNUSER-STANDARD.md`.
+
 ## 28.12.2026 – reklamerettelsen (kit 1.4.15) til alle spillere (Ørjans ja 04.19)
 - `a876485` lagt på `live`. Hendelsesnavnene er sjekket mot kildekoden til AdMob-pluginen (9.1.2, iOS og Android). Pluginen gir aldri bonus etter at reklamen er lukket, så rekkefølgen er trygg. Hvilken pluginversjon appene er bygget med, er ikke sjekket.
 - Tester: ad_long, visible_kit, stone_keep, size, first_light og shop er grønne.
