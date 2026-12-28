@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – ny versjon til alle spillere (Ørjans ja 01.41)
+- Hele `main` er flettet til `live`: kjegleknusere, flere kjeftknusere, ny grafikk, språk, ekte tipping, stein som sprekker riktig. Hash: se siste commit på `live`.
+- Sjekket først: iPhone-simulator (17 Pro Max og 16e) 21 av 21 runder uten feil på cda9936; Android-appen 60 bilder/s med alt på (Ørjans MÅL).
+- Rulle tilbake: legg innholdet i 2f3da2d på `live` og kjør Games live.
+
 ## 28.12.2026 – klargjøring til alle (bare `main`)
 - Gamle selskaper prøvd fra `live` (2f3da2d) til denne: fire ulike lagringer, penger, dag, lån, omdømme, ordrer, lager og maskiner like etterpå. Den som har den store kjeglen, får også de mindre han har betalt.
 - Statistikken (bare med samtykke) sender nå `look` og `gl` (grafikk og språk i bruk) med start/beat, `look` sier hvor det ble byttet, og `look-card` hva som ble valgt på kortet. `gv` = 2026-12-28a.
