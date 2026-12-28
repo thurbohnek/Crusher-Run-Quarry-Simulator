@@ -18,7 +18,7 @@ Hvor mye av de manglende videoene som skyldes dette, er ikke målt.
    - Sjekk at app-ID-en er den som står i `studio.config.json`.
    - Gjennomgangen tar vanligvis 2–3 dager. Reklamen er begrenset til da. Google sender e-post.
 2. **Unity (cloud.unity.com):** nytt prosjekt → Monetization → Add app (butikklenke) → Create placement med Rewarded og Interstitial, uten Banner. Noter Game ID for hver plattform. Svaret på om spillet er rettet mot barn må stemme med målgruppen i Google Play.
-3. **AdMob → Mediering → Medieringsgrupper → Opprett** (én per plattform og format): legg til annonseenheten, så Budgivning → Legg til annonsekilde → Unity Ads → Game ID og Placement ID. Ikke Sammenkjeding.
+3. **AdMob → Mediering → Medieringsgrupper → Opprett** (én per plattform og format): legg til annonseenheten, så Budgivning → Legg til annonsekilde → Unity Ads → Game ID og Placement ID. Ikke Sammenkjeding. Trykk Lagre nederst på siden også, og sjekk at gruppen står i lista (den siste Lagre er lett å glemme).
 4. **AdMob → Apper → app-ads.txt:** skal være grønn for appen.
 5. **AdMob → Personvern og meldinger → Europeiske forordninger:** meldingen skal gjelde appen, og «Legg til annonsekilder som annonsepartnere automatisk» skal være på.
 6. Dagen etter: sjekk visninger i AdMob og Unity, og `ad-fail` i statistikken.
@@ -28,7 +28,8 @@ Hvor mye av de manglende videoene som skyldes dette, er ikke målt.
 |---|---|---|
 | Crusher Run iOS | ja, til gjennomgang | ja, Game ID 800564997, BP_Rewarded_iOS |
 | Crusher Run Android | ja, til gjennomgang | ja, Game ID 800564999, BP_Rewarded_Android |
-| Molten Mill Idle iOS / Android | ja, til gjennomgang | nei |
+| Molten Mill Idle iOS | ja, til gjennomgang | ja, Game ID 800565062, BP_Rewarded_iOS |
+| Molten Mill Idle Android | ja, til gjennomgang | ja, Game ID 800565064, BP_Rewarded_Android |
 | Quackpocalypse Android | ja, til gjennomgang | nei |
 | Quackpocalypse iOS | ikke koblet da vi så på det | nei |
 | Dirtshot iOS / Android | ikke koblet da vi så på det | nei |
@@ -38,7 +39,7 @@ app-ads.txt var grønn for alle åtte appene på lista. Samtykkemeldingen for Eu
 
 ## Gjenstår
 - Quackpocalypse iOS og Dirtshot: koble til butikken. De sto ikke på «skal bekreftes», men sto uten butikk-ID i lista over eksisterende apper.
-- Unity for Molten Mill Idle, Dirtshot og Quackpocalypse.
-- Crusher Run: placements for fullskjermreklame er laget hos Unity, men ikke koblet i AdMob.
+- Unity for Dirtshot og Quackpocalypse.
+- Crusher Run og Molten Mill Idle: placements for fullskjermreklame er laget hos Unity, men ikke koblet i AdMob.
 - Ikke sjekket: at Unity-adapteren faktisk er med i versjonen som ligger i butikkene nå.
 - Mangler det fortsatt videoer etter gjennomgangen: en annonsør til (krever ny butikkversjon), eller hente videoen på forhånd (kitet, `40-ads.js`).

@@ -2,8 +2,8 @@
 
 ## 29.12.2026 – reklame: feil i AdMob-oppsettet funnet og rettet av Ørjan (ingen kode endret)
 - Crusher Run, Molten Mill Idle (iOS og Android) og Quackpocalypse (Android) var ikke koblet til butikkene i AdMob, så Google kunne begrense reklamen. Koblet nå, til gjennomgang hos Google (vanligvis 2–3 dager).
-- Unity Ads var bare satt opp for Stable. Crusher Run har nå egne grupper for bonusvideo på iPhone og Android.
-- **Til den felles chatten:** sjekkliste for alle spill, status og det som gjenstår (Dirtshot, Quackpocalypse iOS, Unity for de andre) står i `docs/REKLAME-OPPSETT.md`. Ta den inn i oppskriften for neste spill.
+- Unity Ads var bare satt opp for Stable. Crusher Run og Molten Mill Idle har nå egne grupper for bonusvideo på iPhone og Android.
+- **Til den felles chatten:** sjekkliste for alle spill, status og det som gjenstår (Dirtshot, Quackpocalypse iOS, Unity for Dirtshot og Quackpocalypse) står i `docs/REKLAME-OPPSETT.md`. Ta den inn i oppskriften for neste spill.
 - Ønsker fra spillere, ikke laget: styre utlastingen selv (Android, ukrainsk), PC-versjon med samme lagring (iPhone, tysk).
 
 ## 28.12.2026 – spilleren får vite hvorfor det ikke kom noen video; til alle (Ørjans ja 22.03)
