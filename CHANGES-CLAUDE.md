@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – reklamerettelsen (kit 1.4.15) til alle spillere (Ørjans ja 04.19)
+- `a876485` lagt på `live`. Hendelsesnavnene er sjekket mot kildekoden til AdMob-pluginen (9.1.2, iOS og Android). Pluginen gir aldri bonus etter at reklamen er lukket, så rekkefølgen er trygg. Hvilken pluginversjon appene er bygget med, er ikke sjekket.
+- Tester: ad_long, visible_kit, stone_keep, size, first_light og shop er grønne.
+
 ## 28.12.2026 – reklamevideo uten bonus på iPhone (felles chat, studio-kit 1.4.15; bare `main`)
 - Ørjans bilde kl. 03.18: «No bonus this time. The video did not load». Spillet ga opp etter 60 s, også når videoen bare var lang. Nå 330 s, og kitet har egne grenser (15 s lasting, 4 min visning).
 - Kitet venter til reklamen er **lukket**. Før svarte det når den åpnet (fullskjerm) eller når bonusen var tjent (video), så spillet gikk videre bak reklamen og lyden ble startet for tidlig.
