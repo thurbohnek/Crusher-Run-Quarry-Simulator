@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – se alle ordrene under skiftet (ønske fra en spiller, Ørjan 00.41; bare `main`)
+- Ordrelinja øverst viste bare ordren som fylles nå. Den viser nå «+3» når det er flere, og et trykk på linja åpner alle: kunde, vare, tonn, frist og hvor langt de er kommet. Et trykk til lukker.
+- Test: `test/order_list_test.js`. Ny tekst i alle 8 språk.
+- Husk den i `NEWS` ved neste utgivelse.
+
 ## 29.12.2026 – reklame: feil i AdMob-oppsettet funnet og rettet av Ørjan (ingen kode endret)
 - Crusher Run, Molten Mill Idle (iOS og Android) og Quackpocalypse (Android) var ikke koblet til butikkene i AdMob, så Google kunne begrense reklamen. Koblet nå, til gjennomgang hos Google (vanligvis 2–3 dager).
 - Unity Ads var bare satt opp for Stable. Crusher Run og Molten Mill Idle har nå egne grupper for bonusvideo på iPhone og Android.

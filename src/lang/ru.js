@@ -2131,5 +2131,6 @@ texts: {
 "The phone could not reach Google's ads. Check the connection, and turn off a VPN or an ad blocker.": "Телефон не смог связаться с рекламой Google. Проверьте соединение и отключите VPN или блокировщик рекламы.",
 "Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "У Google сейчас нет видео для вас. Так бывает, если вы посмотрели уже много или в вашем регионе их мало.",
 "The video could not be loaded. It is not your fault. Try again later.": "Не удалось загрузить видео. Вы тут ни при чём. Попробуйте позже.",
-"You get the bonus anyway.": "Бонус вы всё равно получаете."
+"You get the bonus anyway.": "Бонус вы всё равно получаете.",
+"Not from what you make now": "Не из того, что ты сейчас делаешь"
 } });

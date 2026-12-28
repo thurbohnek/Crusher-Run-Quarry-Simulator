@@ -2124,5 +2124,6 @@ texts: {
 "The phone could not reach Google's ads. Check the connection, and turn off a VPN or an ad blocker.": "O telefone não conseguiu acessar os anúncios do Google. Verifique a conexão e desligue a VPN ou o bloqueador de anúncios.",
 "Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "O Google não tem um vídeo para você agora. Isso acontece quando você já viu muitos ou quando há poucos na sua região.",
 "The video could not be loaded. It is not your fault. Try again later.": "Não foi possível carregar o vídeo. A culpa não é sua. Tente mais tarde.",
-"You get the bonus anyway.": "Você recebe o bônus mesmo assim."
+"You get the bonus anyway.": "Você recebe o bônus mesmo assim.",
+"Not from what you make now": "Não sai do que você faz agora"
 } });

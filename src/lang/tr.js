@@ -2079,5 +2079,6 @@ texts: {
 "The phone could not reach Google's ads. Check the connection, and turn off a VPN or an ad blocker.": "Telefon Google reklamlarına ulaşamadı. Bağlantını kontrol et, VPN veya reklam engelleyiciyi kapat.",
 "Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "Google'ın şu an sana göstereceği bir video yok. Çok video izlediysen ya da bölgende az reklam varsa böyle olur.",
 "The video could not be loaded. It is not your fault. Try again later.": "Video yüklenemedi. Bu senin hatan değil. Daha sonra yeniden dene.",
-"You get the bonus anyway.": "Bonusu yine de alıyorsun."
+"You get the bonus anyway.": "Bonusu yine de alıyorsun.",
+"Not from what you make now": "Şu an ürettiğinden çıkmaz"
 } });

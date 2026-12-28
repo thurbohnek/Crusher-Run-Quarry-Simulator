@@ -257,6 +257,7 @@
   // the strip sits right under the HUD; the Show all pill goes under the strip
   let goalShown = null, goalOpenT = 0;
   function placeGoal() {
+    $('goal').classList.toggle('orow', !$('ordRow').classList.contains('hidden'));
     I18N.flush();   // the sizes below are those of the translated text
     const el = $('goal'), bv = $('bView'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
     if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; staPlace(); return; }
@@ -267,17 +268,28 @@
     el.style.paddingRight = (b.width + w.width * 32 / 720) + 'px';
     bv.style.top = (n.top + n.height / 2 - b.height / 2 - w.top) + 'px'; staPlace();
   }
-  function goalOpen(ms) { const el = $('goal'); el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
+  function goalOpen(ms) { const el = $('goal'); if (el.classList.contains('list')) { placeGoal(); return; } el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
   addEventListener('resize', () => setTimeout(placeGoal, 50));
-  $('goal').onclick = () => { if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
+  // all the orders under the strip, in the order they are filled (Career.fillOrders goes from the top of the book)
+  let ordB = [], ordHTML = '';
+  function ordList() {
+    const on = $('goal').classList.contains('list'), box = $('ordAll'); box.classList.toggle('hidden', !on); if (!on) { ordHTML = ''; return; }
+    const h = ordB.map(x => `<div class="oa${x.full ? ' full' : ordP && ordP.id === 'o' + x.c.id ? ' now' : ''}"><div><span><b>${x.full ? '✓ ' : ''}${esc(x.c.cust)}</b></span><span>${fmt.n(Math.floor(x.made))} / ${fmt.n(x.c.t)} t</span></div><div class="ob"><span>${PRODUCTS[x.c.key].name}</span><span>due day ${x.c.due}</span></div>${!x.full && !x.fits && sim.D.tonnes > 5 ? '<div class="ow"><span>Not from what you make now</span></div>' : ''}<p><u style="width:${Math.min(100, x.made / x.c.t * 100)}%"></u></p></div>`).join('');
+    if (h !== ordHTML) { ordHTML = h; const y = box.scrollTop; box.innerHTML = h; box.scrollTop = y; I18N.flush(); }
+  }
+  function ordListSet(on) { const el = $('goal'); clearTimeout(goalOpenT); el.classList.remove('open'); el.classList.toggle('list', on); ordList(); placeGoal(); }
+  $('goal').onclick = () => { if ($('goal').classList.contains('list')) { ordListSet(false); return; } if (ordB.length > 1) { Sound.ui('click'); ordListSet(true); return; }
+    if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
   let goalT = 0, ordT = 0, ordA = null, ordP = null, ordSeen = {}, spotT = 0, ordOnly = false;
   const LEARN = ['tip1', 'crush5', 'feed', 'sledge', 'shift1'];
   // how far the order being filled is: a line in the strip, also under the goal
   function orderProgress(B) {
+    ordB = B; { const n = B.length - 1; for (const k of ['ordMoreA', 'ordMoreB']) { if (n > 0) $(k).textContent = '+' + n; $(k).classList.toggle('hidden', !(n > 0)); } if (n < 1 && $('goal').classList.contains('list')) ordListSet(false); }
     const o = B.find(x => !x.full && x.fits) || B.filter(x => !x.full).sort((a, b) => a.c.due - b.c.due)[0], was = ordP;
     ordP = o ? { id: 'o' + o.c.id, name: `${o.c.cust} · ${fmt.n(Math.floor(o.made))} / ${fmt.n(o.c.t)} t`, how: `${fmt.n(o.c.t)} t of ${PRODUCTS[o.c.key].name}, due day ${o.c.due}. It is delivered by itself after the shift.`, f: o.made / o.c.t }
       : { id: 'none', name: 'No open orders', how: 'What you make now is sold at spot price, or goes to stock.', f: 0 };
     const row = $('ordRow'); if (I18N.srcOf($('ordName')) !== ordP.name) $('ordName').textContent = ordP.name; $('ordBar').style.width = Math.min(100, ordP.f * 100) + '%'; row.classList.toggle('none', !o);
+    ordList();
     if (!was || was.id !== ordP.id) goalCard();
     else if (ordOnly && I18N.srcOf($('goalName')) !== ordP.name) $('goalName').textContent = ordP.name;
   }
@@ -1303,7 +1315,7 @@
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
     st = null; coneRun = null; if (!atCone) prepDrop(); if (atCone) { sim.D.at = 'cone'; try { coneOpen(); } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'cone shift' }); if (st) { st.broken = true; staClose(true); staHome(); } toast('The cone is being serviced today. You run the jaw.', 4200, 'bad'); shiftAt('jaw'); return; } }
-    if (!st) setTool(null); updateTools(); feedUi(); spdUi(); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
+    if (!st) setTool(null); updateTools(); feedUi(); spdUi(); ordListSet(false); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
     if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70); introStart();
