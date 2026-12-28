@@ -1458,9 +1458,9 @@
   const adUp = () => adOn || !!(window.Studio && Studio.ads && Studio.ads.busy);
   // a rewarded video, but first wait for a full-screen ad that goodMoment may still be loading or showing (max ~50 s)
   // Resolves true (watched to the end), false (not watched; kitSaid() tells whether the kit has already said why) or
-  // 'late': the kit's rewarded() has no time limit, so after VID_MAX without an answer the game gives up. That attempt
+  // 'late': a last way out, longer than all the kit's own limits together: after VID_MAX without an answer the game gives up. That attempt
   // never pays, even if its answer comes later (the caller has moved on by then).
-  const VID_MAX = () => (DEV() && window.__rcVidMax) || 60000;
+  const VID_MAX = () => (DEV() && window.__rcVidMax) || 330000;   // (28.12) was 60 s: a long video that was watched to the end said "The video did not load". The kit (1.4.15) has its own limits: 15 s to load, 4 min to show
   async function watchVideo(k) {
     for (let i = 0; i < 200 && Studio.ads && Studio.ads.busy; i++) await new Promise(r => setTimeout(r, 250));
     let tm = 0; const late = new Promise(r => { tm = setTimeout(() => r('late'), VID_MAX()); });

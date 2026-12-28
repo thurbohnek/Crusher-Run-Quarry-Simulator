@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – reklamevideo uten bonus på iPhone (felles chat, studio-kit 1.4.15; bare `main`)
+- Ørjans bilde kl. 03.18: «No bonus this time. The video did not load». Spillet ga opp etter 60 s, også når videoen bare var lang. Nå 330 s, og kitet har egne grenser (15 s lasting, 4 min visning).
+- Kitet venter til reklamen er **lukket**. Før svarte det når den åpnet (fullskjerm) eller når bonusen var tjent (video), så spillet gikk videre bak reklamen og lyden ble startet for tidlig.
+- Lukkes videoen for tidlig, sier spillet det. Før kunne det stå «No video is ready».
+
 ## 28.12.2026 – ny versjon til alle spillere (Ørjans ja 01.41)
 - Hele `main` er flettet til `live`: kjegleknusere, flere kjeftknusere, ny grafikk, språk, ekte tipping, stein som sprekker riktig. Hash: se siste commit på `live`.
 - Sjekket først: iPhone-simulator (17 Pro Max og 16e) 21 av 21 runder uten feil på cda9936; Android-appen 60 bilder/s med alt på (Ørjans MÅL).

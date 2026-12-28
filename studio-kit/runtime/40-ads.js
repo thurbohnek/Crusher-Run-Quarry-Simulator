@@ -45,19 +45,34 @@
     const askTracking=async()=>{if(asked)return;asked=true;try{const t=await A.trackingAuthorizationStatus();if(t&&t.status==='notDetermined')await A.requestTrackingAuthorization();}catch(e){}};
     const pause=()=>{const was=!!S.hook('isPlaying');if(was)S.hook('pause');return was;};
     const after=was=>{try{S.hook('audioReset');}catch(e){}S.emit('adClosed');if(was)S.hook('resume');};
+    /* (1.4.15) The plugin answers showInterstitial() when the ad OPENS, and showRewardVideoAd() when the reward is EARNED,
+       both while the ad still covers the game (older plugin versions never answer a video that is closed early). So the
+       game went on behind the ad and the sound was rebuilt too soon. Everything now waits for the ad to be CLOSED.
+       Resolves { earned, failed }; never rejects. Without events (old build): the plugin's own answer, as before. */
+    const REWARD_MAX=240000,FULL_MAX=120000;
+    const untilClosed=async(kind,show,max)=>{const rw=kind==='reward',N=rw?'onRewardedVideoAd':'interstitialAd',r={earned:false,failed:false},L=[];
+      let end;const closed=new Promise(q=>{end=q;});let events=false;
+      const on=async(n,f)=>{try{const h=await S.timeout(Promise.resolve(A.addListener(N+n,f)),2000,null);if(h){L.push(h);return true;}}catch(e){}return false;};
+      try{events=typeof A.addListener==='function'&&await on('Dismissed',()=>end());
+        if(events){await on('FailedToShow',()=>{r.failed=true;end();});if(rw)await on('Reward',()=>{r.earned=true;});}
+        Promise.resolve().then(show).then(x=>{if(rw&&x)r.earned=true;if(!events)end();},e=>{if(!(e&&e.code==='REWARDED_AD_CANCELLED'))r.failed=!r.earned;end();});
+        await S.timeout(closed,max);}
+      finally{L.forEach(h=>{try{h.remove();}catch(e){}});}
+      return r;};
     ADS.why='ok';
     return{
       askTracking,
       async privacy(){try{await A.showPrivacyOptionsForm();}catch(e){S.toast('Your ad choices cannot be changed right now. Try again later.',2400);}},
-      async rewarded(){if(!RW)return false;await askTracking();const was=pause();
-        try{const ok=await S.timeout(A.prepareRewardVideoAd({adId:RW,isTesting:TEST,npa:MINOR}).then(()=>true),15000,false);
+      async rewarded(){if(!RW)return false;await S.timeout(askTracking(),60000);const was=pause();
+        try{let ok=false;try{ok=await S.timeout(A.prepareRewardVideoAd({adId:RW,isTesting:TEST,npa:MINOR}).then(()=>true),15000,false);}catch(e){}
           if(!ok){S.toast('No video is ready right now. Try again in a moment.',2200);return false;}
-          const r=await S.timeout(A.showRewardVideoAd(),120000,null);return !!r;}
-        catch(e){S.toast('No video is ready right now. Try again in a moment.',2200);return false;}
+          const r=await untilClosed('reward',()=>A.showRewardVideoAd(),REWARD_MAX);
+          if(!r.earned)S.toast(r.failed?'No video is ready right now. Try again in a moment.':'The video was closed too early, so there is no reward.',2600);
+          return r.earned;}
         finally{after(was);}},
       async interstitial(){if(!IN||S.hook('isPlaying'))return;
         try{const ok=await S.timeout(A.prepareInterstitial({adId:IN,isTesting:TEST,npa:MINOR}).then(()=>true),3000,false);
-          if(ok&&!S.hook('isPlaying')){await A.showInterstitial();after(false);}}catch(e){}}
+          if(ok&&!S.hook('isPlaying')){await untilClosed('full',()=>A.showInterstitial(),FULL_MAX);after(false);}}catch(e){}}
     };}
   let starting=null;
   ADS.start=()=>{if(ADS.impl)return Promise.resolve(ADS.impl);if(starting)return starting;
