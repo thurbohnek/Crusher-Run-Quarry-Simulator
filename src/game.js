@@ -2042,6 +2042,7 @@
     // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
     // of the day (the D95 is the jaw's, it says nothing about a screened product)
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
+    sim.pileName = main && !save.up.sikt ? (/0\/\d+/.exec(PRODUCTS[main[0]].name) || [''])[0] : '';   // the sign at the pile (render.js)
     put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val + now.other));

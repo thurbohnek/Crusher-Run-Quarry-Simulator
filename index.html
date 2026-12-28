@@ -239,7 +239,7 @@ button{font-family:inherit;color:inherit}
 .stmore{position:absolute;z-index:4;left:calc(var(--u)*10);right:calc(var(--u)*10);bottom:calc(var(--u)*204 + var(--sab));display:grid;gap:calc(var(--u)*8);padding:calc(var(--u)*8);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.92)}.stmore .tb{height:max(56px,calc(var(--u)*104))}
 .stmoreb{position:absolute;z-index:4;left:calc(var(--u)*12);bottom:calc(var(--u)*146 + var(--sab));min-height:40px;min-width:62px;padding:0 calc(var(--u)*16);border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:rgba(20,21,24,.88);color:var(--ink);font-size:max(13.5px,calc(var(--u)*21));font-weight:700}.stmoreb.on{border-color:var(--amber);color:var(--amber)}
 .stmoreb.now,.tb.now,.fc button.now{border-color:var(--amber);animation:now .5s ease-in-out infinite alternate}@keyframes now{to{background:var(--amber);color:#17191c}}
-.tb.now small{color:inherit}.tb i.auto{font-style:normal}.tb .price~svg{align-self:flex-start;margin-left:calc(var(--u)*2)}#wrap.hoisting .stmoreb{display:none}
+.tb.now small{color:inherit}.tb i.auto{font-style:normal}.tb .price~svg,.tb .auto:not(.hidden)~svg{align-self:flex-start;margin-left:calc(var(--u)*2)}#wrap.hoisting .stmoreb{display:none}
 /* the picture that is left slides away over this */
 #stSlide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#cv,#stSlide{will-change:auto}
 .sthelp{position:absolute;z-index:6;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:#1b1d21;border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*14);padding:calc(var(--u)*18) calc(var(--u)*22);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
@@ -12009,7 +12009,7 @@ const Render = (() => {
       for (let i = n - 1; i >= 0; i--) { const x = S.cx + S.R - rc - (n > 1 ? i * (2 * S.R - 2 * rc) / (n - 1) : S.R - rc), hh = S.H * (0.82 + 0.18 * ((i * 7 + 3) % 5) / 4); drawPile(sim, 'stock' + i, x, hh / Math.tan(36 * Math.PI / 180), hh, hh * 0.05, sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet); }
     }
     drawPile(sim, 'main', P.cx, P.R, P.H, Math.max(P.top, P.R * 0.03), sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet);
-    if (sim.up.sikt) drawScreenPlant(sim, L, P);
+    if (sim.up.sikt) drawScreenPlant(sim, L, P); else if (sim.pileName && P.H > 0) sign(P.cx, 1130, sim.pileName);
     if (sim.up.scalper) drawScalper(sim, L);
   }
   // scalper: a chute out of the side of the frame, and the heap of soil and fines under it
@@ -17594,6 +17594,7 @@ const SHOP_PICS = {
     // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
     // of the day (the D95 is the jaw's, it says nothing about a screened product)
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
+    sim.pileName = main && !save.up.sikt ? (/0\/\d+/.exec(PRODUCTS[main[0]].name) || [''])[0] : '';   // the sign at the pile (render.js)
     put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val + now.other));

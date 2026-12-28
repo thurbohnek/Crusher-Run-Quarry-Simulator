@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – skilt på haugen også uten sikteverk (Ørjan 19.07; bare `main`)
+- Haugen under båndet får skilt med det knuseren lager nå (0/63, 0/90, 0/120 eller 0/250). Før kom skiltene først med sikteverket.
+- «AUTO» på Tip load dekker ikke lenger ikonet.
+
 ## 28.12.2026 – lyden etter en tur ut av appen (tilbakemelding, iPhone; bare `main`)
 - På iPhone bygges lyden på nytt ved første trykk etter at spilleren kommer tilbake, som etter reklame. De ferdige lydene gjenbrukes, så det tar ingen tid. På andre telefoner skjer det bare hvis lyden står stille. Ny test: `sound_back_test`. Ikke prøvd på en ekte iPhone.
 
