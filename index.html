@@ -5841,7 +5841,7 @@ const Stuck = {
   strike(b, x, y, E, kind) {
     const r = b.rock; if (!r || b.dead) return 'none'; const jam = !!r.jam, need = jam ? this.splitJ(r) : Rocks.hpJ(r.mat, r.De), w0 = (r.handJ || 0) / need; r.handJ = (r.handJ || 0) + E * (jam ? kind === 'breaker' ? 0.16 : 0.85 : kind === 'breaker' ? 0.85 : 0.7); const w = r.handJ / need;
     if (jam) this.kick = Math.max(this.kick, 1.4); this.crackOn(b, r, x, y, w); r.dmg = Math.max(r.dmg || 0, r.hp * Math.min(0.5, w * 0.4)); if ((w0 * 3 | 0) < (w * 3 | 0) && w < 1) this.emit('crackle', { x, y, size: r.De });
-    if (w < 1) { this.emit('chip', { x, y, mat: r.mat.key }); return 'hit'; }
+    if (w < 1) { this.emit('chip', { x, y, mass: 1, mat: r.mat.key }); return 'hit'; }
     const cells = this.halves(r), m = r.mass; if (cells.length < 2) { r.handJ = 0; r.hand = null; return 'hit'; }
     if (!jam && this.hand.free) this.hand.free(b, 'sledge');
     if (this.pieces) this.pieces(b, cells, { x, y }, m * 0.02); else this.handSplit(b, x, y);
@@ -6111,7 +6111,7 @@ class ConeSim {
     const p = b.user, r = p.rock, v = 6 + 6 * charge, E = 0.5 * 5 * v * v, T = c.tg, need = this.splitJ(r) * 0.6, w0 = (r.handJ || 0) / need; this.D.blows = (this.D.blows || 0) + 1; this.emit('sledge', { x: T.x, y: T.y, E, mat: p.mat.key });
     r.handJ = (r.handJ || 0) + E * 0.85; const w = r.handJ / need;
     this.crackOn(b, r, T.x, T.y, w); if ((w0 * 3 | 0) < (w * 3 | 0) && w < 1) this.emit('crackle', { x: T.x, y: T.y, size: r.De });
-    if (w < 1) { this.emit('chip', { x: T.x, y: T.y, mat: p.mat.key }); return c; }
+    if (w < 1) { this.emit('chip', { x: T.x, y: T.y, mass: 1, mat: p.mat.key }); return c; }
     this.splitBig(b); this.emit('split', { x: T.x, y: T.y, size: r.De, mass: p.kg, mat: p.mat.key }); return c;
   }
   // in two along the crack; together they weigh what the block did. A half that is still big can be split again
@@ -9245,6 +9245,7 @@ const Sound = (() => {
   function play(b, o = {}) {
     if (!ac || !ready || !b) return;
     if (voices > 30 && !o.force) return;
+    if (!Number.isFinite((o.gain ?? 1) + (o.rate || 1) + (o.pan || 0) + (o.delay || 0) + (o.lp || 0))) return;   // one sound less, never a picture less: a number that is missing would throw here and stop the frame
     const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = (o.rate || 1) * (o.force ? 1 : pitch);
     const g = ac.createGain(); g.gain.value = o.gain ?? 1;
     let node = src.connect(g);
@@ -9448,7 +9449,7 @@ const Sound = (() => {
           break;
         }
         case 'chip': {   // teeth biting the edges off: a short grinding crunch and a patter of chips
-          const k = clamp(Math.log10(1 + e.mass * 30) / 2.4, 0.08, 0.7);
+          const k = clamp(Math.log10(1 + (e.mass || 0.5) * 30) / 2.4, 0.08, 0.7);
           play(banks.crunch[Math.min(8, Math.floor(k * 3) * 3 + ((rnd() * 3) | 0))], { gain: 0.16 + k * 0.4, pan, rate: 1.05 + rnd() * 0.3 });
           for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.1 + k * 0.1, pan, delay: 0.03 + rnd() * 0.18 });
           break;

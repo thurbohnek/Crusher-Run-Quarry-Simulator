@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – feil ved slegge i kjegla (fra spillerstatistikken; bare `main`)
+- «The provided value is non-finite»: et slag på en stein i kjegla sendte lyden uten vekt, og bildet ble hoppet over. Rettet i kjegla, og lydkoden hopper nå over en lyd med ugyldige tall i stedet for å stoppe bildet. Ny test: `sound_nan_test`.
+
 ## 28.12.2026 – større skilt ved haugene (tilbakemelding fra en iPhone-spiller; bare `main`)
 - Skiltene ved haugene og maskinene hadde bokstaver på ca. 5 px. Nå er de 14 px på alle skjermer og står i ulik høyde, så de ikke dekker hverandre.
 - Ønske fra en Android-spiller (ukrainsk): få styre utlastingen selv. Ikke laget, venter på Ørjan.

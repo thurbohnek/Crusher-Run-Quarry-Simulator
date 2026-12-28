@@ -360,6 +360,7 @@ const Sound = (() => {
   function play(b, o = {}) {
     if (!ac || !ready || !b) return;
     if (voices > 30 && !o.force) return;
+    if (!Number.isFinite((o.gain ?? 1) + (o.rate || 1) + (o.pan || 0) + (o.delay || 0) + (o.lp || 0))) return;   // one sound less, never a picture less: a number that is missing would throw here and stop the frame
     const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = (o.rate || 1) * (o.force ? 1 : pitch);
     const g = ac.createGain(); g.gain.value = o.gain ?? 1;
     let node = src.connect(g);
@@ -563,7 +564,7 @@ const Sound = (() => {
           break;
         }
         case 'chip': {   // teeth biting the edges off: a short grinding crunch and a patter of chips
-          const k = clamp(Math.log10(1 + e.mass * 30) / 2.4, 0.08, 0.7);
+          const k = clamp(Math.log10(1 + (e.mass || 0.5) * 30) / 2.4, 0.08, 0.7);
           play(banks.crunch[Math.min(8, Math.floor(k * 3) * 3 + ((rnd() * 3) | 0))], { gain: 0.16 + k * 0.4, pan, rate: 1.05 + rnd() * 0.3 });
           for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.1 + k * 0.1, pan, delay: 0.03 + rnd() * 0.18 });
           break;
