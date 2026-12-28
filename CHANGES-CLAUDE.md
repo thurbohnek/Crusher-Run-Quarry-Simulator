@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – større skilt ved haugene (tilbakemelding fra en iPhone-spiller; bare `main`)
+- Skiltene ved haugene og maskinene hadde bokstaver på ca. 5 px. Nå er de 14 px på alle skjermer og står i ulik høyde, så de ikke dekker hverandre.
+- Ønske fra en Android-spiller (ukrainsk): få styre utlastingen selv. Ikke laget, venter på Ørjan.
+
 ## 28.12.2026 – foringer byttes ikke lenger på en kjegle som går (Ørjan 09.06; bare `main`)
 - Før: «New liners» byttet med ett trykk mens kjegla gikk. Nå må den være stoppet og tom. Byttet tar ca. 40 minutter av skiftet, med Start og Clear sperret, og panelet viser tiden som er igjen.
 - Workshop har fått «Cone liners»: bytte mellom skiftene uten tapt tid. Prisen er som før, per tonn.
