@@ -523,8 +523,13 @@ class Sim {
     }
     return this._st;
   }
+  // The pile shows what is delivered today (28.12): the tonnes are weighed as the stone goes onto the stacker belt, half an hour of the shift before it lands. From the first
+  // stone that lands the heap counts what is on its way too, and grows evenly up to it
+  pileTons() { const t = this.pileT || 0; return t > 0 ? Math.max(t, Math.min(this.pileSee || 0, t + (this.onWay || 0))) : 0; }
+  pileShare() { const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
+  pileGrow(dt) { let k = 0; for (const p of this.parts) if (p.counted && (p.st === 2 || p.st === 3)) k += p.kg; this.onWay = k * this.TLm / 1000; const t = this.pileT > 0 ? this.pileT + this.onWay : 0; this.pileSee = t > 0 ? (this.pileSee || 0) + (t - (this.pileSee || 0)) * Math.min(1, dt * 1.2) : 0; }
   pileShape() {
-    const st = this.stacker(), mm = this.mmpx, V = (this.pileT || 0) / 1.6;   // m³ (bulk 1.6 t/m³)
+    const st = this.stacker(), mm = this.mmpx, V = this.pileTons() * (this.up.sikt ? this.pileShare()[2] : 1) / 1.6;   // m³ (bulk 1.6 t/m³). With a screening plant the smaller sizes lie in piles of their own (render.js)
     const tan = Math.tan(36 * Math.PI / 180), hMax = Math.max(0.3, (st.ground - st.head.y) * mm / 1000 - 0.5) * (this.up.stockloader ? 0.7 : 1);   // a wheel loader keeps the pile low and wide
     let h = Math.cbrt(3 * V * tan * tan / Math.PI), r = h / tan, top = 0;
     // a full stockpile does not grow over the plant: a loader keeps pushing it back into the stock area
@@ -556,7 +561,7 @@ class Sim {
   stackerStep(p, dt) {
     const st = this.stacker();
     if (p.st === 2) {                     // riding up the incline
-      p.s += this.beltV * dt;
+      p.s += this.beltV * 2 * dt;   // (2.5 m/s, as a stacker runs)
       const lift = Math.min(-p.r, p.lift ?? -p.r);
       p.x = st.p0.x + st.dir.x * p.s - st.dir.y * 0; p.y = st.p0.y + st.dir.y * p.s + lift;
       if (p.s >= st.L) { p.st = 3; p.vx = st.dir.x * this.beltV; p.vy = st.dir.y * this.beltV; }
@@ -901,7 +906,7 @@ class Sim {
     }
   }
   step(dt) {
-    this.time += dt; this.stepN++;
+    this.time += dt; this.stepN++; if (this.stepN % 12 === 0) this.pileGrow(dt * 12);
     const M = this.m, G = Machine.G;
     // repair and cool-down time can be spooled (skip > 1) without speeding up the physics
     const sk = this.skip || 1;

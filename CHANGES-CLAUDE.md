@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – haugene viser mengden som er knust (Ørjan 19.21; bare `main`)
+- Haugen lå en halvtime etter tonnene, fordi den først vokste når steinen landet. Nå regnes steinen på båndet med, og båndet går 2,5 m/s. Med sikteverk får hovedhaugen bare sin del (over 63 mm), ikke alt.
+- Haugen når toppen av båndet ved ca. 150 t og blir ikke høyere. Skiltet viser derfor også tonnene, f.eks. «0/90 · 250 t». Ny test: `pile_test`.
+
 ## 28.12.2026 – skilt på haugen også uten sikteverk (Ørjan 19.07; bare `main`)
 - Haugen under båndet får skilt med det knuseren lager nå (0/63, 0/90, 0/120 eller 0/250). Før kom skiltene først med sikteverket.
 - «AUTO» på Tip load dekker ikke lenger ikonet.

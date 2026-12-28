@@ -1339,9 +1339,8 @@ const Render = (() => {
       ctx.strokeStyle = '#d9dcd8'; ctx.lineWidth = Math.max(2, Pm(150)); for (const u of [0.1, 0.9]) { const q = pt(W * u, H); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x, q.y + Pm(380)); ctx.stroke(); }
     }
     // three piles under the discharge points (sizes from today's grading)
-    const D0 = sim.D, tot = Math.max(1e-6, Array.from(D0.hist).reduce((x, y) => x + y, 0));
-    const fr = [D0.hist[0] + D0.hist[1] + D0.hist[2] + D0.hist[3], D0.hist[4], Array.from(D0.hist).slice(5).reduce((x, y) => x + y, 0)].map(v => v / tot);
-    const tons = sim.pileT || 0, names = sim.up.kjegle || sim.up.hsi ? ['0/4–16/32', '32/63', '63/120'] : ['0/32', '32/63', '63/120'];
+    const fr = sim.pileShare();
+    const tons = sim.pileTons(), names = sim.up.kjegle || sim.up.hsi ? ['0/4–16/32', '32/63', '63/120'] : ['0/32', '32/63', '63/120'];
     const spots = [pt(W * 0.2, H), pt(W * 0.55, H), pt(W + Pm(300), H)];
     const side = (k) => { const V = tons * fr[k] / 1.6, hh = Math.min(Pm(3500), Math.cbrt(Math.max(0, V) * 3 * 0.53 / Math.PI) * 1000 / mm), r = hh / 0.73; return { r, hh }; };
     for (let k = 0; k < 2; k++) {
@@ -1349,9 +1348,9 @@ const Render = (() => {
       // chute down to the pile
       ctx.strokeStyle = '#55585c'; ctx.lineWidth = Math.max(2, Pm(180)); ctx.beginPath(); ctx.moveTo(spots[k].x, spots[k].y); ctx.lineTo(c, ground - Math.max(sz.hh, Pm(600)) - Pm(200)); ctx.stroke();
       if (sz.r > 2) drawPile(sim, 'side' + k, c, sz.r, sz.hh, sz.r * 0.03, k ? [32, 45, 63] : (sim.up.kjegle || sim.up.hsi ? [2, 6, 16] : [2, 12, 32]), L, sim.weather && sim.weather.wet > 0.5);
-      sign(c, ground, names[k], 2 - k);
+      sign(c, ground, names[k], 2 - k, fr[k] * sim.D.tonnes);
     }
-    sign(P.cx, ground, names[2]);
+    sign(P.cx, ground, names[2], 0, fr[2] * sim.D.tonnes);
     if (Yard.on(sim)) return;   // the cone, the impact crusher and the VSI stand in the tower behind
     if (sim.up.kjegle && !sim.up.cone) {
       // cone crusher beside the screen; the coarse stream goes through it and back to the screen
@@ -1388,8 +1387,9 @@ const Render = (() => {
     void L;
   }
   // a board on a post, drawn in world units but always the same size on the screen: a player could not read the old ones (28.12). up: a taller post, so that two signs close together do not cover each other
-  function sign(x, gy, txt, up) { txt = I18N.t(txt);
-    const s = signK / Math.max(0.05, view.camZ || 0.2), hgt = 19 * s, post = (18 + (up || 0) * 22) * s; ctx.font = `700 ${14 * s}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+  // tons: how much lies there, for a pile that can grow no higher
+  function sign(x, gy, txt, up, tons) { txt = I18N.t(txt); if (tons >= 0.5) txt += ' · ' + I18N.t(Math.round(tons).toLocaleString('en-US') + ' t');
+    const s = signK / Math.max(0.01, view.camZ || 0.2), hgt = 19 * s, post = (18 + (up || 0) * 22) * s; ctx.font = `700 ${14 * s}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     const w = ctx.measureText(txt).width + 12 * s;
     ctx.fillStyle = '#3a3c3f'; ctx.fillRect(x - 1.2 * s, gy - post, 2.4 * s, post); ctx.fillRect(x - w / 2 - s, gy - post - hgt - s, w + 2 * s, hgt + 2 * s);
     ctx.fillStyle = '#f1ece2'; ctx.fillRect(x - w / 2, gy - post - hgt, w, hgt);
@@ -1557,7 +1557,7 @@ const Render = (() => {
       for (let i = n - 1; i >= 0; i--) { const x = S.cx + S.R - rc - (n > 1 ? i * (2 * S.R - 2 * rc) / (n - 1) : S.R - rc), hh = S.H * (0.82 + 0.18 * ((i * 7 + 3) % 5) / 4); drawPile(sim, 'stock' + i, x, hh / Math.tan(36 * Math.PI / 180), hh, hh * 0.05, sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet); }
     }
     drawPile(sim, 'main', P.cx, P.R, P.H, Math.max(P.top, P.R * 0.03), sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet);
-    if (sim.up.sikt) drawScreenPlant(sim, L, P); else if (sim.pileName && P.H > 0) sign(P.cx, 1130, sim.pileName);
+    if (sim.up.sikt) drawScreenPlant(sim, L, P); else if (sim.pileName && P.H > 0) sign(P.cx, 1130, sim.pileName, 0, sim.D.tonnes);
     if (sim.up.scalper) drawScalper(sim, L);
   }
   // scalper: a chute out of the side of the frame, and the heap of soil and fines under it
