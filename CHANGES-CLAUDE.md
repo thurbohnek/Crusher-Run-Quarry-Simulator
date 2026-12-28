@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 28.12.2026 – What's new-kortet til alle (Ørjans ja 21.32)
+- `2d7ed90` lagt på `live`.
+
 ## 28.12.2026 – What's new-kort for kveldens utgivelse (Ørjan 21.22; bare `main`)
 - Kortet dukker opp én gang på kontoret hos dem som har hatt kortet om språk og utseende. Nye oppdateringer: legg en ny del øverst i `NEWS` og bytt `NEWS_ID`.
 
