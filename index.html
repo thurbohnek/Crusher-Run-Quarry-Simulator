@@ -6482,7 +6482,7 @@ Hand.give(ConeSim);
   }
   function tip(s) {
     const M = s.m, J = needClear(s) && M.state !== 'trip' && !(s.note && s.time < s.note[1]) && s.jam; if (J) return [J.tool === 'hammer' ? 'A block is stuck. Split it, or tap More, then Clear.' : 'A slab is wedged fast. Tap More, then Clear.', 'bad'];
-    const st = Stuck.tip(s); if (st) return st; const big = s.bigOn && M.state === 'run' ? s.fv > 1 || s.set.tph > 0 ? BIG : BIG0 : null; if (big) return [big, 'warn'];   // it can be split up there, before it makes trouble
+    const st = Stuck.tip(s); if (st) return st; const big = s.bigOn && !(s.up && s.up.breaker) && M.state === 'run' ? s.fv > 1 || s.set.tph > 0 ? BIG : BIG0 : null; if (big) return [big, 'warn'];   // it can be split up there, before it makes trouble (with the sledge: the breaker takes its place on the button, and its boom does not reach the feeder)
     if (M.state === 'trip') return [TRIPPED, 'bad'];
     if (s.clearing > 0) return ['Bowl up. The chamber empties.', 'warn'];
     if (M.state === 'stop') return ['Stopped. Press Start.', 'warn'];
