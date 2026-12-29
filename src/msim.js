@@ -248,8 +248,8 @@ class MachineSim extends Sim {
     if (!J) { if (M.state === 'run' && !M.starting && !(M.back > 0) && !(this.fitT > 0)) { this.jamDue -= dt; if (this.jamDue <= 0 && this.stepN % 6 === 0) this.mod.jamFind(this, clamp(1 + this.jamDue * 0.03, 0.6, 1)); } return; }
     const b = J.b; if (b.dead || !this.rocks.includes(b)) { this.loose(); return; }
     if (J.kind === 'lump' && this.set.gap >= (J.g0 ?? (J.g0 = this.set.gap)) + 20) J.p = 1;   // (the apron was opened)
-    if (J.p >= 1) { this.jamOut(true); return; } if (M.state !== 'run') return;   // (stopped or tripped: it stays where it is, until somebody gets it loose)
-    J.t += dt; J.knock *= Math.exp(-dt * 9); this.mod.jamPose(this, J, dt); const n = J.knock * 7; b.x = J.x + J.ox + (this.rng() - 0.5) * n; b.y = J.y + J.oy + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); b.vx = b.vy = b.w = 0; b.dirty = true;
+    if (J.p >= 1) { this.jamOut(true); return; } J.knock *= Math.exp(-dt * 9); if (M.state !== 'run') { if (this.mod.jamRest) this.mod.jamRest(this, J, dt); if (!(this.pry && this.pry.b === b)) { const n = J.knock * 5; b.x = J.x + (J.ox || 0) + (this.rng() - 0.5) * n; b.y = J.y + (J.oy || 0) + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); } b.vx = b.vy = b.w = 0; b.dirty = true; return; }   // (stopped or tripped: it stays wedged where it is, also under the sledge, until somebody gets it loose)
+    J.t += dt; this.mod.jamPose(this, J, dt); const n = J.knock * 7; b.x = J.x + J.ox + (this.rng() - 0.5) * n; b.y = J.y + J.oy + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); b.vx = b.vy = b.w = 0; b.dirty = true;
   }
   // it lets go. smash: it breaks, as the machine's own file has it
   jamOut(smash) { const J = this.jam, b = J.b; this.loose(); this.freed++; this.hands = 14; if (this.m.state === 'run') this.slow(0.5, 0.3); if (smash) this.mod.jamFree(this, J); if (!b.dead) this.emit('dust', { x: b.x, y: b.y, amount: 1.5, mat: b.rock.mat.key }); this.shake = Math.max(this.shake || 0, 6); this.tell('freed', { kind: J.kind, hand: true }); }
@@ -266,7 +266,7 @@ class MachineSim extends Sim {
         const d = this.depth(b), out = b.x > F.x0 + 20;
         if (tool === 'sledge' || tool === 'breaker') return b.rock.steel ? no('steel', 'Steel does not break. Lift it off with the chain.') : d > (tool === 'breaker' ? 1 : 0) ? no('deep', d > 1 ? 'Too far down. Stop the machine and use the pry bar.' : 'Too far down for the sledge. Stop the machine: pry bar or chain.') : { ok: true };
         if (!out && this.running && !(tool === 'chain' && d === 0)) return no('running', m.m.state === 'run' ? 'Stop the machine first.' : 'Wait until it stands still.');
-        if (tool === 'pry') return d || out ? { ok: true } : no('loose', 'Nothing to pry against here. Break it, or lift it out.');
+        if (tool === 'pry') return { ok: true };
         return d > 1 ? no('deep', 'No room for a chain down there. Use the pry bar.') : { ok: true };
       },
       // the stuck stone first, also under others; then the one under the finger

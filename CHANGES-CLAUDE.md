@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – HSI: stein som satt fast, svevde (Ørjans video 03.59; bare beta)
+- En stein som sitter fast, holdes nå på plass også når maskinen står og han slår på den. Før mistet den festet uten tyngdekraft. En blokk i innløpet ligger på kanten av materen, ikke i lufta.
+- Spettet kan brukes på all stein når maskinen står. Gjelder alle maskinene i `msim.js`. Rotoren bremses og står etter ca. 6 s.
+- Test: `test/hsi_stuck_test.js` (blokk og klump, spett, slegge og kjetting).
+
 ## 29.12.2026 – HSI (slagknuser) i betaen (bare `main`, bare beta-telefoner)
 - Tre størrelser å kjøpe, eie og kjøre selv, med eget skift fra haugene. Slaglister som snus én gang, slitplater i huset, deler byttes bare når maskinen står. Andre spillere ser fortsatt «Coming soon».
 - Status og det som gjenstår: `docs/HSI.md`. Ikke oversatt ennå.

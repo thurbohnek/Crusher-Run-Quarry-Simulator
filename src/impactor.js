@@ -83,6 +83,7 @@ const Impactor = (() => {
     M.barsLeft = M.broken.filter(b => !b).length;
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
+    if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake: it stands after about six seconds
     M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.jam ? 2 : 0.8) * set && !M.creep;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // a broken or uneven set of bars throws the rotor out of balance
@@ -203,9 +204,17 @@ const Impactor = (() => {
   const LUMP = 'A lump is wedged under the apron. Stop, and use the pry bar. Or open the gap.';
   function jamAt(sim, kind, b) { if (kind === 'slab') { sim.stick(b, 'slab', 'pull', SLAB); return; } sim.stick(b, 'lump', 'part', LUMP); const [x, y] = lumpAt(b.rock.rad); sim.jam.tx = x; sim.jam.ty = y; }
   const sticky = (sim, kind) => { const [x, y] = lumpAt(38); return kind === 'slab' ? { De: 260, x: 668, y: 150 } : kind === 'lump' ? { De: 160, x, y } : null; };
+  // a slab in the inlet lies on the lip of the feeder and leans into the housing: never in the air
+  function slabRest(sim, J, dt) {
+    const b = J.b, P = b.rock.poly, k = Math.min(1, dt * 7); if (J.lie === undefined) { let m = 0, a = 0; for (const u of P) for (const v of P) { const d = Math.hypot(u.x - v.x, u.y - v.y); if (d > m) { m = d; a = Math.atan2(u.y - v.y, u.x - v.x); } } let q = -0.3 - a; while (q - J.a > Math.PI / 2) q -= Math.PI; while (q - J.a < -Math.PI / 2) q += Math.PI; J.lie = q; J.half = m / 2; }
+    J.a += (J.lie - J.a) * k; const x = 700 - J.half * 0.25, c = Math.cos(J.a), s = Math.sin(J.a); let low = 0;   // its underside over the lip
+    for (let i = 0; i < P.length; i++) { const u = P[i], v = P[(i + 1) % P.length], ux = u.x * c - u.y * s, uy = u.x * s + u.y * c, vx = v.x * c - v.y * s, vy = v.x * s + v.y * c, t = 706 - x; if ((ux - t) * (vx - t) <= 0 && ux !== vx) low = Math.max(low, uy + (vy - uy) * (t - ux) / (vx - ux)); }
+    J.x += (x - J.x) * k; J.y += (246 - low - J.y) * k;
+  }
+  const jamRest = (sim, J, dt) => { if (J.kind === 'slab') slabRest(sim, J, dt); };
   function jamPose(sim, J, dt) {
     const M = sim.m, q = Math.sin(sim.time * 41), k = Math.min(1, dt * 6);
-    if (J.kind === 'slab') { J.x += (664 - J.x) * k; J.y += (150 - J.y) * k; J.ox = -J.p * 26 + q * 1.2; J.oy = J.p * 30; J.oa = -J.p * 0.5 + q * 0.012; M.chain = 0.4; return; }
+    if (J.kind === 'slab') { slabRest(sim, J, dt); J.ox = -J.p * 26 + q * 1.2; J.oy = J.p * 12; J.oa = -J.p * 0.25 + q * 0.012; M.chain = 0.4; return; }
     J.x += (J.tx - J.x) * k; J.y += (J.ty - J.y) * k; J.dx = J.dy = 0; J.ox = -J.p * 16 + q * 2.4; J.oy = q * 1.5; J.oa = q * 0.03; const A = M.ap[1]; A.v = 0; A.open = Math.max(A.open, 0.05 + J.p * 0.25); sim.shake = Math.max(sim.shake || 0, 1.1);
     if (sim.rng() < dt * 9 && M.w > 5) sim.emit('sparks', { x: J.b.x + J.b.rock.rad * 0.7, y: J.b.y });
   }
@@ -324,7 +333,7 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, SIZES, size, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, turnBars, canTurn, newLiners, barJob, linJob, WEARPX,
-    defaults: { feed: 220, tip: 38, gap: 30 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, overAt: (rad) => lumpAt(rad), deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
+    defaults: { feed: 220, tip: 38, gap: 30 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamRest, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, overAt: (rad) => lumpAt(rad), deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
     keep: (sim) => ({ size: T.size, wear: +clamp(Math.max(sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear), sim.m.lin), 0, 1).toFixed(4), bars: sim.m.wear.map(w => +w.toFixed(4)), broken: sim.m.broken.slice(), side: sim.m.side, lin: +sim.m.lin.toFixed(4) }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
     level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();

@@ -85,6 +85,7 @@ En spiller skal se om knuseren er liten eller stor uten å lese tall. Bruk ting 
 - Hver maskin bygges på forhånd i ledig tid, så den åpner uten hakk.
 
 ## 10. Feil vi har gjort før
+- **Stein som svever (HSI, 29.12):** stein som sitter fast, må ligge på eller mellom noe, og holdes der også når maskinen står og blir slått på. Prøv spett, slegge og kjetting på en stoppet maskin i en test.
 - Endret fysikk i en felles fil og glemte at andre maskiner låner metoden (`newBody`: kjeglen krasjet). Kjør testene til alle maskiner etter endring i `sim.js`, `hand.js`, `phys.js`.
 - Målte bare i nettleser, og appen gikk i 2 bilder/s. Nettlesertall gjelder ikke for appen.
 - Prøvde feil bare med pene, små steiner. Prøv alltid med fullt kammer, største stein og flere frø.
