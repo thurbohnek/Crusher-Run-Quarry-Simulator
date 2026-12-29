@@ -1064,7 +1064,7 @@ const Render = (() => {
     });
     if (!vis(yB, 6500)) return;
     if (up.grapple) {
-      const dep = sim.save ? Career.deposit(sim.save) : null; let col = [150, 146, 138];
+      const dep = rockOf(sim); let col = [150, 146, 138];
       if (dep) { let t = 0, c = [0, 0, 0]; for (const k in dep) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; c = c.map((v, i) => v + mixc(m.base, m.fresh, 0.4)[i] * dep[k]); t += dep[k]; } if (t > 0) col = c.map(v => v / t); }
       const x0 = E.x0 + P(900), n = clamp(4 + Math.round(((sim.save && sim.save.stock && sim.save.stock.armour) || 0) / 60), 4, 9);   // the stack follows what is in stock
       const B = [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2]];
@@ -1452,11 +1452,13 @@ const Render = (() => {
     while (aggTiles.size >= 12) { const [k0, v0] = aggTiles.entries().next().value; aggTiles.delete(k0); for (const m of v0.mips) m.width = 0; }
     aggTiles.set(ck, tile); return tile;
   }
+  // the rock of the quarry, or null: the machines after the jaw carry only a stand-in for the save, without what has been delivered (29.12: the cone vanished here)
+  const rockOf = (sim) => sim.save && sim.save.stats && typeof Career !== 'undefined' ? Career.deposit(sim.save) : null;
   function pileColor(sim) {
     let t = 0, c = [0, 0, 0]; const bm = sim.D.byMat || {};
     for (const k in bm) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; const w = bm[k]; const col = mixc(m.base, m.fresh, 0.55); c = [c[0] + col[0] * w, c[1] + col[1] * w, c[2] + col[2] * w]; t += w; }
     // the rock of the bench weighs in as 300 t: the first stones of a day do not colour the whole pile, and it does not change colour as it grows (28.12)
-    const D = sim._mix && sim._mix.d === sim.D ? sim._mix : (sim._mix = { d: sim.D, m: sim.save && typeof Career !== 'undefined' ? Career.deposit(sim.save) : {} }); let u = 0; for (const k in D.m) if (MATS[k] && !MATS[k].steel && !MATS[k].soil) u += D.m[k];
+    const D = sim._mix && sim._mix.d === sim.D ? sim._mix : (sim._mix = { d: sim.D, m: rockOf(sim) || {} }); let u = 0; for (const k in D.m) if (MATS[k] && !MATS[k].steel && !MATS[k].soil) u += D.m[k];
     if (u > 0) for (const k in D.m) { const m = MATS[k]; if (!m || m.steel || m.soil) continue; const w = D.m[k] / u * 300, q = mixc(m.base, m.fresh, 0.55); c = [c[0] + q[0] * w, c[1] + q[1] * w, c[2] + q[2] * w]; t += w; }
     return t > 0 ? c.map(v => v / t) : [160, 156, 148];
   }

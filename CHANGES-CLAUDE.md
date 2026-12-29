@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – kjeglen forsvant (tilbakemelding fra iPhone 00.15; bare `main`, venter på Ørjans ja)
+- Når haugen under kjeglens bånd kom i bildet, stoppet tegningen midtveis, så kjeglen forsvant. Kom med haugfargen i `04c78be` (28.12 ca. 21.20) og gjelder alle som kjører kjegle, begge utseender. Fem spillere hadde feilen i statistikken (`s.stats.totalT`). Skift, tonn og penger er ikke berørt.
+- Årsak: `pileColor` leste steintypen i bruddet fra `sim.save`, men maskinene etter kjeften har bare et stedfortreder-save. Tegnekode skal spørre med `rockOf(sim)`.
+- Test: `test/cone_heap_test.js` kjører kjeglen til haugen er full, i begge utseender. **Kjør den før hver utgivelse som rører tegningen.**
+
 ## 29.12.2026 – se alle ordrene under skiftet (ønske fra en spiller, Ørjan 00.41; bare `main`)
 - Ordrelinja øverst viste bare ordren som fylles nå. Den viser nå «+3» når det er flere, og et trykk på linja åpner alle: kunde, vare, tonn, frist og hvor langt de er kommet. Et trykk til lukker.
 - Test: `test/order_list_test.js`. Ny tekst i alle 8 språk.

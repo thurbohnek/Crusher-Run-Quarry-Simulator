@@ -186,7 +186,7 @@
     const kept = [], STRIP = 1.0e5, EDGE = 5; let stoneK = '', stoneC = null;
     // the colour of this quarry's stone
     function stone(sim) {
-      const dep = sim.save ? Career.deposit(sim.save) : null, k = JSON.stringify(dep); if (k === stoneK && stoneC) return stoneC; let t = 0, c = [0, 0, 0];
+      const dep = sim.save && sim.save.stats ? Career.deposit(sim.save) : null, k = JSON.stringify(dep); if (k === stoneK && stoneC) return stoneC; let t = 0, c = [0, 0, 0];
       for (const id in dep || {}) { const m = MATS[id]; if (!m || m.steel || m.soil) continue; const w = dep[id]; c = c.map((v, i) => v + mixc(m.base, m.fresh, 0.45)[i] * w); t += w; } stoneK = k; return stoneC = t > 0 ? c.map(v => v / t) : [160, 156, 148];
     }
     function* paint(E, sim, L, weather) {
