@@ -1,5 +1,7 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – Notert: nye svar om HSI fra en som kjører den (`docs/HSI.md`). Ingen endring i spillet.
+
 ## 29.12.2026 – Slitasje på kjeften som synes og merkes (Ørjan 17.27; bare beta)
 - **Synes** (utseendet New, `src/look_machine.js`): nye plater er brune med skarpe tenner. Halvslitte er blankslipt, avrundet, ripete, med stål som er dratt nedover. Utslitte er flate og blanke med furer.
 - **Merkes** (`src/machine.js`): spalten åpner seg så mye som tennene slites nederst, også fra skift til skift (`save.gap0`, `Machine.opened`), til den settes tilbake. Slitte tenner glir mer (friksjon 0,50 → 0,38) og trenger inntil 33 % mer arbeid (`dullness`, gradvis).

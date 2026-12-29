@@ -11,6 +11,16 @@ Han sier spillet er «super accurate», med to innvendinger: føreren sitter van
 - Slaglistene varer en stund, men må **snus etter så og så mange tonn**.
 - Kommer det metall inn, **ryker en slaglist og hele knuseren rister kraftig**.
 
+### Svar på de nye spørsmålene (29.12.2026, 17.52)
+- **Levetid:** ca. 200 000–400 000 tonn før listene snus, og nær en million tonn før de byttes. En hel sesong hos dem, men i en sprø stein.
+- **Mykere stein** er, etter hans erfaring, vanskeligere for denne knuseren og sliter listene mer. (Spillet gjør det motsatte: slitasjen følger `mat.ai`, så hard, kvartsrik stein sliter mest. Ikke endret, må avklares: hvilken stein mener han?)
+- **Slik merkes slitasjen:** bakkemannen går runder og lytter etter ujevn lyd. Føreren ser at **strømmen (A) svarer annerledes på matingen**. Risting er uvanlig.
+- **Risting** kommer når metall har gått gjennom (magneten sviktet) og en liste har mistet en bit: da er rotoren ute av balanse.
+- **Rotoren slites også.** En slitt rotor gjør at listene ryker for tidlig, og gir kraftig risting.
+- **Frekvensomformeren** står i et MCC-rom (motor control center) med alle brytere og omformere, ikke ved maskinen.
+- **Motoren** står på en plattform ved siden av knuseren. Kileremmene er på baksiden, skjult derfra (bilde sendt til Ørjan).
+- Han er mest gravemaskinfører, men har gjort alle jobbene i bruddet. Har også erfaring med **kjegleknuser** og vil teste den.
+
 ## Slik blir det i spillet (forslag, Ørjan har ikke sagt ja til alt)
 1. Slaglister slites med tonn: snu dem (gratis, tar tid), deretter bytt. Bare når rotoren er stoppet, som kjeglens slitedeler (KNUSER-STANDARD, Slitedeler).
 2. Slitplatene i huset er en egen sliteting som går fortere enn listene.
