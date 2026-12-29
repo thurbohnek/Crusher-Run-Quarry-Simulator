@@ -11908,6 +11908,13 @@ const Render = (() => {
   function stackerGeom(sim) { return sim.stacker(); }
   // screening plant at the head of the stacker: a 3-deck vibrating screen sorts the stream into
   // three piles (0/32, 32/63, 63/120); with a cone crusher the coarse goes round through the cone
+  // What comes off the belt falls INTO the screen: behind its side wall it is not seen, and under it it comes out again and lands on the heap (Ørjan, 29.12.2026: the
+  // stones fell in front of the box and the heap lay behind it).
+  // Clips the stones that are drawn after it; the caller restores. Its measures are those of the box in drawScreenPlant
+  function clipScreen(sim) {
+    if (!sim.up || !sim.up.sikt) return; const h = sim.stacker().head, mm = sim.mmpx, big = !!sim.up.screen2, W = (big ? 5400 : 3000) / mm, a = big ? 0.13 : 0.21, x1 = h.x + 300 / mm, y1 = h.y + 500 / mm, x0 = x1 - W * Math.cos(a), y0 = y1 + W * Math.sin(a), H = (big ? 1750 : 1100) / mm, F = 1e5;
+    if (x1 < seen.x0 || x0 > seen.x1) return; ctx.beginPath(); ctx.rect(-F, -F, 2 * F, 2 * F); ctx.moveTo(x1, y1); ctx.lineTo(x0, y0); ctx.lineTo(x0, y0 + H); ctx.lineTo(x1, y1 + H); ctx.closePath(); ctx.clip('evenodd');
+  }
   function drawScreenPlant(sim, L, P) {
     const st = sim.stacker(), mm = sim.mmpx, Pm = (v) => v / mm, ground = 1130, h = st.head;
     const t = performance.now() / 1000, vib = Math.sin(t * 60) * Pm(4);
@@ -11934,7 +11941,8 @@ const Render = (() => {
       ctx.strokeStyle = '#d9dcd8'; ctx.lineWidth = Math.max(2, Pm(150)); for (const u of [0.1, 0.9]) { const q = pt(W * u, H); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x, q.y + Pm(380)); ctx.stroke(); }
     }
     // three piles under the discharge points (sizes from today's grading)
-    const fr = sim.pileShare();
+    const fr = sim.pileShare(), G9 = 9810 / mm; let into = 0; for (const p of sim.parts) if (p.x < x1 && p.x > x1 - Pm(3000) && p.y > h.y && p.y < ground && ++into > 9) break; for (const b of sim.rocks) if (b.x < x1 && b.x > x1 - Pm(3000)) into += 3;
+    const f0 = sim._scrF || 0, f1 = f0 + (Math.min(1, into / 3) - f0) * 0.03, flow = sim._scrF = into || f1 > 0.03 ? f1 : 0;   // (it follows a little after)
     const tons = sim.pileTons(), names = sim.up.kjegle || sim.up.hsi ? ['0/4–16/32', '32/63', '63/120'] : ['0/32', '32/63', '63/120'];
     const spots = [pt(W * 0.2, H), pt(W * 0.55, H), pt(W + Pm(300), H)];
     const side = (k) => { const V = sim.pileDrawn() * fr[k] / 1.6, hh = Math.min(Pm(3500), Math.cbrt(Math.max(0, V) * 3 * 0.53 / Math.PI) * 1000 / mm), r = hh / 0.73; return { r, hh }; };
@@ -11943,6 +11951,8 @@ const Render = (() => {
       // chute down to the pile
       ctx.strokeStyle = '#55585c'; ctx.lineWidth = Math.max(2, Pm(180)); ctx.beginPath(); ctx.moveTo(spots[k].x, spots[k].y); ctx.lineTo(c, ground - Math.max(sz.hh, Pm(600)) - Pm(200)); ctx.stroke();
       if (sz.r > 2) drawPile(sim, 'side' + k, c, sz.r, sz.hh, sz.r * 0.03, k ? [32, 45, 63] : (sim.up.kjegle || sim.up.hsi ? [2, 6, 16] : [2, 12, 32]), L, sim.weather && sim.weather.wet > 0.5);
+      // what runs out of the chute, as long as something falls into the box
+      if (flow > 0) { const top = ground - Math.max(sz.hh, Pm(600)) - Pm(200), dr = ground - sz.hh - top, n = k ? 26 : 44, T = Math.sqrt(2 * Math.max(1, dr) / G9); ctx.fillStyle = rgb(mixc(pileColor(sim), [255, 255, 255], 0.3)); for (let i = 0; i < n; i++) { if ((i * 7 % n) / n >= flow) continue; const q = (t / T + i / n) % 1, u = Math.max(1.5 / (view.camZ * RS), Pm(k ? 26 : 13) * (0.7 + (i * 5 % 7) / 9)); ctx.fillRect(c + Pm(((i * 37) % 11 - 5) * 24) - q * Pm(70) - u, top + dr * q * q - u, u * 2, u * 2); } }
       signs.push([c, ground, names[k], 2 - k, fr[k] * tons]);
     }
     signs.push([P.cx, ground, names[2], 0, fr[2] * tons]);
@@ -12828,12 +12838,12 @@ const Render = (() => {
     drawToggle(sim);
     // rocks below the jaw first, then the chamber
     if (!RC_X.truck) prepLoad(sim, wetNow); prepChunks(sim, L);
-    drawRockShadows(sim, L);
+    ctx.save(); clipScreen(sim); drawRockShadows(sim, L);
     for (const b of sim.rocks) if (b.y > Machine.G.BOT) drawRock(b, L, weather);
-    WT();
+    ctx.restore(); WT();
     if (!DB.jaw) drawPitman(sim, L);
     for (const b of sim.rocks) if (b.y <= Machine.G.BOT) drawRock(b, L, weather);
-    drawParts(sim, L); if (signs.length) { unspot(); for (const a of signs) sign(...a); signs.length = 0; }
+    ctx.save(); WT(); clipScreen(sim); drawParts(sim, L); ctx.restore(); WT(); if (signs.length) { unspot(); for (const a of signs) sign(...a); signs.length = 0; }
     WT();
     drawFixedJaw(sim, L);
     LT();

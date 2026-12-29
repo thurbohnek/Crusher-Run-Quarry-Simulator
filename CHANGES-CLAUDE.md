@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – Steinen faller inn i sikta, ikke foran den (Ørjan 22.46; bare beta)
+- Med sikteverk ble steinen fra båndet tegnet foran den gule kassa. Nå blir den borte bak sideveggen (`clipScreen` i `src/render.js`), kommer ut under og lander på 63/120-haugen. Ut av de to rennene renner det finere stein så lenge det kommer noe på båndet. Bare tegning, ingen tall er endret.
+
 ## 29.12.2026 – Styrebu: føreren sitter i den på de store knuserne (Ørjan 21.05; bare beta)
 - PE-900, PE-1200, PE-1500, Cone 1200, Cone 1800 og alle tre HSI-ene: styrebu bak knuseren i riktig størrelse, mannen (1,8 m) ser ned i åpningen. HSI-en hadde ingen mann før.
 - PE-400, PE-600 og Cone 800: han står på bakken som før.
