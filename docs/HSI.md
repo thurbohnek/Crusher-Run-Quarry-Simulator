@@ -13,13 +13,18 @@ Han sier spillet er «super accurate», med to innvendinger: føreren sitter van
 
 ### Svar på de nye spørsmålene (29.12.2026, 17.52)
 - **Levetid:** ca. 200 000–400 000 tonn før listene snus, og nær en million tonn før de byttes. En hel sesong hos dem, men i en sprø stein.
-- **Mykere stein** er, etter hans erfaring, vanskeligere for denne knuseren og sliter listene mer. (Spillet gjør det motsatte: slitasjen følger `mat.ai`, så hard, kvartsrik stein sliter mest. Ikke endret, må avklares: hvilken stein mener han?)
+- **Mykere stein** er, etter hans erfaring, vanskeligere for denne knuseren og sliter listene mer. (Avklart 23.41, se under: han mener seig kalkstein.)
 - **Slik merkes slitasjen:** bakkemannen går runder og lytter etter ujevn lyd. Føreren ser at **strømmen (A) svarer annerledes på matingen**. Risting er uvanlig.
 - **Risting** kommer når metall har gått gjennom (magneten sviktet) og en liste har mistet en bit: da er rotoren ute av balanse.
 - **Rotoren slites også.** En slitt rotor gjør at listene ryker for tidlig, og gir kraftig risting.
 - **Frekvensomformeren** står i et MCC-rom (motor control center) med alle brytere og omformere, ikke ved maskinen.
 - **Motoren** står på en plattform ved siden av knuseren. Kileremmene er på baksiden, skjult derfra (bilde sendt til Ørjan).
 - Han er mest gravemaskinfører, men har gjort alle jobbene i bruddet. Har også erfaring med **kjegleknuser** og vil teste den.
+
+### Hvilken «mykere» stein? (29.12.2026, 23.41)
+- De knuser mest **kalkstein**, og den er ulik fra pall til pall. **Nedre pall:** hard og sprø. **Øvre pall:** mykere, men **seig** («takes more abuse»). Det er den seige som er vanskelig for knuseren og sliter listene mest.
+- Altså: ikke hardheten, men **seigheten** avgjør i denne knuseren. En sprø stein ryker på første slag, en seig må slås flere ganger.
+- **Bruk:** hard og sprø stein går til betong, den mykere og seige til asfaltvei.
 
 ## Slik blir det i spillet (forslag, Ørjan har ikke sagt ja til alt)
 1. Slaglister slites med tonn: snu dem (gratis, tar tid), deretter bytt. Bare når rotoren er stoppet, som kjeglens slitedeler (KNUSER-STANDARD, Slitedeler).
