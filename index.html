@@ -7252,7 +7252,7 @@ class MachineSim extends Sim {
   steel() { return this.dropSteel(); }
   soundSim() { return this; }
   // pieces of the panel that are the same on every machine
-  feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, steps: this.kit.vfd ? null : MachineSim.STEPS, set: (v) => { this.setFeed(clamp(v, lo, hi), step); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { if (!this.kit.auto) return ['Feed control is not fitted. You set the feeder yourself.', 'warn']; S.auto = !S.auto; return S.auto ? 'AUTO sets the feeder.' : 'You set the feeder yourself.'; } } }; }
+  feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, steps: this.kit.vfd ? null : MachineSim.STEPS, set: (v) => { this.setFeed(clamp(v, lo, hi), step); if (!this.pile) S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { if (!this.kit.auto) return ['Feed control is not fitted. You set the feeder yourself.', 'warn']; S.auto = !S.auto; return this.pile ? S.auto ? 'The driver keeps coming. You set the feeder yourself.' : 'The driver waits. Tap Tip load for each load.' : S.auto ? 'AUTO sets the feeder.' : 'You set the feeder yourself.'; } } }; }
   goBtn() { const m = this; return { t: () => m.m.state === 'run' ? 'Stop' : 'Start', small: () => m.fitT > 0 ? 'being fitted' : m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped', cls: () => m.m.state === 'run' || m.fitT > 0 ? '' : 'green', on: () => { if (m.fitT > 0) return ['The fitters are still at work.', 'warn']; if (m.m.state === 'run') m.stop(); else if (!m.start()) return m.over ? ['Get the stone in the ring loose first.', 'warn'] : Object.keys(m.want).length ? ['Wait until the gap is set.', 'warn'] : m.m.state === 'trip' && !m.kit.hydro && m.mod.reverse ? ['Press Reverse first, to let the stone go.', 'warn'] : ['Give it a moment to cool down.', 'warn']; } }; }
   loadBtn() { if (this.pile) return { t: 'Tip load', small: () => this.loader.busy || this.called ? 'on its way' : this.set.auto && this.kit.auto ? 'by itself' : 'dumper', cls: () => !(this.set.auto && this.kit.auto) && !this.loader.busy && !this.called && this.level < 0.15 ? 'call' : '', on: () => this.callLoad() ? 'The dumper is on its way.' : [this.pile.left > 1e-6 ? 'The dumper is on its way.' : 'The piles are used up.', 'warn'] };
     return { t: 'Big load', small: () => this.extra ? 'on its way' : this.extraT > this.time ? `in ${Math.ceil(this.extraT - this.time)} s` : 'extra blocks', on: () => { if (this.extra || this.extraT > this.time) return ['The truck needs a moment more.', 'warn']; this.extra = true; this.extraT = this.time + 30; return 'A truck with big blocks is coming.'; } }; }
@@ -7327,7 +7327,7 @@ class MachineSim extends Sim {
     if (b.x > F.x0 + 44 || s.go) return;
     // the detector over the lip holds the feeder for a while: time enough to pick it off
     if (!this.kit.guard) return;
-    s.t += dt; s.seen = true; this.stopFeed = true; if (s.x === undefined) s.x = b.x; b.x = s.x; b.vx = b.w = 0; b.vy = clamp(b.vy, 0, 60); b.dirty = true; if (s.t < dt * 1.5) { this.emit('sparks', { x: b.x, y: b.y }); this.tell('steelSeen'); } if (s.t > 7) { if (this.set.auto || !this.kit.auto) this.pick(false); else s.go = true; }
+    s.t += dt; s.seen = true; this.stopFeed = true; if (s.x === undefined) s.x = b.x; b.x = s.x; b.vx = b.w = 0; b.vy = clamp(b.vy, 0, 60); b.dirty = true; if (s.t < dt * 1.5) { this.emit('sparks', { x: b.x, y: b.y }); this.tell('steelSeen'); } if (s.t > 7) { if (!this.pile && (this.set.auto || !this.kit.auto)) this.pick(false); else s.go = true; }
   }
   pick(hand) { const s = this.scrap; if (!s || s.up) return; const b = s.b; s.up = 0.01; b.rock.up = true; b.mask = 0; b.cat = 0; b.gravityScale = 0; if (!b.awake) b.wake(); this.emit('magnet', { x: b.x, y: b.y }); this.emit('chain', { x: b.x, y: b.y }); if (hand) { this.hands = 14; this.freed++; } this.tell('steelOff', { hand }); }
   // ---------- problems, for the plant's own list (docs/PLANT.md) ----------
@@ -7368,7 +7368,7 @@ class MachineSim extends Sim {
   }
   jamTip() {
     const J = this.jam, s = this.scrap; if (this.fitT > 0) return ['The fitters are at work.', '']; if (Object.keys(this.want).length) return ['Setting the gap by hand. Wait a moment.', '']; if (this.over) return [this.hand.depth(this.over.b) ? 'Overload! Pry the stone in the ring loose.' : 'Overload! Break the stone in the ring.', 'bad']; if (this.hintT > 0) return this.hint; if (this.m.state !== 'run') return null; if (J) return [J.say, 'warn'];
-    if (s && s.seen && !s.up && !s.go) return [this.set.auto && this.kit.guard ? 'Steel on the feeder! Tap it to lift it off.' : 'Steel on the feeder! Tap it before it goes in.', 'bad']; if (s && s.go) return ['The steel goes in!', 'bad']; return null;
+    if (s && s.seen && !s.up && !s.go) return [!this.pile && this.set.auto && this.kit.guard ? 'Steel on the feeder! Tap it to lift it off.' : 'Steel on the feeder! Tap it before it goes in.', 'bad']; if (s && s.go) return ['The steel goes in!', 'bad']; return null;
   }
   // new wear parts (docs/KNUSER-STANDARD.md, Slitedeler): nobody changes them in a machine that runs. The player stops it, and it is locked out while they work
   changeNo() { return this.fitT > 0 ? 'The fitters are still at work.' : this.m.state === 'run' ? 'Set Feeder to 0, let it run empty, and press Stop. Nobody changes parts in a running crusher.' : null; }
@@ -7384,7 +7384,7 @@ class MachineSim extends Sim {
     this.zone += ((ok && !this.jam && fill > 0.85 && out > 0.7 ? 1 : 0) - this.zone) * Math.min(1, dt * 24 * 0.8); if (this.zone > 0.6 && this.rng() < 0.45) this.emit('grind', { x: 330, y: 500, mass: 0.35 });   // (well fed: stone on stone all the time)
     this.gs += ((ok ? good * (1 - 0.5 * clamp((mod.worn(this) - 0.8) / 0.2, 0, 1)) * (this.jam ? 0.5 : 1) : 0) - this.gs) * (1 - Math.exp(-dt * 24 / (ok ? 4 : 1.2)));
     this.avgLoad = (this.avgLoad || 0) + (this.load - (this.avgLoad || 0)) * Math.min(1, dt * 24 / 3);
-    if (!S.auto) { this.idle = 0; return; }
+    if (!S.auto || this.pile) { this.idle = 0; return; }   // (in the player's own shift AUTO is only the driver, as at the cone: the feeder, the overload and the restart are his)
     if (ok && !(this.feed && this.feed.empty)) { if (this.kit.vfd) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]); else { this.feedWant = clamp((this.feedWant || S.feed) + mod.auto(this) * dt * 24, 100, mod.sliders[0][2]); if (Math.abs(this.feedWant - S.feed) > 55) S.feed = this.nearStep(this.feedWant); } }
     this.idle = M.state === 'trip' ? (this.idle || 0) + dt * 24 : 0; if (this.idle > 9) { this.idle = 0; (mod.free || ((s) => s.start()))(this); }
   }
@@ -7468,7 +7468,7 @@ const Impactor = (() => {
   const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
     feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
   // three sizes of the same machine: the rotor is 300 units in the picture, and mmpx says how big it really is. Only one is alive at a time (MachineSim), so size() sets T
-  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.1, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 2.5, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 3.7, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
+  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.1, work: 2.1, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 2.5, work: 2.2, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 3.7, work: 1.5, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
   const size = (i) => Object.assign(T, SIZES.find(q => q.size === i) || SIZES[1]);
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000, LINLIFE = 3200;   // tonnes of granite: one side of a set of bars; the liners go faster (docs/HSI.md)
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
@@ -7533,7 +7533,7 @@ const Impactor = (() => {
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake: it stands after about six seconds
-    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.jam ? 2 : 0.8) * set && !M.creep;
+    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.jam ? 2 : sim.pile && !M.starting ? 0.05 : 0.8) * set && !M.creep;   // (in his own shift nothing stops the feeder for him once the rotor is up to speed)
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // a broken or uneven set of bars throws the rotor out of balance
     const mean = M.wear.reduce((a, b) => a + b, 0) / NB; let un = 0; M.wear.forEach((w, i) => { un += Math.abs(w - mean) * 0.6 + M.broken[i] * 1.2; });
@@ -7583,7 +7583,8 @@ const Impactor = (() => {
     const mm = T.mmpx, vb = M.w * l * mm / 1000, x = q.x, y = q.y, vs = (b.vx * tx + b.vy * ty) * mm / 1000 * (r.vk || 1), dv = vb - vs; r.freeT = sim.time + period * 0.55;
     if (dv < 0.8) return;
     const pen = clamp((barR(M.wear[i]) - q.rmin) / 26, 0.12, 1), m = r.mass, eff = 0.35 + 0.65 * pen;
-    M.pendingJ += 0.8 * m * vb * dv * eff * T.slices; M.hits++; M.cnt.bar++;
+    M.pendingJ += 0.8 * T.work * m * vb * dv * eff * T.slices;   // (work: what a stone costs the motor, so that a full feeder is too much: he has to find the right one)
+    M.hits++; M.cnt.bar++;
     const t = m * sim.TLm / 1000, k = (dv / 35) ** 2 * eff;
     const g = dv * m; if (g > 25) { sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key }); if (m > 12) { sim.shake = Math.max(sim.shake || 0, Math.min(2.6, m * dv / 420)); sim.emit('dust', { x, y, amount: 0.7, mat: r.mat.key }); } }
     if (r.steel) { steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb); return; }
@@ -7797,7 +7798,7 @@ if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact cru
     tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m, w = Impactor.info(m).wear, S = m.set;
       if (M.vib > 0.3) return ['A bar is broken and the whole crusher shakes. Stop it, and fit new bars.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Fit new bars.' : 'The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', '']; if (w > 0.95) return [Impactor.canTurn(m) ? 'The blow bars are worn on this side. Stop, and turn them.' : 'The blow bars are worn on both sides. Stop, and fit new ones.', 'bad']; if (M.lin > 0.95) return ['The liners are worn through, and the stone breaks badly. Stop, and fit new ones.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
       if (M.tipV < S.tip * 0.88) return ['The rotor is losing speed. Feed less.', 'bad']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.4) return ['A lot of dust. Slow the rotor or open the gap.', 'warn']; if (m.winKg > 60 && m.under(63) < 0.55) return ['Coarse stone. Close the gap or speed up the rotor.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return m.zone > 0.6 ? ['Well fed! This pays best.', ''] : ['It runs well.', '']; },
-    help: ['The feeder drops the coarse stone from the jaw on a fast rotor, and the bars throw it against the aprons.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'Stone sticks: use the sledge or chain in the inlet, and the pry bar under the apron. Stop the machine first, except for the sledge.'] } });
+    help: ['You set the feeder, and nobody stops it for you: too much stone, and the motor trips. AUTO is only the driver who keeps coming with loads.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'Stone sticks: use the sledge or chain in the inlet, and the pry bar under the apron. Stop the machine first, except for the sledge.'] } });
 
 /* ---- rolls.js ---- */
 /*

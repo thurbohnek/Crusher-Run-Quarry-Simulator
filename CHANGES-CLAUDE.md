@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – HSI: matingen er manuell (Ørjan 04.34; bare beta)
+- AUTO er bare sjåføren, som ved kjeglen. Materen stopper ikke lenger selv når rotoren mister fart, og stål på materen plukkes ikke vekk av seg selv: tar han det ikke innen 7 s, går det inn og kan knekke en slaglist.
+- Stein koster motoren mer. Full mating (420 mm/s) slår ut motoren etter ca. 25–35 s, rundt 300 går trygt. Skrevet inn i KNUSER-STANDARD.
+
 ## 29.12.2026 – HSI: stein kilt fast på beltet og på taket (Ørjans video 04.28; bare beta)
 - Store stein kilte seg mellom beltet og kanten av huset, der ingen verktøy når, og alt bygde seg opp bak. Det som ligger på beltet, stopper ikke lenger mot huset.
 - En endeplate i trakten hindrer at stein lander på taket. Meldingen for slegga ber ikke lenger om å stoppe en maskin som står.

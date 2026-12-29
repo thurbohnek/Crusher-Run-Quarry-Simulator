@@ -56,6 +56,7 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 
 ## 7. Kjøp, eie, bruke og selge
 - Alle størrelser vises fra dag 1. Spilleren kan spare og hoppe over størrelser.
+- **Matingen er alltid spillerens (Ørjan 29.12: «Auto blir alt for lett»).** AUTO er bare sjåføren som kommer med lass. Ingenting setter ned eller stopper materen, starter maskinen eller plukker stål for ham. Full mating skal gi overlast innen 20–45 s, og litt under skal gå trygt.
 - To priser: bare knuseren, eller fullt utstyrt. En ny knuser kommer ikke med automatisk mating.
 - Å eie en større hindrer aldri at man kjøper eller bruker en mindre. Hver har «Use this one» og «Sell it» med beløp og én bekreftelse.
 - Hver knuser husker sine egne innstillinger, slitasje, deler og bestillinger.

@@ -21,7 +21,7 @@ const Impactor = (() => {
   const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
     feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
   // three sizes of the same machine: the rotor is 300 units in the picture, and mmpx says how big it really is. Only one is alive at a time (MachineSim), so size() sets T
-  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.1, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 2.5, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 3.7, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
+  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.1, work: 2.1, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 2.5, work: 2.2, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 3.7, work: 1.5, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
   const size = (i) => Object.assign(T, SIZES.find(q => q.size === i) || SIZES[1]);
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000, LINLIFE = 3200;   // tonnes of granite: one side of a set of bars; the liners go faster (docs/HSI.md)
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
@@ -86,7 +86,7 @@ const Impactor = (() => {
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake: it stands after about six seconds
-    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.jam ? 2 : 0.8) * set && !M.creep;
+    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.jam ? 2 : sim.pile && !M.starting ? 0.05 : 0.8) * set && !M.creep;   // (in his own shift nothing stops the feeder for him once the rotor is up to speed)
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // a broken or uneven set of bars throws the rotor out of balance
     const mean = M.wear.reduce((a, b) => a + b, 0) / NB; let un = 0; M.wear.forEach((w, i) => { un += Math.abs(w - mean) * 0.6 + M.broken[i] * 1.2; });
@@ -136,7 +136,8 @@ const Impactor = (() => {
     const mm = T.mmpx, vb = M.w * l * mm / 1000, x = q.x, y = q.y, vs = (b.vx * tx + b.vy * ty) * mm / 1000 * (r.vk || 1), dv = vb - vs; r.freeT = sim.time + period * 0.55;
     if (dv < 0.8) return;
     const pen = clamp((barR(M.wear[i]) - q.rmin) / 26, 0.12, 1), m = r.mass, eff = 0.35 + 0.65 * pen;
-    M.pendingJ += 0.8 * m * vb * dv * eff * T.slices; M.hits++; M.cnt.bar++;
+    M.pendingJ += 0.8 * T.work * m * vb * dv * eff * T.slices;   // (work: what a stone costs the motor, so that a full feeder is too much: he has to find the right one)
+    M.hits++; M.cnt.bar++;
     const t = m * sim.TLm / 1000, k = (dv / 35) ** 2 * eff;
     const g = dv * m; if (g > 25) { sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key }); if (m > 12) { sim.shake = Math.max(sim.shake || 0, Math.min(2.6, m * dv / 420)); sim.emit('dust', { x, y, amount: 0.7, mat: r.mat.key }); } }
     if (r.steel) { steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb); return; }
@@ -350,4 +351,4 @@ if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact cru
     tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m, w = Impactor.info(m).wear, S = m.set;
       if (M.vib > 0.3) return ['A bar is broken and the whole crusher shakes. Stop it, and fit new bars.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Fit new bars.' : 'The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', '']; if (w > 0.95) return [Impactor.canTurn(m) ? 'The blow bars are worn on this side. Stop, and turn them.' : 'The blow bars are worn on both sides. Stop, and fit new ones.', 'bad']; if (M.lin > 0.95) return ['The liners are worn through, and the stone breaks badly. Stop, and fit new ones.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
       if (M.tipV < S.tip * 0.88) return ['The rotor is losing speed. Feed less.', 'bad']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.4) return ['A lot of dust. Slow the rotor or open the gap.', 'warn']; if (m.winKg > 60 && m.under(63) < 0.55) return ['Coarse stone. Close the gap or speed up the rotor.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return m.zone > 0.6 ? ['Well fed! This pays best.', ''] : ['It runs well.', '']; },
-    help: ['The feeder drops the coarse stone from the jaw on a fast rotor, and the bars throw it against the aprons.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'Stone sticks: use the sledge or chain in the inlet, and the pry bar under the apron. Stop the machine first, except for the sledge.'] } });
+    help: ['You set the feeder, and nobody stops it for you: too much stone, and the motor trips. AUTO is only the driver who keeps coming with loads.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'Stone sticks: use the sledge or chain in the inlet, and the pry bar under the apron. Stop the machine first, except for the sledge.'] } });
