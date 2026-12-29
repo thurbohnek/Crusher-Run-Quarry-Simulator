@@ -51,7 +51,8 @@ class MachineSim extends Sim {
     W.add(ch); M.chute = ch;
     mod.build(this, o); Object.assign(this.D, { fedKg: 0, madeKg: 0, spillKg: 0, loads: 0 }); this.grade = new Float64Array(7); this._took = 0; if (this.pile) this.forceSoil = 1e-4;   // (stone from his own piles is screened: no soil)
     // it is running when the player comes to it, with a load on the feeder, unless he had stopped it
-    this.gs = 0.7; this.zone = 0; this.jam = null; this.fin = null; this.hands = 0; this.freed = 0; this.crewN = 0; this.slowT = 0; this.camZ = 0.7; this.jamDue = 20 + this.rng() * 14; { const k = opt.kit; if (!k || k.auto) this.jamDue += 16; } this.steelDue = 75 + this.rng() * 60; this.avgLoad = 0.5; this.lv = 0; this.deck = 0;
+    this.gs = 0.7; this.zone = 0; this.jam = null; this.fin = null; this.hands = 0; this.freed = 0; this.crewN = 0; this.slowT = 0; this.camZ = 0.7; this.jamDue = 1e9;   // (no clock makes a stone stick: only a test asks for one with 0)
+    this.steelDue = 75 + this.rng() * 60; this.avgLoad = 0.5; this.lv = 0; this.deck = 0;
     if (o.on !== false) { M.state = 'run'; M.w = (M.wR || 1) * 0.9; M.starting = false; }
     this._feeding = true; const c = this.batch(0.7); this.preload(c); this._feeding = false;
     { let k = 1e9; const w = F.x1 - F.x0, h = F.y1 - F.y0; for (const b of this.rocks) k = Math.min(k, b.x - b.rock.rad - F.x0); k = Math.max(0, k - 40); for (const b of this.rocks) { b.x -= k; b.y -= k * h / w; } for (const p of this.parts) if (p.x - k > F.x0 + 10) { p.x -= k; p.y -= k * h / w; } }   // (its front stones close to the lip)
@@ -242,14 +243,22 @@ class MachineSim extends Sim {
     if (Array.isArray(say)) say = say[this.kit.breaker ? 1 : 0]; void mode;
     this.jam = { b, kind, say, p: 0, t: 0, x: b.x, y: b.y, a: b.a, knock: 0, dx: 0, dy: 0 }; this.jamN = (this.jamN || 0) + 1; this.emit('impact', { x: b.x, y: b.y, v: 6, m: 60, steel: true, mat: r.mat.key }); this.shake = Math.max(this.shake || 0, 4); this.tell('stuck', { kind });
   }
-  loose() { const b = this.jam && this.jam.b; if (b && !b.dead) { b.gravityScale = 1; b.rock.held = false; b.rock.freeT = 0; } this.jam = null; this.jamDue = this.rng() * 24 + (this.kit.breaker ? 24 : 0) + (this.kit.auto ? 40 : 26); }
+  loose() { const b = this.jam && this.jam.b; if (b && !b.dead) { b.gravityScale = 1; b.rock.held = false; b.rock.freeT = 0; } this.jam = null; this.jamDue = 1e9; }
   jamStep(dt) {
     const M = this.m, J = this.jam; this.steelStep(dt); for (const b of this.rocks) if (b.rock.slung && !(this.lift && this.lift.b === b) && b.y > (this.mod.dropY ?? -1e9)) { b.rock.slung = 0; b.rock.up = false; b.mask = 0xFFFF; b.cat = 1; }   // (off the hook: it falls)
-    if (!J) { if (M.state === 'run' && !M.starting && !(M.back > 0) && !(this.fitT > 0)) { this.jamDue -= dt; if (this.jamDue <= 0 && this.stepN % 6 === 0) this.mod.jamFind(this, clamp(1 + this.jamDue * 0.03, 0.6, 1)); } return; }
+    if (!J) { if (M.state === 'run' && !M.starting && !(M.back > 0) && !(this.fitT > 0)) { if (this.stepN % 30 === 0) this.stillStep(); if (this.jamDue <= 0 && this.stepN % 6 === 0) this.mod.jamFind(this, 0.8); } return; }
     const b = J.b; if (b.dead || !this.rocks.includes(b)) { this.loose(); return; }
     if (J.kind === 'lump' && this.set.gap >= (J.g0 ?? (J.g0 = this.set.gap)) + 20) J.p = 1;   // (the apron was opened)
-    if (J.p >= 1) { this.jamOut(true); return; } J.knock *= Math.exp(-dt * 9); if (M.state !== 'run') { if (this.mod.jamRest) this.mod.jamRest(this, J, dt); if (!(this.pry && this.pry.b === b)) { const n = J.knock * 5; b.x = J.x + (J.ox || 0) + (this.rng() - 0.5) * n; b.y = J.y + (J.oy || 0) + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); } b.vx = b.vy = b.w = 0; b.dirty = true; return; }   // (stopped or tripped: it stays wedged where it is, also under the sledge, until somebody gets it loose)
-    J.t += dt; this.mod.jamPose(this, J, dt); const n = J.knock * 7; b.x = J.x + J.ox + (this.rng() - 0.5) * n; b.y = J.y + J.oy + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); b.vx = b.vy = b.w = 0; b.dirty = true;
+    if (J.p >= 1) { this.jamOut(true); return; } J.knock *= Math.exp(-dt * 9); if (M.state !== 'run') { if (this.mod.jamRest && !J.own) this.mod.jamRest(this, J, dt); if (!(this.pry && this.pry.b === b)) { const n = J.knock * 5; b.x = J.x + (J.ox || 0) + (this.rng() - 0.5) * n; b.y = J.y + (J.oy || 0) + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); } b.vx = b.vy = b.w = 0; b.dirty = true; return; }   // (stopped or tripped: it stays wedged where it is, also under the sledge, until somebody gets it loose)
+    J.t += dt; if (J.own) { J.ox = -J.p * 20; J.oy = 0; } else this.mod.jamPose(this, J, dt); const n = J.knock * 7; b.x = J.x + J.ox + (this.rng() - 0.5) * n; b.y = J.y + J.oy + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); b.vx = b.vy = b.w = 0; b.dirty = true;
+  }
+  // Has a stone come to stand still where stones never do, in a machine that runs? Seen, not decided. It is held where it stands from then on, for the tools
+  stillStep() {
+    if (!this.mod.stillAt) return; for (const b of this.rocks) {
+      const r = b.rock, kind = !b.dead && !r.steel && !r.mat.soil && !r.held && !r.up && this.mod.stillAt(this, b); if (!kind) { b.still = null; continue; }
+      const q = b.still; if (!q || Math.hypot(b.x - q.x, b.y - q.y) > 12) { b.still = { x: b.x, y: b.y, t: this.time }; continue; }
+      if (this.time - q.t > 5) { b.still = null; this.mod.jamAt(this, kind, b); if (this.jam) this.jam.own = 1; return; }
+    }
   }
   // it lets go. smash: it breaks, as the machine's own file has it
   jamOut(smash) { const J = this.jam, b = J.b; this.loose(); this.freed++; this.hands = 14; if (this.m.state === 'run') this.slow(0.5, 0.3); if (smash) this.mod.jamFree(this, J); if (!b.dead) this.emit('dust', { x: b.x, y: b.y, amount: 1.5, mat: b.rock.mat.key }); this.shake = Math.max(this.shake || 0, 6); this.tell('freed', { kind: J.kind, hand: true }); }
@@ -295,7 +304,8 @@ class MachineSim extends Sim {
   }
   steelStep(dt) {
     const M = this.m, F = Machine.G.FEED; this.stopFeed = false; let s = this.scrap;
-    if (!s) { if (M.state === 'run' && !M.starting && !this.jam && (this.steelDue -= dt) <= 0) { this.steelDue = 90 + this.rng() * 70; const b = this.dropSteel(this.kit.guard ? 330 : 560); if (b) this.scrap = { b, t: 0 }; } return; }
+    if (!s) { if (M.state === 'run' && !M.starting && !this.jam && (this.steelDue -= dt * clamp(this.set.feed / 220, 0, 2)) <= 0) { this.steelDue = -130 * Math.log(1 - this.rng() * 0.98);   // (it comes with the stone: nothing fed, no steel)
+      const b = this.dropSteel(this.kit.guard ? 330 : 560); if (b) this.scrap = { b, t: 0 }; } return; }
     const b = s.b; if (b.dead || !this.rocks.includes(b)) { this.scrap = null; return; }
     if (s.up) { s.up += dt; b.vx = 0; b.vy = -Math.min(900, 300 + s.up * 900); b.w = 1.2; if (b.y < F.y0 - 1100) { this.removeRock(b); this.scrap = null; this.steelOff = (this.steelOff || 0) + 1; } return; }
     if (b.x < F.x0 - 30) { this.scrap = null; return; }   // it went in

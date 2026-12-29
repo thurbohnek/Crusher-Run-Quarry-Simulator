@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – Ingen planlagte hendelser: stein kiler seg bare når fysikken gjør det (Ørjan 16.30; bare beta)
+- Kjegla: klokka som sendte en slab og låste den på plass, er borte. Lange, flate steiner (2 % i lagdelt fjell, 1 % ellers) ligger i lasset. De kan legge seg på tvers, bli knust eller gå gjennom, og kan løsne av seg selv. Koden ser bare etter om en har stoppet (`stillStep`).
+- HSI: samme. Klokka (`jamDue`) er slått av for alle maskiner på `MachineSim`.
+- Stål i kjegla og HSI-en følger matingen, ikke tiden.
+- Kjeften hadde ingen planlagte kiler fra før. `wedgeIn` og problemene i `Stations.tick` finnes i koden, men ingenting starter dem (`plant` blir aldri satt).
+- Målt med testspiller (8 skift per variant): 0–2 slabs på 20 minutter, inntekten er som før (±4 %, kjegle 1200 uten deler −8 %).
+- Regelen står i `docs/KNUSER-STANDARD.md`.
+
 ## 29.12.2026 – HSI: tegnefeil når rotoren traff stål (bare beta)
 - Statistikken viste «Cannot read properties of undefined (reading '0')». Støvet fra stål brukte en farge som stål ikke har (`src/bench_draw.js`). HSI-en finnes bare i betaen.
 - Test: `test/sta_monkey_test.js` spiller tilfeldig ved kjegla og HSI-en og viser alle feil.
