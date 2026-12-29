@@ -45,7 +45,9 @@ const Stations = (() => {
     next(s, id, dx) { const P = this.places(s), at = P[id]; return at && dx && Object.keys(P).find(k => P[k][0] === at[0] + dx) || null; },
     add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); },
     get: (id) => all.find(x => x.id === id) || null,
-    owned: (s) => s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)) : [], OPEN,
+    owned(s) { return s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)).map(d => d.id === 'cone' && (s.up.cone || 0) > 2 ? this.stand() : d) : []; }, OPEN,
+    // the impact crusher as the machine in the cone's place: it answers to 'cone' in the save and in the accounts, and is itself in everything else (kind)
+    stand() { const h = all.find(x => x.id === 'hsi'); return this._stand || (this._stand = Object.assign({}, h, { id: 'cone', kind: 'hsi' })); },
     good: (sim) => sim.m && sim.m.state === 'run' ? num(sim.good, 0, 1) : 0,
     tph: (sim) => num(sim.tphNow, 0, 1e5),
     // settings a sim wants kept: plain JSON of a sensible size, or null

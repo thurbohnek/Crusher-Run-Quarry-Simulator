@@ -527,7 +527,7 @@ class Sim {
   // pieces of itself (ride), each with its share of the tonnes, and the pile grows as they land. It is drawn to a scale of its own: the stones on the screen could never build
   // a pile of all the tonnes in seconds, so a full shift of this jaw (80 t of it drawn) fills it up. The sign says the tonnes
   pileTons() { const t = this.pileT || 0, v = this.pileSee; return v === undefined || v > t || t - v > 60 ? t : v; }
-  pileDrawn() { return this.pileTons() * Math.min(1, 80 / (this.tier.cap[1] * 8)); }
+  pileDrawn() { return this.pileTons() * Math.min(1, 80 / ((Array.isArray(this.tier.cap) ? this.tier.cap[1] : this.tier.cap || 250) * 8)); }
   pileShare() { const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
   pileGrow(dt) { const t = this.pileT || 0, v = this.pileTons(); this.pileSee = v + (t - v) * Math.min(1, dt * 2); }
   pileShape() {

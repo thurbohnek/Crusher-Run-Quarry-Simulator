@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – HSI (slagknuser) i betaen (bare `main`, bare beta-telefoner)
+- Tre størrelser å kjøpe, eie og kjøre selv, med eget skift fra haugene. Slaglister som snus én gang, slitplater i huset, deler byttes bare når maskinen står. Andre spillere ser fortsatt «Coming soon».
+- Status og det som gjenstår: `docs/HSI.md`. Ikke oversatt ennå.
+
 ## 29.12.2026 – grunnlag for HSI notert (ingen kode endret)
 - Svar fra en som kjører slike anlegg, og hva det betyr for spillet: `docs/HSI.md`.
 

@@ -3155,7 +3155,7 @@ class Sim {
   // pieces of itself (ride), each with its share of the tonnes, and the pile grows as they land. It is drawn to a scale of its own: the stones on the screen could never build
   // a pile of all the tonnes in seconds, so a full shift of this jaw (80 t of it drawn) fills it up. The sign says the tonnes
   pileTons() { const t = this.pileT || 0, v = this.pileSee; return v === undefined || v > t || t - v > 60 ? t : v; }
-  pileDrawn() { return this.pileTons() * Math.min(1, 80 / (this.tier.cap[1] * 8)); }
+  pileDrawn() { return this.pileTons() * Math.min(1, 80 / ((Array.isArray(this.tier.cap) ? this.tier.cap[1] : this.tier.cap || 250) * 8)); }
   pileShare() { const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
   pileGrow(dt) { const t = this.pileT || 0, v = this.pileTons(); this.pileSee = v + (t - v) * Math.min(1, dt * 2); }
   pileShape() {
@@ -4056,6 +4056,10 @@ const UPGRADES = [
   { id: 'power', group: 'Big plant', name: 'Transformer station and grid line', price: 3000000, desc: 'High voltage straight from the grid. The extra crushing lines drop their diesel generators and make 75% of what you manage instead of 60%, and electricity costs 40% less. The 600 kW cone needs it.', econ: 6 },
   { id: 'screen2', group: 'Big plant', name: 'Large triple-deck screen with long stackers', price: 3000000, desc: 'A screen twice the size, and long conveyors that build a pile for each size. Clean, sharp sizes: customers pay 5% more for everything that is screened. What is too big goes back round, which gives the cone 15% more capacity.', econ: 6, need: ['sikt'] },
   { id: 'wash', group: 'Big plant', name: 'Washing plant for sand', price: 3500000, desc: 'Washes the cheap crusher dust 0/4 into sand 0/2, the best paid product in the quarry. About 8 of 10 tonnes become sand, the rest is silt. Concrete works buy washed sand, so you can sell three times as much of it.', econ: 6, need: ['sec'] },
+  // the impact crusher in three sizes stands in the same place as the cone (CONE_OF: 3, 4 and 5)
+  { id: 'hsi1', group: 'Plant', name: 'Impact crusher, 200 kW', price: 640000, desc: 'Four bars on a fast rotor throw the stone against two aprons. Cheaper than a cone, and it breaks more to a pass: cubical chippings and a lot of fines. The bars and the liners wear fast, most in hard rock, and steel can break a bar.', need: ['sikt'] },
+  { id: 'hsi2', group: 'Plant', name: 'Impact crusher, 315 kW', price: 980000, desc: 'The same machine with a rotor of 1.2 m, for more and bigger stone. It takes everything the jaw leaves.', need: ['sikt'] },
+  { id: 'hsi3', group: 'Big plant', name: 'Impact crusher, 560 kW', price: 3400000, desc: 'A rotor of 1.4 m and more than twice the capacity of the smallest one. It needs a bigger jaw in front of it to have enough to do.', need: ['sikt'] },
   { id: 'cone2', group: 'Big plant', name: 'Large hydraulic cone crusher, 600 kW', price: 12000000, desc: 'The biggest cone in the catalogue, with automatic setting. Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best. Chippings pay 8% more, and flakiness goes down 6. It runs on high voltage and fills the large screen, so it needs both.', econ: 6, need: ['sikt', 'power', 'screen2'] },
   { id: 'rail', group: 'Big plant', name: 'Rail siding and loading silo', price: 6500000, desc: 'Your own track, a silo and trains of hopper wagons. The rock reaches customers a long way off: 60% more sold at spot price, one more request every day, about 6% better paid, and room for six orders instead of four.', econ: 6, need: ['stockloader'] }
 ];
@@ -4065,6 +4069,8 @@ for (const u of UPGRADES) u.req = (s) => { const o = Career.offer(s, u.id); retu
 function big(s) { return (s.econ || 1) > 1 && Career.topJaw(s) >= 3; }
 // the machines that can be bought and run by the player in this release (docs/CONE-SHIFT.md 1). Stations.OPEN decides when stations.js has it
 const isOpen = (id) => (typeof Stations !== 'undefined' && Stations.OPEN || ['cone']).includes(id);
+// the impact crushers a player can own and run (hsi1–3): open in the beta, coming soon for everybody else (Stations.beta)
+const HSI_IDS = ['hsi1', 'hsi2', 'hsi3'], hsiOpen = () => typeof Stations !== 'undefined' && !!Stations.beta();
 function built(id) { return typeof Stations !== 'undefined' && !!Stations.get(id); }
 
 // ---------- milestones: the first ones teach the game, the later ones mark the way to a real quarry ----------
@@ -4097,7 +4103,7 @@ const GOALS = [
   // the longer economy (econ 6) only: never counted or shown for a company on the old economy (Career.goalsOf)
   { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 400 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => Career.topJaw(s) >= 4, rep: 5 },
   { id: 'armour1', only: (s) => (s.econ || 1) > 1, name: 'Deliver 500 t of armourstone', how: 'Quarry → Sorting grapple. Sort the big blocks out at the face and sell them to the harbour and river works.', check: (s) => (s.stats.armourT || 0) >= 500, rep: 4 },
-  { id: 'cone2', only: (s) => (s.econ || 1) > 1, name: 'Install the 600 kW cone', how: 'Equipment → Crushers. It needs the transformer station and the large screen too.', check: (s) => (s.up.cone || 0) >= 2, rep: 4 },
+  { id: 'cone2', only: (s) => (s.econ || 1) > 1, name: 'Install the 600 kW cone', how: 'Equipment → Crushers. It needs the transformer station and the large screen too.', check: (s) => (s.up.cone || 0) === 2 || !!(s.up.cones && s.up.cones[2]), rep: 4 },
   { id: 'quarry2', only: (s) => (s.econ || 1) > 1, name: 'Own two quarries', how: 'Quarries → buy a second one. A manager runs the first while you build up the new one.', check: (s) => Career.ownCount(s) >= 2, rep: 5 },
   { id: 'quarry4', only: (s) => (s.econ || 1) > 1, name: 'Own all four quarries', how: 'Four quarries, four kinds of rock, one company.', check: (s) => Career.ownCount(s) >= 4, rep: 8 },
   { id: 'grand2', only: (s) => !!s.grand2, get name() { const s = Career.goalSave(); return 'Grand Project II' + (s ? ': ' + Career.grandInfo(s).name : ''); }, get how() { const s = Career.goalSave(); return `At ${fmt.n(s && s.grand2 ? s.grand2.target : 2000000)} t delivered in total, the next grand project comes to your quarry: three big lots at a premium.`; }, check: (s) => !!(s.grand2 && s.grand2.done), rep: 8 }
@@ -4177,9 +4183,9 @@ const Career = (() => {
   // up.cones: the cones he owns besides the one in use (up.cone), { size: { kit, set } } with the parts missing on it and its own settings and wear.
   // Always there with a cone. A save from before there could be several: a bigger one took the place of the smaller for nothing, so those he paid for are his again
   function healCones(x) {
-    const u = x.up; if (!u.kjegle) { delete u.cones; return; } const o = {}, cur = clamp(u.cone || 0, 0, 2), sk = Array.isArray(u.skip) ? u.skip : [];
-    if (!obj(u.cones)) { for (let i = 0; i < cur; i++) if (!sk.includes(CONE_OF[i])) o[i] = {}; }
-    else for (const k in u.cones) { const c = u.cones[k]; if (!/^[012]$/.test(k) || +k === cur || !obj(c)) continue; o[k] = {}; if (obj(c.kit)) o[k].kit = c.kit; if (obj(c.set) && JSON.stringify(c.set).length < 2000) o[k].set = c.set; }
+    const u = x.up; if (!u.kjegle) { delete u.cones; return; } const o = {}, cur = clamp(u.cone || 0, 0, 5), sk = Array.isArray(u.skip) ? u.skip : [];
+    if (!obj(u.cones)) { for (let i = 0; i < Math.min(cur, 2); i++) if (!sk.includes(CONE_OF[i])) o[i] = {}; }
+    else for (const k in u.cones) { const c = u.cones[k]; if (!/^[0-5]$/.test(k) || +k === cur || !obj(c)) continue; o[k] = {}; if (obj(c.kit)) o[k].kit = c.kit; if (obj(c.set) && JSON.stringify(c.set).length < 2000) o[k].set = c.set; }
     u.cones = o; setSkip(u, sk.filter(x => !CONE_OF.includes(x)));
   }
   // s.sta: the machines the player has run himself (stations.js): { set: { id: what the machine wants to remember }, seen: { id: 1 } }.
@@ -4199,12 +4205,12 @@ const Career = (() => {
     if (x.at !== undefined && x.at !== 'cone') delete x.at; if (x.coarse !== undefined && !['crew', 'save', 'sell'].includes(x.coarse)) delete x.coarse; if (x.pile !== undefined && !PILE[x.pile]) delete x.pile;
     const c = x.coneRun; if (c !== undefined && !(obj(c) && c.t > 0 && Number.isFinite(c.t) && Array.isArray(c.hist) && c.hist.length === 7 && c.hist.every(v => v >= 0 && Number.isFinite(v)))) delete x.coneRun;
   }
-  const PILE = { f3263: { mm: [32, 63], size: 0 }, f63120: { mm: [63, 120], size: 1 }, spreng: { mm: [120, 216], size: 2 } }, CONE_T = [1050, 2700, 7000];   // size: the smallest cone it fits; CONE_T: a careful guess of a cone shift, tonnes
-  const coneSize = (s) => s.up.kjegle ? clamp(s.up.cone || 0, 0, 2) : -1, hasCone = (s) => !!(s && s.up && s.up.kjegle && s.up.sikt);
+  const PILE = { f3263: { mm: [32, 63], size: 0 }, f63120: { mm: [63, 120], size: 1 }, spreng: { mm: [120, 216], size: 2 } }, CONE_T = [1050, 2700, 7000, 800, 1400, 2900], CONE_FIT = [0, 1, 2, 1, 2, 2], isHsi = (s) => !!s.up.kjegle && (s.up.cone || 0) > 2, secName = (s) => isHsi(s) ? 'impact crusher' : 'cone';   // size: the smallest cone it fits; CONE_T: a careful guess of a cone shift, tonnes
+  const coneSize = (s) => s.up.kjegle ? clamp(s.up.cone || 0, 0, 5) : -1, coneFit = (s) => s.up.kjegle ? CONE_FIT[coneSize(s)] : -1, hasCone = (s) => !!(s && s.up && s.up.kjegle && s.up.sikt);
   // what a jaw shift does with the coarse stone. The crew needs the feed control; who bought the cone before he could run it himself has the whole kit, so for him nothing changes
   function coarseMode(s) { if (!hasCone(s)) return 'crew'; const crew = kitOf(s, 'cone').auto; return s.coarse === 'crew' ? crew ? 'crew' : 'save' : s.coarse || (crew ? 'crew' : 'save'); }
   // the stone that waits for the cone: [{ key, t, fits, need: the size of cone it takes }]
-  function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(0, +s.stock[key] || 0), fits: PILE[key].size <= coneSize(s), need: PILE[key].size })); }
+  function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(0, +s.stock[key] || 0), fits: PILE[key].size <= coneFit(s), need: PILE[key].size })); }
   const MIN_PILE = 20;   // tonnes: less is not worth a load
   function pilesFor(s) { const P = piles(s).filter(p => p.fits && p.t >= MIN_PILE).sort((a, b) => (b.key === s.pile) - (a.key === s.pile) || b.t - a.t); return P; }   // in the order he uses them
   // why he cannot run the cone today, or ''
@@ -4232,7 +4238,7 @@ const Career = (() => {
   // a cone shift to expect: { t, fed, prod }. cap: at most so many tonnes (default: what lies there)
   function coneT(s) { const c = s.coneRun; return c && c.size === coneSize(s) ? c.t : CONE_T[Math.max(0, coneSize(s))]; }
   function coneDay(s, cap) {
-    const c = s.coneRun, z = Math.max(0, coneSize(s)), sp = CONE_SPLIT[z], h = c && c.size === z ? c.hist : [sp[0], sp[1], sp[2], sp[3], 0.1, 0, 0].map((v, i) => i < 4 ? v * 0.9 : v), W = h.reduce((a, b) => a + b, 0) || 1;
+    const c = s.coneRun, z = Math.max(0, coneSize(s)), sp = CONE_SPLIT[z], h = c && c.size === z ? c.hist : z > 2 ? [0.18, 0.07, 0.13, 0.28, 0.32, 0.02, 0] : [sp[0], sp[1], sp[2], sp[3], 0.1, 0, 0].map((v, i) => i < 4 ? v * 0.9 : v), W = h.reduce((a, b) => a + b, 0) || 1;
     const fed = {}; let left = Math.min(coneT(s), cap === undefined ? Infinity : cap), t = 0; for (const p of pilesFor(s)) { const q = Math.min(p.t, left); if (q > 0) { fed[p.key] = q; left -= q; t += q; } } if (cap !== undefined && cap !== Infinity) t = Math.min(coneT(s), cap);
     const D = { at: 'cone', tonnes: t, fed, hist: h.map(v => v / W * t) }; return { t, fed, D, prod: coneMade(s, D) };
   }
@@ -4240,7 +4246,7 @@ const Career = (() => {
   // jaw and cone shifts in turn, as he must when he saves the stone: what one shift gives on average
   function mixed(s, t = paceT(s)) {
     const J = outlook(s, s.css, t); if (coarseMode(s) !== 'save') return J;
-    const fit = Object.keys(PILE).filter(k => PILE[k].size <= coneSize(s)), C = fit.reduce((a, k) => a + (J[k] || 0), 0), E = coneT(s); if (C < 1) return J;
+    const fit = Object.keys(PILE).filter(k => PILE[k].size <= coneFit(s)), C = fit.reduce((a, k) => a + (J[k] || 0), 0), E = coneT(s); if (C < 1) return J;
     const wj = E / (C + E), wc = C / (C + E), K = coneDay(s, E).prod, out = {}; for (const k in J) out[k] = J[k] * wj; for (const k in K) out[k] = (out[k] || 0) + K[k] * wc; return out;
   }
   const ECON_NEW = 6;
@@ -4524,7 +4530,7 @@ const Career = (() => {
     return ['k063', 'k090', 'k0120', 'k0250'];
   }
   // the secondary cone: the first one, the 250 kW and the 600 kW one. What it can take, and what it makes: 0/4, 4/8, 8/16, 16/32
-  const CONE_CAP = [1, 1.4, 2.8], CONE_PAY = [1, 1.03, 1.08], HSI_SPLIT = [0.26, 0.16, 0.27, 0.31], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24]], WASH_YIELD = 0.8;
+  const CONE_CAP = [1, 1.4, 2.8, 0.8, 1.25, 2.4], CONE_PAY = [1, 1.03, 1.08, 1.04, 1.06, 1.07], HSI_SPLIT = [0.26, 0.16, 0.27, 0.31], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24], [0.26, 0.16, 0.27, 0.31], [0.26, 0.16, 0.27, 0.31], [0.26, 0.17, 0.28, 0.29]], WASH_YIELD = 0.8;
   const SCREENED = ['f02', 'f04', 'f48', 'f816', 'f1632', 'f032', 'f3263', 'f63120'];
   const lineK = (s) => s.up.power ? 0.75 : 0.6;   // what an extra line makes of what you manage yourself
   // the big cones have a bypass: with plenty of chippings in stock they leave alone what orders and the market take of
@@ -4623,7 +4629,7 @@ const Career = (() => {
   // a cone better, an impactor and a VSI cubical ones. Foliated rock (schist, gneiss) splits flat, and worn plates make it worse.
   const CHIPS = ['f48', 'f816', 'f1632'];
   function flakiness(s, byMat) {
-    const base = s.up.vsi ? 9 : (s.up.hsi && !s.up.kjegle) ? 12 : s.up.kjegle ? 17 - 3 * (s.up.cone || 0) : 28;
+    const base = s.up.vsi ? 9 : (s.up.hsi && !s.up.kjegle) ? 12 : s.up.kjegle ? (isHsi(s) ? 12 : 17 - 3 * (s.up.cone || 0)) : 28;
     let t = 0, f = 0; for (const k in (byMat || {})) { const m = MATS[k]; if (!m || m.soil || m.steel) continue; t += byMat[k]; f += byMat[k] * (1 - (m.fol ?? 1)) * 30; }
     const rock = t ? f / t : 8;
     return Math.round(base + rock * (base < 20 ? 0.55 : 1) + (1 - plateLife(s)) * 6);
@@ -4788,7 +4794,7 @@ const Career = (() => {
   function valueOf(s, u) { return listOf(s, u) / ek(s) * paidK(s, u.id) * (kitId(u.id) && owned(s, u.id) ? kitWorth(kitOf(s, u.id), kitId(u.id)) : 1); }
   // sizes of the same thing, small to big: only the biggest one stands there. One may be skipped: up.skip names those that were never
   // bought, so that nobody borrows on them or sells them
-  const CHAINS = [['breaker', 'breaker2'], ['loader2', 'loader3', 'loader4']], CONE_OF = ['kjegle', 'cone1', 'cone2'], chainOf = (id) => CHAINS.find(C => C.includes(id));
+  const CHAINS = [['breaker', 'breaker2'], ['loader2', 'loader3', 'loader4']], CONE_OF = ['kjegle', 'cone1', 'cone2', ...HSI_IDS], chainOf = (id) => CHAINS.find(C => C.includes(id));
   const skipped = (up) => Array.isArray(up.skip) ? up.skip : [];
   function setSkip(up, L) { if (L.length) up.skip = L; else delete up.skip; }
   function bought(s, id) { return owned(s, id) && !skipped(s.up).includes(id); }
@@ -4837,7 +4843,7 @@ const Career = (() => {
   }
   // what a used cone fetches, by the same rule as a jaw: its liners are what wears
   function coneState(s, i) { const cur = (s.up.cone || 0) === i, S = cur ? s.sta && s.sta.set && s.sta.set.cone : obj(s.up.cones) && s.up.cones[i] && s.up.cones[i].set; return S && (S.size === undefined || S.size === i) && S.wear > 0 ? clamp(1 - S.wear, 0, 1) : 1; }
-  function newLiners(s) { const q = s.sta && s.sta.set && s.sta.set.cone; if (!q || !(q.wear > 0)) return 'no'; q.wear = 0; delete q.fit; return 'ok'; }   // between shifts
+  function newLiners(s) { const q = s.sta && s.sta.set && s.sta.set.cone; if (!q || !(q.wear > 0)) return 'no'; q.wear = 0; delete q.fit; if (q.bars) { q.bars = [0, 0, 0, 0]; q.broken = [0, 0, 0, 0]; q.side = 0; q.lin = 0; } return 'ok'; }   // between shifts
   function coneWorth(s, i) { return hasConeOf(s.up, i) ? Math.round(valueOf(s, UPGRADES.find(u => u.id === CONE_OF[i])) * (0.35 + 0.25 * coneState(s, i))) : 0; }
   // sells a cone that is not in use
   function sellCone(s, i) {
@@ -4850,7 +4856,7 @@ const Career = (() => {
       case 'vfd': return u.vfd; case 'early': return u.early; case 'autogrease': return u.autogrease; case 'lights': return u.lights; case 'sales': return u.sales; case 'stockloader': return u.stockloader; case 'breaker': return u.breaker >= 1; case 'breaker2': return u.breaker >= 2; case 'hydro': return u.hydro; case 'magnet': return u.magnet;
       case 'loader2': return u.loader >= 1; case 'loader3': return u.loader >= 2; case 'loader4': return u.loader >= 3; case 'blast': return u.blast; case 'dust': return u.dust;
       case 'sikt': return u.sikt; case 'kjegle': return hasConeOf(u, 0); case 'line': return false;
-      case 'cone1': return hasConeOf(u, 1); case 'cone2': return hasConeOf(u, 2);
+      case 'cone1': return hasConeOf(u, 1); case 'cone2': return hasConeOf(u, 2); case 'hsi1': return hasConeOf(u, 3); case 'hsi2': return hasConeOf(u, 4); case 'hsi3': return hasConeOf(u, 5);
     }
     return !!u[id];
   }
@@ -4932,6 +4938,7 @@ const Career = (() => {
     const u = UPGRADES.find(x => x.id === id), C = chainOf(id); if (!u || (LINES[id] && !built(id))) return O('no');
     if (LINES[id] && !isOpen(id)) return O('soon');
     if (CONE_OF.includes(id) && owned(s, id)) return O(CONE_OF[s.up.cone || 0] === id ? 'own' : 'have');
+    if (HSI_IDS.includes(id) && !hsiOpen()) return O('soon');
     if (owned(s, id)) return O(C && C.slice(C.indexOf(id) + 1).some(x => owned(s, x)) ? 'small' : 'own');
     if (id in SECOND && !isOpen(id)) return O('soon');
     if (id === 'line' && s.up.lines >= 2) return O('own');
@@ -5038,7 +5045,7 @@ const Career = (() => {
   const FULL = { mill: 2, sizer: 3, rolls: 3, gyr: 4 }, SMALL = [1, 0.4, 0.3, 0.25, 0.2];
   function lineShare(s, id) { return SMALL[Math.max(0, FULL[id] - topJaw(s))]; }
   const SECOND = { cone: 'Cone crusher', hsi: 'Impact crusher', vsi: 'VSI sand crusher' };
-  const OWN = [2.8, 1.4, 1];   // by size: with less, jaw and cone shifts in turn earn less than the crew does with both at once (test/late_game.js CONE=mix)
+  const OWN = [2.8, 1.4, 1, 2.2, 1.7, 1.2];   // by size: with less, jaw and cone shifts in turn earn less than the crew does with both at once (test/late_game.js CONE=mix)
   const RUN = { full: 75, line: 0.4, second: 0.08 };   // full: well-run seconds (of a shift's 150) for the whole bonus
   function lineDay(s, id) { return LINES[id] ? Math.round(LINES[id].day * lineShare(s, id) * (s.up[id] ? paidK(s, id) : ek(s))) : 0; }   // (also what one you do not have yet would earn)
   function crewDay(s, id) { return Math.round(lineDay(s, id) * (s.up[id] ? kitShare(s, id) : 1)); }   // what the crew alone makes with it, as it is equipped
@@ -5109,7 +5116,7 @@ const Career = (() => {
     const sales = [];
     for (const k in s.stock) {
       const have = s.stock[k]; if (have < 0.5) { delete s.stock[k]; continue; }
-      if (mode === 'save' && PILE[k] && PILE[k].size <= coneSize(s)) continue;   // kept for the cone. What is too coarse for it is sold like before
+      if (mode === 'save' && PILE[k] && PILE[k].size <= coneFit(s)) continue;   // kept for the cone. What is too coarse for it is sold like before
       const reserved = s.contracts.filter(c => c.key === k).reduce((a, c) => a + (c.t - c.made), 0);
       const sellable = Math.max(0, have - reserved * 0.5);
       const sell = Math.min(sellable, demand(s, k, day));
@@ -5123,7 +5130,7 @@ const Career = (() => {
     const loaderKr = (LJ === null ? haul(s) * ((CN ? 0 : 1) + s.up.lines * 0.8) : (CN ? 0 : haul(s)) + haul(asJaw(s, LJ)) * s.up.lines * 0.8) * Q(s).haul * (s.up.truck2 ? 1.85 : 1), own = CN || LJ !== null;
     const energyKr = (D.kWh * (1 + (own ? 0 : s.up.lines * 0.6)) + (own ? linesT * 0.25 : 0)) * 1.35 * (s.up.power ? 0.6 : 1) + (s.up.sikt ? 600 : 0) + (s.up.kjegle && !CN && !idle ? 2400 : 0) + (s.up.hsi ? 2100 : 0) + (s.up.vsi && !idle ? 1800 : 0) + (s.up.scalper ? 150 : 0) + (s.up.power ? 0.6 : 1) * ((s.up.kjegle && !CN && !idle ? [0, 4200, 9800][s.up.cone || 0] : 0) + (s.up.screen2 ? 1300 : 0) + (s.up.wash && !idle ? 2600 : 0));
     const royalty = ((CN ? 0 : D.tonnes) + linesT) * 8;
-    const fixed = [1400, 2600, 5200, 9800, 14000][s.tier] + (s.up.sikt ? 800 : 0) + (s.up.kjegle ? 1900 : 0) + (s.up.hsi ? 1500 : 0) + (s.up.vsi ? 1200 : 0) + s.up.lines * 6500 + (s.up.kjegle ? [0, 2400, 6200][s.up.cone || 0] : 0) + (s.up.screen2 ? 1200 : 0) + (s.up.wash ? 2200 : 0) + (s.up.power ? 1800 : 0);
+    const fixed = [1400, 2600, 5200, 9800, 14000][s.tier] + (s.up.sikt ? 800 : 0) + (s.up.kjegle ? 1900 : 0) + (s.up.hsi ? 1500 : 0) + (s.up.vsi ? 1200 : 0) + s.up.lines * 6500 + (s.up.kjegle ? [0, 2400, 6200, 0, 1200, 4200][s.up.cone || 0] : 0) + (s.up.screen2 ? 1200 : 0) + (s.up.wash ? 2200 : 0) + (s.up.power ? 1800 : 0);
     const crew = s.up.lines * 7800;
     if (s.up.autogrease && !s.greased) s.greased = true;   // the pump greases before the costs are summed
     const grease = s.greased && !CN ? [150, 220, 380, 600, 820][s.tier] : 0;
@@ -5133,7 +5140,7 @@ const Career = (() => {
     const wage = 3400;                                  // your own day's pay (operator)
     // blow bars and aprons in the impactor wear with the abrasiveness of the rock
     if (s.up.hsi && !s.up.kjegle && prod._sec) { let t = 0, a = 0; for (const k in D.byMat) { if (!MATS[k] || MATS[k].soil) continue; t += D.byMat[k]; a += D.byMat[k] * MATS[k].ai; } const ai = t ? a / t : 0.3; rep.costs.push(['Blow bars and aprons, impact crusher (' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock)', -Math.round(prod._sec * (2 + 60 * ai))]); }
-    if (s.up.kjegle && (s.up.cone || CN) && secT > 0.5) { const ai = abrasive(D.byMat); rep.costs.push(['Cone liners, ' + n0(secT) + ' t of ' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock', -Math.round(secT * (1.5 + 6 * ai))]); }
+    if (s.up.kjegle && (s.up.cone || CN) && secT > 0.5) { const ai = abrasive(D.byMat); rep.costs.push([(isHsi(s) ? 'Blow bars and liners, ' : 'Cone liners, ') + n0(secT) + ' t of ' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock', -Math.round(secT * (1.5 + 6 * ai) * (isHsi(s) ? 1.6 : 1))]); }
     if (s.up.wash && !idle) rep.costs.push(['Washing plant: water, silt and an operator', -4200]);
     if (s.up.rail) rep.costs.push(['Rail siding and trains', -9500]);
     if (s.strip) rep.costs.push(['Stripping overburden (' + n0(fedT) + ' t)', -Math.round(fedT * 4)]);
@@ -5657,7 +5664,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, secName, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, coneWorth, coneState, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
@@ -5699,6 +5706,10 @@ const Stations = (() => {
   const TOP = { jaw: (o, s) => (s.css || 80) * 1.5, gyr: (o) => val(o, 'css', 150) * 1.5, cone: (o, s) => val(o, 'css', [20, 30, 44][s.up.cone || 0]) * 1.4, hsi: (o) => val(o, 'gap', 60) * 1.2, sizer: (o) => val(o, 'gap', 100) * 1.5 };
   return {
     all, MAP, STAGE,
+    // the machines that are not for everybody yet are open in the beta (set by game.js) and in the tests
+    _beta: typeof window === 'undefined', beta() { return this._beta; },
+    // the machine in the cone's place: an impact crusher there is run with its own picture and panel
+    second: (s) => all.find(x => x.id === (s && s.up && (s.up.cone || 0) > 2 ? 'hsi' : 'cone')) || null,
     top: (id, set, s) => TOP[id] ? Math.round(TOP[id](set, s)) : 0,
     // its gap over the standard one (1 = standard)
     gapK(id, set, s) { const a = this.top(id, set, s), b = this.top(id, null, s); return b ? a / b : 1; },
@@ -5710,7 +5721,9 @@ const Stations = (() => {
     next(s, id, dx) { const P = this.places(s), at = P[id]; return at && dx && Object.keys(P).find(k => P[k][0] === at[0] + dx) || null; },
     add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); },
     get: (id) => all.find(x => x.id === id) || null,
-    owned: (s) => s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)) : [], OPEN,
+    owned(s) { return s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)).map(d => d.id === 'cone' && (s.up.cone || 0) > 2 ? this.stand() : d) : []; }, OPEN,
+    // the impact crusher as the machine in the cone's place: it answers to 'cone' in the save and in the accounts, and is itself in everything else (kind)
+    stand() { const h = all.find(x => x.id === 'hsi'); return this._stand || (this._stand = Object.assign({}, h, { id: 'cone', kind: 'hsi' })); },
     good: (sim) => sim.m && sim.m.state === 'run' ? num(sim.good, 0, 1) : 0,
     tph: (sim) => num(sim.tphNow, 0, 1e5),
     // settings a sim wants kept: plain JSON of a sensible size, or null
@@ -7038,7 +7051,7 @@ class MachineSim extends Sim {
     return { seed: s.seed, day: s.day, company: s.company, quarry: s.quarry, cos: s.cos, tier: 1, css: 100, strip: true, feedLv: 3, up: { loader: 1, dust: !!(s.up && s.up.dust) } };
   }
   constructor(save, opt = {}) {
-    super(MachineSim.prep(save), opt); this.src = save; this.feed = opt.feed || null; this.plant = new Set(Array.isArray(opt.plant) ? opt.plant : opt.plant instanceof Set ? opt.plant : []); this.G0 = MachineSim.G0; MachineSim.live = this;
+    super(MachineSim.prep(save), opt); this.src = save; this.pile = opt.pile || null; this.feed = this.pile ? { top: this.pile.mm[1] } : opt.feed || null; this.plant = new Set(Array.isArray(opt.plant) ? opt.plant : opt.plant instanceof Set ? opt.plant : []); this.G0 = MachineSim.G0; MachineSim.live = this;
     const W = this.world, G = Machine.G, mod = this.mod = opt.machine;
     for (const b of W.bodies.slice()) W.remove(b);                    // (the jaw that Sim built)
     const T = this.tier = mod.T; this.mmpx = T.mmpx; this.W = T.slices; this.TLm = TL * T.slices;
@@ -7060,7 +7073,7 @@ class MachineSim extends Sim {
     ch.addShape(q([G.BELT_X1, 1096], [G.BELT_X1 + 16, 1096], [G.BELT_X1 + 16, G.BELT_Y + 2], [G.BELT_X1, G.BELT_Y + 2]), { friction: 0.4 });
     M.beltShape = ch.addShape(q([G.BELT_X0 - 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y + 30], [G.BELT_X0 - 20, G.BELT_Y + 30]), { friction: 0.85, restitution: 0.05, surfaceVel: { x: -this.beltV, y: 0 }, tag: 'belt' });
     W.add(ch); M.chute = ch;
-    mod.build(this, o);
+    mod.build(this, o); Object.assign(this.D, { fedKg: 0, madeKg: 0, spillKg: 0, loads: 0 }); this.grade = new Float64Array(7); this._took = 0; if (this.pile) this.forceSoil = 1e-4;   // (stone from his own piles is screened: no soil)
     // it is running when the player comes to it, with a load on the feeder, unless he had stopped it
     this.gs = 0.7; this.zone = 0; this.jam = null; this.fin = null; this.hands = 0; this.freed = 0; this.crewN = 0; this.slowT = 0; this.camZ = 0.7; this.jamDue = 20 + this.rng() * 14; { const k = opt.kit; if (!k || k.auto) this.jamDue += 16; } this.steelDue = 75 + this.rng() * 60; this.avgLoad = 0.5; this.lv = 0; this.deck = 0;
     if (o.on !== false) { M.state = 'run'; M.w = (M.wR || 1) * 0.9; M.starting = false; }
@@ -7094,6 +7107,16 @@ class MachineSim extends Sim {
     const f = this._pf; if (s < 9 && f && f.n === this.stepN && f.k++ % 3 && f.p.mat === mat && f.p.passed === !!passed && this.parts[this.parts.length - 1] === f.p) { f.p.size = (f.p.size * f.p.kg + s * kg) / (f.p.kg + kg); f.p.kg += kg; return; }
     super.addPart(x, y, vx, vy, kg, s, mat, passed); if (s < 9) this._pf = { n: this.stepN, k: 1, p: this.parts[this.parts.length - 1] };
   }
+  // ---------- a shift from the player's own piles (docs/CONE-SHIFT.md): the same accounts as the cone keeps ----------
+  // pile: { mm: [lo, hi], left: tonnes }, the game's own object, counted down here. D.fedKg, D.madeKg and grading() are the real tonnes of the shift
+  get K() { return this.TLm; }
+  take() { const kg = this.fedKg * this.K, d = kg - this._took; if (!(d > 0)) return; this._took = kg; this.D.fedKg = kg; if (this.pile) { this.pile.left = Math.max(0, this.pile.left - d / 1000); this.feed = { top: this.pile.mm[1] }; if (!(this.pile.left > 1e-6)) this.noPile(); } }
+  noPile() { if (!this._empty) { this._empty = true; this.tell('pileEmpty'); } }
+  leftKg() { return this.balance().inside * this.K; }
+  grading() { return { mm: [4, 8, 16, 32, 63, 120], t: Array.from(this.grade, v => v / 1000), total: this.D.madeKg / 1000 }; }
+  // may a truck come? With feed control it comes by itself; without, only when the player sends for it
+  mayLoad() { if (!this.pile) return true; if (!(this.pile.left > 1e-6)) { this.noPile(); return false; } if (this.set.auto && this.kit.auto) return true; const c = this.called; this.called = false; return !!c; }
+  callLoad() { if (this.pile && !(this.pile.left > 1e-6)) { this.noPile(); return false; } if (this.loader.busy || this.called) return false; this.called = true; return true; }
   tipIn(b) { super.tipIn(b); if (!b.rock.steel) { this.fedKg += b.rock.mass; b.rock.raw = true; } }
   updateLoader(dt) { this._feeding = true; const b = this._src; super.updateLoader(dt); this._src = b; this._feeding = false; }
   dropSteel(dx = 60) {
@@ -7102,6 +7125,7 @@ class MachineSim extends Sim {
   }
   deliver(kg, mm, mat, src, toPile) {
     super.deliver(kg, mm, mat, src, toPile); if (mat.steel) { this.steelKg = (this.steelKg || 0) + kg; return; }
+    { const d = kg * this.K; let g = 0; while (g < 6 && mm > [4, 8, 16, 32, 63, 120][g]) g++; this.grade[g] += d; this.D.madeKg += d; }
     this.outKg += kg; this._outAcc = (this._outAcc || 0) + kg; this.win[Sim.sieveBin(mm)] += kg; this.winKg += kg;
   }
   // every kilogram: what came in is in the plant or has gone out
@@ -7175,7 +7199,8 @@ class MachineSim extends Sim {
     }
     if (this.stepN % 2 === 0) this.partStep(dt * 2);
     this.updateLoader(dt);
-    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1 : this.mod.deckK || 0.8) && this.feederRoom()) { this.callLoader(this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1)); this.extra = false; }
+    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1 : this.mod.deckK || 0.8) && this.feederRoom() && this.mayLoad()) { this.D.loads++; this.callLoader(this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1)); this.extra = false; }
+    if (this.stepN % 24 === 0) this.take();
     // meters: tonnes an hour over the last seconds, the size curve over the last ~20 s
     const k = 1 - Math.exp(-dt / 3); this.outRate += ((this._outAcc || 0) / dt - this.outRate) * k; this._outAcc = 0;
     if (this.stepN % 24 === 0) { this.run(dt); const f = Math.exp(-dt * 24 / 20); this.winKg = 0; for (let i = 0; i < 12; i++) this.winKg += this.win[i] *= f; }
@@ -7229,7 +7254,8 @@ class MachineSim extends Sim {
   // pieces of the panel that are the same on every machine
   feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, steps: this.kit.vfd ? null : MachineSim.STEPS, set: (v) => { this.setFeed(clamp(v, lo, hi), step); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { if (!this.kit.auto) return ['Feed control is not fitted. You set the feeder yourself.', 'warn']; S.auto = !S.auto; return S.auto ? 'AUTO sets the feeder.' : 'You set the feeder yourself.'; } } }; }
   goBtn() { const m = this; return { t: () => m.m.state === 'run' ? 'Stop' : 'Start', small: () => m.fitT > 0 ? 'being fitted' : m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped', cls: () => m.m.state === 'run' || m.fitT > 0 ? '' : 'green', on: () => { if (m.fitT > 0) return ['The fitters are still at work.', 'warn']; if (m.m.state === 'run') m.stop(); else if (!m.start()) return m.over ? ['Get the stone in the ring loose first.', 'warn'] : Object.keys(m.want).length ? ['Wait until the gap is set.', 'warn'] : m.m.state === 'trip' && !m.kit.hydro && m.mod.reverse ? ['Press Reverse first, to let the stone go.', 'warn'] : ['Give it a moment to cool down.', 'warn']; } }; }
-  loadBtn() { return { t: 'Big load', small: () => this.extra ? 'on its way' : this.extraT > this.time ? `in ${Math.ceil(this.extraT - this.time)} s` : 'extra blocks', on: () => { if (this.extra || this.extraT > this.time) return ['The truck needs a moment more.', 'warn']; this.extra = true; this.extraT = this.time + 30; return 'A truck with big blocks is coming.'; } }; }
+  loadBtn() { if (this.pile) return { t: 'Tip load', small: () => this.loader.busy || this.called ? 'on its way' : this.set.auto && this.kit.auto ? 'by itself' : 'dumper', cls: () => !(this.set.auto && this.kit.auto) && !this.loader.busy && !this.called && this.level < 0.15 ? 'call' : '', on: () => this.callLoad() ? 'The dumper is on its way.' : [this.pile.left > 1e-6 ? 'The dumper is on its way.' : 'The piles are used up.', 'warn'] };
+    return { t: 'Big load', small: () => this.extra ? 'on its way' : this.extraT > this.time ? `in ${Math.ceil(this.extraT - this.time)} s` : 'extra blocks', on: () => { if (this.extra || this.extraT > this.time) return ['The truck needs a moment more.', 'warn']; this.extra = true; this.extraT = this.time + 30; return 'A truck with big blocks is coming.'; } }; }
   slowBtn() { return { t: 'Slow motion', small: () => this.slowT > 0 ? 'on' : 'see it break', cls: () => this.slowT > 0 ? 'on' : '', on: () => { this.slow(this.slowT > 0 ? 0 : 6, 0.2); } }; }
   slow(sec, k) { this.slowT = sec; this.slowK = k; }
   // ---------- stone that gets stuck, and steel on the feeder: the player frees it with his own hands ----------
@@ -7344,8 +7370,9 @@ class MachineSim extends Sim {
     const J = this.jam, s = this.scrap; if (this.fitT > 0) return ['The fitters are at work.', '']; if (Object.keys(this.want).length) return ['Setting the gap by hand. Wait a moment.', '']; if (this.over) return [this.hand.depth(this.over.b) ? 'Overload! Pry the stone in the ring loose.' : 'Overload! Break the stone in the ring.', 'bad']; if (this.hintT > 0) return this.hint; if (this.m.state !== 'run') return null; if (J) return [J.say, 'warn'];
     if (s && s.seen && !s.up && !s.go) return [this.set.auto && this.kit.guard ? 'Steel on the feeder! Tap it to lift it off.' : 'Steel on the feeder! Tap it before it goes in.', 'bad']; if (s && s.go) return ['The steel goes in!', 'bad']; return null;
   }
-  // new wear parts: the fitters stop the machine, change them and start it again
-  change(f, say) { const M = this.m; if (this.fitT > 0) return ['The fitters are still at work.', 'warn']; this.fitT = 4; this.fitRun = M.state !== 'stop'; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; if (M.state === 'run') this.stop(); return 'The fitters wait until it stands still.'; }
+  // new wear parts (docs/KNUSER-STANDARD.md, Slitedeler): nobody changes them in a machine that runs. The player stops it, and it is locked out while they work
+  changeNo() { return this.fitT > 0 ? 'The fitters are still at work.' : this.m.state === 'run' ? 'Set Feeder to 0, let it run empty, and press Stop. Nobody changes parts in a running crusher.' : null; }
+  change(f, say) { const no = this.changeNo(); if (no) return [no, 'warn']; this.fitT = MachineSim.FIT; this.fitRun = false; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; return 'Locked out. The fitters are at work, about 40 minutes.'; }
   voice() { return this.mod.sound(this); }
   settings() { const o = { auto: !!this.set.auto, on: this.m.state !== 'stop' || this.fitT > 0 && !!this.fitRun }; for (const [id] of this.mod.sliders) o[id] = +this.set[id].toFixed(2); return Object.assign(o, this.mod.keep(this)); }
   // how well it is run just now, how full it is, the feeder on AUTO, and a machine nobody is watching started again
@@ -7400,6 +7427,7 @@ class MachineSim extends Sim {
   trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; if (!this.kit.hydro && why !== 'vibration' && !this.mod.reverse) { const b = this.biggest(); this.over = b ? { b, p: 0 } : null; if (b && this.mod.overAt) { b.rock.held = true; b.gravityScale = 0; } } this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
   tell(type, o) { for (const f of this.listeners) f(type, o || {}); }
 }
+MachineSim.FIT = 12.5;   // s of play, about 40 minutes of the shift, like the liners of the cone
 MachineSim.KIT = ['breaker', 'auto', 'vfd', 'hydro', 'guard'];
 MachineSim.STEPS = [0, 100, 170, 250, 330, 420];   // mm/s: off and the five steps of the jaw's feeder
 // how a motor on a frequency converter turns a shaft: torque limited to k times rated, brakes when it is to go slower
@@ -7439,7 +7467,10 @@ const vfdDrive = (M, T0, I, set, dt, fric, k = 1.7) => {
 const Impactor = (() => {
   const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
     feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
-  const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000;   // tonnes of granite a set of bars lasts
+  // three sizes of the same machine: the rotor is 300 units in the picture, and mmpx says how big it really is. Only one is alive at a time (MachineSim), so size() sets T
+  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.1, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 2.5, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 3.7, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
+  const size = (i) => Object.assign(T, SIZES.find(q => q.size === i) || SIZES[1]);
+  const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000, LINLIFE = 3200;   // tonnes of granite: one side of a set of bars; the liners go faster (docs/HSI.md)
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
   const H1 = { x: 455, y: 118 }, H2 = { x: -14, y: 372 }, A1 = -112 * Math.PI / 180, A2 = 176 * Math.PI / 180;
   // the inside of the housing: hood, roof, left wall, funnel to the belt, right wall, feed plate, inlet
@@ -7453,7 +7484,8 @@ const Impactor = (() => {
 
   function build(sim, o0 = {}) {
     const M = sim.m, W = sim.world, num = (a, hi) => Array.isArray(a) && a.length === NB ? a.map(v => clamp(+v || 0, 0, hi)) : [0, 0, 0, 0];
-    M.R = R; M.wear = num(o0.wear, 1.1); M.broken = num(o0.broken, 1).map(Math.round); M.vib = 0; M.hits = 0; M.cnt = { bar: 0, apron: 0, wall: 0 };
+    M.R = R; M.wear = num(o0.bars, 1.1); M.broken = num(o0.broken, 1).map(Math.round); M.side = o0.side ? 1 : 0; M.lin = clamp(+o0.lin || 0, 0, 1.1);   // side: the bars have been turned once; lin: wear of the liners in the housing
+    M.vib = 0; M.hits = 0; M.cnt = { bar: 0, apron: 0, wall: 0 };
     M.wR = T.tipRated * 1000 / (R * T.mmpx); M.T0 = T.kw * 1000 / M.wR; M.I = 900; M.th = 0; M.spray = 0;
     const hub = new Phys.Body(Phys.KINEMATIC, C.x, C.y, 0); hub.tag = 'rotor';
     hub.addShape(Array.from({ length: 28 }, (_, i) => ({ x: R0 * Math.cos(i / 28 * TAU), y: R0 * Math.sin(i / 28 * TAU) })), { friction: 0.3, restitution: 0.1, tag: 'rotor' }); W.add(hub); M.hub = hub;
@@ -7509,7 +7541,7 @@ const Impactor = (() => {
     // aprons: set by their cylinders, pushed back by steel or a stone that will not break
     for (const A of M.ap) {
       const back = A.v > 0 ? A.v : -1.2; A.open = clamp(A.open + back * dt, 0, 0.3); A.v = Math.max(0, A.v - dt * 22);
-      const want = A.tgt + A.up * A.open + (S.clear || M.state === 'stop' && S.openUp ? A.up * 0.26 : 0), d = clamp(want - A.a, -2.4 * dt, 2.4 * dt) * (A.open > 0.004 ? 3 : 0.25); A.a += d;
+      const want = A.tgt + A.up * (A.open + 0.1 * clamp((M.lin - 0.7) / 0.3, 0, 1)) + (S.clear || M.state === 'stop' && S.openUp ? A.up * 0.26 : 0), d = clamp(want - A.a, -2.4 * dt, 2.4 * dt) * (A.open > 0.004 ? 3 : 0.25); A.a += d;
       A.b.w = d / dt; A.b.vx = A.b.vy = 0;
     }
     if (!slow) sweep(sim, dt);
@@ -7562,7 +7594,7 @@ const Impactor = (() => {
   }
   // blow energy adds up in a stone until it is enough to halve it (Bond); a hard blow gives more and smaller pieces
   function hurt(sim, b, E, x, y, need, dust) {
-    const r = b.rock; r.dmgJ = (r.dmgJ || 0) + E; const N = 0.6 * need * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5);
+    const r = b.rock; r.dmgJ = (r.dmgJ || 0) + E; const N = 0.6 * need * clamp(r.De / 130, 0.4, 1) * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5);   // (many small blows to a small stone that is not followed one by one)
     if (r.dmgJ < N) { if (r.dmgJ > N * 0.45 && r.stage === 0 && r.De > 90) { r.stage = 1; sim.crackRock(b, Math.atan2(b.y - y, b.x - x)); } return false; }
     const big = clamp(r.De / 150, 0.6, 1.6), K = clamp(Math.round(1.6 + Math.sqrt(r.dmgJ / N) * 1.25 * big), 2, 7), vk = r.vk;
     const kids = sim.shatter(b, K, x, y, { fines: clamp((0.018 + 0.012 * Math.min(4, r.dmgJ / N)) * (dust || 1), 0.01, 0.16), kick: 260, spin: 14, lift: 0 });
@@ -7580,7 +7612,7 @@ const Impactor = (() => {
     const M = sim.m, v = e.speed * T.mmpx / 1000 * (r.vk || 1); r.vk = 1 + ((r.vk || 1) - 1) * 0.35;
     if (v < 5) return; M.cnt[tag === 'apron' ? 'apron' : 'wall']++;
     if (r.steel) { sim.emit('sparks', { x: e.x, y: e.y }); if (tag === 'apron') M.ap[other.user.apron].v = 4; return; }
-    if (!r.mat.soil) hurt(sim, b, 0.5 * r.mass * v * v * 0.62, e.x, e.y, 1, 1.2);
+    if (!r.mat.soil) { M.lin = Math.min(1.1, M.lin + r.mass * sim.TLm / 1000 * (r.mat.ai + 0.012) / LINLIFE * (v / 25) ** 2); hurt(sim, b, 0.5 * r.mass * v * v * 0.62 * (1 - 0.45 * clamp((M.lin - 0.7) / 0.3, 0, 1)), e.x, e.y, 1, 1.2); }
   }
   // ---------- after the physics step ----------
   function after(sim, dt) {
@@ -7599,9 +7631,9 @@ const Impactor = (() => {
   function grain(sim, p, dt) {
     const dx = p.x - C.x, dy = p.y - C.y, r2 = dx * dx + dy * dy, M = sim.m; if (r2 > R * R || p.y > OUT_Y) { if (p.x > 600 && p.x < 700 && p.y < 250 && p.vx > 0) p.vx *= 0.5; return; }
     const r = Math.sqrt(r2) || 1, nx = dx / r, ny = dy / r; if (r < R0) { p.x = C.x + nx * R0; p.y = C.y + ny * R0; const vn = p.vx * nx + p.vy * ny; if (vn < 0) { p.vx -= vn * nx; p.vy -= vn * ny; } }
-    if (M.slow || r > M.R || sim.rng() > dt * M.w / STEP) return;
+    if (M.slow || r > M.R || sim.rng() > dt * M.w / STEP * 2.2) return;
     const v = Math.min(2300, M.tipV * 1000 / T.mmpx) * (0.6 + 0.4 * sim.rng()), o = 0.3 + 0.4 * sim.rng(); p.vx = (ny + nx * o) * v; p.vy = (-nx + ny * o) * v; M.pendingJ += 0.6 * p.kg * M.tipV * M.tipV * T.slices;
-    if (!p.mat.steel && !p.soil) { const e = 0.3 * M.tipV * M.tipV, n = Rocks.bondJ(p.mat, 1, Math.max(2, p.size), Math.max(1, p.size * 0.5)); if (sim.rng() < e / n * 0.7) { p.size *= 0.5 + 0.3 * sim.rng(); p.r = Math.max(0.9, p.r * 0.8); } }
+    if (!p.mat.steel && !p.soil) { const e = 1.1 * M.tipV * M.tipV * (1 - 0.45 * clamp((M.lin - 0.7) / 0.3, 0, 1)), n = Rocks.bondJ(p.mat, 1, Math.max(2, p.size), Math.max(1, p.size * 0.5)); if (sim.rng() < e / n * 0.9) { p.size *= 0.38 + 0.34 * sim.rng(); p.r = Math.max(0.9, p.r * 0.74); } }   // (the blow of the bar, and the apron it is thrown against at the same speed)
   }
   // chippings for asphalt and concrete are wanted: most of it under 63 mm, not too much of it dust
   function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.35) / 0.4, 0, 1) * clamp(1.6 - sim.under(4) * 2.4, 0.3, 1); }
@@ -7626,7 +7658,13 @@ const Impactor = (() => {
   }
   function jamFree(sim, J) { const b = J.b; if (J.kind === 'slab') { b.vx = -420; b.vy = 260; b.w = -3; } else { sim.emit('snap', { x: b.x, y: b.y, mass: b.rock.mass, mat: b.rock.mat.key }); sim.emit('split', { x: b.x, y: b.y, mass: 40, mat: b.rock.mat.key }); sim.shatter(b, 5, b.x + 20, b.y, { fines: 0.05, kick: 320, spin: 12, lift: 0 }); } }
   const restart = (sim) => { if (!sim.m.broken.some(b => b)) sim.start(); };   // (nobody starts it again with a broken bar)
-  function newBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; }
+  function newBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; M.side = 0; }
+  // a bar has two edges: worn on one, it is turned round once. A broken one cannot be
+  const canTurn = (sim) => !sim.m.side && !sim.m.broken.some(b => b);
+  function turnBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.side = 1; M.vib = 0; }
+  function newLiners(sim) { sim.m.lin = 0; }
+  const barJob = (sim) => canTurn(sim) ? sim.change(() => turnBars(sim), 'The bars are turned: a fresh edge.') : sim.change(() => newBars(sim), 'Four new blow bars.');
+  const linJob = (sim) => sim.change(() => newLiners(sim), 'New liners in the housing.');
   const OUT_Y = 1072;
   function info(sim) {
     const M = sim.m, w = Math.max(...M.wear); return { amps: M.amps, ampsMax: T.kw * T.maxCurrent, speed: M.tipV, speedTxt: M.tipV.toFixed(0) + ' m/s', rpm: M.w * 60 / TAU, wear: M.barsLeft < NB ? 1.1 : w, load: sim.rocks.reduce((a, b) => a + (b.x < 700 && !b.rock.passed ? b.rock.A : 0), 0) / 1.1e5 };
@@ -7732,20 +7770,21 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
       behind(g, sim, dt) { rotor(g, sim); chains(g, sim, false, dt); }, before(g, sim, dt) { rods(g, sim); aprons(sim); chains(g, sim, true, dt); }, over(g, sim) { barrels(g, sim); } };
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
-  return { art, sound, T, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, WEARPX,
-    defaults: { feed: 220, tip: 35, gap: 60 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, overAt: (rad) => lumpAt(rad), deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
-    keep: (sim) => ({ wear: sim.m.wear.map(w => +w.toFixed(3)), broken: sim.m.broken.slice() }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
+  return { art, sound, T, SIZES, size, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, turnBars, canTurn, newLiners, barJob, linJob, WEARPX,
+    defaults: { feed: 220, tip: 38, gap: 30 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, overAt: (rad) => lumpAt(rad), deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
+    keep: (sim) => ({ size: T.size, wear: +clamp(Math.max(sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear), sim.m.lin), 0, 1).toFixed(4), bars: sim.m.wear.map(w => +w.toFixed(4)), broken: sim.m.broken.slice(), side: sim.m.side, lin: +sim.m.lin.toFixed(4) }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
     level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact crusher', short: 'Impact', kind: 'secondary', blurb: 'Four bars throw the stone against two aprons. Fast, fierce and good for chippings.',
-  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), KIT: MachineSim.KIT, RATE: { slab: 0.25, lump: 0.25, steel: 0.15, trip: 0.08 }, make: (s, o = {}) => new MachineSim(s, { ...o, machine: Impactor }),
-  ui: { views: { Machine: [-190, -100, 960, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
+  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), KIT: MachineSim.KIT, RATE: { slab: 0.25, lump: 0.25, steel: 0.15, trip: 0.08 }, make: (s, o = {}) => { const z = s.up && s.up.kjegle && s.up.cone > 2 ? s.up.cone : 4, q = o.set; Impactor.size(z); return new MachineSim(s, { ...o, set: q && (q.size === undefined || q.size === z) ? q : {}, machine: Impactor }); },   // (another size since last time: its own settings)
+  ui: { views: { Machine: [-170, -100, 1230, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 20, max: 45, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 20, 45); }, show: (v) => `${Math.round(v)} m/s` },
       { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.gap('gap'), set: (v) => m.setGap('gap', v), show: (v) => `${Math.round(v)} mm` }],
-    btns: (m) => [m.goBtn(), { t: 'New bars', small: 'blow bars', on: () => m.change(() => Impactor.newBars(m), 'Four new blow bars.') }, m.loadBtn(), m.slowBtn()],
-    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 45, max: 1 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 300, max: 1 }, { lab: 'Blow bars', get: () => clamp(1 - Impactor.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }],
+    btns: (m) => [m.goBtn(), { t: () => Impactor.canTurn(m) ? 'Turn bars' : 'New bars', small: () => m.fitT > 0 ? 'locked out' : `${Math.round(clamp(Impactor.info(m).wear, 0, 1) * 100)}% worn`, cls: () => Impactor.info(m).wear > 0.85 ? 'call' : '', on: () => Impactor.barJob(m) },
+      { t: 'New liners', small: () => m.fitT > 0 ? 'locked out' : `${Math.round(clamp(m.m.lin, 0, 1) * 100)}% worn`, cls: () => m.m.lin > 0.85 ? 'call' : '', on: () => Impactor.linJob(m) }, ...(m.pile ? [] : [m.loadBtn(), m.slowBtn()])],
+    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 45, max: 1 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / (m.tier.goodTph * 1.5), max: 1 }, { lab: 'Blow bars', get: () => clamp(1 - Impactor.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }, { lab: 'Liners', get: () => clamp(1 - m.m.lin, 0, 1), max: 1, band: [0.15, 1] }],
     tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m, w = Impactor.info(m).wear, S = m.set;
-      if (M.vib > 0.3) return ['A bar is broken and the rotor shakes. Fit new bars.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Fit new bars.' : 'The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', '']; if (w > 0.95) return ['The blow bars are worn out. Fit new bars.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
+      if (M.vib > 0.3) return ['A bar is broken and the whole crusher shakes. Stop it, and fit new bars.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Fit new bars.' : 'The motor tripped. Press Start, then feed less.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', '']; if (w > 0.95) return [Impactor.canTurn(m) ? 'The blow bars are worn on this side. Stop, and turn them.' : 'The blow bars are worn on both sides. Stop, and fit new ones.', 'bad']; if (M.lin > 0.95) return ['The liners are worn through, and the stone breaks badly. Stop, and fit new ones.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
       if (M.tipV < S.tip * 0.88) return ['The rotor is losing speed. Feed less.', 'bad']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.4) return ['A lot of dust. Slow the rotor or open the gap.', 'warn']; if (m.winKg > 60 && m.under(63) < 0.55) return ['Coarse stone. Close the gap or speed up the rotor.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return m.zone > 0.6 ? ['Well fed! This pays best.', ''] : ['It runs well.', '']; },
     help: ['The feeder drops the coarse stone from the jaw on a fast rotor, and the bars throw it against the aprons.', 'More speed and a smaller gap make finer stone, but wear the bars faster.', 'Stone sticks: use the sledge or chain in the inlet, and the pry bar under the apron. Stop the machine first, except for the sledge.'] } });
 
@@ -16135,7 +16174,7 @@ const SHOP_PICS = {
     if (!Career.hasCone(save)) return '';
     const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 20), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto, open = tab === 'overview';
     const pick = (k, t, d, off) => `<button class="tdb ${at === k ? 'on' : ''}" data-at="${k}" ${off ? 'aria-disabled="true"' : ''} aria-pressed="${at === k}"><b>${t}</b><span>${d}</span></button>`;
-    return `<div class="today" id="today"><span class="lab">Today</span><div class="tdr">${pick('jaw', 'Jaw', 'Crush rock from the face')}${pick('cone', 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `Crush ${tt(c.t)} t into chippings`, !!no)}</div>`
+    return `<div class="today" id="today"><span class="lab">Today</span><div class="tdr">${pick('jaw', 'Jaw', 'Crush rock from the face')}${pick('cone', Career.isHsi(save) ? 'Impact' : 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `Crush ${tt(c.t)} t into chippings`, !!no)}</div>`
       + (!open ? '' : at === 'cone' ? `<div class="tds" id="tdPile">${Career.piles(save).filter(p => P.some(q => q.key === p.key)).map(p => `<button class="btn sm ${p.key === P[0].key ? 'pri' : ''}" aria-pressed="${p.key === P[0].key}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${CONES3[p.need]}`).join(' · ')}</span>` : '')
         : `<div class="tds" id="tdCoarse">${COARSE.map(([k, t]) => `<button class="btn sm ${m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('')}</div><span class="tdn">${COARSE.find(x => x[0] === m)[2]}${m === 'save' && P.length ? ` ${tt(P.reduce((a, p) => a + p.t, 0))} t waits.` : ''}</span>`) + '</div>';
   }
@@ -16253,7 +16292,7 @@ const SHOP_PICS = {
     const o = []; if (q.price !== 1) o.push(`Prices ${pctOf(q.price)}`); if (q.demand !== 1) o.push(`Market ${pctOf(q.demand)}`); if (q.haul !== 1) o.push(`Haulage ${pctOf(q.haul)}`); return o.map(x => `<span>${x}</span>`).join('');
   }
   function plantText(s) {
-    const up = s.up, o = [TIERS[s.tier].name]; if (up.kjegle) o.push(up.cone ? ['', '250 kW cone', '600 kW cone'][up.cone] : 'cone crusher'); else if (up.hsi) o.push('impact crusher'); else if (up.sikt) o.push('screening plant'); if (up.lines) o.push(up.lines + 1 + ' lines'); return o.join(', ');
+    const up = s.up, o = [TIERS[s.tier].name]; if (up.kjegle) o.push(up.cone > 2 ? 'impact crusher' : up.cone ? ['', '250 kW cone', '600 kW cone'][up.cone] : 'cone crusher'); else if (up.hsi) o.push('impact crusher'); else if (up.sikt) o.push('screening plant'); if (up.lines) o.push(up.lines + 1 + ' lines'); return o.join(', ');
   }
   function tabQuarries(el) {
     const here = save.quarry || 0, M = Career.MANAGERS, mine = Career.managed(save), sale = Career.quarriesForSale(save), pay = mine.reduce((a, x) => a + x.pay, 0), needs = Career.needsForQuarry(save), can = Career.developed(save) || mine.some(x => x.site.dev), myPay = Career.netAvg(Career.estateOf(Object.assign({}, save)).net);   // (a copy: looking changes nothing)
@@ -16423,7 +16462,7 @@ const SHOP_PICS = {
         <button class="btn sm" id="bPlatesMn">22% Mn plates · ${kr(Math.round(T.plates * 1.6))}</button></div>
         <div class="spec">${save.hiMn ? 'Fitted now: high-manganese (22% Mn) plates, about 40% longer life.' : 'Fitted now: standard 14% Mn plates. The 22% Mn plates cost 60% more and last about 40% longer: worth it in hard, abrasive rock.'}</div>
       </div>
-      ${save.up.kjegle ? `<h3>Cone liners</h3><div class="card">${meter(Career.coneState(save, save.up.cone || 0), CONES[save.up.cone || 0].name)}<div class="d">Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.</div><div class="row"><button class="btn sm" id="bLiners" ${Career.coneState(save, save.up.cone || 0) > 0.995 ? 'disabled' : ''}>New liners</button></div></div>` : ''}
+      ${save.up.kjegle ? `<h3>${Career.isHsi(save) ? 'Blow bars and liners' : 'Cone liners'}</h3><div class="card">${meter(Career.coneState(save, save.up.cone || 0), secOf(save.up.cone || 0).name)}<div class="d">Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.</div><div class="row"><button class="btn sm" id="bLiners" ${Career.coneState(save, save.up.cone || 0) > 0.995 ? 'disabled' : ''}>${Career.isHsi(save) ? 'New bars and liners' : 'New liners'}</button></div></div>` : ''}
       <h3>Guard plate</h3>
       <div class="card">${meter(save.guard ?? 1, 'Plate over flywheel and eccentric shaft')}<div class="d">Stops rock tipping over behind the swing jaw. It takes the blows when the hopper is overfilled. If it's smashed, rock can fall onto the shaft and the belt.</div><div class="row"><button class="btn sm ${(save.guard ?? 1) < 0.5 ? 'pri' : ''}" id="bGuard" ${(save.guard ?? 1) >= 1 ? 'disabled' : ''}>New plate · ${kr([9000, 16000, 30000, 52000, 76000][save.tier])}</button></div></div>
       <h3>Drive</h3>
@@ -16523,7 +16562,9 @@ const SHOP_PICS = {
     ['gyr', 'Gyratory', 'Gyratory crusher', '', '', 'The giant. Trucks tip right into it.']];
   // the cone: one machine in three sizes (CONES in cone.js), which stone each takes and the jaw it keeps up with
   const CONE_IDS = ['kjegle', 'cone1', 'cone2'], CONE_FOR = ['Takes 32/63. Goes with a PE-400 or PE-600.', 'Takes 32/63 and 63/120. Goes with a PE-900.', 'Takes all coarse stone. Goes with a PE-1200 or PE-1500.'];
-  const crName = (id) => CONE_IDS.includes(id) ? CONES[CONE_IDS.indexOf(id)].name : [...CRUSHERS, ...CREWED, ...SOON].find(x => x[0] === id)[2];
+  // the impact crusher in its three sizes: it stands in the cone's place (Career, sizes 3 to 5)
+  const HSI_FOR = ['Takes 32/63 and 63/120. Goes with a PE-400 or PE-600.', 'Takes all coarse stone. Goes with a PE-900.', 'Takes all coarse stone. Goes with a PE-1200 or PE-1500.'], secOf = (i) => i > 2 ? Impactor.SIZES[i - 3] : CONES[i];
+  const crName = (id) => HSI_IDS.includes(id) ? Impactor.SIZES[HSI_IDS.indexOf(id)].name : CONE_IDS.includes(id) ? CONES[CONE_IDS.indexOf(id)].name : [...CRUSHERS, ...CREWED, ...SOON].find(x => x[0] === id)[2];
   const PART = { sikt: 'the screening plant', kjegle: 'a cone crusher', power: 'the transformer station', screen2: 'the large screen', stockloader: 'the wheel loader', T1: 'a PE-600×900' };
   const listed = (L) => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
   // what comes along or goes away with a purchase, in plain words
@@ -16551,7 +16592,7 @@ const SHOP_PICS = {
   // the parts still missing on a machine he owns, each with its price
   function kitHTML(id) {
     const L = Career.kitMissing(save, id); if (!L.length) return '';
-    return `<div class="kit"><div class="t">Upgrades for your cone</div>${L.includes('auto') ? '<div class="d">Without feed control there is no crew for it: you run it yourself.</div>' : ''}${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+    return `<div class="kit"><div class="t">${Career.isHsi(save) ? 'Upgrades for your impact crusher' : 'Upgrades for your cone'}</div>${L.includes('auto') ? '<div class="d">Without feed control there is no crew for it: you run it yourself.</div>' : ''}${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
   }
   let shopOpen = '';   // the machine whose details are open
   function crusherMore(id, o, title) {
@@ -16570,18 +16611,18 @@ const SHOP_PICS = {
       <div class="end">${own ? `<span class="mine">${many ? '✓ In use' : '✓ Yours'}</span>` : have ? `<button class="btn sm wide" data-usejaw="${id[1]}">Use this one</button><button class="btn sm wide two" data-selljaw="${id[1]}"><small>Sell it</small>${kr(Career.jawWorth(save, +id[1]))}</button>` : o.keep ? jawBtns(o) : o.state === 'buy' || o.state === 'econ' ? offerBtn(o, true) : `<span class="mine">${whyNot(o)}</span>`}</div></div>${open ? crusherMore(id, o) : ''}`;
   }
   // one card for the cone, with its three sizes under each other
-  function coneCard() {
-    const lv = save.up.kjegle ? save.up.cone || 0 : -1, F = CONE_IDS.map(id => Career.offer(save, id)), bare = CONE_IDS.some((id, i) => F[i].state === 'buy' && Career.offer(save, id, true).price < F[i].price);
-    return `<div class="card mc wide cones ${lv >= 0 ? 'on' : ''}" data-item="cone"><div class="mcp">${picOf(CONE_IDS[Math.max(0, lv)])}<em>Cone</em>${lv >= 0 ? '<span class="chip run">Yours</span>' : ''}</div>
-      <div class="t">Cone crusher</div><div class="d">Crushes the coarse stone you have made into chippings that pay better.</div>${bare ? '<div class="spec">Three sizes, two prices. Sledge, pry bar and chain come with it.</div>' : ''}
-      ${CONE_IDS.map((id, i) => { const C = CONES[i], o = F[i], own = o.state === 'own', have = o.state === 'have', open = shopOpen === id;
+  function coneCard(hsi) {
+    const ids = hsi ? HSI_IDS : CONE_IDS, k0 = hsi ? 3 : 0, cur = save.up.kjegle ? (save.up.cone || 0) - k0 : -1, lv = cur >= 0 && cur < 3 ? cur : -1, F = ids.map(id => Career.offer(save, id)), bare = ids.some((id, i) => F[i].state === 'buy' && Career.offer(save, id, true).price < F[i].price);
+    return `<div class="card mc wide cones ${lv >= 0 ? 'on' : ''}" data-item="${hsi ? 'impact' : 'cone'}"><div class="mcp">${picOf(hsi ? 'hsi' : CONE_IDS[Math.max(0, lv)])}<em>${hsi ? 'Impact' : 'Cone'}</em>${lv >= 0 || F.some(f => f.state === 'have') ? '<span class="chip run">Yours</span>' : ''}</div>
+      <div class="t">${hsi ? 'Impact crusher' : 'Cone crusher'}</div><div class="d">${hsi ? 'Throws the coarse stone to bits. Cheaper than a cone, but the bars wear fast, and steel breaks them.' : 'Crushes the coarse stone you have made into chippings that pay better.'}</div>${bare ? '<div class="spec">Three sizes, two prices. Sledge, pry bar and chain come with it.</div>' : ''}
+      ${ids.map((id, i) => { const C = secOf(i + k0), o = F[i], own = o.state === 'own', have = o.state === 'have', open = shopOpen === id;
         return `<div class="sz ${own ? 'on' : ''}" data-item="${id}"><button class="szh" data-more="${id}" aria-expanded="${open}"><b>${C.name}</b><span>${C.kw} kW</span>${own || have ? '<span class="chip run">Yours</span>' : ''}<i>${open ? '−' : '+'}</i></button>
-          <div class="nums"><b>Stone up to ${Math.round(C.feedMm[1] / 10)} cm</b><b>${fmt.n(C.tph[1])} t/h</b></div><div class="d">${CONE_FOR[i]}</div>${o.state === 'buy' ? offerNote(o) : ''}
-          ${own ? (F.some(f => f.state === 'have') ? '<div class="end"><span class="mine">✓ In use</span></div>' : '') + kitHTML(id) : have ? `<div class="end"><button class="btn sm wide" data-usecone="${i}">Use this one</button><button class="btn sm wide two" data-sellcone="${i}"><small>Sell it</small>${kr(Career.coneWorth(save, i))}</button></div>` : `<div class="end">${o.state === 'buy' || o.state === 'econ' ? crusherBtns(id, o) : `<span class="mine">${whyNot(o)}</span>`}</div>`}${open ? crusherMore(id, o, C.name) : ''}</div>`; }).join('')}</div>`;
+          <div class="nums"><b>Stone up to ${Math.round(C.feedMm[1] / 10)} cm</b><b>${fmt.n(hsi ? C.cap : C.tph[1])} t/h</b></div><div class="d">${(hsi ? HSI_FOR : CONE_FOR)[i]}</div>${o.state === 'buy' ? offerNote(o) : ''}
+          ${own ? (F.some(f => f.state === 'have') ? '<div class="end"><span class="mine">✓ In use</span></div>' : '') + kitHTML(id) : have ? `<div class="end"><button class="btn sm wide" data-usecone="${i + k0}">Use this one</button><button class="btn sm wide two" data-sellcone="${i + k0}"><small>Sell it</small>${kr(Career.coneWorth(save, i + k0))}</button></div>` : `<div class="end">${o.state === 'buy' || o.state === 'econ' ? crusherBtns(id, o) : `<span class="mine">${whyNot(o)}</span>`}</div>`}${open ? crusherMore(id, o, C.name) : ''}</div>`; }).join('')}</div>`;
   }
   function crushersHTML() {
-    return `<h3 id="hCr">Crushers</h3><div class="mcs">${CRUSHERS.map(x => crusherCard(x)).join('')}${coneCard()}${CREWED.filter(x => !crewSoon(x)).map(x => crusherCard(x, true)).join('')}</div>
-      <h3>Coming soon</h3><div class="mcs">${CREWED.filter(crewSoon).concat(SOON).map(([id, kind, name, , , line]) => `<div class="card mc soon" data-item="${id}"><div class="mcp">${picOf(id)}<em>${kind}</em><span class="chip warn">Coming soon</span></div><div class="t">${name}</div><div class="d">${line}</div></div>`).join('')}</div>`;
+    return `<h3 id="hCr">Crushers</h3><div class="mcs">${CRUSHERS.map(x => crusherCard(x)).join('')}${coneCard()}${Career.hsiOpen() ? coneCard(true) : ''}${CREWED.filter(x => !crewSoon(x)).map(x => crusherCard(x, true)).join('')}</div>
+      <h3>Coming soon</h3><div class="mcs">${CREWED.filter(x => crewSoon(x) && !(x[0] === 'hsi' && Career.hsiOpen())).concat(SOON).map(([id, kind, name, , , line]) => `<div class="card mc soon" data-item="${id}"><div class="mcp">${picOf(id)}<em>${kind}</em><span class="chip warn">Coming soon</span></div><div class="t">${name}</div><div class="d">${line}</div></div>`).join('')}</div>`;
   }
   function tabUpgrades(el) {
     let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
@@ -16590,7 +16631,7 @@ const SHOP_PICS = {
       <div class="row" style="flex-wrap:wrap">${Career.PAINTS.filter(p => !p.veteran || save.veteran).map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
         return `<button class="btn sm ${on ? 'pri' : ''}" data-paint="${p.id}" ${!own && save.money < p.price ? 'disabled' : ''}><span style="display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.15em;margin-right:.4em;background:rgb(${col.join(',')});border:1px solid rgba(255,255,255,.4)"></span>${p.name}${own ? '' : ' · ' + kr(p.price)}</button>`; }).join('')}</div>
       <div class="row"><button class="btn sm ${C.decalOn ? 'pri' : ''}" id="bDecal" ${!C.decal && save.money < Career.DECAL_PRICE ? 'disabled' : ''}>${C.decal ? (C.decalOn ? 'Company name on the crusher: on' : 'Company name on the crusher: off') : 'Company name on the crusher · ' + kr(Career.DECAL_PRICE)}</button></div></div>`;
-    const groups = {}, isCr = new Set([...CRUSHERS, ...CREWED, ...SOON].map(x => x[0]).concat(CONE_IDS));
+    const groups = {}, isCr = new Set([...CRUSHERS, ...CREWED, ...SOON].map(x => x[0]).concat(CONE_IDS, HSI_IDS));
     for (const u of UPGRADES) if (!isCr.has(u.id)) (groups[u.group] = groups[u.group] || []).push(u);
     for (const g in groups) {
       html += `<h3>${g}</h3>`;
@@ -16612,11 +16653,11 @@ const SHOP_PICS = {
     el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { const keep = !!b.dataset.keep, o = Career.offer(save, 'T' + b.dataset.tier); if (!tapOk() || short(keep ? { price: o.keep } : o)) return; const was = save.tier, told = ordersLost(); if (Career.buyTier(save, +b.dataset.tier, keep) === 'ok') { studioEv('tier', { tier: save.tier }); Sound.ui('cash'); if (save.jaws && save.jaws[was]) toast(`${TIERS[save.tier].name} delivered and in use. Your ${TIERS[was].name} stays in the yard: choose between them here.`, 5200, 'good'); else toast(`${TIERS[save.tier].name} delivered and installed. The plates are new. It swallows the rock the old one choked on, and eats it faster: a bigger truck or a second one keeps it fed, and a coarser blast plan (Workshop → Quarry) makes the rock cheaper.`, 7000, 'good'); told(); Career.store(save); goalsTick(null); renderOffice(); } });
     el.querySelectorAll('[data-usejaw]').forEach(b => b.onclick = () => { if (tapOk()) takeJaw(+b.dataset.usejaw); });
     el.querySelectorAll('[data-usecone]').forEach(b => b.onclick = () => {
-      if (!tapOk() || Career.useCone(save, +b.dataset.usecone) !== 'ok') return; Sound.ui('click'); tq.length = 0; tCur = null; toastNow(`${CONES[save.up.cone || 0].name} is in use from the next shift.`, 3000, 'good');
+      if (!tapOk() || Career.useCone(save, +b.dataset.usecone) !== 'ok') return; Sound.ui('click'); tq.length = 0; tCur = null; toastNow(`${secOf(save.up.cone || 0).name} is in use from the next shift.`, 3000, 'good');
       studioEv('usecone', { size: save.up.cone || 0 }); Career.store(save); renderOffice(); idleDo(prepIdle);
     });
     el.querySelectorAll('[data-sellcone]').forEach(b => b.onclick = () => {
-      if (!tapOk()) return; const i = +b.dataset.sellcone, name = CONES[i].name, v = Career.coneWorth(save, i);
+      if (!tapOk()) return; const i = +b.dataset.sellcone, name = secOf(i).name, v = Career.coneWorth(save, i);
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Yes, sell it'; toast(`The ${name} is in ${Math.round(Career.coneState(save, i) * 100)}% condition. Tap again to sell it.`, 3600); return; }
       if (Career.sellCone(save, i) === 'ok') { studioEv('sellcone', { size: i }); Sound.ui('cash'); tq.length = 0; tCur = null; toastNow(`${name} sold for ${kr(v)}.`, 3000, 'good'); }
       Career.store(save); renderOffice();
@@ -16824,6 +16865,8 @@ const SHOP_PICS = {
   const shopRefresh = () => { if (!setRedraw || !$('sSnd') || shopHTML() === setShop) return; const ov = $('ovMain'), top = ov.scrollTop; setRedraw(); ov.scrollTop = top; };
   if (window.Studio && Studio.on) { Studio.on('adsReady', shopRefresh); Studio.on('iapReady', shopRefresh); }
   // the developer's own phone: seven quick taps on the version in Settings switch this phone to the beta channel (the branch main) and back. The save is the same
+  // the impact crushers are for the beta phones until they are released (Career.hsiOpen); in a test: localStorage rc_hsi
+  setTimeout(() => { let t = false; try { t = DEV() && localStorage.getItem('rc_hsi') === '1'; } catch (e) {} Stations._beta = betaOn() || t; });
   const betaOn = () => { try { return !!window.Studio && Studio.store.get('kit.channel', '') === 'beta'; } catch (e) { return false; } };
   let abN = 0, abT = 0;
   function aboutTap() {
@@ -17167,7 +17210,7 @@ const SHOP_PICS = {
       <div class="kpis"><div class="kpi"><span class="lab">Delivered</span><b>${tt(rep.tonnes)} t${rep.prevT != null ? `<small style="font-size:max(12px,.5em);color:${rep.tonnes >= rep.prevT ? 'var(--green)' : '#ff9c88'}"> ${rep.tonnes >= rep.prevT ? '▲' : '▼'} ${tt(Math.abs(rep.tonnes - rep.prevT))}</small>` : ''}</b></div><div class="kpi"><span class="lab">Top size</span><b>${rep.d95 && rep.d95 < 9999 ? rep.d95 + ' mm' : '—'}</b></div><div class="kpi"><span class="lab">Result</span><b class="${rep.netDay < 0 ? 'neg' : ''}">${kr(rep.netDay)}</b></div></div>
       ${(rep.finished || []).map(x => `<div class="card fin"><i>✓</i><div><div class="t">Order finished: ${esc(x.c.cust)}</div><div class="d">${tt(x.c.t)} t of ${PRODUCTS[x.c.key].name}${x.kr ? ` · ${kr(x.kr)} today` : ''}</div></div></div>`).join('')}
       ${noBook ? `<p class="noord">${save.contracts.length ? 'You have no order you can finish.' : 'You have no orders left.'} ${Career.forecast(save) < 0 ? 'Without a new one you will probably lose money tomorrow.' : 'Without a new one you will earn little tomorrow.'}</p>` : ''}
-      ${rep.at === 'cone' ? `<h3>Fed to the cone</h3><div class="ledger" id="repFed">${Object.entries(rep.fed || {}).map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('')}${rep.spillT > 0.5 ? row('Spilled over the rim', tt(rep.spillT) + ' t', 'neg') : ''}</div>` : ''}
+      ${rep.at === 'cone' ? `<h3>${Career.isHsi(save) ? 'Fed to the impact crusher' : 'Fed to the cone'}</h3><div class="ledger" id="repFed">${Object.entries(rep.fed || {}).map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('')}${rep.spillT > 0.5 ? row('Spilled over the rim', tt(rep.spillT) + ' t', 'neg') : ''}</div>` : ''}
       <h3>Produced</h3>
       <div class="ledger">${prod.length ? prod.map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('') : row('Nothing came out of the crusher', '')}${rep.linesT ? row('From extra lines', tt(rep.linesT) + ' t') : ''}</div>
       ${rep.deliveries.length ? `<h3>Delivered on orders</h3><div class="ledger">${rep.deliveries.map(d => row(`${esc(d.c.cust)}: ${tt(d.take)} t`, kr(d.kr), 'pos')).join('')}</div>` : ''}
@@ -17746,7 +17789,7 @@ const SHOP_PICS = {
     const g = $('gLoad'), on = !st && loads.jaw > 0; g.classList.toggle('hidden', !on); if (on) put('gLoad', loadText('jaw')); }
   // ---------- the balance between the stages (Career.stageLoad): in the panels, on the map, and one calm tip ----------
   let loads = {}, loadT = 0;
-  const shortOf = (id) => ({ jaw: 'jaw', gyr: 'gyratory', cone: 'cone', hsi: 'impact crusher', sizer: 'sizer', vsi: 'VSI', mill: 'hammer mill', rolls: 'four-roll' })[id];
+  const shortOf = (id) => id === 'cone' && Career.isHsi(save) ? 'impact crusher' : ({ jaw: 'jaw', gyr: 'gyratory', cone: 'cone', hsi: 'impact crusher', sizer: 'sizer', vsi: 'VSI', mill: 'hammer mill', rolls: 'four-roll' })[id];
   const loadText = (id) => `Load ${Math.round((loads[id] || 0) * 100)} %`;
   const setOf = (id) => { if (st && st.id === id) return st.sim.set; const k = Object.values(kept).find(k => k.id === id); return k ? k.sim.set : save.sta && save.sta.set[id]; };
   const topOf = (id) => Stations.top(id, setOf(id), save);
@@ -17901,7 +17944,7 @@ const SHOP_PICS = {
   function prepTick() { if (!paused && !stBusy && ++prepN % 30 === 0 && Object.values(kept).some(p => !p.done)) prepStep(); }
   let stFit0 = null;
   function staOpen(id, P) {
-    const def = Stations.get(id); if (!def || !mine().includes(def)) return;
+    const def = mine().find(d => d.id === id); if (!def) return;
     if (tCur || tq.length) { tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null; }
     setTool(null); brVis = null; sl = null; br = null; sim.pry = null; pid = null; panP = null; pinching = false; touches.clear(); callTool(''); help = null; helpT = 0;
     const G = copyG(), f = famOf(id); let s2 = null, heard = false; if (kept[f] && kept[f].key !== prepKey(id)) prepDrop(f);
@@ -17914,7 +17957,7 @@ const SHOP_PICS = {
     staBuild(); I18N.flush(); staLayout();
     const V = viewsOf(def, s2); st.k = def.timeK || clamp(Math.sqrt((V.near[2] - V.near[0]) * s2.mmpx / 3000), 0.6, 1);   // time as at the jaw: slower the closer the picture is
     staView('near', true); hudT = 0; stillT = 0; staDraw(0.016); acc = 0;
-    if (!(save.sta && save.sta.seen[id]) && !(window.RC_NOTOUR && DEV())) { staMem().seen[id] = 1; staHelp(true); }
+    if (!(save.sta && save.sta.seen[def.kind === 'hsi' ? 'hsi' : id]) && !(window.RC_NOTOUR && DEV())) { staMem().seen[def.kind === 'hsi' ? 'hsi' : id] = 1; staHelp(true); }
   }
   const staMem = () => save.sta || (save.sta = { set: {}, seen: {} });
   function staKeep() { if (!st) return; const q = Stations.settings(st.sim); if (q) staMem().set[st.id] = q; }
@@ -18116,7 +18159,7 @@ const SHOP_PICS = {
       const q = R.P[R.i + 1]; if (q) { const was = R.P[R.i]; R.i++; s.pile.mm = q.mm.slice(); s.pile.left = q.t; s._empty = false; toast(`The ${PNAME[was.key]} is used up. The dumper brings ${PNAME[q.key]} now.`, 4200); }
       else { R.out = 1; toast('The last load is in: your piles are used up. Run the machine empty, then end the shift.', 5200); }
     }
-    if (R.out === 1 && s.D.fedKg > 0 && (R.chk = (R.chk || 0) - dt) <= 0) { R.chk = 1; if (s.leftKg() < s.D.fedKg * 0.02 + 300) { R.out = 2; notice({ title: 'The piles are used up', text: ['There is no more stone for the cone. Run the jaw to make some.'], kind: 'warn', snd: 'click', ms: 25, btns: endBtns() }); } }
+    if (R.out === 1 && s.D.fedKg > 0 && (R.chk = (R.chk || 0) - dt) <= 0) { R.chk = 1; if (s.leftKg() < s.D.fedKg * 0.02 + 300) { R.out = 2; notice({ title: 'The piles are used up', text: [Career.isHsi(save) ? 'There is no more stone for the impact crusher. Run the jaw to make some.' : 'There is no more stone for the cone. Run the jaw to make some.'], kind: 'warn', snd: 'click', ms: 25, btns: endBtns() }); } }
   }
   // what the machine has weighed so far, as the day's tallies. What is still in it goes back on the pile
   function coneBooks() {
@@ -18130,7 +18173,7 @@ const SHOP_PICS = {
   function staDraw(dt) {
     const s = st.sim, hour = 7 + 8 * shiftT / DAY_LEN; staCam(dt);
     if (!still()) Render.station(s, st.C, weather, { dt, hour, time: st.time, shake, sledge: sl && sl.tg ? sl : null, aim: sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null, breaker: s.hand ? brPose(dt) : null });
-    Sound.update(s.soundSim ? s.soundSim() : s, { hour, beltLoad: clamp(Stations.tph(s) / 20, 0, 15), active: !paused, station: st.id }, dt);
+    Sound.update(s.soundSim ? s.soundSim() : s, { hour, beltLoad: clamp(Stations.tph(s) / 20, 0, 15), active: !paused, station: st.def.kind === 'hsi' ? 'hsi' : st.id }, dt);
     if (s.trimFx) s.trimFx(); else if (s.fx.length > 60) s.fx.splice(0, s.fx.length - 60);
     sim.fx.length = 0;
   }
