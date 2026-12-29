@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – HSI: tegnefeil når rotoren traff stål (bare beta)
+- Statistikken viste «Cannot read properties of undefined (reading '0')». Støvet fra stål brukte en farge som stål ikke har (`src/bench_draw.js`). HSI-en finnes bare i betaen.
+- Test: `test/sta_monkey_test.js` spiller tilfeldig ved kjegla og HSI-en og viser alle feil.
+
 ## 29.12.2026 – Kjegla: ingen store blokker, sjeldnere plater (Ørjan 07.46; bare beta)
 - Store blokker er tatt bort fra mateteren og trakta til kjegla, også varselet «A big block is coming». Kjeften er ikke rørt.
 - Den avlange steinen («slab») kommer omtrent hvert 4. minutt uten deler og hvert 8.–10. med alle (`ConeSim.GAP`). Hydraulikken gir halvparten av forskjellen (`GAPW`). Bare én er på vei om gangen: før kunne to–tre komme etter hverandre.

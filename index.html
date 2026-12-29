@@ -14735,7 +14735,7 @@ const Render = (() => {
     // ---------- dust and sparks: thin tufts in the colour of the rock, never so many that they hide the work ----------
     function fx(sim, L) {
       for (const e of sim.fx) {
-        if (e._r) continue; e._r = 1; const m = e.mat ? MATS[e.mat] : null, col = m ? mixc(mixc(m.base, m.rind, 0.35), [176, 160, 134], 0.45) : [168, 156, 136], room = 1 - fxp.dust.length / 48, wet = sim.up.dust ? 0.4 : 1;
+        if (e._r) continue; e._r = 1; const M = e.mat ? MATS[e.mat] : null, m = M && M.base && M.rind && M.fresh ? M : null, col = m ? mixc(mixc(m.base, m.rind, 0.35), [176, 160, 134], 0.45) : [168, 156, 136], room = 1 - fxp.dust.length / 48, wet = sim.up.dust ? 0.4 : 1;
         const tuft = (n, v, r) => { n *= room * wet; for (n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); n > 0; n--) puff(e.x + (Math.random() - 0.5) * 30, e.y + (Math.random() - 0.5) * 20, 1, v, r, col); }, bits = (n) => { for (; n > 0 && fxp.chips.length < 90; n--) chip(e.x, e.y, m ? mixc(m.fresh, m.base, Math.random()) : [150, 146, 140]); };
         if (e.t === 'dust') tuft(0.35 + e.amount * 1.1, 50, 9 + Math.min(9, e.amount * 5)); else if (e.t === 'crush') { tuft(0.5 + Math.min(1.5, e.mass * 0.04), 60, 12); bits(Math.min(5, 1 + e.mass * 0.2)); }
         else if (e.t === 'snap') { tuft(2.5 + Math.min(4, e.mass * 0.03), 90, 16); bits(9); } else if (e.t === 'sparks') spark(e.x, e.y, 9); else if (e.t === 'sledge') { bits(6); tuft(1.2, 60, 11); spark(e.x, e.y, 3); } else if (e.t === 'toggle') { spark(e.x, e.y, 16); tuft(3, 120, 18); }
