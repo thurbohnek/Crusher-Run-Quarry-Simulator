@@ -27,7 +27,7 @@ class MachineSim extends Sim {
     return { seed: s.seed, day: s.day, company: s.company, quarry: s.quarry, cos: s.cos, tier: 1, css: 100, strip: true, feedLv: 3, up: { loader: 1, dust: !!(s.up && s.up.dust) } };
   }
   constructor(save, opt = {}) {
-    super(MachineSim.prep(save), opt); this.src = save; this.feed = opt.feed || null; this.plant = new Set(Array.isArray(opt.plant) ? opt.plant : opt.plant instanceof Set ? opt.plant : []); this.G0 = MachineSim.G0; MachineSim.live = this;
+    super(MachineSim.prep(save), opt); this.src = save; this.pile = opt.pile || null; this.feed = this.pile ? { top: this.pile.mm[1] } : opt.feed || null; this.plant = new Set(Array.isArray(opt.plant) ? opt.plant : opt.plant instanceof Set ? opt.plant : []); this.G0 = MachineSim.G0; MachineSim.live = this;
     const W = this.world, G = Machine.G, mod = this.mod = opt.machine;
     for (const b of W.bodies.slice()) W.remove(b);                    // (the jaw that Sim built)
     const T = this.tier = mod.T; this.mmpx = T.mmpx; this.W = T.slices; this.TLm = TL * T.slices;
@@ -49,7 +49,7 @@ class MachineSim extends Sim {
     ch.addShape(q([G.BELT_X1, 1096], [G.BELT_X1 + 16, 1096], [G.BELT_X1 + 16, G.BELT_Y + 2], [G.BELT_X1, G.BELT_Y + 2]), { friction: 0.4 });
     M.beltShape = ch.addShape(q([G.BELT_X0 - 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y], [G.BELT_X1 + 20, G.BELT_Y + 30], [G.BELT_X0 - 20, G.BELT_Y + 30]), { friction: 0.85, restitution: 0.05, surfaceVel: { x: -this.beltV, y: 0 }, tag: 'belt' });
     W.add(ch); M.chute = ch;
-    mod.build(this, o);
+    mod.build(this, o); Object.assign(this.D, { fedKg: 0, madeKg: 0, spillKg: 0, loads: 0 }); this.grade = new Float64Array(7); this._took = 0; if (this.pile) this.forceSoil = 1e-4;   // (stone from his own piles is screened: no soil)
     // it is running when the player comes to it, with a load on the feeder, unless he had stopped it
     this.gs = 0.7; this.zone = 0; this.jam = null; this.fin = null; this.hands = 0; this.freed = 0; this.crewN = 0; this.slowT = 0; this.camZ = 0.7; this.jamDue = 20 + this.rng() * 14; { const k = opt.kit; if (!k || k.auto) this.jamDue += 16; } this.steelDue = 75 + this.rng() * 60; this.avgLoad = 0.5; this.lv = 0; this.deck = 0;
     if (o.on !== false) { M.state = 'run'; M.w = (M.wR || 1) * 0.9; M.starting = false; }
@@ -83,6 +83,16 @@ class MachineSim extends Sim {
     const f = this._pf; if (s < 9 && f && f.n === this.stepN && f.k++ % 3 && f.p.mat === mat && f.p.passed === !!passed && this.parts[this.parts.length - 1] === f.p) { f.p.size = (f.p.size * f.p.kg + s * kg) / (f.p.kg + kg); f.p.kg += kg; return; }
     super.addPart(x, y, vx, vy, kg, s, mat, passed); if (s < 9) this._pf = { n: this.stepN, k: 1, p: this.parts[this.parts.length - 1] };
   }
+  // ---------- a shift from the player's own piles (docs/CONE-SHIFT.md): the same accounts as the cone keeps ----------
+  // pile: { mm: [lo, hi], left: tonnes }, the game's own object, counted down here. D.fedKg, D.madeKg and grading() are the real tonnes of the shift
+  get K() { return this.TLm; }
+  take() { const kg = this.fedKg * this.K, d = kg - this._took; if (!(d > 0)) return; this._took = kg; this.D.fedKg = kg; if (this.pile) { this.pile.left = Math.max(0, this.pile.left - d / 1000); this.feed = { top: this.pile.mm[1] }; if (!(this.pile.left > 1e-6)) this.noPile(); } }
+  noPile() { if (!this._empty) { this._empty = true; this.tell('pileEmpty'); } }
+  leftKg() { return this.balance().inside * this.K; }
+  grading() { return { mm: [4, 8, 16, 32, 63, 120], t: Array.from(this.grade, v => v / 1000), total: this.D.madeKg / 1000 }; }
+  // may a truck come? With feed control it comes by itself; without, only when the player sends for it
+  mayLoad() { if (!this.pile) return true; if (!(this.pile.left > 1e-6)) { this.noPile(); return false; } if (this.set.auto && this.kit.auto) return true; const c = this.called; this.called = false; return !!c; }
+  callLoad() { if (this.pile && !(this.pile.left > 1e-6)) { this.noPile(); return false; } if (this.loader.busy || this.called) return false; this.called = true; return true; }
   tipIn(b) { super.tipIn(b); if (!b.rock.steel) { this.fedKg += b.rock.mass; b.rock.raw = true; } }
   updateLoader(dt) { this._feeding = true; const b = this._src; super.updateLoader(dt); this._src = b; this._feeding = false; }
   dropSteel(dx = 60) {
@@ -91,6 +101,7 @@ class MachineSim extends Sim {
   }
   deliver(kg, mm, mat, src, toPile) {
     super.deliver(kg, mm, mat, src, toPile); if (mat.steel) { this.steelKg = (this.steelKg || 0) + kg; return; }
+    { const d = kg * this.K; let g = 0; while (g < 6 && mm > [4, 8, 16, 32, 63, 120][g]) g++; this.grade[g] += d; this.D.madeKg += d; }
     this.outKg += kg; this._outAcc = (this._outAcc || 0) + kg; this.win[Sim.sieveBin(mm)] += kg; this.winKg += kg;
   }
   // every kilogram: what came in is in the plant or has gone out
@@ -164,7 +175,8 @@ class MachineSim extends Sim {
     }
     if (this.stepN % 2 === 0) this.partStep(dt * 2);
     this.updateLoader(dt);
-    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1 : this.mod.deckK || 0.8) && this.feederRoom()) { this.callLoader(this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1)); this.extra = false; }
+    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1 : this.mod.deckK || 0.8) && this.feederRoom() && this.mayLoad()) { this.D.loads++; this.callLoader(this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1)); this.extra = false; }
+    if (this.stepN % 24 === 0) this.take();
     // meters: tonnes an hour over the last seconds, the size curve over the last ~20 s
     const k = 1 - Math.exp(-dt / 3); this.outRate += ((this._outAcc || 0) / dt - this.outRate) * k; this._outAcc = 0;
     if (this.stepN % 24 === 0) { this.run(dt); const f = Math.exp(-dt * 24 / 20); this.winKg = 0; for (let i = 0; i < 12; i++) this.winKg += this.win[i] *= f; }
@@ -218,7 +230,8 @@ class MachineSim extends Sim {
   // pieces of the panel that are the same on every machine
   feedRow(lab, step) { const [id, lo, hi] = this.mod.sliders[0], S = this.set; return { id, lab, min: lo, max: hi, step, get: () => S.feed, steps: this.kit.vfd ? null : MachineSim.STEPS, set: (v) => { this.setFeed(clamp(v, lo, hi), step); S.auto = false; }, show: (v) => v < 1 ? 'Off' : `${Math.round(v)} mm/s`, auto: { get: () => S.auto, tog: () => { if (!this.kit.auto) return ['Feed control is not fitted. You set the feeder yourself.', 'warn']; S.auto = !S.auto; return S.auto ? 'AUTO sets the feeder.' : 'You set the feeder yourself.'; } } }; }
   goBtn() { const m = this; return { t: () => m.m.state === 'run' ? 'Stop' : 'Start', small: () => m.fitT > 0 ? 'being fitted' : m.m.state === 'trip' ? 'tripped' : m.m.state === 'run' ? 'running' : 'stopped', cls: () => m.m.state === 'run' || m.fitT > 0 ? '' : 'green', on: () => { if (m.fitT > 0) return ['The fitters are still at work.', 'warn']; if (m.m.state === 'run') m.stop(); else if (!m.start()) return m.over ? ['Get the stone in the ring loose first.', 'warn'] : Object.keys(m.want).length ? ['Wait until the gap is set.', 'warn'] : m.m.state === 'trip' && !m.kit.hydro && m.mod.reverse ? ['Press Reverse first, to let the stone go.', 'warn'] : ['Give it a moment to cool down.', 'warn']; } }; }
-  loadBtn() { return { t: 'Big load', small: () => this.extra ? 'on its way' : this.extraT > this.time ? `in ${Math.ceil(this.extraT - this.time)} s` : 'extra blocks', on: () => { if (this.extra || this.extraT > this.time) return ['The truck needs a moment more.', 'warn']; this.extra = true; this.extraT = this.time + 30; return 'A truck with big blocks is coming.'; } }; }
+  loadBtn() { if (this.pile) return { t: 'Tip load', small: () => this.loader.busy || this.called ? 'on its way' : this.set.auto && this.kit.auto ? 'by itself' : 'dumper', cls: () => !(this.set.auto && this.kit.auto) && !this.loader.busy && !this.called && this.level < 0.15 ? 'call' : '', on: () => this.callLoad() ? 'The dumper is on its way.' : [this.pile.left > 1e-6 ? 'The dumper is on its way.' : 'The piles are used up.', 'warn'] };
+    return { t: 'Big load', small: () => this.extra ? 'on its way' : this.extraT > this.time ? `in ${Math.ceil(this.extraT - this.time)} s` : 'extra blocks', on: () => { if (this.extra || this.extraT > this.time) return ['The truck needs a moment more.', 'warn']; this.extra = true; this.extraT = this.time + 30; return 'A truck with big blocks is coming.'; } }; }
   slowBtn() { return { t: 'Slow motion', small: () => this.slowT > 0 ? 'on' : 'see it break', cls: () => this.slowT > 0 ? 'on' : '', on: () => { this.slow(this.slowT > 0 ? 0 : 6, 0.2); } }; }
   slow(sec, k) { this.slowT = sec; this.slowK = k; }
   // ---------- stone that gets stuck, and steel on the feeder: the player frees it with his own hands ----------

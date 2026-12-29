@@ -30,6 +30,10 @@ const Stations = (() => {
   const TOP = { jaw: (o, s) => (s.css || 80) * 1.5, gyr: (o) => val(o, 'css', 150) * 1.5, cone: (o, s) => val(o, 'css', [20, 30, 44][s.up.cone || 0]) * 1.4, hsi: (o) => val(o, 'gap', 60) * 1.2, sizer: (o) => val(o, 'gap', 100) * 1.5 };
   return {
     all, MAP, STAGE,
+    // the machines that are not for everybody yet are open in the beta (set by game.js) and in the tests
+    _beta: typeof window === 'undefined', beta() { return this._beta; },
+    // the machine in the cone's place: an impact crusher there is run with its own picture and panel
+    second: (s) => all.find(x => x.id === (s && s.up && (s.up.cone || 0) > 2 ? 'hsi' : 'cone')) || null,
     top: (id, set, s) => TOP[id] ? Math.round(TOP[id](set, s)) : 0,
     // its gap over the standard one (1 = standard)
     gapK(id, set, s) { const a = this.top(id, set, s), b = this.top(id, null, s); return b ? a / b : 1; },
