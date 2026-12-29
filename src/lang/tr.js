@@ -2082,5 +2082,8 @@ texts: {
 "See all your orders": "Tüm siparişlerini gör",
 "Tap the order at the top during a shift, and every order you have folds out.": "Vardiyada üstteki siparişe dokun, tüm siparişlerin açılır.",
 "The cone stays in the picture": "Konik kırıcı artık kaybolmuyor",
-"It could disappear when the pile under its belt grew. That is fixed.": "Bandının altındaki yığın büyüyünce kaybolabiliyordu. Bu düzeltildi."
+"It could disappear when the pile under its belt grew. That is fixed.": "Bandının altındaki yığın büyüyünce kaybolabiliyordu. Bu düzeltildi.",
+'Worn open to {n0} mm': 'Aşınmayla {n0} mm açıldı',
+'Set back to {n0} mm': '{n0} mm’ye geri al',
+'The teeth have worn and the gap has opened to {n0} mm. It was set to {n1} mm.': 'Dişler aşındı ve aralık {n0} mm oldu. {n1} mm’ye ayarlıydı.',
 } });

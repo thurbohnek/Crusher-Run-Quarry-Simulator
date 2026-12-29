@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – Slitasje på kjeften som synes og merkes (Ørjan 17.27; bare beta)
+- **Synes** (utseendet New, `src/look_machine.js`): nye plater er brune med skarpe tenner. Halvslitte er blankslipt, avrundet, ripete, med stål som er dratt nedover. Utslitte er flate og blanke med furer.
+- **Merkes** (`src/machine.js`): spalten åpner seg så mye som tennene slites nederst, også fra skift til skift (`save.gap0`, `Machine.opened`), til den settes tilbake. Slitte tenner glir mer (friksjon 0,50 → 0,38) og trenger inntil 33 % mer arbeid (`dullness`, gradvis).
+- Workshop viser «Worn open to X mm» med knappen «Set back to Y mm» (gratis). Har kjeften sylindre, stilles den av seg selv hver morgen. Gamle lagringer får ikke noe hopp.
+- Platene slites 3 ganger så fort og koster en tredel (`PLATE_K`). Prisen per tonn er den samme.
+- Tester: `jaw_wear_test` (ny), `look_shot.js wear0|wear5|wear10` (kjør én om gangen).
+
 ## 29.12.2026 – Ingen planlagte hendelser: stein kiler seg bare når fysikken gjør det (Ørjan 16.30; bare beta)
 - Kjegla: klokka som sendte en slab og låste den på plass, er borte. Lange, flate steiner (2 % i lagdelt fjell, 1 % ellers) ligger i lasset. De kan legge seg på tvers, bli knust eller gå gjennom, og kan løsne av seg selv. Koden ser bare etter om en har stoppet (`stillStep`).
 - HSI: samme. Klokka (`jamDue`) er slått av for alle maskiner på `MachineSim`.

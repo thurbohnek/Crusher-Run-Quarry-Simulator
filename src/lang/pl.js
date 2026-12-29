@@ -2132,5 +2132,8 @@ texts: {
 "See all your orders": "Zobacz wszystkie zlecenia",
 "Tap the order at the top during a shift, and every order you have folds out.": "Dotknij zlecenia u góry podczas zmiany, a rozwiną się wszystkie, które masz.",
 "The cone stays in the picture": "Kruszarka stożkowa nie znika",
-"It could disappear when the pile under its belt grew. That is fixed.": "Mogła zniknąć, gdy rosła hałda pod jej taśmą. To już naprawione."
+"It could disappear when the pile under its belt grew. That is fixed.": "Mogła zniknąć, gdy rosła hałda pod jej taśmą. To już naprawione.",
+'Worn open to {n0} mm': 'Zużycie otworzyło do {n0} mm',
+'Set back to {n0} mm': 'Ustaw znów {n0} mm',
+'The teeth have worn and the gap has opened to {n0} mm. It was set to {n1} mm.': 'Zęby się zużyły i szczelina ma teraz {n0} mm. Ustawiono {n1} mm.',
 } });

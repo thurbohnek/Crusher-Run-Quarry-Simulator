@@ -4,7 +4,7 @@ const make = (tier, seed, hydro, plan = 'coarse') => { const c = TIERS[tier].css
 const run = (q, t, tip) => { for (const e = q.time + t; q.time < e;) { if (tip && q.m.state === 'run' && !q.loader.busy && q.loader.cd <= 0 && q.feederRoom()) q.callLoader(q.truckLoad(() => MATS.gneis, Sim.blastSpec(q.save)), false); q.step(DT); q.fx.length = 0; } };
 const inside = (q) => q.rocks.filter(b => !b.rock.passed && b.x < G.FX + 10 && b.y > G.TOP + 20 && b.y < G.BOT + 14);
 const clear = (q) => { const was = [q.D.blows, q.D.splits, q.D.spalls].join(); if (!q.clearChamber()) return -1; let t = 0; while (q.m.state === 'clearing' && t < 90) { q.skip = q.m.emptying ? 1 : 14; q.step(DT); q.fx.length = 0; t += DT; } q.skip = 1; ok([q.D.blows, q.D.splits, q.D.spalls].join() === was, "   the crew's blows are not counted as the player's"); return t; };
-for (const tier of [0, 1, 2, 3, 4]) for (const seed of [2, 4, 6]) {
+for (const tier of [0, 1, 2, 3, 4]) for (const seed of (process.env.SEEDS || "2,4,6").split(",").map(Number)) {
   const q = make(tier, seed, seed === 4); let n = 0; run(q, 10, true); for (let i = 0; i < 40 && n < 2 && q.m.state === 'run'; i++) { run(q, 0.5, true); n = q.bridging() ? n + 1 : 0; }
   const why = q.m.state === 'trip' ? 'tripped' : q.bridging() ? 'a block across the opening' : 'running'; q.stop(); run(q, 1); const before = inside(q).length, big = q.bridging(), size = big ? big.rock.rad * 2 / G.GAPE : 0, t = clear(q), left = inside(q).length, held = q.across();
   ok(left === 0 && t < 60 && !(held && q.inJaw(held)), `${TIERS[tier].name} ${seed}: ${why}, ${before} stones in it${size ? `, a block ${size.toFixed(1)} x the opening` : ''}: ${left} left after ${t.toFixed(0)} s`);

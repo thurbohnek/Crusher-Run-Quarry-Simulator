@@ -2126,5 +2126,8 @@ texts: {
 "See all your orders": "Mira todos tus pedidos",
 "Tap the order at the top during a shift, and every order you have folds out.": "Toca el pedido de arriba durante el turno y se despliegan todos los que tienes.",
 "The cone stays in the picture": "El cono ya no desaparece",
-"It could disappear when the pile under its belt grew. That is fixed.": "Podía desaparecer cuando crecía el montón bajo su cinta. Está corregido."
+"It could disappear when the pile under its belt grew. That is fixed.": "Podía desaparecer cuando crecía el montón bajo su cinta. Está corregido.",
+'Worn open to {n0} mm': 'Abierto por desgaste a {n0} mm',
+'Set back to {n0} mm': 'Volver a {n0} mm',
+'The teeth have worn and the gap has opened to {n0} mm. It was set to {n1} mm.': 'Los dientes se han gastado y la abertura es ahora de {n0} mm. Estaba ajustada a {n1} mm.',
 } });

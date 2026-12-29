@@ -755,7 +755,7 @@
       const [a, v] = b.dataset.fix.split(':'); studioEv('order-fix', { k: b.dataset.fix });
       if (a === 'buy') { Sound.ui('click'); goShop(v); return; }
       if (a === 'jaw') { takeJaw(+v); return; }
-      if (a === 'css') { save.css = +v; toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
+      if (a === 'css') { Career.setCss(save, +v); toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
       Sound.ui('click'); Career.store(save); redraw(); });
   }
   // Equipment, scrolled to one item, which blinks
@@ -832,6 +832,7 @@
         <div class="d">The gap between the jaws at the bottom when closed. ${save.up.hydro ? 'Set hydraulically from the panel.' : 'Set with shims behind the toggle plate while the machine is stopped.'} A smaller setting gives a finer product, lower capacity and more load on the motor. Worn plates open the setting by themselves.${save.up.kjegle || save.up.hsi ? ` A wide setting gives more tonnes but coarser stone, and more work for the ${save.up.kjegle ? 'cone' : 'impact crusher'} behind it; a tight one gives it spare room.` : ''}</div>
         <input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">
         <div class="row" style="justify-content:space-between"><b id="cssV">${save.css} mm</b><span class="spec" id="cssP">${makes()}</span></div>
+        ${Career.gapOff(save) ? `<div class="row" id="cssOpen" style="justify-content:space-between"><span class="spec">Worn open to ${Math.round(save.css + Career.gapOff(save))} mm</span><button class="btn sm pri" id="bShim">Set back to ${save.css} mm</button></div>` : ''}
       </div>
       <h3>Jaw plates (manganese steel)</h3>
       <div class="card">
@@ -854,9 +855,9 @@
         <div class="row"><button class="btn sm" id="bTog">Buy one · ${kr(T.toggle)}</button></div></div>`;
     if ($('bWsJaw')) $('bWsJaw').onclick = () => { if (tapOk()) goShop('T' + save.tier); };
     const sld = $('iCss');
-    sld.oninput = () => { save.css = +sld.value; $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = makes(); Career.store(save); };
+    sld.oninput = () => { Career.setCss(save, +sld.value); $('cssV').textContent = save.css + ' mm'; { const o = $('cssOpen'); if (o) o.remove(); } $('cssP').textContent = makes(); Career.store(save); };
     const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
-    act('bLiners', () => Career.newLiners(save)); act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
+    act('bShim', () => Career.setCss(save, save.css)); act('bLiners', () => Career.newLiners(save)); act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
     for (const k in Sim.BLAST) act('bBl_' + k, () => { save.blastPlan = k; return 'ok'; });
     for (const o of Career.SORTS) act('bSort_' + o.k, () => { save.armourSort = o.k; return 'ok'; });
     act('bStrip', () => { save.strip = !save.strip; return 'ok'; });
@@ -2012,7 +2013,7 @@
     if (!sim || !sim.up.hydro || cssNow === cssWant) return;
     cssStepT -= dt; if (cssStepT > 0) return; cssStepT = 0.12;
     cssNow += Math.sign(cssWant - cssNow) * Math.min(1, Math.abs(cssWant - cssNow));
-    Machine.setCSS(sim, cssNow); cssCache = null; cssT = 0;
+    Machine.setCSS(sim, cssNow); save.gap0 = Machine.wornGap(save); cssCache = null; cssT = 0;
   }
   let pid = null;
   const capture = (e) => { try { cv.setPointerCapture(e.pointerId); } catch (er) { /* the pointer can already be gone */ } };

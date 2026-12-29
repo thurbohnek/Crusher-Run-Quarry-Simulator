@@ -139,21 +139,48 @@ const LookM = (() => {
   // P: front top, front bottom, back bottom, back top
   function plate(ctx, P, teeth, wear, nb) {
     const [a, b, c, d] = P, nx = d[0] - a[0], ny = d[1] - a[1]; poly(ctx, P); ctx.fillStyle = lin(ctx, a[0], a[1], d[0], d[1], [0, '#a7aaa8'], [0.28, '#787a78'], [0.7, '#4c4e51'], [1, '#26282d']); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = E.pat('noise'); ctx.fill();
-    for (const t of teeth) { const v = t.lv, w = 0.62; ctx.fillStyle = 'rgba(10,12,18,.5)'; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = 'rgba(255,252,240,.34)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }
+    const W = teeth.map((t, i) => clamp(wear ? wear[i] : 0, 0, 1.2)), fresh = W.map(w => Math.max(0, 1 - w * 1.9)), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    // a new casting is brown with mill scale; where the teeth are worn it is bare grey steel
+    { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); teeth.forEach((t, i) => l.addColorStop((i + 0.5) / teeth.length, `rgba(52,38,28,${0.6 * fresh[i]})`)); ctx.fillStyle = l; poly(ctx, P); ctx.fill(); }
+    teeth.forEach((t, i) => { const v = t.lv, w = 0.62, k = Math.max(0.12, 1 - W[i] * 0.85); ctx.fillStyle = `rgba(10,12,18,${0.5 * k})`; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = `rgba(255,252,240,${0.3 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }); void len;
     ctx.fillStyle = lin(ctx, 0, a[1], 0, b[1], [0, 'rgba(255,240,206,.2)'], [0.45, 'rgba(0,0,0,0)'], [1, 'rgba(6,9,22,.42)']); ctx.fill(); ctx.restore(); poly(ctx, P); ctx.strokeStyle = 'rgba(6,8,16,.8)'; ctx.lineWidth = 1.8; ctx.stroke();
     const bk = nb === 6 ? 0.6 : 0.76;   // (the fixed jaw's back edge is behind the frame: its bolts sit further out, or the frame cuts them in half)
     for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * bk, a[1] + (b[1] - a[1]) * t + ny * bk, 5.2); }
     const fl = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / fl, uy = (b[1] - a[1]) / fl, nl = Math.hypot(nx, ny);
+    const N = E.makeNoise(nb === 6 ? 811 : 397), R = teeth.map(() => [N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r()]), at = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+    // stone dust packed in the valleys, more of it the longer the plate has worked
+    for (let i = 0; i + 1 < teeth.length; i++) { const A = teeth[i].lv, B = teeth[i + 1].lv, k = Math.min(1, W[i] * 4), t = 0.2 + 0.16 * R[i][0]; if (k < 0.1) continue; const p = at(A[3], A[2], t), q = at(B[0], B[1], t); ctx.fillStyle = `rgba(176,166,146,${0.75 * k})`; ctx.beginPath(); ctx.moveTo(A[3].x, A[3].y); ctx.lineTo(p.x, p.y); ctx.quadraticCurveTo((A[3].x + B[0].x) / 2, (A[3].y + B[0].y) / 2, q.x, q.y); ctx.lineTo(B[0].x, B[0].y); ctx.fill(); }
     for (let i = 0; i < teeth.length; i++) {
-      const v = teeth[i].lv, w = clamp(wear ? wear[i] : 0, 0, 1.2), m = { x: (v[0].x + v[3].x) / 2, y: (v[0].y + v[3].y) / 2 }, q = { x: (v[1].x + v[2].x) / 2, y: (v[1].y + v[2].y) / 2 }, path = (root) => { ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); ctx.quadraticCurveTo(v[1].x, v[1].y, q.x, q.y); ctx.quadraticCurveTo(v[2].x, v[2].y, v[3].x, v[3].y); if (root) { ctx.lineTo(v[3].x + nx * root, v[3].y + ny * root); ctx.lineTo(v[0].x + nx * root, v[0].y + ny * root); ctx.closePath(); } };   // root: grown into the plate, no line between them
+      const v = teeth[i].lv, w = W[i], r = R[i], th = ((v[0].x - v[1].x) * nx + (v[0].y - v[1].y) * ny) / nl;
       // worn flat: no tooth left to draw, a ground face on the plate's own front (the teeth's line has sunk into the plate, the stones stop at the front)
-      if (((v[0].x - v[1].x) * nx + (v[0].y - v[1].y) * ny) / nl < 1.5) {
-        const s0 = (v[0].x - a[0]) * ux + (v[0].y - a[1]) * uy, s1 = (v[3].x - a[0]) * ux + (v[3].y - a[1]) * uy, e = (s1 - s0) * 0.07, p = (s, k) => [a[0] + ux * s + nx * k, a[1] + uy * s + ny * k];
-        band(ctx, p(s0 - e, 0), p(s1 + e, 0), nx / nl, ny / nl, 13, [250, 249, 242], 0.85); ctx.strokeStyle = 'rgba(20,22,30,.35)'; ctx.lineWidth = 1; for (const q of [0.2, 0.55, 0.8]) { const c0 = p(s0 + (s1 - s0) * q, 0.03), c1 = p(s0 + (s1 - s0) * (q + 0.12), 0.2); ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke(); }
+      if (th < 1.5) {
+        const s0 = (v[0].x - a[0]) * ux + (v[0].y - a[1]) * uy, s1 = (v[3].x - a[0]) * ux + (v[3].y - a[1]) * uy, e = (s1 - s0) * 0.07, p = (s, k) => [a[0] + ux * s + nx * k, a[1] + uy * s + ny * k], L = s1 - s0;
+        band(ctx, p(s0 - e, 0), p(s1 + e, 0), nx / nl, ny / nl, 20, [246, 248, 250], 0.92); band(ctx, p(s0 - e, 0), p(s1 + e, 0), nx / nl, ny / nl, 34, [110, 134, 178], 0.2);   // (blued by the rubbing)
+        // where the valley was a low wave is left, and the stones have ploughed long furrows downwards
+        { const c0 = p(s0 + L * 0.02, 0), c1 = p(s0 + L * 0.3, 0), m = p(s0 + L * 0.16, 0.16); ctx.fillStyle = 'rgba(20,24,34,.42)'; ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.quadraticCurveTo(m[0], m[1], c1[0], c1[1]); ctx.fill(); }
+        for (let q = 0; q < 4; q++) { const k = 0.05 + 0.08 * q + r[q] * 0.06, c0 = p(s0 - L * 0.3 + L * r[(q + 2) % 8] * 0.9, k), c1 = p(s0 + L * (0.6 + r[(q + 4) % 8] * 0.8), k + 0.05); ctx.strokeStyle = q % 2 ? 'rgba(255,255,255,.4)' : 'rgba(16,18,26,.34)'; ctx.lineWidth = 0.6 + r[q] * 0.8; ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke(); }
+        if (w > 1.02 && r[6] < 0.6) { const c0 = p(s0 + L * r[1], 0), c1 = p(s0 + L * r[1] + 4, 0.22), c2 = p(s0 + L * r[1] - 2, 0.45); ctx.strokeStyle = 'rgba(8,9,14,.9)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.stroke(); }
         continue;
       }
-      path(0.09); ctx.fillStyle = lin(ctx, v[0].x, v[0].y, v[3].x, v[3].y, [0, '#9a9c9b'], [0.32, rgb(mix([190, 192, 188], [250, 249, 242], Math.min(1, w * 1.6)))], [0.62, '#7c7e80'], [1, '#26282e']); ctx.fill(); path(); ctx.strokeStyle = 'rgba(8,10,18,.65)'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.strokeStyle = `rgba(255,255,250,${0.6 + Math.min(0.4, w)})`; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo((v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2); ctx.quadraticCurveTo(v[1].x, v[1].y, q.x, q.y); ctx.stroke(); void m;
+      // the outline: sharp corners as cast, rounder the more they have worked
+      const rc = 0.1 + 0.62 * Math.min(1, w * 1.5), a1 = at(v[1], v[0], rc * 0.75), a2 = at(v[1], v[2], rc * 0.8), b1 = at(v[2], v[1], rc * 0.8), b2 = at(v[2], v[3], rc * 0.75), q = at(v[1], v[2], 0.5), f = at(v[0], v[3], 0.5);
+      const path = (root) => { ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); ctx.lineTo(a1.x, a1.y); ctx.quadraticCurveTo(v[1].x, v[1].y, rc > 0.6 ? q.x : a2.x, rc > 0.6 ? q.y : a2.y); if (rc <= 0.6) ctx.lineTo(b1.x, b1.y); ctx.quadraticCurveTo(v[2].x, v[2].y, b2.x, b2.y); ctx.lineTo(v[3].x, v[3].y); if (root) { ctx.lineTo(v[3].x + nx * root, v[3].y + ny * root); ctx.lineTo(v[0].x + nx * root, v[0].y + ny * root); ctx.closePath(); } };   // root: grown into the plate, no line between them
+      const g0 = fresh[i], cast = (c, d) => rgb(mix(c, d, g0));
+      path(0.09); ctx.fillStyle = lin(ctx, v[0].x, v[0].y, v[3].x, v[3].y, [0, cast([150, 152, 151], [118, 102, 88])], [0.34, cast([186, 188, 185], [138, 120, 102])], [0.62, cast([116, 118, 120], [74, 60, 50])], [1, cast([38, 40, 46], [34, 27, 24])]); ctx.fill();
+      ctx.save(); path(0.09); ctx.clip();
+      if (g0 > 0) { ctx.fillStyle = `rgba(146,78,36,${0.2 * g0})`; for (let k = 0; k < 3; k++) { const c = at(at(v[0], v[3], 0.2 + r[k] * 0.6), at(v[1], v[2], 0.2 + r[k + 3] * 0.6), r[k + 1]); ctx.beginPath(); ctx.arc(c.x, c.y, 2 + r[k + 2] * 5, 0, TAU); ctx.fill(); } }
+      if (w > 0.03) {
+        // ground bright from the tip inwards, deeper every day, with the scratches of the stones that slid down it
+        const al = Math.min(1, w * 3.2), dp = Math.min(1, 0.3 + w * 0.9); ctx.fillStyle = lin(ctx, q.x, q.y, f.x, f.y, [0, `rgba(255,255,250,${al})`], [dp * 0.45, `rgba(232,236,240,${al * 0.72})`], [dp, 'rgba(190,196,204,0)']); path(0.09); ctx.fill();
+        ctx.fillStyle = lin(ctx, v[0].x, v[0].y, v[3].x, v[3].y, [0.55, 'rgba(20,26,44,0)'], [1, `rgba(20,26,44,${0.55})`]); path(0.09); ctx.fill();
+        for (let k = 0; k < 4; k++) { const d = 0.1 + k * 0.17 * dp + r[k] * 0.08, p0 = at(at(v[1], v[0], d), at(v[2], v[3], d), r[k + 2] * 0.3), p1 = at(at(v[1], v[0], d), at(v[2], v[3], d), 0.65 + r[k + 3] * 0.4); ctx.strokeStyle = k % 2 ? `rgba(255,255,255,${0.6 * al})` : `rgba(24,28,40,${0.42 * al})`; ctx.lineWidth = 0.7 + r[k + 1] * 0.7; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
+        // a corner knocked off here and there
+        if (w > 0.22 && r[5] < 0.3 && th > 5) { const u = r[6] < 0.5, c = u ? v[1] : v[2], o = u ? v[2] : v[1], z = u ? v[0] : v[3], p0 = at(c, o, 0.5), p1 = at(c, z, 0.5), p2 = at(p0, z, 0.35); ctx.fillStyle = 'rgba(40,42,50,.8)'; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(c.x, c.y); ctx.fill(); }
+      }
+      ctx.restore(); path(); ctx.strokeStyle = 'rgba(8,10,18,.7)'; ctx.lineWidth = 1.1; ctx.stroke();
+      // manganese steel does not only wear, it flows: a lip is pushed down over the edge of the tooth
+      if (w > 0.2 && w < 0.97 && r[7] > 0.25) { const z = Math.min(1, (w - 0.2) * 3) * (3 + r[4] * 3.5), dx = v[2].x - v[1].x, dy = v[2].y - v[1].y, l = Math.hypot(dx, dy) || 1, p0 = at(q, v[2], 0.4), p1 = at(b2, v[3], 0.1); ctx.fillStyle = '#e9ebec'; ctx.strokeStyle = 'rgba(8,10,18,.7)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(v[2].x + dx / l * z * 0.4, v[2].y + dy / l * z * 0.4, b2.x + dx / l * z, b2.y + dy / l * z); ctx.lineTo(p1.x, p1.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      ctx.strokeStyle = `rgba(255,255,250,${0.35 + Math.min(0.6, w)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(at(v[0], a1, 0.55).x, at(v[0], a1, 0.55).y); ctx.lineTo(a1.x, a1.y); ctx.quadraticCurveTo(v[1].x, v[1].y, rc > 0.6 ? q.x : a2.x, rc > 0.6 ? q.y : a2.y); ctx.stroke();
     }
   }
   function fixedJaw(ctx, M, wear) { const v = M.fix.shapes[0].lv, G = Machine.G; void v; plate(ctx, [[G.FX, G.TOP - 6], [G.FX, G.BOT + 24], [G.FX + 40, G.BOT + 24], [G.FX + 40, G.TOP - 6]], M.teethF, wear, 6); }

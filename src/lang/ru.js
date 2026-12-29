@@ -2134,5 +2134,8 @@ texts: {
 "See all your orders": "Все твои заказы",
 "Tap the order at the top during a shift, and every order you have folds out.": "Нажми на заказ вверху во время смены, и откроются все твои заказы.",
 "The cone stays in the picture": "Конусная дробилка не исчезает",
-"It could disappear when the pile under its belt grew. That is fixed.": "Она могла исчезнуть, когда росла куча под её лентой. Это исправлено."
+"It could disappear when the pile under its belt grew. That is fixed.": "Она могла исчезнуть, когда росла куча под её лентой. Это исправлено.",
+'Worn open to {n0} mm': 'Износ раскрыл до {n0} мм',
+'Set back to {n0} mm': 'Вернуть {n0} мм',
+'The teeth have worn and the gap has opened to {n0} mm. It was set to {n1} mm.': 'Зубья износились, и щель теперь {n0} мм. Было выставлено {n1} мм.',
 } });

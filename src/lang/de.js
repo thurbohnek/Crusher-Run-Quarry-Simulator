@@ -1240,5 +1240,8 @@ texts: {
 "See all your orders": "Alle Aufträge sehen",
 "Tap the order at the top during a shift, and every order you have folds out.": "Tipp während der Schicht oben auf den Auftrag, dann klappen alle deine Aufträge auf.",
 "The cone stays in the picture": "Der Kegelbrecher bleibt im Bild",
-"It could disappear when the pile under its belt grew. That is fixed.": "Er konnte verschwinden, wenn die Halde unter seinem Band wuchs. Das ist behoben."
+"It could disappear when the pile under its belt grew. That is fixed.": "Er konnte verschwinden, wenn die Halde unter seinem Band wuchs. Das ist behoben.",
+'Worn open to {n0} mm': 'Durch Verschleiß offen auf {n0} mm',
+'Set back to {n0} mm': 'Zurück auf {n0} mm',
+'The teeth have worn and the gap has opened to {n0} mm. It was set to {n1} mm.': 'Die Zähne sind abgenutzt, der Spalt ist jetzt {n0} mm. Eingestellt waren {n1} mm.',
 } });

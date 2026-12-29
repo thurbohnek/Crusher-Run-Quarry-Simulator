@@ -2126,5 +2126,8 @@ texts: {
 "See all your orders": "Vedi tutti gli ordini",
 "Tap the order at the top during a shift, and every order you have folds out.": "Tocca l’ordine in alto durante il turno e si aprono tutti gli ordini che hai.",
 "The cone stays in the picture": "Il cono resta visibile",
-"It could disappear when the pile under its belt grew. That is fixed.": "Poteva sparire quando cresceva il cumulo sotto il suo nastro. Ora è risolto."
+"It could disappear when the pile under its belt grew. That is fixed.": "Poteva sparire quando cresceva il cumulo sotto il suo nastro. Ora è risolto.",
+'Worn open to {n0} mm': 'Aperto dall’usura a {n0} mm',
+'Set back to {n0} mm': 'Riporta a {n0} mm',
+'The teeth have worn and the gap has opened to {n0} mm. It was set to {n1} mm.': 'I denti si sono consumati e l’apertura è ora di {n0} mm. Era regolata a {n1} mm.',
 } });

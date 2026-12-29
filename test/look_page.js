@@ -19,9 +19,9 @@ window.scene = (o) => {
   __seed(7); __t = 1000;
   if (typeof Look !== 'undefined') Look.set(o.look || 'classic');
   if (!window.__init) { Render.init(cv); window.__init = 1; }
-  const s = Career.newGame('Rockside'); s.seed = 9; s.day = o.day || 12; s.tier = o.tier; s.plates0 = 0.3; if (o.css) s.css = o.css; if (o.quarry) s.quarry = o.quarry; Object.assign(s.up, { loader: Math.min(o.tier, 3) }, o.up || {});
+  const s = Career.newGame('Rockside'); s.seed = 9; s.day = o.day || 12; s.tier = o.tier; s.plates0 = 0.3; if (o.wear !== undefined) { const n = Math.max(6, Math.round((Machine.G.BOT - Machine.G.TOP) / (TIERS[o.tier].pitch / Machine.mmpxOf(TIERS[o.tier])))); s.wearM = Array.from({ length: n }, (_, i) => o.wear * (0.25 + 0.95 * Math.pow(i / (n - 1), 1.3))); s.wearF = s.wearM.map(v => v * 0.9); }   // like a real one: most at the bottom if (o.css) s.css = o.css; if (o.quarry) s.quarry = o.quarry; Object.assign(s.up, { loader: Math.min(o.tier, 3) }, o.up || {});
   const w = Object.assign({}, Career.weather(s, s.day)); if (o.weather) { w.kind = o.weather; w.wet = w.kind === 'rain' || w.kind === 'snow' ? 1 : w.kind === 'fog' ? 0.4 : 0; }
-  const key = JSON.stringify([o.tier, o.secs, o.up, o.truck, o.day, o.css, o.quarry]), had = sims[key];
+  const key = JSON.stringify([o.wear, o.tier, o.secs, o.up, o.truck, o.day, o.css, o.quarry]), had = sims[key];
   if (had) { had.sim.weather = w; had.sim.pileT = o.pile || had.pile; S = { sim: had.sim, s: had.s, w, o }; return shoot(o); }
   const sim = new Sim(s, { seed: 4242, weather: w }); S = { sim, s, w, o };
   const M = [MATS.marmor, MATS.gneis, MATS.skifer], mats = () => M[(sim.rng() * 3) | 0], feed = () => { const it = []; for (let i = 0; i < Sim.truckBuckets(s.up.loader); i++) it.push(...sim.makeLoad(mats, 0.22)); sim.callLoader(it, false); };

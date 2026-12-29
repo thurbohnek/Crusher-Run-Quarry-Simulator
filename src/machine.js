@@ -14,20 +14,20 @@
    ============================================================ */
 const TIERS = [
   { id: 0, name: 'PE-400×600', gape: 400, feed: 340, css: [40, 100], cap: [16, 64], kw: 30, rpm: 275, stroke: 22, pitch: 62, tooth: 20,
-    flyI: 110, Fmax: 720e3, plateLife: 12000, plates: 14000, toggle: 6500, price: 0, weight: 6.5, paint: [[70, 104, 132], [46, 72, 96]], rust: 0.5, year: 1998,
+    flyI: 110, Fmax: 720e3, plateLife: 12000, plates: 5000, toggle: 6500, price: 0, weight: 6.5, paint: [[70, 104, 132], [46, 72, 96]], rust: 0.5, year: 1998,
     note: 'Used jaw crusher. Shims and toggle plate. Fine to start with.' },
   { id: 1, name: 'PE-600×900', gape: 600, feed: 500, css: [65, 160], cap: [50, 180], kw: 55, rpm: 250, stroke: 26, pitch: 82, tooth: 26,
-    flyI: 420, Fmax: 1600e3, plateLife: 30000, plates: 32000, toggle: 12000, price: 260000, weight: 16, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.18, year: 2012,
+    flyI: 420, Fmax: 1600e3, plateLife: 30000, plates: 11000, toggle: 12000, price: 260000, weight: 16, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.18, year: 2012,
     note: 'Double the capacity and 55 kW. Takes blocks up to half a metre.' },
   { id: 2, name: 'PE-900×1200', gape: 900, feed: 750, css: [100, 200], cap: [144, 304], kw: 132, rpm: 200, stroke: 32, pitch: 110, tooth: 34,
-    flyI: 2300, Fmax: 3600e3, plateLife: 80000, plates: 78000, toggle: 26000, price: 920000, weight: 50, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.06, year: 2019,
+    flyI: 2300, Fmax: 3600e3, plateLife: 80000, plates: 26000, toggle: 26000, price: 920000, weight: 50, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.06, year: 2019,
     note: 'Primary crusher for a proper quarry. 50 tonnes of steel, 132 kW.' },
   { id: 3, name: 'PE-1200×1500', gape: 1200, feed: 1020, css: [150, 300], cap: [400, 800], kw: 200, rpm: 180, stroke: 38, pitch: 140, tooth: 42,
-    flyI: 5200, Fmax: 6400e3, plateLife: 150000, plates: 140000, toggle: 48000, price: 3400000, weight: 100, paint: [[92, 124, 96], [62, 88, 66]], rust: 0.03, year: 2024,
+    flyI: 5200, Fmax: 6400e3, plateLife: 150000, plates: 47000, toggle: 48000, price: 3400000, weight: 100, paint: [[92, 124, 96], [62, 88, 66]], rust: 0.03, year: 2024,
     note: 'Stationary primary plant. Metre-sized blocks, 400–800 t/h.' },
   // only in the longer economy (econ 6): a company on the old economy never sees it
   { id: 4, name: 'PE-1500×2000', gape: 1500, feed: 1280, css: [180, 330], cap: [700, 1300], kw: 400, rpm: 165, stroke: 42, pitch: 170, tooth: 50,
-    flyI: 11000, Fmax: 10500e3, plateLife: 260000, plates: 230000, toggle: 80000, price: 5600000, weight: 165, paint: [[120, 124, 128], [84, 88, 92]], rust: 0.01, year: 2026, econ: 6, hydroStd: true,
+    flyI: 11000, Fmax: 10500e3, plateLife: 260000, plates: 77000, toggle: 80000, price: 5600000, weight: 165, paint: [[120, 124, 128], [84, 88, 92]], rust: 0.01, year: 2026, econ: 6, hydroStd: true,
     note: 'The biggest jaw in the catalogue. 400 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
 ];
 
@@ -130,7 +130,8 @@ const Machine = (() => {
     updateTeeth(sim, true);
     // tune eccentric throw so the bottom stroke matches the real machine, then set CSS
     tuneStroke(sim);
-    setCSS(sim, sim.save.css);
+    if (!(sim.save.gap0 >= 0) || sim.up && sim.up.hydro) sim.save.gap0 = wornGap(sim.save);   // (the cylinders set it anew every morning)
+    setCSS(sim, sim.save.css + opened(sim.save));
     poseAt(sim, M.theta, true);
   }
 
@@ -141,6 +142,12 @@ const Machine = (() => {
     const hh = Math.max(0.6, h);
     return [{ x: baseX, y: b0 }, { x: baseX + dir * hh, y: t0 }, { x: baseX + dir * hh, y: t1 }, { x: baseX, y: b1 }];
   }
+  // what the wear has taken off both plates at the bottom, mm. The seat behind the toggle plate stays where it was put, so the gap opens by as much
+  function wornGap(save) {
+    const T = TIERS[save.tier || 0], m = save.wearM, f = save.wearF, one = (w) => T.tooth * (clamp(w, 0, 1) + 0.6 * clamp(w - 1, 0, 0.8)), p = save.plates0 || 0; return one(m && m.length ? m[m.length - 1] : p) + one(f && f.length ? f[f.length - 1] : p);
+  }
+  // how much wider than set it is now. gap0: the wear when it was last set (undefined: from before there was a gap0, or another jaw: set now)
+  const opened = (save) => save.gap0 >= 0 ? Math.max(0, wornGap(save) - save.gap0) : 0;
   function toothH(sim, w) { return sim.m.toothPx * clamp(1 - w, 0, 1); }
   function plateEro(sim, w) { return sim.m.toothPx * 0.6 * clamp(w - 1, 0, 0.8); }
   function updateTeeth(sim, force) {
@@ -152,7 +159,7 @@ const Machine = (() => {
       const sf = M.teethF[i];
       if (force || sf._k !== key) {
         const y0 = G.TOP + i * ps + ps * 0.5 - ps * 0.5;
-        sf.setVerts(toothVerts(G.FX + ef, y0, ps, hf, -1)); sf._k = key; M.fix.dirty = true;
+        sf.setVerts(toothVerts(G.FX + ef, y0, ps, hf, -1)); sf._k = key; sf.friction = grip(wf[i]); M.fix.dirty = true;
       }
       const hm = toothH(sim, wm[i]), em = plateEro(sim, wm[i]);
       const km = Math.round(hm * 2) + ':' + Math.round(em * 2);
@@ -164,7 +171,7 @@ const Machine = (() => {
         const at = (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h });
         const hh = Math.max(0.6, hm);
         sm.setVerts([at(ps * 0.06, 0), at(ps * 0.36, hh), at(ps * 0.64, hh), at(ps * 0.94, 0)]);
-        sm._k = km;
+        sm._k = km; sm.friction = grip(wm[i]);
       }
     }
   }
@@ -255,7 +262,10 @@ const Machine = (() => {
     M.dull = dullness(sim);
   }
   // blunt teeth take more power: up to 25 % more when the worst tooth is worn through (from 70 % worn)
-  function dullness(sim) { const w = Math.max(0, ...(sim.save.wearM || []), ...(sim.save.wearF || [])); return 1 + 0.25 * clamp((w - 0.7) / 0.3, 0, 1); }
+  // blunt teeth press on a wide spot where a sharp one splits: the work per tonne goes up little by little (EST: a third with no teeth left where the crushing is done)
+  function dullness(sim) { let a = 0, n = 0; for (const W of [sim.save.wearM || [], sim.save.wearF || []]) for (let i = Math.floor(W.length * 0.55); i < W.length; i++) { a += clamp(W[i], 0, 1); n++; } return 1 + 0.33 * Math.pow(n ? a / n : 0, 1.5); }
+  // and a stone slips more easily on a plate ground smooth
+  const grip = (w) => 0.5 - 0.12 * clamp(w, 0, 1);
   function motorTorque(M, w) {
     // induction motor: torque ∝ slip up to ~2.6× rated (pull-out), starting torque ~1.8×
     const s = (M.wSync - w) / M.wSync;
@@ -464,11 +474,13 @@ const Machine = (() => {
     const x = ftx + (fbx - ftx) * (y - fty) / (fby - fty);
     return Math.max(4, G.FX - x - M.toothPx);
   }
+  const PLATE_K = 3;
   // wear on the teeth that did the work
   function addWear(sim, toothM, toothF, tonnesReal, ai) {
     const T = sim.tier, nT = sim.m.nTeeth;
     // plate life is quoted for average rock (Ai ≈ 0.5); most work is done by the lower third
-    const per = tonnesReal * (ai / 0.5 + 0.08) / (T.plateLife * (sim.save.hiMn ? 1.4 : 1) / (nT * 0.4));   // 22% Mn plates last ~40% longer
+    // PLATE_K: a set lasts weeks, not months, and costs as much less (Ørjan, 29.12.2026: the wear shall be seen). The cost per tonne is the same
+    const per = PLATE_K * tonnesReal * (ai / 0.5 + 0.08) / (T.plateLife * (sim.save.hiMn ? 1.4 : 1) / (nT * 0.4));   // 22% Mn plates last ~40% longer
     const add = (arr, i) => { if (i === undefined || i === null) return; for (let d = -1; d <= 1; d++) { const j = i + d; if (j >= 0 && j < nT) arr[j] += per * (d === 0 ? 0.6 : 0.2); } };
     add(sim.save.wearM, toothM); add(sim.save.wearF, toothF);
   }
@@ -479,5 +491,5 @@ const Machine = (() => {
     return { maxM: mxM, maxF: mxF, worst: Math.max(mxM, mxF), avg };
   }
 
-  return { backPlate, G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
+  return { backPlate, wornGap, opened, G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
 })();
