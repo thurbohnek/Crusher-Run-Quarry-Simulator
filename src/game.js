@@ -755,7 +755,7 @@
       const [a, v] = b.dataset.fix.split(':'); studioEv('order-fix', { k: b.dataset.fix });
       if (a === 'buy') { Sound.ui('click'); goShop(v); return; }
       if (a === 'jaw') { takeJaw(+v); return; }
-      if (a === 'css') { Career.setCss(save, +v); toast(save.up.hydro ? `CSS set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
+      if (a === 'css') { Career.setCss(save, +v); toast(save.up.hydro ? `Gap set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
       Sound.ui('click'); Career.store(save); redraw(); });
   }
   // Equipment, scrolled to one item, which blinks
@@ -818,6 +818,10 @@
   function tabWorkshop(el) {
     const T = TIERS[save.tier];
     // the same forecast as the order checklist (Career.outlook), so the two never disagree
+    // the orders beside the gap: what each needs, and whether it gets it now (Ørjan, 29.12.2026: hard to know what to set)
+    const needs = Career.gapNeeds(save), gapBar = () => { const q = needs[0], [a, b] = T.css, p = (v) => (v - a) / (b - a) * 100; return q ? `<div class="gzone"><i style="left:${p(q.lo).toFixed(1)}%;right:${(100 - p(q.hi)).toFixed(1)}%"></i></div>` : ''; };
+    const all = needs.length > 1 && Math.max(...needs.map(q => q.lo)) <= Math.min(...needs.map(q => q.css)) ? Math.min(...needs.map(q => q.css)) : 0;   // one setting for every order
+    const gapRows = () => needs.length ? needs.map((q, i) => { const w = save.css + Machine.opened(save) * (save.up.hydro ? 0 : 1), ok = w >= q.lo - 2 && w <= q.hi + 2; return `<div class="nr ${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '✕'}</i><span><b>${PRODUCTS[q.c.key].name}</b> <span class="spec">${q.c.cust}</span><br>${q.lo === q.hi ? `Gap ${q.lo} mm` : `Gap from ${q.lo} to ${q.hi} mm`}</span>${ok ? '' : `<button class="btn sm ${all ? '' : 'pri'}" data-gap="${q.css}">Set ${q.css} mm</button>`}</div>`; }).join('') + (all && Math.abs(save.css - all) > 2 && needs.some(q => save.css > q.hi + 2 || save.css < q.lo - 2) ? `<div class="nr"><span><b>${all} mm suits all of them</b></span><button class="btn sm pri" data-gap="${all}">Set ${all} mm</button></div>` : '') : `<div class="spec">${save.contracts.length ? 'None of your orders depend on the gap now.' : 'Accept an order, and you see here what to set.'}</div>`;
     const makes = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return save.up.sikt ? 'makes mostly ' + PRODUCTS[m[0]].name : 'makes ' + PRODUCTS[m[0]].name; };
     el.innerHTML = `
       <h3>Jaw in use</h3>
@@ -827,12 +831,13 @@
         ${save.up.autogrease ? '<span class="chip run">Automatic</span>' : `<button class="btn sm ${save.greased ? '' : 'pri'}" id="bGrease" ${save.greased ? 'disabled' : ''}>${save.greased ? 'Greased' : 'Grease'}</button>`}</div></div>
       <h3>Quarry</h3>
       ${quarryCard()}
-      <h3>Closed side setting (CSS)</h3>
+      <h3>Gap (CSS): sets the stone size</h3>
       <div class="card">
-        <div class="d">The gap between the jaws at the bottom when closed. ${save.up.hydro ? 'Set hydraulically from the panel.' : 'Set with shims behind the toggle plate while the machine is stopped.'} A smaller setting gives a finer product, lower capacity and more load on the motor. Worn plates open the setting by themselves.${save.up.kjegle || save.up.hsi ? ` A wide setting gives more tonnes but coarser stone, and more work for the ${save.up.kjegle ? 'cone' : 'impact crusher'} behind it; a tight one gives it spare room.` : ''}</div>
-        <input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">
+        <div class="d">Small gap: fine stone, fewer tonnes. Big gap: coarse stone, more tonnes.${save.up.kjegle || save.up.hsi ? ` A wide setting gives more tonnes but coarser stone, and more work for the ${save.up.kjegle ? 'cone' : 'impact crusher'} behind it; a tight one gives it spare room.` : ''}</div>
+        ${gapBar()}<input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">
         <div class="row" style="justify-content:space-between"><b id="cssV">${save.css} mm</b><span class="spec" id="cssP">${makes()}</span></div>
         ${Career.gapOff(save) ? `<div class="row" id="cssOpen" style="justify-content:space-between"><span class="spec">Worn open to ${Math.round(save.css + Career.gapOff(save))} mm</span><button class="btn sm pri" id="bShim">Set back to ${save.css} mm</button></div>` : ''}
+        <div class="gneed"><div class="lab">What your orders need</div><div id="gapNeed">${gapRows()}</div></div>
       </div>
       <h3>Jaw plates (manganese steel)</h3>
       <div class="card">
@@ -855,7 +860,8 @@
         <div class="row"><button class="btn sm" id="bTog">Buy one · ${kr(T.toggle)}</button></div></div>`;
     if ($('bWsJaw')) $('bWsJaw').onclick = () => { if (tapOk()) goShop('T' + save.tier); };
     const sld = $('iCss');
-    sld.oninput = () => { Career.setCss(save, +sld.value); $('cssV').textContent = save.css + ' mm'; { const o = $('cssOpen'); if (o) o.remove(); } $('cssP').textContent = makes(); Career.store(save); };
+    sld.oninput = () => { Career.setCss(save, +sld.value); $('cssV').textContent = save.css + ' mm'; { const o = $('cssOpen'); if (o) o.remove(); } $('cssP').textContent = makes(); $('gapNeed').innerHTML = gapRows(); Career.store(save); };
+    $('gapNeed').onclick = (e) => { const b = e.target.closest('[data-gap]'); if (!b) return; sld.value = b.dataset.gap; sld.oninput(); toast(`Gap set to ${b.dataset.gap} mm.`, 2000, 'good'); };
     const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
     act('bShim', () => Career.setCss(save, save.css)); act('bLiners', () => Career.newLiners(save)); act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
     for (const k in Sim.BLAST) act('bBl_' + k, () => { save.blastPlan = k; return 'ok'; });
@@ -2006,7 +2012,7 @@
   $('fPlus').onclick = () => { if (!save) return; feedFlag(); if (sim && sim.metalPass()) { feedUi(); return; }   // steel under the detector: the press lets it through, the speed stays
     if (vfd()) { save.feedMm = Math.min(420, Sim.feedMm(save) + 10); feedUi(); return; } save.feedLv = Math.min(5, (save.feedLv ?? 3) + 1); feedUi(); hint('feed', 'The feeder sets how fast rock goes into the jaw. Keep the chamber full without the ammeter going into the red.'); };
   // hydraulic setting: change the CSS from the panel while the crusher runs (a few mm per second)
-  let cssNow = 0, cssWant = 0, cssStepT = 0;
+  let cssNow = 0, cssWant = 0, cssStepT = 0, gapT = null;
   const cssStep = (d) => { if (!sim || !sim.up.hydro) return; const T = sim.tier; cssWant = clamp(cssWant + d, T.css[0], T.css[1]); save.css = cssWant; Career.store(save); hint('hyd2', 'The cylinders move the jaw a few millimetres a second. The CSS reading follows.', 3000); };
   $('cMinus').onclick = () => cssStep(-5); $('cPlus').onclick = () => cssStep(5);
   function cssTick(dt) {
@@ -2113,7 +2119,7 @@
     put('gRpm', st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High' : Math.round(M.w * 60 / TAU) + ' rpm');   // words as well as colour
     put('gPlate', Math.round(Career.plateLife(save) * 100) + ' %');
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
-    put('gCss', 'CSS ' + Math.round(cssCache.css * sim.mmpx) + ' mm');
+    { const mm = Math.round(cssCache.css * sim.mmpx); put('gCss', `Gap ${mm} mm`); if (gapT !== cssCache) { gapT = cssCache; const q = Career.gapNeeds(save)[0], ok = q && mm >= q.lo - 2 && mm <= q.hi + 2, e = $('gWant'); e.classList.toggle('hidden', !q); e.classList.toggle('hot', !!q && !ok); if (q) put('gWant', ok ? '✓ Fits order' : `Order: ${q.css} mm`); } }
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
     put('bView', Render.isZoomed() && !intro ? '⤡ Close-up' : '⤢ Show all');
     updateTools(); hoistUi(); callTool(jawCall());

@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – Lettere å skjønne spalten (CSS) (Ørjan 23.53; bare beta)
+- Workshop: «Gap (CSS): sets the stone size». Under glidebryteren står hva hver ordre trenger (`Career.gapNeeds`), med ✓ eller ✕ og en knapp som stiller spalten. Med flere ordrer foreslås én innstilling som passer alle. Grønt felt over bryteren: der den første ordren er fornøyd.
+- I skiftet står «Gap 100 mm» i stedet for «CSS», og under «Order: 90 mm» (rødt) eller «✓ Fits order» (grønt).
+- Alle ni språk. Test: `gap_need_test`.
+
 ## 29.12.2026 – Steinen faller inn i sikta, ikke foran den (Ørjan 22.46; bare beta)
 - Med sikteverk ble steinen fra båndet tegnet foran den gule kassa. Nå blir den borte bak sideveggen (`clipScreen` i `src/render.js`), kommer ut under og lander på 63/120-haugen. Ut av de to rennene renner det finere stein så lenge det kommer noe på båndet. Bare tegning, ingen tall er endret.
 

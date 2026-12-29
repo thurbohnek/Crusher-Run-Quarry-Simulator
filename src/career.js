@@ -1485,6 +1485,15 @@ const Career = (() => {
     if (i > 0 && ALLIN.includes(key) && v[i - 1] >= mx * 0.9 && L[i] !== s.css) i--;   // a step of margin: worn plates open the gap during the day
     return { css: L[i], t: v[i] };
   }
+  // what each open order needs of the gap, the first due first: from lo to hi it makes (nearly) as much of it as it can; css is the one to set. Not those made at the
+  // cone, sorted out by the grapple, or that this plant cannot make
+  function gapNeeds(s) {
+    const L = cssList(s), t = paceT(s), outs = L.map(c => outlook(s, c, t));
+    return s.contracts.filter(c => c.key !== 'armour' && !isFull(c, c.made || 0) && !viaCone(s, c.key)).sort((a, b) => a.due - b.due).map(c => {
+      const v = outs.map(o => usable(o, c.key)), b = bestCss(s, c.key, t); if (b.css === null) return null; const at = L.indexOf(b.css); let i = at, j = at; while (i > 0 && v[i - 1] >= b.t * 0.8) i--; while (j < L.length - 1 && v[j + 1] >= b.t * 0.8) j++;
+      return { c, css: b.css, lo: L[i], hi: L[j] };
+    }).filter(Boolean);
+  }
   const canProduce = (s, key, t) => cssList(s).some(c => usable(outlook(s, c, t), key) > 0.5);
   // the equipment missing for a product: the shortest list that makes classify() (or the grapple) turn it out.
   // [] = nothing missing, null = nothing you can buy makes it
@@ -1681,7 +1690,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, secName, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, setCss, gapOff, coneWorth, coneState, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,

@@ -63,6 +63,7 @@ button{font-family:inherit;color:inherit}
 .fsl.hidden,.fc.hidden{display:none}
 .gchip{font-size:max(12px,calc(var(--u)*15));letter-spacing:.06em;color:#8fc46a;font-weight:700}
 .gchip.hot{color:#ffb3a3}
+.gzone{position:relative;height:8px;margin:10px 11px -2px;border-radius:4px;background:rgba(255,255,255,.1)}.gzone i{position:absolute;top:0;bottom:0;min-width:10px;border-radius:4px;background:#8fc46a}.gneed{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}.gneed .nr{align-items:center;margin-top:8px}.gneed .nr span{flex:1}
 .pause{pointer-events:auto;width:max(40px,calc(var(--u)*56));height:max(40px,calc(var(--u)*56));border-radius:calc(var(--u)*8);border:calc(var(--u)*2) solid var(--line);background:rgba(30,32,36,.9);font-size:max(13.5px,calc(var(--u)*24));font-weight:700}
 /* the shift gauges: one tidy column on the crusher's frame, right of the jaw. It is fixed on the screen (zoom and pan move the
    machine under it, the panels keep their size) and sized so that it sits on the frame at the start view of every crusher,
@@ -356,7 +357,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
       <svg viewBox="0 0 92 70" aria-hidden="true"><path d="M10 62 A38 38 0 0 1 82 62" fill="none" stroke="#2c2f33" stroke-width="9"/><path id="gArcG" d="M10 62 A38 38 0 0 1 66 30" fill="none" stroke="#6fa94e" stroke-width="9"/><path d="M66 30 A38 38 0 0 1 82 62" fill="none" stroke="#c9462e" stroke-width="9"/><line id="gNeedle" x1="46" y1="62" x2="14" y2="58" stroke="#f1ece2" stroke-width="3.5" stroke-linecap="round"/><circle cx="46" cy="62" r="5" fill="#f1ece2"/></svg>
       <div class="gv"><span class="lab">Motor</span><b id="gAmp">0 A</b><span class="lab" id="gRpm">0 rpm</span></div>
     </div>
-    <div class="gauge"><div class="gv"><span class="lab">Jaw plates</span><b id="gPlate">—</b><span class="lab" id="gCss">CSS —</span><div class="fc hidden" id="cssCtl" style="pointer-events:auto"><button id="cMinus" aria-label="Tighter setting">−</button><button id="cPlus" aria-label="Wider setting">+</button></div><span class="gchip hidden" id="gHyd">HYDRAULIC</span></div></div>
+    <div class="gauge"><div class="gv"><span class="lab">Jaw plates</span><b id="gPlate">—</b><span class="lab" id="gCss">CSS —</span><span class="gchip hidden" id="gWant"></span><div class="fc hidden" id="cssCtl" style="pointer-events:auto"><button id="cMinus" aria-label="Tighter setting">−</button><button id="cPlus" aria-label="Wider setting">+</button></div><span class="gchip hidden" id="gHyd">HYDRAULIC</span></div></div>
     <div class="gauge feedctl"><div class="gv"><span class="lab" id="fLab">Feeder</span><b id="fLv">3</b><div class="fslw hidden" id="fSlW"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab hidden" id="gLoad"></span><span class="lab" id="fSpd">170 mm/s</span></div></div></div>
   </div>
   <button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button>
