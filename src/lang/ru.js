@@ -2132,5 +2132,9 @@ texts: {
 "Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "У Google сейчас нет видео для вас. Так бывает, если вы посмотрели уже много или в вашем регионе их мало.",
 "The video could not be loaded. It is not your fault. Try again later.": "Не удалось загрузить видео. Вы тут ни при чём. Попробуйте позже.",
 "You get the bonus anyway.": "Бонус вы всё равно получаете.",
-"Not from what you make now": "Не из того, что ты сейчас делаешь"
+"Not from what you make now": "Не из того, что ты сейчас делаешь",
+"See all your orders": "Все твои заказы",
+"Tap the order at the top during a shift, and every order you have folds out.": "Нажми на заказ вверху во время смены, и откроются все твои заказы.",
+"The cone stays in the picture": "Конусная дробилка не исчезает",
+"It could disappear when the pile under its belt grew. That is fixed.": "Она могла исчезнуть, когда росла куча под её лентой. Это исправлено."
 } });

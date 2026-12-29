@@ -2130,5 +2130,9 @@ texts: {
 "Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "Google nie ma teraz dla ciebie filmu. Tak bywa, gdy obejrzysz ich już dużo albo gdy w twojej okolicy jest ich mało.",
 "The video could not be loaded. It is not your fault. Try again later.": "Nie udało się wczytać filmu. To nie twoja wina. Spróbuj później.",
 "You get the bonus anyway.": "I tak dostajesz premię.",
-"Not from what you make now": "Nie z tego, co teraz robisz"
+"Not from what you make now": "Nie z tego, co teraz robisz",
+"See all your orders": "Zobacz wszystkie zlecenia",
+"Tap the order at the top during a shift, and every order you have folds out.": "Dotknij zlecenia u góry podczas zmiany, a rozwiną się wszystkie, które masz.",
+"The cone stays in the picture": "Kruszarka stożkowa nie znika",
+"It could disappear when the pile under its belt grew. That is fixed.": "Mogła zniknąć, gdy rosła hałda pod jej taśmą. To już naprawione."
 } });

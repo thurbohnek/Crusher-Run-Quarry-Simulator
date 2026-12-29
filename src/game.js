@@ -1167,15 +1167,17 @@
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
   // The newest update first. NEWS_ID: change it with every update that is worth a card; those who played before then see that part once (newsCheck)
-  const NEWS_ID = '2026-12-28';
+  const NEWS_ID = '2026-12-29';
   const NEWS = [
     { when: 'New in this update', items: [
+      ['See all your orders', 'Tap the order at the top during a shift, and every order you have folds out.'],
+      ['The cone stays in the picture', 'It could disappear when the pile under its belt grew. That is fixed.']
+    ] },
+    { when: 'December 2026', items: [
       ['Larger text', 'Buttons, gauges and labels are easier to read in the whole game.'],
       ['Signs on the piles', 'They tell you what lies in the pile and how many tonnes.'],
       ['Your own stone on the belt', 'The belt carries the stone that comes out of the crusher, and the pile grows as it lands.'],
-      ['New liners in the cone', 'The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.']
-    ] },
-    { when: 'December 2026', items: [
+      ['New liners in the cone', 'The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.'],
       ['More than one jaw', 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.'],
       ['Used jaws are worth more', 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.'],
       ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.'],

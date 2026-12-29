@@ -2124,5 +2124,9 @@ texts: {
 "Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "Google non ha un video per te in questo momento. Succede se ne hai già visti molti o se nella tua zona ce ne sono pochi.",
 "The video could not be loaded. It is not your fault. Try again later.": "Non è stato possibile caricare il video. Non è colpa tua. Riprova più tardi.",
 "You get the bonus anyway.": "Ricevi comunque il bonus.",
-"Not from what you make now": "Non da quello che produci ora"
+"Not from what you make now": "Non da quello che produci ora",
+"See all your orders": "Vedi tutti gli ordini",
+"Tap the order at the top during a shift, and every order you have folds out.": "Tocca l’ordine in alto durante il turno e si aprono tutti gli ordini che hai.",
+"The cone stays in the picture": "Il cono resta visibile",
+"It could disappear when the pile under its belt grew. That is fixed.": "Poteva sparire quando cresceva il cumulo sotto il suo nastro. Ora è risolto."
 } });

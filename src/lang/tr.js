@@ -2080,5 +2080,9 @@ texts: {
 "Google has no video for you just now. That happens when you have seen many, or when few are on offer where you live.": "Google'ın şu an sana göstereceği bir video yok. Çok video izlediysen ya da bölgende az reklam varsa böyle olur.",
 "The video could not be loaded. It is not your fault. Try again later.": "Video yüklenemedi. Bu senin hatan değil. Daha sonra yeniden dene.",
 "You get the bonus anyway.": "Bonusu yine de alıyorsun.",
-"Not from what you make now": "Şu an ürettiğinden çıkmaz"
+"Not from what you make now": "Şu an ürettiğinden çıkmaz",
+"See all your orders": "Tüm siparişlerini gör",
+"Tap the order at the top during a shift, and every order you have folds out.": "Vardiyada üstteki siparişe dokun, tüm siparişlerin açılır.",
+"The cone stays in the picture": "Konik kırıcı artık kaybolmuyor",
+"It could disappear when the pile under its belt grew. That is fixed.": "Bandının altındaki yığın büyüyünce kaybolabiliyordu. Bu düzeltildi."
 } });
