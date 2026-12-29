@@ -21,3 +21,15 @@ Han sier spillet er «super accurate», med to innvendinger: føreren sitter van
 - «Fingers» på materen som slipper finstoffet forbi kjeften: **finnes** (stengene ved enden av materen, `src/sim.js`), men han la ikke merke til dem. Gjør dem tydeligere.
 - Mulige nye hendelser: røket beltskjøt, og oppbygging under mater og belter som må renskes.
 - Styrebu å sette føreren i, i stedet for ved knuseren.
+
+## Status på grenen `hsi` (29.12.2026)
+Ferdig, i `src/impactor.js` og `src/msim.js`, test `test/hsi_wear_test.js`:
+- Slaglistene snus én gang, så nye. En ødelagt liste kan ikke snus. Fantes fra før: stål kan knekke en liste, og hele knuseren rister.
+- Slitplatene i huset slites ca. 1,5 ganger så fort som listene. Er de tynne, blir spalten større og steinen grovere.
+- Alle maskinene i `msim.js` må nå stoppes før slitedeler byttes, låst ute i 12,5 s (ca. 40 min), og spilleren starter selv.
+
+Gjenstår, i denne rekkefølgen:
+1. Eget skift for HSI: `at: 'hsi'` ved siden av `'cone'` i `career.js` og `game.js` (haug å knuse fra, tonn, penger, rapport), slitedeler i Workshop.
+2. Tre størrelser (HSI-1010, HSI-1212, HSI-1416, forslag 640k / 980k / 3,4M) med kjøp, salg og bruk som kjeglene.
+3. Utsnitt og paneler: fem knapper nå, ingenting må dekke innløpet.
+4. Bryter så den er åpen i betaen og «Coming soon» hos spillerne, 8 språk, alle testene.

@@ -333,8 +333,9 @@ class MachineSim extends Sim {
     const J = this.jam, s = this.scrap; if (this.fitT > 0) return ['The fitters are at work.', '']; if (Object.keys(this.want).length) return ['Setting the gap by hand. Wait a moment.', '']; if (this.over) return [this.hand.depth(this.over.b) ? 'Overload! Pry the stone in the ring loose.' : 'Overload! Break the stone in the ring.', 'bad']; if (this.hintT > 0) return this.hint; if (this.m.state !== 'run') return null; if (J) return [J.say, 'warn'];
     if (s && s.seen && !s.up && !s.go) return [this.set.auto && this.kit.guard ? 'Steel on the feeder! Tap it to lift it off.' : 'Steel on the feeder! Tap it before it goes in.', 'bad']; if (s && s.go) return ['The steel goes in!', 'bad']; return null;
   }
-  // new wear parts: the fitters stop the machine, change them and start it again
-  change(f, say) { const M = this.m; if (this.fitT > 0) return ['The fitters are still at work.', 'warn']; this.fitT = 4; this.fitRun = M.state !== 'stop'; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; if (M.state === 'run') this.stop(); return 'The fitters wait until it stands still.'; }
+  // new wear parts (docs/KNUSER-STANDARD.md, Slitedeler): nobody changes them in a machine that runs. The player stops it, and it is locked out while they work
+  changeNo() { return this.fitT > 0 ? 'The fitters are still at work.' : this.m.state === 'run' ? 'Set Feeder to 0, let it run empty, and press Stop. Nobody changes parts in a running crusher.' : null; }
+  change(f, say) { const no = this.changeNo(); if (no) return [no, 'warn']; this.fitT = MachineSim.FIT; this.fitRun = false; this.fitDo = () => { f(); this.emit('repaired'); this.tell('note', { say }); }; return 'Locked out. The fitters are at work, about 40 minutes.'; }
   voice() { return this.mod.sound(this); }
   settings() { const o = { auto: !!this.set.auto, on: this.m.state !== 'stop' || this.fitT > 0 && !!this.fitRun }; for (const [id] of this.mod.sliders) o[id] = +this.set[id].toFixed(2); return Object.assign(o, this.mod.keep(this)); }
   // how well it is run just now, how full it is, the feeder on AUTO, and a machine nobody is watching started again
@@ -389,6 +390,7 @@ class MachineSim extends Sim {
   trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; if (!this.kit.hydro && why !== 'vibration' && !this.mod.reverse) { const b = this.biggest(); this.over = b ? { b, p: 0 } : null; if (b && this.mod.overAt) { b.rock.held = true; b.gravityScale = 0; } } this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
   tell(type, o) { for (const f of this.listeners) f(type, o || {}); }
 }
+MachineSim.FIT = 12.5;   // s of play, about 40 minutes of the shift, like the liners of the cone
 MachineSim.KIT = ['breaker', 'auto', 'vfd', 'hydro', 'guard'];
 MachineSim.STEPS = [0, 100, 170, 250, 330, 420];   // mm/s: off and the five steps of the jaw's feeder
 // how a motor on a frequency converter turns a shaft: torque limited to k times rated, brakes when it is to go slower
