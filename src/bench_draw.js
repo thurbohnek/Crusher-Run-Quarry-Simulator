@@ -202,7 +202,7 @@
       seen.x0 = -C.ox / C.Z - m; seen.x1 = (W - C.ox) / C.Z + m; seen.y0 = -C.oy / C.Z - m; seen.y1 = (H - C.oy) / C.Z + m;
       fx(sim, L); sweepSprites(sim, dt); ctx.setTransform(1, 0, 0, 1, 0, 0); drawSceneCached(sur, weather, C, sx, sy, L, dt);
       ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS + sx, C.oy * RS + sy);
-      drawStacker(sim, L); put(lay.back, true);
+      drawStacker(sim, L); drawBooth(sim, t); put(lay.back, true);
       drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
       art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk); help(sim, C.Z);

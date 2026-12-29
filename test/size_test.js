@@ -20,13 +20,17 @@ const { chromium } = require('playwright'), fs = require('fs'), load = require('
       const f = 720 / n; for (const i in box) box[i] *= f; const el = (e) => { const r = e.getBoundingClientRect(); return { x0: (r.left - W.left) / u, x1: (r.right - W.left) / u, y0: (r.top - W.top) / u, y1: (r.bottom - W.top) / u }; };
       const panels = [...document.querySelectorAll('#gauges .gauge, #stG .gauge, #tools, #stTools, #hud')].filter(e => e.getClientRects().length).map(el);
       const G = Machine.G, open = jaw ? { x0: 54, x1: G.FX, y0: G.TOP - 150, y1: G.BOT } : { x0: CG.HOP ? -430 : 0, x1: 430, y0: -500, y1: 400 }, O = { x0: C.ox + open.x0 * C.Z, x1: C.ox + open.x1 * C.Z, y0: C.oy + open.y0 * C.Z, y1: C.oy + open.y1 * C.Z };
-      return { mm: sim.mmpx, Z: C.Z, scr, box, noise, panels, O, ground: C.oy + 1130 * C.Z, goal: el(goal).y1 };
+      return { booth: B.booth, sill: B.booth ? C.oy + B.sill * C.Z : 0, top: Math.max(...[...document.querySelectorAll('#hud')].map(e => el(e).y1)), mm: sim.mmpx, Z: C.Z, scr, box, noise, panels, O, ground: C.oy + 1130 * C.Z, goal: el(goal).y1 };
     });
     // (his boots stand behind the conveyor at the jaw, so there the soles are taken from the ground line he stands on)
-    const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1, tall = (r.ground - r.box.y0) / r.Z * r.mm / 1000, T = `${w}x${h} ${look} ${cone ? CONES[k].name : TIERS[k].name}: `;
+    const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1, foot = r.booth ? r.scr.y1 : r.ground, tall = (foot - r.box.y0) / r.Z * r.mm / 1000, T = `${w}x${h} ${look} ${cone ? CONES[k].name : TIERS[k].name}: `;
+    if (r.booth) {   // in his booth: the same man at the same scale, behind the machine. The whole window is taken out of the picture with him, so his height is what manBox says
+      const v = { x0: r.scr.x0, x1: r.scr.x1, y0: r.scr.y0, y1: r.sill }; ok(Math.abs((r.scr.y1 - r.scr.y0) / r.Z * r.mm - 1800) < 1, T + `he is 1.8 m in his booth, ${(r.scr.y1 - r.scr.y0).toFixed(0)} of 720 wide`); ok(v.y0 >= r.top - 1 && v.x0 >= 0 && v.x1 <= 720, T + `his head is under the top strip (${v.y0.toFixed(0)}, strip ${r.top.toFixed(0)})`); ok(!r.panels.some(q => hit(v, q)), T + 'clear of the panels');
+    } else {
     ok(Math.abs(tall - 1.8) <= 0.036, T + `he is ${tall.toFixed(3)} m tall in the picture (${(r.ground - r.box.y0).toFixed(0)} of 720 wide)`); ok(r.box.y1 <= r.ground + 3 && Math.abs(r.scr.y1 - r.ground) < 0.5, T + 'he stands on the ground, not below it');
     ok(r.box.x0 >= 0 && r.scr.x0 >= -1 && r.scr.x1 <= 720, T + `the whole of him is in the ordinary view (from ${r.scr.x0.toFixed(0)})`); ok(!hit(r.box, r.O) && !hit(r.scr, r.O), T + 'clear of the opening'); ok(!r.panels.some(q => hit(r.scr, q) || hit(r.box, q)), T + 'clear of the panels');
-    if (r.noise) console.log('     noise ' + r.noise); ok(!errs.length, T + 'no page errors ' + errs.join()); if (look === 'new' && w === 384) seen[it] = r.ground - r.box.y0; await c.close();
+    }
+    if (r.noise) console.log('     noise ' + r.noise); ok(!errs.length, T + 'no page errors ' + errs.join()); if (look === 'new' && w === 384) seen[it] = r.scr.y1 - r.scr.y0; await c.close();
   }
   if (seen.j0) { ok(seen.j0 > seen.j4 * 2, `beside the PE-400 he is ${(seen.j0 / seen.j4).toFixed(1)} times as tall in the picture as beside the PE-1500`); ok(seen.c0 > seen.c2 * 1.7, `beside the Cone 800 ${(seen.c0 / seen.c2).toFixed(1)} times as tall as beside the Cone 1800`); }
   await b.close(); console.log(fail ? fail + ' FAILED' : 'all ok'); process.exit(fail ? 1 : 0);

@@ -475,7 +475,7 @@
     function dyn(sim, P, o = {}) {
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
       waitReady(sim); if (o.product !== false) { piles(sim, L); product(sim, run); }
-      gears(sim); bowlBack(sim);
+      drawBooth(sim, P.t || 0); gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }

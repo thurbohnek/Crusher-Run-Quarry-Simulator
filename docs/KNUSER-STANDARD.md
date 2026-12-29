@@ -111,3 +111,6 @@ Hver linje skal ha en test eller et bilde.
 - [ ] New og Classic, alle språk
 - [ ] MÅL i appen: 52+
 - [ ] Alle andre maskiners tester er fortsatt grønne
+
+## Føreren og styrebua (Ørjan 29.12.2026)
+På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpningen. Ved små står han på bakken med radiostyring. Han er alltid 1,8 m, så størrelsen på knuseren synes. Hodet skal være under topplinja, og han skal være fri av panelene (`BOOTH` i `src/figure_draw.js`, `test/size_test.js`).

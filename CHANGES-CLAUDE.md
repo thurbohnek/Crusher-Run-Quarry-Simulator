@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – Styrebu: føreren sitter i den på de store knuserne (Ørjan 21.05; bare beta)
+- PE-900, PE-1200, PE-1500, Cone 1200, Cone 1800 og alle tre HSI-ene: styrebu bak knuseren i riktig størrelse, mannen (1,8 m) ser ned i åpningen. HSI-en hadde ingen mann før.
+- PE-400, PE-600 og Cone 800: han står på bakken som før.
+- `BOOTH`, `boothOf`, `drawBooth` i `src/figure_draw.js`. Bryteren i Settings tar bort både ham og bua. Test: `size_test`.
+
 ## 29.12.2026 – Notert: nye svar om HSI fra en som kjører den (`docs/HSI.md`). Ingen endring i spillet.
 
 ## 29.12.2026 – Slitasje på kjeften som synes og merkes (Ørjan 17.27; bare beta)

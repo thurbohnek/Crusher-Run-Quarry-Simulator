@@ -2223,7 +2223,7 @@ const Render = (() => {
     if (YARD.live && !RC_X.yard) { YARD.live(sim, cam, L, opt.time || 0, opt); WT(); }
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
-    drawFlywheel(sim);
+    drawBooth(sim, opt.time || 0); drawFlywheel(sim);
     drawPlatform(sim); drawMan(sim, opt.time || 0);
     LT();
     putLayer(layers.back, 0);

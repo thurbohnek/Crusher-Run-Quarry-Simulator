@@ -12818,7 +12818,7 @@ const Render = (() => {
     if (YARD.live && !RC_X.yard) { YARD.live(sim, cam, L, opt.time || 0, opt); WT(); }
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
-    drawFlywheel(sim);
+    drawBooth(sim, opt.time || 0); drawFlywheel(sim);
     drawPlatform(sim); drawMan(sim, opt.time || 0);
     LT();
     putLayer(layers.back, 0);
@@ -13759,9 +13759,16 @@ const Render = (() => {
   const MAN = { h: 1800, x0: -168, x1: 230 };   // his height and how far he reaches to each side of his middle, mm
   // where the middle of his feet is, in the machine's own units. Clear of the mouth and, at the ordinary view, inside the picture and left of the panels
   const MAN_JAW = [-250, -180, -112, -66, -44], MAN_CONE = [-905, -868, -838];
-  function manPos(sim) { const cone = sim.isPlant === 'cone'; if (sim.isPlant && !cone) return null; const x = (cone ? MAN_CONE : MAN_JAW)[sim.tier.id]; return x === undefined ? null : { x, y: cone ? CG.GROUND : 1130, k: 1 / sim.mmpx }; }
+  function manPos(sim) { const cone = sim.isPlant === 'cone'; if (boothOf(sim) || sim.isPlant && !cone) return null; const x = (cone ? MAN_CONE : MAN_JAW)[sim.tier.id]; return x === undefined ? null : { x, y: cone ? CG.GROUND : 1130, k: 1 / sim.mmpx }; }
   // read-only, for the tests: his box in the machine's units
-  function manBox(sim) { const p = manPos(sim); return p && { x0: p.x + MAN.x0 * p.k, x1: p.x + MAN.x1 * p.k, y0: p.y - MAN.h * p.k, y1: p.y, mm: sim.mmpx }; }
+  function manBox(sim) { const q = boothOf(sim); if (q) { const k = 1 / sim.mmpx, x = q.x + q.m * q.f * k; return { x0: x - 190 * k, x1: x + 190 * k, y0: q.y - MAN.h * k, y1: q.y, mm: sim.mmpx, booth: 1, sill: q.y + CAB.sill * k }; } const p = manPos(sim); return p && { x0: p.x + MAN.x0 * p.k, x1: p.x + MAN.x1 * p.k, y0: p.y - MAN.h * p.k, y1: p.y, mm: sim.mmpx }; }
+
+  // Ørjan, 29.12.2026: the one who runs a big crusher sits in a control booth and looks down into the mouth. The booth stands behind the machine, at true size as he is.
+  // Beside the small ones, which have none, he stands on the ground with his radio control. x, y: the middle of its floor; f: which way he faces; m: where he stands
+  // from the middle, mm; leg: how far down its legs are seen (machine units)
+  const CAB = { w: 1150, top: -2330, win: -2080, sill: -900 };
+  const BOOTH = { jaw: { 2: { x: 372, y: 645, f: 1, m: -30, leg: 760 }, 3: { x: 366, y: 515, f: 1, m: 0, leg: 760 }, 4: { x: 350, y: 432, f: 1, m: 130, leg: 760 } }, cone: { 1: { x: 330, y: 50, f: -1, m: 0, leg: 700 }, 2: { x: 330, y: -235, f: -1, m: -160, leg: 700 } }, hsi: { 3: { x: 40, y: 395, f: 1, m: 200, leg: 1130 }, 4: { x: 60, y: 345, f: 1, m: 320, leg: 1130 }, 5: { x: 80, y: 265, f: 1, m: 420, leg: 1130 } } };
+  function boothOf(sim) { const t = sim.isPlant === 'cone' ? BOOTH.cone : sim.isPlant ? null : sim.tier.id === 'hsi' ? BOOTH.hsi : sim.stacker && sim.m && sim.tier && !sim.mod ? BOOTH.jaw : null; return t && t[sim.tier.size ?? sim.tier.id] || null; }
 
   // a soft closed outline through points; a point with a third value 1 is a corner
   function softPath(g, P) {
@@ -13859,6 +13866,42 @@ const Render = (() => {
     // he watches the mouth, and looks down at the drive now and then
     const s = STILL ? 0 : time % 17, e = (a, b) => smooth(clamp((s - a) / 0.8, 0, 1)) * (1 - smooth(clamp((s - b) / 0.9, 0, 1))), a = -0.05 + 0.2 * e(5, 8.5) - 0.07 * e(12, 14.5); const g = ctx;
     g.save(); g.translate(X(NECK[0]), Y(NECK[1])); g.rotate(a); g.translate(-X(NECK[0]), -Y(NECK[1])); pic('manH', -146, -1820, 178, -1494, manHead); g.restore();
+  }
+  // the booth: drawn before the machine, which stands in front of it. Everything in mm, its floor at 0
+  function boothArt(g, legs, half) {
+    const N = Look.on, st = (x, y, w, h, c) => { g.fillStyle = N ? plin(g, x, 0, x + w, 0, [0, rgb(mixc(c, [255, 250, 230], 0.25))], [0.45, rgb(c)], [1, rgb(mixc(c, [12, 14, 30], 0.45))]) : rgb(c); g.fillRect(x, y, w, h); }, hz = (x, y, w, h, c) => { g.fillStyle = N ? plin(g, 0, y, 0, y + h, [0, rgb(mixc(c, [255, 250, 230], 0.4))], [0.4, rgb(c)], [1, rgb(mixc(c, [12, 14, 30], 0.5))]) : rgb(c); g.fillRect(x, y, w, h); }, Y = [222, 160, 36], W = CAB.w, line = (w = 9) => { g.strokeStyle = 'rgba(14,18,32,.75)'; g.lineWidth = w; };
+    if (!half) {
+      // legs with a cross brace, the floor frame, a gangway with its railing
+      for (const x of [-W + 60, W - 200]) st(x, 60, 140, legs, Y); g.strokeStyle = rgb(mixc(Y, [20, 16, 30], 0.4)); g.lineWidth = 46; g.beginPath(); g.moveTo(-W + 130, legs * 0.12 + 60); g.lineTo(W - 130, legs * 0.9); g.moveTo(W - 130, legs * 0.12 + 60); g.lineTo(-W + 130, legs * 0.9); g.stroke();
+      hz(-W - 640, 0, W * 2 + 760, 120, Y); g.fillStyle = 'rgba(10,12,26,.35)'; g.fillRect(-W, 120, W * 2, 60);
+      for (const x of [-W - 620, -W - 330]) st(x, -1100, 46, 1100, Y); for (const y of [-1100, -580]) hz(-W - 620, y, 620, 44, Y); hz(-W - 640, -110, 640, 100, mixc(Y, [20, 16, 30], 0.15));
+      // the cabin: light sheet with ribs
+      st(-W, CAB.top, W * 2, -CAB.top, [178, 184, 186]); for (const [c, o, w] of [['rgba(30,36,60,.13)', 0, 10], ['rgba(255,255,255,.28)', 10, 8]]) { g.fillStyle = c; g.beginPath(); for (let x = -W + 115; x < W; x += 115) g.rect(x + o, CAB.sill + 60, w, -CAB.sill - 60); g.fill(); }
+      line(12); g.strokeRect(-W, CAB.top, W * 2, -CAB.top);
+      // the roof, two lamps
+      hz(-W - 130, CAB.top - 120, W * 2 + 260, 130, [96, 108, 122]); line(); g.strokeRect(-W - 130, CAB.top - 120, W * 2 + 260, 130);
+      for (const x of [-W + 60, W - 220]) { st(x + 60, CAB.top - 230, 36, 112, [60, 66, 78]); hz(x, CAB.top - 330, 160, 120, [70, 76, 88]); g.fillStyle = '#fff3c4'; g.fillRect(x + 16, CAB.top - 314, 128, 88); line(); g.strokeRect(x, CAB.top - 330, 160, 120); }
+      // inside: the back wall in the shade, a board with lamps, a shelf
+      const x0 = -W + 130, w = W * 2 - 260, h = CAB.sill - CAB.win; g.save(); g.beginPath(); g.rect(x0, CAB.win, w, h); g.clip(); g.fillStyle = plin(g, 0, CAB.win, 0, CAB.sill, [0, '#6d7f8c'], [0.25, '#54646f'], [1, '#33404b']); g.fillRect(x0, CAB.win, w, h);
+      g.fillStyle = 'rgba(255,244,206,.5)'; g.fillRect(-420, CAB.win + 40, 840, 34); st(-820, -1840, 420, 560, [150, 158, 164]); line(7); g.strokeRect(-820, -1840, 420, 560); for (let i = 0; i < 6; i++) { g.fillStyle = ['#58c46a', '#58c46a', '#e8b63c', '#58c46a', '#d8492e', '#58c46a'][i]; g.beginPath(); g.arc(-750 + i % 3 * 130, -1730 + (i / 3 | 0) * 120, 26, 0, TAU); g.fill(); } g.restore();
+      return;
+    }
+    // in front of him: the desk with its screen, the glass and the frame
+    const x0 = -W + 130, w = W * 2 - 260, h = CAB.sill - CAB.win; g.save(); g.beginPath(); g.rect(x0, CAB.win, w, h); g.clip();
+    hz(x0, CAB.sill - 100, w, 100, [58, 66, 78]); st(560, CAB.sill - 340, 330, 230, [26, 30, 38]); g.fillStyle = plin(g, 0, CAB.sill - 320, 0, CAB.sill - 130, [0, '#7fe0c0'], [1, '#2f8f78']); g.fillRect(580, CAB.sill - 320, 290, 190); g.strokeStyle = 'rgba(8,40,34,.8)'; g.lineWidth = 12; g.beginPath(); g.moveTo(595, CAB.sill - 180); g.lineTo(670, CAB.sill - 250); g.lineTo(740, CAB.sill - 210); g.lineTo(855, CAB.sill - 290); g.stroke();
+    g.fillStyle = 'rgba(220,240,252,.13)'; for (const [a, b] of [[-760, 260], [-380, 90], [560, 170]]) { g.beginPath(); g.moveTo(a, CAB.win); g.lineTo(a + b, CAB.win); g.lineTo(a + b - 420, CAB.sill); g.lineTo(a - 420, CAB.sill); g.fill(); } g.fillStyle = plin(g, 0, CAB.win, 0, CAB.win + 200, [0, 'rgba(10,14,30,.4)'], [1, 'rgba(10,14,30,0)']); g.fillRect(x0, CAB.win, w, 200); g.restore();
+    g.strokeStyle = '#2b3038'; g.lineWidth = 56; g.strokeRect(x0, CAB.win, w, h); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 8; g.strokeRect(x0 - 24, CAB.win - 24, w + 48, h + 48); hz(x0 - 60, CAB.sill + 26, w + 120, 46, [150, 152, 150]);
+  }
+  // (drawn straight on the picture: kept as a picture it would be several megapixels beside a small machine. Only he is kept)
+  function drawBooth(sim, time) {
+    const q = manOn && !RC_X.man ? boothOf(sim) : null; if (!q) return; const k = 1 / sim.mmpx, W = CAB.w; if (q.x + (W + 700) * k < seen.x0 || q.x - (W + 700) * k > seen.x1 || q.y + 200 * k < seen.y0 || q.y + (CAB.top - 340) * k > seen.y1) return;
+    const cone = sim.isPlant === 'cone', legs = (q.leg - q.y) / k, f = q.f, X = (a, b) => f > 0 ? [q.x + a * k, q.x + b * k] : [q.x - b * k, q.x - a * k];
+    const pic = (id, a, y0, b, y1, art) => { const [x0, x1] = X(a, b), go = () => { const g = ctx; g.save(); g.translate(q.x, q.y); g.scale(k * f, k); art(g); g.restore(); }; if (cone) plantSpr(id + sim.tier.id, x0, q.y + y0 * k, x1, q.y + y1 * k, go, { light: 0, rimA: 0.25, fine: true }); else sprite(id + (sim.tier.size ?? sim.tier.id), [QK, sim.mmpx].join('|'), x0, q.y + y0 * k, x1, q.y + y1 * k, go); };
+    const own = (h) => { const g = ctx; g.save(); g.translate(q.x, q.y); g.scale(k * f, k); boothArt(g, Math.max(100, legs), h); g.restore(); };
+    own(0); pic('cabB', q.m - 180, -1570, q.m + 240, CAB.sill, g => { g.translate(q.m, 0); manBody(g); });
+    const s = STILL ? 0 : time % 17, e = (a, b) => smooth(clamp((s - a) / 0.8, 0, 1)) * (1 - smooth(clamp((s - b) / 0.9, 0, 1))), a = 0.1 + 0.14 * e(5, 8.5) - 0.14 * e(12, 14.5), nx = q.x + (q.m + NECK[0]) * k * f, ny = q.y + NECK[1] * k, g = ctx;   // (he looks down at the mouth, now and then at the screen)
+    g.save(); g.translate(nx, ny); g.rotate(a * f); g.translate(-nx, -ny); pic('cabH', q.m - 146, -1820, q.m + 178, -1494, g => { g.translate(q.m, 0); manHead(g); }); g.restore();
+    own(1);
   }
   let manOf = null; const STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
@@ -14346,7 +14389,7 @@ const Render = (() => {
     function dyn(sim, P, o = {}) {
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
       waitReady(sim); if (o.product !== false) { piles(sim, L); product(sim, run); }
-      gears(sim); bowlBack(sim);
+      drawBooth(sim, P.t || 0); gears(sim); bowlBack(sim);
       const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
       if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
@@ -14845,7 +14888,7 @@ const Render = (() => {
       seen.x0 = -C.ox / C.Z - m; seen.x1 = (W - C.ox) / C.Z + m; seen.y0 = -C.oy / C.Z - m; seen.y1 = (H - C.oy) / C.Z + m;
       fx(sim, L); sweepSprites(sim, dt); ctx.setTransform(1, 0, 0, 1, 0, 0); drawSceneCached(sur, weather, C, sx, sy, L, dt);
       ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS + sx, C.oy * RS + sy);
-      drawStacker(sim, L); put(lay.back, true);
+      drawStacker(sim, L); drawBooth(sim, t); put(lay.back, true);
       drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
       art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk); help(sim, C.Z);
