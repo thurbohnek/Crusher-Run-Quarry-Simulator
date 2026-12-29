@@ -3,7 +3,7 @@ const load = require('./load'), { Career, Stations } = load(load.all()); let fai
 const inPoly = (P, x, y) => { let k = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > y) !== (P[j].y > y) && x < (P[j].x - P[i].x) * (y - P[i].y) / (P[j].y - P[i].y) + P[i].x) k = !k; return k; };
 const world = (b) => { const c = Math.cos(b.a), s = Math.sin(b.a); return b.rock.poly.map(q => ({ x: b.x + q.x * c - q.y * s, y: b.y + q.x * s + q.y * c })); };
 let out = 0, held = 0, n = 0, worst = 0, moved = 0;
-for (const size of [0, 1, 2]) for (const kind of ['steel', 'slab', 'block']) for (const seed of [1, 2, 3]) {
+for (const size of [0, 1, 2]) for (const kind of ['steel', 'slab']) for (const seed of [1, 2, 3]) {
   const s = Career.newGame('C'); s.up.sikt = s.up.kjegle = true; s.up.cone = size; const m = Stations.get('cone').make(s, { seed, pile: { mm: [32, 63], left: 1e6 }, scale: 58, kit: { breaker: false, auto: false, vfd: false, hydro: false, guard: false } }), step = (k) => { for (let i = 0; i < k * 120; i++) { m.handStep(DT); m.step(DT); } };
   m.set.auto = false; m.settle(); m.cause(kind); m.stop(); step(1.5); const b = kind === 'steel' ? m.metal : m.stuck && m.stuck.b; if (!b) { ok(false, 'no ' + kind); continue; }
   const near = m.rocks.filter(o => o !== b && Math.hypot(o.x - b.x, o.y - b.y) < 260).map(o => [o, o.x, o.y]), r = m.liftStart(b.x, b.y); if (!r.ok) { ok(['covered', 'deep'].includes(r.why), `cone ${size} ${kind}: ${r.why}: the stones on top first`); continue; } n++;

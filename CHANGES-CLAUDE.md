@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – Kjegla: ingen store blokker, sjeldnere plater (Ørjan 07.46; bare beta)
+- Store blokker er tatt bort fra mateteren og trakta til kjegla, også varselet «A big block is coming». Kjeften er ikke rørt.
+- Den avlange steinen («slab») kommer omtrent hvert 4. minutt uten deler og hvert 8.–10. med alle (`ConeSim.GAP`). Hydraulikken gir halvparten av forskjellen (`GAPW`). Bare én er på vei om gangen: før kunne to–tre komme etter hverandre.
+- Stål, overfylling og for trang spalte stopper kjegla som før. Gamle «block»-problemer i et lagret spill blir til en slab.
+- Hjelpeteksten er ny på alle ni språk, og tekster som ikke brukes lenger, er slettet.
+- Målt med en testspiller, 14 skift per variant (10 før endringen): verdien av steinen fra et eget skift ved kjegla går opp 7–14 % uten deler og 7–10 % med alle. Mannskapets inntekt er regnet for seg og er den samme.
+- Tester: `cone_block_test`, `cone_chain_test`, `cone_more_test`, `cone_run_test`.
+
 ## 29.12.2026 – HSI: matingen er manuell (Ørjan 04.34; bare beta)
 - AUTO er bare sjåføren, som ved kjeglen. Materen stopper ikke lenger selv når rotoren mister fart, og stål på materen plukkes ikke vekk av seg selv: tar han det ikke innen 7 s, går det inn og kan knekke en slaglist.
 - Stein koster motoren mer. Full mating (420 mm/s) slår ut motoren etter ca. 25–35 s, rundt 300 går trygt. Skrevet inn i KNUSER-STANDARD.

@@ -11,17 +11,17 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     const q = () => p.evaluate(() => ({ more: stMoreB.classList.contains('now'), clear: !!document.querySelector('#stMore .tb.now'), jam: !!__rcSta().sim.jam, m: __rcSta().sim.m.state, say: toast.innerText })), T = bare ? 'bare: ' : '';
     ok(await p.evaluate(() => { const a = document.querySelector('#stAuto svg').getBoundingClientRect(), b = document.querySelector('#stAuto .auto').getBoundingClientRect(); return !document.querySelector('#stAuto .price') || a.right <= b.left + 1; }), T + 'the price does not cover the icon of Tip load');
     let r = await q(); ok(!r.more && !r.clear, T + 'nothing wrong: More is quiet');
-    for (const kind of ['block', 'slab', 'trip']) {
+    for (const kind of ['slab', 'trip']) {
       await p.evaluate(k => __rcSta().sim.cause(k), kind); await p.waitForTimeout(3500); r = await q();
       if (bare) { ok(!r.more, T + kind + ': no Clear on this machine, so More is quiet'); break; }
       ok(r.more && r.clear, `${kind}: More blinks (${r.say.trim()})`); if (out) await p.screenshot({ path: `${out}-${kind}1.png` });
       await p.tap('#stMoreB'); await p.waitForTimeout(400); r = await q(); ok(!r.more && r.clear, '   opened: Clear blinks instead'); if (out) await p.screenshot({ path: `${out}-${kind}2.png` });
       await p.tap('#stMore .tb.now'); await p.waitForTimeout(6500); r = await q(); ok(!r.more && !r.jam && r.m !== 'trip', '   Clear puts it right, and the blinking stops'); await p.evaluate(() => { if (__rcSta().sim.m.state === 'stop') stPower.click(); }); await p.waitForTimeout(1500);
     }
-    if (!bare) {   // a big block on the feeder: feeder to 0, then the sledge, as a player does it with a finger
-      await p.evaluate(() => { const m = __rcSta().sim; m.nextJam = 0; m.loader.big = 0; m.bigOf = () => Object.getPrototypeOf(m).bigOf.call(m, 'block'); }); const big = await p.waitForFunction(() => { const m = __rcSta().sim; m.nextJam = Math.min(m.nextJam, 0); if (m.jam) m.clear(); if (m.m.state === 'stop' && !(m.clearing > 0)) m.start(); const b = m.bigOn; return b && b.x > -330; }, null, { timeout: 90000 }).then(() => true, () => false); ok(big, 'a big block comes along the feeder');
+    if (!bare) {   // a slab on the feeder: feeder to 0, then the sledge, as a player does it with a finger
+      await p.evaluate(() => { const m = __rcSta().sim; m.nextJam = 0; m.loader.big = 0; }); const big = await p.waitForFunction(() => { const m = __rcSta().sim; m.nextJam = Math.min(m.nextJam, 0); if (m.jam) m.clear(); if (m.m.state === 'stop' && !(m.clearing > 0)) m.start(); const b = m.bigOn; return b && b.x > -330; }, null, { timeout: 90000 }).then(() => true, () => false); ok(big, 'a slab comes along the feeder');
       const at = () => p.evaluate(() => { const b = __rcSta().sim.bigOn, C = __rcSta().C, r = cv.getBoundingClientRect(); return b ? [(b.x * C.Z + C.ox) * r.width / 720 + r.left, (b.y * C.Z + C.oy) * r.width / 720 + r.top] : null; });
-      await p.evaluate(() => { __rcSta().sim.set.tph = 0; }); await p.waitForTimeout(1500); const told = await p.waitForFunction(() => /big block/.test(toast.innerText), null, { timeout: 12000 }).then(() => true, () => false); ok(told, 'he is told what to do: ' + (await q()).say.trim()); await p.click('[data-tool=hammer]'); if (out) await p.screenshot({ path: `${out}-big1.png` });
+      await p.evaluate(() => { __rcSta().sim.set.tph = 0; }); await p.waitForTimeout(1500); ok(!/block/i.test((await q()).say), 'no word about a big block: ' + (await q()).say.trim()); await p.click('[data-tool=hammer]'); if (out) await p.screenshot({ path: `${out}-big1.png` });
       let n = 0; for (; n < 14; n++) { const q = await at(); if (!q) break; await p.mouse.move(q[0], q[1]); await p.mouse.down(); await p.waitForTimeout(900); if (out && n < 4) await p.screenshot({ path: `${out}-hit${n}.png` }); await p.mouse.up(); await p.waitForTimeout(1100); }
       ok(n > 1 && n < 14 && !await at(), `the sledge splits it on the feeder (${n} blows)`); if (out) await p.screenshot({ path: `${out}-big3.png` });
     }

@@ -33,7 +33,6 @@
   const M0 = (s) => s.m.state, fitMin = (s) => Math.max(1, Math.ceil(s.fitT / ConeSim.FIT * 40));
   // what Clear puts right: a tripped motor, or a stone that is stuck. Clear lies under More, so both say so (`now`: game.js staUi)
   const needClear = (s) => s.has('hydro') && !(s.clearing > 0) && (M0(s) === 'trip' || !!s.jam);
-  const BIG = 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.', BIG0 = 'The feeder stands still: pick Sledge and hit the big block until it splits. Then Feeder up again.';
   const TRIPPED = 'The motor has tripped. Tap More, then Clear. Then Start.';
   function start(s) {
     if (M0(s) === 'run') { s.stop(); return null; }
@@ -44,8 +43,8 @@
   }
   function tip(s) {
     if (s.fitT > 0) return ['New liners: the fitters are at work, about ' + fitMin(s) + ' min left.', ''];
-    const M = s.m, J = needClear(s) && M.state !== 'trip' && !(s.note && s.time < s.note[1]) && s.jam; if (J) return [J.tool === 'hammer' ? 'A block is stuck. Split it, or tap More, then Clear.' : 'A slab is wedged fast. Tap More, then Clear.', 'bad'];
-    const st = Stuck.tip(s); if (st) return st; const big = s.bigOn && !(s.up && s.up.breaker) && M.state === 'run' ? s.fv > 1 || s.set.tph > 0 ? BIG : BIG0 : null; if (big) return [big, 'warn'];   // it can be split up there, before it makes trouble (with the sledge: the breaker takes its place on the button, and its boom does not reach the feeder)
+    const M = s.m, J = needClear(s) && M.state !== 'trip' && !(s.note && s.time < s.note[1]) && s.jam; if (J) return ['A slab is wedged fast. Tap More, then Clear.', 'bad'];
+    const st = Stuck.tip(s); if (st) return st;
     if (M.state === 'trip') return [TRIPPED, 'bad'];
     if (s.clearing > 0) return ['Bowl up. The chamber empties.', 'warn'];
     if (M.state === 'stop') return ['Stopped. Press Start.', 'warn'];
@@ -70,7 +69,7 @@
     return ['Filling the chamber.', ''];
   }
   Stations.add({
-    id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT, SAY: { block: 'A block is stuck in the hopper.' },
+    id: 'cone', name: 'Cone crusher', short: 'Cone', blurb: 'Crushes the coarse stone from the jaw into chippings.', kind: 'secondary', RATE: ConeSim.RATE, KIT: ConeSim.KIT,
     owned: (s) => !!s.up.kjegle, make,
     ui: {
       top: -1800,   // the highest thing: the hopper with a heap on it
@@ -94,7 +93,7 @@
         { lab: 'Efficiency', sub: '', get: () => s.good || 0, max: 1, band: null, hot: 9 }
       ],
       tip,
-      help: ['Tip loads into the hopper and set the feeder so that the chamber stays full, but not over the rim. Nobody stops it for you.', 'A block stuck in the hopper? Split it with the sledge. A slab further down? Stop, then the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
+      help: ['Tip loads into the hopper and set the feeder so that the chamber stays full, but not over the rim. Nobody stops it for you.', 'A long flat stone can wedge across the feed. Stop, then use the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
     }
   });
 })();

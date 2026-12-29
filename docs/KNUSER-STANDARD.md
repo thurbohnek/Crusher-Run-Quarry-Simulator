@@ -15,7 +15,8 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 - Hauger, lass og stein under maskinen er de ekte steinene, ikke et tegnet haugbilde.
 - Lasset ligger synlig i kassen fra bilen kommer, sklir når kassen er bratt nok, og kassen går ned først når den er tom.
 - En stein skal aldri hvile på ingenting. Når noe under den flyttes eller går i stykker, må den våkne og falle.
-- Ingen stein må kunne kile seg for godt der verktøyene ikke når. Kjør maskinen i minst 90 sekunder med store blokker på flere frø, og mål hvor lenge den tregeste blokken står (`test/cone_block_test.js`: 95 s ble til 11 s da plata fikk hengsel).
+- **Kjegla får aldri store blokker** (Ørjan 29.12.2026): steinen har vært gjennom kjeftknuseren. Nye knusere som står etter kjeften, bygges likt. Det som kan kile seg i kjegla, er en avlang, flat stein («slab»): omtrent hvert 4. minutt uten deler og hvert 8.–10. med alle (`ConeSim.GAP`, i spillerens sekunder; hydraulikken gir halvparten av forskjellen). Stål, overfylling og for trang spalte stopper den som før. Store blokker hører til kjeften og rundknuseren.
+- Ingen stein må kunne kile seg for godt der verktøyene ikke når. Kjør maskinen i minst 90 sekunder med de største steinene den får, på flere frø, og mål hvor lenge den tregeste står (`test/cone_block_test.js`).
 - Antall steiner har et tak per størrelse, ikke bare tonn. En liten knuser skal ikke fylles av hundrevis av steiner.
 - Steiner over kanten faller utenfor, blir liggende der og telles som søl.
 - Lys og skygge på en stein skal være likt fra første bilde, og ikke hoppe når den snur seg.
@@ -41,8 +42,8 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 - Finnes ikke knappen fordi delen ikke er kjøpt, blinker ingenting. Da sier meldingen hvilket verktøy som skal brukes.
 - Meldingen sier handlingen, ikke bare feilen: «Tap More, then Clear. Then Start.»
 - Meldingen må ikke dekke knappen den snakker om.
-- Varsle før det går galt: kammeret for fullt, motoren for tung, stor blokk på vei.
-- Clear må tømme maskinen helt, også store blokker. Etterpå sier spillet hva neste steg er.
+- Varsle før det går galt: kammeret for fullt, motoren for tung, stor blokk på vei (bare kjeften og rundknuseren får store blokker).
+- Clear må tømme maskinen helt, også det største som kan kile seg. Etterpå sier spillet hva neste steg er.
 - Samme melding kommer ikke igjen og igjen. Den forsvinner når den ikke lenger stemmer.
 
 ### Slitedeler (28.12.2026)
@@ -96,7 +97,7 @@ En spiller skal se om knuseren er liten eller stor uten å lese tall. Bruk ting 
 ## Sjekkliste før en knuser åpnes
 Hver linje skal ha en test eller et bilde.
 
-- [ ] 90 s med store blokker, 6 frø per størrelse: ingen står fast der verktøyene ikke når
+- [ ] 90 s med de største steinene maskinen får, 6 frø per størrelse: ingen står fast der verktøyene ikke når
 - [ ] Slegge i åpningen, slegge på materen, spett, kjetting: alle virker, med og uten hydraulikk
 - [ ] Kjetting i fullt kammer: stål og stein går ikke gjennom andre steiner
 - [ ] Hvert problem (blokk, plate, stål, utløst motor, slitte deler): riktig knapp blinker, meldingen sier hva man gjør, og det løser problemet
