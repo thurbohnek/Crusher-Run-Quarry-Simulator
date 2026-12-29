@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – HSI: stein kilt fast på beltet og på taket (Ørjans video 04.28; bare beta)
+- Store stein kilte seg mellom beltet og kanten av huset, der ingen verktøy når, og alt bygde seg opp bak. Det som ligger på beltet, stopper ikke lenger mot huset.
+- En endeplate i trakten hindrer at stein lander på taket. Meldingen for slegga ber ikke lenger om å stoppe en maskin som står.
+- Test: `test/hsi_soak_test.js`.
+
 ## 29.12.2026 – HSI: stein som satt fast, svevde (Ørjans video 03.59; bare beta)
 - En stein som sitter fast, holdes nå på plass også når maskinen står og han slår på den. Før mistet den festet uten tyngdekraft. En blokk i innløpet ligger på kanten av materen, ikke i lufta.
 - Spettet kan brukes på all stein når maskinen står. Gjelder alle maskinene i `msim.js`. Rotoren bremses og står etter ca. 6 s.

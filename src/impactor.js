@@ -45,7 +45,9 @@ const Impactor = (() => {
     // the bars as real bodies: only while the rotor turns slowly or stands still
     const bars = new Phys.Body(Phys.KINEMATIC, C.x, C.y, 0); bars.tag = 'rotor'; M.barS = [];
     for (let i = 0; i < NB; i++) M.barS.push(bars.addShape(barPoly(i, 0), { friction: 0.4, restitution: 0.1, tag: 'rotor' })); W.add(bars); M.bars = bars;
-    const hs = new Phys.Body(Phys.STATIC); hs.tag = 'house'; const o = { friction: 0.38, restitution: 0.2, tag: 'liner' };
+    const hs = new Phys.Body(Phys.STATIC); hs.tag = 'house'; hs.mask = 0xFFFD;   // (what lies on the belt, cat 2, goes out under the edge of the housing: a big stone wedged there and stopped the whole plant, 29.12)
+    { const g = new Phys.Body(Phys.STATIC); g.tag = 'wall'; g.addShape(v2([690, -1400], [712, -1400], [712, -70], [690, -70]), { friction: 0.1, restitution: 0.1, tag: 'wall' }); W.add(g); }   // the end plate of the hopper: no stone lands on the roof
+    const o = { friction: 0.38, restitution: 0.2, tag: 'liner' };
     for (const p of [
       [[700, 10], [560, 10], [540, -70], [712, -70]], [[560, 10], [-90, 392], [-140, 310], [530, -80]], [[-90, 392], [-90, 880], [-170, 900], [-170, 350]],
       [[-90, 880], [96, 1075], [84, 1090], [-20, 1090], [-170, 960]], [[566, 1062], [672, 890], [760, 900], [640, 1100]], [[566, 1200], [566, 1062], [640, 1062], [640, 1200]],

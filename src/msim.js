@@ -264,7 +264,7 @@ class MachineSim extends Sim {
       // may this tool be used on this stone, and if not: the jaw's own word for it (why) and a sentence for the player (text)
       can(tool, b) {
         const d = this.depth(b), out = b.x > F.x0 + 20;
-        if (tool === 'sledge' || tool === 'breaker') return b.rock.steel ? no('steel', 'Steel does not break. Lift it off with the chain.') : d > (tool === 'breaker' ? 1 : 0) ? no('deep', d > 1 ? 'Too far down. Stop the machine and use the pry bar.' : 'Too far down for the sledge. Stop the machine: pry bar or chain.') : { ok: true };
+        if (tool === 'sledge' || tool === 'breaker') return b.rock.steel ? no('steel', 'Steel does not break. Lift it off with the chain.') : d > (tool === 'breaker' ? 1 : 0) ? no('deep', this.running ? d > 1 ? 'Too far down. Stop the machine and use the pry bar.' : 'Too far down for the sledge. Stop the machine: pry bar or chain.' : d > 1 ? 'Too far down for the sledge. Use the pry bar.' : 'Too far down for the sledge. Use the pry bar or the chain.') : { ok: true };
         if (!out && this.running && !(tool === 'chain' && d === 0)) return no('running', m.m.state === 'run' ? 'Stop the machine first.' : 'Wait until it stands still.');
         if (tool === 'pry') return { ok: true };
         return d > 1 ? no('deep', 'No room for a chain down there. Use the pry bar.') : { ok: true };
