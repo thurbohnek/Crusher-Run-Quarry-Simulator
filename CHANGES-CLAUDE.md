@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 29.12.2026 – grunnlag for HSI notert (ingen kode endret)
+- Svar fra en som kjører slike anlegg, og hva det betyr for spillet: `docs/HSI.md`.
+
 ## 29.12.2026 – til alle spillere (Ørjans ja 02.06)
 - På `live`: kjeglen forsvinner ikke lenger, trykk på ordrelinja viser alle ordrene, og et nytt What's new-kort (`NEWS_ID` 2026-12-29).
 - Rulle tilbake: legg innholdet i c7dd218 på `live` og kjør Games live (da er kjeglefeilen tilbake).
