@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – steinen sklir nedover kjeften (beta)
+- På ekte plater går rillene nedover, så ingenting kan bli liggende på en tann (Ørjan). Tennene tegnes som før, men steinen sklir nå på en jevn flate litt innenfor tuppene (`SKIN`, `setTooth` i `src/machine.js`; `art` = tannen som tegnes, `lv` = flata steinen møter).
+- Full kjeft med mating av: PE-1200 tømmer seg på ca. 2,4 s (før 6,7 s). PE-400 og PE-600 omtrent som før.
+- PE-400, 70 s, 10 kjøringer: nye plater 130 t (131 før knuseendringen), halvslitte 112 t, nesten utslitte 80 t.
+
+
 ## 30.12.2026 – steinen klemmes sund, og slitte plater knuser tregere (beta)
 - Kjeften: en stein ryker ikke lenger i det den er i klem (før 0,02 s). Platene må presse den sammen en viss vei. Høyt oppe tar det flere slag, nede i det trange går det med en gang. Ligger det flere steiner i rekka mellom platene, får hver bare en del av slaget. (`YTOP`, `YLOW`, `ROW` i `src/machine.js`.)
 - Det drysser litt av steinen for hvert slag, og den får en sprekk før den ryker. Færre biter øverst (høyst 3), og de spretter mye mindre.

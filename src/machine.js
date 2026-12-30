@@ -142,6 +142,10 @@ const Machine = (() => {
     const hh = Math.max(0.6, h);
     return [{ x: baseX, y: b0 }, { x: baseX + dir * hh, y: t0 }, { x: baseX + dir * hh, y: t1 }, { x: baseX, y: b1 }];
   }
+  // The ridges of a real plate run DOWN the jaw, so nothing can come to rest on them (Ørjan, 30.12.2026). The teeth are drawn as steps because that shows
+  // what they do; the stones slide on an even face (`lv`) just inside the tips, SKIN of the tooth's height. `art`: the tooth as it is drawn
+  const SKIN = 0.75;
+  function setTooth(s, drawn, face) { s.setVerts(drawn); s.art = s.lv.map(q => ({ x: q.x, y: q.y })); s.setVerts(face); }
   // what the wear has taken off both plates at the bottom, mm. The seat behind the toggle plate stays where it was put, so the gap opens by as much
   function wornGap(save) {
     const T = TIERS[save.tier || 0], m = save.wearM, f = save.wearF, one = (w) => T.tooth * (clamp(w, 0, 1) + 0.6 * clamp(w - 1, 0, 0.8)), p = save.plates0 || 0; return one(m && m.length ? m[m.length - 1] : p) + one(f && f.length ? f[f.length - 1] : p);
@@ -159,7 +163,7 @@ const Machine = (() => {
       const sf = M.teethF[i];
       if (force || sf._k !== key) {
         const y0 = G.TOP + i * ps + ps * 0.5 - ps * 0.5;
-        sf.setVerts(toothVerts(G.FX + ef, y0, ps, hf, -1)); sf._k = key; sf.friction = grip(wf[i]); M.fix.dirty = true;
+        const x0 = G.FX + ef, x1 = x0 - Math.max(0.6, hf) * SKIN; setTooth(sf, toothVerts(x0, y0, ps, hf, -1), [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y0 + ps }, { x: x0, y: y0 + ps }]); sf._k = key; sf.friction = grip(wf[i]); M.fix.dirty = true;
       }
       const hm = toothH(sim, wm[i]), em = plateEro(sim, wm[i]);
       const km = Math.round(hm * 2) + ':' + Math.round(em * 2);
@@ -170,7 +174,7 @@ const Machine = (() => {
         const bx = M.Ft.x + M.fu.x * s0 - M.fn.x * em, by = M.Ft.y + M.fu.y * s0 - M.fn.y * em;
         const at = (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h });
         const hh = Math.max(0.6, hm);
-        sm.setVerts([at(ps * 0.06, 0), at(ps * 0.36, hh), at(ps * 0.64, hh), at(ps * 0.94, 0)]);
+        setTooth(sm, [at(ps * 0.06, 0), at(ps * 0.36, hh), at(ps * 0.64, hh), at(ps * 0.94, 0)], [at(0, 0), at(0, hh * SKIN), at(ps, hh * SKIN), at(ps, 0)]);
         sm._k = km; sm.friction = grip(wm[i]);
       }
     }

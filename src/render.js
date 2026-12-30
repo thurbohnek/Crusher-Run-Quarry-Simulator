@@ -2434,7 +2434,7 @@ const Render = (() => {
   function drawPitman(sim, L) {
     const M = sim.m, p = M.pit;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const s of p.shapes) for (const q of s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    for (const s of p.shapes) for (const q of s.art || s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     x0 = Math.min(x0, -50) - 12; y0 = Math.min(y0, -50) - 12; x1 = Math.max(x1, 50) + 12; y1 = Math.max(y1, 50) + 12;
     const key = QK + '|' + sim.tier.id + (Look.on ? sim.tier.paint[0] : '') + '|' + M.teethM.map(t => t._k).join(',');
     ctx.save(); ctx.translate(p.x - p.vx * back, p.y - p.vy * back); ctx.rotate(p.a - p.w * back);
@@ -2476,12 +2476,12 @@ const Render = (() => {
     // packed dust first, behind the teeth
     ctx.fillStyle = 'rgba(158,152,140,.55)';
     for (let i = 0; i + 1 < teeth.length; i++) {
-      const A = teeth[i].lv, B = teeth[i + 1].lv;
+      const A = teeth[i].art, B = teeth[i + 1].art;
       const p1 = lerpP(A[3], A[2], 0.45), p2 = lerpP(B[0], B[1], 0.45);
       ctx.beginPath(); ctx.moveTo(A[3].x, A[3].y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(B[0].x, B[0].y); ctx.closePath(); ctx.fill();
     }
     for (let i = 0; i < teeth.length; i++) {
-      const s = teeth[i], w = clamp(wear ? wear[i] : 0, 0, 1.4), v = s.lv;
+      const s = teeth[i], w = clamp(wear ? wear[i] : 0, 0, 1.4), v = s.art;
       // rounded corners grow with wear
       const rc = 0.12 + 0.55 * Math.min(1, w);
       const c1a = lerpP(v[1], v[0], rc * 0.6), c1b = lerpP(v[1], v[2], rc * 0.5), c2a = lerpP(v[2], v[1], rc * 0.5), c2b = lerpP(v[2], v[3], rc * 0.6);
@@ -2513,7 +2513,7 @@ const Render = (() => {
   }
   function drawFixedJaw(sim, L) {
     const M = sim.m; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const s of M.fix.shapes) for (const q of s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    for (const s of M.fix.shapes) for (const q of s.art || s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     sprite('fix', QK + '|' + sim.tier.id + '|' + M.teethF.map(t => t._k).join(','), x0 - 12, y0 - 12, x1 + 12, y1 + 12, () => drawFixedArt(sim, L));
   }
   function drawFixedArt(sim, L) {

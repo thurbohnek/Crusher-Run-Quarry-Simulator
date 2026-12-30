@@ -2032,6 +2032,10 @@ const Machine = (() => {
     const hh = Math.max(0.6, h);
     return [{ x: baseX, y: b0 }, { x: baseX + dir * hh, y: t0 }, { x: baseX + dir * hh, y: t1 }, { x: baseX, y: b1 }];
   }
+  // The ridges of a real plate run DOWN the jaw, so nothing can come to rest on them (Ørjan, 30.12.2026). The teeth are drawn as steps because that shows
+  // what they do; the stones slide on an even face (`lv`) just inside the tips, SKIN of the tooth's height. `art`: the tooth as it is drawn
+  const SKIN = 0.75;
+  function setTooth(s, drawn, face) { s.setVerts(drawn); s.art = s.lv.map(q => ({ x: q.x, y: q.y })); s.setVerts(face); }
   // what the wear has taken off both plates at the bottom, mm. The seat behind the toggle plate stays where it was put, so the gap opens by as much
   function wornGap(save) {
     const T = TIERS[save.tier || 0], m = save.wearM, f = save.wearF, one = (w) => T.tooth * (clamp(w, 0, 1) + 0.6 * clamp(w - 1, 0, 0.8)), p = save.plates0 || 0; return one(m && m.length ? m[m.length - 1] : p) + one(f && f.length ? f[f.length - 1] : p);
@@ -2049,7 +2053,7 @@ const Machine = (() => {
       const sf = M.teethF[i];
       if (force || sf._k !== key) {
         const y0 = G.TOP + i * ps + ps * 0.5 - ps * 0.5;
-        sf.setVerts(toothVerts(G.FX + ef, y0, ps, hf, -1)); sf._k = key; sf.friction = grip(wf[i]); M.fix.dirty = true;
+        const x0 = G.FX + ef, x1 = x0 - Math.max(0.6, hf) * SKIN; setTooth(sf, toothVerts(x0, y0, ps, hf, -1), [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y0 + ps }, { x: x0, y: y0 + ps }]); sf._k = key; sf.friction = grip(wf[i]); M.fix.dirty = true;
       }
       const hm = toothH(sim, wm[i]), em = plateEro(sim, wm[i]);
       const km = Math.round(hm * 2) + ':' + Math.round(em * 2);
@@ -2060,7 +2064,7 @@ const Machine = (() => {
         const bx = M.Ft.x + M.fu.x * s0 - M.fn.x * em, by = M.Ft.y + M.fu.y * s0 - M.fn.y * em;
         const at = (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h });
         const hh = Math.max(0.6, hm);
-        sm.setVerts([at(ps * 0.06, 0), at(ps * 0.36, hh), at(ps * 0.64, hh), at(ps * 0.94, 0)]);
+        setTooth(sm, [at(ps * 0.06, 0), at(ps * 0.36, hh), at(ps * 0.64, hh), at(ps * 0.94, 0)], [at(0, 0), at(0, hh * SKIN), at(ps, hh * SKIN), at(ps, 0)]);
         sm._k = km; sm.friction = grip(wm[i]);
       }
     }
@@ -10344,16 +10348,16 @@ const LookM = (() => {
     const W = teeth.map((t, i) => clamp(wear ? wear[i] : 0, 0, 1.2)), fresh = W.map(w => Math.max(0, 1 - w * 1.9)), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     // a new casting is brown with mill scale; where the teeth are worn it is bare grey steel
     { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); teeth.forEach((t, i) => l.addColorStop((i + 0.5) / teeth.length, `rgba(52,38,28,${0.6 * fresh[i]})`)); ctx.fillStyle = l; poly(ctx, P); ctx.fill(); }
-    teeth.forEach((t, i) => { const v = t.lv, w = 0.62, k = Math.max(0.12, 1 - W[i] * 0.85); ctx.fillStyle = `rgba(10,12,18,${0.5 * k})`; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = `rgba(255,252,240,${0.3 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }); void len;
+    teeth.forEach((t, i) => { const v = t.art, w = 0.62, k = Math.max(0.12, 1 - W[i] * 0.85); ctx.fillStyle = `rgba(10,12,18,${0.5 * k})`; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = `rgba(255,252,240,${0.3 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }); void len;
     ctx.fillStyle = lin(ctx, 0, a[1], 0, b[1], [0, 'rgba(255,240,206,.2)'], [0.45, 'rgba(0,0,0,0)'], [1, 'rgba(6,9,22,.42)']); ctx.fill(); ctx.restore(); poly(ctx, P); ctx.strokeStyle = 'rgba(6,8,16,.8)'; ctx.lineWidth = 1.8; ctx.stroke();
     const bk = nb === 6 ? 0.6 : 0.76;   // (the fixed jaw's back edge is behind the frame: its bolts sit further out, or the frame cuts them in half)
     for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * bk, a[1] + (b[1] - a[1]) * t + ny * bk, 5.2); }
     const fl = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / fl, uy = (b[1] - a[1]) / fl, nl = Math.hypot(nx, ny);
     const N = E.makeNoise(nb === 6 ? 811 : 397), R = teeth.map(() => [N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r()]), at = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
     // stone dust packed in the valleys, more of it the longer the plate has worked
-    for (let i = 0; i + 1 < teeth.length; i++) { const A = teeth[i].lv, B = teeth[i + 1].lv, k = Math.min(1, W[i] * 4), t = 0.2 + 0.16 * R[i][0]; if (k < 0.1) continue; const p = at(A[3], A[2], t), q = at(B[0], B[1], t); ctx.fillStyle = `rgba(176,166,146,${0.75 * k})`; ctx.beginPath(); ctx.moveTo(A[3].x, A[3].y); ctx.lineTo(p.x, p.y); ctx.quadraticCurveTo((A[3].x + B[0].x) / 2, (A[3].y + B[0].y) / 2, q.x, q.y); ctx.lineTo(B[0].x, B[0].y); ctx.fill(); }
+    for (let i = 0; i + 1 < teeth.length; i++) { const A = teeth[i].art, B = teeth[i + 1].art, k = Math.min(1, W[i] * 4), t = 0.2 + 0.16 * R[i][0]; if (k < 0.1) continue; const p = at(A[3], A[2], t), q = at(B[0], B[1], t); ctx.fillStyle = `rgba(176,166,146,${0.75 * k})`; ctx.beginPath(); ctx.moveTo(A[3].x, A[3].y); ctx.lineTo(p.x, p.y); ctx.quadraticCurveTo((A[3].x + B[0].x) / 2, (A[3].y + B[0].y) / 2, q.x, q.y); ctx.lineTo(B[0].x, B[0].y); ctx.fill(); }
     for (let i = 0; i < teeth.length; i++) {
-      const v = teeth[i].lv, w = W[i], r = R[i], th = ((v[0].x - v[1].x) * nx + (v[0].y - v[1].y) * ny) / nl;
+      const v = teeth[i].art, w = W[i], r = R[i], th = ((v[0].x - v[1].x) * nx + (v[0].y - v[1].y) * ny) / nl;
       // worn flat: no tooth left to draw, a ground face on the plate's own front (the teeth's line has sunk into the plate, the stones stop at the front)
       if (th < 1.5) {
         const s0 = (v[0].x - a[0]) * ux + (v[0].y - a[1]) * uy, s1 = (v[3].x - a[0]) * ux + (v[3].y - a[1]) * uy, e = (s1 - s0) * 0.07, p = (s, k) => [a[0] + ux * s + nx * k, a[1] + uy * s + ny * k], L = s1 - s0;
@@ -13064,7 +13068,7 @@ const Render = (() => {
   function drawPitman(sim, L) {
     const M = sim.m, p = M.pit;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const s of p.shapes) for (const q of s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    for (const s of p.shapes) for (const q of s.art || s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     x0 = Math.min(x0, -50) - 12; y0 = Math.min(y0, -50) - 12; x1 = Math.max(x1, 50) + 12; y1 = Math.max(y1, 50) + 12;
     const key = QK + '|' + sim.tier.id + (Look.on ? sim.tier.paint[0] : '') + '|' + M.teethM.map(t => t._k).join(',');
     ctx.save(); ctx.translate(p.x - p.vx * back, p.y - p.vy * back); ctx.rotate(p.a - p.w * back);
@@ -13106,12 +13110,12 @@ const Render = (() => {
     // packed dust first, behind the teeth
     ctx.fillStyle = 'rgba(158,152,140,.55)';
     for (let i = 0; i + 1 < teeth.length; i++) {
-      const A = teeth[i].lv, B = teeth[i + 1].lv;
+      const A = teeth[i].art, B = teeth[i + 1].art;
       const p1 = lerpP(A[3], A[2], 0.45), p2 = lerpP(B[0], B[1], 0.45);
       ctx.beginPath(); ctx.moveTo(A[3].x, A[3].y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(B[0].x, B[0].y); ctx.closePath(); ctx.fill();
     }
     for (let i = 0; i < teeth.length; i++) {
-      const s = teeth[i], w = clamp(wear ? wear[i] : 0, 0, 1.4), v = s.lv;
+      const s = teeth[i], w = clamp(wear ? wear[i] : 0, 0, 1.4), v = s.art;
       // rounded corners grow with wear
       const rc = 0.12 + 0.55 * Math.min(1, w);
       const c1a = lerpP(v[1], v[0], rc * 0.6), c1b = lerpP(v[1], v[2], rc * 0.5), c2a = lerpP(v[2], v[1], rc * 0.5), c2b = lerpP(v[2], v[3], rc * 0.6);
@@ -13143,7 +13147,7 @@ const Render = (() => {
   }
   function drawFixedJaw(sim, L) {
     const M = sim.m; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const s of M.fix.shapes) for (const q of s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    for (const s of M.fix.shapes) for (const q of s.art || s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     sprite('fix', QK + '|' + sim.tier.id + '|' + M.teethF.map(t => t._k).join(','), x0 - 12, y0 - 12, x1 + 12, y1 + 12, () => drawFixedArt(sim, L));
   }
   function drawFixedArt(sim, L) {
