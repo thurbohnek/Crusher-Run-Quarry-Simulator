@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – tre slags plater å prøve i kjeften (bare beta-telefon)
+- Knappene PLATE og SLITASJE (`tools/platetest.js`) bytter mens kjeften går: 1 tenner som nå, 2 tennene biter (stein over 1,6 × tannavstanden henger på tennene, mindre stein sklir mellom rillene og bak dem), 3 glatt plate sett fra siden, som blir tynnere der den slites. Slitasje: mine / halvslitt / utslitt.
+- Bare det som vises og kjennes: platene i lagringen røres ikke, og spillerne har plate 1. Ørjan velger hvilken som skal bli i spillet, så fjernes de andre.
+- `src/machine.js` `PL`, `updateTeeth`; `src/look_machine.js` `evenFace`; `Shape.only` i `src/phys.js`. Test `plate_test`.
+
+
 ## 30.12.2026 – steinen sklir nedover kjeften (beta)
 - På ekte plater går rillene nedover, så ingenting kan bli liggende på en tann (Ørjan). Tennene tegnes som før, men steinen sklir nå på en jevn flate litt innenfor tuppene (`SKIN`, `setTooth` i `src/machine.js`; `art` = tannen som tegnes, `lv` = flata steinen møter).
 - Full kjeft med mating av: PE-1200 tømmer seg på ca. 2,4 s (før 6,7 s). PE-400 og PE-600 omtrent som før.

@@ -142,11 +142,12 @@ const LookM = (() => {
     const W = teeth.map((t, i) => clamp(wear ? wear[i] : 0, 0, 1.2)), fresh = W.map(w => Math.max(0, 1 - w * 1.9)), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     // a new casting is brown with mill scale; where the teeth are worn it is bare grey steel
     { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); teeth.forEach((t, i) => l.addColorStop((i + 0.5) / teeth.length, `rgba(52,38,28,${0.6 * fresh[i]})`)); ctx.fillStyle = l; poly(ctx, P); ctx.fill(); }
-    teeth.forEach((t, i) => { const v = t.art, w = 0.62, k = Math.max(0.12, 1 - W[i] * 0.85); ctx.fillStyle = `rgba(10,12,18,${0.5 * k})`; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = `rgba(255,252,240,${0.3 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }); void len;
+    if (!teeth[0].flat) teeth.forEach((t, i) => { const v = t.art, w = 0.62, k = Math.max(0.12, 1 - W[i] * 0.85); ctx.fillStyle = `rgba(10,12,18,${0.5 * k})`; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = `rgba(255,252,240,${0.3 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }); void len;
     ctx.fillStyle = lin(ctx, 0, a[1], 0, b[1], [0, 'rgba(255,240,206,.2)'], [0.45, 'rgba(0,0,0,0)'], [1, 'rgba(6,9,22,.42)']); ctx.fill(); ctx.restore(); poly(ctx, P); ctx.strokeStyle = 'rgba(6,8,16,.8)'; ctx.lineWidth = 1.8; ctx.stroke();
     const bk = nb === 6 ? 0.6 : 0.76;   // (the fixed jaw's back edge is behind the frame: its bolts sit further out, or the frame cuts them in half)
     for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * bk, a[1] + (b[1] - a[1]) * t + ny * bk, 5.2); }
     const fl = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / fl, uy = (b[1] - a[1]) / fl, nl = Math.hypot(nx, ny);
+    if (teeth[0].flat) return evenFace(ctx, P, teeth, W, fresh);
     const N = E.makeNoise(nb === 6 ? 811 : 397), R = teeth.map(() => [N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r()]), at = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
     // stone dust packed in the valleys, more of it the longer the plate has worked
     for (let i = 0; i + 1 < teeth.length; i++) { const A = teeth[i].art, B = teeth[i + 1].art, k = Math.min(1, W[i] * 4), t = 0.2 + 0.16 * R[i][0]; if (k < 0.1) continue; const p = at(A[3], A[2], t), q = at(B[0], B[1], t); ctx.fillStyle = `rgba(176,166,146,${0.75 * k})`; ctx.beginPath(); ctx.moveTo(A[3].x, A[3].y); ctx.lineTo(p.x, p.y); ctx.quadraticCurveTo((A[3].x + B[0].x) / 2, (A[3].y + B[0].y) / 2, q.x, q.y); ctx.lineTo(B[0].x, B[0].y); ctx.fill(); }
@@ -182,6 +183,26 @@ const LookM = (() => {
       if (w > 0.2 && w < 0.97 && r[7] > 0.25) { const z = Math.min(1, (w - 0.2) * 3) * (3 + r[4] * 3.5), dx = v[2].x - v[1].x, dy = v[2].y - v[1].y, l = Math.hypot(dx, dy) || 1, p0 = at(q, v[2], 0.4), p1 = at(b2, v[3], 0.1); ctx.fillStyle = '#e9ebec'; ctx.strokeStyle = 'rgba(8,10,18,.7)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(v[2].x + dx / l * z * 0.4, v[2].y + dy / l * z * 0.4, b2.x + dx / l * z, b2.y + dy / l * z); ctx.lineTo(p1.x, p1.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       ctx.strokeStyle = `rgba(255,255,250,${0.35 + Math.min(0.6, w)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(at(v[0], a1, 0.55).x, at(v[0], a1, 0.55).y); ctx.lineTo(a1.x, a1.y); ctx.quadraticCurveTo(v[1].x, v[1].y, rc > 0.6 ? q.x : a2.x, rc > 0.6 ? q.y : a2.y); ctx.stroke();
     }
+  }
+  // the plate from the side (kind 3): the flank of the outermost ridge on the plate's front, as thick as there is steel left on it
+  function evenFace(ctx, P, teeth, W, fresh) {
+    const [a, b, , d] = P, nx = d[0] - a[0], ny = d[1] - a[1], nl = Math.hypot(nx, ny), ix = nx / nl, iy = ny / nl, n = teeth.length;
+    const top = teeth.flatMap(t => [t.art[1], t.art[2]]).sort((p, q) => p.y - q.y), F = [top[0]]; for (let i = 1; i + 1 < top.length; i += 2) F.push({ x: (top[i].x + top[i + 1].x) / 2, y: (top[i].y + top[i + 1].y) / 2 }); F.push(top[top.length - 1]);
+    const line = () => { ctx.beginPath(); ctx.moveTo(F[0].x, F[0].y); for (let i = 1; i < F.length - 1; i++) ctx.quadraticCurveTo(F[i].x, F[i].y, (F[i].x + F[i + 1].x) / 2, (F[i].y + F[i + 1].y) / 2); ctx.lineTo(F[n].x, F[n].y); };
+    const body = () => { line(); ctx.lineTo(b[0], b[1]); ctx.lineTo(a[0], a[1]); ctx.closePath(); }, along = (f) => { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); for (let i = 0; i < n; i++) l.addColorStop((i + 0.5) / n, f(i)); return l; };
+    body(); ctx.fillStyle = along(i => rgb(mix([142, 146, 150], [120, 98, 78], fresh[i]))); ctx.fill();
+    ctx.save(); body(); ctx.clip(); ctx.fillStyle = E.pat('noise'); ctx.fill();
+    // light on the face, shade towards the valley floor
+    for (const [o, w, c] of [[0, 3.2, 'rgba(255,252,240,.34)'], [2.5, 4, 'rgba(255,252,240,.16)']]) { ctx.save(); ctx.translate(ix * o, iy * o); line(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); ctx.restore(); }
+    // ground bright where the stones have worked, with furrows down the plate
+    line(); ctx.strokeStyle = along(i => `rgba(250,251,250,${Math.min(0.95, W[i] * 1.8)})`); ctx.lineWidth = 7; ctx.stroke();
+    const N = E.makeNoise(P[3][0] > 700 ? 77 : 55); for (let k = 0; k < 26; k++) { const i = Math.floor(N.r() * n), u = N.r(), o = 1 + N.r() * 9, l = 0.5 + N.r(), p = F[i], q = F[Math.min(n, i + 1)], dx = q.x - p.x, dy = q.y - p.y; ctx.strokeStyle = k % 2 ? `rgba(255,255,255,${0.2 + 0.4 * Math.min(1, W[i] * 2)})` : 'rgba(18,20,28,.35)'; ctx.lineWidth = 0.7 + N.r() * 0.6; ctx.beginPath(); ctx.moveTo(p.x + dx * u + ix * o, p.y + dy * u + iy * o); ctx.lineTo(p.x + dx * (u + l) + ix * o, p.y + dy * (u + l) + iy * o); ctx.stroke(); }
+    ctx.restore();
+    // no ridge left: the stones rub the plate itself bright
+    ctx.save(); ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.clip(); for (const [o, w, k] of [[1.5, 4, 0.85], [5, 7, 0.4]]) { ctx.strokeStyle = along(i => `rgba(240,244,248,${k * Math.max(0, Math.min(1, (W[i] - 0.7) * 3))})`); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0] + ix * o, a[1] + iy * o); ctx.lineTo(b[0] + ix * o, b[1] + iy * o); ctx.stroke(); } ctx.restore();
+    // the floor of the valleys: the line the ridge stands on. Where it has gone the ridge is worn away
+    ctx.strokeStyle = 'rgba(10,11,16,.75)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.strokeStyle = 'rgba(255,250,235,.22)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(a[0] + ix * 1.8, a[1] + iy * 1.8); ctx.lineTo(b[0] + ix * 1.8, b[1] + iy * 1.8); ctx.stroke();
+    line(); ctx.strokeStyle = 'rgba(8,10,18,.8)'; ctx.lineWidth = 1.3; ctx.stroke();
   }
   function fixedJaw(ctx, M, wear) { const v = M.fix.shapes[0].lv, G = Machine.G; void v; plate(ctx, [[G.FX, G.TOP - 6], [G.FX, G.BOT + 24], [G.FX + 40, G.BOT + 24], [G.FX + 40, G.TOP - 6]], M.teethF, wear, 6); }
 

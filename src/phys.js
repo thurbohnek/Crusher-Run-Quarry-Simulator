@@ -26,6 +26,7 @@ const Phys = (() => {
       this.surfaceVel = o.surfaceVel || null;   // {x,y} surface motion (conveyor)
       this.tag = o.tag || null;
       this.user = o.user || null;
+      this.only = null;   // (body) => whether the shape meets it at all
       this.wv = []; this.wn = []; this.wcx = 0; this.wcy = 0; this.lcx = 0; this.lcy = 0; this.lr = 0; this.lv = null; this.ln = null;
       this.wf = null;     // the corners and normals once more as plain numbers (x y x y … nx ny nx ny …), for the collision tests
       this.arbs = [];     // contact pairs with shapes of a lower id (a handful: quicker to look through than a table of all pairs)
@@ -300,6 +301,7 @@ const Phys = (() => {
           if (ba === bbd) continue;
           if (ba.type !== DYNAMIC && bbd.type !== DYNAMIC) continue;
           if (!(ba.cat & bbd.mask) || !(bbd.cat & ba.mask)) continue;
+          if (A.only !== null && !A.only(bbd) || B.only !== null && !B.only(ba)) continue;
           const aAw = ba.type === DYNAMIC ? ba.awake : false, bAw = bbd.type === DYNAMIC ? bbd.awake : false;
           if (!aAw && !bAw) {
             // a sleeping body touching a moving kinematic one must wake

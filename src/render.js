@@ -2246,8 +2246,10 @@ const Render = (() => {
     ctx.save(); clipScreen(sim); drawRockShadows(sim, L);
     for (const b of sim.rocks) if (b.y > Machine.G.BOT) drawRock(b, L, weather);
     ctx.restore(); WT();
+    // (plates of kind 2: what has slipped in between the ridges is behind the swing jaw's teeth)
+    const inR = Machine.plates.kind === 2 ? Machine.isBig(sim) : null; if (inR) for (const b of sim.rocks) if (b.y <= Machine.G.BOT && !inR(b)) drawRock(b, L, weather); if (inR) WT();
     if (!DB.jaw) drawPitman(sim, L);
-    for (const b of sim.rocks) if (b.y <= Machine.G.BOT) drawRock(b, L, weather);
+    for (const b of sim.rocks) if (b.y <= Machine.G.BOT && !(inR && !inR(b))) drawRock(b, L, weather);
     ctx.save(); WT(); clipScreen(sim); drawParts(sim, L); ctx.restore(); WT(); if (signs.length) { unspot(); for (const a of signs) sign(...a); signs.length = 0; }
     WT();
     drawFixedJaw(sim, L);
@@ -2431,19 +2433,21 @@ const Render = (() => {
     if (S.P) { for (const p of S.P) { const x = S.x0 + dx + p.x; if (x < seen.x1 && x + p.w > seen.x0) ctx.drawImage(p.c, x, S.y0 + dy, p.w, S.h); } return; }
     ctx.drawImage(S.c, S.x0 + dx, S.y0 + dy, S.w, S.h);
   }
+  let platesWas = '';
   function drawPitman(sim, L) {
+    if (platesWas !== sim.m.plates) { platesWas = sim.m.plates; for (const id in jawSpr) if (/^(pit|fix)/.test(id)) { const S = jawSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; } }   // (other plates were put in on a test phone)
     const M = sim.m, p = M.pit;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of p.shapes) for (const q of s.art || s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     x0 = Math.min(x0, -50) - 12; y0 = Math.min(y0, -50) - 12; x1 = Math.max(x1, 50) + 12; y1 = Math.max(y1, 50) + 12;
     const key = QK + '|' + sim.tier.id + (Look.on ? sim.tier.paint[0] : '') + '|' + M.teethM.map(t => t._k).join(',');
     ctx.save(); ctx.translate(p.x - p.vx * back, p.y - p.vy * back); ctx.rotate(p.a - p.w * back);
-    sprite('pit', key, x0, y0, x1, y1, () => drawPitmanArt(sim, L));
+    sprite('pit' + M.plates, key, x0, y0, x1, y1, () => drawPitmanArt(sim, L));
     ctx.restore();
   }
   function drawPitmanArt(sim, L) {
     const M = sim.m, p = M.pit, T = sim.tier;
-    if (Look.on) { LookM.pitman(ctx, M, T, sim.save.wearM); return; }
+    if (Look.on) { LookM.pitman(ctx, M, T, Machine.wearsM(sim)); return; }
     // casting body
     for (const s of p.shapes) {
       if (!s.user || !s.user.body) continue;
@@ -2467,12 +2471,13 @@ const Render = (() => {
       ctx.fillStyle = steelFill(ctx, [74, 74, 72], 0, 0, 40, 800, 1); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
       for (let k = 1; k < 5; k++) { const f = k / 5; bolt(ctx, M.Ft.x + (M.Fb.x - M.Ft.x) * f - M.fn.x * 18, M.Ft.y + (M.Fb.y - M.Ft.y) * f - M.fn.y * 18, 4); }
     }
-    drawTeeth(M.teethM, sim.save.wearM, L);
+    drawTeeth(M.teethM, Machine.wearsM(sim), L);
   }
   // Manganese teeth: dark cast steel when new; the crushing faces polish to bright, scored metal as they
   // wear and the corners round off; rock dust packs into the valleys between the teeth
   function drawTeeth(teeth, wear, L) {
     const lerpP = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    if (teeth[0].flat) { for (const t of teeth) { const v = t.art; ctx.beginPath(); v.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.fillStyle = ctx.strokeStyle = '#6b6860'; ctx.lineWidth = 0.6; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(v[1].x, v[1].y); ctx.lineTo(v[2].x, v[2].y); ctx.strokeStyle = '#cfccc2'; ctx.lineWidth = 1.6; ctx.stroke(); } return; }
     // packed dust first, behind the teeth
     ctx.fillStyle = 'rgba(158,152,140,.55)';
     for (let i = 0; i + 1 < teeth.length; i++) {
@@ -2514,17 +2519,17 @@ const Render = (() => {
   function drawFixedJaw(sim, L) {
     const M = sim.m; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of M.fix.shapes) for (const q of s.art || s.lv) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
-    sprite('fix', QK + '|' + sim.tier.id + '|' + M.teethF.map(t => t._k).join(','), x0 - 12, y0 - 12, x1 + 12, y1 + 12, () => drawFixedArt(sim, L));
+    sprite('fix' + M.plates, QK + '|' + sim.tier.id + '|' + M.teethF.map(t => t._k).join(','), x0 - 12, y0 - 12, x1 + 12, y1 + 12, () => drawFixedArt(sim, L));
   }
   function drawFixedArt(sim, L) {
     const M = sim.m, G = Machine.G;
     const base = M.fix.shapes[0];
-    if (Look.on) { LookM.fixedJaw(ctx, M, sim.save.wearF); return; }
+    if (Look.on) { LookM.fixedJaw(ctx, M, Machine.wearsF(sim)); return; }
     ctx.beginPath(); base.lv.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
     ctx.fillStyle = steelFill(ctx, [74, 74, 72], G.FX, 0, G.FX + 40, 0, 1); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
     for (let y = 360; y < G.BOT; y += 140) bolt(ctx, G.FX + 20, y, 4);
-    drawTeeth(M.teethF, sim.save.wearF, L);
+    drawTeeth(M.teethF, Machine.wearsF(sim), L);
   }
   function drawToggle(sim) {
     const M = sim.m, p = M.pit, an = p.a - p.w * back, c = Math.cos(an), s = Math.sin(an);
