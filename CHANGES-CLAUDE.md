@@ -2,6 +2,16 @@
 
 ## 30.12.2026 – nettsiden: Google Play-knapp (felles chat, live `de7c0f5` + main)
 - `android.playLive` er nå true i `studio.config.json`: siden på studio.grane.app lenker til Google Play i stedet for «Android: coming soon». Ingenting endres i selve spillet eller appene.
+## 30.12.2026 – ingen steiner fra intet, og samme stein på båndet (Ørjan 19.52 og 20.07; beta)
+- **Steiner dukket opp i åpningen:** Når haugen var for høy, trillet steiner over kanten bak kjeften, og koden flyttet dem rett inn i åpningen (`src/sim.js`, også på live siden før). Nå faller de til bakken bak føreren (`outside`), blir liggende og går opp igjen med neste lastebil, inntil 40 i ett lass i stedet for like mange nye. Det samme gjelder stein som havner under eller bak materen, og grus. Ingen ekstra kostnad: `fedT` teller steinen én gang.
+- **Samme stein på båndet:** Hver stein ble til 6–11 grå kopier på stigebåndet. Nå drar steinen selv opp (`rider`, `stackMove`), med samme bilde, størrelse og stilling, fra der den lå. Haugen vokser med like mange tonn som før. Under kjeften blir bare stein under 700 px² til grus (før 1400).
+- Tegning: alle steinene klargjøres én gang per bilde (`prepSim`).
+- Ny test: `no_spawn_test` (før: 181 hopp på PE-600 med overfylt mater, nå 0). `draw_calls_test`: to av 24 oppsett (PE-900, New, langt unna) ligger litt over grensen for skjult tegning i det øyeblikket et lass kommer.
+
+## 30.12.2026 – «What's new» klart til neste utgivelse (beta; IKKE på live før Ørjan sier ja)
+- Kortet (`NEWS_ID` 2026-12-30): stein som brekker som ekte, plater som slites, hjelp med spalten, turer og leksjoner, styrebu. Alle ni språk. De to forrige nyhetene står under «December 2026».
+- HSI er låst for vanlige spillere (sjekket: `Stations.beta()` og `Career.hsiOpen()` er false uten betakanalen).
+
 
 ## 30.12.2026 – platene i kjeften: Ørjans valg (beta)
 - «Tenner + Henger» er nå den eneste platen, for alle kjeftene. Stein over 1,6 tannbredder henger på tennene (`BIG`), mindre stein sklir i rillene (`VALLEY`) og tegnes bak tennene på den bevegelige kjeften. Når kjeften trekkes tilbake for å tømmes (Clear), henger ingenting.

@@ -171,7 +171,7 @@ class MachineSim extends Sim {
       if (r.passed && b.x < G.BELT_X0 + 10 && b.y > G.BELT_Y - 200) {
         this.removeRock(b); const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);
         if (!r.steel) this.deliver(r.mass, sz, r.mat, 'rock', false); else this.deliver(r.mass, sz, r.mat);
-        this.parts.push({ src: 'rock', x: b.x, y: b.y, vx: 0, vy: 0, r: Math.max(2, r.rad * 0.8), kg: r.mass, size: sz, mat: r.mat, c: r.steel ? '#5d656e' : r.mat.grav[1], st: 2, s: 0, lift: -r.rad * 0.6, passed: true, rot: b.a, chunk: true, poly: r.poly, counted: true });
+        this.parts.push(this.rider(b, { src: 'rock', kg: r.mass, size: sz, c: r.steel ? '#5d656e' : r.mat.grav[1], counted: true }));
       } else if (b.y > 1420) { this.removeRock(b); this.deliver(r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat); }
     }
     if (this.stepN % 2 === 0) this.partStep(dt * 2);

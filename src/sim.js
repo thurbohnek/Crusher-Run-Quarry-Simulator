@@ -498,10 +498,10 @@ class Sim {
       }
       { // grains that slipped off behind or under the feeder are shovelled back onto it
         const F = MG.FEED;
-        if (!p.passed && p.x > F.x0 + 250 && p.x < F.x1 + 400) { const yd = F.y0 + (F.y1 - F.y0) * (p.x - F.x0) / (F.x1 - F.x0); if (p.y > yd + 150) { p.x = F.x1 - 200 - this.rng() * 300; p.y = F.y0 + (F.y1 - F.y0) * (p.x - F.x0) / (F.x1 - F.x0) - 80; p.vx = p.vy = 0; } }
+        if (!p.passed && p.x > F.x0 + 250 && p.x < F.x1 + 400) { const yd = F.y0 + (F.y1 - F.y0) * (p.x - F.x0) / (F.x1 - F.x0); if (p.y > yd + 150) { this.outKg = (this.outKg || 0) + p.kg; this.parts.splice(i, 1); continue; } }
       }
       if (p.y > 1400) { this.deliver(p.kg, p.size, p.mat, p.src); this.parts.splice(i, 1); }
-      else if (p.x < -80 || p.x > Machine.G.FEED.x1 + 400) { if (p.passed) { this.deliver(p.kg, p.size, p.mat, p.src); this.parts.splice(i, 1); } else { p.x = this.rng.range(260, 560); p.y = 60; p.vx = 0; p.vy = 0; } }   // spill goes back in
+      else if (p.x < -80 || p.x > Machine.G.FEED.x1 + 400) { if (p.passed) { this.deliver(p.kg, p.size, p.mat, p.src); this.parts.splice(i, 1); } else { this.outKg = (this.outKg || 0) + p.kg; this.parts.splice(i, 1); } }   // grit over the edge goes up again with the next truck
     }
   }
   // grains touch each other: they heap up on the feeder and in the hopper instead of passing through one another
@@ -542,9 +542,9 @@ class Sim {
     }
     return this._st;
   }
-  // The pile is made of the stones that ride up the belt, and of nothing else (Ørjan 28.12): a stone in the chamber stands for some 200 like it, so it goes up as a handful of
-  // pieces of itself (ride), each with its share of the tonnes, and the pile grows as they land. It is drawn to a scale of its own: the stones on the screen could never build
-  // a pile of all the tonnes in seconds, so a full shift of this jaw (80 t of it drawn) fills it up. The sign says the tonnes
+  // The pile is made of the stones that ride up the belt, and of nothing else (Ørjan 28.12): a stone in the chamber stands for some 200 like it, so the pile grows by the
+  // tonnes of them all when it lands. It is drawn to a scale of its own: the stones on the screen could never build a pile of all the tonnes in seconds, so a full shift
+  // of this jaw (80 t of it drawn) fills it up. The sign says the tonnes
   pileTons() { const t = this.pileT || 0, v = this.pileSee; return v === undefined || v > t || t - v > 60 ? t : v; }
   pileDrawn() { return this.pileTons() * Math.min(1, 80 / ((Array.isArray(this.tier.cap) ? this.tier.cap[1] : this.tier.cap || 250) * 8)); }
   pileShare() { const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
@@ -579,11 +579,23 @@ class Sim {
     if (d <= P.top) return st.ground - P.H;
     return st.ground - P.H * (P.R - d) / Math.max(1, P.R - P.top);
   }
-  stackerStep(p, dt) {
+  // The stone goes up the belt as itself: its own picture, size and side down, from the place where it lay (Ørjan 30.12). It used to become six to eleven grey copies.
+  // rb is what the renderer draws, h how high its middle lies over the belt, h0 how high it lies when it rests on it
+  rider(b, o) {
+    const r = b.rock, c = Math.cos(b.a), s = Math.sin(b.a), st = this.stacker(); let h0 = 0; for (const q of r.poly) h0 = Math.max(h0, q.x * s + q.y * c);
+    return Object.assign({ x: b.x, y: b.y, vx: 0, vy: 0, r: Math.max(2, r.rad * 0.8), mat: r.mat, st: 2, s: (b.x - st.p0.x) / st.dir.x, h: Math.max(h0, Machine.G.BELT_Y - b.y), h0, passed: true, rot: b.a, a0: b.a, chunk: true, poly: r.poly, counted: !r.mat.steel,
+      rb: { x: b.x, y: b.y, a: b.a, vx: 0, vy: 0, w: 0, rock: r } }, o);
+  }
+  stackerStep(p, dt) { const e = this.stackMove(p, dt), b = p.rb; if (b) { b.x = p.x; b.y = p.y; b.a = p.rot; const st = this._st, v = this.beltV * Sim.STACK, up = p.st === 2; b.vx = up ? st.dir.x * v : p.vx; b.vy = up ? st.dir.y * v : p.st === 3 ? p.vy : 0; b.w = p.st === 3 ? 4 : 0; } return e; }
+  stackMove(p, dt) {
     const st = this.stacker();
     if (p.st === 2) {                     // riding up the incline
-      if (p.wait > 0) { p.wait -= dt; return false; }   // one of the handful: not on the belt yet
       p.s += this.beltV * Sim.STACK * dt;
+      if (p.rb) {   // over the bend it leans back with the belt
+        const y0 = Machine.G.BELT_Y, t = st.a * clamp(0.5 + p.s / (p.r * 2 + 10), 0, 1); p.h += (p.h0 - p.h) * Math.min(1, dt * 6); p.rot = p.a0 + t;
+        p.x = st.p0.x + st.dir.x * p.s + Math.sin(t) * p.h; p.y = Math.min(y0, st.p0.y + st.dir.y * p.s) - Math.cos(t) * p.h;
+        if (p.s >= st.L) { p.st = 3; p.vx = st.dir.x * this.beltV; p.vy = st.dir.y * this.beltV; } return false;
+      }
       const lift = Math.min(-p.r, p.lift ?? -p.r);
       p.x = st.p0.x + st.dir.x * p.s - st.dir.y * 0; p.y = st.p0.y + st.dir.y * p.s + lift;
       if (p.s >= st.L) { p.st = 3; p.vx = st.dir.x * this.beltV; p.vy = st.dir.y * this.beltV; }
@@ -617,7 +629,7 @@ class Sim {
   // what is still lying in the hopper and the chamber is crushed first thing tomorrow: not charged for today
   // (also read mid-shift, without changing anything, for the checkpoint when the app is left: game.js)
   leftNow() {
-    let left = 0; for (const b of this.rocks) if (!b.rock.passed && !b.rock.steel) left += b.rock.mass;
+    let left = this.outKg || 0; for (const b of this.rocks) if (!b.rock.passed && !b.rock.steel) left += b.rock.mass;
     for (const p of this.parts) if (!p.passed && p.st === 0) left += p.kg;
     for (const it of (this.loader.busy && this.loader.items) || []) if (!it.out && !it.mat.steel) left += Rocks.props(it.poly, it.mat, this.mmpx).mass;
     return Math.min(this.D.fedT, left * this.TLm / 1000);
@@ -711,12 +723,12 @@ class Sim {
     void MG;
   }
   // the back part of the feeder is free: room for the next tipper load
-  feederRoom() { if (this.rocks.length > (Sim.ROOM[this.save.tier || 0] || 260)) return false; const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
+  feederRoom() { let n = 0; for (const b of this.rocks) if (!b.rock.out) n++; if (n > (Sim.ROOM[this.save.tier || 0] || 260)) return false; const F = Machine.G.FEED, xm = F.x0 + (F.x1 - F.x0) * 0.68; for (const b of this.rocks) if (b.x > xm && b.y < F.y0 + 40) return false; return !this.loader.busy; }
   // Overfilled when nobody looks after it (docs/CONE-SHIFT.md 3): how high the rock lies over the mouth, in half squares of the gape. How much is too much goes by the feeder: at 3 and
   // under it a heap does nothing (all is as before), at full speed the pan pushes hard on a small one. Over it for WARN seconds: a warning ('heap'). For PRESS
   // seconds: the rock is packed into the mouth and drags on the jaw, the motor climbs and the relay trips. All five sizes, with AUTO or without
   heapMax() { const v = Sim.feedMm(this.save); return v <= 250 ? Infinity : 14 + (Sim.HEAP - 14) * (v - 250) / 170; }
-  mouthHeap() { const G = Machine.G; let A = 0; for (const b of this.rocks) if (!b.rock.passed && b.x < G.FEED.x0 - 20 && b.x > -400 && b.y < G.TOP + 10) A += b.rock.A; return A / (G.GAPE * G.GAPE * 0.5); }
+  mouthHeap() { const G = Machine.G; let A = 0; for (const b of this.rocks) if (!b.rock.passed && !b.rock.out && b.x < G.FEED.x0 - 20 && b.x > -400 && b.y < G.TOP + 10) A += b.rock.A; return A / (G.GAPE * G.GAPE * 0.5); }
   heapStep(dt) {
     const M = this.m; if (M.state !== 'run' || this.demo) { M.press = 0; this.heapT = 0; return; }
     const h = this.mouthHeap(); this.heapT = clamp((this.heapT || 0) + (h > this.heapMax() ? dt : -dt), 0, Sim.PRESS + 3);
@@ -904,6 +916,13 @@ class Sim {
     [D.blows, D.splits, D.spalls] = was;
   }
 
+  // A stone that a heaped hopper has pushed over the edge falls to the ground beside the machine and lies there until it goes up again with the next truck
+  // (callLoader). It used to turn up in the mouth, out of nowhere.
+  outside(b) {
+    const r = b.rock, y = Sim.GROUND - r.rad * 0.6;
+    if (!r.out) { r.out = true; b.mask = 0; b.cat = 0; b.canSleep = false; }
+    if (r.down || b.y >= y) { r.down = true; b.y = y; b.vx = b.vy = b.w = 0; b.wake(); }
+  }
   // ---------- main step ----------
   // The weight of a full hopper could squeeze a stone right through the guard plate, or a piece into the swing jaw: once its
   // centre was past the middle of the plate the contact pushed it out at the back. A stone that came from the front stays there.
@@ -1004,16 +1023,17 @@ class Sim {
     // rocks: passing, delivery, scrap, magnet
     for (let i = this.rocks.length - 1; i >= 0; i--) {
       const b = this.rocks[i], r = b.rock;
+      if (r.out) { this.outside(b); continue; }
       if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.5);
       if (r.archT > 0) r.archT = Math.max(0, r.archT - dt * 0.25);
       // a stone that got under the feeder pan (squeezed out past the back plate by a heaped load) or into the
-      // frame never went through the jaw: it is shovelled back onto the feeder; only stones under the jaw pass
+      // frame never went through the jaw: it lies on the ground until the next truck; only stones under the jaw pass
       const F = G.FEED;
-      if (!r.passed && b.x > G.BELT_X1 + 40 && b.y > F.y0 + (F.y1 - F.y0) * clamp((b.x - F.x0) / (F.x1 - F.x0), 0, 1) + 150) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
+      if (!r.passed && b.x > G.BELT_X1 + 40 && b.y > F.y0 + (F.y1 - F.y0) * clamp((b.x - F.x0) / (F.x1 - F.x0), 0, 1) + 150) { this.outside(b); continue; }
       // passed: below the jaw, or resting on the belt under the jaw lip (it must be free to ride out)
       if (!r.passed && b.x < G.BELT_X1 + 40 && (b.y > G.BOT + 14 || (b.y > G.BOT - 40 && b.y + r.rad * 0.75 > G.BELT_Y - 6))) {
         r.passed = true; b.cat = 2;
-        if (!r.steel && r.A < 1400) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
+        if (!r.steel && r.A < Sim.GRAIN) { this.removeRock(b); this._src = 'smallRock'; this.toParticles(b.x, b.y, b.vx, b.vy, r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat, true, r.rad); this._src = null; continue; }
       }
       // stone spilt onto the operator platform is shovelled back off it
       if (!r.passed && !r.over && r.mass > 4 && b.x < -30 && b.y > 120 && b.y < 900) {
@@ -1036,15 +1056,13 @@ class Sim {
         const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);
         const c = r.mat.grav ? r.mat.grav[1] : '#999';
         if (!r.mat.steel) this.deliver(r.mass, sz, r.mat, 'rock', false);
-{ let on = 0; if (!r.mat.steel) for (const q of this.parts) if (q.chunk) on++; const n = r.mat.steel || on > 130 ? 0 : clamp(Math.round(6 + r.mass * 0.4), 6, 11), kg = r.mass / (n + 1), rr = Math.max(2, r.rad * 0.8);
-          for (let j = 0; j <= n; j++) { const k = j ? 0.5 + 0.5 * Math.random() : 1, f = j & 1 ? -1 : 1, poly = j ? r.poly.map(q => ({ x: q.x * k * f, y: q.y * k })) : r.poly; if (f < 0) poly.reverse();   // (turned, mirrored and a little smaller: the pieces of one stone are not alike)
-            this.parts.push({ src: 'rock', x: j ? -1e6 : b.x, y: b.y, vx: 0, vy: 0, r: rr * k, kg, size: sz, mat: r.mat, c, st: 2, s: 0, lift: -r.rad * k * (0.6 + (j % 3) * 0.2), passed: true, rot: j ? Math.random() * TAU : b.a, chunk: true, poly, counted: !r.mat.steel, wait: j ? j * 0.11 + Math.random() * 0.12 : 0 }); } }
+        this.parts.push(this.rider(b, { src: 'rock', kg: r.mass, size: sz, c }));
         continue;
       }
-      // a stone left lying on the ramp behind the pan is pushed onto it (it counted as a full pan: no truck came again and the crusher ran empty)
-      if (!r.passed && b.x > Machine.G.FEED.x1 - 20 && !this.loader.busy && b.vx * b.vx + b.vy * b.vy < 900 && !(this.lift && this.lift.b === b)) { b.x = Machine.G.FEED.x1 - 60 - r.rad; b.y = Machine.G.FEED.y1 - 40 - r.rad * 1.2; b.vx = -60; b.vy = 0; b.wake && b.wake(); continue; }
-      if (!r.passed && b.x > Machine.G.FEED.x1 + 20 && b.y > Machine.G.FEED.y1 + 120) { b.x = Machine.G.FEED.x1 - 200; b.y = Machine.G.FEED.y1 - 200; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
-      if (!r.passed && b.y <= 1360 && (b.x < -100 || b.x > Machine.G.FEED.x1 + 400)) { b.x = this.rng.range(260, 560); b.y = 40; b.vx = b.vy = 0; b.wake && b.wake(); continue; }
+      // a stone left lying on the ramp behind the pan goes up again with the next truck (it counted as a full pan: no truck came again and the crusher ran empty)
+      if (!r.passed && b.x > Machine.G.FEED.x1 - 20 && !this.loader.busy && b.vx * b.vx + b.vy * b.vy < 900 && !(this.lift && this.lift.b === b)) { this.outside(b); continue; }
+      if (!r.passed && b.x > Machine.G.FEED.x1 + 20 && b.y > Machine.G.FEED.y1 + 120) { this.outside(b); continue; }
+      if (!r.passed && b.y <= 1360 && (b.x < -100 || b.x > Machine.G.FEED.x1 + 400)) { this.outside(b); continue; }
       if (b.y > 1360 || b.x < -100 || b.x > Machine.G.FEED.x1 + 400) {
         this.removeRock(b);
         if (r.passed || b.y > 1360) this.deliver(r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat);
@@ -1328,13 +1346,15 @@ class Sim {
     this.dropLoad(); const g = this.trGeom(), mm = this.mmpx;
     // stones under ~14 px across are too small to matter as bodies here: they ride along as grit in the fines stream
     let gritKg = 0;
-    const all = [];
+    const all = [], back = this.rocks.filter(b => b.rock.down).slice(0, 40); if (back.length) items = items.slice(0, Math.max(4, items.length - back.length));   // (instead of as many new ones: the load is no bigger)
     const gritMm = Math.max(14 * mm, (this.save.css || 80) * 0.7);   // these pass the jaw without being touched
     for (const it of items) { if (it.mm < gritMm && !it.mat.steel) gritKg += Rocks.props(Rocks.genBlockPoly(it.mm / 2 / mm, it.mat, this.rng, 0), it.mat, mm).mass; else all.push({ mm: it.mm, mat: it.mat }); }
+    for (const b of back) { const r = b.rock; this.removeRock(b); if (r.steel) { this.D.scrap++; continue; } this.D.fedT -= r.mass * this.TLm / 1000; all.push({ mm: r.De, mat: r.mat, poly: r.poly }); }   // what lay on the ground beside the machine
+    if (this.outKg) { gritKg += this.outKg; this.D.fedT -= this.outKg * this.TLm / 1000; this.outKg = 0; }
     if (steel) all.push({ mm: 0, mat: MATS.steel });
     for (const it of all) {
       if (it.mat.steel) it.poly = Rocks.genSteelPoly(this.rng, mm);
-      else { it.fol = this.rng() * Math.PI; it.poly = Rocks.genBlockPoly(it.mm / 2 / mm, it.mat, this.rng, it.fol); }
+      else { it.fol = this.rng() * Math.PI; if (!it.poly) it.poly = Rocks.genBlockPoly(it.mm / 2 / mm, it.mat, this.rng, it.fol); }
       it.rad = Poly.radius(it.poly); it.tex = Rocks.genTex(it.mat, it.rad, this.rng, it.fol ?? 0); it.a = this.rng() * TAU;
     }
     // how much soil and gravel comes with it: usually a little, now and then a dirty load from the top of the bench
@@ -1363,6 +1383,7 @@ class Sim {
 Sim.LOADCAT = 4;     // collision group of the stones in a truck's bed, until they are clear of its tail and of the plate behind the feeder
 Sim.GROUND = 1130;   // y of the yard in world px (as drawn)
 Sim.CHAMBER_MU = 0.3;   // friction between stones in the working chamber (the strokes keep the pack loose)
+Sim.GRAIN = 700;     // px²: a stone under the jaw that is smaller than this goes on as grit; the others lie on the belt as they are
 Sim.QUARRY = 400;
 Sim.FILLREF = 16.2;   // fill measure per bucket: x^2.5 / FILLREF (between the volume and the side-view area of the stones)   // mm: the reference scale of the bench (blast holes, bucket) — fixed, whatever crusher stands below it
 // stones on the feeder and in the jaw before the next truck is let up, and stones in one load, for the two smallest jaws (the bigger ones: 260 and 300)

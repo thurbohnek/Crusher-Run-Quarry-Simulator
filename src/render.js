@@ -2233,6 +2233,8 @@ const Render = (() => {
     if (YARD.live && !RC_X.yard) { YARD.live(sim, cam, L, opt.time || 0, opt); WT(); }
     drawTracks(sim);
     if (!DB.pile) drawStacker(sim, L);
+    if (!RC_X.truck) prepLoad(sim, wetNow);   // (before the stones of the machine)
+    { const o = sim.rocks.filter(b => b.rock.out); if (o.length) { prepSim(sim, L); for (const b of o) drawRock(b, L, weather); WT(); } }   // over the edge: down behind the flywheel
     drawBooth(sim, opt.time || 0); drawFlywheel(sim);
     drawPlatform(sim); drawMan(sim, opt.time || 0);
     LT();
@@ -2242,12 +2244,12 @@ const Render = (() => {
     drawBelt(sim, opt.time || 0);
     drawToggle(sim);
     // rocks below the jaw first, then the chamber
-    if (!RC_X.truck) prepLoad(sim, wetNow); prepChunks(sim, L);
+    prepChunks(sim, L);
     ctx.save(); clipScreen(sim); drawRockShadows(sim, L);
-    for (const b of sim.rocks) if (b.y > Machine.G.BOT) drawRock(b, L, weather);
+    for (const b of sim.rocks) if (b.y > Machine.G.BOT && !b.rock.out) drawRock(b, L, weather);
     ctx.restore(); WT();
     // what has slipped in between the ridges is behind the swing jaw's teeth
-    const big = sim.m.big, rocks = (f) => { for (const b of sim.rocks) if (b.y <= Machine.G.BOT && big(b) === f) drawRock(b, L, weather); };
+    const big = sim.m.big, rocks = (f) => { for (const b of sim.rocks) if (b.y <= Machine.G.BOT && !b.rock.out && big(b) === f) drawRock(b, L, weather); };
     rocks(false); WT(); if (!DB.jaw) drawPitman(sim, L);
     rocks(true);
     ctx.save(); WT(); clipScreen(sim); drawParts(sim, L); ctx.restore(); WT(); if (signs.length) { unspot(); for (const a of signs) sign(...a); signs.length = 0; }
@@ -2771,9 +2773,12 @@ const Render = (() => {
     for (const r of sprOwn) if (!live.has(r)) { if (!r.cv || !held.has(r.cv)) { Rocks.releaseSprite(r); sprOwn.delete(r); } }
     live.clear(); held.clear();
   }
+  // all the stones of a machine, those on the stacker too: once a picture (a second call would empty the queue of the first)
+  let simAt = -1, simOf = null;
+  function prepSim(sim, L) { if (simAt === frameNo && simOf === sim) return; simAt = frameNo; simOf = sim; const up = []; for (const p of sim.parts || []) if (p.rb) up.push(p.rb); prepStones(up.length ? sim.rocks.concat(up) : sim.rocks, L); }
   function drawRockShadows(sim, L) {
     if (RC_X.stones) return;
-    prepStones(sim.rocks, L);
+    prepSim(sim, L);
     if (Look.on) return;   // (New: each stone's shadow is drawn with it, so it falls on the stones behind)
     const spx = view.camZ * RS, ox = L.sx * 0.6 + 3, oy = 5; let got = true;
     for (const b of sim.rocks) if (!hid(b.x, b.y, b.rock.rad + 30)) { const l = silOf(b.rock, spx); if (l) l.used = frameNo; else got = false; }
@@ -2859,7 +2864,7 @@ const Render = (() => {
     const k = Math.min(QK, spx * 1.25), n = Rocks.bucket(Math.max(8, Math.ceil((p.r * 3.2 + 4) * k))); let l = l0; if (l && (l.n !== n || closing(l))) { freeCell(l); l = null; } if (!l) l = p.cell = takeCell(n, p); if (!l) return;
     litBudget--; const g = l.c.getContext('2d'), keep = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(l.x, l.y, n, n); g.setTransform(k, 0, 0, k, l.x + n / 2, l.y + n / 2); ctx = g; try { chunkArt(p, L); } finally { ctx = keep; } l.a = p.rot; l.k = k; l.spx = spx; l.look = Look.on; l.used = frameNo;
   }
-  function prepChunks(sim, L) { const spx = view.camZ * RS; for (const p of sim.parts) if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) prepChunk(p, L, spx); }
+  function prepChunks(sim, L) { const spx = view.camZ * RS; for (const p of sim.parts) if (p.chunk && !p.rb && p.poly && !hid(p.x, p.y, p.r * 2)) prepChunk(p, L, spx); }
   function drawChunk(p, x, y, L, spx) {
     if (!base) prepChunk(p, L, spx);
     if (p.cell && p.cell.own === p) { putCell(p.cell, x, y, p.rot); return; }
@@ -2869,6 +2874,7 @@ const Render = (() => {
     const P = p.poly, r = p.r; polyPath(P); ctx.fillStyle = p.c; ctx.fill(); if (Look.on) { LookM.chunk(ctx, P, p.rot, r, L); return; }
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.fillStyle = p.c; ctx.save(); ctx.clip(); ctx.translate(-r * 0.25, -r * 0.25); ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q.x * 0.8, q.y * 0.8) : ctx.moveTo(q.x * 0.8, q.y * 0.8)); ctx.closePath(); ctx.fill(); ctx.restore();
   }
+  const WET1 = { wet: 1 };
   function drawParts(sim, L) {
     fresh(); unspot(); drawGlints(); if (RC_X.chips) return;
     const spx = view.camZ * RS, P = sim.parts, v1 = sim.beltV || 0, v2 = v1 * Sim.STACK; if (spx !== grainSpx) { grainSpx = spx; grainQ++; } grainWork(L);
@@ -2880,7 +2886,8 @@ const Render = (() => {
       if (!S) { if (p.gx) { const h = p.soil || r >= 1.6 ? r * 0.8 : r; ctx.drawImage(grainC, p.gx, 1, 2, 2, x - r, y - h, r * 2, h * 2); } else { ctx.fillStyle = p.c; ctx.fillRect(x - r, y - r, r * 2, r * 2); } continue; }
       const q = Math.floor(p.rot / TAU * 16) & 15, n = S.n, d = n * r / S.r; ctx.drawImage(grainC, S.x + (q & 7) * n, S.y + (q >> 3) * n, n, n, x - d / 2, y - d / 2, d, d);
     }
-    if (chunks) for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) { let x = p.x, y = p.y; if (dir && p.st === 2) { x -= dir.x * v2 * back; y -= dir.y * v2 * back; } else if (back) { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } drawChunk(p, x, y, L, spx); } }
+    const wx = wetNow ? WET1 : null;
+    if (chunks) for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.rb) { drawRock(p.rb, L, wx); continue; } if (p.chunk && p.poly && !hid(p.x, p.y, p.r * 2)) { let x = p.x, y = p.y; if (dir && p.st === 2) { x -= dir.x * v2 * back; y -= dir.y * v2 * back; } else if (back) { x -= p.vx * back; if (p.st !== 4) y -= p.vy * back; } drawChunk(p, x, y, L, spx); } }
     unspot();
   }
 

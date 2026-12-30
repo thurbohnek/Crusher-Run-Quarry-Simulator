@@ -9,6 +9,7 @@ const fs = require('fs');
   await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   const html = fs.readFileSync('rock-crusher.html', 'utf8');
   await p.setContent('<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"></head><body>' + html + '</body></html>');
+  await p.evaluate(() => { const c = document.createElement('style'); c.textContent = '.coach{display:none!important}'; document.head.append(c); });   // (the tips lie over the buttons)
   await p.waitForTimeout(1200); await p.screenshot({ path: 'shots/0intro.png' });
   await p.waitForTimeout(2500); await p.screenshot({ path: 'shots/1title.png' });
   await p.click('#bNew'); await p.waitForTimeout(300); await p.screenshot({ path: 'shots/2new.png' });

@@ -1247,13 +1247,18 @@
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
   // The newest update first. NEWS_ID: change it with every update that is worth a card; those who played before then see that part once (newsCheck)
-  const NEWS_ID = '2026-12-29';
+  const NEWS_ID = '2026-12-30';
   const NEWS = [
     { when: 'New in this update', items: [
-      ['See all your orders', 'Tap the order at the top during a shift, and every order you have folds out.'],
-      ['The cone stays in the picture', 'It could disappear when the pile under its belt grew. That is fixed.']
+      ['Stones break like real ones', 'The jaw squeezes a stone for a few strokes. One crack grows, and the stone parts along it. Big stones catch on the teeth, and small ones slide down between them.'],
+      ['Watch the jaw plates wear', 'The teeth wear down until they are gone. Worn plates crush more slowly and the gap opens, so change them in time. New plates last a little longer than before.'],
+      ['Help with the gap', 'The Workshop shows the gap each order needs, and one tap sets it.'],
+      ['Tours and lessons', 'The screening plant and the secondary crusher can now show you round. The Handbook has seven short lessons with pictures.'],
+      ['A control booth', 'On the big crushers the operator now sits in a booth and looks down into the crusher.']
     ] },
     { when: 'December 2026', items: [
+      ['See all your orders', 'Tap the order at the top during a shift, and every order you have folds out.'],
+      ['The cone stays in the picture', 'It could disappear when the pile under its belt grew. That is fixed.'],
       ['Larger text', 'Buttons, gauges and labels are easier to read in the whole game.'],
       ['Signs on the piles', 'They tell you what lies in the pile and how many tonnes.'],
       ['Your own stone on the belt', 'The belt carries the stone that comes out of the crusher, and the pile grows as it lands.'],

@@ -122,3 +122,4 @@ På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpning
 - Slitte slitedeler skal merkes: flere slag, mer strøm og færre tonn.
 - Tenner tegnes slik at en ser hva de gjør, men en stein skal ikke bli liggende på dem: på ekte plater går rillene samme vei som steinen (`setTooth`).
 - Platene i kjeften (Ørjan valgte «Tenner + Henger», 30.12.2026): stor stein henger på tennene, liten sklir ned i rillene mellom dem. Tennene slites helt bort, og platen selv blir tynnere hele tiden, mest der det knuses mest. Slitasjen skal kunne ses, og spalten åpner seg av den.
+- Ingen stein skal dukke opp fra intet eller bli flyttet av koden, og ingen stein skal bli til kopier (Ørjan 30.12.2026). Det som faller utenfor, faller til bakken og blir hentet med neste lass. Steinen som kommer ut av knuseren, er den samme som drar opp båndet. `test/no_spawn_test.js`.
