@@ -2041,48 +2041,50 @@ const Machine = (() => {
   // how much wider than set it is now. gap0: the wear when it was last set (undefined: from before there was a gap0, or another jaw: set now)
   const opened = (save) => save.gap0 >= 0 ? Math.max(0, wornGap(save) - save.gap0) : 0;
   function toothH(sim, w) { return sim.m.toothPx * clamp(1 - w, 0, 1); }
-  function plateEro(sim, w) { return sim.m.toothPx * 0.6 * clamp(w - 1, 0, 0.8); }
-  // Four kinds of plate to try on a beta phone (tools/platetest.js; Ørjan, 30.12.2026). kind 1: the players' own. 2: big stones catch on the teeth, small ones run
-  // down between the ridges. 3: the plate as it is seen from the side: no steps, an even face that gets thinner where it is worn.
-  // 4: 1 to the stones, but the plate behind the teeth is drawn eaten away where it is worn, and the teeth, blunter, stand on what is left
-  // wear 0: the save's own; 1, 2: a half-worn and a worn-out set, only shown and felt, never written to the save
-  const PL = { kind: 1, wear: 0, t: 0 };
+  // what the plate itself has lost. The plates to try (PL.kind 3 and 4) get thinner all the time, the players' own only when the teeth are gone
+  const thins = () => PL.kind !== 1;
+  function plateEro(sim, w) { return sim.m.toothPx * (thins() ? 0.75 * Math.pow(clamp(w, 0, 1), 1.5) + clamp(w - 1, 0, 0.6) : 0.6 * clamp(w - 1, 0, 0.8)); }
+  // Plates to try on a beta phone (tools/platetest.js; Ørjan, 30.12.2026): how they look, how they hold the stone and how worn they are, each by itself.
+  // kind 1: the players' own. 4: teeth that wear right off, on a plate that gets thinner. 3: the same plate as it is seen from the side, an even face.
+  // grip 0: the stones slide just inside the tips. 1: the tips go into the stone, most at the top, and are drawn over it. 2: big stones catch on the teeth, small ones run down between them.
+  // wear null: the save's own; else 0–1.4 at the bottom, only shown and felt, never written to the save
+  const PL = { kind: 1, grip: 0, wear: null, t: 0, left: (w) => { const T = PL.T || 18; return [clamp(1 - w, 0, 1), 1 - T * (0.75 * Math.pow(clamp(w, 0, 1), 1.5) + clamp(w - 1, 0, 0.6)) / 40]; } };
   if (typeof window !== 'undefined') window.__rcPlates = PL;
-  const VALLEY = 0.4;
-  function tryWear(nT, k) { return Array.from({ length: nT }, (_, i) => { const t = (i + 0.5) / nT, d = (t - 0.78) / 0.3; return (k === 1 ? 0.6 : 1.25) * (0.16 + 0.84 * Math.exp(-d * d)); }); }
+  const VALLEY = 0.4, BITE = 0.35;
+  function tryWear(nT, k) { return Array.from({ length: nT }, (_, i) => { const t = (i + 0.5) / nT, d = (t - 0.82) / 0.34; return k * (0.16 + 0.84 * Math.exp(-d * d)); }); }
   const wearsM = (sim) => sim.m.tryW || sim.save.wearM, wearsF = (sim) => sim.m.tryW || sim.save.wearF;
   const isBig = (sim) => { const lim = sim.tier.pitch * 1.6; return (b) => !b.rock || b.rock.De > lim; };
-  // kind 3: the face runs evenly from tooth to tooth
-  function faceH(sim, w, i) { const h = (j) => toothH(sim, w[j]), n = w.length; return [i ? (h(i - 1) + h(i)) / 2 : h(0), i < n - 1 ? (h(i) + h(i + 1)) / 2 : h(i)].map(v => Math.max(0.6, v)); }
-  const EATEN = 0.6;
-  function eatenH(sim, w, i) { const r = (j) => sim.m.toothPx * EATEN * clamp(w[j], 0, 1.3), n = w.length; return [i ? (r(i - 1) + r(i)) / 2 : r(0), i < n - 1 ? (r(i) + r(i + 1)) / 2 : r(i)]; }
   function updateTeeth(sim, force) {
-    const M = sim.m, nT = M.nTeeth, ps = M.pitchPx, K = PL.kind;
-    if (M.tryK !== PL.wear) { M.tryK = PL.wear; M.tryW = PL.wear ? tryWear(nT, PL.wear) : null; }
-    PL.t = Date.now(); M.plates = K === 1 && !PL.wear ? '' : K + '.' + PL.wear;
-    if (K === 2 && !M.stripF) {   // what the small stones meet: the floor of the valleys
-      M.stripF = []; M.stripM = []; const big = isBig(sim), small = (b) => !big(b);
-      for (let i = 0; i < nT; i++) for (const [B, L, jaw] of [[M.fix, M.stripF, 'F'], [M.pit, M.stripM, 'M']]) { const q = B.addShape(quad(0, 0, 1, 0, 1, 1, 0, 1), { friction: 0.5, restitution: 0.1, user: { jaw, tooth: i } }); q.only = small; q.art = M['teeth' + jaw][i].art; L.push(q); }
+    const M = sim.m, nT = M.nTeeth, ps = M.pitchPx, K = PL.kind, R = PL.grip, none = () => false;
+    if (M.tryK !== PL.wear) { M.tryK = PL.wear; M.tryW = PL.wear === null ? null : tryWear(nT, PL.wear); }
+    PL.t = Date.now(); PL.T = M.toothPx; M.plates = K === 1 && !R && PL.wear === null ? '' : [K, R, PL.wear].join('.');
+    if (R === 2 && !M.stripF) {   // what the small stones meet: the floor of the valleys
+      M.stripF = []; M.stripM = [];
+      for (let i = 0; i < nT; i++) for (const [B, L, jaw] of [[M.fix, M.stripF, 'F'], [M.pit, M.stripM, 'M']]) { const q = B.addShape(quad(0, 0, 1, 0, 1, 1, 0, 1), { friction: 0.5, restitution: 0.1, user: { jaw, tooth: i } }); q.art = M['teeth' + jaw][i].art; L.push(q); }
     }
-    const wm = wearsM(sim), wf = wearsF(sim), none = () => false, big = K === 2 ? isBig(sim) : null;
-    // each plate in its own axes: at(i) gives a point s along tooth i and h out from the plate
+    const thin = thins(); for (const B of [M.fix, M.pit]) for (const s of B.shapes) if (s.user && s.user.base) s.only = thin ? none : null;   // (the plate's front is not where it was cast: the teeth's own shapes reach in behind it)
+    const isB = R === 2 ? isBig(sim) : null, small = isB && ((o) => !isB(o));
+    // each plate in its own axes: at(s, h) is a point s along tooth i and h out from the plate as it was cast
     const put = (teeth, strip, w, at0) => {
+      const node = (f, i) => i < 1 ? f(0) : i >= nT ? f(nT - 1) : (f(i - 1) + f(i)) / 2, E = (j) => plateEro(sim, w[j]), H = (j) => toothH(sim, w[j]);
       for (let i = 0; i < nT; i++) {
-        const s = teeth[i], h = toothH(sim, w[i]), e = plateEro(sim, w[i]), f = K === 3 ? faceH(sim, w, i) : null, r = K === 4 ? eatenH(sim, w, i) : null, z = f || r;
-        const key = (K === 1 ? '' : K + '/') + Math.round(h * 2) + ':' + Math.round(e * 2) + (z ? ':' + Math.round(z[0] * 2) + ':' + Math.round(z[1] * 2) : '');
+        const s = teeth[i], h = H(i), e = E(i), e0 = thin ? node(E, i) : e, e1 = thin ? node(E, i + 1) : e, h0 = thin ? node(H, i) : h, h1 = thin ? node(H, i + 1) : h;
+        const key = (K === 1 && !R ? '' : K + '/' + R + '/') + (thin ? [e0, e1, h0, h1, h] : [h, e]).map(v => Math.round(v * 2)).join(':');
+        s.only = isB; if (strip) strip[i].only = small || none;
         if (!force && s._k === key) continue;
-        const at = at0(i, K === 3 ? 0 : e), fl = r ? 0.17 * clamp(w[i], 0, 1) : 0, hh = Math.max(0.6, h), flat = (q) => [at(0, 0), at(0, hh * q), at(ps, hh * q), at(ps, 0)];
-        s._k = key; s.friction = grip(w[i]); s.only = big; s.flat = K === 3; s.eaten = K === 4; s.body.dirty = true;
-        if (f) { const v = [at(0, 0), at(0, f[0]), at(ps, f[1]), at(ps, 0)]; setTooth(s, v, v); }
-        else { const v = [at(ps * 0.06, r ? e - r[0] : 0), at(ps * (0.36 - fl), hh), at(ps * (0.64 + fl), hh), at(ps * 0.94, r ? e - r[1] : 0)]; setTooth(s, v, K === 2 ? v : flat(SKIN)); }
-        if (K === 2) { strip[i].setVerts(flat(VALLEY)); strip[i].friction = s.friction; }
+        const at = at0(i), m = (v) => Math.max(0.6, v), hh = m(h), fl = thin ? 0.2 * clamp(w[i], 0, 1) : 0, in_ = thin ? 14 : 0;
+        // the face the stones meet, k(t) of the way out to the tips
+        const face = (k) => { const a = -e0 - in_, b = -e1 - in_; return [at(0, a), at(0, m(h0) * k(i / nT) - e0), at(ps, m(h1) * k((i + 1) / nT) - e1), at(ps, b)]; };
+        const skin = R === 1 ? (t) => BITE + (SKIN - BITE) * Math.pow(t, 1.5) : () => SKIN;
+        s._k = key; s.friction = grip(w[i]); s.flat = K === 3; s.eaten = thin; s.body.dirty = true;
+        const v = K === 3 ? [at(0, -e0), at(0, m(h0) - e0), at(ps, m(h1) - e1), at(ps, -e1)] : [at(ps * 0.06, -e0), at(ps * (0.36 - fl), hh - e), at(ps * (0.64 + fl), hh - e), at(ps * 0.94, -e1)];
+        setTooth(s, v, R === 2 ? (thin && h < 1.5 ? face(skin) : v) : face(skin)); if (R === 2) { strip[i].setVerts(face(() => VALLEY)); strip[i].friction = s.friction; }
       }
-      if (strip) for (const q of strip) if (K !== 2) q.only = none; else if (q.only === none) { const b = isBig(sim); q.only = (o) => !b(o); }
     };
     // fixed jaw: teeth face left
-    put(M.teethF, M.stripF, wf, (i, e) => { const x0 = G.FX + e, y0 = G.TOP + i * ps; return (s, h) => ({ x: x0 - h, y: y0 + s }); });
+    put(M.teethF, M.stripF, wearsF(sim), (i) => { const x0 = G.FX, y0 = G.TOP + i * ps; return (s, h) => ({ x: x0 - h, y: y0 + s }); });
     // along the swing jaw face, in pitman-local coordinates
-    put(M.teethM, M.stripM, wm, (i, e) => { const s0 = (i + 0.5) / nT * M.faceLen - ps / 2, bx = M.Ft.x + M.fu.x * s0 - M.fn.x * e, by = M.Ft.y + M.fu.y * s0 - M.fn.y * e; return (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h }); });
+    put(M.teethM, M.stripM, wearsM(sim), (i) => { const s0 = (i + 0.5) / nT * M.faceLen - ps / 2, bx = M.Ft.x + M.fu.x * s0, by = M.Ft.y + M.fu.y * s0; return (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h }); });
   }
 
   // ---------- kinematics ----------
@@ -10360,7 +10362,7 @@ const LookM = (() => {
   // P: front top, front bottom, back bottom, back top
   function plate(ctx, P, teeth, wear, nb) {
     const [a, b, c, d] = P, nx = d[0] - a[0], ny = d[1] - a[1];
-    // kind 4: the front of the plate runs where the teeth stand, eaten into where it is worn
+    // (plates to try) the front of the plate runs where the teeth stand, eaten into where it is worn
     const front = teeth[0].eaten ? teeth.flatMap(t => [t.art[0], t.art[3]]).sort((p, q) => p.y - q.y) : null, off = front && ((p) => { const k = ((p.x - a[0]) * nx + (p.y - a[1]) * ny) / (nx * nx + ny * ny); return [nx * k, ny * k]; });
     const out = () => { if (!front) return poly(ctx, P); const o = off(front[0]), q = off(front[front.length - 1]); ctx.beginPath(); ctx.moveTo(a[0] + o[0], a[1] + o[1]); for (const p of front) ctx.lineTo(p.x, p.y); ctx.lineTo(b[0] + q[0], b[1] + q[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); };
     out(); ctx.fillStyle = lin(ctx, a[0], a[1], d[0], d[1], [0, '#a7aaa8'], [0.28, '#787a78'], [0.7, '#4c4e51'], [1, '#26282d']); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = E.pat('noise'); ctx.fill();
@@ -10372,7 +10374,7 @@ const LookM = (() => {
     const bk = nb === 6 ? 0.6 : 0.76;   // (the fixed jaw's back edge is behind the frame: its bolts sit further out, or the frame cuts them in half)
     for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * bk, a[1] + (b[1] - a[1]) * t + ny * bk, 5.2); }
     const fl = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / fl, uy = (b[1] - a[1]) / fl, nl = Math.hypot(nx, ny);
-    if (teeth[0].flat) return evenFace(ctx, P, teeth, W, fresh);
+    if (teeth[0].flat) return evenFace(ctx, P, teeth, W, fresh, front || [{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }]);
     const N = E.makeNoise(nb === 6 ? 811 : 397), R = teeth.map(() => [N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r(), N.r()]), at = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
     // stone dust packed in the valleys, more of it the longer the plate has worked
     for (let i = 0; i + 1 < teeth.length; i++) { const A = teeth[i].art, B = teeth[i + 1].art, k = Math.min(1, W[i] * 4), t = 0.2 + 0.16 * R[i][0]; if (k < 0.1) continue; const p = at(A[3], A[2], t), q = at(B[0], B[1], t); ctx.fillStyle = `rgba(176,166,146,${0.75 * k})`; ctx.beginPath(); ctx.moveTo(A[3].x, A[3].y); ctx.lineTo(p.x, p.y); ctx.quadraticCurveTo((A[3].x + B[0].x) / 2, (A[3].y + B[0].y) / 2, q.x, q.y); ctx.lineTo(B[0].x, B[0].y); ctx.fill(); }
@@ -10380,7 +10382,7 @@ const LookM = (() => {
       const v = teeth[i].art, w = W[i], r = R[i], th = ((v[0].x - v[1].x) * nx + (v[0].y - v[1].y) * ny) / nl;
       // worn flat: no tooth left to draw, a ground face on the plate's own front (the teeth's line has sunk into the plate, the stones stop at the front)
       if (th < 1.5) {
-        const s0 = (v[0].x - a[0]) * ux + (v[0].y - a[1]) * uy, s1 = (v[3].x - a[0]) * ux + (v[3].y - a[1]) * uy, e = (s1 - s0) * 0.07, p = (s, k) => [a[0] + ux * s + nx * k, a[1] + uy * s + ny * k], L = s1 - s0;
+        const s0 = (v[0].x - a[0]) * ux + (v[0].y - a[1]) * uy, s1 = (v[3].x - a[0]) * ux + (v[3].y - a[1]) * uy, e = (s1 - s0) * 0.07, o0 = front ? off(v[0]) : [0, 0], o1 = front ? off(v[3]) : o0, p = (s, k) => { const t = (s - s0) / (s1 - s0); return [a[0] + ux * s + nx * k + o0[0] + (o1[0] - o0[0]) * t, a[1] + uy * s + ny * k + o0[1] + (o1[1] - o0[1]) * t]; }, L = s1 - s0;
         band(ctx, p(s0 - e, 0), p(s1 + e, 0), nx / nl, ny / nl, 20, [246, 248, 250], 0.92); band(ctx, p(s0 - e, 0), p(s1 + e, 0), nx / nl, ny / nl, 34, [110, 134, 178], 0.2);   // (blued by the rubbing)
         // where the valley was a low wave is left, and the stones have ploughed long furrows downwards
         { const c0 = p(s0 + L * 0.02, 0), c1 = p(s0 + L * 0.3, 0), m = p(s0 + L * 0.16, 0.16); ctx.fillStyle = 'rgba(20,24,34,.42)'; ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.quadraticCurveTo(m[0], m[1], c1[0], c1[1]); ctx.fill(); }
@@ -10410,11 +10412,11 @@ const LookM = (() => {
     }
   }
   // the plate from the side (kind 3): the flank of the outermost ridge on the plate's front, as thick as there is steel left on it
-  function evenFace(ctx, P, teeth, W, fresh) {
+  function evenFace(ctx, P, teeth, W, fresh, front) {
     const [a, b, , d] = P, nx = d[0] - a[0], ny = d[1] - a[1], nl = Math.hypot(nx, ny), ix = nx / nl, iy = ny / nl, n = teeth.length;
     const top = teeth.flatMap(t => [t.art[1], t.art[2]]).sort((p, q) => p.y - q.y), F = [top[0]]; for (let i = 1; i + 1 < top.length; i += 2) F.push({ x: (top[i].x + top[i + 1].x) / 2, y: (top[i].y + top[i + 1].y) / 2 }); F.push(top[top.length - 1]);
     const line = () => { ctx.beginPath(); ctx.moveTo(F[0].x, F[0].y); for (let i = 1; i < F.length - 1; i++) ctx.quadraticCurveTo(F[i].x, F[i].y, (F[i].x + F[i + 1].x) / 2, (F[i].y + F[i + 1].y) / 2); ctx.lineTo(F[n].x, F[n].y); };
-    const body = () => { line(); ctx.lineTo(b[0], b[1]); ctx.lineTo(a[0], a[1]); ctx.closePath(); }, along = (f) => { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); for (let i = 0; i < n; i++) l.addColorStop((i + 0.5) / n, f(i)); return l; };
+    const floor = (o) => { ctx.beginPath(); front.forEach((p, i) => i ? ctx.lineTo(p.x + ix * o, p.y + iy * o) : ctx.moveTo(p.x + ix * o, p.y + iy * o)); }, body = () => { line(); for (let i = front.length - 1; i >= 0; i--) ctx.lineTo(front[i].x, front[i].y); ctx.closePath(); }, along = (f) => { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); for (let i = 0; i < n; i++) l.addColorStop((i + 0.5) / n, f(i)); return l; };
     body(); ctx.fillStyle = along(i => rgb(mix([142, 146, 150], [120, 98, 78], fresh[i]))); ctx.fill();
     ctx.save(); body(); ctx.clip(); ctx.fillStyle = E.pat('noise'); ctx.fill();
     // light on the face, shade towards the valley floor
@@ -10424,9 +10426,9 @@ const LookM = (() => {
     const N = E.makeNoise(P[3][0] > 700 ? 77 : 55); for (let k = 0; k < 26; k++) { const i = Math.floor(N.r() * n), u = N.r(), o = 1 + N.r() * 9, l = 0.5 + N.r(), p = F[i], q = F[Math.min(n, i + 1)], dx = q.x - p.x, dy = q.y - p.y; ctx.strokeStyle = k % 2 ? `rgba(255,255,255,${0.2 + 0.4 * Math.min(1, W[i] * 2)})` : 'rgba(18,20,28,.35)'; ctx.lineWidth = 0.7 + N.r() * 0.6; ctx.beginPath(); ctx.moveTo(p.x + dx * u + ix * o, p.y + dy * u + iy * o); ctx.lineTo(p.x + dx * (u + l) + ix * o, p.y + dy * (u + l) + iy * o); ctx.stroke(); }
     ctx.restore();
     // no ridge left: the stones rub the plate itself bright
-    ctx.save(); ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.clip(); for (const [o, w, k] of [[1.5, 4, 0.85], [5, 7, 0.4]]) { ctx.strokeStyle = along(i => `rgba(240,244,248,${k * Math.max(0, Math.min(1, (W[i] - 0.7) * 3))})`); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0] + ix * o, a[1] + iy * o); ctx.lineTo(b[0] + ix * o, b[1] + iy * o); ctx.stroke(); } ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.clip(); for (const [o, w, k] of [[1.5, 4, 0.85], [5, 7, 0.4]]) { ctx.strokeStyle = along(i => `rgba(240,244,248,${k * Math.max(0, Math.min(1, (W[i] - 0.7) * 3))})`); ctx.lineWidth = w; floor(o); ctx.stroke(); } ctx.restore();
     // the floor of the valleys: the line the ridge stands on. Where it has gone the ridge is worn away
-    ctx.strokeStyle = 'rgba(10,11,16,.75)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.strokeStyle = 'rgba(255,250,235,.22)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(a[0] + ix * 1.8, a[1] + iy * 1.8); ctx.lineTo(b[0] + ix * 1.8, b[1] + iy * 1.8); ctx.stroke();
+    ctx.strokeStyle = 'rgba(10,11,16,.75)'; ctx.lineWidth = 1.6; floor(0); ctx.stroke(); ctx.strokeStyle = 'rgba(255,250,235,.22)'; ctx.lineWidth = 1.2; floor(1.8); ctx.stroke();
     line(); ctx.strokeStyle = 'rgba(8,10,18,.8)'; ctx.lineWidth = 1.3; ctx.stroke();
   }
   function fixedJaw(ctx, M, wear) { const v = M.fix.shapes[0].lv, G = Machine.G; void v; plate(ctx, [[G.FX, G.TOP - 6], [G.FX, G.BOT + 24], [G.FX + 40, G.BOT + 24], [G.FX + 40, G.TOP - 6]], M.teethF, wear, 6); }
@@ -12920,10 +12922,11 @@ const Render = (() => {
     ctx.save(); clipScreen(sim); drawRockShadows(sim, L);
     for (const b of sim.rocks) if (b.y > Machine.G.BOT) drawRock(b, L, weather);
     ctx.restore(); WT();
-    // (plates of kind 2: what has slipped in between the ridges is behind the swing jaw's teeth)
-    const inR = Machine.plates.kind === 2 ? Machine.isBig(sim) : null; if (inR) for (const b of sim.rocks) if (b.y <= Machine.G.BOT && !inR(b)) drawRock(b, L, weather); if (inR) WT();
+    // (plates to try, grip 2: what has slipped in between the ridges is behind the swing jaw's teeth; grip 1: the tips are in the stones, so the jaw is drawn over them)
+    const PLg = Machine.plates.grip, inR = PLg === 2 ? Machine.isBig(sim) : null, rocks = (f) => { for (const b of sim.rocks) if (b.y <= Machine.G.BOT && f(b)) drawRock(b, L, weather); };
+    if (inR) { rocks(b => !inR(b)); WT(); } if (PLg === 1) { rocks(() => true); WT(); }
     if (!DB.jaw) drawPitman(sim, L);
-    for (const b of sim.rocks) if (b.y <= Machine.G.BOT && !(inR && !inR(b))) drawRock(b, L, weather);
+    if (inR) rocks(inR); else if (PLg !== 1) rocks(() => true);
     ctx.save(); WT(); clipScreen(sim); drawParts(sim, L); ctx.restore(); WT(); if (signs.length) { unspot(); for (const a of signs) sign(...a); signs.length = 0; }
     WT();
     drawFixedJaw(sim, L);
@@ -18847,19 +18850,35 @@ const Learn = (() => {
     for (const t of ['pointerdown', 'touchstart', 'mousedown']) b.addEventListener(t, e => e.stopPropagation()); b.onclick = () => run(b); document.body.appendChild(b);
   }, 700);
 })();
-// PLATES button on a phone on the beta channel: four kinds of jaw plate, and how worn they are, changed while the jaw runs (src/machine.js PL).
+// KJEFT button on a phone on the beta channel: a panel to try jaw plates while the jaw runs: how they look, how they hold the stone, how worn they are (src/machine.js PL).
 // Only what is shown and felt: the plates in the save stay as they are.
 (() => {
-  const P = window.__rcPlates; if (!P) return; const KEY = 'rc_plates', K = ['', '1 Tenner (som nå)', '2 Tennene biter', '3 Glatt plate', '4 Tenner, platen tynnes'], W = ['mine', 'halvslitt', 'utslitt'];
-  try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (K[o.kind]) P.kind = o.kind; if (W[o.wear]) P.wear = o.wear; } catch (e) {}
-  const mk = (id, top, f) => { const b = document.createElement('button'); b.id = id; b.style.cssText = `position:fixed;left:0;top:${top};z-index:99997;font:600 12px system-ui;padding:12px 8px;border-radius:0 6px 6px 0;border:1px solid #7ab8ff;background:#111d;color:#9cc9ff;text-align:left`;
-    for (const t of ['pointerdown', 'touchstart', 'mousedown']) b.addEventListener(t, e => e.stopPropagation()); b.onclick = () => { f(); try { localStorage.setItem(KEY, JSON.stringify({ kind: P.kind, wear: P.wear })); } catch (e) {} show(); }; document.body.appendChild(b); return b; };
-  let a = null, w = null, hid = null;
-  function show() { a.textContent = 'PLATE ' + K[P.kind]; w.textContent = 'SLITASJE: ' + W[P.wear]; }
-  setInterval(() => {
-    if (!document.body) return; if (!a) { a = mk('rcPlateK', '24%', () => { P.kind = P.kind % 4 + 1; }); w = mk('rcPlateW', '31%', () => { P.wear = (P.wear + 1) % 3; }); show(); }
-    const h = Date.now() - P.t > 2500; if (h !== hid) { hid = h; a.style.display = w.style.display = h ? 'none' : ''; }   // (only while a jaw is running)
-  }, 400);
+  const P = window.__rcPlates; if (!P) return; const KEY = 'rc_plates2', KINDS = [[1, 'Som i dag'], [4, 'Tenner'], [3, 'Glatt']], GRIPS = [[0, 'Sklir'], [1, 'Griper'], [2, 'Henger']];
+  const WHY = { k1: 'Platen er like tykk til tennene er borte.', k4: 'Tennene slites helt bort, og platen blir tynnere.', k3: 'Sett rett fra siden: ingen tenner, platen blir tynnere.', g0: 'Steinen sklir langs tuppene.', g1: 'Tuppene går inn i steinen.', g2: 'Stor stein henger på tennene, liten sklir mellom.' };
+  try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (KINDS.some(k => k[0] === o.kind)) P.kind = o.kind; if (GRIPS.some(k => k[0] === o.grip)) P.grip = o.grip; if (typeof o.wear === 'number') P.wear = o.wear; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ kind: P.kind, grip: P.grip, wear: P.wear })); } catch (e) {} };
+  const FONT = 'font:600 13px system-ui;', B = FONT + 'padding:9px 4px;min-height:38px;border-radius:6px;border:1px solid #4a6a8a;background:#152029;color:#cfe2f5;';
+  let btn = null, box = null, hid = null, open = false; const $ = (i) => document.getElementById(i);
+  function show() {
+    const row = (n, L, v, a) => `<div style="display:grid;grid-template-columns:62px repeat(${L.length},1fr);gap:6px;align-items:center"><span>${n}</span>${L.map(([k, t]) => `<button data-${a}="${k}" style="${B}${k === v ? 'background:#ffd000;color:#111;border-color:#ffd000' : ''}">${t}</button>`).join('')}</div>`, w = P.wear;
+    box.innerHTML = row('Plate', KINDS, P.kind, 'k') + row('Grep', GRIPS, P.grip, 'g')
+      + `<div style="display:grid;grid-template-columns:62px 58px 1fr;gap:6px;align-items:center"><span>Slitasje</span><button data-mine="1" style="${B}${w === null ? 'background:#ffd000;color:#111;border-color:#ffd000' : ''}">Mine</button><input id="rcPlW" type="range" min="0" max="140" step="5" value="${w === null ? 0 : Math.round(w * 100)}" style="width:100%;height:38px;margin:0"></div>
+      <div id="rcPlT" style="font-weight:400;min-height:32px;line-height:1.25"></div><button data-shut="1" style="${B}">Lukk</button>`;
+    const say = (v) => { const L = v === null ? null : P.left(v), pc = (x) => Math.round(x * 100) + ' %'; $('rcPlT').textContent = `${WHY['k' + P.kind]} ${WHY['g' + P.grip]} ` + (L ? P.kind === 1 ? `Nederst: tenner ${pc(L[0])} igjen.` : `Nederst: tenner ${pc(L[0])}, plate ${pc(L[1])} igjen.` : 'Slitasjen er din egen.'); }; say(w);
+    $('rcPlW').oninput = (e) => say(e.target.value / 100); $('rcPlW').onchange = (e) => { P.wear = e.target.value / 100; save(); show(); };
+    box.onclick = (e) => { const d = e.target.dataset; if (d.k) P.kind = +d.k; else if (d.g) P.grip = +d.g; else if (d.mine) P.wear = null; else if (d.shut) { open = false; hid = null; return tick(); } else return; save(); show(); };
+  }
+  function tick() {
+    if (!document.body) return;
+    if (!btn) {
+      btn = document.createElement('button'); btn.id = 'rcPlateK'; btn.textContent = 'KJEFT'; btn.style.cssText = FONT + 'position:fixed;left:0;top:30%;z-index:99997;padding:12px 8px;border-radius:0 6px 6px 0;border:1px solid #7ab8ff;background:#111d;color:#9cc9ff';
+      box = document.createElement('div'); box.id = 'rcPlateBox'; box.style.cssText = FONT + 'position:fixed;left:0;right:0;bottom:0;z-index:99998;max-width:520px;margin:0 auto;padding:10px;display:none;flex-direction:column;gap:7px;background:#0d141bf2;border-top:2px solid #7ab8ff;color:#cfe2f5';
+      for (const el of [btn, box]) { for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'mousedown']) el.addEventListener(t, e => e.stopPropagation()); document.body.appendChild(el); }
+      btn.onclick = () => { open = true; show(); hid = null; tick(); };
+    }
+    const h = Date.now() - P.t > 2500; if (h !== hid) { hid = h; btn.style.display = h || open ? 'none' : ''; box.style.display = !h && open ? 'flex' : 'none'; }   // (only while a jaw is running)
+  }
+  setInterval(tick, 400);
 })();
 // TEST button on a phone on the beta channel: ready-made companies with money. The player's own company is put aside first (outside the game's keys:
 // 'crtest.keep') and comes back with "Back to my own company", or by itself when the

@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – ett panel for å prøve plater i kjeften (bare beta-telefon)
+- Knappen KJEFT åpner et panel (`tools/platetest.js`) i stedet for PLATE og SLITASJE. Tre valg hver for seg: plate (som i dag / tenner / glatt), grep (sklir / griper / henger) og slitasje (min egen, eller en skyver fra ny til utslitt).
+- «Tenner» og «glatt»: tennene slites helt bort, og platen selv blir tynnere hele tiden, også for steinen (`plateEro`, `thins`). «Griper»: tuppene går inn i steinen og tegnes over den (`BITE`).
+- Velger Ørjan en av disse, må spaltehjelpen regne med det platen taper (`wornGap`), og platenes levetid og pris ses på.
+- `plate_test` prøver alle 27 kombinasjonene.
+- Merk: betasidene pakkes nå av «Games live», så hashen til `index.html` er ikke lenger lik repoet. Sjekk innholdet i stedet.
+
+
 ## 30.12.2026 – plate nummer 4 å prøve i kjeften (bare beta-telefon)
 - PLATE-knappen har fått «4 Tenner, platen tynnes»: tennene blir stående, men blir flate og blanke, og platen bak tegnes tynnere der den er slitt (`EATEN`, `eatenH` i `src/machine.js`; `front` i `plate` i `src/look_machine.js`). Steinen møter det samme som med plate 1, så tonn og spalte er like.
 

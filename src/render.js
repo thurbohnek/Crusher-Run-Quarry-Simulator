@@ -2246,10 +2246,11 @@ const Render = (() => {
     ctx.save(); clipScreen(sim); drawRockShadows(sim, L);
     for (const b of sim.rocks) if (b.y > Machine.G.BOT) drawRock(b, L, weather);
     ctx.restore(); WT();
-    // (plates of kind 2: what has slipped in between the ridges is behind the swing jaw's teeth)
-    const inR = Machine.plates.kind === 2 ? Machine.isBig(sim) : null; if (inR) for (const b of sim.rocks) if (b.y <= Machine.G.BOT && !inR(b)) drawRock(b, L, weather); if (inR) WT();
+    // (plates to try, grip 2: what has slipped in between the ridges is behind the swing jaw's teeth; grip 1: the tips are in the stones, so the jaw is drawn over them)
+    const PLg = Machine.plates.grip, inR = PLg === 2 ? Machine.isBig(sim) : null, rocks = (f) => { for (const b of sim.rocks) if (b.y <= Machine.G.BOT && f(b)) drawRock(b, L, weather); };
+    if (inR) { rocks(b => !inR(b)); WT(); } if (PLg === 1) { rocks(() => true); WT(); }
     if (!DB.jaw) drawPitman(sim, L);
-    for (const b of sim.rocks) if (b.y <= Machine.G.BOT && !(inR && !inR(b))) drawRock(b, L, weather);
+    if (inR) rocks(inR); else if (PLg !== 1) rocks(() => true);
     ctx.save(); WT(); clipScreen(sim); drawParts(sim, L); ctx.restore(); WT(); if (signs.length) { unspot(); for (const a of signs) sign(...a); signs.length = 0; }
     WT();
     drawFixedJaw(sim, L);

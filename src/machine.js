@@ -147,48 +147,50 @@ const Machine = (() => {
   // how much wider than set it is now. gap0: the wear when it was last set (undefined: from before there was a gap0, or another jaw: set now)
   const opened = (save) => save.gap0 >= 0 ? Math.max(0, wornGap(save) - save.gap0) : 0;
   function toothH(sim, w) { return sim.m.toothPx * clamp(1 - w, 0, 1); }
-  function plateEro(sim, w) { return sim.m.toothPx * 0.6 * clamp(w - 1, 0, 0.8); }
-  // Four kinds of plate to try on a beta phone (tools/platetest.js; Ørjan, 30.12.2026). kind 1: the players' own. 2: big stones catch on the teeth, small ones run
-  // down between the ridges. 3: the plate as it is seen from the side: no steps, an even face that gets thinner where it is worn.
-  // 4: 1 to the stones, but the plate behind the teeth is drawn eaten away where it is worn, and the teeth, blunter, stand on what is left
-  // wear 0: the save's own; 1, 2: a half-worn and a worn-out set, only shown and felt, never written to the save
-  const PL = { kind: 1, wear: 0, t: 0 };
+  // what the plate itself has lost. The plates to try (PL.kind 3 and 4) get thinner all the time, the players' own only when the teeth are gone
+  const thins = () => PL.kind !== 1;
+  function plateEro(sim, w) { return sim.m.toothPx * (thins() ? 0.75 * Math.pow(clamp(w, 0, 1), 1.5) + clamp(w - 1, 0, 0.6) : 0.6 * clamp(w - 1, 0, 0.8)); }
+  // Plates to try on a beta phone (tools/platetest.js; Ørjan, 30.12.2026): how they look, how they hold the stone and how worn they are, each by itself.
+  // kind 1: the players' own. 4: teeth that wear right off, on a plate that gets thinner. 3: the same plate as it is seen from the side, an even face.
+  // grip 0: the stones slide just inside the tips. 1: the tips go into the stone, most at the top, and are drawn over it. 2: big stones catch on the teeth, small ones run down between them.
+  // wear null: the save's own; else 0–1.4 at the bottom, only shown and felt, never written to the save
+  const PL = { kind: 1, grip: 0, wear: null, t: 0, left: (w) => { const T = PL.T || 18; return [clamp(1 - w, 0, 1), 1 - T * (0.75 * Math.pow(clamp(w, 0, 1), 1.5) + clamp(w - 1, 0, 0.6)) / 40]; } };
   if (typeof window !== 'undefined') window.__rcPlates = PL;
-  const VALLEY = 0.4;
-  function tryWear(nT, k) { return Array.from({ length: nT }, (_, i) => { const t = (i + 0.5) / nT, d = (t - 0.78) / 0.3; return (k === 1 ? 0.6 : 1.25) * (0.16 + 0.84 * Math.exp(-d * d)); }); }
+  const VALLEY = 0.4, BITE = 0.35;
+  function tryWear(nT, k) { return Array.from({ length: nT }, (_, i) => { const t = (i + 0.5) / nT, d = (t - 0.82) / 0.34; return k * (0.16 + 0.84 * Math.exp(-d * d)); }); }
   const wearsM = (sim) => sim.m.tryW || sim.save.wearM, wearsF = (sim) => sim.m.tryW || sim.save.wearF;
   const isBig = (sim) => { const lim = sim.tier.pitch * 1.6; return (b) => !b.rock || b.rock.De > lim; };
-  // kind 3: the face runs evenly from tooth to tooth
-  function faceH(sim, w, i) { const h = (j) => toothH(sim, w[j]), n = w.length; return [i ? (h(i - 1) + h(i)) / 2 : h(0), i < n - 1 ? (h(i) + h(i + 1)) / 2 : h(i)].map(v => Math.max(0.6, v)); }
-  const EATEN = 0.6;
-  function eatenH(sim, w, i) { const r = (j) => sim.m.toothPx * EATEN * clamp(w[j], 0, 1.3), n = w.length; return [i ? (r(i - 1) + r(i)) / 2 : r(0), i < n - 1 ? (r(i) + r(i + 1)) / 2 : r(i)]; }
   function updateTeeth(sim, force) {
-    const M = sim.m, nT = M.nTeeth, ps = M.pitchPx, K = PL.kind;
-    if (M.tryK !== PL.wear) { M.tryK = PL.wear; M.tryW = PL.wear ? tryWear(nT, PL.wear) : null; }
-    PL.t = Date.now(); M.plates = K === 1 && !PL.wear ? '' : K + '.' + PL.wear;
-    if (K === 2 && !M.stripF) {   // what the small stones meet: the floor of the valleys
-      M.stripF = []; M.stripM = []; const big = isBig(sim), small = (b) => !big(b);
-      for (let i = 0; i < nT; i++) for (const [B, L, jaw] of [[M.fix, M.stripF, 'F'], [M.pit, M.stripM, 'M']]) { const q = B.addShape(quad(0, 0, 1, 0, 1, 1, 0, 1), { friction: 0.5, restitution: 0.1, user: { jaw, tooth: i } }); q.only = small; q.art = M['teeth' + jaw][i].art; L.push(q); }
+    const M = sim.m, nT = M.nTeeth, ps = M.pitchPx, K = PL.kind, R = PL.grip, none = () => false;
+    if (M.tryK !== PL.wear) { M.tryK = PL.wear; M.tryW = PL.wear === null ? null : tryWear(nT, PL.wear); }
+    PL.t = Date.now(); PL.T = M.toothPx; M.plates = K === 1 && !R && PL.wear === null ? '' : [K, R, PL.wear].join('.');
+    if (R === 2 && !M.stripF) {   // what the small stones meet: the floor of the valleys
+      M.stripF = []; M.stripM = [];
+      for (let i = 0; i < nT; i++) for (const [B, L, jaw] of [[M.fix, M.stripF, 'F'], [M.pit, M.stripM, 'M']]) { const q = B.addShape(quad(0, 0, 1, 0, 1, 1, 0, 1), { friction: 0.5, restitution: 0.1, user: { jaw, tooth: i } }); q.art = M['teeth' + jaw][i].art; L.push(q); }
     }
-    const wm = wearsM(sim), wf = wearsF(sim), none = () => false, big = K === 2 ? isBig(sim) : null;
-    // each plate in its own axes: at(i) gives a point s along tooth i and h out from the plate
+    const thin = thins(); for (const B of [M.fix, M.pit]) for (const s of B.shapes) if (s.user && s.user.base) s.only = thin ? none : null;   // (the plate's front is not where it was cast: the teeth's own shapes reach in behind it)
+    const isB = R === 2 ? isBig(sim) : null, small = isB && ((o) => !isB(o));
+    // each plate in its own axes: at(s, h) is a point s along tooth i and h out from the plate as it was cast
     const put = (teeth, strip, w, at0) => {
+      const node = (f, i) => i < 1 ? f(0) : i >= nT ? f(nT - 1) : (f(i - 1) + f(i)) / 2, E = (j) => plateEro(sim, w[j]), H = (j) => toothH(sim, w[j]);
       for (let i = 0; i < nT; i++) {
-        const s = teeth[i], h = toothH(sim, w[i]), e = plateEro(sim, w[i]), f = K === 3 ? faceH(sim, w, i) : null, r = K === 4 ? eatenH(sim, w, i) : null, z = f || r;
-        const key = (K === 1 ? '' : K + '/') + Math.round(h * 2) + ':' + Math.round(e * 2) + (z ? ':' + Math.round(z[0] * 2) + ':' + Math.round(z[1] * 2) : '');
+        const s = teeth[i], h = H(i), e = E(i), e0 = thin ? node(E, i) : e, e1 = thin ? node(E, i + 1) : e, h0 = thin ? node(H, i) : h, h1 = thin ? node(H, i + 1) : h;
+        const key = (K === 1 && !R ? '' : K + '/' + R + '/') + (thin ? [e0, e1, h0, h1, h] : [h, e]).map(v => Math.round(v * 2)).join(':');
+        s.only = isB; if (strip) strip[i].only = small || none;
         if (!force && s._k === key) continue;
-        const at = at0(i, K === 3 ? 0 : e), fl = r ? 0.17 * clamp(w[i], 0, 1) : 0, hh = Math.max(0.6, h), flat = (q) => [at(0, 0), at(0, hh * q), at(ps, hh * q), at(ps, 0)];
-        s._k = key; s.friction = grip(w[i]); s.only = big; s.flat = K === 3; s.eaten = K === 4; s.body.dirty = true;
-        if (f) { const v = [at(0, 0), at(0, f[0]), at(ps, f[1]), at(ps, 0)]; setTooth(s, v, v); }
-        else { const v = [at(ps * 0.06, r ? e - r[0] : 0), at(ps * (0.36 - fl), hh), at(ps * (0.64 + fl), hh), at(ps * 0.94, r ? e - r[1] : 0)]; setTooth(s, v, K === 2 ? v : flat(SKIN)); }
-        if (K === 2) { strip[i].setVerts(flat(VALLEY)); strip[i].friction = s.friction; }
+        const at = at0(i), m = (v) => Math.max(0.6, v), hh = m(h), fl = thin ? 0.2 * clamp(w[i], 0, 1) : 0, in_ = thin ? 14 : 0;
+        // the face the stones meet, k(t) of the way out to the tips
+        const face = (k) => { const a = -e0 - in_, b = -e1 - in_; return [at(0, a), at(0, m(h0) * k(i / nT) - e0), at(ps, m(h1) * k((i + 1) / nT) - e1), at(ps, b)]; };
+        const skin = R === 1 ? (t) => BITE + (SKIN - BITE) * Math.pow(t, 1.5) : () => SKIN;
+        s._k = key; s.friction = grip(w[i]); s.flat = K === 3; s.eaten = thin; s.body.dirty = true;
+        const v = K === 3 ? [at(0, -e0), at(0, m(h0) - e0), at(ps, m(h1) - e1), at(ps, -e1)] : [at(ps * 0.06, -e0), at(ps * (0.36 - fl), hh - e), at(ps * (0.64 + fl), hh - e), at(ps * 0.94, -e1)];
+        setTooth(s, v, R === 2 ? (thin && h < 1.5 ? face(skin) : v) : face(skin)); if (R === 2) { strip[i].setVerts(face(() => VALLEY)); strip[i].friction = s.friction; }
       }
-      if (strip) for (const q of strip) if (K !== 2) q.only = none; else if (q.only === none) { const b = isBig(sim); q.only = (o) => !b(o); }
     };
     // fixed jaw: teeth face left
-    put(M.teethF, M.stripF, wf, (i, e) => { const x0 = G.FX + e, y0 = G.TOP + i * ps; return (s, h) => ({ x: x0 - h, y: y0 + s }); });
+    put(M.teethF, M.stripF, wearsF(sim), (i) => { const x0 = G.FX, y0 = G.TOP + i * ps; return (s, h) => ({ x: x0 - h, y: y0 + s }); });
     // along the swing jaw face, in pitman-local coordinates
-    put(M.teethM, M.stripM, wm, (i, e) => { const s0 = (i + 0.5) / nT * M.faceLen - ps / 2, bx = M.Ft.x + M.fu.x * s0 - M.fn.x * e, by = M.Ft.y + M.fu.y * s0 - M.fn.y * e; return (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h }); });
+    put(M.teethM, M.stripM, wearsM(sim), (i) => { const s0 = (i + 0.5) / nT * M.faceLen - ps / 2, bx = M.Ft.x + M.fu.x * s0, by = M.Ft.y + M.fu.y * s0; return (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h }); });
   }
 
   // ---------- kinematics ----------
