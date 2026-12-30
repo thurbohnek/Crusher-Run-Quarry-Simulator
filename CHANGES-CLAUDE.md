@@ -1,5 +1,15 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – bedre opplæring for dem som vil (beta)
+- Bakgrunn: anmeldelsene fra CAC 35 og 18NakedCowboyz i App Store. IKKE på live ennå. Når det er på live: si fra til den felles chatten med hash, så 18NakedCowboyz får nytt svar.
+- To turer på kontoret, `src/game.js` `tourCheck`/`tourStart`/`tourSteps`: «Your screening plant» (6 steg) og «Your secondary crusher» (6–8 steg). De bruker spillerens egne ordrer og tall: før og nå per skift, ordren han ikke lenger kan lage og hva den koster å avbestille, hva en ordre trenger, spalten.
+- Tilbys én gang på et kort: rett etter kjøpet, eller neste gang på kontoret for dem som alt eier maskinen. «No thanks» og «Skip» huskes (`save.tut.tour_sikt`, `tour_sec`). Turene ligger alltid i Handbook. Ingenting er nytt for en ny spiller før han kjøper sikteverket.
+- Sju leksjoner med bilde i Handbook (`src/learn.js`), med ✓ på dem som er lest: spalte, mating og amperemeter, plater, sikteverk, kjegle, flisighet, ordrer og frister. Tall for spillerens eget anlegg der det finnes. Også fra tittelskjermen og pausemenyen (klokka står).
+- «Show the tips again» viser turene på nytt; hakene for leste leksjoner blir.
+- Statistikk `tutorial`, `step`: `sikt-offer`, `sikt-no`, `sikt`, `sikt-skip` (+ `n` = steget han gikk fra), `sikt-done`, det samme med `sec`, `lesson-<id>`, og nå også `office-done/-skip` og `shift-done/-skip`.
+- Alle 8 språk. Test: `learn_test` (sjekker også at det som sies stemmer med reglene i koden; `node test/learn_test.js <mappe> <språk>`).
+
+
 ## 30.12.2026 – tre slags plater å prøve i kjeften (bare beta-telefon)
 - Knappene PLATE og SLITASJE (`tools/platetest.js`) bytter mens kjeften går: 1 tenner som nå, 2 tennene biter (stein over 1,6 × tannavstanden henger på tennene, mindre stein sklir mellom rillene og bak dem), 3 glatt plate sett fra siden, som blir tynnere der den slites. Slitasje: mine / halvslitt / utslitt.
 - Bare det som vises og kjennes: platene i lagringen røres ikke, og spillerne har plate 1. Ørjan velger hvilken som skal bli i spillet, så fjernes de andre.

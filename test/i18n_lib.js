@@ -60,12 +60,12 @@ function cone(bare, stock, o = {}) { const s = mid(); s.econ = 6; s.whatsNew6 = 
 
 async function open(b, save, o = {}) {
   const ctx = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, deviceScaleFactor: o.dpr || 1, hasTouch: true, isMobile: true, locale: o.locale || 'en-US' });
-  await ctx.addInitScript(([sv, ex, lang, tour, card]) => {
-    try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('rc_kit.dev', '1'); if (sv) localStorage.setItem('rc_save_v5', sv); if (ex) localStorage.setItem('rc_shift', ex); if (lang) localStorage.setItem('rc_lang', lang); if (!card) localStorage.setItem('rc_look_card', '1'); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
+  await ctx.addInitScript(([sv, ex, lang, tour, card, news]) => {
+    try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('rc_kit.dev', '1'); if (sv) localStorage.setItem('rc_save_v5', sv); if (ex) localStorage.setItem('rc_shift', ex); if (lang) localStorage.setItem('rc_lang', lang); if (!card) { localStorage.setItem('rc_look_card', '1'); localStorage.setItem('rc_news', news); } sessionStorage.setItem('seeded', '1'); } } catch (e) {}
     if (!tour) window.RC_NOTOUR = 1;
     Math.random = () => 0.37;   // the same weather and offers every time
     window.__canvas = new Set(); const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__canvas.add(String(t)); return f.call(this, t, ...a); };
-  }, [save ? JSON.stringify(save) : null, o.shift ? JSON.stringify(o.shift) : null, o.lang || null, !!o.tour, !!o.card]);
+  }, [save ? JSON.stringify(save) : null, o.shift ? JSON.stringify(o.shift) : null, o.lang || null, !!o.tour, !!o.card, /NEWS_ID = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '../src/game.js'), 'utf8'))[1]]);
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   const body = fs.readFileSync(o.html || HTML, 'utf8');
   await p.route('**/*', r => r.abort());   // nothing leaves the machine
@@ -110,6 +110,9 @@ async function tour(b, o, see) {
     for (let i = 0; i < 9 && await p.evaluate(() => !document.getElementById('coach').classList.contains('hidden')); i++) { await see('tour-shift' + i, p); await p.click('#coachNext'); await p.waitForTimeout(80); }
     await p.click('#tPry'); await p.waitForTimeout(100); await see('shift-pry', p); await p.click('#bPause'); await p.waitForTimeout(80); await see('pause', p); await p.click('#bSetP'); await p.waitForTimeout(80); await see('pause-settings', p); await p.click('#bSetBk'); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(500); await see('report1', p); await p.click('#bOff'); await p.waitForTimeout(300); await p.cards(); await tabs(p, 'day2'); }, { tour: true });
   await T(small(), async (p) => { await p.click('#bCont'); await p.waitForTimeout(300); await tabs(p, 'small'); });
+  // the tours of the screening plant and of the cone, and the lessons
+  await T(mid(), async (p) => { await p.click('#bCont'); for (const k of ['sikt', 'sec']) { await p.waitForSelector('#tourGo', { timeout: 9000 }); await see('tour-offer-' + k, p); await p.click('#tourGo'); await p.waitForTimeout(150); for (let i = 0; i < 12 && await p.evaluate(() => !document.getElementById('coach').classList.contains('hidden')); i++) { await see(`tour-${k}${i}`, p); await p.click('#coachNext'); await p.waitForTimeout(120); } }
+    await p.click('[data-t="hb"]'); await see('learn', p); await p.click('[data-lesson="gap"]'); for (let i = 0; i < 7; i++) { await p.waitForTimeout(80); await see('lesson' + i, p); await p.click('#bLsNext'); } }, { tour: true });
   await T(Object.assign(mid(), { lastSeen: Date.now() - 6 * 3.6e6 }), async (p) => { await see('title-company', p); await p.click('#bCont'); await p.waitForTimeout(400); await see('away', p); await p.cards(); await tabs(p, 'mid');
     await p.click('#bShift'); await p.waitForTimeout(1500); await p.click('#tFeed'); await p.waitForTimeout(3500); await see('mid-shift', p); await p.click('#bView'); await p.waitForTimeout(900); await see('mid-shift-all', p); await p.click('#tMotor'); await p.waitForTimeout(400); await see('mid-shift-stop', p); await quit(p); await see('mid-report', p); });
   await T(late(), async (p) => { await p.click('#bCont'); await p.waitForTimeout(400); await p.cards(); await tabs(p, 'late'); await p.click('#bShift'); await p.waitForTimeout(1500); await p.click('#tFeed'); await p.waitForTimeout(2500); await p.click('#cPlus'); await p.waitForTimeout(200); await see('late-shift', p);

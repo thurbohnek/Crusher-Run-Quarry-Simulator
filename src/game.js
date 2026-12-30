@@ -376,10 +376,25 @@
     else jawSay(sim.steelIn(true) ? 'There is steel in the jaw. Lift it out with the chain, then Start.' : M.state === 'trip' || sim.across() ? 'The jaw is full of rock. Tap Clear, then Start.' : 'The crusher stands still. Tap Start.', 5000);
   }
   // coach marks: a spotlight on one control and a short line, for the first office visit and the first shift
-  function coach(steps, done) {
+  // o.tour: a tour the player has asked for (tourStart): steps may open a tab (pre), carry a picture (pic), and go back; a tap beside the buttons does nothing
+  function coach(steps, done, o = {}) {
     const ov = $('coach'), hole = $('coachHole'), bub = $('coachBub'); let i = -1, cur = null;
     const place = () => {
-      const st = steps[i], el = st.el ? $(st.el) : null, wr = wrap.getBoundingClientRect();
+      const st = steps[i]; if (st.pre) st.pre();
+      const el = !st.el ? null : typeof st.el === 'function' ? st.el() : $(st.el), wr = wrap.getBoundingClientRect();
+      $('coachPic').innerHTML = st.pic || ''; $('coachPrev').classList.toggle('hidden', !o.tour || !i); $('coachNo').textContent = o.tour ? `${i + 1}/${steps.length}` : '';
+      if (o.tour) {
+        $('coachTxt').textContent = st.text; $('coachNext').textContent = i === steps.length - 1 ? 'Got it' : 'Next'; I18N.flush(); cur = null;
+        const bh = bub.offsetHeight, H = wr.height, m = 10, s = $('ovMain'), head = s.querySelector('.sticktop'), foot = s.querySelector('.foot'), inFoot = el && foot && foot.contains(el), inHead = el && head && head.contains(el);
+        bub.style.top = ''; bub.style.bottom = ''; ov.classList.toggle('dim', !el); $('coachSkip').classList.toggle('hidden', i === steps.length - 1);
+        if (!el) { hole.style.display = 'none'; bub.style.top = Math.max(m, (H - bh) / 2) + 'px'; return; }
+        // the thing itself goes right under the money and the tabs, and the words below it: nothing covers what they are about
+        if (!inFoot && !inHead) s.scrollTop += el.getBoundingClientRect().top - (head ? head.getBoundingClientRect().bottom : wr.top) - 16;
+        const r = el.getBoundingClientRect(), top = r.top - wr.top - 8, low = inFoot ? H - 2 : Math.min(H - bh - m * 2 - 6, r.bottom - wr.top + 8), y0 = Math.max(2, top), y1 = Math.max(y0 + 44, Math.min(H - 2, low, r.bottom - wr.top + 8)), x0 = Math.max(2, r.left - wr.left - 8), x1 = Math.min(wr.width - 2, r.right - wr.left + 8);
+        Object.assign(hole.style, { display: 'block', left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+        if (y1 + bh + m * 2 <= H) bub.style.top = y1 + m + 'px'; else if (y0 - bh - m >= 0) bub.style.top = y0 - bh - m + 'px'; else bub.style.bottom = m + 'px';
+        return;
+      }
       if (el && !el.classList.contains('hidden')) {
         const r = el.getBoundingClientRect(), pad = 8;
         // the frame stays inside the board, so its border is not cut off at the screen edge (gauges, tools, tab bar)
@@ -392,10 +407,13 @@
       $('coachTxt').textContent = st.text; $('coachNext').textContent = st.btn || (i === steps.length - 1 ? 'Got it' : 'Next');
     };
     const holdClock = mode === 'shift', wasPaused = paused; if (holdClock) paused = true; // PTL M-05
-    const next = () => { i++; if (i >= steps.length) { ov.classList.add('hidden'); ov.onclick = null; if (holdClock && mode === 'shift') paused = wasPaused; done && done(); return; } ov.classList.remove('hidden'); place(); };
+    let skipped = -1;
+    const next = () => { i++; if (i >= steps.length) { ov.classList.add('hidden'); ov.classList.remove('dim'); $('coachSkip').classList.remove('hidden'); ov.onclick = null; if (holdClock && mode === 'shift') paused = wasPaused; done && done(skipped); return; } ov.classList.remove('hidden'); place(); };
     ov.onclick = (e) => {
-      if (e.target.id === 'coachSkip') { i = steps.length; next(); return; }
+      if (e.target.id === 'coachSkip') { skipped = i + 1; i = steps.length; next(); return; }
+      if (e.target.id === 'coachPrev') { i -= 2; next(); return; }
       if (e.target.id === 'coachNext') { const go = steps[i] && steps[i].go; next(); if (go) go(); return; }
+      if (o.tour) return;
       if (cur) { const wr = wrap.getBoundingClientRect(), x = e.clientX - wr.left, y = e.clientY - wr.top; if (x >= cur.r.x0 && x <= cur.r.x1 && y >= cur.r.y0 && y <= cur.r.y1) { const el = cur.el; next(); el.click(); return; } }
       next();
     };
@@ -409,7 +427,7 @@
       { el: 'tabsBar', text: 'Overview shows how it is going. Orders is where customers ask for material. Workshop is daily maintenance and the jaw setting. Equipment is where you invest.' },
       save.hist.length ? { el: 'bShift', text: 'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.' }
         : { el: 'bShift', text: 'Next step: your first shift. It is a short training shift, and a goal card in the top left corner tells you what to do. The office can wait until after.', btn: 'Start first shift', go: () => { if (mode === 'office') startShift(); } }
-    ]);
+    ], told('office'));
   }
   function shiftCoach() {
     if (!save || mode !== 'shift' || paused || save.tut.coachShift || (window.RC_NOTOUR && DEV())) return;
@@ -421,7 +439,43 @@
       { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.' },
       { el: 'tHammer', text: 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.' },
       { el: 'goal', text: 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.' }
-    ]);
+    ], told('shift'));
+  }
+  // how a tour ended, for the play stats: seen to the end, or left at a step
+  const told = (id) => (n) => studioEv('tutorial', n > 0 ? { step: id + '-skip', n } : { step: id + '-done' });
+
+  // ---------- the tours of the screening plant and of the secondary crusher (src/learn.js; Ørjan, 30.12.2026). Asked once, when he has one and has not seen
+  // the tour, also if he bought it long ago; always there in the Handbook. All of it on his own orders and numbers ----------
+  const mixBars = (L) => { const mx = Math.max(...L.map(x => x[1])); return `<div class="lbar">${L.slice(0, 5).map(([k, t]) => `<span>${PRODUCTS[k].name}</span><i style="width:${Math.max(3, t / mx * 100)}%;background:${Learn.COLOR[k] || '#9a9184'}"></i><b>${tt(t)} t</b>`).join('')}</div>`; };
+  function tourSteps(id) {
+    const sikt = id === 'sikt', T = TIERS[save.tier], go = (t) => () => { if (tab !== t) { tab = t; renderOffice(); } }, card = (o) => () => document.querySelector(`[data-od="${o.id}"]`), S = [];
+    S.push({ el: null, pic: `<span class="lab">Before, each shift</span>${mixBars(Learn.before(save, id))}<span class="lab">Now, each shift</span>${mixBars(Learn.after(save, id))}`,
+      text: sikt ? 'The same stone, sold in another way. The screen splits it by size, and each size is a product of its own.' : 'The coarse stone is crushed once more. The fine stone is split too, so you no longer make 0/32.' });
+    if (!sikt && Career.hasCone(save)) { const m = Career.coarseMode(save); S.push({ pre: go('overview'), el: 'today', text: m === 'crew' ? 'The crew runs this crusher while you run the jaw. You can also save the coarse stone, and crush it yourself another day.' : m === 'save' ? 'The coarse stone is saved on a pile now. When there is enough, choose the crusher here and crush it yourself.' : 'The coarse stone is sold as it is now. Choose Save it for me, and you can crush it yourself.' }); }
+    const bad = Learn.lost(save), b = bad[0], good = save.contracts.find(c => !bad.includes(c)) || save.offers.find(o => Career.checklist(save, o).state !== 'cant');
+    if (b) { const C = Career.cancelTerms(save, b.id); S.push({ pre: go('orders'), el: card(b), text: `You no longer make ${PRODUCTS[b.key].name}. ${bad.length > 1 ? `${bad.length} of your orders ask for stone you no longer make.` : 'This order asks for it.'} Only what lies in stock can be delivered. ${C.fee ? `To cancel this one costs ${kr(C.fee)} and some reputation.` : 'You can cancel this one for free.'}${b.key === 'f032' && Career.hasCone(save) ? ' Or choose Sell it for a shift: then you make 0/32 again.' : ''}` }); }
+    else S.push({ pre: go('orders'), el: 'hReq', text: sikt ? 'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.' : 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.' });
+    const fi = !sikt && save.contracts.concat(save.offers).find(o => o.fi && o !== b), flat = fi && `FI ≤ ${fi.fi} is a limit for flat stones. Flatter ones are paid 20% less.`;
+    if (good) S.push({ pre: go('orders'), el: card(good), text: (save.contracts.includes(good) ? 'This is what an order needs. ✓ is fine. ✕ is what to change, often with a button that does it for you.' : 'You can make this one. Tap a request, and you see all it needs before you accept it.') + (fi === good && flat ? ' ' + flat : '') });
+    if (fi && fi !== good) S.push({ pre: go('orders'), el: card(fi), text: flat });
+    const pct = (c) => Math.round(Learn.share(Learn.alone(save), c, 'f032') * 100);
+    S.push({ pre: go('workshop'), el: 'gapSet', text: sikt ? `The gap still sets the size. At ${T.css[0]} mm about ${pct(T.css[0])}% of your stone becomes 0/32, at ${T.css[1]} mm about ${pct(T.css[1])}%. The rest is coarser.` : 'The gap of the jaw still counts. A big gap gives more tonnes, but coarser stone and more work for the next crusher.' });
+    S.push({ pre: go('workshop'), el: 'gapWant', text: Career.gapNeeds(save).length ? 'Here you see which gap your orders need. When one has ✕, tap Set and it is right.' : 'When you have accepted an order that depends on the gap, you see here what to set.' });
+    S.push({ el: () => { const e = document.querySelector('#tabsBar [data-t="hb"]'), t = $('tabsBar'); if (e) t.scrollLeft = e.offsetLeft - 20; return e; }, text: 'That was it. This tour is under Handbook, with short lessons on the rest of the quarry.' });
+    return S;
+  }
+  function tourStart(id) {
+    if (!save || mode !== 'office') return; const back = tab, end = told(id); save.tut['tour_' + id] = 1; Career.store(save); studioEv('tutorial', { step: id }); clearNotices(); tq.length = 0; $('toast').classList.remove('show'); tCur = null;
+    coach(tourSteps(id), (n) => { end(n); if (mode !== 'office') return; tab = back; renderOffice(); setTimeout(tourCheck, 900); }, { tour: true });
+  }
+  function tourCheck() {
+    if (!save || mode !== 'office' || fin || $('tourCard') || (window.RC_NOTOUR && DEV())) return; const L = Learn.waiting(save); if (!L.length) return;
+    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || $('tourCard') || !$('coach').classList.contains('hidden')) { setTimeout(tourCheck, 1000); return; }
+    const d = document.createElement('div'), t = L[0], sikt = t.id === 'sikt', shut = () => d.remove(); d.id = 'tourCard'; $('ovMain').parentNode.appendChild(d);
+    d.innerHTML = `<div class="pad"><h2>${t.name}</h2>${sikt ? Learn.PIC.screen() : Learn.PIC.cone()}<p class="lead">${sikt ? 'It changes what you make and which orders you can take. Want to see how, on your own orders?' : 'It turns coarse stone into chippings, and you get new orders to choose from. Want to see how?'}</p><button class="btn pri" id="tourGo">Show me (1 minute)</button><button class="btn" id="tourNo">No thanks</button><p class="muted">You find it under Handbook whenever you want.</p></div>`;
+    studioEv('tutorial', { step: t.id + '-offer' }); I18N.flush();
+    $('tourGo').onclick = () => { shut(); tourStart(t.id); };
+    $('tourNo').onclick = () => { for (const x of L) save.tut['tour_' + x.id] = 2; Career.store(save); studioEv('tutorial', { step: t.id + '-no' }); shut(); };
   }
 
   // ---------- title ----------
@@ -511,7 +565,7 @@
     renderOffice();
     Render.prewarm(save, Career.weather(save, save.day));   // the next shift's sky, quarry face and tiles, in idle time
     setTimeout(officeCoach, 350); setTimeout(() => idleDo(prepIdle), 1500);
-    setTimeout(lookCheck, 500); setTimeout(whatsNewCheck, 700); setTimeout(newsCheck, 900);
+    setTimeout(lookCheck, 500); setTimeout(whatsNewCheck, 700); setTimeout(newsCheck, 900); setTimeout(tourCheck, 1300);
   }
   // A redraw after a purchase or a setting keeps the place you were at; only a new tab starts at the top.
   // (Setting innerHTML empties the scroller for a moment, and the browser snaps it back to the top.)
@@ -834,10 +888,10 @@
       <h3>Gap (CSS): sets the stone size</h3>
       <div class="card">
         <div class="d">Small gap: fine stone, fewer tonnes. Big gap: coarse stone, more tonnes.${save.up.kjegle || save.up.hsi ? ` A wide setting gives more tonnes but coarser stone, and more work for the ${save.up.kjegle ? 'cone' : 'impact crusher'} behind it; a tight one gives it spare room.` : ''}</div>
-        ${gapBar()}<input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">
-        <div class="row" style="justify-content:space-between"><b id="cssV">${save.css} mm</b><span class="spec" id="cssP">${makes()}</span></div>
+        <div id="gapSet">${gapBar()}<input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">
+        <div class="row" style="justify-content:space-between"><b id="cssV">${save.css} mm</b><span class="spec" id="cssP">${makes()}</span></div></div>
         ${Career.gapOff(save) ? `<div class="row" id="cssOpen" style="justify-content:space-between"><span class="spec">Worn open to ${Math.round(save.css + Career.gapOff(save))} mm</span><button class="btn sm pri" id="bShim">Set back to ${save.css} mm</button></div>` : ''}
-        <div class="gneed"><div class="lab">What your orders need</div><div id="gapNeed">${gapRows()}</div></div>
+        <div class="gneed" id="gapWant"><div class="lab">What your orders need</div><div id="gapNeed">${gapRows()}</div></div>
       </div>
       <h3>Jaw plates (manganese steel)</h3>
       <div class="card">
@@ -1065,7 +1119,7 @@
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
     el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
-    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(CONE_IDS.includes(id) ? 'Delivered and installed. To run it yourself, choose Cone before you start a shift.' : 'Delivered and installed.', CONE_IDS.includes(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
+    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(CONE_IDS.includes(id) ? 'Delivered and installed. To run it yourself, choose Cone before you start a shift.' : 'Delivered and installed.', CONE_IDS.includes(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); if (r === 'ok') setTimeout(tourCheck, 900); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -1147,7 +1201,25 @@
       </dl></div>`;
   }
   const howBtn = '<div class="row"><button class="btn sm pri" id="bHowTo">Contracts: how to ›</button></div>';
-  function tabBook(el) { el.innerHTML = howBtn + bookHTML(); $('bHowTo').onclick = () => howTo(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); }
+  // the lessons: a list with what he has read ticked off, and one page for each (src/learn.js)
+  const lessonsRead = () => Learn.LESSONS.filter(l => save && save.tut['l_' + l.id]).length;
+  function learnHTML() {
+    const tours = save && mode === 'office' ? Learn.TOURS.filter(t => t.has(save)) : [];
+    return `<h3>Learn it step by step${save ? ` · ${lessonsRead()}/${Learn.LESSONS.length}` : ''}</h3>${tours.map(t => `<button class="btn sm lless tr" data-tour="${t.id}"><i>▶</i><b>${t.name}</b><span class="spec">Tour</span></button>`).join('')}
+      ${Learn.LESSONS.map(l => { const d = save && save.tut['l_' + l.id]; return `<button class="btn sm lless ${d ? 'ok' : ''}" data-lesson="${l.id}"><i>${d ? '✓' : '○'}</i><b>${l.name}</b></button>`; }).join('')}<h3>More to read</h3>`;
+  }
+  function wireLearn(el, redraw) {
+    el.querySelectorAll('[data-lesson]').forEach(b => b.onclick = () => lesson(el, Learn.LESSONS.findIndex(l => l.id === b.dataset.lesson), redraw));
+    el.querySelectorAll('[data-tour]').forEach(b => b.onclick = () => { if (tapOk()) tourStart(b.dataset.tour); });
+  }
+  function lesson(el, i, back) {
+    const L = Learn.LESSONS, l = L[i], own = save && l.own ? l.own(save) : null, st = document.querySelector('#ovMain .sticktop'); if (save) { save.tut['l_' + l.id] = 1; Career.store(save); } studioEv('tutorial', { step: 'lesson-' + l.id });
+    el.innerHTML = `<button class="btn sm odback" id="bOdBack">‹ Back</button><div class="lesson"><h2>${l.name}</h2>${Learn.PIC[l.id]()}${l.lines.map(t => `<p>${t}</p>`).join('')}
+      ${own ? `<div class="card"><div class="lab">${own[0]}</div><div class="ledger">${own[1].map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div></div>` : ''}
+      ${i + 1 < L.length ? `<span class="lab">Next lesson</span><button class="btn pri" id="bLsNext">${L[i + 1].name}</button>` : '<button class="btn pri" id="bLsNext">Done</button>'}</div>`;
+    $('bOdBack').style.top = (st ? st.offsetHeight : 0) + 'px'; $('bOdBack').onclick = back; $('bLsNext').onclick = () => i + 1 < L.length ? lesson(el, i + 1, back) : back(); I18N.flush(); $('ovMain').scrollTop = 0;
+  }
+  function tabBook(el) { el.innerHTML = learnHTML() + howBtn + bookHTML(); wireLearn(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); $('bHowTo').onclick = () => howTo(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); }
   // ---------- settings ----------
   // Shop (studio kit runtime/40-ads.js, 45-iap.js): hidden until the server switches store_*/ads_* are on (admins see them)
   // and the app build has the RevenueCat/AdMob plugins. Products without a store price are never shown.
@@ -1209,14 +1281,14 @@
   function newsCheck() {
     let seen = true; try { seen = localStorage.getItem('rc_news') === NEWS_ID; } catch (e) {}
     if (seen || !save || mode !== 'office' || fin || !(save.stats.days >= 1) || (window.RC_NOTOUR && DEV())) return;
-    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { setTimeout(newsCheck, 1000); return; }
+    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || $('tourCard') || !$('coach').classList.contains('hidden')) { setTimeout(newsCheck, 1000); return; }
     let had = false; try { had = localStorage.getItem('rc_look_card') === '1'; if (had) localStorage.setItem('rc_news', NEWS_ID); } catch (e) {} if (had) newsCard(true);
   }
   let lookSeen = false;
   function lookCheck() {   // once for everybody who played before: there are two looks, and one can switch any time
     let seen = lookSeen; try { seen = seen || localStorage.getItem('rc_look_card') === '1'; } catch (e) {}
     if (seen || !save || mode !== 'office' || fin || !(save.stats.days >= 1) || (window.RC_NOTOUR && DEV())) return;
-    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { setTimeout(lookCheck, 1000); return; }
+    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || $('tourCard') || !$('coach').classList.contains('hidden')) { setTimeout(lookCheck, 1000); return; }
     lookSeen = true; try { localStorage.setItem('rc_look_card', '1'); localStorage.setItem('rc_news', NEWS_ID); } catch (e) {}
     const d = document.createElement('div'); d.id = 'lookCard'; $('ovMain').parentNode.appendChild(d);
     const draw = () => {
@@ -1298,7 +1370,7 @@
     if ($('sPriv')) $('sPriv').onclick = () => { const k = window.Studio; if (adChoices()) k.ads.privacy(); };
     if ($('sStats')) $('sStats').onclick = () => { Studio.stats.setEnabled(!Studio.stats.enabled()); redraw(); };
     if ($('sEcon')) $('sEcon').onclick = () => upgradeDialog('settings');
-    if ($('sTut')) $('sTut').onclick = () => { save.tut = { again: 1 }; Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
+    if ($('sTut')) $('sTut').onclick = () => { { const read = {}; for (const k in save.tut) if (/^l_/.test(k)) read[k] = 1; save.tut = Object.assign({ again: 1 }, read); } Career.store(save); toast('The tips and the guided tour will show again.', 2600, 'good'); };
     if ($('sDel')) { let armed = false; $('sDel').onclick = () => { if (!armed) { armed = true; $('sDel').textContent = 'Really delete?'; $('sDelTxt').textContent = 'Tap again to delete the company for good.'; return; } Career.wipe(); save = null; title(); }; }
   }
   function settings(back) {
@@ -1309,8 +1381,8 @@
   }
   function handbook(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
-    ov.innerHTML = `<div class="pad" id="bookP"><h2>Handbook</h2>${howBtn}${bookHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;   // Back stays on screen
-    $('bBk').onclick = back; $('bHowTo').onclick = () => howTo($('bookP'), () => handbook(back));
+    ov.innerHTML = `<div class="pad" id="bookP"><h2>Handbook</h2>${learnHTML()}${howBtn}${bookHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;   // Back stays on screen
+    $('bBk').onclick = back; $('bHowTo').onclick = () => howTo($('bookP'), () => handbook(back)); wireLearn($('bookP'), () => handbook(back));
   }
 
   // ---------- shift ----------
@@ -1539,7 +1611,7 @@
   function whatsNewCheck() {
     if (!save || !Career.whatsNewDue(save)) return;
     if (mode !== 'office' || fin) return;   // never in a shift, on the report or in the finale
-    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
+    if ($('adCard') || $('wnCard') || $('lookCard') || $('newsCard') || $('tourCard') || !$('coach').classList.contains('hidden')) { if (wnTries++ < 60) setTimeout(whatsNewCheck, 1000); return; }   // after the card that is open now
     save.whatsNew6 = 'seen'; Career.store(save); studioEv('whatsnew', { day: save.day });
     upgradeDialog('new');
   }
@@ -1729,6 +1801,7 @@
     if (kitDlg()) return true;   // a studio kit dialog is open: leave the game as it is
     if ($('newsOk')) { $('newsOk').click(); return true; }
     if ($('langOk')) { $('langOk').click(); return true; }
+    if ($('tourNo')) { $('tourNo').click(); return true; }
     if ($('lookOk')) { $('lookOk').click(); return true; }
     if ($('wnLater')) { $('wnLater').click(); return true; }
     if ($('adCardOk')) { $('adCardOk').click(); return true; }
