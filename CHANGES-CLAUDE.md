@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – sluppet til alle (Ørjan 21.27: «Push til live»)
+- Alt fra betaen er med, unntatt HSI, som er låst uten betakanalen: ny knusing, plater som slites, ingen steiner fra intet, samme stein på båndet, spaltehjelp, turer og leksjoner, styrebu, ingen planlagte hendelser, «What's new»-kort.
+- Til den felles chatten: opplæringen er nå ute, så 18NakedCowboyz kan få nytt svar. Samsun52 skal ikke besvares.
+
+
 ## 30.12.2026 – nettsiden: Google Play-knapp (felles chat, live `de7c0f5` + main)
 - `android.playLive` er nå true i `studio.config.json`: siden på studio.grane.app lenker til Google Play i stedet for «Android: coming soon». Ingenting endres i selve spillet eller appene.
 ## 30.12.2026 – ingen steiner fra intet, og samme stein på båndet (Ørjan 19.52 og 20.07; beta)
