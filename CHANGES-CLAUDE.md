@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – tastatursnarveier ut av Handbook (beta)
+- Spillet er for telefon og nettbrett (Ørjan). Linja «Keyboard» i Handbook er borte. Snarveiene virker fortsatt med et tastatur, og oversettelsene ligger igjen til en eventuell PC-versjon.
+
+
 ## 30.12.2026 – bedre opplæring for dem som vil (beta)
 - Bakgrunn: anmeldelsene fra CAC 35 og 18NakedCowboyz i App Store. IKKE på live ennå. Når det er på live: si fra til den felles chatten med hash, så 18NakedCowboyz får nytt svar.
 - To turer på kontoret, `src/game.js` `tourCheck`/`tourStart`/`tourSteps`: «Your screening plant» (6 steg) og «Your secondary crusher» (6–8 steg). De bruker spillerens egne ordrer og tall: før og nå per skift, ordren han ikke lenger kan lage og hva den koster å avbestille, hva en ordre trenger, spalten.
