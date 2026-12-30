@@ -337,6 +337,11 @@ const Machine = (() => {
   }
 
   // ---------- crushing ----------
+  // A stone is not broken by the force alone but by how far it has been squeezed (Ørjan, 30.12.2026: it burst as soon as it touched the others, high up; in films it is
+  // worked down between the plates, cracks, and goes near the bottom). YIELD: the share of its own size it must be pressed together. In a row of stones the others give way
+  // as well, so each gets only a part of the stroke; teeth worn blunt press on a wide spot and must go further. High up, where it lies loose, it takes many strokes
+  // (YTOP); in the narrow part it is held fast and goes at once (YLOW). Set so that a jaw makes nearly the tonnes it made before (EST)
+  const YTOP = 0.3, YLOW = 0.03, ROW = 0.5, BLUNT = 8;
   // after the physics step: find rocks nipped between the jaws (directly or through other rocks)
   function crushStep(sim, dt) {
     const M = sim.m, pit = M.pit, fix = M.fix;
@@ -388,14 +393,14 @@ const Machine = (() => {
       const Fav = T.Fmax * (0.75 + 0.25 * pos) * (0.6 + 0.4 * w01) * sim.health;
       // the weakest rock in the chain breaks first (stone-on-stone crushing)
       // loose small pieces are not carrying the load; fresh fragments need a moment to settle
-      const gapHere = gapAtY(sim, yy);
+      const gapHere = gapAtY(sim, yy), wa = (a, i) => clamp(a && i != null && a[i] || 0, 0, 1), worn = (wa(sim.save.wearM, cm.tooth) + wa(sim.save.wearF, cf.tooth)) / 2;
       let weak = null, wF = Infinity, weak2 = null, wF2 = Infinity;
       // steel anywhere in the load path cannot give way
       const steelB = chain.find(b => b.rock.steel);
       for (const b of chain) {
         if (b.rock.steel) continue;
         const r = b.rock;
-        const F = Rocks.Fcrit(r, ang);
+        const F = Rocks.Fcrit(r, ang) * (1 + 0.5 * worn);
         if (F < wF2) { wF2 = F; weak2 = b; }
         if ((chain.length > 1 && r.minW / sim.mmpx < gapHere * 0.28) || sim.time - r.born < 0.15) continue;
         if (F < wF) { wF = F; weak = b; }
@@ -419,10 +424,13 @@ const Machine = (() => {
       for (const b of chain) done.add(b);
       const r = weak.rock;
       if (wF <= Fav) {
-        r.crushT += dt * clamp((Fav / wF - 1) * 10 + 1.2, 0, 40);
+        const need = Math.max(3, r.De / sim.mmpx) * lerp(YTOP, YLOW, clamp((pos - 0.15) / 0.6, 0, 1)) * (1 + ROW * (chain.length - 1)) * (1 + BLUNT * worn); r.crushT += cm.vn * dt / need * Math.pow(clamp(Fav / wF, 1, 6), 0.25); r.nipT = sim.time;
         r.nipped = 2;
         // visible cracking before it goes
         if (r.crushT > 0.35 && r.stage === 0) { r.stage = 1; sim.crackRock(weak, ang); }
+        else if (r.crushT > 0.7 && r.stage === 1) { r.stage = 2; sim.crackRock(weak, ang + 0.5 - sim.rng()); }
+        // each stroke grinds a little grit off where the teeth hold it
+        if (yy < G.TOP + (G.BOT - G.TOP) * 0.75 && cm.vn > 20 && sim.rng() < dt * 5) { sim.emit('dust', { x: cm.x, y: cm.y, amount: 0.1, mat: r.mat.key }); sim.emit('grind', { x: cm.x, y: cm.y, mass: 0.4 }); }
         if (r.crushT >= 1) sim.crushRock(weak, { ang, cm, cf, Fav, wF });
         M.block = Math.max(M.block, 0.12 * wF / Fav);
       } else if (yy < G.TOP + (G.BOT - G.TOP) * 0.2) {

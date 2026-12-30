@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – steinen klemmes sund, og slitte plater knuser tregere (beta)
+- Kjeften: en stein ryker ikke lenger i det den er i klem (før 0,02 s). Platene må presse den sammen en viss vei. Høyt oppe tar det flere slag, nede i det trange går det med en gang. Ligger det flere steiner i rekka mellom platene, får hver bare en del av slaget. (`YTOP`, `YLOW`, `ROW` i `src/machine.js`.)
+- Det drysser litt av steinen for hvert slag, og den får en sprekk før den ryker. Færre biter øverst (høyst 3), og de spretter mye mindre.
+- Slitte plater: må presse mye lenger før steinen ryker (`BLUNT`). Før ga utslitte plater MER stein, fordi flate tenner tar mindre plass. Målt på PE-400, 70 s: nye 110 t, halvslitte ca. 100 t, nesten utslitte ca. 85 t.
+- PE-400 gir ca. 15 % færre tonn enn før med nye plater, PE-600 ca. 5 %. PE-900 og oppover er som før, og der merkes slitasjen mest på strømmen.
+
+
 ## 29.12.2026 – Lettere å skjønne spalten (CSS) (Ørjan 23.53; bare beta)
 - Workshop: «Gap (CSS): sets the stone size». Under glidebryteren står hva hver ordre trenger (`Career.gapNeeds`), med ✓ eller ✕ og en knapp som stiller spalten. Med flere ordrer foreslås én innstilling som passer alle. Grønt felt over bryteren: der den første ordren er fornøyd.
 - I skiftet står «Gap 100 mm» i stedet for «CSS», og under «Order: 90 mm» (rødt) eller «✓ Fits order» (grønt).

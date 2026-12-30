@@ -25,6 +25,7 @@ Han sier spillet er «super accurate», med to innvendinger: føreren sitter van
 - De knuser mest **kalkstein**, og den er ulik fra pall til pall. **Nedre pall:** hard og sprø. **Øvre pall:** mykere, men **seig** («takes more abuse»). Det er den seige som er vanskelig for knuseren og sliter listene mest.
 - Altså: ikke hardheten, men **seigheten** avgjør i denne knuseren. En sprø stein ryker på første slag, en seig må slås flere ganger.
 - **Bruk:** hard og sprø stein går til betong, den mykere og seige til asfaltvei.
+- **Ja fra ham (30.12, 00.25):** vi kan lage kalkstein med øvre og nedre pall etter bruddet hans. Steinen fra **nedre pall selger for mer, særlig når den er vasket**.
 
 ## Slik blir det i spillet (forslag, Ørjan har ikke sagt ja til alt)
 1. Slaglister slites med tonn: snu dem (gratis, tar tid), deretter bytt. Bare når rotoren er stoppet, som kjeglens slitedeler (KNUSER-STANDARD, Slitedeler).

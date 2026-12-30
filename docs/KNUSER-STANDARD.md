@@ -114,3 +114,8 @@ Hver linje skal ha en test eller et bilde.
 
 ## Føreren og styrebua (Ørjan 29.12.2026)
 På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpningen. Ved små står han på bakken med radiostyring. Han er alltid 1,8 m, så størrelsen på knuseren synes. Hodet skal være under topplinja, og han skal være fri av panelene (`BOOTH` i `src/figure_draw.js`, `test/size_test.js`).
+
+## Knusingen (Ørjan, 30.12.2026)
+- En stein sprekker ikke fordi den lander på en annen stein. Den gnis og klemmes sund: flere slag øverst, og det meste ryker nede i kjeften.
+- Ingen eksplosjon av biter. Det drysser, steinen får en sprekk, så deler den seg, og bitene synker videre ned.
+- Slitte slitedeler skal merkes: flere slag, mer strøm og færre tonn.

@@ -254,7 +254,7 @@ class Sim {
     const a = loc(info.cm), f = loc(info.cf);
     const ratio = clamp(info.Fav / info.wF, 1, 6);
     const gapHere = Machine.gapAtY(this, (info.cm.y + info.cf.y) / 2);
-    const K = clamp(Math.round(1.2 + (2 * r.rad) / Math.max(20, gapHere) * 0.9 + (ratio - 1) * 0.3), 2, 6);
+    const low = clamp(((info.cm.y + info.cf.y) / 2 - Machine.G.TOP) / (Machine.G.BOT - Machine.G.TOP), 0, 1), K = clamp(Math.round(1.2 + (2 * r.rad) / Math.max(20, gapHere) * 0.9 + (ratio - 1) * 0.15), 2, low < 0.6 ? 3 : 5);   // (it splits in two or three, and those are worked on further down)
     const R = r.rad;
     // Most nips do not break a block straight through: the teeth bite into the corners and edges at
     // the two contacts, chips and grit come off, the block rounds and sinks a little. Only when it is
@@ -284,7 +284,7 @@ class Sim {
     const fz = { x: (info.cm.x + info.cf.x) / 2, y: (info.cm.y + info.cf.y) / 2 };
     this.emit('crush', { x: b.x, y: b.y, size: r.De, mass: r.mass, mat: mat.key, E });
     this.emit('dust', { x: fz.x, y: fz.y, amount: 0.4 + r.mass * fines * 2, mat: mat.key });
-    const kids = this.fragment(b, cells, { from: fz, kick: 60 + 25 * ratio, lift: 0.4, spin: 3, fz, finesKg: r.mass * fines }); this._src = null; return kids;
+    const kids = this.fragment(b, cells, { from: fz, kick: 20 + 6 * ratio, lift: 0.1, spin: 1, fz, finesKg: r.mass * fines }); this._src = null; return kids;
   }
 
   // slow wear by rubbing against the plates: a thin skin comes off at the contact(s) as grit
