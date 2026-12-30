@@ -118,4 +118,5 @@ På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpning
 ## Knusingen (Ørjan, 30.12.2026)
 - En stein sprekker ikke fordi den lander på en annen stein. Den gnis og klemmes sund: flere slag øverst, og det meste ryker nede i kjeften.
 - Ingen eksplosjon av biter. Det drysser, steinen får en sprekk, så deler den seg, og bitene synker videre ned.
+- Sprekken er ikke pynt: én sprekk langs trykket (`workCrack`). Den vokser bare, forsvinner aldri, og går den tvers over, deler steinen seg akkurat der (`crackCells`). Gjelder kjeft og kon; de andre knuserne skal bruke det samme når de blir ferdige.
 - Slitte slitedeler skal merkes: flere slag, mer strøm og færre tonn.

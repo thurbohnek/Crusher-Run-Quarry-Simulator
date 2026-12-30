@@ -497,7 +497,7 @@ class ConeSim {
       want[s] += Math.min(wF, Fav) * T.ring;
       if (wF > Fav) { M.block = Math.max(M.block, 0.5); continue; }
       const r = w.rock; r.crushT += dt * Math.min(34, (Fav / wF - 1) * 9 + 1.5) * (this.finer || 1) * (0.4 + 0.6 * w01); r.nipped = 2;
-      if (r.crushT > 0.35 && r.stage === 0 && r.rad > 26) { r.stage = 1; this.crackRock(w, ang); }
+      if (r.crushT > 0.35 && r.rad > 26) this.workCrack(w, ang, 0.05 + 0.8 * (Math.min(1, r.crushT) - 0.35));
       if (r.crushT >= 1) this.crush(w, { ang, cm, cf, n: chain.length, s, ratio: Fav / wF });
     }
     if (this.tramp && this.tramp.b.dead) this.tramp = null;
@@ -519,8 +519,8 @@ class ConeSim {
   crush(b, i) { if (this.lift && this.lift.b === b) return;   // (on the chain)
    
     if (b.dead) return; const r = b.rock, mat = r.mat, R = r.rad, gap = this.gapAt(b.x, b.y), rel = 2 * R / Math.max(16, gap), alone = i.n === 1, lp = (p) => b.toLocal(p.x, p.y), a = lp(i.cm), f = lp(i.cf);
-    let cells;
-    if (alone && this.rng() < 0.75) {
+    let cells = this.crackCells(r, rel > 1.5 ? 3 : 2);
+    if (cells) { /* along the crack that was seen */ } else if (alone && this.rng() < 0.75) {
       const la = Math.atan2(f.y - a.y, f.x - a.x), n = rel > 1.5 ? 2 : 1, L = []; for (let k = 0; k < n; k++) { const off = (n === 1 ? (this.rng() - 0.5) * 0.4 : (k ? 0.32 : -0.32) + (this.rng() - 0.5) * 0.2) * R; L.push({ x: (a.x + f.x) / 2 - Math.sin(la) * off, y: (a.y + f.y) / 2 + Math.cos(la) * off, a: la + (this.rng() - 0.5) * 0.3 }); }
       cells = Rocks.lineCells(r.poly, L);
     } else {
@@ -686,7 +686,7 @@ ConeSim.FIT = 12.5;   // about 40 minutes of the shift
 ConeSim.WEAR = 0.75;   // EST: gneiss at the usual rate wears a set of liners out in about an hour of play (marble 25 times slower)
 ConeSim.SZ = [2, 4, 6, 8, 11, 16, 22, 32, 45, 63, 90, 125, 180];
 // the stones, their cracks and the grid are the game's own code
-for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'buildGrid', 'emit']) ConeSim.prototype[k] = Sim.prototype[k];
+for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'mainCrack', 'workCrack', 'crackCells', 'buildGrid', 'emit']) ConeSim.prototype[k] = Sim.prototype[k];
 // what the views show, in the machine's own units: [x0, y0, x1, y1]
 ConeSim.KIT = ['auto', 'vfd', 'hydro', 'guard'];                 // no breaker: a cone never sees a big block, they stay at the jaw
 ConeSim.STEEL = 1 / 1800;   // EST: a bucket tooth or a bolt among so many stones

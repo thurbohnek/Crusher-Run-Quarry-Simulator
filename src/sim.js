@@ -95,7 +95,7 @@ class Sim {
     const r = new Rock(b), rad = Poly.radius(poly);
     r.mat = mat; r.poly = poly; r.A = pr.A; r.th = pr.th; r.mass = pr.mass; r.De = pr.De; r.minW = pr.minW; r.rad = rad;
     r.tex = o.tex || Rocks.genTex(mat, rad, this.rng, o.fol ?? this.rng() * Math.PI); r.tox = o.tox || 0; r.toy = o.toy || 0;
-    r.cracks = o.cracks || []; r.dmg = o.dmg || 0; r.hp = Rocks.hpJ(mat, pr.De); r.crushT = 0; r.nipped = 0; r.fresh = Poly.freshFrac(poly); r.passed = !!o.passed; r.id = b.id; r.born = this.time; r.steel = !!mat.steel;
+    r.cracks = o.cracks || []; r.dmg = o.dmg || 0; r.hp = Rocks.hpJ(mat, pr.De); r.crushT = 0; r.go = 0; r.nipped = 0; r.fresh = Poly.freshFrac(poly); r.passed = !!o.passed; r.id = b.id; r.born = this.time; r.steel = !!mat.steel;
     b.rock = r;
     if (o.passed) b.cat = 2;
     return b;
@@ -146,6 +146,7 @@ class Sim {
       });
       if (!nb) return;
       nb.rock.mass *= kf;
+      if (keep && r.go) { nb.rock.go = 1; nb.rock.crushT = r.crushT; nb.rock.nipped = r.nipped; }   // (it was giving when a flake went)
       // until the piece has its own sprite, it is drawn cut out of the parent's (no flash of flat colour)
       if (r.cv) { nb.rock.pcv = r.cv; nb.rock.pcvk = r.cvk; nb.rock.pox = cen.x; nb.rock.poy = cen.y; }
       nb.vx = cvx; nb.vy = cvy; nb.w = w + (this.rng() - 0.5) * (o.spin || 0);
@@ -176,6 +177,23 @@ class Sim {
     const r = b.rock, lp = { x: (this.rng() - .5) * r.rad * 0.3, y: (this.rng() - .5) * r.rad * 0.3 };
     this.addCrack(r, lp.x, lp.y, angW - b.a + (this.rng() - .5) * 0.5, 0.9);
     this.emit('crackle', { x: b.x, y: b.y, size: r.De });
+  }
+  // The crack of a stone being squeezed: one, along the load. It only ever grows, and it is where the stone parts (Ørjan, 30.12.2026: cracks right
+  // across came and went and the stone did not break there). grow 0.2: still inside the stone; 0.6: right through
+  mainCrack(r) { return r.cracks.find(c => c.main && !c.done); }
+  workCrack(b, angW, grow) {
+    const r = b.rock; if (r.mat.soil || r.steel || r.rad < 22) return;
+    const c = this.mainCrack(r);
+    if (!c) { const q = this.addCrack(r, (this.rng() - .5) * r.rad * 0.25, (this.rng() - .5) * r.rad * 0.25, angW - b.a + (this.rng() - .5) * 0.4, grow); q.main = true; this.emit('crackle', { x: b.x, y: b.y, size: r.De }); }
+    else if (grow > c.grow + 0.07) { c.grow = grow; r.dirty = true; }
+  }
+  // the stone parted along its crack; n > 2: the halves break once more across. null: no crack, or it runs too near the edge
+  crackCells(r, n) {
+    const c = this.mainCrack(r); if (!c) return null;
+    let cells = Rocks.lineCells(r.poly, [{ x: c.x, y: c.y, a: c.a }]); if (cells.length !== 2 || cells.some(q => Math.abs(Poly.area(q)) < r.A * 0.1)) return null;
+    cells.sort((p, q) => Math.abs(Poly.area(q)) - Math.abs(Poly.area(p)));
+    cells = cells.flatMap((q, i) => { if (i + 3 > n) return [q]; const m = Poly.centroid(q); return Rocks.lineCells(q, [{ x: m.x, y: m.y, a: c.a + Math.PI / 2 + (this.rng() - .5) * 0.7 }]); });
+    c.done = true; return cells;
   }
   addCrack(r, x, y, a, grow = 0, oneSided = false) {
     const n = r.rad * 2.4, pts = [];
@@ -261,10 +279,12 @@ class Sim {
     // already damaged, thin, or about the size of the gap does it fracture through.
     const relSize = (2 * R) / Math.max(20, gapHere);
     const pBreak = clamp(0.14 + 0.55 * r.dmg + (r.minW < 0.45 * r.De ? 0.2 : 0) + (relSize < 1.25 ? 0.35 : 0) + (ratio - 1) * 0.06, 0.08, 0.92);
-    if (R > 9 && this.rng() > pBreak) {
+    if (R > 9 && !r.go && this.rng() > pBreak) {
       const chipped = this.chipRock(b, a, f, info, ratio);
       if (chipped) { this._src = null; return chipped; }
     }
+    // it gives: first the crack runs through it, then it parts there
+    if (!r.go && this.mainCrack(r)) { r.go = 1; r.crushT = 0.6; this._src = null; return null; }
     // well-spaced seeds give blocky fragments (no slivers); two sit near the contacts where the fines come from
     const dmin = 0.62 * Math.sqrt(r.A / K);
     const seeds = [];
@@ -272,7 +292,7 @@ class Sim {
     tryAdd(a.x * 0.7, a.y * 0.7); tryAdd(f.x * 0.7, f.y * 0.7);
     for (let tries = 0; seeds.length < K && tries < 80; tries++) tryAdd((this.rng() * 2 - 1) * R * 0.85, (this.rng() * 2 - 1) * R * 0.85);
     if (seeds.length < 2) { seeds.length = 0; seeds.push({ x: a.x * 0.5, y: a.y * 0.5 }, { x: f.x * 0.5, y: f.y * 0.5 }); }
-    const cells = Rocks.voronoiCells(r.poly, seeds);
+    const cells = this.crackCells(r, K) || Rocks.voronoiCells(r.poly, seeds);
     // energy out of the flywheel (Bond), wear on the teeth that did it
     const P80 = r.De * 0.5;
     const E = 0.6 * Rocks.bondJ(mat, r.mass, r.De, P80);   // a single nip is more efficient than grinding
@@ -363,8 +383,6 @@ class Sim {
     const kids = this.fragment(b, cells, { keep: true, from: fz, kick: 25, lift: 0.2, spin: 1, fz, finesKg: fines });
     if (kids && kids[0]) {
       const nr = kids[0].rock; nr.dmg = Math.min(1.5, r.dmg * 0.85 / 0.85 + 0.18 + 0.1 * this.rng());
-      // a few fresh hairline cracks from the bite
-      if (this.rng() < 0.5) this.addCrack(nr, (this.rng() - .5) * nr.rad * 0.4, (this.rng() - .5) * nr.rad * 0.4, Math.atan2(f.y - a.y, f.x - a.x) + (this.rng() - .5) * 0.6, 0.6);
     }
     return kids;
   }

@@ -341,7 +341,7 @@ const Machine = (() => {
   // worked down between the plates, cracks, and goes near the bottom). YIELD: the share of its own size it must be pressed together. In a row of stones the others give way
   // as well, so each gets only a part of the stroke; teeth worn blunt press on a wide spot and must go further. High up, where it lies loose, it takes many strokes
   // (YTOP); in the narrow part it is held fast and goes at once (YLOW). Set so that a jaw makes nearly the tonnes it made before (EST)
-  const YTOP = 0.3, YLOW = 0.03, ROW = 0.5, BLUNT = 8;
+  const YTOP = 0.22, YLOW = 0.015, ROW = 0.4, BLUNT = 32;
   // after the physics step: find rocks nipped between the jaws (directly or through other rocks)
   function crushStep(sim, dt) {
     const M = sim.m, pit = M.pit, fix = M.fix;
@@ -424,11 +424,10 @@ const Machine = (() => {
       for (const b of chain) done.add(b);
       const r = weak.rock;
       if (wF <= Fav) {
-        const need = Math.max(3, r.De / sim.mmpx) * lerp(YTOP, YLOW, clamp((pos - 0.15) / 0.6, 0, 1)) * (1 + ROW * (chain.length - 1)) * (1 + BLUNT * worn); r.crushT += cm.vn * dt / need * Math.pow(clamp(Fav / wF, 1, 6), 0.25); r.nipT = sim.time;
+        const need = Math.max(3, r.De / sim.mmpx) * lerp(YTOP, YLOW, clamp((pos - 0.15) / 0.6, 0, 1)) * (1 + ROW * (chain.length - 1)) * (1 + BLUNT * worn * worn); r.crushT += cm.vn * dt / need * Math.pow(clamp(Fav / wF, 1, 6), 0.25); r.nipT = sim.time;
         r.nipped = 2;
         // visible cracking before it goes
-        if (r.crushT > 0.35 && r.stage === 0) { r.stage = 1; sim.crackRock(weak, ang); }
-        else if (r.crushT > 0.7 && r.stage === 1) { r.stage = 2; sim.crackRock(weak, ang + 0.5 - sim.rng()); }
+        if (r.crushT > 0.35) sim.workCrack(weak, ang, r.go ? 0.2 + (Math.min(1, r.crushT) - 0.6) : 0.04 + 0.16 * Math.min(1, r.crushT));
         // each stroke grinds a little grit off where the teeth hold it
         if (yy < G.TOP + (G.BOT - G.TOP) * 0.75 && cm.vn > 20 && sim.rng() < dt * 5) { sim.emit('dust', { x: cm.x, y: cm.y, amount: 0.1, mat: r.mat.key }); sim.emit('grind', { x: cm.x, y: cm.y, mass: 0.4 }); }
         if (r.crushT >= 1) sim.crushRock(weak, { ang, cm, cf, Fav, wF });
