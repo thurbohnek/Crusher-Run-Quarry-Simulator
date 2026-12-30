@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – nettsiden: Google Play-knapp (felles chat, live `de7c0f5` + main)
+- `android.playLive` er nå true i `studio.config.json`: siden på studio.grane.app lenker til Google Play i stedet for «Android: coming soon». Ingenting endres i selve spillet eller appene.
+
 ## 30.12.2026 – platene i kjeften: Ørjans valg (beta)
 - «Tenner + Henger» er nå den eneste platen, for alle kjeftene. Stein over 1,6 tannbredder henger på tennene (`BIG`), mindre stein sklir i rillene (`VALLEY`) og tegnes bak tennene på den bevegelige kjeften. Når kjeften trekkes tilbake for å tømmes (Clear), henger ingenting.
 - Tennene slites helt bort, og platen blir tynnere (`thin` i `src/machine.js`), også for steinen. `wornGap` regner med begge, så «Worn open to X mm» og spaltehjelpen stemmer.
