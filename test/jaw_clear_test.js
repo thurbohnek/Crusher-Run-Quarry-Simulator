@@ -1,4 +1,4 @@
-// Clear empties the jaw completely, also of blocks wider than the opening, and Start works afterwards. node test/jaw_clear_test.js
+// Clear empties the jaw completely, also of blocks wider than the opening, and Start works afterwards. (The next block may wait in the hopper above it.) node test/jaw_clear_test.js
 const load = require('./load'), L = load(load.all()), { Sim, Career, MATS, Machine, TIERS } = L, G = Machine.G; let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; }, DT = 1 / 120;
 const make = (tier, seed, hydro, plan = 'coarse') => { const c = TIERS[tier].css, s = Career.newGame('T'); Object.assign(s, { tier, seed: 12, css: Math.round((c[0] + c[1]) / 2), feedLv: 3, blastPlan: plan }); s.up.hydro = hydro; s.up.loader = Math.min(3, tier); const q = new Sim(s, { seed, weather: { kind: 'sun', wet: 0, wind: 0.3 } }); q.start(); return q; };
 const run = (q, t, tip) => { for (const e = q.time + t; q.time < e;) { if (tip && q.m.state === 'run' && !q.loader.busy && q.loader.cd <= 0 && q.feederRoom()) q.callLoader(q.truckLoad(() => MATS.gneis, Sim.blastSpec(q.save)), false); q.step(DT); q.fx.length = 0; } };
@@ -7,7 +7,7 @@ const clear = (q) => { const was = [q.D.blows, q.D.splits, q.D.spalls].join(); i
 for (const tier of [0, 1, 2, 3, 4]) for (const seed of (process.env.SEEDS || "2,4,6").split(",").map(Number)) {
   const q = make(tier, seed, seed === 4); let n = 0; run(q, 10, true); for (let i = 0; i < 40 && n < 2 && q.m.state === 'run'; i++) { run(q, 0.5, true); n = q.bridging() ? n + 1 : 0; }
   const why = q.m.state === 'trip' ? 'tripped' : q.bridging() ? 'a block across the opening' : 'running'; q.stop(); run(q, 1); const before = inside(q).length, big = q.bridging(), size = big ? big.rock.rad * 2 / G.GAPE : 0, t = clear(q), left = inside(q).length, held = q.across();
-  ok(left === 0 && t < 60 && !(held && q.inJaw(held)), `${TIERS[tier].name} ${seed}: ${why}, ${before} stones in it${size ? `, a block ${size.toFixed(1)} x the opening` : ''}: ${left} left after ${t.toFixed(0)} s`);
+  ok(left === 0 && t < 60 && !(held && q.inJaw(held) && held.y > G.TOP - 90), `${TIERS[tier].name} ${seed}: ${why}, ${before} stones in it${size ? `, a block ${size.toFixed(1)} x the opening` : ''}: ${left} left after ${t.toFixed(0)} s`);
   const t0 = q.D.tonnes; ok(q.start() && q.m.state === 'run', '   Start'); run(q, 6); ok(q.m.state === 'run' && q.m.w > 0.5 * q.m.w0, `   and it runs up (${q.m.state}, ${Math.round(q.m.w / q.m.w0 * 100)} %)`); run(q, 2); ok(q.D.tonnes > t0, `   stone comes out again (${(q.D.tonnes - t0).toFixed(0)} t)`);
 }
 { const q = make(0, 3, false, 'normal'); run(q, 9, true); const b = q.wedgeIn(); run(q, 1); q.stop(); run(q, 1); clear(q); ok(b.dead || !q.rocks.includes(b), 'the slab across the opening is broken up too'); }

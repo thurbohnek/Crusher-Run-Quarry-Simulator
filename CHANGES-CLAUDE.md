@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – platene i kjeften: Ørjans valg (beta)
+- «Tenner + Henger» er nå den eneste platen, for alle kjeftene. Stein over 1,6 tannbredder henger på tennene (`BIG`), mindre stein sklir i rillene (`VALLEY`) og tegnes bak tennene på den bevegelige kjeften. Når kjeften trekkes tilbake for å tømmes (Clear), henger ingenting.
+- Tennene slites helt bort, og platen blir tynnere (`thin` i `src/machine.js`), også for steinen. `wornGap` regner med begge, så «Worn open to X mm» og spaltehjelpen stemmer.
+- Platene varer 20 % lenger og koster 20 % mer (`PLATE_K` 3 → 2,5; 6 000 / 13 200 / 31 200 / 56 400 / 92 400), for spalten åpner seg fortere. Pris per tonn er lik.
+- PE-400, 70 s: nye plater 139 t, 60 % slitt 85 t. PE-600 229 t (228 før).
+- KJEFT-panelet, de andre platene, `tools/platetest.js` og `plate_test` er fjernet.
+- En stein som deler seg et annet sted enn i sprekken, beholder ikke lenger sprekken.
+
+
 ## 30.12.2026 – ett panel for å prøve plater i kjeften (bare beta-telefon)
 - Knappen KJEFT åpner et panel (`tools/platetest.js`) i stedet for PLATE og SLITASJE. Tre valg hver for seg: plate (som i dag / tenner / glatt), grep (sklir / griper / henger) og slitasje (min egen, eller en skyver fra ny til utslitt).
 - «Tenner» og «glatt»: tennene slites helt bort, og platen selv blir tynnere hele tiden, også for steinen (`plateEro`, `thins`). «Griper»: tuppene går inn i steinen og tegnes over den (`BITE`).

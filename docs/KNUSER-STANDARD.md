@@ -121,3 +121,4 @@ På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpning
 - Sprekken er ikke pynt: én sprekk langs trykket (`workCrack`). Den vokser bare, forsvinner aldri, og går den tvers over, deler steinen seg akkurat der (`crackCells`). Gjelder kjeft og kon; de andre knuserne skal bruke det samme når de blir ferdige.
 - Slitte slitedeler skal merkes: flere slag, mer strøm og færre tonn.
 - Tenner tegnes slik at en ser hva de gjør, men en stein skal ikke bli liggende på dem: på ekte plater går rillene samme vei som steinen (`setTooth`).
+- Platene i kjeften (Ørjan valgte «Tenner + Henger», 30.12.2026): stor stein henger på tennene, liten sklir ned i rillene mellom dem. Tennene slites helt bort, og platen selv blir tynnere hele tiden, mest der det knuses mest. Slitasjen skal kunne ses, og spalten åpner seg av den.

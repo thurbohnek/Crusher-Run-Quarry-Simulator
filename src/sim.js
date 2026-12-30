@@ -293,6 +293,7 @@ class Sim {
     for (let tries = 0; seeds.length < K && tries < 80; tries++) tryAdd((this.rng() * 2 - 1) * R * 0.85, (this.rng() * 2 - 1) * R * 0.85);
     if (seeds.length < 2) { seeds.length = 0; seeds.push({ x: a.x * 0.5, y: a.y * 0.5 }, { x: f.x * 0.5, y: f.y * 0.5 }); }
     const cells = this.crackCells(r, K) || Rocks.voronoiCells(r.poly, seeds);
+    { const c = this.mainCrack(r); if (c) c.done = true; }   // (it ran too near the edge to part there: the stone has given all the same, no piece keeps it)
     // energy out of the flywheel (Bond), wear on the teeth that did it
     const P80 = r.De * 0.5;
     const E = 0.6 * Rocks.bondJ(mat, r.mass, r.De, P80);   // a single nip is more efficient than grinding

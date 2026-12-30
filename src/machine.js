@@ -14,20 +14,20 @@
    ============================================================ */
 const TIERS = [
   { id: 0, name: 'PE-400×600', gape: 400, feed: 340, css: [40, 100], cap: [16, 64], kw: 30, rpm: 275, stroke: 22, pitch: 62, tooth: 20,
-    flyI: 110, Fmax: 720e3, plateLife: 12000, plates: 5000, toggle: 6500, price: 0, weight: 6.5, paint: [[70, 104, 132], [46, 72, 96]], rust: 0.5, year: 1998,
+    flyI: 110, Fmax: 720e3, plateLife: 12000, plates: 6000, toggle: 6500, price: 0, weight: 6.5, paint: [[70, 104, 132], [46, 72, 96]], rust: 0.5, year: 1998,
     note: 'Used jaw crusher. Shims and toggle plate. Fine to start with.' },
   { id: 1, name: 'PE-600×900', gape: 600, feed: 500, css: [65, 160], cap: [50, 180], kw: 55, rpm: 250, stroke: 26, pitch: 82, tooth: 26,
-    flyI: 420, Fmax: 1600e3, plateLife: 30000, plates: 11000, toggle: 12000, price: 260000, weight: 16, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.18, year: 2012,
+    flyI: 420, Fmax: 1600e3, plateLife: 30000, plates: 13200, toggle: 12000, price: 260000, weight: 16, paint: [[58, 110, 160], [38, 78, 118]], rust: 0.18, year: 2012,
     note: 'Double the capacity and 55 kW. Takes blocks up to half a metre.' },
   { id: 2, name: 'PE-900×1200', gape: 900, feed: 750, css: [100, 200], cap: [144, 304], kw: 132, rpm: 200, stroke: 32, pitch: 110, tooth: 34,
-    flyI: 2300, Fmax: 3600e3, plateLife: 80000, plates: 26000, toggle: 26000, price: 920000, weight: 50, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.06, year: 2019,
+    flyI: 2300, Fmax: 3600e3, plateLife: 80000, plates: 31200, toggle: 26000, price: 920000, weight: 50, paint: [[214, 160, 40], [160, 112, 22]], rust: 0.06, year: 2019,
     note: 'Primary crusher for a proper quarry. 50 tonnes of steel, 132 kW.' },
   { id: 3, name: 'PE-1200×1500', gape: 1200, feed: 1020, css: [150, 300], cap: [400, 800], kw: 200, rpm: 180, stroke: 38, pitch: 140, tooth: 42,
-    flyI: 5200, Fmax: 6400e3, plateLife: 150000, plates: 47000, toggle: 48000, price: 3400000, weight: 100, paint: [[92, 124, 96], [62, 88, 66]], rust: 0.03, year: 2024,
+    flyI: 5200, Fmax: 6400e3, plateLife: 150000, plates: 56400, toggle: 48000, price: 3400000, weight: 100, paint: [[92, 124, 96], [62, 88, 66]], rust: 0.03, year: 2024,
     note: 'Stationary primary plant. Metre-sized blocks, 400–800 t/h.' },
   // only in the longer economy (econ 6): a company on the old economy never sees it
   { id: 4, name: 'PE-1500×2000', gape: 1500, feed: 1280, css: [180, 330], cap: [700, 1300], kw: 400, rpm: 165, stroke: 42, pitch: 170, tooth: 50,
-    flyI: 11000, Fmax: 10500e3, plateLife: 260000, plates: 77000, toggle: 80000, price: 5600000, weight: 165, paint: [[120, 124, 128], [84, 88, 92]], rust: 0.01, year: 2026, econ: 6, hydroStd: true,
+    flyI: 11000, Fmax: 10500e3, plateLife: 260000, plates: 92400, toggle: 80000, price: 5600000, weight: 165, paint: [[120, 124, 128], [84, 88, 92]], rust: 0.01, year: 2026, econ: 6, hydroStd: true,
     note: 'The biggest jaw in the catalogue. 400 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
 ];
 
@@ -127,6 +127,10 @@ const Machine = (() => {
     M.S0 = { x: tw.x - G.TOG_LEN * Math.cos(G.TOG_ANG), y: tw.y + G.TOG_LEN * Math.sin(G.TOG_ANG) };
     M.S = { x: M.S0.x, y: M.S0.y };
     M.theta = 0; M.phi = 0; M.ecc = 6;
+    // what the small stones meet: the floor of the valleys. The plate's own front, as it was cast, meets nothing: it wears away.
+    // With the jaw drawn back to be emptied nothing is pressed into the teeth, and big stones run down the valleys too
+    const lim = sim.tier.pitch * BIG, none = () => false; M.big = (b) => !b.rock || b.rock.De > lim; const caught = (b) => M.big(b) && M.state !== 'clearing', small = (b) => !caught(b), valley = (B, L, jaw) => L.map((t, i) => { t.only = caught; const q = B.addShape(quad(0, 0, 1, 0, 1, 1, 0, 1), { friction: 0.5, restitution: 0.1, user: { jaw, tooth: i, valley: 1 } }); q.only = small; return q; });
+    M.stripF = valley(M.fix, M.teethF, 'F'); M.stripM = valley(pit, M.teethM, 'M'); for (const B of [M.fix, pit]) for (const s of B.shapes) if (s.user && s.user.base) s.only = none;
     updateTeeth(sim, true);
     // tune eccentric throw so the bottom stroke matches the real machine, then set CSS
     tuneStroke(sim);
@@ -136,61 +140,39 @@ const Machine = (() => {
   }
 
   // tooth profiles from wear (w: 0 new, 1 teeth gone, >1 plate eroding)
-  // The ridges of a real plate run DOWN the jaw, so nothing can come to rest on them (Ørjan, 30.12.2026). The teeth are drawn as steps because that shows
-  // what they do; the stones slide on an even face (`lv`) just inside the tips, SKIN of the tooth's height. `art`: the tooth as it is drawn
-  const SKIN = 0.75;
+  // Ørjan and a quarryman, 30.12.2026: the teeth are drawn as steps, for they show what a jaw does; big stones catch on them, small ones run down between
+  // the ridges, which on a real plate go downwards. The teeth wear right off, and the plate under them gets thinner all the while (`plateEro`).
+  // lv: what a stone meets; art: the tooth as it is drawn. BIG: bigger than this many tooth widths catches; VALLEY: how far out of the teeth the small ones run
+  const BIG = 1.6, VALLEY = 0.6;
   function setTooth(s, drawn, face) { s.setVerts(drawn); s.art = s.lv.map(q => ({ x: q.x, y: q.y })); s.setVerts(face); }
+  const worn = (w) => clamp(w, 0, 1), thin = (w) => 0.6 * Math.pow(clamp(w, 0, 1), 1.5) + clamp(w - 1, 0, 0.6);   // of a tooth's height: the teeth, and the plate itself
   // what the wear has taken off both plates at the bottom, mm. The seat behind the toggle plate stays where it was put, so the gap opens by as much
   function wornGap(save) {
-    const T = TIERS[save.tier || 0], m = save.wearM, f = save.wearF, one = (w) => T.tooth * (clamp(w, 0, 1) + 0.6 * clamp(w - 1, 0, 0.8)), p = save.plates0 || 0; return one(m && m.length ? m[m.length - 1] : p) + one(f && f.length ? f[f.length - 1] : p);
+    const T = TIERS[save.tier || 0], m = save.wearM, f = save.wearF, one = (w) => T.tooth * (worn(w) + thin(w)), p = save.plates0 || 0; return one(m && m.length ? m[m.length - 1] : p) + one(f && f.length ? f[f.length - 1] : p);
   }
   // how much wider than set it is now. gap0: the wear when it was last set (undefined: from before there was a gap0, or another jaw: set now)
   const opened = (save) => save.gap0 >= 0 ? Math.max(0, wornGap(save) - save.gap0) : 0;
-  function toothH(sim, w) { return sim.m.toothPx * clamp(1 - w, 0, 1); }
-  // what the plate itself has lost. The plates to try (PL.kind 3 and 4) get thinner all the time, the players' own only when the teeth are gone
-  const thins = () => PL.kind !== 1;
-  function plateEro(sim, w) { return sim.m.toothPx * (thins() ? 0.75 * Math.pow(clamp(w, 0, 1), 1.5) + clamp(w - 1, 0, 0.6) : 0.6 * clamp(w - 1, 0, 0.8)); }
-  // Plates to try on a beta phone (tools/platetest.js; Ørjan, 30.12.2026): how they look, how they hold the stone and how worn they are, each by itself.
-  // kind 1: the players' own. 4: teeth that wear right off, on a plate that gets thinner. 3: the same plate as it is seen from the side, an even face.
-  // grip 0: the stones slide just inside the tips. 1: the tips go into the stone, most at the top, and are drawn over it. 2: big stones catch on the teeth, small ones run down between them.
-  // wear null: the save's own; else 0–1.4 at the bottom, only shown and felt, never written to the save
-  const PL = { kind: 1, grip: 0, wear: null, t: 0, left: (w) => { const T = PL.T || 18; return [clamp(1 - w, 0, 1), 1 - T * (0.75 * Math.pow(clamp(w, 0, 1), 1.5) + clamp(w - 1, 0, 0.6)) / 40]; } };
-  if (typeof window !== 'undefined') window.__rcPlates = PL;
-  const VALLEY = 0.4, BITE = 0.35;
-  function tryWear(nT, k) { return Array.from({ length: nT }, (_, i) => { const t = (i + 0.5) / nT, d = (t - 0.82) / 0.34; return k * (0.16 + 0.84 * Math.exp(-d * d)); }); }
-  const wearsM = (sim) => sim.m.tryW || sim.save.wearM, wearsF = (sim) => sim.m.tryW || sim.save.wearF;
-  const isBig = (sim) => { const lim = sim.tier.pitch * 1.6; return (b) => !b.rock || b.rock.De > lim; };
+  function toothH(sim, w) { return sim.m.toothPx * (1 - worn(w)); }
+  function plateEro(sim, w) { return sim.m.toothPx * thin(w); }
   function updateTeeth(sim, force) {
-    const M = sim.m, nT = M.nTeeth, ps = M.pitchPx, K = PL.kind, R = PL.grip, none = () => false;
-    if (M.tryK !== PL.wear) { M.tryK = PL.wear; M.tryW = PL.wear === null ? null : tryWear(nT, PL.wear); }
-    PL.t = Date.now(); PL.T = M.toothPx; M.plates = K === 1 && !R && PL.wear === null ? '' : [K, R, PL.wear].join('.');
-    if (R === 2 && !M.stripF) {   // what the small stones meet: the floor of the valleys
-      M.stripF = []; M.stripM = [];
-      for (let i = 0; i < nT; i++) for (const [B, L, jaw] of [[M.fix, M.stripF, 'F'], [M.pit, M.stripM, 'M']]) { const q = B.addShape(quad(0, 0, 1, 0, 1, 1, 0, 1), { friction: 0.5, restitution: 0.1, user: { jaw, tooth: i } }); q.art = M['teeth' + jaw][i].art; L.push(q); }
-    }
-    const thin = thins(); for (const B of [M.fix, M.pit]) for (const s of B.shapes) if (s.user && s.user.base) s.only = thin ? none : null;   // (the plate's front is not where it was cast: the teeth's own shapes reach in behind it)
-    const isB = R === 2 ? isBig(sim) : null, small = isB && ((o) => !isB(o));
+    const M = sim.m, nT = M.nTeeth, ps = M.pitchPx;
     // each plate in its own axes: at(s, h) is a point s along tooth i and h out from the plate as it was cast
     const put = (teeth, strip, w, at0) => {
-      const node = (f, i) => i < 1 ? f(0) : i >= nT ? f(nT - 1) : (f(i - 1) + f(i)) / 2, E = (j) => plateEro(sim, w[j]), H = (j) => toothH(sim, w[j]);
+      const E = (j) => plateEro(sim, w[j]), H = (j) => toothH(sim, w[j]), node = (f, i) => i < 1 ? f(0) : i >= nT ? f(nT - 1) : (f(i - 1) + f(i)) / 2, m = (v) => Math.max(0.6, v);
       for (let i = 0; i < nT; i++) {
-        const s = teeth[i], h = H(i), e = E(i), e0 = thin ? node(E, i) : e, e1 = thin ? node(E, i + 1) : e, h0 = thin ? node(H, i) : h, h1 = thin ? node(H, i + 1) : h;
-        const key = (K === 1 && !R ? '' : K + '/' + R + '/') + (thin ? [e0, e1, h0, h1, h] : [h, e]).map(v => Math.round(v * 2)).join(':');
-        s.only = isB; if (strip) strip[i].only = small || none;
+        const s = teeth[i], h = H(i), e = E(i), e0 = node(E, i), e1 = node(E, i + 1), h0 = m(node(H, i)), h1 = m(node(H, i + 1)), key = [e0, e1, h0, h1, h].map(v => Math.round(v * 2)).join(':');
         if (!force && s._k === key) continue;
-        const at = at0(i), m = (v) => Math.max(0.6, v), hh = m(h), fl = thin ? 0.2 * clamp(w[i], 0, 1) : 0, in_ = thin ? 14 : 0;
-        // the face the stones meet, k(t) of the way out to the tips
-        const face = (k) => { const a = -e0 - in_, b = -e1 - in_; return [at(0, a), at(0, m(h0) * k(i / nT) - e0), at(ps, m(h1) * k((i + 1) / nT) - e1), at(ps, b)]; };
-        const skin = R === 1 ? (t) => BITE + (SKIN - BITE) * Math.pow(t, 1.5) : () => SKIN;
-        s._k = key; s.friction = grip(w[i]); s.flat = K === 3; s.eaten = thin; s.body.dirty = true;
-        const v = K === 3 ? [at(0, -e0), at(0, m(h0) - e0), at(ps, m(h1) - e1), at(ps, -e1)] : [at(ps * 0.06, -e0), at(ps * (0.36 - fl), hh - e), at(ps * (0.64 + fl), hh - e), at(ps * 0.94, -e1)];
-        setTooth(s, v, R === 2 ? (thin && h < 1.5 ? face(skin) : v) : face(skin)); if (R === 2) { strip[i].setVerts(face(() => VALLEY)); strip[i].friction = s.friction; }
+        // the faces run evenly from tooth to tooth and reach in behind the front; the last one goes on to the end of the plate
+        const at = at0(i), fl = 0.2 * worn(w[i]), y1 = i === nT - 1 ? ps + 18 : ps, face = (k) => [at(0, -e0 - 14), at(0, h0 * k - e0), at(y1, h1 * k - e1), at(y1, -e1 - 14)];
+        const v = [at(ps * 0.06, -e0), at(ps * (0.36 - fl), m(h) - e), at(ps * (0.64 + fl), m(h) - e), at(ps * 0.94, -e1)];
+        s._k = key; s.friction = strip[i].friction = grip(w[i]); s.body.dirty = true;
+        setTooth(s, v, h < 1.5 ? face(1) : v); strip[i].setVerts(face(VALLEY));
       }
     };
     // fixed jaw: teeth face left
-    put(M.teethF, M.stripF, wearsF(sim), (i) => { const x0 = G.FX, y0 = G.TOP + i * ps; return (s, h) => ({ x: x0 - h, y: y0 + s }); });
+    put(M.teethF, M.stripF, sim.save.wearF, (i) => { const x0 = G.FX, y0 = G.TOP + i * ps; return (s, h) => ({ x: x0 - h, y: y0 + s }); });
     // along the swing jaw face, in pitman-local coordinates
-    put(M.teethM, M.stripM, wearsM(sim), (i) => { const s0 = (i + 0.5) / nT * M.faceLen - ps / 2, bx = M.Ft.x + M.fu.x * s0, by = M.Ft.y + M.fu.y * s0; return (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h }); });
+    put(M.teethM, M.stripM, sim.save.wearM, (i) => { const s0 = (i + 0.5) / nT * M.faceLen - ps / 2, bx = M.Ft.x + M.fu.x * s0, by = M.Ft.y + M.fu.y * s0; return (s, h) => ({ x: bx + M.fu.x * s + M.fn.x * h, y: by + M.fu.y * s + M.fn.y * h }); });
   }
 
   // ---------- kinematics ----------
@@ -228,8 +210,8 @@ const Machine = (() => {
   function gapAt(sim, th) {
     const M = sim.m, e = eccPos(M, th), phi = solvePhi(M, e.x, e.y, M.phi);
     const nT = M.nTeeth, i = nT - 1;
-    const hm = toothH(sim, wearsM(sim)[i]) - plateEro(sim, wearsM(sim)[i]);
-    const hf = toothH(sim, wearsF(sim)[i]) - plateEro(sim, wearsF(sim)[i]);
+    const hm = toothH(sim, sim.save.wearM[i]) - plateEro(sim, sim.save.wearM[i]);
+    const hf = toothH(sim, sim.save.wearF[i]) - plateEro(sim, sim.save.wearF[i]);
     const lx = M.Fb.x + M.fn.x * hm, ly = M.Fb.y + M.fn.y * hm;
     const c = Math.cos(phi), s = Math.sin(phi);
     const wx = e.x + lx * c - ly * s;
@@ -280,7 +262,7 @@ const Machine = (() => {
   }
   // blunt teeth take more power: up to 25 % more when the worst tooth is worn through (from 70 % worn)
   // blunt teeth press on a wide spot where a sharp one splits: the work per tonne goes up little by little (EST: a third with no teeth left where the crushing is done)
-  function dullness(sim) { let a = 0, n = 0; for (const W of [wearsM(sim) || [], wearsF(sim) || []]) for (let i = Math.floor(W.length * 0.55); i < W.length; i++) { a += clamp(W[i], 0, 1); n++; } return 1 + 0.33 * Math.pow(n ? a / n : 0, 1.5); }
+  function dullness(sim) { let a = 0, n = 0; for (const W of [sim.save.wearM || [], sim.save.wearF || []]) for (let i = Math.floor(W.length * 0.55); i < W.length; i++) { a += clamp(W[i], 0, 1); n++; } return 1 + 0.33 * Math.pow(n ? a / n : 0, 1.5); }
   // and a stone slips more easily on a plate ground smooth
   const grip = (w) => 0.5 - 0.12 * clamp(w, 0, 1);
   function motorTorque(M, w) {
@@ -410,7 +392,7 @@ const Machine = (() => {
       const Fav = T.Fmax * (0.75 + 0.25 * pos) * (0.6 + 0.4 * w01) * sim.health;
       // the weakest rock in the chain breaks first (stone-on-stone crushing)
       // loose small pieces are not carrying the load; fresh fragments need a moment to settle
-      const gapHere = gapAtY(sim, yy), wa = (a, i) => clamp(a && i != null && a[i] || 0, 0, 1), worn = (wa(wearsM(sim), cm.tooth) + wa(wearsF(sim), cf.tooth)) / 2;
+      const gapHere = gapAtY(sim, yy), wa = (a, i) => clamp(a && i != null && a[i] || 0, 0, 1), worn = (wa(sim.save.wearM, cm.tooth) + wa(sim.save.wearF, cf.tooth)) / 2;
       let weak = null, wF = Infinity, weak2 = null, wF2 = Infinity;
       // steel anywhere in the load path cannot give way
       const steelB = chain.find(b => b.rock.steel);
@@ -498,7 +480,7 @@ const Machine = (() => {
     const x = ftx + (fbx - ftx) * (y - fty) / (fby - fty);
     return Math.max(4, G.FX - x - M.toothPx);
   }
-  const PLATE_K = 3;
+  const PLATE_K = 2.5;
   // wear on the teeth that did the work
   function addWear(sim, toothM, toothF, tonnesReal, ai) {
     const T = sim.tier, nT = sim.m.nTeeth;
@@ -515,5 +497,5 @@ const Machine = (() => {
     return { maxM: mxM, maxF: mxF, worst: Math.max(mxM, mxF), avg };
   }
 
-  return { plates: PL, wearsM, wearsF, isBig, backPlate, wornGap, opened, G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
+  return { backPlate, wornGap, opened, G, TIERS, mmpxOf, gapAtY, build, dullness, updateTeeth, poseAt, measure, setCSS, initDrive, drive, crushStep, addWear, plateState, eccPos };
 })();
