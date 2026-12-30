@@ -39,7 +39,7 @@
   },
   "android": {
     "package": "app.grane.crusherrun",
-    "playLive": false,
+    "playLive": true,
     "orientation": "portrait"
   },
   "site": {
