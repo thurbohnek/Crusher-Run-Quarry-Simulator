@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 30.12.2026 – plate nummer 4 å prøve i kjeften (bare beta-telefon)
+- PLATE-knappen har fått «4 Tenner, platen tynnes»: tennene blir stående, men blir flate og blanke, og platen bak tegnes tynnere der den er slitt (`EATEN`, `eatenH` i `src/machine.js`; `front` i `plate` i `src/look_machine.js`). Steinen møter det samme som med plate 1, så tonn og spalte er like.
+
+
 ## 30.12.2026 – tastatursnarveier ut av Handbook (beta)
 - Spillet er for telefon og nettbrett (Ørjan). Linja «Keyboard» i Handbook er borte. Snarveiene virker fortsatt med et tastatur, og oversettelsene ligger igjen til en eventuell PC-versjon.
 

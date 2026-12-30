@@ -138,12 +138,16 @@ const LookM = (() => {
   // a jaw plate of manganese steel: dark casting, a groove behind every tooth, the teeth ground bright by the stones.
   // P: front top, front bottom, back bottom, back top
   function plate(ctx, P, teeth, wear, nb) {
-    const [a, b, c, d] = P, nx = d[0] - a[0], ny = d[1] - a[1]; poly(ctx, P); ctx.fillStyle = lin(ctx, a[0], a[1], d[0], d[1], [0, '#a7aaa8'], [0.28, '#787a78'], [0.7, '#4c4e51'], [1, '#26282d']); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = E.pat('noise'); ctx.fill();
+    const [a, b, c, d] = P, nx = d[0] - a[0], ny = d[1] - a[1];
+    // kind 4: the front of the plate runs where the teeth stand, eaten into where it is worn
+    const front = teeth[0].eaten ? teeth.flatMap(t => [t.art[0], t.art[3]]).sort((p, q) => p.y - q.y) : null, off = front && ((p) => { const k = ((p.x - a[0]) * nx + (p.y - a[1]) * ny) / (nx * nx + ny * ny); return [nx * k, ny * k]; });
+    const out = () => { if (!front) return poly(ctx, P); const o = off(front[0]), q = off(front[front.length - 1]); ctx.beginPath(); ctx.moveTo(a[0] + o[0], a[1] + o[1]); for (const p of front) ctx.lineTo(p.x, p.y); ctx.lineTo(b[0] + q[0], b[1] + q[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); };
+    out(); ctx.fillStyle = lin(ctx, a[0], a[1], d[0], d[1], [0, '#a7aaa8'], [0.28, '#787a78'], [0.7, '#4c4e51'], [1, '#26282d']); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = E.pat('noise'); ctx.fill();
     const W = teeth.map((t, i) => clamp(wear ? wear[i] : 0, 0, 1.2)), fresh = W.map(w => Math.max(0, 1 - w * 1.9)), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     // a new casting is brown with mill scale; where the teeth are worn it is bare grey steel
-    { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); teeth.forEach((t, i) => l.addColorStop((i + 0.5) / teeth.length, `rgba(52,38,28,${0.6 * fresh[i]})`)); ctx.fillStyle = l; poly(ctx, P); ctx.fill(); }
+    { const l = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); teeth.forEach((t, i) => l.addColorStop((i + 0.5) / teeth.length, `rgba(52,38,28,${0.6 * fresh[i]})`)); ctx.fillStyle = l; out(); ctx.fill(); }
     if (!teeth[0].flat) teeth.forEach((t, i) => { const v = t.art, w = 0.62, k = Math.max(0.12, 1 - W[i] * 0.85); ctx.fillStyle = `rgba(10,12,18,${0.5 * k})`; ctx.beginPath(); ctx.moveTo(v[3].x, v[3].y - 2.6); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w - 1); ctx.lineTo(v[3].x + nx * w, v[3].y + ny * w + 1); ctx.lineTo(v[3].x, v[3].y + 2.8); ctx.fill(); ctx.strokeStyle = `rgba(255,252,240,${0.3 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y + 2.5); ctx.lineTo(v[0].x + nx * w * 0.8, v[0].y + ny * w * 0.8 + 2.5); ctx.stroke(); }); void len;
-    ctx.fillStyle = lin(ctx, 0, a[1], 0, b[1], [0, 'rgba(255,240,206,.2)'], [0.45, 'rgba(0,0,0,0)'], [1, 'rgba(6,9,22,.42)']); ctx.fill(); ctx.restore(); poly(ctx, P); ctx.strokeStyle = 'rgba(6,8,16,.8)'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = lin(ctx, 0, a[1], 0, b[1], [0, 'rgba(255,240,206,.2)'], [0.45, 'rgba(0,0,0,0)'], [1, 'rgba(6,9,22,.42)']); ctx.fill(); ctx.restore(); out(); ctx.strokeStyle = 'rgba(6,8,16,.8)'; ctx.lineWidth = 1.8; ctx.stroke();
     const bk = nb === 6 ? 0.6 : 0.76;   // (the fixed jaw's back edge is behind the frame: its bolts sit further out, or the frame cuts them in half)
     for (let i = 0; i < nb; i++) { const t = (i + 0.6) / nb; bolt(ctx, a[0] + (b[0] - a[0]) * t + nx * bk, a[1] + (b[1] - a[1]) * t + ny * bk, 5.2); }
     const fl = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / fl, uy = (b[1] - a[1]) / fl, nl = Math.hypot(nx, ny);

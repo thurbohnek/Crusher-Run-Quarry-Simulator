@@ -148,8 +148,9 @@ const Machine = (() => {
   const opened = (save) => save.gap0 >= 0 ? Math.max(0, wornGap(save) - save.gap0) : 0;
   function toothH(sim, w) { return sim.m.toothPx * clamp(1 - w, 0, 1); }
   function plateEro(sim, w) { return sim.m.toothPx * 0.6 * clamp(w - 1, 0, 0.8); }
-  // Three kinds of plate to try on a beta phone (tools/platetest.js; Ørjan, 30.12.2026). kind 1: the players' own. 2: big stones catch on the teeth, small ones run
+  // Four kinds of plate to try on a beta phone (tools/platetest.js; Ørjan, 30.12.2026). kind 1: the players' own. 2: big stones catch on the teeth, small ones run
   // down between the ridges. 3: the plate as it is seen from the side: no steps, an even face that gets thinner where it is worn.
+  // 4: 1 to the stones, but the plate behind the teeth is drawn eaten away where it is worn, and the teeth, blunter, stand on what is left
   // wear 0: the save's own; 1, 2: a half-worn and a worn-out set, only shown and felt, never written to the save
   const PL = { kind: 1, wear: 0, t: 0 };
   if (typeof window !== 'undefined') window.__rcPlates = PL;
@@ -159,6 +160,8 @@ const Machine = (() => {
   const isBig = (sim) => { const lim = sim.tier.pitch * 1.6; return (b) => !b.rock || b.rock.De > lim; };
   // kind 3: the face runs evenly from tooth to tooth
   function faceH(sim, w, i) { const h = (j) => toothH(sim, w[j]), n = w.length; return [i ? (h(i - 1) + h(i)) / 2 : h(0), i < n - 1 ? (h(i) + h(i + 1)) / 2 : h(i)].map(v => Math.max(0.6, v)); }
+  const EATEN = 0.6;
+  function eatenH(sim, w, i) { const r = (j) => sim.m.toothPx * EATEN * clamp(w[j], 0, 1.3), n = w.length; return [i ? (r(i - 1) + r(i)) / 2 : r(0), i < n - 1 ? (r(i) + r(i + 1)) / 2 : r(i)]; }
   function updateTeeth(sim, force) {
     const M = sim.m, nT = M.nTeeth, ps = M.pitchPx, K = PL.kind;
     if (M.tryK !== PL.wear) { M.tryK = PL.wear; M.tryW = PL.wear ? tryWear(nT, PL.wear) : null; }
@@ -171,13 +174,13 @@ const Machine = (() => {
     // each plate in its own axes: at(i) gives a point s along tooth i and h out from the plate
     const put = (teeth, strip, w, at0) => {
       for (let i = 0; i < nT; i++) {
-        const s = teeth[i], h = toothH(sim, w[i]), e = plateEro(sim, w[i]), f = K === 3 ? faceH(sim, w, i) : null;
-        const key = (K === 1 ? '' : K + '/') + Math.round(h * 2) + ':' + Math.round(e * 2) + (f ? ':' + Math.round(f[0] * 2) + ':' + Math.round(f[1] * 2) : '');
+        const s = teeth[i], h = toothH(sim, w[i]), e = plateEro(sim, w[i]), f = K === 3 ? faceH(sim, w, i) : null, r = K === 4 ? eatenH(sim, w, i) : null, z = f || r;
+        const key = (K === 1 ? '' : K + '/') + Math.round(h * 2) + ':' + Math.round(e * 2) + (z ? ':' + Math.round(z[0] * 2) + ':' + Math.round(z[1] * 2) : '');
         if (!force && s._k === key) continue;
-        const at = at0(i, K === 3 ? 0 : e), hh = Math.max(0.6, h), flat = (q) => [at(0, 0), at(0, hh * q), at(ps, hh * q), at(ps, 0)];
-        s._k = key; s.friction = grip(w[i]); s.only = big; s.flat = K === 3; s.body.dirty = true;
+        const at = at0(i, K === 3 ? 0 : e), fl = r ? 0.17 * clamp(w[i], 0, 1) : 0, hh = Math.max(0.6, h), flat = (q) => [at(0, 0), at(0, hh * q), at(ps, hh * q), at(ps, 0)];
+        s._k = key; s.friction = grip(w[i]); s.only = big; s.flat = K === 3; s.eaten = K === 4; s.body.dirty = true;
         if (f) { const v = [at(0, 0), at(0, f[0]), at(ps, f[1]), at(ps, 0)]; setTooth(s, v, v); }
-        else { const v = [at(ps * 0.06, 0), at(ps * 0.36, hh), at(ps * 0.64, hh), at(ps * 0.94, 0)]; setTooth(s, v, K === 2 ? v : flat(SKIN)); }
+        else { const v = [at(ps * 0.06, r ? e - r[0] : 0), at(ps * (0.36 - fl), hh), at(ps * (0.64 + fl), hh), at(ps * 0.94, r ? e - r[1] : 0)]; setTooth(s, v, K === 2 ? v : flat(SKIN)); }
         if (K === 2) { strip[i].setVerts(flat(VALLEY)); strip[i].friction = s.friction; }
       }
       if (strip) for (const q of strip) if (K !== 2) q.only = none; else if (q.only === none) { const b = isBig(sim); q.only = (o) => !b(o); }
