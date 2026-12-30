@@ -4273,7 +4273,9 @@ const Career = (() => {
   // what a jaw shift does with the coarse stone. The crew needs the feed control; who bought the cone before he could run it himself has the whole kit, so for him nothing changes
   function coarseMode(s) { if (!hasCone(s)) return 'crew'; const crew = kitOf(s, 'cone').auto; return s.coarse === 'crew' ? crew ? 'crew' : 'save' : s.coarse || (crew ? 'crew' : 'save'); }
   // the stone that waits for the cone: [{ key, t, fits, need: the size of cone it takes }]
-  function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(0, +s.stock[key] || 0), fits: PILE[key].size <= coneFit(s), need: PILE[key].size })); }
+  // In the beta the impact crusher never runs out of stone, so it can be tested without a jaw shift first (Ørjan 31.12). The stock itself is not touched: there is nothing extra to sell
+  const testStone = (s, key) => isHsi(s) && hsiOpen() && PILE[key].size <= coneFit(s) ? 3 * CONE_T[coneSize(s)] : 0;
+  function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(testStone(s, key), +s.stock[key] || 0), fits: PILE[key].size <= coneFit(s), need: PILE[key].size })); }
   const MIN_PILE = 20;   // tonnes: less is not worth a load
   function pilesFor(s) { const P = piles(s).filter(p => p.fits && p.t >= MIN_PILE).sort((a, b) => (b.key === s.pile) - (a.key === s.pile) || b.t - a.t); return P; }   // in the order he uses them
   // why he cannot run the cone today, or ''
@@ -5565,7 +5567,7 @@ const Career = (() => {
     const stock = Object.assign({}, s.stock), L = orders.map(o => ({ o, key: o.key, t: o.t, made: o.made || 0 })), res = new Map(orders.map(o => [o, 99]));
     for (let n = 1; n <= max && L.length; n++) {
       const at = coarseMode(s) !== 'save' ? null : Object.assign({}, s, { stock }), pile = at ? pilesFor(at).reduce((a, p) => a + p.t, 0) : 0;
-      if (at && pile > MIN_PILE && (n === 1 ? machineToday(s) === 'cone' : pile >= coneT(s) * 0.8)) { const c = coneDay(at); for (const k in c.fed) stock[k] -= c.fed[k]; for (const k in c.prod) stock[k] = (stock[k] || 0) + c.prod[k]; }
+      if (at && pile > MIN_PILE && (n === 1 ? machineToday(s) === 'cone' : pile >= coneT(s) * 0.8)) { const c = coneDay(at); for (const k in c.fed) stock[k] = Math.max(0, (stock[k] || 0) - c.fed[k]); for (const k in c.prod) stock[k] = (stock[k] || 0) + c.prod[k]; }
       else for (const k in out) stock[k] = (stock[k] || 0) + out[k];
       for (const { c, take } of fillOrders(stock, L)) c.made += take;
       for (let i = L.length - 1; i >= 0; i--) if (isFull(L[i])) { res.set(L[i].o, n); L.splice(i, 1); }

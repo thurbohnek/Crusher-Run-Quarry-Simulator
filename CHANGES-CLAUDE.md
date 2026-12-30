@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 31.12.2026 – slagknuseren har alltid stein i betaen (Ørjan 00.00; bare beta)
+- Den som har en HSI og betakanalen på, har alltid minst tre skift stein i hver haug HSI-en tar (`testStone` i `src/career.js`), så den kan prøves uten å kjøre kjeften først. Lageret i lagringen røres ikke, så det er ingenting ekstra å selge av den steinen. Kjeglene og vanlige spillere er som før. Må bort eller bli stående bak betaen når HSI slippes.
+- Test: `hsi_stone_test`.
+
+
 ## 30.12.2026 – sluppet til alle (Ørjan 21.27: «Push til live»)
 - Alt fra betaen er med, unntatt HSI, som er låst uten betakanalen: ny knusing, plater som slites, ingen steiner fra intet, samme stein på båndet, spaltehjelp, turer og leksjoner, styrebu, ingen planlagte hendelser, «What's new»-kort.
 - Til den felles chatten: opplæringen er nå ute, så 18NakedCowboyz kan få nytt svar. Samsun52 skal ikke besvares.
