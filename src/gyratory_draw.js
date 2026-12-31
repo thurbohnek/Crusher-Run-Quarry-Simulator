@@ -182,7 +182,7 @@
 
     // ---------- the truck ----------
     const WH = 266, HI = GG.HINGE;
-    function truckArt() {   // chassis, cab and near fittings; 0,0 = the hinge of the body
+    function truckArt(lorry) {   // chassis, cab and near fittings; 0,0 = the hinge of the body
       const g = ctx, y = GG.TOP - HI[1], C = [236, 170, 30]; g.fillStyle = 'rgba(8,10,18,.4)'; g.fillRect(-1500, y - 20, 1500, 16);
       cast(g, [[80, 40], [80, 118], [-1180, 128], [-1240, 60], [-1240, 20], [-300, 24]], [52, 56, 64], 9); cyl(g, -900, 124, 240, 92, [70, 76, 84], false); box(g, -640, 122, 190, 120, [52, 56, 64], 8); for (const x of [-620, -560, -500]) { g.fillStyle = 'rgba(6,8,16,.5)'; g.fillRect(x, 130, 20, 100); }
       // hydraulic tank, steps, front
@@ -190,7 +190,7 @@
       // cab
       cast(g, [[-1250, -700], [-1520, -700], [-1580, -470], [-1580, -330], [-1230, -330]], C, 14); g.fillStyle = lin(g, -1560, -680, -1300, -380, [0, '#d8eaf2'], [0.42, '#7ba1b3'], [0.47, '#a8c6d3'], [1, '#1f3440']); pathOf(g, [[-1452, -668], [-1506, -668], [-1552, -470], [-1552, -388], [-1452, -388]]); g.fill(); g.strokeStyle = '#22262c'; g.lineWidth = 8; g.stroke(); pathOf(g, [[-1286, -668], [-1424, -668], [-1424, -388], [-1286, -388]]); g.fill(); g.stroke(); box(g, -1290, -350, 60, 18, IRON, 3);
       g.fillStyle = '#fff6d2'; for (const yy of [30, 74]) { g.beginPath(); g.ellipse(-1602, yy, 12, 17, 0, 0, TAU); g.fill(); } g.strokeStyle = '#e8b323'; g.lineWidth = 10; g.beginPath(); g.moveTo(-1602, -60); g.lineTo(-1660, 190); g.moveTo(-1500, 190); g.lineTo(-1540, 196); g.stroke(); box(g, -1640, 190, 420, 26, [40, 43, 50], 5);
-      g.fillStyle = '#24272d'; g.font = '700 92px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText('40 t', -1400, 40); hazard(g, -1600, 150, 360, 30, 18);
+      g.fillStyle = '#24272d'; g.font = '700 92px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText(['15 t', '25 t', '40 t', '60 t'][lorry], -1400, 40); hazard(g, -1600, 150, 360, 30, 18);
       // mudguards
       for (const x of [-150, -1130]) { g.strokeStyle = '#1b1d22'; g.lineWidth = 26; g.beginPath(); g.arc(x, y - WH, WH + 26, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); }
     }
@@ -202,18 +202,18 @@
     }
     const wheelPic = () => { if (Look.on) LookM.wheelArt(ctx, 0, 0, WH, '#e0a020'); else { const g = ctx; for (const [r, c] of [[WH, '#1c1d20'], [WH * 0.9, '#2a2c30'], [WH * 0.52, '#d9a21c'], [WH * 0.4, '#a87a12'], [WH * 0.16, '#33363b']]) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); } } for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ctx.save(); ctx.rotate(a); ctx.fillStyle = '#0d0e10'; ctx.fillRect(WH - 20, -12, 21, 13); ctx.restore(); } };
     function truck(sim, L, weather) {
-      const t = sim.truck; if (!t) return; const g = ctx, X = HI[0] + t.x, Y = HI[1], y = GG.TOP - WH; if (hid(X - 700, -1500, 1500)) return; const sh = t.v ? Math.sin(sim.time * 26) * 3 : 0, c = Math.cos(t.bed), s = Math.sin(t.bed);
-      // shade on the road, the far wheels
-      g.fillStyle = 'rgba(10,10,18,.42)'; g.beginPath(); g.ellipse(X - 660, GG.TOP + 6, 1060, 24, 0, 0, TAU); g.fill(); const an = t.x / WH, wheel = (x) => { g.save(); g.translate(X + x, y); g.rotate(an); plantSpr('gyrWheel', -WH - 4, -WH - 4, WH + 4, WH + 4, wheelPic, { light: 0 }); g.restore(); };
+      const t = sim.truck; if (!t) return; const g = ctx, k = GyrSim.LK[sim.lorry], ax = GG.TAIL[0], ay = GG.TOP, map = (x, y) => [ax + (x - ax) * k, ay + (y - ay) * k], size = () => { g.save(); g.translate(ax, ay); g.scale(k, k); g.translate(-ax, -ay); };   // (a smaller truck is the same drawing, smaller, with its wheels on the road and its tail over the hopper)
+      const X = HI[0] + t.x / k, Y = HI[1], y = GG.TOP - WH; if (hid(X - 700, -1500, 1500)) return; const sh = t.v ? Math.sin(sim.time * 26) * 3 : 0, c = Math.cos(t.bed), s = Math.sin(t.bed);
+      size();   // shade on the road, the far wheels
+      g.fillStyle = 'rgba(10,10,18,.42)'; g.beginPath(); g.ellipse(X - 660, GG.TOP + 6, 1060, 24, 0, 0, TAU); g.fill(); const an = t.x / k / WH, wheel = (x) => { g.save(); g.translate(X + x, y); g.rotate(an); plantSpr('gyrWheel', -WH - 4, -WH - 4, WH + 4, WH + 4, wheelPic, { light: 0 }); g.restore(); };
       // the tipping cylinder, seen under a raised body
       if (t.bed > 0.03) { const ax = X - 560, ay = Y + 70, bx = X - 760 * c + 40 * s, by = Y - 760 * s; for (const [k0, k1, w, q] of [[0, 1, 34, '#c9ced3'], [0, 0.62, 58, '#6f757e'], [0, 0.4, 74, '#444952']]) { g.strokeStyle = 'rgba(8,10,18,.8)'; g.lineWidth = w + 6; g.lineCap = 'butt'; g.beginPath(); g.moveTo(lerp(ax, bx, k0), lerp(ay, by, k0)); g.lineTo(lerp(ax, bx, k1), lerp(ay, by, k1)); g.stroke(); g.strokeStyle = q; g.lineWidth = w; g.stroke(); } }
-      g.save(); g.translate(X, Y + sh); plantSpr('gyrTruck', -1690, -730, 200, 480, truckArt, { light: 0.6, rimA: 0.5 }); g.restore();
+      g.save(); g.translate(X, Y + sh); plantSpr('gyrTruck', -1690, -730, 200, 480, () => truckArt(sim.lorry), { light: 0.6, rimA: 0.5, key: sim.lorry }); g.restore(); g.restore();
       // the load lies between the far side and the near side of the body
-      for (const it of t.load) { const u = HI[2] - it.s, v = -26 - it.h; it.x = X + u * c - v * s; it.y = Y + sh + u * s + v * c; drawRock({ x: it.x, y: it.y, a: it.a + t.bed, vx: 0, vy: 0, w: 0, rock: it.rock }, L, weather); if (it.steel) steelMark(sim, it); }
-      g.save(); g.translate(X, Y + sh); g.rotate(t.bed); plantSpr('gyrBed', -1730, -800, 240, 44, () => bedArt(sim), { light: 0.6, rimA: 0.6 }); g.restore(); wheel(-150); wheel(-1130);
-      if (t.ph === 'dump' || t.ph === 'in') { const on = Math.sin(sim.time * 9) > 0; g.fillStyle = on ? '#ffb01f' : '#7a4a08'; g.fillRect(X - 1420, Y - 742, 60, 40); }
+      for (const it of t.load) { const u = HI[2] - it.s / k, v = -26 - it.h / k; [it.x, it.y] = map(X + u * c - v * s, Y + sh + u * s + v * c); drawRock({ x: it.x, y: it.y, a: it.a + t.bed, vx: 0, vy: 0, w: 0, rock: it.rock }, L, weather); }
+      size(); g.save(); g.translate(X, Y + sh); g.rotate(t.bed); plantSpr('gyrBed', -1730, -800, 240, 44, () => bedArt(sim), { light: 0.6, rimA: 0.6 }); g.restore(); wheel(-150); wheel(-1130);
+      if (t.ph === 'dump' || t.ph === 'in') { const on = Math.sin(sim.time * 9) > 0; g.fillStyle = on ? '#ffb01f' : '#7a4a08'; g.fillRect(X - 1420, Y - 742, 60, 40); } g.restore();
     }
-    function steelMark(sim, b) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a + (b.s !== undefined && sim.truck ? sim.truck.bed : 0)); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 9; ctx.stroke(); ctx.restore(); }
 
     // ---------- the rock breaker on the edge of the hopper ----------
     function breaker(sim) {
@@ -231,8 +231,8 @@
     function dyn(sim, P) {
       const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drive(sim);
       apron(sim); belt(sim, sim._run); signs(sim); truck(sim, L, w); const low = seen.y1 > 1180 ? sim.trap : []; drawRockShadows({ rocks: low.length ? sim.rocks.concat(low) : sim.rocks }, L);
-      for (const b of low) drawRock(b, L, w); for (const p of sim.fly) drawRock(p, L, w); drawGrains(sim.parts, L); for (const b of low) if (b.rock.steel) steelMark(sim, b); pocket(sim);
-      for (const b of sim.rocks) drawRock(b, L, w); for (const b of sim.rocks) if (b.rock.steel) steelMark(sim, b);
+      for (const b of low) drawRock(b, L, w); for (const p of sim.fly) drawRock(p, L, w); drawGrains(sim.parts, L); pocket(sim);
+      for (const b of sim.rocks) drawRock(b, L, w);
       mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); if (sim.has('breaker')) breaker(sim); drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
     }
     return { near, dyn };
