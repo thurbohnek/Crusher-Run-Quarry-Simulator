@@ -720,7 +720,7 @@ const Career = (() => {
   function genOffers(s) {
     openingOrder(s);
     const r = makeRng(s.seed + s.day * 131), rs = makeRng(s.seed + s.day * 389);   // rs: the stretch orders, so the other draws stay as they were
-    const avg = Math.max(60, Math.min(s.prodAvg || DEF_T[s.tier], s.up.sikt ? Infinity : 7000));   // (nobody wants more than a big jaw's day of one unscreened mix: the gyratory has to be split into sizes to sell. No jaw comes near it)
+    const avg = Math.max(60, Math.min(s.prodAvg || DEF_T[s.tier], prim(s) && !s.up.sikt ? 7000 : Infinity));   // (nobody wants more than a big jaw's day of one unscreened mix: the gyratory has to be split into sizes to sell)
     // tonnes of each product the plant (extra lines too) really makes in a shift at its best setting: the size of an order
     // follows that, not the whole output. With one unscreened mix the two are the same
     // A company that keeps the original economy (econ 1) keeps its requests as they were too: it was promised that nothing
