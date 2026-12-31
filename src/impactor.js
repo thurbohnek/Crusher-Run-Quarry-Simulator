@@ -233,7 +233,10 @@ un += 0.35 * clamp((M.rot - 0.5) / 0.5, 0, 1); M.vib += (un * (M.w / M.wR) ** 2 
     const { off, drop, rgb, mixc, lin, poly, nut, slab, pocketBox, cut, plates, bar } = X, BX = { x: -300, y: -130, w: 1400, h: 1400 }; let rot = null, vis = 0, lastTh = 0;
     function back(g) {
       if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
-      X.motor(g, -296, 566, 112, 112);
+      // the motor stands on a platform of its own beside the housing, seen from its end; the V-belts run behind a guard to the shaft on the far side
+      { const mx = -262, my = 640, P = X.paint(T); for (const x of [-338, -204]) bar(g, x, my + 74, 16, 1090 - my - 74, [92, 98, 106], true); bar(g, -352, my + 62, 178, 16, [120, 126, 134]); g.strokeStyle = '#d8a81e'; g.lineWidth = 6; g.beginPath(); g.moveTo(-348, my + 62); g.lineTo(-348, my - 70); g.moveTo(-348, my - 68); g.lineTo(-318, my - 68); g.stroke();
+        poly(g, [[mx - 8, my - 58], [C.x, C.y - 96], [C.x, C.y + 96], [mx - 8, my + 58]]); g.fillStyle = rgb(mixc(P, [20, 24, 30], 0.45)); g.fill(); g.strokeStyle = '#15171b'; g.lineWidth = 3; g.stroke(); for (let x = -210; x < -150; x += 16) { g.fillStyle = 'rgba(6,8,14,.4)'; g.fillRect(x, my - 44, 6, 92); }
+        const m = g.createRadialGradient(mx - 20, my - 24, 6, mx, my, 62); m.addColorStop(0, '#6f9bd0'); m.addColorStop(1, '#1d3f6c'); g.fillStyle = m; g.beginPath(); g.arc(mx, my, 60, 0, TAU); g.fill(); g.strokeStyle = '#14233a'; g.lineWidth = 3; g.stroke(); g.fillStyle = 'rgba(8,16,30,.5)'; for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; g.beginPath(); g.arc(mx + Math.cos(a) * 46, my + Math.sin(a) * 46, 4, 0, TAU); g.fill(); } g.fillStyle = '#23262c'; g.beginPath(); g.arc(mx, my, 24, 0, TAU); g.fill(); nut(g, mx, my, 8); g.fillStyle = '#2b2e34'; g.fillRect(mx - 56, my + 50, 112, 14); }
       const IN = HOUSE.slice(0, 5).concat([[96, 1092], [566, 1092]], HOUSE.slice(8, 12), [[568, 448], [722, 272], [722, 10]]);
       X.wall(g, IN, 0, 1092, { sun: [380, 700], more: (q) => {
         // scoured lighter in a ring where the stone flies, shade under the rotor and in the sun's lee of the roof
@@ -291,18 +294,19 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
       if (d < 0.3) vis = th; else vis += 0.2; const n = R * 2 + 24; g.save(); g.translate(C.x, C.y); g.rotate(-vis); g.drawImage(rotorSprite(M, lv), -n / 2, -n / 2, n, n); g.restore(); X.sheen(C.x, C.y, R0);
     }
     // ---------- the aprons ----------
-    function apronArt(g, A) {
+    function apronArt(g, A, wn = 0) {
       const { u, n, L, th } = A, at = (s, d) => [u.x * L * s + n.x * d, u.y * L * s + n.y * d], P = mixc(X.paint(T), [70, 60, 58], 0.25);
       slab(g, [at(-0.03, -10), at(0.99, -12), at(0.9, -th), at(0.62, -th - 20), at(0.34, -th - 18), at(-0.05, -th * 0.8)], P, { w: 7 });
       for (const s of [0.13, 0.38, 0.62, 0.84]) X.pocket(g, [at(s - 0.075, -23), at(s + 0.075, -23), at(s + 0.06, -th - 6), at(s - 0.06, -th - 6)], P, 12);
       // the face: thick wear plates, polished and grooved by the stone
-      const N = 4; for (let i = 0; i < N; i++) { const a = at(i / N + 0.006, 0), b = at((i + 1) / N - 0.006, 0), c = at((i + 1) / N - 0.006, -18), d = at(i / N + 0.006, -18); poly(g, [a, b, c, d]); g.fillStyle = lin(g, a[0], a[1], d[0], d[1], [0, '#efede5'], [0.25, '#a3a39f'], [1, '#4b4d51']); g.fill(); g.strokeStyle = '#15171b'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,255,248,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); nut(g, ...at((i + 0.5) / N, -9), 4.6); }
+      const N = 4; for (let i = 0; i < N; i++) { const a = at(i / N + 0.006, 0), b = at((i + 1) / N - 0.006, 0), c = at((i + 1) / N - 0.006, -18), d = at(i / N + 0.006, -18); poly(g, [a, b, c, d]); g.fillStyle = lin(g, a[0], a[1], d[0], d[1], [0, '#efede5'], [0.25, '#a3a39f'], [1, '#4b4d51']); g.fill(); g.strokeStyle = '#15171b'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,255,248,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); if (wn) { const q = 12 * wn; g.fillStyle = 'rgba(18,20,26,.92)'; poly(g, [at(i / N + 0.012, 1), at((i + 0.3) / N, -q), at((i + 0.72) / N, -q * 0.8), at((i + 1) / N - 0.012, 1)]); g.fill(); }   // worn: hollowed out between the joints
+        nut(g, ...at((i + 0.5) / N, -9), 4.6); }
       { const a = at(0.985, 2), b = at(1.02, -th * 0.72); g.strokeStyle = '#1a1c20'; g.lineWidth = 12; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); g.strokeStyle = '#d6d3ca'; g.lineWidth = 8; g.stroke(); }
       const h = g.createRadialGradient(-8, -9, 2, 0, 0, 25); h.addColorStop(0, rgb(mixc(P, [255, 244, 220], 0.6))); h.addColorStop(1, rgb(mixc(P, [10, 12, 24], 0.35))); g.fillStyle = '#17191d'; g.beginPath(); g.arc(0, 0, 27, 0, TAU); g.fill(); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 23, 0, TAU); g.fill(); nut(g, 0, 0, 10);
     }
     function aprons(sim) {
       const g = X.g; for (const A of sim.m.ap) { let q = [1e9, 1e9, -1e9, -1e9]; for (const s of [-0.1, 0.34, 0.62, 1.05]) for (const d of [6, -A.th - 24]) { const x = A.u.x * A.L * s + A.n.x * d, y = A.u.y * A.L * s + A.n.y * d; q = [Math.min(q[0], x - 8, -34), Math.min(q[1], y - 8, -34), Math.max(q[2], x + 8, 34), Math.max(q[3], y + 8, 34)]; }
-        g.save(); g.translate(A.H.x, A.H.y); g.rotate(A.b.a); X.part('apron' + A.id, '', q[0], q[1], q[2] - q[0], q[3] - q[1], (c) => apronArt(c, A)); g.restore(); }
+        g.save(); g.translate(A.H.x, A.H.y); g.rotate(A.b.a); X.part('apron' + A.id, String(Math.round(sim.m.lin * 5)), q[0], q[1], q[2] - q[0], q[3] - q[1], (c) => apronArt(c, A, Math.round(sim.m.lin * 5) / 5)); g.restore(); }
     }
     // each apron is held by a hydraulic cylinder that stands outside on the housing: [grip along the apron, where the rod goes through the shell, direction out]
     const cyl = [[0.66, [176, 196], [-0.507, -0.862]], [0.36, [-133, 500], [-1, 0.02]]];
