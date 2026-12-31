@@ -209,8 +209,8 @@ class MillBase {
 // machine by a clock. The hammers go ~25 degrees a physics step and are not bodies: each step the sector they sweep is tested (as in impactor.js).
 // Estimates (EST): share of the energy that breaks stone, wear per tonne, how many slices like this one the machine is wide
 const Hammers = (() => {
-  const T = { id: 'mill', name: 'HM-1200', title: 'Hammer mill', size: 6, mmpx: 2, slices: 2.6, kw: 250, weight: 14.5, year: 2024, rust: 0.08, paint: [[62, 124, 104], [40, 84, 72]],
-    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 3.1 };
+  const T = { id: 'mill', name: 'HM-1200', title: 'Hammer mill', size: 6, mmpx: 2, slices: 1.6, kw: 250, weight: 14.5, year: 2024, rust: 0.08, paint: [[62, 124, 104], [40, 84, 72]],
+    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 4.1 };
   const C = { x: 330, y: 640 }, R = 300, R0 = 193, RP = 174, NB = 4, STEP = TAU / NB, GR = 313, GT = 34, BAR = 13, GA = 0.02, GB = 3.1, WEARPX = 30, HAMLIFE = 4200, GRATELIFE = 9000, MH = 60;   // GR: the inside of the grate; BAR: how wide a bar is; the lives in tonnes of granite: one side of a set of hammers, and the grate; MH: a row of hammers, kg
   // the inside of the housing: hopper, breaker plate, down past the grate and the funnel to the belt, up the left side
   const HOUSE = [[664, -120], [664, 112], [648, 112], [404, 292], [418, 304], [592, 316], [694, 393], [650, 640], [690, 690], [690, 960], [566, 1075], [566, 1200], [10, 1200], [10, 1090], [96, 1075], [-30, 960], [-30, 690], [8, 660], [2, 595], [28, 493], [116, 393], [116, 292], [24, 150], [16, -120]], OUT_Y = 1072;
@@ -240,8 +240,8 @@ const Hammers = (() => {
   function drive(sim, dt) {
     const M = sim.m, set = sim.set.tip * 1000 / (R * T.mmpx); if (sim.stepN % 24 === 0) M.slot = slots(sim);
     // the bed of stone over the grate rubs on the hammers and the bars: nothing while it is thin, more than the motor has when the room is full (EST)
-    if (M.w > 0.2) M.pendingJ += M.T0 * M.w * dt * 3 * clamp((M.bed - 0.5) / 0.5, 0, 1.2) ** 1.3;
-    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.06 * (M.w / M.wR) ** 2), M.starting ? 1.7 : 1.25);
+    if (M.w > 0.2) M.pendingJ += M.T0 * M.w * dt * 3 * clamp((M.bed - 0.4) / 0.5, 0, 1.2) ** 1.3;
+    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.06 * (M.w / M.wR) ** 2), M.starting ? 1.7 : 1.12);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake
     M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.pile && !M.starting ? 0.05 : 0.8) * set;   // (nothing stops the feeder for him once the rotor is up to speed)
@@ -321,7 +321,7 @@ const Hammers = (() => {
     M.bedA = bed; M.chain = (M.chain || 0) * Math.exp(-dt * 3);
     M.bed += (clamp((bed + (M.grA || 0)) / BEDA, 0, 1.6) - M.bed) * Math.min(1, dt * 5);
   }
-  const BEDA = 0.5 * Math.PI * (GR * GR - R0 * R0) * 0.62;   // px²: the room between the rotor and the grate, full of loose stone
+  const BEDA = 0.5 * Math.PI * (GR * GR - R0 * R0) * 0.25;   // px²: a third of the room between the rotor and the grate: with that much on the bars the hammers no longer get through (EST)
   // the grains: the hammers drag them round, knock them smaller, and they fall where a slot is under them
   function grain(sim, p, dt) {
     const dx = p.x - C.x, dy = p.y - C.y, M = sim.m, r = Math.hypot(dx, dy) || 1; if (p.thru || p.y > OUT_Y || r > GR + 90 || p.y < 330) return;
@@ -332,7 +332,7 @@ const Hammers = (() => {
         p.thru = 1; const v = 120 + 160 * sim.rng(); p.x = C.x + nx * (GR + GT); p.y = C.y + ny * (GR + GT); p.vx = nx * v; p.vy = Math.abs(ny * v) + 60; M.grw = Math.min(1.1, M.grw + (p.kg + 0) * sim.TLm / 1000 * (p.mat.ai + 0.012) / (GRATELIFE * 0.56)); return; }
       p.x = C.x + nx * (GR - p.r - 1); p.y = C.y + ny * (GR - p.r - 1); const vn = p.vx * nx + p.vy * ny; if (vn > 0) { p.vx -= vn * nx * 1.25; p.vy -= vn * ny * 1.25; } p.vx *= 0.95; p.vy *= 0.95;
     }
-    if (M.w < 0.4 || r - p.r > M.R || sim.rng() > dt * M.w / STEP) return;
+    if (M.w < 0.4 || r - Math.max(p.r, p.size / T.mmpx * 0.5) > M.R + 1 || sim.rng() > dt * M.w / STEP) return;
     const v = Math.min(2300, M.tipV * 1000 / T.mmpx) * (0.55 + 0.45 * sim.rng()), o = 0.1 + 0.35 * sim.rng(); p.vx = (-ny + nx * o) * v; p.vy = (nx + ny * o) * v; M.pendingJ += 0.35 * p.kg * M.tipV * M.tipV * T.slices;
     if (!p.mat.steel && !p.soil && p.size > 2) { const e = 0.5 * M.tipV * M.tipV, n = Rocks.bondJ(p.mat, 1, p.size, p.size * 0.5); if (sim.rng() < e / n * 0.55) { p.size *= 0.42 + 0.34 * sim.rng(); p.r = Math.max(0.9, p.r * 0.78); } }
   }

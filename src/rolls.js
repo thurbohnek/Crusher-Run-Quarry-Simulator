@@ -17,7 +17,7 @@
    through. So this machine is for soft and medium rock.
    ============================================================ */
 const Rolls = (() => {
-  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 1.5, work: 11, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
+  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 2.6, work: 5.6, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
     feeder: 3600, feedMm: [40, 130, 80], loadA: 0.58e6, maxCurrent: 1.72, cap: 140, goodTph: 130, rpm: 60 };
   const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
   // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
@@ -30,7 +30,7 @@ const Rolls = (() => {
   function toothPoly(P, i, off, w) { const a = (i + off) / P.n * TAU, H = P.R + P.h * (1 - 0.8 * w), da = TAU / P.n, b = [[-0.3, P.R - 6], [-0.1 - 0.05 * w, H], [0.08 + 0.09 * w, H], [0.3, P.R - 6]]; return b.map(([t, r]) => ({ x: r * Math.cos(a + t * da), y: r * Math.sin(a + t * da) })); }
   function build(sim, o0 = {}) {
     const M = sim.m, W = sim.world, mm = T.mmpx;
-    M.wR = V0 * 1000 / (150 * mm); M.T0 = T.kw * 1000 / (VR * 1000 / (150 * mm)); M.I = 2600; M.vib = 0; M.weld = o0.weld ? 1 : 0; M.cnt = { nip: 0, ride: 0, spring: 0 };
+    M.wR = V0 * 1000 / (150 * mm); M.T0 = T.kw * 1000 / (VR * 1000 / (150 * mm)); M.I = 12000; M.vib = 0; M.weld = o0.weld ? 1 : 0; M.cnt = { nip: 0, ride: 0, spring: 0 };
     M.pairs = PAIR.map((P, k) => {
       const p = { P, k, open: 0, ov: 0, wear: clamp(+(Array.isArray(o0.shells) && o0.shells[k]) || 0, 0, 1.1), cake: 0, ride: 0, gap: 0, a: 0, rolls: [] };
       for (const sg of [-1, 1]) { const b = new Phys.Body(Phys.KINEMATIC, CX + sg * half(P, 40), P.y, 0); b.tag = 'roll'; b.cat = 8; const u = { roll: sg, pair: k }, o = { friction: 0.62, restitution: 0.05, tag: 'roll', user: u }, big = P.h > 15, n = big ? 26 : 32, r = big ? P.R : P.R + P.h * 0.6;
@@ -50,7 +50,8 @@ const Rolls = (() => {
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, M.starting ? 1.9 : 1.5); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // how full the hopper and the room between the pairs are. Nobody stops the feeder for him: what lies on the rolls rubs on them, and when it is deep the motor cannot turn them (EST)
-    let hop = 0, mid = 0; for (const b of sim.rocks) if (b.x < 760) { if (b.y < PAIR[0].y - 60) hop += b.rock.A; else if (b.y > PAIR[0].y + 60 && b.y < PAIR[1].y) mid += b.rock.A; } M.mid = mid / 60000; M.hop = Math.max(hop / 62000, M.mid * 0.8);
+    let hop = 0, mid = 0; for (const b of sim.rocks) if (b.x < 760) { if (b.y < PAIR[0].y - 60) hop += b.rock.A; else if (b.y > PAIR[0].y + 60 && b.y < PAIR[1].y) mid += b.rock.A; } M.mid = mid / 60000; { const e = (M.due || 0) * Math.min(1, dt * 2.5); M.due = (M.due || 0) - e; M.pendingJ += e; }   // (the work of a crack is spread over the half second the stone is on its way through)
+    M.hop = Math.max(hop / 62000, M.mid * 0.8);
     M.feedOk = M.w > (sim.pile && !M.starting ? 0.05 : 0.8) * set; setGaps(sim); if (M.state === 'trip' && sim.kit.hydro) for (const p of M.pairs) p.ov = 90;   // (the cylinders let go of a packed crusher: the rolls go apart, and what lay between them falls through. He starts it himself)
     for (const p of M.pairs) {
       const P = p.P; p.gap += clamp(p.want - p.gap, -30 * dt, 30 * dt); if (p.ov > 0) { p.open = Math.min(42, p.open + p.ov * dt); p.ov = 0; } else p.open = Math.max(0, p.open - (p.open > 25 ? 60 : 34) * dt);
@@ -84,7 +85,7 @@ const Rolls = (() => {
         } else r.crushT += dt * run01 * (p.k ? clamp((P.F / wF - 1) * 16 + 9, 9, 50) : clamp((P.F / wF - 1) * 5 + 3.2, 3.2, 14));
         if (r.crushT > 0.4 && r.stage === 0 && r.De > 110) { r.stage = 1; sim.crackRock(w, ang); }
         if (r.crushT < 1) continue;
-        const g = (p.gap + p.open) * T.mmpx, K = clamp(Math.round((p.k ? 1.7 : 0.9) + r.De / Math.max(20, g) * 1.15), 2, 7); M.cnt.nip++; M.pendingJ += 0.6 * T.work * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5) * T.slices; wear(sim, p, r.mass, r.mat.ai);
+        const g = (p.gap + p.open) * T.mmpx, K = clamp(Math.round((p.k ? 1.7 : 0.9) + r.De / Math.max(20, g) * 1.15), 2, 7); M.cnt.nip++; M.due = (M.due || 0) + 0.6 * T.work * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5) * T.slices; wear(sim, p, r.mass, r.mat.ai);
         if (r.De > 170) { sim.shake = Math.max(sim.shake || 0, Math.min(2, r.De / 190)); sim.emit('snap', { x: (cl.x + cr.x) / 2, y: (cl.y + cr.y) / 2, mass: r.mass * 0.5, mat: r.mat.key }); if (r.De > 215) sim.emit('split', { x: cl.x, y: cl.y, mass: 30, mat: r.mat.key }); }
         sim.shatter(w, K, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, { fines: p.k ? 0.07 : 0.025, kick: 45, spin: 2, lift: 0, dust: 0.3 });
       }
