@@ -634,7 +634,7 @@
     const go = () => { Career.store(save); Sound.ui('click'); renderOffice(); setTimeout(prepIdle, 300); }; if ($('tdMore')) $('tdMore').onclick = () => { tdOpen = !tdOpen; Sound.ui('click'); renderOffice(); };
     ov.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const k = b.dataset.at, no = k === 'cone' ? Career.coneNo(save) : ''; if (no) { toastNow(no, 4200, 'bad'); return; } if (k === 'cone') save.at = 'cone'; else delete save.at; go(); });
     ov.querySelectorAll('[data-pile]').forEach(b => b.onclick = () => { save.pile = b.dataset.pile; go(); });
-    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow('The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; Career.setPast(save, false); go(); });
+    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow('The crew needs feed control on the cone. Buy it in the Shop, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; Career.setPast(save, false); go(); });
     ov.querySelectorAll('[data-past]').forEach(b => b.onclick = () => { if (!tapOk()) return; setPast(b.dataset.past === '1'); go(); });
   }
   // with several jaws: which one runs today, and with which truck
@@ -885,7 +885,7 @@
       if (a === 'css') { Career.setCss(save, +v); toast(save.up.hydro ? `Gap set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
       Sound.ui('click'); Career.store(save); redraw(); });
   }
-  // Equipment, scrolled to one item, which blinks
+  // the Shop, scrolled to one item, which blinks
   function goShop(id) {
     tab = 'equipment'; renderOffice();
     const c = document.querySelector(`#tabBody [data-item="${id}"]`), ov = $('ovMain'); if (!c) return;
@@ -969,7 +969,7 @@
       `<div class="d">${save.up.autogrease ? 'The automatic lubrication system does this for you every day.' : 'The eccentric bearings need grease every day. Without it, the temperature rises and the bearings wear.'}</div>`);
     for (const [k, name, arr, turned] of [['M', 'Teeth, swing jaw', save.wearM, save.turnedM], ['F', 'Teeth, fixed jaw', save.wearF, save.turnedF]]) {
       const w = arr || [save.plates0 || 0], v = 1 - Math.min(1, Math.max(...w)), top = 1 - Math.min(1, mean(third(w))), low = 1 - Math.min(1, mean(third(w, true))), turn = !!arr && !turned && low <= 0.65 && top - low > 0.1, worn = dull && v < 0.22 && !turn;
-      add(turn || worn, 'teeth' + k, name, v, turn ? 'Turn now' : worn ? 'Change now' : pct(v), (now) => turned ? partBtn('bNew' + k, 'New', T.plates, now) : partBtn('bTurn' + k, 'Turn', 0, now && turn, !arr),
+      add(turn || worn, 'teeth' + k, name, v, turn ? 'Turn now' : worn ? 'Change now' : pct(v), (now) => turned ? partBtn('bNew' + k, 'Fit new', T.plates, now) : partBtn('bTurn' + k, 'Turn', 0, now && turn, !arr),
         `${arr ? `${wearBars(arr)}<div class="ends"><span>Top ${pct(top)}</span><span>Bottom ${pct(low)}</span></div>` : wearBars(arr)}${turned ? '<div class="spec">This plate has been turned.</div>' : ''}
         <div class="d">Teeth wear most where the crushing happens, usually at the bottom. Turn a plate upside down when the bottom is about 30–50% worn, and you get fresh teeth where they're needed. Each plate can be turned once.</div>
         <div class="spec">${save.hiMn ? 'Fitted now: high-manganese (22% Mn) plates, about 40% longer life.' : 'Fitted now: standard 14% Mn plates. The 22% Mn plates cost 60% more and last about 40% longer: worth it in hard, abrasive rock.'}</div>
@@ -978,9 +978,9 @@
     }
     add(!save.spareToggle && !save.up.hydro, 'toggle', 'Toggle plate', null, save.spareToggle ? `${save.spareToggle} in stock` : 'No spare', (now) => partBtn('bTog', 'Buy', T.toggle, now),
       '<div class="d">The toggle plate is the crusher\'s fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div>');
-    add(save.vbelt < 0.3, 'belts', 'V-belts', save.vbelt, save.vbelt < 0.3 ? 'Change now' : pct(save.vbelt), (now) => partBtn('bBelts', 'New', [3200, 5400, 11800, 19600, 28000][t], now), '<div class="d">Worn belts slip and squeal when the jaw is full, and the crusher loses power.</div>');
+    add(save.vbelt < 0.3, 'belts', 'V-belts', save.vbelt, save.vbelt < 0.3 ? 'Change now' : pct(save.vbelt), (now) => partBtn('bBelts', 'Fit new', [3200, 5400, 11800, 19600, 28000][t], now), '<div class="d">Worn belts slip and squeal when the jaw is full, and the crusher loses power.</div>');
     add(save.bearing < 0.3, 'bear', 'Bearings', save.bearing, save.bearing < 0.3 ? 'Service now' : pct(save.bearing), (now) => partBtn('bBear', 'Service', [18000, 34000, 72000, 140000, 210000][t], now), '<div class="d">The bearings carry the full crushing force. Bad bearings mean heat, friction and in the end a breakdown.</div>');
-    const gd = save.guard ?? 1; add(gd < 0.5, 'guard', 'Guard plate', gd, gd < 0.5 ? 'Change now' : pct(gd), (now) => partBtn('bGuard', 'New', [9000, 16000, 30000, 52000, 76000][t], now, gd >= 1), "<div class=\"d\">Stops rock tipping over behind the swing jaw. It takes the blows when the hopper is overfilled. If it's smashed, rock can fall onto the shaft and the belt.</div>");
+    const gd = save.guard ?? 1; add(gd < 0.5, 'guard', 'Guard plate', gd, gd < 0.5 ? 'Change now' : pct(gd), (now) => partBtn('bGuard', 'Fit new', [9000, 16000, 30000, 52000, 76000][t], now, gd >= 1), "<div class=\"d\">Stops rock tipping over behind the swing jaw. It takes the blows when the hopper is overfilled. If it's smashed, rock can fall onto the shaft and the belt.</div>");
     let hot = 0; const parts = rows.filter(r => r.due).concat(rows.filter(r => !r.due && !r.last), rows.filter(r => !r.due && r.last)).map(r => r.h(r.due && hot++ < 2)).join('');   // two yellow buttons at most
     // ---------- the cone or the impact crusher, and the jaws that stand by ----------
     let cone = ''; if (save.up.kjegle) { const i = save.up.cone || 0, v = Career.coneState(save, i), low = v < 0.2, hsi = Career.isHsi(save), rest = Object.keys(save.up.cones || {}).map(Number).filter(j => j !== i && save.up.cones[j]);
@@ -1250,7 +1250,7 @@
       ['Bankruptcy', 'Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.'],
       ['New quarries', 'After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.']
   ].concat(save && Career.ek(save) > 1 ? [
-      ['Several quarries', 'With a PE-1200, a secondary crusher, two trucks and an extra line you can buy a second quarry (More → Quarries). You work at one of them; managers run the others and pay you 15–30% of what you earned there on your last shifts. Change place any day: orders at the quarry you leave wait for you.'],
+      ['Several quarries', 'With a PE-1200, a secondary crusher, two trucks and an extra line you can buy a second quarry (Quarries). You work at one of them; managers run the others and pay you 15–30% of what you earned there on your last shifts. Change place any day: orders at the quarry you leave wait for you.'],
       ['The big plant', 'From the PE-1200 on (Shop). Most of what a big jaw makes is coarse, and a small secondary cone cannot take it all: the rest is sold as 63/120. Bigger cones turn it into chippings. A large screen, a washing plant, a transformer station and a rail siding make more of every tonne.'],
       ['Armourstone', 'Big blocks for breakwaters, sea walls and river banks (EN 13383, heavy gradings 1–3 t and 3–6 t). With the sorting grapple, an excavator at the face takes the blocks out of each load before the truck leaves: only the ones too big for your jaw, or every block of a tonne or more. Sorted blocks are never crushed, so they cost no plates and no breaker time, but they are not crushed product either. Blocks you set aside with the chain go to the stack too.'],
       ['The 60 t hauler and the PE-1500', 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.'],
@@ -1350,9 +1350,9 @@
       ['Signs on the piles', 'They tell you what lies in the pile and how many tonnes.'],
       ['Your own stone on the belt', 'The belt carries the stone that comes out of the crusher, and the pile grows as it lands.'],
       ['New liners in the cone', 'The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.'],
-      ['More than one jaw', 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.'],
-      ['Used jaws are worth more', 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.'],
-      ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.'],
+      ['More than one jaw', 'Keep the old jaw when you buy a new one, and choose between them in the Shop. Each has its own truck, plates and settings.'],
+      ['Used jaws are worth more', 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later in the Shop.'],
+      ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, in the Shop: own one or all, and choose which to use.'],
       ['More languages', 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.'],
       ['A new look', 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.'],
       ['See how big the crusher is', 'An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.'],
@@ -1518,7 +1518,7 @@
     if (sim.up.hydro && !atCone) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
     $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
     setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
-    { const m = Career.month(save.day), dk = Render.darkness(7, m); if (dk > 0.3 && !save.up.lights) setTimeout(() => hint('dark', 'Dark mornings this time of year. The crusher\'s own work light is weak: floodlight masts (Equipment) light up the hopper and the belt.', 6000), 3000); }
+    { const m = Career.month(save.day), dk = Render.darkness(7, m); if (dk > 0.3 && !save.up.lights) setTimeout(() => hint('dark', 'Dark mornings this time of year. The crusher\'s own work light is weak: floodlight masts (Shop) light up the hopper and the belt.', 6000), 3000); }
     { const worn = atCone ? [] : Career.wornParts(save); if (worn.length) setTimeout(() => toast(worn.map(w => w.text).slice(0, 2).join(' ') + ' See the Workshop.', 6000, 'bad'), 1800); }
     if (weather.kind === 'rain' && !atCone) setTimeout(() => toast('Rain today: wet rock slides more easily, and the fines clump.', 3600), 2600);
   }
@@ -1640,7 +1640,7 @@
     const g2 = save.grand2; if (!g2 || g2.done) return '';
     const left = Math.max(0, g2.target - save.stats.totalT), news = [Career.topJaw(save) < 4 && 'the PE-1500×2000', save.up.loader < 3 && 'a 60 t hauler', !save.up.grapple && 'the sorting grapple for armourstone'].filter(Boolean);
     return `<div class="card" style="text-align:left;margin-top:calc(var(--u)*16);border-color:var(--amber)"><span class="lab" style="color:var(--amber)">Next</span><div class="t">Grand Project II: ${esc(Career.PHASE2[save.quarry || 0].job.split(': ')[1])}</div>
-      <div class="d">${Career.grandInfo(save).cust} comes back at ${tt(g2.target)} t delivered in total${left > 0 ? `, ${tt(left)} t from now` : ''}. Three big lots at a premium, and a completion bonus.${news.length ? ' Waiting under Equipment: ' + news.join(', ') + '.' : ''}</div>
+      <div class="d">${Career.grandInfo(save).cust} comes back at ${tt(g2.target)} t delivered in total${left > 0 ? `, ${tt(left)} t from now` : ''}. Three big lots at a premium, and a completion bonus.${news.length ? ' Waiting in the Shop: ' + news.join(', ') + '.' : ''}</div>
 </div>`;   // "Keep running the quarry" above takes you there
   }
   function finSkip() {
@@ -1747,7 +1747,7 @@
       if (Career.upgradeEcon(save) !== 'ok') return;
       Career.store(save); d.remove(); studioEv('econ-up', { from, day: save.day, t: Math.round(save.stats.totalT) }); Sound.ui('goal');
       if (mode === 'office') renderOffice();
-      toast('Welcome to the big league, Veteran. The new machines are under Equipment.', 4200, 'good');
+      toast('Welcome to the big league, Veteran. The new machines are in the Shop.', 4200, 'good');
     };
     const keep = () => { Career.keepEcon(save); Career.store(save); d.remove(); studioEv('econ-keep', { from }); toast('Nothing changes. The upgrade stays under Settings if you change your mind.', 3600); if (mode === 'office') renderOffice(); };
     $('wnKeep').onclick = keep; $('wnLater').onclick = keep;
@@ -2853,7 +2853,7 @@
         // contextual hints
         if (sim.D.oversizeIn > 0) hint('t2', sim.up.breaker ? 'A block is bigger than the feed opening. Pick Breaker: the boom swings out. Hold your finger on the block and the hammer works on it.' : 'A block is bigger than the feed opening. Pick Sledge, hold your finger on top of the block and release to strike.');
         if (sim.m.block > 0.5) hint('t4', 'The ammeter is spiking: the jaw is getting more than it can handle. Slow the feeder (−), or the overload relay will trip.');
-        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Equipment) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') { cleared = true; toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); } liftFx(e); }
+        for (const e of sim.fx) { if (e.t === 'dump') lastLoadT = e.mass * sim.TLm / 1000 * 1.1; if (e.t === 'dirty') toast(sim.up.scalper ? 'Dirty load: the scalper sends the soil and fines to the fill heap.' : e.share > 0.27 ? 'Dirty load: a lot of soil and gravel from the top of the bench. It lowers the quality of the product. A scalper (Shop) or stripping the overburden (Workshop) helps.' : 'This load has more soil and gravel than usual.', 3600); if (e.t === 'steelIn') hint('t5', 'Steel in the load! A broken bucket tooth. Pry it over the left edge with the pry bar, into the scrap skip on the platform, before it reaches the jaw.', 6000); if (e.t === 'metal') { toast('Metal detector: steel on the feeder. Lift it out with the chain, and the feeder starts again.', 6000, 'bad'); if (e.first) buzz([80, 60, 80]); } if (e.t === 'metalOk') toast('The steel is out. The feeder is running again.', 2600, 'good'); if (e.t === 'magnet') toast('The magnet pulled steel off the belt.', 2800, 'good'); if (e.t === 'steelOut') toast('Steel went out with the aggregate. The customer complains.', 3200, 'bad'); if (e.t === 'repaired') { cleared = true; toast('New toggle plate fitted and the steel removed. Start the crusher.', 3600, 'good'); } liftFx(e); }
         if (!st) cssTick(sdt);
         hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.1; }
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }

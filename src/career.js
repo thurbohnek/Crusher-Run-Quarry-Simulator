@@ -101,23 +101,23 @@ const GOALS = [
   { id: 'day150', name: 'Deliver 150 t in one day', how: 'Keep the chamber full all day: AUTO feed, the right feeder speed, and clear jams fast.', live: true, check: (s, D) => s.stats.bestDay >= 150 || (D && D.tonnes >= 150), rep: 2 },
   { id: 'spare', name: 'Keep a spare toggle plate in stock', how: 'Workshop → Spare toggle plate. Steel in the jaw snaps it; without a spare the plant stands for hours.', check: (s) => s.spareToggle >= 1 || s.up.hydro, rep: 1 },
   { id: 'plates', name: 'Turn or replace the jaw plates', how: 'Workshop → turn a plate when the bottom teeth are 30–50% worn, replace when both ends are gone.', check: (s, D, f) => !!f.plates, rep: 1 },
-  { id: 'upgrade1', name: 'Buy your first upgrade', how: 'Equipment. Small things first: the frequency converter, early start or automatic lubrication.', check: (s) => (s.stats.upgrades || 0) >= 1, rep: 2 },
+  { id: 'upgrade1', name: 'Buy your first upgrade', how: 'In the Shop. Small things first: the frequency converter, early start or automatic lubrication.', check: (s) => (s.stats.upgrades || 0) >= 1, rep: 2 },
   { id: 'week', name: 'Run the quarry for two weeks', how: 'Ten working days without going bust.', check: (s) => s.stats.days >= 10, rep: 2 },
-  { id: 'tier1', name: 'Buy the PE-600×900', how: 'Equipment → Crushers. Save up, or borrow against the machines in the Bank.', check: (s) => Career.topJaw(s) >= 1, rep: 4 },
-  { id: 'sikt', name: 'Install the screening plant', how: 'Equipment → Plant. Screened products pay better and open new orders.', check: (s) => s.up.sikt, rep: 3 },
+  { id: 'tier1', name: 'Buy the PE-600×900', how: 'In the Shop. Save up, or borrow against the machines in the Bank.', check: (s) => Career.topJaw(s) >= 1, rep: 4 },
+  { id: 'sikt', name: 'Install the screening plant', how: 'In the Shop. Screened products pay better and open new orders.', check: (s) => s.up.sikt, rep: 3 },
   { id: 't5000', name: 'Deliver 5,000 tonnes in total', how: 'Keep going.', check: (s) => s.stats.totalT >= 5000, rep: 3 },
   { id: 'tier2', name: 'Buy the PE-900×1200', how: 'A primary crusher for a proper quarry.', check: (s) => Career.topJaw(s) >= 2, rep: 5 },
-  { id: 'kjegle', name: 'Install a secondary crusher', how: 'Equipment → Crushers: a cone crusher. Chippings and fine aggregate: the best prices.', check: (s) => !!(s.up.kjegle || s.up.hsi), rep: 4 },
+  { id: 'kjegle', name: 'Install a secondary crusher', how: 'In the Shop: a cone crusher. Chippings and fine aggregate: the best prices.', check: (s) => !!(s.up.kjegle || s.up.hsi), rep: 4 },
   { id: 't50000', name: 'Deliver 50,000 tonnes in total', how: 'Two crushing lines help.', check: (s) => s.stats.totalT >= 50000, rep: 4 },
   { id: 'tier3', name: 'Buy the PE-1200×1500', get how() { const s = Career.goalSave(); return s && (s.econ || 1) > 1 ? 'Metre-sized blocks and 400–800 t/h.' : 'The biggest jaw in the catalogue.'; }, check: (s) => Career.topJaw(s) >= 3, rep: 6 },
-  { id: 'lines', name: 'Run three crushing lines', how: 'Equipment → New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
+  { id: 'lines', name: 'Run three crushing lines', how: 'In the Shop: New crushing line with crew, twice.', check: (s) => s.up.lines >= 2, rep: 5 },
   { id: 'quarry', name: 'A real quarry: 250,000 tonnes', how: 'From a used PE-400 and a tractor to a quarry that supplies the whole region.', check: (s) => s.stats.totalT >= 250000, rep: 6 },
   // the milestone is the first quarry's grand project: its name and story come from the quarry data (Career.QUARRIES)
   { id: 'grand', get name() { return Career.QUARRIES[0].grand.name; }, get how() { const G = Career.QUARRIES[0].grand; return `With ${(Career.ek(Career.goalSave()) > 1) ? 'a PE-1200×1500 or bigger' : 'the biggest jaw'} and ${fmt.n(Career.grandT(Career.goalSave()))} t behind you, ${G.cust} asks for three lots of aggregate for ${G.what}. Deliver all three.`; }, check: (s) => !!(s.grand && s.grand.state === 'done') && !(s.estate && s.quarry), rep: 10, final: true },
   // the longer economy (econ 6) only: never counted or shown for a company on the old economy (Career.goalsOf)
   { id: 'tier4', only: (s) => (s.econ || 1) > 1, name: 'Buy the PE-1500×2000', how: 'The biggest jaw in the catalogue: 400 kW and blocks up to 1.3 m. It needs a 60 t hauler to stay fed.', check: (s) => Career.topJaw(s) >= 4, rep: 5 },
   { id: 'armour1', only: (s) => (s.econ || 1) > 1, name: 'Deliver 500 t of armourstone', how: 'Quarry → Sorting grapple. Sort the big blocks out at the face and sell them to the harbour and river works.', check: (s) => (s.stats.armourT || 0) >= 500, rep: 4 },
-  { id: 'cone2', only: (s) => (s.econ || 1) > 1, name: 'Install the 600 kW cone', how: 'Equipment → Crushers. It needs the transformer station and the large screen too.', check: (s) => (s.up.cone || 0) === 2 || !!(s.up.cones && s.up.cones[2]), rep: 4 },
+  { id: 'cone2', only: (s) => (s.econ || 1) > 1, name: 'Install the 600 kW cone', how: 'In the Shop. It needs the transformer station and the large screen too.', check: (s) => (s.up.cone || 0) === 2 || !!(s.up.cones && s.up.cones[2]), rep: 4 },
   { id: 'quarry2', only: (s) => (s.econ || 1) > 1, name: 'Own two quarries', how: 'Quarries → buy a second one. A manager runs the first while you build up the new one.', check: (s) => Career.ownCount(s) >= 2, rep: 5 },
   { id: 'quarry4', only: (s) => (s.econ || 1) > 1, name: 'Own all four quarries', how: 'Four quarries, four kinds of rock, one company.', check: (s) => Career.ownCount(s) >= 4, rep: 8 },
   { id: 'grand2', only: (s) => !!s.grand2, get name() { const s = Career.goalSave(); return 'Grand Project II' + (s ? ': ' + Career.grandInfo(s).name : ''); }, get how() { const s = Career.goalSave(); return `At ${fmt.n(s && s.grand2 ? s.grand2.target : 2000000)} t delivered in total, the next grand project comes to your quarry: three big lots at a premium.`; }, check: (s) => !!(s.grand2 && s.grand2.done), rep: 8 }
@@ -949,7 +949,7 @@ const Career = (() => {
   function kitOffer(s, id, part) {
     const m = kitId(id) || id, buy = m === 'cone' ? CONE_OF[s.up.cone || 0] : m; if (!KIT_OF[m] || !owned(s, buy) || !kitMissing(s, m).includes(part)) return null;
     const P = PARTS[part], base = listOf(s, UPGRADES.find(u => u.id === buy)) / ek(s), price = Math.ceil(base * (1 - BARE) * LOOSE * partW(m, part) / 100) * 100 * ek(s);
-    return { id: m, part, price, name: P.name, text: P.text, hint: `${P.name} is not fitted. Buy it in the office: Equipment → Crushers.` };
+    return { id: m, part, price, name: P.name, text: P.text, hint: `${P.name} is not fitted. Buy it in the Shop.` };
   }
   function buyKit(s, id, part) {
     const o = kitOffer(s, id, part); if (!o) return 'no'; if (!(s.money >= o.price)) return 'money';
@@ -1222,7 +1222,7 @@ const Career = (() => {
       rep.baseIncome = income;
       if (pm > 1 && income > 0) { const b = income * (pm - 1); income += b; rep.lines.push(['Double Pay', b]); } }
     // after a rescue the investor takes a share of the income for a while
-    if (s.investor && day > s.investor.until) s.investor = null;   // also on a day without income, so the Overview stops showing it
+    if (s.investor && day > s.investor.until) s.investor = null;   // also on a day without income, so Today stops showing it
     if (s.investor && income > 0) { if (day <= s.investor.until) rep.costs.push([`Investor's share of income (${Math.round(s.investor.share * 100)}%, until day ${s.investor.until})`, -Math.round(income * s.investor.share)]); else s.investor = null; }
     void repairs;
     const costs = -rep.costs.reduce((a, c) => a + c[1], 0);
@@ -1453,13 +1453,13 @@ const Career = (() => {
   const truckMax = (s) => Math.min(ek(s) > 1 ? 3 : 2, [1, 1, 2, 3, 3][s.tier]);   // the biggest truck that is of use to this jaw
   function advice(s, rep, D) {
     const run = Math.max(1, D.runT || 0), tips = []; if (D.at === 'cone') return coneAdvice(s, rep, D, run);
-    if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? s.tier >= 1 ? 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Equipment) lets steel through by itself.' : 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.' : 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.');
+    if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? s.tier >= 1 ? 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Shop) lets steel through by itself.' : 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.' : 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.');
     const worn = wornParts(s);
     if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
     if (D.trips >= 2) tips.push(`The overload relay tripped ${D.trips} times. Slow the feeder with − when the ammeter turns red, or open the CSS a little.`);
     if (D.jamT / run > 0.15) tips.push(`Rock was stuck in the feed opening ${Math.round(D.jamT / run * 100)}% of the time. ${s.up.breaker ? 'Use the breaker on the big blocks sooner,' : 'Hit the blocks with the sledge sooner, or buy a breaker,'} and a finer blast plan (Workshop) gives smaller blocks.`);
     if ((D.stallT || 0) / run > 0.15) tips.push(`Nothing came out for ${Math.round(D.stallT / run * 100)}% of the shift: a block lay across the opening. ${s.up.breaker ? 'Use the breaker on it at once' : 'Hit it with the sledge at once'}, and pick the Fine blast plan (Workshop) for smaller blocks.`);
-    if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO next to Tip load${s.up.loader < truckMax(s) ? ', or a bigger truck (Equipment)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
+    if ((D.idleT || 0) / run > 0.35 && rep.tonnes > 1) tips.push(`The jaw ran empty ${Math.round(D.idleT / run * 100)}% of the shift. Turn on AUTO next to Tip load${s.up.loader < truckMax(s) ? ', or a bigger truck (Shop)' : ''}${!s.up.truck2 ? ' or a second truck' : ''} to keep it fed.`);
     if (plateLife(s) < 0.22) tips.push('The jaw plates are nearly worn through. Turn or replace them in the Workshop before the next shift.');
     if (worn.length) tips.push(worn[0].text + ' Fix it in the Workshop before the next shift.');
     if (!s.up.autogrease && day0(s) - s.lastGrease > 1) tips.push('The bearings have not been greased for a while. Grease them in the Workshop, it takes no time.');
@@ -1584,7 +1584,7 @@ const Career = (() => {
       const P = pilesFor(s).reduce((a, p) => a + p.t, 0), today = machineToday(s) === 'cone';
       if (today) rows.push({ k: 'set', ok: true, text: `You make it at the cone today: ${n0(P)} t of coarse stone waits` });
       else if (P >= MIN_PILE) { rows.push({ k: 'set', ok: false, text: `The cone makes it. ${n0(P)} t of coarse stone waits`, act: { at: 'cone' } }); todo('do', 'Run the cone today.', { at: 'cone' }); }
-      else { rows.push({ k: 'set', ok: false, text: 'The cone makes it, but there is no stone for it yet' }); todo('do', coarseMode(s) === 'sell' ? 'Save the coarse stone for the cone (Overview), and run the jaw.' : 'Run the jaw first, then the cone.'); }
+      else { rows.push({ k: 'set', ok: false, text: 'The cone makes it, but there is no stone for it yet' }); todo('do', coarseMode(s) === 'sell' ? 'Save the coarse stone for the cone (Today), and run the jaw.' : 'Run the jaw first, then the cone.'); }
     } else if (!fromStock && kit && !kit.length) {
       if (o.key === 'armour') {
         // the sorting that gives the most: the player's own unless it gives nothing

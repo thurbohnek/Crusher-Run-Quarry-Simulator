@@ -473,7 +473,7 @@ const Render = (() => {
     g.save(); g.beginPath(); g.rect(G.FX + 34, 262, 26, G.BOT - 212); g.clip(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; for (let y = 200; y < G.BOT + 100; y += 12) { g.beginPath(); g.moveTo(G.FX + 30, y); g.lineTo(G.FX + 70, y - 40); g.stroke(); } g.restore();
     for (let y = 330; y < G.BOT; y += 110) bolt(g, G.FX + 72, y, 9);
     }
-    // the company's name on the frame (bought under Equipment · Looks): stencilled paint, a little worn, where the shift
+    // the company's name on the frame (bought in the Shop, Looks): stencilled paint, a little worn, where the shift
     // gauges leave it free (PLATES); the whole name is shown: smaller, or on two lines
     const A = platesOf(T), at = (x, y, x0, y0) => { g.save(); g.translate(x, y); g.scale(A.s, A.s); g.translate(-x0, -y0); };
     { const C = sim.save && sim.save.cos; if (C && C.decal && C.decalOn && sim.save.company) {
@@ -2167,7 +2167,7 @@ const Render = (() => {
     if (wait && layers.skyKey !== skyK && !(preSky && preSky.key === skyK)) { prewarm(save, weather); late = true; skyK = layers.skyKey; }
     if (wait && layers.faceKey !== faceK && !faceC.has(faceK)) { if (!late) prewarm(save, weather); late = true; faceK = layers.faceKey; }
     if (wait && layers.gravKey !== gravK && !gravC.has(gravK)) { if (!late) prewarm(save, weather); late = true; gravK = layers.gravKey; }
-    const machK = [Math.min(QK, kMax()), machBase(sim, save)].join('|');   // paint and decal: Equipment · Looks
+    const machK = [Math.min(QK, kMax()), machBase(sim, save)].join('|');   // paint and decal: Shop, Looks
     const key = [skyK, faceK, gravK, machK, save ? Object.keys(save.stock || {}).length : 0, upStr].join('|');
     if (late) upT = 0;
     if (key === lastKey) return;
