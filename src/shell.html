@@ -169,6 +169,8 @@ table.st.stock td{line-height:1.15;padding-top:calc(var(--u)*9);padding-bottom:c
 .hoistc .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hoistc .row{flex-wrap:nowrap}
 .hoistc .btn{flex:1 1 0;min-width:0;min-height:max(44px,calc(var(--u)*88));font-size:max(14px,calc(var(--u)*26));padding:calc(var(--u)*8) calc(var(--u)*10);overflow:hidden;text-overflow:ellipsis}
+/* the cone and the impact crusher have a taller column on the side: the card stands beside it, not on its lowest buttons */
+#wrap.sta:not(.prow) .hoistc{left:calc(var(--u)*16);transform:none;width:calc(100% - max(var(--u)*188,80px + var(--u)*28) - var(--u)*44)}#wrap.sta.pleft:not(.prow) .hoistc{left:auto;right:calc(var(--u)*16)}
 #wrap.hoisting .toast{bottom:calc(var(--u)*330 + var(--sab))}#wrap.hoisting.prow .toast,#wrap.hoisting.prow .notice{bottom:calc(var(--u)*580 + var(--sab))}
 
 /* ---------- tools ---------- */
