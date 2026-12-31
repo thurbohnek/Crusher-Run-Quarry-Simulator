@@ -4,6 +4,7 @@
 //   node test/i18n_test.js all      the machinery and every language there is
 // OLD=<an earlier index.html> also compares the English texts of every screen with that build.
 const { chromium, open, tour, cuts, Career, saves } = require('./i18n_lib'); const { check, read } = require('./i18n_new');
+const { openTab } = require('./nav');
 const ALL = require('fs').readdirSync(__dirname + '/../src/lang').map(f => f.slice(0, 2)), arg = process.argv[2], CODES = arg === 'all' ? ALL : [arg || 'de'], BASE = !arg || arg === 'all' || arg === 'de';
 if (!CODES.every(c => ALL.includes(c))) { console.log('no src/lang/' + arg + '.js'); process.exit(1); }
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
@@ -45,7 +46,7 @@ const text = (p, sel = '#wrap') => p.evaluate((s) => document.querySelector(s).i
   // 3. names the player typed are never translated
   for (const name of ['Settings', 'Monday · day 3', 'Shot rock', '<b>Bank</b> {0}', 'Orders: 5 t', '4,000 t', 'Pit 7.5 & 1,234']) {
     const s = saves.mid(name); const p = await open(b, s, { lang: 'de' }); const a = await text(p, '#bCont'); await p.click('#bCont'); await p.waitForTimeout(300); await p.cards();
-    const l = await text(p, '.ofhead .lab'); await p.click('[data-t="set"]'); const d = await text(p, '#sDelTxt');
+    const l = await text(p, '.ofhead .lab'); await openTab(p, 'set'); const d = await text(p, '#sDelTxt');
     ok(a.toUpperCase() === `Weiter · ${name}, Tag 30`.toUpperCase() && l.toUpperCase() === `${name} · Tag 30`.toUpperCase() && d.startsWith(`Löscht ${name} mit allem`), `company "${name}" keeps its name: ${a} / ${l}`); await p.close2();
   }
   // 3b. numbers the German way; what is not such a number stays; never twice
@@ -55,7 +56,7 @@ const text = (p, sel = '#wrap') => p.evaluate((s) => document.querySelector(s).i
     const twice = await p.evaluate(async () => { const d = document.createElement('div'); d.innerHTML = '<p>4,000 t</p><p>Delivered <b>50.7 t</b></p><span>$1,234</span><input value="4,000">'; document.body.appendChild(d); I18N.flush(); const a = d.innerText, o = [a]; for (let i = 0; i < 4; i++) { I18N.walk(d); if (i === 1) d.appendChild(d.firstChild); if (i === 2) { const s = d.querySelector('span'); s.remove(); d.appendChild(s); } I18N.flush(); await new Promise(r => setTimeout(r, 20)); } const all = [...d.querySelectorAll('p,span')].map(e => e.textContent).join('|'); I18N.set('en'); const en = [...d.querySelectorAll('p,span')].map(e => e.textContent).join('|'); I18N.set('de'); const de2 = [...d.querySelectorAll('p,span')].map(e => e.textContent).join('|'); const v = d.querySelector('input').value; d.remove(); return [all, en, de2, v]; });
     ok(/4\.000 t/.test(twice[0]) && /\$1\.234/.test(twice[0]) && !/4,000/.test(twice[0]) && /4,000 t/.test(twice[1]) && /\$1,234/.test(twice[1]) && twice[2] === twice[0] && twice[3] === '4,000', 'translated again and again, moved, and switched both ways: converted once; input values left alone ' + JSON.stringify(twice)); await p.close2(); }
   // 4. switching: in Settings, and in the middle of a shift without losing anything
-  { const p = await open(b, saves.mid(), {}); await p.click('#bCont'); await p.waitForTimeout(300); await p.click('[data-t="set"]'); const en0 = await dump(p), save0 = await p.evaluate(() => localStorage.getItem('rc_save_v5'));
+  { const p = await open(b, saves.mid(), {}); await p.click('#bCont'); await p.waitForTimeout(300); await openTab(p, 'set'); const en0 = await dump(p), save0 = await p.evaluate(() => localStorage.getItem('rc_save_v5'));
     await p.click('[data-lang="de"]'); await p.waitForTimeout(60); const de = await dump(p); ok(de.includes('Optionen') && de.includes('Spieltempo') && !de.includes('Game speed'), 'Settings → Deutsch changes the page at once');
     const strip = (j) => { const o = JSON.parse(j); delete o.lastSeen; return JSON.stringify(o); }; ok(strip(save0) === strip(await p.evaluate(() => localStorage.getItem('rc_save_v5'))), 'the save is not touched');
     await p.click('[data-lang="en"]'); await p.waitForTimeout(60); const en1 = await dump(p); ok(JSON.stringify(en0) === JSON.stringify(en1), 'and back to English: the same texts as before');

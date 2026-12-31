@@ -4,6 +4,7 @@
 // Back is pressed the way the studio kit does it (studio-kit/runtime/70-app.js): introBack() || hook('back'); when that
 // is false the app would be minimised. Background = document.hidden + visibilitychange (+ pagehide), as the web view does.
 const { chromium } = require('playwright');
+const { openTab } = require('./nav');
 const path = require('path'); const fs = require('fs');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
@@ -74,16 +75,16 @@ function baseSave(f) {
     await p.click('#bNew'); ok(await backW(p) === true && await has(p, 'bCont'), 'title > new company: back returns to the title');
     await p.click('#bCont'); await p.waitForTimeout(300);
     for (const t of ['orders', 'workshop', 'equipment', 'bank', 'hb', 'set']) {
-      await p.click(`[data-t="${t}"]`); await p.waitForTimeout(80);
+      await openTab(p, t); await p.waitForTimeout(80);
       ok(await backW(p) === true && await tabOn(p) === 'overview', `office ${t}: back goes to the overview tab`);
     }
     await leave(p, 'office overview'); ok(await tabOn(p) === 'overview', 'office overview: the office stays');
     await p.waitForTimeout(2300);
-    await p.click('[data-t="orders"]'); await p.waitForTimeout(80);
+    await openTab(p, 'orders'); await p.waitForTimeout(80);
     const card = await p.$('[data-od]');
     if (card) { await card.click(); ok(await has(p, 'bOdBack'), 'order detail open'); ok(await backW(p) === true && !(await has(p, 'bOdBack')) && await tabOn(p) === 'orders', 'order detail: back returns to the order list'); }
     else ok(false, 'no order card to open');
-    await p.click('[data-t="overview"]');
+    await openTab(p, 'overview');
     // a card (e.g. "While you were away") closes with back
     await hide(p, true); await p.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 5 * 3.6e6; }); await hide(p, false); await p.waitForTimeout(300);
     ok(await has(p, 'adCard'), 'away card shown');

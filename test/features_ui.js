@@ -1,6 +1,7 @@
 // the new office features in the browser: away card, tender, frame agreement, FI chips, new quarries, rescue
 // node test/features_ui.js   (screenshots in shots/feat_*.png)
 const { chromium } = require('playwright'); const fs = require('fs');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 fs.mkdirSync('shots', { recursive: true });
@@ -34,7 +35,7 @@ function baseSave() {
     ok(await p.$('#adCard'), 'away card shown after 6 h'); await p.screenshot({ path: 'shots/feat_away.png' });
     const st = await p.evaluate(() => Object.values(Career.load().stock).reduce((a, b) => a + b, 0)); ok(st > 0, 'away output in stock: ' + Math.round(st) + ' t');
     await p.click('#adCardOk');
-    await p.click('[data-t="orders"]'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/feat_orders.png', fullPage: false });
+    await openTab(p, 'orders'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/feat_orders.png', fullPage: false });
     ok(await p.$('[data-bid="mid"]'), 'tender bids shown');
     await p.click('[data-bid="mid"]'); await p.waitForTimeout(400);
     ok(await p.evaluate(() => Career.load().tender.bid === 'mid'), 'bid stored');

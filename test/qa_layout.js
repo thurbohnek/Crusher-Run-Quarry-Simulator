@@ -6,6 +6,7 @@
 // touch target under 40 px, office tabs under 40 px, the tour's highlight frame running off the board.
 // node test/qa_layout.js        (needs rock-crusher.html: node build.js; screenshots of failures in shots/qa_layout_*.png)
 const { chromium } = require('playwright'); const fs = require('fs');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 fs.mkdirSync('shots', { recursive: true });
@@ -107,11 +108,11 @@ function sizes() {
       await p.click('#bBook'); await scan(p, 'handbook');
       await p.click('#bBk'); await p.click('#bCont'); await p.waitForTimeout(400); if (await p.$('#adCardOk')) await p.click('#adCardOk');
       for (const t of ['overview', 'orders', 'workshop', 'equipment', 'bank', 'hb', 'set']) {
-        await p.click(`[data-t="${t}"]`); await scan(p, 'office tab ' + t);
+        await openTab(p, t); await scan(p, 'office tab ' + t);
         if (t === 'overview') { const hs = await p.$$eval('.tabs button', bs => bs.map(x => x.getBoundingClientRect().height)); ok(Math.min(...hs) >= 39.5, `${p.tag} office tabs are at least 40 px tall (${Math.min(...hs).toFixed(1)})`); }
       }
-      await p.click('[data-t="orders"]'); await p.click('[data-od="101"]'); await scan(p, 'order detail');
-      await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(1200); await scan(p, 'shift HUD');
+      await openTab(p, 'orders'); await p.click('[data-od="101"]'); await scan(p, 'order detail');
+      await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(1200); await scan(p, 'shift HUD');
       // the two pills under the HUD: their touch target reaches 40 px (an invisible margin), without overlapping each other
       await p.evaluate(() => { document.getElementById('bOT').classList.remove('hidden'); document.getElementById('goal').classList.add('hidden'); });   // as on overtime (the goal card is hidden then)
       const hit = await p.evaluate(() => { const res = {}; for (const id of ['bView', 'bOT']) { const el = document.getElementById(id), r = el.getBoundingClientRect(), x = r.left + r.width / 2; let top = r.top, bot = r.bottom;
@@ -149,7 +150,7 @@ function sizes() {
   for (const [vw, vh] of [[320, 568], [360, 800], [800, 1280], [1280, 800]]) for (const big of [false, true]) {
     const s = busy(); s.tut = { coachOffice: 1, coachShift: 1 }; if (big) { s.up.hydro = true; s.up.vfd = true; s.up.breaker = 1; }
     const p = await page(vw, vh, s); await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk');
-    await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(1200);
+    await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(1200);
     const r = await p.evaluate(() => {
       const res = { bad: [] }, $ = (id) => document.getElementById(id), R = (el) => el.getBoundingClientRect();
       document.getElementById('goal').classList.remove('hidden');
@@ -185,7 +186,7 @@ function sizes() {
     const s = Career.newGame(LONG); s.tut = { coachOffice: 1, coachShift: 1 }; s.tier = tier; s.lastSeen = Date.now(); s.cos = Object.assign(s.cos || {}, { decal: true, decalOn: true });
     if (big) { s.up.vfd = true; if (tier >= 1) s.up.hydro = true; }
     const p = await page(vw, vh, s); await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk');
-    await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(900);
+    await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(900);
     const r = await p.evaluate(async () => {
       const sim = window.__rcSim(), c = Render.camFor(sim), W = document.getElementById('wrap').getBoundingClientRect(), u = W.width / 720, bad = [];
       const panels = () => [...document.querySelectorAll('#gauges .gauge')].filter(e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return { x0: (b.left - W.left) / u, y0: (b.top - W.top) / u, x1: (b.right - W.left) / u, y1: (b.bottom - W.top) / u, w: b.width, h: b.height }; });
@@ -219,7 +220,7 @@ function sizes() {
       if (inset) { const c = await p.context().newCDPSession(p); await c.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 30, bottom: 24 } }); await p.waitForTimeout(200); }
       await p.click('#bCont'); await p.waitForTimeout(300); if (await p.$('#adCardOk')) await p.click('#adCardOk');
       const tabs = await p.evaluate(() => document.querySelector('.tabs').getBoundingClientRect().top);
-      await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(1000); await p.evaluate(() => document.getElementById('goal').classList.remove('hidden'));
+      await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(1000); await p.evaluate(() => document.getElementById('goal').classList.remove('hidden'));
       const g = await p.evaluate(() => { const R = (id) => document.getElementById(id).getBoundingClientRect(); const b = [...document.querySelectorAll('.tb')].map(e => e.getBoundingClientRect().bottom);
         return { board: R('wrap').top, clock: R('hClock').top, hudB: R('hud').bottom, view: R('bView').top, goal: R('goal').top, toolB: Math.max(...b), vh: innerHeight }; });
       g.tabs = tabs; geo.push(g); await p.context().close();

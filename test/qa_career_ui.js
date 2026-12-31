@@ -1,5 +1,6 @@
 // QA regressions for the office UI flow (bank, orders): node test/qa_career_ui.js   (needs node build.js first)
 const { chromium } = require('playwright'); const fs = require('fs');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs.readFileSync(__dirname + '/../rock-crusher.html', 'utf8') + '</body></html>';
@@ -22,13 +23,13 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
   s.contracts = [{ id: 501, cust: 'Late Customer', job: 'j', key: 'k090', t: 300, price: 140, days: 3, due: 18, made: 40 }, { id: 502, cust: 'Today Customer', job: 'j', key: 'k090', t: 300, price: 140, days: 3, due: 20, made: 0 }];
   const p = await page(s);
   // bank: in overdraft there is nothing to repay with, so the repay buttons must not look usable
-  await p.click('[data-t="bank"]'); await p.waitForTimeout(200);
+  await openTab(p, 'bank'); await p.waitForTimeout(200);
   ok((!(await p.$('#bR1')) || await p.$eval('#bR1', e => e.disabled)) && await p.$eval('#bRA', e => e.disabled), 'repay buttons disabled while the account is overdrawn');
   // orders: an overdue order says so instead of "due today"
-  await p.click('[data-t="orders"]'); await p.waitForTimeout(200);
+  await openTab(p, 'orders'); await p.waitForTimeout(200);
   const late = await p.$eval('[data-od="501"]', e => e.textContent), today = await p.$eval('[data-od="502"]', e => e.textContent);
-  ok(/late by 2 working days/.test(late) && !/due today/.test(late), 'overdue order shows "late by 2 working days"');
-  ok(/due today/.test(today), 'order due today still says "due today"');
+  ok(/2 days late/.test(late) && !/Last day/.test(late), 'overdue order shows "2 days late"');
+  ok(/Last day/.test(today), 'order due today says "Last day"');
   ok(!/working day left|1 working days/.test(late + today), 'no "N working day left" that disagrees with the rule');
   await p.click('[data-od="501"]'); await p.waitForTimeout(200);
   ok(/late: a penalty every day/.test(await p.$eval('#tabBody', e => e.textContent)), 'order detail marks the deadline as passed');
@@ -60,21 +61,22 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
     const t = base('Full'); t.contracts = [0, 1, 2, 3].map(i => ({ id: 600 + i, cust: 'C' + i, job: 'j', key: 'f032', t: 300, price: 140, days: 5, due: 33, made: 0 }));
     t.tender = { id: 30313, cust: 'County Highways', job: 'road widening', key: 'f032', t: 4000, base: 170, days: 10, closes: 30, bid: null };
     t.offers = [{ id: 1, cust: 'Baker & Sons Builders', job: 'house plot', key: 'f032', t: 300, price: 150, days: 4, made: 0 }];
-    let q = await page(t); await q.click('[data-t="orders"]'); await q.waitForTimeout(200);
+    let q = await page(t); await openTab(q, 'orders'); await q.waitForTimeout(200);
     ok(await q.$$eval('[data-bid]', a => a.length === 3 && a.every(e => e.disabled)), 'tender bid buttons disabled with four orders open');
     ok(/Order book full: finish or cancel an order to bid/.test(await q.$eval('#tabBody', e => e.textContent)), 'the tender card says why');
-    ok(/Active orders \(4\/4\)/.test(await q.$eval('#tabBody', e => e.textContent)) && await q.$eval('[data-acc="1"]', e => e.disabled), 'order book 4/4, Accept disabled');
-    ok(/deliver by day 34: 5 working days, today included/.test(await q.$eval('[data-od="1"]', e => e.textContent)), 'request card: due day and working days, today included');
+    ok(/Yours, 4 of 4/.test(await q.$eval('#tabBody', e => e.textContent)) && await q.$eval('[data-acc="1"]', e => e.disabled), 'order book 4/4, Accept disabled');
+    ok(/5 days · pays/.test(await q.$eval('[data-od="1"]', e => e.textContent)), 'request card: due day and working days, today included');
+    ok(/11 days if you win/.test(await q.$eval('#tender', e => e.textContent)), 'tender card: the days if won'); await q.click('#tender .ol'); await q.waitForTimeout(200);
     ok(/due on day 41: 11 working days, starting tomorrow/.test(await q.$eval('#tabBody', e => e.textContent)), 'tender card: the due day if won');
-    ok(/4 working days left, today included/.test(await q.$eval('[data-od="600"]', e => e.textContent)), 'active order: working days left, today included (due day 33, day 30)');
+    ok(/4 days left/.test(await q.$eval('[data-od="600"]', e => e.textContent)), 'active order: working days left, today included (due day 33, day 30)');
     await q.click('[data-od="1"]'); await q.waitForTimeout(200);
     ok(/day 34 if you accept today \(5 working days, today included\)/.test(await q.$eval('#tabBody', e => e.textContent)), 'order detail deadline agrees');
     await q.click('#bOdBack'); await q.waitForTimeout(100);
     // three orders: a bid holds the fourth place
     await q.context().close(); t.contracts.pop(); q = await page(t);
-    await q.click('[data-t="orders"]'); await q.waitForTimeout(200); await q.click('[data-bid="mid"]'); await q.waitForTimeout(300);
+    await openTab(q, 'orders'); await q.waitForTimeout(200); await q.click('[data-bid="mid"]'); await q.waitForTimeout(300);
     ok(await q.evaluate(() => Career.load().tender.bid === 'mid'), 'bid placed with three orders');
-    ok(/3\/4 · 1 place held for your tender bid/.test(await q.$eval('#tabBody', e => e.textContent)) && await q.$eval('[data-acc="1"]', e => e.disabled), 'the bid holds the fourth place: Accept disabled');
+    ok(/3 of 4 · 1 place held for your tender bid/.test(await q.$eval('#tabBody', e => e.textContent)) && await q.$eval('[data-acc="1"]', e => e.disabled), 'the bid holds the fourth place: Accept disabled');
     await q.click('[data-bid="none"]'); await q.waitForTimeout(300);
     ok(await q.evaluate(() => Career.load().tender.bid === null) && !(await q.$eval('[data-acc="1"]', e => e.disabled)), 'Withdraw bid frees the place');
     ok(!q.errs.length, 'no page errors ' + q.errs.join(' | '));
@@ -97,21 +99,21 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
   // 3: repay buttons say what is really repaid
   {
     const t = base('Payer'); t.loan = 380000; t.money = 50000.6;
-    let q = await page(t); await q.click('[data-t="bank"]'); await q.waitForTimeout(200);
+    let q = await page(t); await openTab(q, 'bank'); await q.waitForTimeout(200);
     const lab = await q.$eval('#bRA', e => e.textContent);
     ok(!(await q.$('#bR1')) && /Repay \$4,650 \(all in the account\)/.test(lab) && !(await q.$eval('#bRA', e => e.disabled)), 'repay button shows the amount the account holds: ' + lab);
     await q.click('#bRA'); await q.waitForTimeout(200);
     ok(await q.evaluate(() => { const s = Career.load(); return s.loan === 330000; }), 'repaid exactly that');
     ok(await q.$eval('#bRA', e => e.disabled), 'nothing left to repay with: disabled');
     await q.context().close(); t.loan = 330000; t.money = 1e6; q = await page(t);
-    await q.click('[data-t="bank"]'); await q.waitForTimeout(200);
+    await openTab(q, 'bank'); await q.waitForTimeout(200);
     ok(/Repay \$9,300/.test(await q.$eval('#bR1', e => e.textContent)) && /Repay all · \$30,690/.test(await q.$eval('#bRA', e => e.textContent)), 'with money: Repay $9,300 (100,000) and Repay all · $30,690 (330,000)');
     await q.context().close();
   }
   // 4: a milestone toast never blocks the Buy one button under it
   {
     const t = base('Toast'); delete t.goals.done.spare; t.up.hydro = false;
-    const q = await page(t); await q.click('[data-t="workshop"]'); await q.waitForTimeout(200);
+    const q = await page(t); await openTab(q, 'workshop'); await q.waitForTimeout(200);
     await q.$eval('#bTog', e => e.scrollIntoView({ block: 'end' })); await q.waitForTimeout(100);
     await q.click('#bTog'); await q.waitForTimeout(300);
     ok(await q.$eval('#toast', e => e.classList.contains('show') && /Milestone/.test(e.textContent)), 'milestone toast shown');

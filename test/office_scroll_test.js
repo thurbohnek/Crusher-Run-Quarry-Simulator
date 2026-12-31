@@ -2,6 +2,7 @@
 // (Ørjan 15.12.2026: "when you buy new belts the window jumps up again"). A new tab starts at the top.
 // node test/office_scroll_test.js   (needs rock-crusher.html: node build.js)
 const { chromium } = require('playwright'); const fs = require('fs');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
@@ -19,7 +20,7 @@ for (const g of Career.GOALS) if (!g.only && g.id !== 'grand') s.goals.done[g.id
   const top = () => p.$eval('#ovMain', e => e.scrollTop);
   // scroll the button into the middle of the screen, tap it, see where the page is
   async function tapKeeps(tab, sel, what) {
-    await p.click('[data-t="overview"]'); await p.waitForTimeout(100); await p.click(`[data-t="${tab}"]`); await p.waitForTimeout(150);
+    await openTab(p, 'overview'); await p.waitForTimeout(100); await openTab(p, tab); await p.waitForTimeout(150);
     ok(await top() === 0, `${what}: the tab opens at the top`);
     const el = await p.$(sel); if (!ok(!!el, `${what}: button ${sel} is there`)) return;
     // as far down as the page goes while the button is still on screen
@@ -37,7 +38,7 @@ for (const g of Career.GOALS) if (!g.only && g.id !== 'grand') s.goals.done[g.id
   await tapKeeps('bank', '#bL1', 'take a loan (Bank)');
   await tapKeeps('set', '#sHap', 'vibration on/off (Settings)');
   // the settings page from the pause menu
-  await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(1200);
+  await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(1200);
   await p.click('#bPause'); await p.waitForTimeout(200);
   const setBtn = await p.$('#bSetP'); if (setBtn) {
     await setBtn.click(); await p.waitForTimeout(200);

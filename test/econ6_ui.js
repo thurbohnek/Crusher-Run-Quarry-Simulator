@@ -3,6 +3,7 @@
 // paint, the new crusher in Equipment, the sorting grapple at the face, and the end screen after the grand project.
 // node test/econ6_ui.js   (needs rock-crusher.html: node build.js; screenshots in shots/econ6_*.png)
 const { chromium } = require('playwright'); const fs = require('fs');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 fs.mkdirSync('shots', { recursive: true });
@@ -46,10 +47,10 @@ function oldSave(tier = 3) {   // a company from before the longer economy: no '
     let s = await S(p); ok(!await p.$('#wnCard') && s.econ === 1 && !s.veteran && s.whatsNew6 === 'kept', 'Keep it as it is: card gone, still the old economy');
     await p.reload(); await p.waitForTimeout(800); await p.click('#bCont'); await p.waitForTimeout(1800);
     ok(!await p.$('#wnCard'), 'not shown again after a reload');
-    await p.click('[data-t="equipment"]'); await p.waitForTimeout(200);
+    await openTab(p, 'equipment'); await p.waitForTimeout(200);
     ok(!/PE-1500/.test(await p.$eval('#ovMain', e => e.innerText)), 'old economy: no PE-1500 in Equipment');
     // the upgrade from Settings
-    await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await openTab(p, 'set'); await p.waitForTimeout(200);
     ok(await p.$('#sEcon'), 'Settings has the upgrade');
     await p.click('#sEcon'); await p.waitForTimeout(200); ok(await p.$('#wnCard'), 'Settings opens the card');
     await p.click('#wnUp'); await p.waitForTimeout(200);
@@ -57,11 +58,11 @@ function oldSave(tier = 3) {   // a company from before the longer economy: no '
     await p.click('#wnUp'); await p.waitForTimeout(400);
     s = await S(p); ok(s.econ === 6 && s.veteran && s.money === 2500000 && s.tier === 3 && s.stats.totalT === 150000, 'upgraded: econ 6, money, crusher and tonnes kept');
     ok(/veteran/i.test(await p.$eval('.ofhead', e => e.innerText)), 'Veteran badge in the office');
-    await p.click('[data-t="equipment"]'); await p.waitForTimeout(200);
+    await openTab(p, 'equipment'); await p.waitForTimeout(200);
     const eq = await p.$eval('#ovMain', e => e.innerText);
     ok(/PE-1500×2000/i.test(eq) && /Founder's bronze/i.test(eq) && /All five/i.test(eq), 'Equipment: the PE-1500, the bronze paint and five crushers in the size chart');
     await p.screenshot({ path: 'shots/econ6_equipment.png', fullPage: true });
-    await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await openTab(p, 'set'); await p.waitForTimeout(200);
     ok(!await p.$('#sEcon') && /longer economy since day/.test(await p.$eval('#ovMain', e => e.innerText)), 'Settings: no second upgrade, it says since when');
     ok(!p.errs.length, 'no errors ' + p.errs.join(' | ')); await p.context().close();
   }
@@ -70,7 +71,7 @@ function oldSave(tier = 3) {   // a company from before the longer economy: no '
     const s = Career.newGame('New Co'); s.stats.days = 5; s.day = 6; s.hist = [{ day: 5, t: 100, net: 1000, money: 140000 }]; s.tut = { coachOffice: 1, coachShift: 1 }; s.lastSeen = Date.now();
     const p = await page(s); await p.click('#bCont'); await p.waitForTimeout(1800);
     ok(!await p.$('#wnCard'), 'new company: no What\'s new');
-    await p.click('[data-t="set"]'); await p.waitForTimeout(200); ok(!await p.$('#sEcon'), 'new company: nothing about it in Settings');
+    await openTab(p, 'set'); await p.waitForTimeout(200); ok(!await p.$('#sEcon'), 'new company: nothing about it in Settings');
     ok(!p.errs.length, 'no errors ' + p.errs.join(' | ')); await p.context().close();
   }
   // 3: never in a shift: straight into a shift, then the card comes back in the office afterwards
@@ -111,9 +112,9 @@ function oldSave(tier = 3) {   // a company from before the longer economy: no '
     s.stats.days = 5; s.day = 6; s.hist = [{ day: 5, t: 100, net: 1000, money: 140000 }]; s.tut = { coachOffice: 1, coachShift: 1 }; s.lastSeen = Date.now();
     for (const g of Career.goalsOf(s)) if (g.id !== 'grand') s.goals.done[g.id] = 1;
     const p = await page(s);
-    await p.click('#bCont'); await p.waitForTimeout(400); await p.click('[data-t="workshop"]'); await p.waitForTimeout(200);
+    await p.click('#bCont'); await p.waitForTimeout(400); await openTab(p, 'workshop'); await p.waitForTimeout(200);
     ok(await p.$('#bSort_big') && /Sorting grapple/.test(await p.$eval('#ovMain', e => e.innerText)), 'Workshop: the sorting grapple setting');
-    await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(1200);
+    await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(1200);
     for (let i = 0; i < 3; i++) { await p.click('#tFeed'); await p.waitForTimeout(4500); }
     const D = await p.evaluate(() => { const m = window.__rcSim(); return { a: m.D.armourT || 0, fed: m.D.fedT }; });
     ok(D.a > 0 && D.fed > 0, `blocks sorted out at the face: ${D.a.toFixed(1)} t armourstone, ${Math.round(D.fed)} t to the jaw`);

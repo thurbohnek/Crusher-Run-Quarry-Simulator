@@ -1,5 +1,6 @@
 // cancel an accepted order: free on the day it was taken, 10% of the undelivered value after; the motorway goes as one
 const { chromium } = require('playwright'); const fs = require('fs');
+const { openTab } = require('./nav');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 405, height: 720 } }); await p.addInitScript(() => { window.RC_NOTOUR = 1; try { localStorage.setItem('rc_kit.dev', '1'); } catch (e) {} }); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
@@ -7,7 +8,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.goto('http://test.local/');
   await p.evaluate(() => { const s = Career.newGame('T'); s.tut = { coachOffice: 1, coachShift: 1 }; Career.genOffers(s); const o = s.offers[0]; Career.acceptOffer(s, o.id); Career.store(s); });
   await p.reload(); await p.click('#bCont', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(400);
-  await p.click('[data-t="orders"]'); await p.waitForTimeout(300);
+  await openTab(p, 'orders'); await p.waitForTimeout(300);
   await p.click('.card.tap'); await p.waitForTimeout(300);
   console.log('terms today:', await p.locator('#bOdCan').evaluate(e => e.closest('.card').querySelector('.d').textContent));
   await p.click('#bOdCan'); await p.click('#bOdCan'); await p.waitForTimeout(300);

@@ -2,6 +2,7 @@
 // nothing disappears or is paid twice. Each "reopen" is a new page in the same browser context (localStorage carries
 // over exactly as between app starts). Run: node build.js && node test/qa_save_ui.js   (prints ok/FAIL, exits 1 on failure)
 const { chromium } = require('playwright');
+const { openTab } = require('./nav');
 const path = require('path'); const fs = require('fs');
 // served as http://localhost (developer mode by host name) from the built file; file:// pages lost their localStorage
 // now and then in headless Chromium when one page closed and the next opened, which a real app restart never does
@@ -186,19 +187,19 @@ function base(day) {
     const ctx = await context(s); let p = await ctx.open();
     await cont(p);
     let m0 = (await saved(p)).money;
-    await p.click('[data-t="equipment"]'); await p.waitForTimeout(200);
+    await openTab(p, 'equipment'); await p.waitForTimeout(200);
     await p.click('[data-buy="vfd"]'); await p.waitForTimeout(100); await kill(p);
     p = await ctx.open(); let a = await saved(p);
     ok(a.up.vfd === true && Math.round(m0 - a.money) === 38000 && a.stats.upgrades === 1, `5 purchase kept after kill, paid once (${Math.round(m0 - a.money)})`);
-    await cont(p); await p.click('[data-t="bank"]'); await p.waitForTimeout(200);
+    await cont(p); await openTab(p, 'bank'); await p.waitForTimeout(200);
     m0 = a.money; await p.click('#bL1'); await p.waitForTimeout(100); await kill(p);
     p = await ctx.open(); a = await saved(p);
     ok(a.loan === 100000 && Math.round(a.money - m0) === 98000, `5 loan kept after kill (loan ${a.loan}, +${Math.round(a.money - m0)})`);
-    await cont(p); await p.click('[data-t="bank"]'); await p.waitForTimeout(400);
+    await cont(p); await openTab(p, 'bank'); await p.waitForTimeout(400);
     m0 = a.money; await p.click('#bRA'); await p.waitForTimeout(100); await kill(p);
     p = await ctx.open(); a = await saved(p);
     ok(a.loan === 0 && Math.round(m0 - a.money) === 100000, '5 repayment kept after kill');
-    await cont(p); await p.click('[data-t="orders"]'); await p.waitForTimeout(400);
+    await cont(p); await openTab(p, 'orders'); await p.waitForTimeout(400);
     await p.click('[data-acc="12"]'); await p.waitForTimeout(400); await p.click('[data-acc="11"]'); await p.waitForTimeout(400); await p.click('[data-bid="low"]'); await p.waitForTimeout(100); await kill(p);
     p = await ctx.open(); a = await saved(p);
     ok(a.contracts.filter(c => c.id === 12).length === 1 && a.frames.length === 1 && a.contracts.filter(c => c.frame).length === 1 && a.tender.bid === 'low' && !a.offers.some(o => o.id === 11 || o.id === 12),
@@ -328,8 +329,8 @@ function base(day) {
       ok(wn && (await saved(p)).econ === 1, `10 ${name}: What's new shown once, kept on the old economy`);
       const loaded = await saved(p);
       ok(sv.over || Math.round(loaded.money) === Math.round(sv.money) || (loaded.money > sv.money && sv.v === 1), `10 ${name}: money kept (${Math.round(loaded.money)})`);
-      for (const tab of ['overview', 'orders', 'workshop', 'equipment', 'bank']) { await p.click(`[data-t="${tab}"]`); await p.waitForTimeout(80); }
-      await p.click('[data-t="overview"]');
+      for (const tab of ['overview', 'orders', 'workshop', 'equipment', 'bank']) { await openTab(p, tab); await p.waitForTimeout(80); }
+      await openTab(p, 'overview');
       const d0 = (await saved(p)).day;
       await playSome(p, 1); await endNow(p);
       const a = await saved(p);

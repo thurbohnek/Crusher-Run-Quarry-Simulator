@@ -6,6 +6,7 @@
 // (fillText/strokeText). Fails on placeholder bugs, Norwegian ids, singular/plural slips and mismatched names.
 // node test/qa_text.js   (needs node build.js first)
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'rock-crusher.html'), 'utf8');
@@ -85,10 +86,10 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
       add(t, where);
     };
     p.harvest = async (where) => { await p.snap(where); for (const t of await p.evaluate(() => window.__txt.splice(0))) add(t.slice(2), where + (t[0] === 'C' ? ' (canvas)' : ' (dom)')); };
-    p.tabs = async (where) => { for (const t of ['overview', 'orders', 'workshop', 'equipment', 'bank', 'hb', 'set']) { await p.click(`[data-t="${t}"]`); await p.waitForTimeout(120); await p.snap(where + ' tab ' + t); }
-      await p.click('[data-t="orders"]'); await p.waitForTimeout(100);
+    p.tabs = async (where) => { for (const t of ['overview', 'orders', 'workshop', 'equipment', 'bank', 'hb', 'set']) { await openTab(p, t); await p.waitForTimeout(120); await p.snap(where + ' tab ' + t); }
+      await openTab(p, 'orders'); await p.waitForTimeout(100);
       const ids = await p.$$eval('[data-od]', els => els.map(e => e.dataset.od));
-      for (const id of ids) { await p.click(`[data-od="${id}"] .t`); await p.waitForTimeout(120); await p.snap(where + ' order ' + id); if (await p.$('#bOdCan')) { await p.click('#bOdCan'); await p.snap(where + ' cancel ' + id); } await p.click('#bOdBack'); await p.waitForTimeout(80); } };
+      for (const id of ids) { await p.click(`[data-od="${id}"] .ol`); await p.waitForTimeout(120); await p.snap(where + ' order ' + id); if (await p.$('#bOdCan')) { await p.click('#bOdCan'); await p.snap(where + ' cancel ' + id); } await p.click('#bOdBack'); await p.waitForTimeout(80); } };
     p.closeCards = async () => { for (let i = 0; i < 3; i++) { if (await p.$('#adCardOk')) { await p.click('#adCardOk'); await p.waitForTimeout(100); } } };
     return p;
   }
@@ -182,7 +183,7 @@ function overSave() { const s = midSave(); s.money = -260000; s.over = true; s.n
   {
     const p = await page(movesSave());
     await p.click('#bCont'); await p.waitForTimeout(500); await p.closeCards();
-    await p.click('[data-t="overview"]'); await p.waitForTimeout(150); await p.harvest('new quarries');
+    await openTab(p, 'overview'); await p.waitForTimeout(150); await p.harvest('new quarries');
     const cards = await p.$$eval('[data-mv]', els => els.map(e => e.closest('.card').innerText));
     ok(cards.length === 3 && cards.every(t => /· its own grand project: the [^:]+$/m.test(t.split('\n').find(l => /grand project/.test(l)) || '')), 'quarry cards: one colon, lower-case "the" in "its own grand project: the …"');
     ok(cards.some(t => t.includes('its own grand project: the Ridge Rail Link (track ballast and formation)')) || cards.some(t => /its own grand project: the Ridge Rail Link/.test(t)), 'Northern Ridge card names the Ridge Rail Link');

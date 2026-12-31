@@ -4,6 +4,7 @@
 // they are; only the native layer (Studio.ads.impl / Studio.iap.impl, what AdMob/RevenueCat would do) is faked, with the
 // same signatures as studio-kit/runtime/40-ads.js and 45-iap.js. Modes: ok, fail, cancel, slow, bg (app hidden mid-video).
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 const ROOT = path.join(__dirname, '..');
@@ -107,10 +108,10 @@ function installMock() {
     ok(await p.evaluate(() => !window.Studio), 'no kit: window.Studio is absent');
     await shift(p);
     ok(await p.$('#bOff') && !(await p.$('#bVid')), 'no kit: report without a video button');
-    await p.click('#bOff'); await p.waitForTimeout(200); await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await p.click('#bOff'); await p.waitForTimeout(200); await openTab(p, 'set'); await p.waitForTimeout(200);
     const t = await p.evaluate(() => document.getElementById('ovMain').innerText);
     ok(!/Double Pay|Restore purchases|Privacy choices/.test(t) && !(await p.$('#sBuy')), 'no kit: no shop in Settings');
-    await p.click('[data-t="overview"]'); await p.click('#bShift'); await p.waitForTimeout(300);
+    await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(300);
     ok(await p.evaluate(() => !!window.__rcSim() && !window.__rcSim().demo), 'no kit: a second shift starts');
     ok(!p.errs.length, 'no kit: no errors ' + p.errs.join(' | '));
     await p.context().close();
@@ -122,7 +123,7 @@ function installMock() {
     await shift(p, { tonnes: 5 });
     ok(!(await p.$('#bVid')), 'kit not ready: no video button on the report');
     await p.waitForTimeout(1800);
-    await p.click('#bOff'); await p.waitForTimeout(200); await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await p.click('#bOff'); await p.waitForTimeout(200); await openTab(p, 'set'); await p.waitForTimeout(200);
     const t = await p.evaluate(() => document.getElementById('ovMain').innerText);
     ok(!/Double Pay|Restore purchases|Privacy choices/.test(t), 'kit not ready: no shop in Settings');
     ok(!(await p.$('#studioToast')) || await p.evaluate(() => getComputedStyle(document.getElementById('studioToast')).opacity === '0'), 'kit not ready: no kit toasts');
@@ -248,7 +249,7 @@ function installMock() {
   // 10: Double Pay purchase: price, cancel, buy, grant once, reload, restore
   if (run(10)) {
     const p = await page(baseSave(), { mock: true });
-    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await p.click('#bCont'); await p.waitForTimeout(300); await openTab(p, 'set'); await p.waitForTimeout(200);
     ok(/\$2\.99/.test(await p.evaluate(() => (document.getElementById('sBuy') || {}).textContent || '')), 'buy button shows the store price');
     await p.evaluate(() => { window.__buyMode = 'cancel'; window.__buyDelay = 600; }); await p.click('#sBuy'); await p.waitForTimeout(150);
     ok(await p.evaluate(() => { const b = document.getElementById('sBuy'); return b.disabled && b.textContent === 'Opening store…'; }), 'buy: button disabled and says "Opening store…" while the store sheet loads');
@@ -263,7 +264,7 @@ function installMock() {
     const n = await p.evaluate(() => Studio.iap.apply({ grant: [{ tx: 'tx1', product: 'crusher_pay2x' }] }, true));
     ok(n === 0, 'the same store transaction is not granted twice');
     await p.reload(); await p.waitForTimeout(700); await p.evaluate(installMock);
-    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await p.click('#bCont'); await p.waitForTimeout(300); await openTab(p, 'set'); await p.waitForTimeout(200);
     ok(/Double Pay: yours/.test(await p.evaluate(() => document.getElementById('ovMain').textContent)), 'reload: still owned');
     ok(!p.errs.length, 'purchase: no errors ' + p.errs.join(' | '));
     await p.context().close();
@@ -271,7 +272,7 @@ function installMock() {
   if (run(10)) {
     const p = await page(baseSave(), { mock: true });
     await p.evaluate(() => { window.__owned = ['crusher_pay2x']; });
-    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await p.click('#bCont'); await p.waitForTimeout(300); await openTab(p, 'set'); await p.waitForTimeout(200);
     await p.click('#sRest'); await p.waitForTimeout(400);
     ok(await p.evaluate(() => localStorage.getItem('rc_pay2x') === '1' && localStorage.getItem('rc_kit.noads') === '1') && /Double Pay: yours/.test(await p.evaluate(() => document.getElementById('ovMain').textContent)), 'restore: owned and shown');
     await shift(p).catch(() => {});
@@ -283,7 +284,7 @@ function installMock() {
   if (run(11)) {
     const p = await page(baseSave(), { mock: true });
     await p.evaluate(() => { Studio.iap.impl = null; Studio.iap.prices = {}; });
-    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await p.click('#bCont'); await p.waitForTimeout(300); await openTab(p, 'set'); await p.waitForTimeout(200);
     const t = await p.evaluate(() => document.getElementById('ovMain').innerText);
     ok(!(await p.$('#sBuy')) && !(await p.$('#sRest')) && !/Double Pay/.test(t) && !!(await p.$('#sPriv')), 'no store: only Privacy choices, no Double Pay text');
     ok(!p.errs.length, 'no store: no errors ' + p.errs.join(' | '));
@@ -304,7 +305,8 @@ function installMock() {
     { const t = await p.$eval('#bVid', e => e.textContent); ok(/^▶ Bonus video: \+\$[\d,]+$/.test(t.trim()), 'an owner of Double Pay is offered a bonus, not doubled pay: ' + t.trim()); }
     await p.click('#bVid'); await p.waitForTimeout(600); ok(/Bonus added/.test(await p.evaluate(() => (document.getElementById('adCard') || {}).innerText || '')), 'the card says Bonus added'); if (await p.$('#adCardOk')) await p.click('#adCardOk');
     ok(!/pay doubled/i.test(await p.evaluate(() => document.getElementById('ovMain').innerText)), 'no "pay doubled" in the report of an owner');
-    const sec = await p.evaluate(() => { const o = {}; let cur = ''; for (const el of document.querySelectorAll('#ovMain .pad > *')) { if (el.tagName === 'H3') cur = el.textContent; else if (el.classList.contains('ledger')) o[cur] = (o[cur] || '') + el.innerText; } return o; });
+    await p.click('#bRepAll');
+    const sec = await p.evaluate(() => { const o = {}; let cur = ''; for (const el of document.querySelectorAll('#repAll > *')) { if (el.tagName === 'H3') cur = el.textContent; else if (el.classList.contains('ledger')) o[cur] = (o[cur] || '') + el.innerText; } return o; });
     const inc = sec['Other income'] || '', cost = sec['Costs'] || '';
     ok(/Video bonus/.test(inc) && /Double Pay/.test(inc) && /Scrap iron/.test(inc), 'report: Video bonus, Double Pay and scrap under "Other income"');
     ok(!/Video bonus|Double Pay|Scrap iron/.test(cost) && /Result/.test(cost), 'report: "Costs" holds only costs (and the result)');
@@ -335,7 +337,7 @@ function installMock() {
   // 15: Restore purchases: nothing to restore says so; restored / offline leave the kit's own message alone
   if (run(15)) {
     const p = await page(baseSave(), { mock: true });
-    await p.click('#bCont'); await p.waitForTimeout(300); await p.click('[data-t="set"]'); await p.waitForTimeout(200);
+    await p.click('#bCont'); await p.waitForTimeout(300); await openTab(p, 'set'); await p.waitForTimeout(200);
     const gameToast = () => p.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('show') ? t.textContent : ''; });
     const kitToast = () => p.evaluate(() => { const t = document.getElementById('studioToast'); return t && getComputedStyle(t).opacity !== '0' ? t.textContent : ''; });
     await p.click('#sRest'); await p.waitForTimeout(300);
@@ -353,7 +355,7 @@ function installMock() {
   // 16: Settings open while the kit's ads/store get ready: the shop appears without reopening the tab
   if (run(16)) for (const where of ['office', 'title']) {
     const p = await page(baseSave());
-    if (where === 'office') { await p.click('#bCont'); await p.waitForTimeout(300); await p.click('[data-t="set"]'); }
+    if (where === 'office') { await p.click('#bCont'); await p.waitForTimeout(300); await openTab(p, 'set'); }
     else await p.click('#bSet');
     await p.waitForTimeout(200);
     ok(!(await p.$('#sBuy')) && !(await p.$('#sPriv')), where + ' settings: no shop before the kit is ready');
@@ -362,7 +364,7 @@ function installMock() {
     await p.waitForTimeout(100);
     ok(await p.evaluate(() => window.__a) && !!(await p.$('#sBuy')) && !!(await p.$('#sRest')), where + ' settings: shop shown when ads-ready / iap-ready fire');
     ok(await p.evaluate(() => document.getElementById('ovMain').scrollTop === window.__top), where + ' settings: scroll position kept');
-    if (where === 'office') { await p.click('[data-t="overview"]'); await p.evaluate(() => Studio.emit('iapReady', true)); ok(!!(await p.$('#bShift')) && !(await p.$('#sBuy')), 'office overview: the event does not open Settings'); }
+    if (where === 'office') { await openTab(p, 'overview'); await p.evaluate(() => Studio.emit('iapReady', true)); ok(!!(await p.$('#bShift')) && !(await p.$('#sBuy')), 'office overview: the event does not open Settings'); }
     ok(!p.errs.length, where + ' ready events: no errors ' + p.errs.join(' | '));
     await p.context().close();
   }

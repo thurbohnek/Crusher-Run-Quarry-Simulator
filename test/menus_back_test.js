@@ -2,6 +2,7 @@
 // where it is, and Android back (Studio.hooks.back) goes one level back in every menu (Ørjan 20.12.2026).
 // node test/menus_back_test.js   (needs rock-crusher.html: node build.js)
 const { chromium } = require('playwright'); const fs = require('fs');
+const { openTab } = require('./nav');
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js']);
 const { Career } = L;
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; return c; };
@@ -53,7 +54,7 @@ const HTML = fs.readFileSync('rock-crusher.html', 'utf8');
     const s = Career.newGame('Back Co'); s.tut = { coachOffice: 1, coachShift: 1 }; s.lastSeen = Date.now(); s.stats.days = 3; s.day = 4; s.hist = [{ day: 3, t: 100, net: 100, money: 100000 }];
     const p = await page(s);
     await p.click('#bCont'); await p.waitForTimeout(400); if (await p.$('#adCardOk')) await p.click('#adCardOk');
-    await p.click('[data-t="orders"]'); await p.waitForTimeout(200);
+    await openTab(p, 'orders'); await p.waitForTimeout(200);
     const card = await p.$('[data-od]'); if (card) { await card.click(); await p.waitForTimeout(200); }
     if (ok(!!(await p.$('#bOdBack')), 'an order\'s details open')) {
       await toEnd(p); await p.waitForTimeout(100); ok(await onScreen(p, '#bOdBack'), '‹ Orders stays on screen when the details are scrolled');
