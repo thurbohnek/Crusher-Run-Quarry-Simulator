@@ -7,7 +7,7 @@ const O = (id, key, x) => Object.assign({ id, cust: 'County Highways', job: 'roa
 // ---------- the words against the rules ----------
 {
   const s = co({ tier: 1 }), end = (s, t) => Career.classify(s, Career.gradingAt(s, s.css).map(v => v * t), t);
-  ok(Object.keys(end(s, 100)).every(k => Career.ALLIN.includes(k)), 'without a screen: one pile, 0/63 to 0/250'); s.up.sikt = true; const a = end(s, 100); ok(['f032', 'f3263', 'f63120'].every(k => a[k] > 0) && Object.keys(a).every(k => ['f032', 'f3263', 'f63120', 'spreng'].includes(k)), 'with one: 0/32, 32/63, 63/120, and over 120 mm as shot rock');
+  ok(Object.keys(end(s, 100)).every(k => Career.ALLIN.includes(k)), 'without a screen: one pile, 0/63 to 0/250'); s.up.sikt = true; const a = end(s, 100); ok(['f032', 'f3263', 'f63120'].every(k => a[k] > 0) && Object.keys(a).every(k => ['f032', 'f3263', 'f63120', 'f120250', 'spreng'].includes(k)), 'with one: 0/32, 32/63, 63/120, 120/250, and the rest as shot rock');
   s.up.kjegle = true; s.coarse = 'crew'; const c = end(s, 100); ok(!c.f032 && ['f04', 'f48', 'f816', 'f1632'].every(k => c[k] > 0), 'with a cone: 0/4 to 16/32 and no 0/32'); s.coarse = 'sell'; ok(end(s, 100).f032 > 0, 'Sell it: 0/32 again');
   ok(Career.PILE.f3263.size === 0 && Career.PILE.f63120.size === 1 && Career.PILE.spreng.size === 2, 'the sizes a small, a middle and a big cone take'); ok(Career.LATE_MAX === 3, 'cancelled when three days late');
   for (let t = 0; t < 5; t++) { const x = co({ tier: t, up: { sikt: true } }), [lo, hi] = TIERS[t].css; ok(Learn.share(x, lo, 'f032') > Learn.share(x, hi, 'f032'), `${TIERS[t].name}: a small gap gives more 0/32 (${Math.round(Learn.share(x, lo, 'f032') * 100)} and ${Math.round(Learn.share(x, hi, 'f032') * 100)}%)`); }

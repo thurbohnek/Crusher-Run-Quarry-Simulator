@@ -2208,7 +2208,7 @@ texts: {
 'Turn a plate when the bottom is 30–50% worn. Then the good teeth from the top do the work.': 'Vire uma mandíbula quando a parte de baixo estiver 30–50% gasta. Aí os dentes bons de cima fazem o trabalho.',
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Cada mandíbula pode ser virada uma vez. Depois, compre novas na “Oficina”.',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Sem peneira, toda a pedra vai para uma pilha só. Ela é vendida pelas maiores pedras: 0/63, 0/90, 0/120 ou 0/250.',
-'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Com a peneira, a mesma pedra é separada em 0/32, 32/63 e 63/120. Acima de 120 mm, é vendida como rocha detonada.',
+'With a screen, the same stone is split into 0/32, 32/63, 63/120 and 120/250. Stone over 250 mm is sold as shot rock.': 'Com a peneira, a mesma pedra é separada em 0/32, 32/63, 63/120 e 120/250. Acima de 250 mm, é vendida como rocha detonada.',
 'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Para um turno de 0/63 a 0/250, escolha “Tudo numa pilha” junto ao botão de começar. Aí nada é peneirado, e nada vai para o cônico.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'O mercado só compra uma certa quantidade de cada produto por dia. Com três produtos, você vende mais.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'O cônico brita a pedra grossa mais uma vez. De 32/63 para cima vira 0/4, 4/8, 8/16 e 16/32.',

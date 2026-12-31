@@ -2163,7 +2163,7 @@ texts: {
 'Turn a plate when the bottom is 30–50% worn. Then the good teeth from the top do the work.': 'Alt kısmı %30–50 aşınınca astarı çevir. O zaman işi üstteki iyi dişler yapar.',
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Her astar bir kez çevrilebilir. Sonra Atölye’den yenilerini al.',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Eleksiz bütün taş tek yığına gider. En iri taşlarına göre satılır: 0/63, 0/90, 0/120 ya da 0/250.',
-'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Elekle aynı taş 0/32, 32/63 ve 63/120 olarak ayrılır. 120 mm üstü patlatılmış kaya olarak satılır.',
+'With a screen, the same stone is split into 0/32, 32/63, 63/120 and 120/250. Stone over 250 mm is sold as shot rock.': 'Elekle aynı taş 0/32, 32/63, 63/120 ve 120/250 olarak ayrılır. 250 mm üstü patlatılmış kaya olarak satılır.',
 'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': '0/63 ile 0/250 arası bir vardiya için başlat düğmesinin yanında “Hepsi tek yığına” seç. O zaman hiçbir şey elenmez ve koniğe bir şey gitmez.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Pazar her üründen günde ancak belli bir miktar alır. Üç ürünle daha çok satabilirsin.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Konik iri taşı bir kez daha kırar. 32/63 ve daha irisi 0/4, 4/8, 8/16 ve 16/32 olur.',

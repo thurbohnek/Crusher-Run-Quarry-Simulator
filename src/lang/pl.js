@@ -2213,7 +2213,7 @@ texts: {
 'Turn a plate when the bottom is 30–50% worn. Then the good teeth from the top do the work.': 'Obróć płytę, gdy dół jest zużyty w 30–50%. Wtedy pracują dobre zęby z góry.',
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Każdą płytę można obrócić raz. Potem kup nowe w zakładce „Warsztat”.',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Bez przesiewacza cały kamień idzie na jedną hałdę. Sprzedaje się go według największych kamieni: 0/63, 0/90, 0/120 lub 0/250.',
-'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Z przesiewaczem ten sam kamień dzieli się na 0/32, 32/63 i 63/120. Kamień powyżej 120 mm sprzedaje się jako urobek.',
+'With a screen, the same stone is split into 0/32, 32/63, 63/120 and 120/250. Stone over 250 mm is sold as shot rock.': 'Z przesiewaczem ten sam kamień dzieli się na 0/32, 32/63, 63/120 i 120/250. Kamień powyżej 250 mm sprzedaje się jako urobek.',
 'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Na zmianę z 0/63 do 0/250 wybierz „Wszystko na hałdę” przy przycisku startu. Wtedy nic nie jest przesiewane i nic nie idzie na stożkową.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Rynek bierze dziennie tylko trochę każdego produktu. Z trzema produktami sprzedasz więcej.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Stożkowa kruszy gruby kamień jeszcze raz. Z 32/63 i większego robi 0/4, 4/8, 8/16 i 16/32.',

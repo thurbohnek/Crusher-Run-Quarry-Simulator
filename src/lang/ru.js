@@ -2215,7 +2215,7 @@ texts: {
 'Turn a plate when the bottom is 30–50% worn. Then the good teeth from the top do the work.': 'Переверни щеку, когда низ изношен на 30–50%. Тогда работают хорошие зубья сверху.',
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Каждую щеку можно перевернуть один раз. Потом купи новые в разделе «Мастерская».',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Без грохота весь камень идёт в одну кучу. Его продают по самым крупным камням: 0/63, 0/90, 0/120 или 0/250.',
-'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'С грохотом тот же камень делится на 0/32, 32/63 и 63/120. Камень больше 120 мм продаётся как горная масса.',
+'With a screen, the same stone is split into 0/32, 32/63, 63/120 and 120/250. Stone over 250 mm is sold as shot rock.': 'С грохотом тот же камень делится на 0/32, 32/63, 63/120 и 120/250. Камень больше 250 мм продаётся как горная масса.',
 'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Для смены с 0/63 – 0/250 выбери «Всё в одну кучу» у кнопки начала смены. Тогда ничего не рассеивается и ничего не идёт на конусную.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Рынок берёт в день лишь немного каждого продукта. С тремя продуктами можно продать больше.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Конусная дробит крупный камень ещё раз. Из 32/63 и крупнее выходит 0/4, 4/8, 8/16 и 16/32.',

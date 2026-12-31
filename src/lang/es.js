@@ -2207,7 +2207,7 @@ texts: {
 'Turn a plate when the bottom is 30–50% worn. Then the good teeth from the top do the work.': 'Gira una placa cuando la parte de abajo esté gastada al 30–50%. Así trabajan los dientes buenos de arriba.',
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Cada placa se puede girar una vez. Después, compra nuevas en el «Taller».',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Sin criba, toda la piedra va a un solo acopio. Se vende según sus piedras más grandes: 0/63, 0/90, 0/120 o 0/250.',
-'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Con criba, la misma piedra se separa en 0/32, 32/63 y 63/120. La de más de 120 mm se vende como roca volada.',
+'With a screen, the same stone is split into 0/32, 32/63, 63/120 and 120/250. Stone over 250 mm is sold as shot rock.': 'Con criba, la misma piedra se separa en 0/32, 32/63, 63/120 y 120/250. La de más de 250 mm se vende como roca volada.',
 'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Para un turno de 0/63 a 0/250, elige «Todo en un acopio» junto al botón de empezar. Entonces no se criba nada, y nada va al cono.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'El mercado solo compra cierta cantidad de cada producto al día. Con tres productos puedes vender más.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'El cono tritura otra vez la piedra gruesa. De 32/63 y mayor salen 0/4, 4/8, 8/16 y 16/32.',

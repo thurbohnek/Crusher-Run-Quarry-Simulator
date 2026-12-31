@@ -2207,7 +2207,7 @@ texts: {
 'Turn a plate when the bottom is 30–50% worn. Then the good teeth from the top do the work.': 'Gira una piastra quando in basso è usurata al 30–50%. Così lavorano i denti buoni di sopra.',
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Ogni piastra si può girare una volta. Dopo, comprane di nuove in «Officina».',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Senza vaglio, tutta la pietra va in un solo cumulo. Si vende secondo le pietre più grosse: 0/63, 0/90, 0/120 o 0/250.',
-'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Con il vaglio, la stessa pietra si divide in 0/32, 32/63 e 63/120. Sopra i 120 mm si vende come roccia abbattuta.',
+'With a screen, the same stone is split into 0/32, 32/63, 63/120 and 120/250. Stone over 250 mm is sold as shot rock.': 'Con il vaglio, la stessa pietra si divide in 0/32, 32/63, 63/120 e 120/250. Sopra i 250 mm si vende come roccia abbattuta.',
 'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Per un turno da 0/63 a 0/250 scegli «Tutto in un cumulo» vicino al pulsante di inizio. Allora niente viene vagliato e niente va al cono.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Il mercato prende solo una certa quantità di ogni prodotto al giorno. Con tre prodotti puoi vendere di più.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Il cono frantuma ancora una volta la pietra grossa. Da 32/63 in su diventa 0/4, 4/8, 8/16 e 16/32.',
