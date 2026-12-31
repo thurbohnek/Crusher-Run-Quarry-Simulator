@@ -25,7 +25,7 @@ Net of a shift before buying: PE-400 37k · PE-600 130k · PE-900 351k · PE-120
 | Screening plant | 2.52M | Sizes instead of a mix | 576 / 186 / 86 / 36 / 22 | 79 | keep |
 | Metal detector | 270k | Stops the feeder for steel; saves the toggle plate | reckoned 120 / 55 / 30 / 20 / – | 68 | keep. With hydraulics little is left to save |
 | Hydraulic setting | 1.44M / 3.72M / 6.6M | No toggle plate, gap set while running, wear does not open the gap | reckoned over 250 on toggle plates alone | 66 | keep, comfort |
-| Breaker | 1.74M | 900 J blows, also while it runs | tonnes: no clear gain (PE-400 seed 2: +4 %, PE-900 seed 1: none) | 65 | keep, comfort |
+| Breaker | 1.74M | 900 J blows, also while it runs | tonnes, two seeds: PE-400 +88 % and +4 %, PE-600 +8 % and +18 %; PE-900, one seed: +1 %. Too few runs for a payback | 65 | keep |
 | Sales office | 1.08M | One more request a day, orders 6 % better | – / 133 / 42 / 35 / 28 | 64 | keep |
 | **Second truck** | 2.52M | Haul time × 0.3, haulage cost × 1.85 | **–, a loss of 4–13k a shift**: exactly the same tonnes in the simulator on all jaws tried with a truck that fits | 53 | **trap: text and cost** |
 | Wheel loader, stockpile | 2.28M | Spot demand × 1.5 | – / 2284 / 160 / – / 101 | 51 | weak; needed for the rail siding |
