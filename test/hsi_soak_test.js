@@ -1,7 +1,7 @@
 // No stone may stand still where nobody can reach it (Ørjan's video 29.12, 04.28): on the belt under the housing, or on the roof. All sizes, wide and narrow gap, stopped and started, big stone. node test/hsi_soak_test.js [seconds]
 const { Career, Stations, MATS } = require('./bench_lib'), DT = 1 / 120, SEC = +process.argv[2] || 60; let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 const FULL = { breaker: true, auto: true, vfd: true, hydro: true, guard: true };
-const one = (z) => { const s = Career.newGame('H'); s.up.sikt = s.up.kjegle = true; s.up.cone = z; s.tier = 2; s.stats.totalT = 9e4; const m = Stations.second(s).make(s, { seed: 11 + z, pile: { mm: [120, 216], left: 9e4 }, kit: FULL }); m.jamDue = m.steelDue = 1e9; return m; };
+const one = (z) => { const s = Career.newGame('H'); s.up.sikt = s.up.kjegle = true; s.up.cone = z; s.tier = 2; s.stats.totalT = 9e4; const m = Stations.second(s).make(s, { seed: 11 + z, pile: { mm: [120, 216], left: 9e4 }, kit: FULL }); m.noSteel = true; return m; };
 for (const [z, gap] of [[3, 120], [4, 75], [5, 120], [5, 25]]) { const m = one(z); m.setGap('gap', gap); m.set.tip = gap > 60 ? 22 : 40; const seen = new Map(); let worst = 0, roof = 0, n = 0, at = '';
   for (let i = 0; i < SEC / DT; i++) { m.step(DT); m.fx.length = 0; const T = i * DT; if (i === Math.round(SEC * 0.4 / DT)) m.stop(); if (i === Math.round(SEC * 0.55 / DT)) m.start();
     if (i % 60 === 0) { n = 0; for (const b of m.rocks) { if (b.rock.up) continue; if (b.rock.passed || b.y > 1040) { n++; if (!seen.has(b)) seen.set(b, T); const w = T - seen.get(b); if (w > worst) { worst = w; at = `${b.x.toFixed(0)},${b.y.toFixed(0)} r${b.rock.rad.toFixed(0)}`; } } if (b.x < 690 && b.y < -60) roof++; } } }
