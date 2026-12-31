@@ -376,7 +376,7 @@ function base(day) {
     const ctx = await context(base()); let p = await ctx.open();
     await cont(p); await playSome(p, 1);
     await p.click('#bPause'); await p.click('#bSetP'); await p.waitForTimeout(200);
-    await p.click('#sDel'); await p.click('#sDel'); await p.waitForTimeout(500);
+    await p.click('[data-set="del"]'); await p.click('#sDel'); await p.click('#sDel'); await p.waitForTimeout(500);
     ok((await btns(p)).some(x => /bNew/.test(x)) && !(await btns(p)).some(x => /bCont/.test(x)), '12 deleted mid-shift: title without Continue');
     await hide(p); await kill(p); p = await ctx.open();
     ok(await saved(p) === null && await shiftCp(p) === null && !(await btns(p)).some(x => /bCont/.test(x)), '12 reopened: no save, no checkpoint came back');

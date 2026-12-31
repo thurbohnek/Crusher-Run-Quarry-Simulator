@@ -50,7 +50,7 @@ function oldSave(tier = 3) {   // a company from before the longer economy: no '
     await openTab(p, 'equipment'); await p.waitForTimeout(200);
     ok(!/PE-1500/.test(await p.$eval('#ovMain', e => e.innerText)), 'old economy: no PE-1500 in Equipment');
     // the upgrade from Settings
-    await openTab(p, 'set'); await p.waitForTimeout(200);
+    await p.click('[data-t="more"]'); await p.click('[data-go2="set"]'); await p.waitForTimeout(200); await p.click('[data-set="econ"]'); await p.waitForTimeout(100);
     ok(await p.$('#sEcon'), 'Settings has the upgrade');
     await p.click('#sEcon'); await p.waitForTimeout(200); ok(await p.$('#wnCard'), 'Settings opens the card');
     await p.click('#wnUp'); await p.waitForTimeout(200);
@@ -62,7 +62,7 @@ function oldSave(tier = 3) {   // a company from before the longer economy: no '
     const eq = await p.$eval('#ovMain', e => e.innerText);
     ok(/PE-1500×2000/i.test(eq) && /Founder's bronze/i.test(eq) && /All five/i.test(eq), 'Equipment: the PE-1500, the bronze paint and five crushers in the size chart');
     await p.screenshot({ path: 'shots/econ6_equipment.png', fullPage: true });
-    await openTab(p, 'set'); await p.waitForTimeout(200);
+    await p.click('[data-t="more"]'); await p.click('[data-go2="set"]'); await p.waitForTimeout(200); await p.click('[data-set="econ"]'); await p.waitForTimeout(100);
     ok(!await p.$('#sEcon') && /longer economy since day/.test(await p.$eval('#ovMain', e => e.innerText)), 'Settings: no second upgrade, it says since when');
     ok(!p.errs.length, 'no errors ' + p.errs.join(' | ')); await p.context().close();
   }
@@ -112,7 +112,7 @@ function oldSave(tier = 3) {   // a company from before the longer economy: no '
     s.stats.days = 5; s.day = 6; s.hist = [{ day: 5, t: 100, net: 1000, money: 140000 }]; s.tut = { coachOffice: 1, coachShift: 1 }; s.lastSeen = Date.now();
     for (const g of Career.goalsOf(s)) if (g.id !== 'grand') s.goals.done[g.id] = 1;
     const p = await page(s);
-    await p.click('#bCont'); await p.waitForTimeout(400); await openTab(p, 'workshop'); await p.waitForTimeout(200);
+    await p.click('#bCont'); await p.waitForTimeout(400); await p.click('[data-t="workshop"]'); await p.waitForTimeout(200); await p.click('[data-ws="sort"]'); await p.waitForTimeout(100);
     ok(await p.$('#bSort_big') && /Sorting grapple/.test(await p.$eval('#ovMain', e => e.innerText)), 'Workshop: the sorting grapple setting');
     await openTab(p, 'overview'); await p.click('#bShift'); await p.waitForTimeout(1200);
     for (let i = 0; i < 3; i++) { await p.click('#tFeed'); await p.waitForTimeout(4500); }

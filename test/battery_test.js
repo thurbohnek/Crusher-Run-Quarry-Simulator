@@ -22,7 +22,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const lit = () => p.evaluate(() => { const v = document.getElementById('cv'), d = v.getContext('2d').getImageData(0, v.height >> 1, v.width, 4).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) k++; return k / (d.length / 4); });
   ok(await lit() > 0.5, 'pause: the picture is there'); await p.setViewportSize({ width: 390, height: 780 }); await p.waitForTimeout(1200); ok(await lit() > 0.5, 'pause: drawn again when the screen changes size');
   await p.click('#bSetP'); await p.waitForTimeout(200); const w0 = await p.evaluate(() => document.getElementById('cv').width); await p.click('#sSave'); await p.waitForTimeout(900);
-  ok(/saver on/i.test(await p.innerText('#sSave')) && await p.evaluate(() => localStorage.getItem('rc_saver')) === '1', 'Battery saver switches on and is remembered'); ok(await lit() > 0.5, 'and the picture stays');
+  ok(/saver on/i.test(await p.getAttribute('#sSave', 'aria-label')) && /^on$/i.test(await p.innerText('#sSave')) && await p.evaluate(() => localStorage.getItem('rc_saver')) === '1', 'Battery saver switches on and is remembered'); ok(await lit() > 0.5, 'and the picture stays');
   await p.reload(); await p.waitForTimeout(1500); await hook(); await p.evaluate(() => { window.__light = true; });
   await p.click('#bCont'); await p.waitForTimeout(500); if (await p.$('#adCardOk')) await p.click('#adCardOk'); if (await p.$('#bLeftRedo')) { await p.click('#bLeftRedo'); await p.waitForTimeout(500); } if (await p.isVisible('#bShift').catch(() => false)) await p.click('#bShift'); await p.waitForTimeout(1200);
 

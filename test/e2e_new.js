@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.evaluate(() => { const s = Career.newGame('Test Ltd'); s.tut = Object.assign({ coachOffice: 1, coachShift: 1 }, s.tut); s.tier = 1; s.css = 110; s.up.sikt = true; s.up.hydro = true; s.up.vfd = true; s.up.early = true; s.pileT = 0; Career.genOffers(s); Career.store(s); });
   await p.reload(); await p.waitForTimeout(400); await p.click('#bCont');
   await p.click('[data-t="orders"]'); await p.click('[data-od]'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/n_detail.png' });
-  await p.click('#bOdBack'); await p.click('[data-t="set"]'); await p.screenshot({ path: 'shots/n_set.png' });
+  await p.click('#bOdBack'); await p.click('[data-t="more"]'); await p.click('[data-go2="set"]'); await p.screenshot({ path: 'shots/n_set.png' });
   await p.click('#bShift'); await p.waitForTimeout(2500); await p.screenshot({ path: 'shots/n_shift0.png' });
   await p.click('#cMinus'); await p.click('#cMinus'); await p.waitForTimeout(3000); await p.screenshot({ path: 'shots/n_shift1.png' });
   await p.click('#bView'); await p.waitForTimeout(25000); await p.screenshot({ path: 'shots/n_over.png' });
