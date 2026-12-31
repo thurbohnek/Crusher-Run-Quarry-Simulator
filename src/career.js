@@ -685,8 +685,10 @@ const Career = (() => {
   const OPENING = [{ day: 1, cust: 'Riverside Council', job: 'opening order: water main trench', t: 150, price: 165, days: 2 }, { day: 2, cust: 'Baker & Sons Builders', job: 'opening order: house plot', t: 150, price: 165, days: 2 }];
   function openingOrder(s) {
     const o = OPENING.find(x => x.day === s.day); if (!o || (s.opened || 0) >= s.day) return;
-    s.opened = s.day;
-    s.contracts.push({ id: freeId(s, s.day * 10 + 5), cust: o.cust, job: o.job, key: 'k0120', t: o.t, price: o.price, days: o.days, due: s.day + o.days, made: 0, opening: true });
+    s.opened = s.day; let key = 'k0120', price = o.price;
+    // whoever starts with a big jaw or a cone cannot make 0/120: then they ask for what he does make, at the same premium
+    if (!canProduce(s, key, paceT(s) * 40)) { const M = Object.entries(outlook(s)).filter(([k]) => canMake(s).includes(k) || k === 'spreng').sort((a, b) => b[1] - a[1])[0]; if (M) { price = Math.round(price * PRODUCTS[M[0]].price / PRODUCTS[key].price); key = M[0]; } }
+    s.contracts.push({ id: freeId(s, s.day * 10 + 5), cust: o.cust, job: o.job, key, t: o.t, price, days: o.days, due: s.day + o.days, made: 0, opening: true });
   }
   // (24.12.2026) least: a product under this share of a shift is not asked for; stretch: how often an order is too big on purpose;
   // lo–hi: the share of a product's output an order wants; small: no order under this part of a shift; prem: orders now get
@@ -824,6 +826,12 @@ const Career = (() => {
     s.stats.cancelled = (s.stats.cancelled || 0) + T.set.length;
     if (T.set[0].grand && s.grand) s.grand = { state: 'declined', day: s.day };
     return T;
+  }
+  // A bigger jaw or a cone no longer makes some of what he sold before. The requests for that stone go from the desk: they stood there as if he could take them.
+  // The orders he has taken stay as they are. was: canOffer() before the purchase
+  const canOffer = (s) => s.offers.filter(o => !o.need && checklist(s, o).state !== 'cant');
+  function afterBuy(s, was) {
+    if (ek(s) === 1) return; const n = s.offers.length; s.offers = s.offers.filter(o => o.grand || !(was.includes(o) && checklist(s, o).state === 'cant' && jawFor(s, o) === null)); if (s.offers.length < n) ensureOffer(s);
   }
   function declineOffer(s, id) { const o = s.offers.find(x => x.id === id); if (o && o.grand) { s.offers = s.offers.filter(x => !x.grand); s.grand = { state: 'declined', day: s.day }; return; } s.offers = s.offers.filter(o => o.id !== id); }
 
@@ -997,8 +1005,8 @@ const Career = (() => {
   // buys an item with everything it cannot do without, or nothing at all
   function buyUpgrade(s, id, bare) {
     const o = offer(s, id, bare); if (o.state !== 'buy' || /^T/.test(id)) return 'no'; if (!(s.money >= o.price)) return 'money';
-    s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id, bare); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
-    return 'ok';
+    const was = canOffer(s); s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id, bare); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
+    afterBuy(s, was); return 'ok';
   }
   function putUp(s, id, bare) {
     const m = kitId(id), K = kitNext(s, id, bare);
@@ -1018,7 +1026,7 @@ const Career = (() => {
     const next = to == null ? nextTier(s) : TIERS[to]; if (!next || hasJaw(s, next.id) || (next.econ && ek(s) < next.econ)) return 'no';
     const trade = keep ? 0 : jawTrade(s, next);
     const p = tierPrice(s, next) - trade; if (!(s.money >= p)) return 'money';
-    s.money -= p; putTier(s, next, keep); return 'ok';
+    const was = canOffer(s); s.money -= p; putTier(s, next, keep); afterBuy(s, was); return 'ok';
   }
   // the jaw in use is put in the yard with everything on it
   function stowJaw(s) { const j = { hydro: !!s.up.hydro, mobile: !!s.up.mobile, since: s.day, offDay: s.day, offers: s.offers.filter(o => !o.grand) }; for (const k of JAW) if (s[k] !== undefined) j[k] = s[k]; s.jaws = Object.assign({}, s.jaws, { [s.tier]: j }); }
@@ -1151,8 +1159,8 @@ const Career = (() => {
           if (s.quarry && !wasII) { const g = 400000 + 200000 * (s.quarriesDone || []).length; income += g; oneOff += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, ' + Q(s).grand.short, g]); } if (quarryMoves(s).length) rep.events.push({ good: true, text: 'Word is out. Landowners are offering you new quarries: see Overview.' }); } } }
       else if (day >= c.due) {
         const over = day - c.due + 1;
-        if (over >= LATE_MAX && !c.grand) { late.push(c); s.rep = Math.max(0, s.rep - 9); if (c.frame) frameBroken(s, c, rep); s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
-        else { const fee = Math.round(c.t * c.price * (c.grand ? 0.01 : 0.04)); rep.costs.push(['Daily penalty, late order (' + c.cust + ')', -fee]); s.rep = Math.max(0, s.rep - 2); }
+        if (over >= LATE_MAX && !c.grand) { late.push(c); if (!c.opening) s.rep = Math.max(0, s.rep - 9); if (c.frame) frameBroken(s, c, rep); if (!c.opening) s.stats.ordersLate = (s.stats.ordersLate || 0) + 1; rep.events.push({ good: false, text: `${c.cust} cancelled the order: three days late.` }); }
+        else { const fee = Math.round(c.t * c.price * (c.grand ? 0.01 : 0.04)); rep.costs.push(['Daily penalty, late order (' + c.cust + ')', -fee]); if (!c.opening) s.rep = Math.max(0, s.rep - 2); }
       }
     }
     s.contracts = s.contracts.filter(c => !done.includes(c) && !late.includes(c));
