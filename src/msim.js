@@ -143,7 +143,7 @@ class MachineSim extends Sim {
     const M = this.m, G = Machine.G, F = G.FEED, mod = this.mod;
     if (this.fitT > 0 && M.w < 0.4) { this.fitT -= dt; if (this.fitT <= 0) { this.fitDo(); this.fitDo = null; this.over = null; if (M.state === 'trip') { M.state = 'stop'; M.heat = 0; } if (this.fitRun) this.start(); } }
     this.kitStep(dt); this.jamStep(dt); mod.drive(this, dt);
-    { const on = M.state === 'run' && M.feedOk && !this.stopFeed && !this.set.hold && !(this.feed && this.feed.empty), v = on ? this.set.feed / this.mmpx : 0, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
+    { const on = M.state === 'run' && M.feedOk && !this.stopFeed && !this.set.hold && !(this.feed && this.feed.empty), v = on ? this.set.feed / this.mmpx * (mod.feedK || 1) : 0, dx = F.x0 - F.x1, dy = F.y0 - F.y1, l = Math.hypot(dx, dy);
       if (v && !M.feedV) for (const b of this.rocks) if (!b.awake && b.x > F.x0 - 80) { b.awake = true; b.sleepT = 0; }
       M.feedDeck.surfaceVel.x = v * dx / l; M.feedDeck.surfaceVel.y = v * dy / l; M.feedV = v; }
     for (const b of this.rocks) { b.canSleep = b.x > F.x0 && !b.rock.passed; if (!b.canSleep && !b.awake) b.wake(); }

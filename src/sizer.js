@@ -17,7 +17,7 @@
    code: only the stones, the teeth and the load (docs/PRIMARY.md).
    ============================================================ */
 const Sizer = (() => {
-  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 1.5, kw: 300, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
+  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 0.75, kw: 400, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
     feeder: 4200, feed: 800, feedMm: [110, 640, 330], loadA: 2.4e6, maxCurrent: 1.72, cap: 700, goodTph: 500, rpm: 16 };
   const CX = 330, SY = 560, RB = 104, RT = 196, NT = 4, STEP = TAU / NT, V0 = 0.8, VMAX = 1.4, LOSS = 26, LIFE = 160000, FAV = 900e3, BRIM = 0.95;   // LOSS: how much of a tooth is gone when it is worn out
   const HOUSE = [[-70, -80], [-70, 130], [25, 403], [-52, 560], [-95, 640], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 640], [712, 560], [638, 398], [790, 146], [790, -80]], OUT_Y = 1072;
@@ -47,7 +47,7 @@ const Sizer = (() => {
     // the needle: what the motor gives, and the peak of each bite on top of it
     M.peak *= Math.exp(-dt * 5); M.vTip = M.w * RT * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.22 + 0.62 * M.ir + 0.75 * M.peak) * T.kw * T.maxCurrent : 0;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.6)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
-    let hop = 0; for (const b of sim.rocks) if (b.x < 780 && b.x > 0 && b.y < SY - 60) hop += b.rock.A; M.hop = hop / 120000; M.feedOk = true;   // (nobody holds the feeder for him, however full the hopper is. It hangs on the motor's switch)
+    let hop = 0; for (const b of sim.rocks) if (b.x < 780 && b.x > 0 && b.y < SY - 60) hop += b.rock.A; M.hop = hop / 165000; M.feedOk = true;   // (nobody holds the feeder for him, however full the hopper is. It hangs on the motor's switch)
     M.gap += clamp(S.gap / T.mmpx - M.gap, -16 * dt, 16 * dt); const k = Math.round(M.wear * 12);
     if (k !== M.wk) { M.wk = k; for (const b of M.rolls) { const sg = b.th[0].user.roll; for (let i = 0; i < NT; i++) hulls(i, sg, M.wear).forEach((h, j) => b.th[i * 2 + j].setVerts(h)); } }
     const sp = M.w * (M.back > 0 ? -1 : 1), h = half(M.gap); M.a += sp * dt;
@@ -85,9 +85,9 @@ const Sizer = (() => {
   // the bite: the stone cracks where the tooth stands in it, in two, or three when it is long
   function snap(sim, b, at, x, y, u) {
     const M = sim.m, r = b.rock, g = M.gap * T.mmpx, big = r.De > 210, m = r.mass, K = clamp(Math.round(r.De / (g + 110)) + 1, 2, 4), mat = r.mat.key, sz = r.De; M.cnt.snap++;
-    M.pendingJ += 0.22 * Rocks.bondJ(r.mat, m, r.De, r.De * 0.5) * T.slices; M.wear = Math.min(1.1, M.wear + m * sim.TLm / 1000 * (r.mat.ai + 0.02) / LIFE * 3.2);
+    M.pendingJ += 0.16 * Rocks.bondJ(r.mat, m, r.De, r.De * 0.5) * T.slices; M.wear = Math.min(1.1, M.wear + m * sim.TLm / 1000 * (r.mat.ai + 0.02) / LIFE * 3.2);
     sim.shatter(b, K, lerp(at.x, x, 0.4), lerp(at.y, y, 0.4), { fines: 0.012, kick: big ? 110 : 50, spin: 3, lift: 0, dust: 0.2 });
-    if (big) { M.w *= 1 - 0.3 * u; M.peak = Math.max(M.peak, 0.5 + 0.7 * u); sim.emit('snap', { x: at.x, y: at.y, mass: m, size: sz, mat }); sim.emit('split', { x: at.x, y: at.y, mass: Math.min(m, 60), size: sz, mat }); sim.shake = Math.max(sim.shake || 0, Math.min(3.2, 0.6 + m / 60)); }
+    if (big) { M.w *= 1 - 0.12 * u; M.peak = Math.max(M.peak, 0.5 + 0.7 * u); sim.emit('snap', { x: at.x, y: at.y, mass: m, size: sz, mat }); sim.emit('split', { x: at.x, y: at.y, mass: Math.min(m, 60), size: sz, mat }); sim.shake = Math.max(sim.shake || 0, Math.min(3.2, 0.6 + m / 60)); }
   }
   function grain() {}
   function info(sim) { const M = sim.m; return { amps: M.amps, speed: M.vTip || 0, wear: M.wear, hop: M.hop, ride: M.ride || 0 }; }
@@ -137,7 +137,7 @@ const Sizer = (() => {
         // a lamp on the wall: green forwards, amber in reverse, red when it has tripped
         const c = M.state === 'trip' ? '#ff4a30' : M.back > 0 ? '#ffb52e' : M.state === 'run' ? '#7dea62' : '#5a5f66', on = M.state !== 'trip' && !(M.back > 0) || sim.time * 3 % 1 < 0.6; g.fillStyle = '#1b1d22'; g.beginPath(); g.arc(-99, -112, 19, 0, TAU); g.fill(); g.fillStyle = on ? c : '#3a3d43'; g.beginPath(); g.arc(-99, -112, 14, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(-103, -117, 4, 0, TAU); g.fill(); } };
   }
-  return { art, sound, T, HOUSE, OUT_Y, BRIM, home: { x: 330, y: 200 }, layout, inside, build, drive, after, grain, info, reverse, newTeeth, quality, auto, tooth, free: reverse, soft: true, defaults: { feed: 170, v: 0.8, gap: 140 }, sliders: [['feed', 0, 420], ['v', 0.4, 1.4], ['gap', 80, 200]], tools: ['hammer', 'lift'], jamFind() {}, jamAt, sticky, wearOut: (sim) => { sim.m.wear = 1; }, out: [5, 150], full: [{ n: 11, x0: 90, x1: 600, y0: 40, y1: 370, mm: [150, 430], ok: (x, y, r) => y < 372 - r * 0.6 - Math.abs(x - CX) * 0.25 }], jamPose, jamFree, mouth: { x0: -60, x1: 780, y: 300 }, stillAt, says, deep: [330, 480], bareFeed: 170, feedMin: 40,
+  return { art, sound, T, HOUSE, OUT_Y, BRIM, feedK: 0.7 /* its feeder is wider and slower than a jaw's */, home: { x: 330, y: 200 }, layout, inside, build, drive, after, grain, info, reverse, newTeeth, quality, auto, tooth, free: reverse, soft: true, defaults: { feed: 250, v: 0.8, gap: 140 }, sliders: [['feed', 0, 420], ['v', 0.4, 1.4], ['gap', 80, 200]], tools: ['hammer', 'lift'], jamFind() {}, jamAt, sticky, wearOut: (sim) => { sim.m.wear = 1; }, out: [5, 150], full: [{ n: 11, x0: 90, x1: 600, y0: 40, y1: 370, mm: [150, 430], ok: (x, y, r) => y < 372 - r * 0.6 - Math.abs(x - CX) * 0.25 }], jamPose, jamFree, mouth: { x0: -60, x1: 780, y: 300 }, stillAt, says, deep: [330, 480], bareFeed: 170, feedMin: 40,
     keep: (sim) => ({ wear: +sim.m.wear.toFixed(3) }), worn: (sim) => sim.m.wear, level: (sim) => sim.m.hop || 0 };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'sizer', name: 'Twin-shaft sizer', short: 'Sizer', kind: 'line', blurb: 'Two slow shafts with huge teeth bite big blocks in half. Little dust, great force.',

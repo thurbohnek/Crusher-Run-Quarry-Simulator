@@ -10,7 +10,7 @@ Tallene merket «sjekket» er slått opp; resten er det som står i `RESEARCH-ME
 | Virkemåte | Kon i en bolle, klemmer på én side mens den andre slipper. Står full (choke), bilene tipper rett i | Stor kraft, lav fart: tennene knekker steinen. Finstoff faller rett gjennom |
 | Åpning / største blokk | 1066 mm / ca. 0,8 av det | Eksempel fra en leverandør: 750 mm inn, 250 mm ut (sjekket) |
 | Kapasitet | Opptil 5250 t/h på vid åpning | Samme eksempel: opptil 1000 t/h i middels og hard kalkstein (sjekket) |
-| Motor, vekt | 450 kW, 120 t | 300 kW, 27 t (EST) |
+| Motor, vekt | 450 kW, 120 t | 400 kW, 27 t (EST) |
 | Nedknusing | 6–8, høyst ca. 10 (sjekket) | ca. 3, lite støv og finstoff (sjekket) |
 | Innstilling | Stempelet løfter eller senker konen | Avstanden mellom akslene |
 | Slitedeler | Mantel og foring | Tannkapper. Hard, slitende stein tar dem fort |

@@ -1532,7 +1532,7 @@ const Career = (() => {
   // ---------- the order checklist: what an order needs, checked against the plant as it stands ----------
   // Nothing here has its own idea of the rules: the products come from classify() and lineOutput(), the deliveries from
   // fillOrders()/isFull(), the shape from flakiness()/fiFails(), all of them what endDay uses. (test/checklist_test.js)
-  const DEF_T = [120, 380, 1100, 2200, 3300]; DEF_T[2.5] = 4200; DEF_T[4.5] = 12000;   // (the last two: a well-fed shift, measured. docs/PRIMARY.md)
+  const DEF_T = [120, 380, 1100, 2200, 3300]; DEF_T[2.5] = 4200; DEF_T[4.5] = 10500;   // (the last two: a well-fed shift, measured. docs/PRIMARY.md)
   const paceT = (s) => s.prodAvg || DEF_T[s.tier] * 0.5;   // tonnes a shift: your average, or a careful guess before the first shift
   // the grading to expect at a setting: last shift's, scaled to it
   function gradingAt(s, css) { let a = 0; return SIEVE.map(d => { const p = Math.max(a, passing(s, css, d)), v = p - a; a = p; return v; }); }
