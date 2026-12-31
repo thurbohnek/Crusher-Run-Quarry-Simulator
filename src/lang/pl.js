@@ -2489,4 +2489,13 @@ texts: {
 'Turns 0/4 into sand 0/2, which pays best': 'Robi z 0/4 piasek 0/2, najlepiej płatny',
 'Rail siding': 'Bocznica kolejowa',
 'Sell 60% more at spot price': 'Sprzedasz o 60% więcej po cenie dnia',
+"Teeth": "Zęby",
+"Gap": "Szczelina",
+"Feed less or open the gap.": "Zmniejsz nadawę albo otwórz szczelinę.",
+"Too much for the motor. Slow the feeder or open the gap.": "Za dużo dla silnika. Zwolnij podajnik albo otwórz szczelinę.",
+"Close the gap a little.": "Trochę zamknij szczelinę.",
+"Full chamber, power to spare: a smaller gap pays better.": "Pełna komora, silnik ma zapas: mniejsza szczelina da więcej pieniędzy.",
+"A smaller gap pays better but works the motor harder.": "Mniejsza szczelina daje więcej pieniędzy, ale obciąża silnik.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "Amperomierz pokazuje, jak ciężko pracuje silnik. Zielone jest dobre, czerwone to przeciążenie: zwolnij podajnik przyciskiem −. Pod spodem: zęby, szczelina i podajnik. Dotknij panelu, by zobaczyć więcej liczb.",
+"Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Hydrauliczna regulacja: CSS zmienisz w czasie pracy przyciskami − i + pod „Zęby”. Przy stali lub przeciążeniu siłowniki otwierają szczęki (ODCIĄŻENIE), zamiast łamać płytę rozporową.",
 } });

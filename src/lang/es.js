@@ -2483,4 +2483,13 @@ texts: {
 'Turns 0/4 into sand 0/2, which pays best': 'Convierte 0/4 en arena 0/2, la mejor pagada',
 'Rail siding': 'Vía de carga',
 'Sell 60% more at spot price': 'Vende un 60% más a precio del día',
+"Teeth": "Dientes",
+"Gap": "Abertura",
+"Feed less or open the gap.": "Echa menos piedra o aumenta la abertura.",
+"Too much for the motor. Slow the feeder or open the gap.": "Demasiado para el motor. Frena el alimentador o aumenta la abertura.",
+"Close the gap a little.": "Reduce un poco la abertura.",
+"Full chamber, power to spare: a smaller gap pays better.": "Cámara llena y motor con reserva: una abertura menor da más dinero.",
+"A smaller gap pays better but works the motor harder.": "Una abertura menor da más dinero, pero carga más el motor.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "El amperímetro muestra cuánto trabaja el motor. Verde está bien, rojo es sobrecarga: frena el alimentador con −. Debajo: los dientes, la abertura y el alimentador. Toca un panel para ver más números.",
+"Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Ajuste hidráulico: puedes cambiar la CSS con − y + en «Dientes» con la máquina en marcha. Si hay acero o sobrecarga, los cilindros abren la mandíbula (ALIVIO) y la placa basculante no se rompe.",
 } });

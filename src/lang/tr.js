@@ -2439,4 +2439,13 @@ texts: {
 'Turns 0/4 into sand 0/2, which pays best': '0/4’ü en iyi para eden 0/2 kuma çevirir',
 'Rail siding': 'Demiryolu hattı',
 'Sell 60% more at spot price': 'Spot fiyattan %60 fazla sat',
+"Teeth": "Dişler",
+"Gap": "Açıklık",
+"Feed less or open the gap.": "Daha az besle ya da açıklığı büyüt.",
+"Too much for the motor. Slow the feeder or open the gap.": "Motora fazla geliyor. Besleyiciyi yavaşlat ya da açıklığı büyüt.",
+"Close the gap a little.": "Açıklığı biraz daralt.",
+"Full chamber, power to spare: a smaller gap pays better.": "Kırma odası dolu, motor rahat: daha dar açıklık daha çok kazandırır.",
+"A smaller gap pays better but works the motor harder.": "Daha dar açıklık daha çok kazandırır ama motoru zorlar.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "Ampermetre motorun ne kadar zorlandığını gösterir. Yeşil iyi, kırmızı aşırı yük: besleyiciyi − ile yavaşlat. Altında: dişler, açıklık ve besleyici. Daha çok sayı için bir panele dokun.",
+"Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Hidrolik ayar: CSS’yi çalışırken Dişler altındaki − ve + ile değiştirebilirsin. Çelikte ya da aşırı yükte silindirler mafsal plakasını kırmak yerine çeneyi açar (TAHLİYE).",
 } });

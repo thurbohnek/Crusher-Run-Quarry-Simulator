@@ -1597,4 +1597,13 @@ texts: {
 'Turns 0/4 into sand 0/2, which pays best': 'Macht aus 0/4 Sand 0/2, der am meisten bringt',
 'Rail siding': 'Gleisanschluss',
 'Sell 60% more at spot price': 'Verkaufe 60% mehr zum Tagespreis',
+"Teeth": "Zähne",
+"Gap": "Spalt",
+"Feed less or open the gap.": "Gib weniger auf oder öffne den Spalt.",
+"Too much for the motor. Slow the feeder or open the gap.": "Zu viel für den Motor. Mach den Aufgeber langsamer oder öffne den Spalt.",
+"Close the gap a little.": "Schließ den Spalt etwas.",
+"Full chamber, power to spare: a smaller gap pays better.": "Brechraum voll, Motor hat Reserven: Ein engerer Spalt bringt mehr.",
+"A smaller gap pays better but works the motor harder.": "Ein engerer Spalt bringt mehr, belastet aber den Motor.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "Das Amperemeter zeigt, wie schwer der Motor arbeitet. Grün ist gut, Rot ist Überlast: Mach den Aufgeber mit − langsamer. Darunter: die Zähne, der Spalt und der Aufgeber. Tippe auf ein Feld für mehr Zahlen.",
+"Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Hydraulischer Spalt: Mit − und + unter „Zähne“ änderst du die CSS im laufenden Betrieb. Bei Stahl oder Überlast öffnen die Zylinder den Spalt (ENTLASTET), statt dass die Druckplatte bricht.",
 } });

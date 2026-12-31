@@ -51,11 +51,11 @@
     if (s.tramp) return ['Steel! The bowl lifts to let it pass.', 'warn'];
     if (!s.has('guard') && s.rocks.some(b => b.rock.steel && b.y < -180)) return ['Steel on the belt! Tap it before it goes in.', 'bad'];
     if (M.w < 0.9 * M.w0 && M.runup > 0) return ['Running up to speed.', ''];
-    if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the setting.', 'bad'];
+    if (M.w < 0.72 * M.w0) return ['The head is slowing down. Feed less or open the gap.', 'bad'];
     if (s.level > 0.95 && s.time - (s.spillT ?? -9) < 4) return ['Stone runs over the rim. Slow the feeder!', 'bad'];
     if (s.time - (s.hopT ?? -9) < 4) return ['The hopper is overfull. Wait with the next load.', 'bad'];
     if (s.level > 1.12) return ['Far too full: it will trip. Stop the feeder.', 'bad'];
-    if (s.loadS > 1.04) return ['Too much for the motor. Slow the feeder or open the setting.', 'bad'];
+    if (s.loadS > 1.04) return ['Too much for the motor. Slow the feeder or open the gap.', 'bad'];
     if (s.bounceRate > 2.5) return ['The bowl is jumping: too tight or too full.', 'bad'];
     if (s.level > 0.99) return ['Nearly too full. Slow the feeder a little.', 'warn'];
     if (s.waiting() > 1.35) return ['The hopper is full. Wait with the next load.', 'warn'];
@@ -64,9 +64,9 @@
     if (!(s.set.tph > 0)) return ['The feeder stands still.', 'warn'];
     if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Speed up the feeder.', 'warn'];
     if (s.wear > 0.8) return ['The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.', 'warn'];
-    if (s.cssTrue > s.tier.cssStd * 1.2 && s.set.css >= s.tier.cssStd) return ['Worn liners leave a wide gap. Close the setting a little.', 'warn'];
+    if (s.cssTrue > s.tier.cssStd * 1.2 && s.set.css >= s.tier.cssStd) return ['Worn liners leave a wide gap. Close the gap a little.', 'warn'];
     if (s.level >= LV[0] && s.level < 0.76) return ['Not full yet. Give it a little more on the feeder.', ''];
-    if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. Running well.', ''];
+    if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller gap pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. Running well.', ''];
     return ['Filling the chamber.', ''];
   }
   Stations.add({
@@ -79,7 +79,7 @@
         // the feeder's speed. AUTO is the driver: he keeps coming with as much as the feeder is set to take, and tips it whether there is room or not
         { id: 'feed', lab: 'Feeder', min: 0, max: ConeSim.maxTph(s.tier), step: s.has('vfd') ? 5 : ConeSim.maxTph(s.tier) / 5, big: s.has('vfd') ? 10 : ConeSim.maxTph(s.tier) / 5, get: () => s.set.tph, set: (v) => { s.set.tph = v; }, show: (v) => `${n(v)} <small>t/h</small>`,
           auto: { get: () => s.set.auto, tog: () => { if (!s.has('auto')) return ['Feed control is not fitted.', 'warn']; s.set.auto = !s.set.auto; return s.set.auto ? 'The driver keeps coming. Watch the level: he does not.' : 'The driver waits. Tap Tip load for each load.'; } } },
-        { id: 'css', lab: 'Setting', min: s.tier.css[0], max: s.tier.css[1], step: 1, get: () => s.set.css, set: (v) => s.setCss(v), show: (v) => `${n(v)} <small>mm</small>` },
+        { id: 'css', lab: 'Gap', min: s.tier.css[0], max: s.tier.css[1], step: 1, get: () => s.set.css, set: (v) => s.setCss(v), show: (v) => `${n(v)} <small>mm</small>` },
         { id: 'rpm', lab: 'Speed', min: Math.round(s.tier.rpm * 0.7 / 10) * 10, max: Math.round(s.tier.rpm * 1.25 / 10) * 10, step: 10, get: () => s.set.rpm, set: (v) => s.setRpm(v), show: (v) => `${n(v)} <small>rpm</small>` }
       ],
       btns: (s) => [
@@ -94,7 +94,7 @@
         { lab: 'Efficiency', sub: '', get: () => s.good || 0, max: 1, band: null, hot: 9 }
       ],
       tip,
-      help: ['Tip loads into the hopper and set the feeder so that the chamber stays full, but not over the rim. Nobody stops it for you.', 'A long flat stone can wedge across the feed. Stop, then use the pry bar or the chain.', 'A smaller setting pays better but works the motor harder. If it trips, clear it, then Start.']
+      help: ['Tip loads into the hopper and set the feeder so that the chamber stays full, but not over the rim. Nobody stops it for you.', 'A long flat stone can wedge across the feed. Stop, then use the pry bar or the chain.', 'A smaller gap pays better but works the motor harder. If it trips, clear it, then Start.']
     }
   });
 })();

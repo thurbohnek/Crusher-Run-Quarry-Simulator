@@ -2493,4 +2493,13 @@ texts: {
 'Turns 0/4 into sand 0/2, which pays best': 'Change le 0/4 en sable 0/2, le mieux payé',
 'Rail siding': 'Embranchement ferroviaire',
 'Sell 60% more at spot price': 'Vends 60% de plus au prix du jour',
+"Teeth": "Dents",
+"Gap": "Réglage",
+"Feed less or open the gap.": "Réduis le débit ou ouvre le réglage.",
+"Too much for the motor. Slow the feeder or open the gap.": "Trop pour le moteur. Ralentis l’alimentateur ou ouvre le réglage.",
+"Close the gap a little.": "Resserre un peu le réglage.",
+"Full chamber, power to spare: a smaller gap pays better.": "Chambre pleine, moteur à l’aise : un réglage plus serré paie mieux.",
+"A smaller gap pays better but works the motor harder.": "Un réglage plus serré paie mieux, mais charge plus le moteur.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "L’ampèremètre montre l’effort du moteur. Vert, tout va bien ; rouge, c’est la surcharge : ralentis l’alimentateur avec −. En dessous : les dents, l’écartement et l’alimentateur. Touche un panneau pour plus de chiffres.",
+"Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Réglage hydraulique : le CSS se change en marche avec − et + sous « Dents ». En cas d’acier ou de surcharge, les vérins ouvrent les mâchoires (DÉCHARGE) au lieu de casser la genouillère.",
 } });

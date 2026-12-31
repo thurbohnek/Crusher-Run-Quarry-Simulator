@@ -2491,4 +2491,13 @@ texts: {
 'Turns 0/4 into sand 0/2, which pays best': 'Делает из 0/4 песок 0/2, он дороже всего',
 'Rail siding': 'Ж/д ветка',
 'Sell 60% more at spot price': 'Продавай на 60% больше по цене дня',
+"Teeth": "Зубья",
+"Gap": "Щель",
+"Feed less or open the gap.": "Убавь подачу или открой щель.",
+"Too much for the motor. Slow the feeder or open the gap.": "Мотору слишком тяжело. Замедли питатель или открой щель.",
+"Close the gap a little.": "Немного прикрой щель.",
+"Full chamber, power to spare: a smaller gap pays better.": "Камера полная, у мотора есть запас: щель поуже даст больше денег.",
+"A smaller gap pays better but works the motor harder.": "Узкая щель даёт больше денег, но сильнее нагружает мотор.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "Амперметр показывает, как тяжело мотору. Зелёное — хорошо, красное — перегрузка: замедли питатель кнопкой −. Ниже — зубья, щель и питатель. Нажми на панель, чтобы увидеть больше чисел.",
+"Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Гидравлическая щель: CSS меняется на ходу кнопками − и + под «Зубья». При стали или перегрузке цилиндры раскрывают щёки (СБРОС), и распорная плита не ломается.",
 } });

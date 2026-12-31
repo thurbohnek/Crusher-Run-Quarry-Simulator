@@ -153,7 +153,7 @@
   function notice(n) { nq.push(n); if (!nCur) nextNotice(); }
   function nextNotice() {
     const el = $('notice'); nCur = nq.shift() || null;
-    if (!nCur) { el.classList.add('hidden'); clearTimeout(toastT); nextToast(); return; }
+    if (!nCur) { el.classList.add('hidden'); clearTimeout(toastT); nextToast(); if (goalWait) { const ms = goalWait; goalWait = 0; goalOpen(ms); } return; }
     if (tCur) { tq.unshift(tCur); tCur = null; } clearTimeout(toastT); $('toast').classList.remove('show');
     const n = nCur; n.left = n.ms;
     el.className = 'notice ' + (n.kind || '');
@@ -162,14 +162,15 @@
     if (n.snd) { Sound.ui(n.snd); buzz([40, 40, 80]); }
   }
   function noticeTick(dt) { if (nCur && (nCur.left -= dt) <= 0) nextNotice(); }
-  function clearNotices() { nq.length = 0; nCur = null; $('notice').classList.add('hidden'); }
+  function clearNotices() { nq.length = 0; nCur = null; goalWait = 0; $('notice').classList.add('hidden'); }
   // in the office above the choice of the day and Start shift, not on top of them (renderOffice calls it too: its foot has another height on every tab)
   function toastPlace() { const f = mode === 'office' && document.querySelector('#ovMain:not(.hidden) .foot'); $('toast').style.bottom = f ? f.offsetHeight + 8 + 'px' : ''; }
   function nextToast() {
     const el = $('toast'); if (nCur) { tCur = null; el.classList.remove('show'); return; }   // a notice is up: the toasts wait
     tCur = tq.shift() || null;
     if (!tCur) { el.classList.remove('show'); return; }
-    el.textContent = tCur.msg; el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
+    if (tCur.msg.includes('\n')) el.innerHTML = tCur.msg.split('\n').map(x => `<div>${esc(x)}</div>`).join(''); else el.textContent = tCur.msg;   // (each line is translated by itself)
+    el.className = 'toast show ' + tCur.kind + (mode === 'shift' ? '' : ' pass');   // off the shift, taps go through a toast to the buttons under it
     toastPlace();
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(tCur.ms, tq.length ? (tCur.kind === 'bad' ? 4500 : 2600) : tCur.ms));
   }
@@ -237,38 +238,34 @@
     const g = st ? null : Career.nextGoal(save), A = ordA && !(g && LEARN.includes(g.id)) ? ordA : null;   // the first goals teach the controls: nothing over them
     el.classList.toggle('ord', !!A);
     if (A) {
-      el.classList.remove('hidden', 'done'); $('ordRow').classList.add('hidden'); $('goalLab').textContent = 'Order'; $('goalName').textContent = A.text; $('goalHow').textContent = A.how; placeGoal();
+      el.classList.remove('hidden', 'done'); $('ordRow').classList.add('hidden'); el.classList.remove('oo'); $('goalLab').textContent = 'Order'; $('goalName').textContent = A.text; $('goalHow').textContent = A.how; placeGoal();
       if (goalShown !== A.text) { goalShown = A.text; goalOpen(7000); }
       return;
     }
     const P = ordP; $('ordRow').classList.toggle('hidden', !P);
     if (!g || otOn || !g.live) {
       if (!P) { el.classList.add('hidden'); placeGoal(); return; }
-      el.classList.remove('hidden', 'done'); ordOnly = true; $('goalLab').textContent = 'Order'; $('goalName').textContent = P.name; $('goalHow').textContent = P.how; $('ordRow').classList.add('hidden'); placeGoal();
+      el.classList.remove('hidden', 'done'); ordOnly = true; el.classList.add('oo'); $('goalLab').textContent = 'Order'; goalOrd(); $('goalHow').textContent = P.how; $('ordRow').classList.add('hidden'); placeGoal();
       if (goalShown !== P.id) { goalShown = P.id; goalOpen(5000); }
       return;
     }
-    el.classList.remove('hidden'); el.classList.remove('done');
+    el.classList.remove('hidden', 'done', 'oo');
     $('goalLab').textContent = `Goal ${Career.goalsDone(save) + 1}/${Career.goalsOf(save).length}`;
     const nm = g.name; $('goalName').textContent = nm; $('goalHow').textContent = g.how;
     placeGoal();
     if (goalShown !== nm) { goalShown = nm; goalOpen(6000); }   // a new goal (or a new shift): the tip shows for a few seconds
   }
-  // the strip sits right under the HUD; the Show all pill goes under the strip
-  let goalShown = null, goalOpenT = 0;
+  // the strip with nothing but the order: product · customer, how far it is, and the bar
+  function goalOrd() { const P = ordP; if (I18N.srcOf($('goalName')) !== P.one) $('goalName').textContent = P.one; if (I18N.srcOf($('goalAmt')) !== P.amt) $('goalAmt').textContent = P.amt; $('goalBar').style.width = $('ordBar').style.width; $('goal').classList.toggle('none', P.id === 'none'); }
+  // the strip sits right under the HUD; the pills go under the strip
+  let goalShown = null, goalOpenT = 0, goalWait = 0;   // goalWait: a tip that waits for the notice (one thing to read at a time)
   function placeGoal() {
     $('goal').classList.toggle('orow', !$('ordRow').classList.contains('hidden'));
     I18N.flush();   // the sizes below are those of the translated text
-    const el = $('goal'), bv = $('bView'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
-    if (el.classList.contains('hidden') || !h.height) { bv.style.top = bv.style.left = bv.style.right = ''; bv.classList.remove('instrip'); el.style.paddingRight = ''; staPlace(); return; }
-    el.style.top = (h.bottom - w.top) + 'px';
-    // Show all rides at the right end of the strip, so nothing lies over the jaw mouth
-    bv.classList.add('instrip'); bv.style.left = 'auto'; bv.style.right = (w.width * 18 / 720) + 'px';
-    const b = bv.getBoundingClientRect(), n = $('goalName').getBoundingClientRect();
-    el.style.paddingRight = (b.width + w.width * 32 / 720) + 'px';
-    bv.style.top = (n.top + n.height / 2 - b.height / 2 - w.top) + 'px'; staPlace();
+    const el = $('goal'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
+    if (!el.classList.contains('hidden') && h.height) el.style.top = (h.bottom - w.top) + 'px'; staPlace();
   }
-  function goalOpen(ms) { const el = $('goal'); if (el.classList.contains('list')) { placeGoal(); return; } el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
+  function goalOpen(ms) { const el = $('goal'); if (nCur && ms !== 6001) { goalWait = ms; return; } if (el.classList.contains('list')) { placeGoal(); return; } el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
   addEventListener('resize', () => setTimeout(placeGoal, 50));
   // all the orders under the strip, in the order they are filled (Career.fillOrders goes from the top of the book)
   let ordB = [], ordHTML = '';
@@ -292,19 +289,20 @@
   $('bStockX').onclick = () => stockSet(false);
   function ordListSet(on) { const el = $('goal'); clearTimeout(goalOpenT); el.classList.remove('open'); el.classList.toggle('list', on); ordList(); placeGoal(); }
   $('goal').onclick = () => { if ($('goal').classList.contains('list')) { ordListSet(false); return; } if (ordB.length > 1) { Sound.ui('click'); ordListSet(true); return; }
-    if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
+    if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6001); };   // (6001: he asked for it, so at once)
   let goalT = 0, ordT = 0, ordA = null, ordP = null, ordSeen = {}, spotT = 0, ordOnly = false;
   const LEARN = ['tip1', 'crush5', 'feed', 'sledge', 'shift1'];
+  const prodShort = (k) => (/\d+\/\d+/.exec(PRODUCTS[k].name) || [PRODUCTS[k].name])[0];   // 0/120, not Crusher run 0/120
   // how far the order being filled is: a line in the strip, also under the goal
   function orderProgress(B) {
     ordB = B; { const n = B.length - 1; for (const k of ['ordMoreA', 'ordMoreB']) { if (n > 0) $(k).textContent = '+' + n; $(k).classList.toggle('hidden', !(n > 0)); } if (n < 1 && $('goal').classList.contains('list')) ordListSet(false); }
     const o = B.find(x => !x.full && x.fits) || B.filter(x => !x.full).sort((a, b) => a.c.due - b.c.due)[0], was = ordP;
-    ordP = o ? { id: 'o' + o.c.id, name: `${o.c.cust} · ${fmt.n(Math.floor(o.made))} / ${fmt.n(o.c.t)} t`, how: `${fmt.n(o.c.t)} t of ${PRODUCTS[o.c.key].name}, due day ${o.c.due}. It is delivered by itself after the shift.`, f: o.made / o.c.t }
-      : { id: 'none', name: 'No open orders', how: 'What you make now is sold at spot price, or goes to stock.', f: 0 };
+    ordP = o ? { id: 'o' + o.c.id, name: `${o.c.cust} · ${fmt.n(Math.floor(o.made))} / ${fmt.n(o.c.t)} t`, one: `${prodShort(o.c.key)} · ${o.c.cust}`, amt: `${fmt.n(Math.floor(o.made))} / ${fmt.n(o.c.t)} t`, how: `${fmt.n(o.c.t)} t of ${PRODUCTS[o.c.key].name}, due day ${o.c.due}. It is delivered by itself after the shift.`, f: o.made / o.c.t }
+      : { id: 'none', name: 'No open orders', one: 'No open orders', amt: '', how: 'What you make now is sold at spot price, or goes to stock.', f: 0 };
     const row = $('ordRow'); if (I18N.srcOf($('ordName')) !== ordP.name) $('ordName').textContent = ordP.name; $('ordBar').style.width = Math.min(100, ordP.f * 100) + '%'; row.classList.toggle('none', !o);
     ordList();
     if (!was || was.id !== ordP.id) goalCard();
-    else if (ordOnly && I18N.srcOf($('goalName')) !== ordP.name) $('goalName').textContent = ordP.name;
+    else if (ordOnly) goalOrd();
   }
   const liveD = () => Object.assign({}, sim.D, { hist: Array.from(sim.D.hist), leftT: sim.leftNow() });
   const endBtns = () => [{ t: 'End shift', pri: true, fn: () => { if (mode === 'shift') endShift(shiftT < DAY_LEN); } }, { t: 'Keep crushing' }];
@@ -340,11 +338,9 @@
     const got = Career.checkGoals(save, D);
     if (!got.length) return;
     Career.store(save);
-    for (const g of got) {
-      Sound.ui('goal'); buzz([40, 40, 40]);
-      toast(`Milestone: ${g.name}${g.rep ? ' · +' + g.rep + ' reputation' : ''}${g.grant ? ' · ' + kr(g.grant) + ' start-up grant paid out' : ''}`, 4200, 'good');
-      if (g.final) save.finalSeen = save.finalSeen || 0;
-    }
+    Sound.ui('goal'); buzz([40, 40, 40]);
+    toast(got.slice(-3).map(g => `Milestone: ${g.name}${g.rep ? ' · +' + g.rep + ' reputation' : ''}${g.grant ? ' · ' + kr(g.grant) + ' start-up grant paid out' : ''}`).join('\n'), 4200 + 1600 * Math.min(2, got.length - 1), 'good');   // several at once: one message with a line each
+    for (const g of got) if (g.final) save.finalSeen = save.finalSeen || 0;
     if (mode === 'shift') { const el = $('goal'); el.classList.add('done'); $('goalLab').textContent = 'Done'; $('goalName').textContent = got[got.length - 1].name; $('goalHow').textContent = 'Nice work.'; setTimeout(goalCard, 2600); }
   }
   // ---------- standing still: when nothing happens and nothing on the screen says why, one clear line and the button to use ----------
@@ -449,7 +445,7 @@
     coach([
       ...(op ? [{ el: 'goal', text: `Your first order: ${fmt.n(op.t)} t for ${op.cust}. Crush it, and it is delivered by itself after the shift. The bar at the top shows how far you are.` }] : []),
       { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. The Auto switch next to it keeps the loads coming by itself.' },
-      { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.' },
+      { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.' },
       { el: 'tHammer', text: 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.' },
       { el: 'goal', text: 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.' }
     ], told('shift'));
@@ -1532,7 +1528,7 @@
     weather = Career.weather(save, save.day);
     sim = newSim(save, save.seed + save.day * 101);
     shiftT = 0; lastLoadT = 0; otAsked = false; otOn = false; otEnd = OT_MAX; $('bOT').classList.add('hidden'); paused = false; sl = null; br = null; autoFeed = !!save.autoFeed && !!save.tut.coachShift; tool = null;
-    mode = 'shift'; qShift();
+    mode = 'shift'; qShift(); toastPlace();   // (a toast from the office keeps to its place over the tools)
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true); show('bStock', true);
     st = null; coneRun = null; if (!atCone) prepDrop(); if (atCone) { sim.D.at = 'cone'; try { coneOpen(); } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'cone shift' }); if (st) { st.broken = true; staClose(true); staHome(); } toast('The cone is being serviced today. You run the jaw.', 4200, 'bad'); shiftAt('jaw'); return; } }
@@ -1550,8 +1546,7 @@
       carry0 = save.carryT || 0; save.carryT = 0;
     }
     Career.clearShift(); checkpoint(); cpT = 0;
-    if (sim.up.hydro && !atCone) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
-    $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
+    if (sim.up.hydro && !atCone) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
     setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
     { const m = Career.month(save.day), dk = Render.darkness(7, m); if (dk > 0.3 && !save.up.lights) setTimeout(() => hint('dark', 'Dark mornings this time of year. The crusher\'s own work light is weak: floodlight masts (Shop) light up the hopper and the belt.', 6000), 3000); }
     { const worn = atCone ? [] : Career.wornParts(save); if (worn.length) setTimeout(() => toast(worn.map(w => w.text).slice(0, 2).join(' ') + ' See the Workshop.', 6000, 'bad'), 1800); }
@@ -2199,10 +2194,8 @@
     if (vfd() && save.feedMm == null) save.feedMm = FEEDV[lv];
     const v = Sim.feedMm(save);
     $('fSlW').classList.toggle('hidden', !vfd());
-    // with the speed slider in the feeder panel the percentage moves into the label (the slider takes the value's line)
-    if (vfd()) { $('fSl').value = v; $('fLv').textContent = Math.round(v / 4.2) + '%'; }
-    else $('fLv').textContent = lv;
-    $('fLv').classList.toggle('hidden', !!vfd()); $('fLab').textContent = vfd() ? 'Feeder · ' + Math.round(v / 4.2) + '%' : 'Feeder';
+    if (vfd()) { $('fSl').value = v; $('fLv').textContent = Math.round(v / 4.2) + ' %'; }
+    else $('fLv').textContent = lv + ' / 5';
     $('fSpd').textContent = v ? v + ' mm/s' : 'off';
   }
   $('fSl').oninput = () => { if (!save) return; feedFlag(); if (sim && +$('fSl').value > (save.feedMm || 0)) sim.metalPass(); save.feedMm = +$('fSl').value; feedUi(); };
@@ -2304,9 +2297,17 @@
   // ---------- HUD ----------
   // ten times a second: a text that is the same is not written again (each write is a new layout, and work for the translator)
   const put = (id, t) => { const e = $(id); if (I18N.srcOf(e) !== t) e.textContent = t; };
+  const viewPill = (far) => { const t = far ? '⤡ Close-up' : '⤢ Show all'; if (I18N.srcOf($('bView')) !== t) { $('bView').textContent = t; staPlace(); } };
+  // the experts' numbers (amps, rpm, mm/s, t/h, D95, and the word Running): a tap on a panel shows them, another hides them. It goes with the phone. The tap is
+  // only listened to: what is under the finger (the picture behind the motor panel, a flick) gets it as before
+  let xp = false, xpP = null; try { xp = localStorage.getItem('rc_xp') === '1'; } catch (e) { /* no storage */ } wrap.classList.toggle('xp', xp);
+  function setXp(on) { xp = on; wrap.classList.toggle('xp', on); try { localStorage.setItem('rc_xp', on ? '1' : '0'); } catch (e) { /* no storage */ } if (mode === 'shift') { updateHud(); if (st) staLayout(); } }
+  const xpHit = (e) => mode === 'shift' && !paused && $('coach').classList.contains('hidden') && e.target.closest('#cv,.gauges') && !e.target.closest('button,.fslw') && [...document.querySelectorAll('#gauges .gauge,#stG .gauge')].find(q => { const r = q.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  addEventListener('pointerdown', (e) => { xpP = e.isPrimary && xpHit(e) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
+  addEventListener('pointerup', (e) => { const p = xpP; xpP = null; if (p && performance.now() - p.t < 350 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 9) setXp(!xp); }, true);
   function updateHud() {
     const M = sim.m, T = sim.tier;
-    if (sim.up.hydro) { const rel = M.state === 'relief'; const el = $('gHyd'); put('gHyd', rel ? 'RELIEF · OPEN' : cssNow !== cssWant ? 'SETTING → ' + cssWant + ' mm' : 'HYDRAULIC'); el.classList.toggle('hot', rel); }
+    if (sim.up.hydro) { const el = $('gHyd'); put('gHyd', M.state === 'relief' ? 'RELIEF · OPEN' : cssNow !== cssWant ? 'SETTING → ' + cssWant + ' mm' : 'HYDRAULIC'); el.classList.toggle('hot', M.state === 'relief'); }
     const hour = 7 + 8 * shiftT / DAY_LEN, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
     put('hClock', String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
     const cn = atSta(); if (cn) coneBooks(); const prod = Career.made(save, sim.D), now = cn ? Career.plantNow(save, sim.D, prod, 1) : { other: 0, t: 0 }, tonnes = sim.D.tonnes;
@@ -2318,7 +2319,7 @@
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
     sim.pileName = main && !splits() ? (/0\/\d+/.exec(PRODUCTS[main[0]].name) || [''])[0] : '';   // the sign at the pile (render.js)
     if (main && !cn) gapTold(main[0]);
-    put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (cn || splits() ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
+    put('hProd', !main ? 'waiting for rock …' : prodShort(main[0]) + (cn || splits() ? (share < 100 ? ' · ' + share + ' %' : '') : xp && d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val + now.other));
     if (atSta()) { staHud(); return; }
@@ -2332,13 +2333,14 @@
     const rated = T.kw * 1.72, f = clamp(M.amps / (rated * 2.5), 0, 1), th = Math.PI + f * Math.PI;
     const n = $('gNeedle'); n.setAttribute('x2', 46 + Math.cos(th) * 34); n.setAttribute('y2', 62 + Math.sin(th) * 34);
     $('gMotor').classList.toggle('hot', st === 'run' && f > 0.72);
-    put('gAmp', Math.round(M.amps) + ' A');
-    put('gRpm', st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High' : Math.round(M.w * 60 / TAU) + ' rpm');   // words as well as colour
+    put('gMot', st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High' : 'Motor');   // words as well as colour
+    put('gPct', Math.round(f / 0.72 * 100) + ' %');   // 100 % is where the red starts
+    if (xp) { put('gAmp', Math.round(M.amps) + ' A'); put('gRpm', Math.round(M.w * 60 / TAU) + ' rpm'); }
     put('gPlate', Math.round(Career.plateLife(save) * 100) + ' %');
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
-    { const mm = Math.round(cssCache.css * sim.mmpx); put('gCss', `Gap ${mm} mm`); if (gapT !== cssCache) { gapT = cssCache; const q = Career.gapNeeds(save)[0], ok = q && mm >= q.lo - 2 && mm <= q.hi + 2, e = $('gWant'); e.classList.toggle('hidden', !q); e.classList.toggle('hot', !!q && !ok); if (q) put('gWant', ok ? '✓ Fits order' : `Order: ${q.css} mm`); } }
+    { const mm = Math.round(cssCache.css * sim.mmpx); { const rel = M.state === 'relief', mov = sim.up.hydro && cssNow !== cssWant; put('gCss', rel ? 'RELIEF · OPEN' : mov ? 'SETTING → ' + cssWant + ' mm' : `Gap ${mm} mm`); klass($('gCss'), 'lab' + (rel ? ' hot' : mov ? ' set' : '')); } if (gapT !== cssCache) { gapT = cssCache; const q = Career.gapNeeds(save)[0], ok = q && mm >= q.lo - 2 && mm <= q.hi + 2, e = $('gWant'); e.classList.toggle('hidden', !q); e.classList.toggle('hot', !!q && !ok); $('gOk').classList.toggle('hidden', !ok); if (q) put('gWant', ok ? '✓ Fits order' : `Order: ${q.css} mm`); } }
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); panel(); }
-    put('bView', Render.isZoomed() && !intro ? '⤡ Close-up' : '⤢ Show all');
+    viewPill(Render.isZoomed() && !intro);
     updateTools(); hoistUi(); callTool(jawCall());
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
   }
@@ -2416,13 +2418,13 @@
   const kitParts = (id) => ['breaker', 'auto', 'vfd', 'hydro', 'guard'].map(p => kitOffer(id, p)).filter(Boolean), GAPS = /^(css|gap)/;
   // the stone a machine is given: kept up to date by the plant in a shift, made up beforehand in the office
   const feedOf = (id) => { if (plant && mode === 'shift') return Plant.of(plant, id).feed; const f = Stations.from(Object.keys(Stations.places(save)), id); return { top: f.length ? Math.max(...f.map(topOf)) : 0, tph: 0, empty: false, bin: 0.8, from: f }; };
-  // under the strip and the overtime pill, whichever is lower
+  // the pills and the map of the plant, under the strip
   function staPlace() {
-    { const o = $('bStock'); if (o.getClientRects().length) { const W = wrap.getBoundingClientRect(), k = W.width / 720, low = Math.max(...['hud', 'goal'].map(i => $(i).getClientRects().length ? $(i).getBoundingClientRect().bottom : 0)); o.style.top = low - W.top + 8 * k + 'px'; } }   // Stockpile: the pill at the right, under the strip
-    { const o = $('bOT'); o.style.top = ''; if (!o.classList.contains('hidden') && !$('goal').classList.contains('hidden')) { const W = wrap.getBoundingClientRect(), g = $('goal').getBoundingClientRect().bottom, k = W.width / 720; if (g && o.getBoundingClientRect().top < g + 4 * k) o.style.top = (g - W.top + 8 * k) + 'px'; } }   // the overtime pill keeps under an unfolded strip
+    const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.getClientRects().length ? e.getBoundingClientRect().bottom - w.top : 0; }, P = $('pills'), top = Math.max(bot('hud'), bot('goal')) + 8 * u; P.style.top = top + 'px';
     const b = $('plantMap'); if (b.classList.contains('hidden')) { if (st) staLayout(); return; }
-    const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.classList.contains('hidden') ? 0 : e.getBoundingClientRect().bottom - w.top; };
-    b.style.top = Math.max(bot('hud') + 8 * u, bot('goal') + 8 * u, bot('bView') + 10 * u, bot('bOT') + 10 * u) + 'px'; if (st) staLayout();
+    // the map beside the pills when there is room for both, else under them
+    I18N.flush(); const m = b.querySelector('.pmr').lastElementChild.getBoundingClientRect().right, l = Math.min(...[...P.children].map(e => e.getClientRects().length ? e.getBoundingClientRect().left : 1e9));
+    b.style.top = (m + 10 * u < l ? top : bot('pills') + 8 * u) + 'px'; if (st) staLayout();
   }
   // ---------- problems on the machines that are not on the screen ----------
   const buddy = () => st ? !!staTrouble(st.sim) : !!(sl || br || sim.pry || sim.lift || sim.bridging());   // in the middle of a problem already
@@ -2596,11 +2598,11 @@
   function staBuild() {
     const U = st.def.ui, s = st.sim, box = $('stCol'), R = (U.rows ? U.rows(s) : []).slice(0, 3), B = U.gauges ? U.gauges(s) : [], find = (re) => B.find(b => re.test(val(b.lab) + ' ' + (val(b.sub) || '')) && !/motor|torque/i.test(val(b.lab)));
     const kit = kitOf(st.id); st.wear = find(/wear|worn|liner|teeth|bars|tips/i) || null; st.level = find(/level|hopper|inlet/i) || null; stPayT = 0;
-    box.innerHTML = `<div class="gauge" id="stMotor">${DIAL}<div class="gv"><span class="lab">${B[0] ? val(B[0].lab) : 'Motor'}</span><b id="stAmp">0 A</b><span class="lab" id="stRpm">0 rpm</span></div></div>`; st.rows = [];
+    box.innerHTML = `<div class="gauge" id="stMotor">${DIAL}<div class="gv"><span class="lab" id="stMot"></span><b id="stPct">0 %</b><span class="lab xpl" id="stAmp">0 A</span><span class="lab xpl" id="stRpm">0 rpm</span></div></div>`; st.mot = B[0] ? val(B[0].lab) : 'Motor'; st.rows = [];
     for (const i of [1, 0, 2]) {   // the setting where the jaw has its plates, then the feeder, then the speed
       const r0 = R[i]; if (!r0) continue; const r = { ...r0 }, steps = i === 0 && !kit.vfd, byHand = !kit.hydro && GAPS.test(r0.id); if (steps) r.big = r.step = (r.max - r.min) / 5;   // (without the variable speed: five fixed steps)
       const d = document.createElement('div'); d.className = 'gauge feedctl'; d.dataset.row = r.id;
-      d.innerHTML = `<div class="gv"><span class="lab"></span><b class="v"></b>${i === 0 && !steps ? `<div class="fslw"><input type="range" class="fsl" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"></div>` : ''}<div class="fc"><button class="m" aria-label="Less">−</button><button class="p" aria-label="More">+</button></div>${i === 0 && st.level ? '<s class="lv"><u></u><i></i></s>' : ''}<span class="lab sub"></span></div>`; box.append(d);
+      d.innerHTML = `<div class="gv"><div class="gh"><span class="lab"></span><b class="v"></b></div>${i === 0 && !steps ? `<div class="fslw"><input type="range" class="fsl" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"></div>` : ''}<div class="fc"><button class="m" aria-label="Less">−</button><button class="p" aria-label="More">+</button></div>${i === 0 && st.level ? '<s class="lv"><u></u><i></i></s>' : ''}<span class="lab sub${i === 0 ? ' xpl' : ''}"></span></div>`; box.append(d);
       r.lab0 = r.lab; r.l = d.querySelector('.lab'); r.v = d.querySelector('.v'); r.sub = d.querySelector('.sub'); r.inp = d.querySelector('input'); r.i = i; r.drag = 0; write(r.l, r.lab);
       const set = (v) => { if (!st || st.sim !== s) return; if (byHand && s.m.state === 'run') { staSay(['Stop the machine first. Without hydraulics the gap is changed by hand.', 'warn']); return; } r.set(clamp(Math.round((v - r.min) / r.step) * r.step + r.min, r.min, r.max)); r.drag = 0.6; staUi(); };
       const hold = (b, k) => { let t = 0, n = 0; const end = () => { clearTimeout(t); t = 0; }, go = () => { set(r.get() + (r.big || r.step) * k); n++; t = setTimeout(go, n < 2 ? 380 : 110); }; b.onpointerdown = (e) => { e.preventDefault(); if (paused) return; end(); n = 0; go(); }; b.onpointerup = b.onpointerleave = b.onpointercancel = end; stLoops.push(end); };
@@ -2632,7 +2634,7 @@
     if (power) all.push(power);
     const row = (T, all, more) => { T.innerHTML = ''; const six = !more && hand && all.length === 6; T.classList.toggle('six', six); T.style.gridTemplateColumns = six ? '' : `repeat(${all.length},1fr)`; return all.map(b => {
       const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.feed) e.id = 'stFeed'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
-      e.innerHTML = (b.sw ? $('tAuto').querySelector('svg').outerHTML : `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg>`) + '<span></span><small></small>';
+      e.innerHTML = (b.sw ? $('tAuto').querySelector('svg').outerHTML : `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg>`) + `<span></span><small${b.tool ? ' class="use"' : ''}></small>`;
       e.onclick = () => { if (paused || !st) return; Sound.ui('click'); if (more) staMore(false); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; }); };
     st.btns = row($('stTools'), all).concat(extra.length ? row($('stMore'), extra, true) : []); st.auto = au; staMore(false); show('stMoreB', extra.length > 0);
     staUi();
@@ -2656,7 +2658,7 @@
   function staUi() {
     if (!st) return;   // (a finger still on the panel when the shift ended)
     const s = st.sim, M = s.m, load = +s.load || 0, f = clamp(load / 2.2, 0, 1), th = Math.PI + f * Math.PI, n = $('stNeedle'); n.setAttribute('x2', 46 + Math.cos(th) * 34); n.setAttribute('y2', 62 + Math.sin(th) * 34);
-    const hot = M.state === 'run' && load > 1.12, rpm = Math.round((M.w || 0) * 60 / TAU); $('stMotor').classList.toggle('hot', hot); put('stAmp', Math.round(M.amps || 0) + ' A'); put('stRpm', hot ? '▲ High' : rpm + ' rpm');
+    const hot = M.state === 'run' && load > 1.12, rpm = Math.round((M.w || 0) * 60 / TAU); $('stMotor').classList.toggle('hot', hot); put('stMot', hot ? '▲ High' : st.mot); put('stPct', Math.round(load / 1.12 * 100) + ' %'); if (xp) { put('stAmp', Math.round(M.amps || 0) + ' A'); put('stRpm', rpm + ' rpm'); }
     for (const r of st.rows) {
       const v = r.get(), h = r.show ? r.show(v) : String(Math.round(v)); if (r.h !== h) { r.h = h; r.v.innerHTML = h; }
       if (r.drag > 0) r.drag -= 0.1; else if (r.inp && Math.abs(+r.inp.value - v) >= r.step) r.inp.value = v;
@@ -2678,8 +2680,8 @@
         const T = y + h + 8 + ($('stMore').offsetHeight || -6) + 6; if (b._t !== T) { b._t = T; wrap.style.setProperty('--mt', T + 'px'); }   // (the messages stand over the open row, not on its buttons)
       }
     }
-    put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } panel();
-      if (far) { const g = $(vis1('goal') ? 'goal' : 'hud').getBoundingClientRect(), y = Math.round(g.bottom - wrap.getBoundingClientRect().top) + 8; if (st.gt !== y) wrap.style.setProperty('--gt', (st.gt = y) + 'px'); } }   // (Show all: messages in the open sky under the order, off the machine, its belt and the panels)
+    viewPill(st.view === 'far' || staIsFar()); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } panel();
+      if (far) { const g = $(vis1('bView') ? 'bView' : vis1('goal') ? 'goal' : 'hud').getBoundingClientRect(), y = Math.round(g.bottom - wrap.getBoundingClientRect().top) + 8; if (st.gt !== y) wrap.style.setProperty('--gt', (st.gt = y) + 'px'); } }   // (Show all: messages in the open sky under the order, off the machine, its belt and the panels)
     const R = coneRun, q = R && R.P[R.i]; if (q) put('hProd', st.sim.pile.left > 0.5 ? `${tt(st.sim.pile.left)} t of ${PNAME[q.key]} left` : 'Pile used up');
   }
   // ---------- its picture ----------

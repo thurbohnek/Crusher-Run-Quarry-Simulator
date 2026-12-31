@@ -2484,4 +2484,13 @@ texts: {
 'Turns 0/4 into sand 0/2, which pays best': 'Transforma 0/4 em areia 0/2, que paga melhor',
 'Rail siding': 'Ramal ferroviário',
 'Sell 60% more at spot price': 'Venda 60% a mais ao preço do dia',
+"Teeth": "Dentes",
+"Gap": "Abertura",
+"Feed less or open the gap.": "Reduza a carga ou aumente a abertura.",
+"Too much for the motor. Slow the feeder or open the gap.": "Demais para o motor. Diminua o alimentador ou aumente a abertura.",
+"Close the gap a little.": "Reduza um pouco a abertura.",
+"Full chamber, power to spare: a smaller gap pays better.": "Câmara cheia, motor com folga: uma abertura menor rende mais.",
+"A smaller gap pays better but works the motor harder.": "Uma abertura menor rende mais, mas força o motor.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "O amperímetro mostra o esforço do motor. Verde é bom, vermelho é sobrecarga: diminua o alimentador com −. Embaixo: os dentes, a abertura e o alimentador. Toque num painel para ver mais números.",
+"Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Ajuste hidráulico: mude a CSS com − e + em “Dentes” com o britador rodando. Com aço ou sobrecarga, os cilindros abrem o britador (ALÍVIO) em vez de quebrar a abanadeira.",
 } });
