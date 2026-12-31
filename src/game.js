@@ -679,7 +679,7 @@
   // o: an order he has, an offer or the tender (then: whether he can make it)
   function ordSay(k, o) {
     const mine = save.contracts.includes(o), a = k.next.act || {}, n = k.shifts < 99 ? k.shifts : 'over 60', miss = k.rows.filter(r => r.k === 'kit' && !r.ok).map(r => r.text.replace(/^Missing: /, '')), flat = k.rows.some(r => r.k === 'fi' && !r.ok);
-    const S = (c, t, x, b) => ({ c, t, x: x || t, b: mine ? b : null }), have = `takes ${n} shift${n === 1 ? '' : 's'}, you have ${k.days}`;
+    const S = (c, t, x, b) => ({ c, t, x: x || t, b: mine ? b : null }), have = `takes ${n} shifts, you have ${k.days}`;
     if (k.next.jaw !== undefined) return S('do', 'Needs another jaw', `Your ${TIERS[k.next.jaw].name} can do this one`, ['jaw:' + k.next.jaw, 'Use it']);
     if (k.state === 'cant') return S('bad', 'Not with this plant', k.kit && k.kit.length ? 'Needs: ' + miss.join(', ') : k.kit ? '' : 'You do not make this stone now', a.buy && ['buy:' + a.buy, 'See it ›']);
     if (k.big && k.days > 0) return S('bad', 'Too big', 'Too big: ' + have);
@@ -836,7 +836,7 @@
     el.innerHTML = `
       <div class="ogr"><h3>Yours, ${Career.bookUsed(save)} of ${max}${held ? ' · 1 place held for your tender bid' : ''}</h3>
       ${save.contracts.map(mineHTML).join('') || (between.length ? '' : '<p class="muted">No orders. Without one you sell at spot price, and demand is limited.</p>')}
-      ${between.map(f => orderCard(f, `${fmt.n(f.tw)} t`, `Week ${f.week + 1} of ${f.weeks}`, { c: 'ok', x: `The next week starts on day ${f.next}` }, '', { attr: '', more: `<div class="os">${pt(f.price)} · ${f.done} of ${f.weeks} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement</div>` })).join('')}</div>
+      ${between.map(f => orderCard(f, `${fmt.n(f.tw)} t`, `Week ${f.week + 1} of ${f.weeks} · ${pt(f.price)}`, { c: 'ok', x: `The next week starts on day ${f.next}` }, '', { attr: '', more: `<div class="os">${f.done} of ${f.weeks} weeks delivered · 5% bonus when all are in · a week three days late ends the agreement</div>` })).join('')}</div>
       ${tenderHTML()}
       <div class="ogr"><h3 id="hReq">Offers today</h3>
       ${Career.bookFull(save) && save.offers.some(o => !o.grand && !o.frameOf) ? `<p class="muted">Order book full (${max}/${max}): finish or cancel an order${held ? ', or withdraw your tender bid,' : ''} to accept a new one.</p>` : ''}
@@ -866,7 +866,7 @@
     const T = save.tender; if (!T) return '';
     const full = !T.bid && Career.bookFull(save), o = { cust: T.cust, key: T.key, t: T.t, days: T.days, made: 0 }, q = ordSay(Career.checklist(save, o), o);   // a bid needs a free place in the order book
     const more = `<div class="bids">${Career.BIDS.map(b => `<button class="btn sm two${T.bid === b.k ? ' on' : ''}" data-bid="${b.k}" aria-pressed="${T.bid === b.k}" ${full ? 'disabled' : ''}>${pt(Math.round(T.base * b.m))}<small>${b.name} · ${Math.round(Career.bidChance(save, b.k) * 100)}%</small></button>`).join('')}</div>`
-      + (full ? '<div class="os do" id="bidFull">Order book full: finish or cancel an order to bid.</div>' : T.bid ? '<div class="ol on"><span class="os">Your bid is in. It holds a place in your order book.</span><button class="btn sm" data-bid="none">Withdraw</button></div>' : '<div class="os">Tap a price to bid. The % is your chance to win.</div>')
+      + (full ? '<div class="os do" id="bidFull">Order book full: finish or cancel an order to bid.</div>' : T.bid ? '<div class="ol on"><span class="os">Your bid is in. It holds a place in your order book until the result comes after the shift.</span><button class="btn sm" data-bid="none">Withdraw bid</button></div>' : '<div class="os">Tap a price to bid. The % is your chance to win.</div>')
       + (tenderOpen ? `<div class="os">${esc(T.job)}</div><div class="os">If you win, it is due on day ${T.closes + 1 + T.days}: ${T.days + 1} working days, starting tomorrow. The buyer's guide price is ${pt(T.base)}: bid lower and you are more likely to win.</div>` : '');
     return `<div class="ogr"><h3>Tender, open until this shift ends</h3>${orderCard(o, `${fmt.n(T.t)} t · ${kr(T.t * T.base)}`, `${T.days + 1} days if you win`, q, `<em>${tenderOpen ? 'Close' : 'Details'}</em>`, { more, attr: `id="tender" role="button" tabindex="0" aria-expanded="${tenderOpen}"` })}</div>`;
   }
