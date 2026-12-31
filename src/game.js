@@ -601,7 +601,7 @@
       </div>
       ${sub ? `<button class="subh" id="bSub"><span aria-hidden="true">‹</span><b>${sub[1]}</b></button>` : ''}
       <div class="pad" id="tabBody"></div>
-      <div class="foot${td ? ' td' : ''}">${td}${tab === 'overview' ? '' : gapNowHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift' : 'Start first shift'}</button></div>`;
+      <div class="foot${td ? ' td' : ''}">${td}${tab === 'overview' ? '' : gapNowHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift' : 'Start first shift'}${Career.hasCone(save) ? ` · ${Career.machineToday(save) === 'cone' ? Career.isHsi(save) ? 'Impact' : 'Cone' : 'Jaw'}` : ''}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); }); if ($('bSub')) $('bSub').onclick = () => { tab = 'more'; renderOffice(); };
     toastPlace();
@@ -688,11 +688,12 @@
     if (W.length || save.up.kjegle && Career.coneState(save, save.up.cone || 0) < 0.2) todo.push(`<div class="jawnow"><span><b>${W.length > 1 ? 'Parts are worn' : 'A part is worn'}</b></span><button class="btn sm pri" data-go2="workshop">Workshop</button></div>`);
     if (save.investor) todo.push(`<div class="jawnow"><span>The investor takes ${Math.round(save.investor.share * 100)}% of your income until day ${save.investor.until}.</span></div>`);
     const sv = Career.coarseMode(save) === 'save', loose = stock.reduce((a, [k, t]) => a + (sv && Career.PILE[k] ? 0 : t), 0);
+    { const m = Career.month(save.day), a = Render.sunrise(m), b = Render.sunset(m), hm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0'); if (a > 7.2 || b < 17) todo.push(`<div class="jawnow" style="background:none;border-color:var(--line)"><span>Daylight ${hm(a)}–${hm(b)}</span></div>`); }
     if (loose > Math.max(300, (save.prodAvg || 0) * 2)) todo.push('<div class="jawnow"><span>The stockpile is growing. Take more orders, or make more products.</span></div>');
     const rows = save.contracts.slice().sort((a, b) => a.due - b.due).map(c => { const k = Career.checklist(save, c), q = ordSay(k), left = c.due - save.day + 1; return `<button class="orow" data-go2="orders"><span class="l"><b>${PRODUCTS[c.key].name}</b><em class="${q.c}">${q.t}</em></span><span class="meter"><i style="width:${clamp(c.made / c.t, 0, 1) * 100}%" class="${q.c === 'ok' ? '' : 'w'}"></i></span><span class="l s"><span>${fmt.n(Math.floor(c.made))} / ${fmt.n(c.t)} t</span><span>${left > 1 ? `${left} days left` : left === 1 ? 'Last day' : 'Late'}</span></span></button>`; }).join('');
     el.innerHTML = `${todo.length ? `<div class="stack">${todo.join('')}</div>` : ''}
       ${rows ? `<div class="list">${rows}</div>` : ''}
-      <div class="list"><button class="lrow" id="bStockO" aria-expanded="${ovOpen === 'stock'}"><span><b>Stockpile</b><small>${stock.length ? `${tt(tot)} t in ${fmt.pl(stock.length, 'product')}` : 'Empty'}</small></span><em>${stock.length ? kr(stock.reduce((a, [k, t]) => a + t * Career.spotPrice(save, k, save.day), 0)) : ''}</em></button>
+      <div class="list"><button class="lrow" id="bStockO" aria-expanded="${ovOpen === 'stock'}"><span><b>Stockpile</b><small>${stock.length ? `${tt(tot)} t` : 'Empty'}</small></span><em>${stock.length ? kr(stock.reduce((a, [k, t]) => a + t * Career.spotPrice(save, k, save.day), 0)) : ''}</em></button>
         ${ovOpen === 'stock' && stock.length ? `<table class="st"><tbody>${stock.map(([k, t]) => `<tr><td>${PRODUCTS[k].name}</td><td>${tt(t)} t</td><td>${pt(Career.spotPrice(save, k, save.day))}</td></tr>`).join('')}</tbody></table>` : ''}
         <button class="lrow" data-go2="goals"><span><b>${g ? g.name : 'All goals done'}</b><small>${g ? g.how : 'A real quarry'}</small></span><em>${Career.goalsDone(save)}/${Career.goalsOf(save).length}</em></button></div>`;
     $('bStockO').onclick = () => { ovOpen = ovOpen === 'stock' ? '' : 'stock'; renderOffice(); }; goTabs(el);
@@ -701,7 +702,7 @@
   // the list under More: a name, and the one number or fact that tells whether he needs to go in
   function tabMore(el) {
     const n = Career.ownCount(save), line = { bank: save.loan > 0 ? `Loan ${kr(save.loan)}` : `You can borrow ${kr(Career.loanLimit(save))}`, quarries: `You have ${n} of ${Career.QUARRIES.length}`, goals: `${Career.goalsDone(save)} of ${Career.goalsOf(save).length} done`, stats: `${tt(save.stats.totalT)} t since the start`, hb: 'Short lessons, and words explained', set: 'Sound, language, graphics, controls' };
-    el.innerHTML = `<div class="list">${MORE.filter(([k]) => k !== 'quarries' || quarriesOn() || Career.quarryMoves(save).length).map(([k, t]) => `<button class="lrow" data-go2="${k}"><span><b>${t}</b><small>${line[k]}</small></span><em aria-hidden="true">›</em></button>`).join('')}</div>`; goTabs(el);
+    el.innerHTML = `<p class="muted" style="margin:0">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · ${Career.QUARRIES[save.quarry || 0].name}</p><div class="list">${MORE.filter(([k]) => k !== 'quarries' || quarriesOn() || Career.quarryMoves(save).length).map(([k, t]) => `<button class="lrow" data-go2="${k}"><span><b>${t}</b><small>${line[k]}</small></span><em aria-hidden="true">›</em></button>`).join('')}</div>`; goTabs(el);
   }
   function tabStats(el) {
     const h = save.hist.slice(-14);

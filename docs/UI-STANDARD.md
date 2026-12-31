@@ -2,6 +2,7 @@
 
 Ørjan: «Veldig mye info over alt i spillet. Lettere oversikt med alt. Tekst som ikke trengs. Lett se hva man har og hva man ikke har.» Tegningene ligger i Claude Design («Crusher Run menus and HUD»).
 
+0. **Funksjonen skal være lik** (Ørjan, 31.12): rydding gjelder plassering, rekkefølge og ord. Samme trykk gjør det samme, og alt spilleren kan gjøre eller se i dag, skal fortsatt finnes.
 1. **Én linje per ting, trykk for resten.** Navn, én kort linje (helst under 40 tegn), og én ting til høyre: tall eller knapp. Forklaringen kommer når man trykker på raden.
 2. **Det som må gjøres står øverst**, med knappen som gjør det. Er ingenting galt, står det ingenting.
 3. **Har / har ikke**: det man kan kjøpe står i én liste, det man har i en annen. Aldri blandet.
