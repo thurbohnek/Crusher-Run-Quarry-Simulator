@@ -438,7 +438,7 @@ const Sound = (() => {
 
   function play(b, o = {}) {
     if (!ac || !ready || !b) return;
-    if (voices > 30 && !o.force) return;
+    if (voices > 24 && !o.force) return;
     if (!Number.isFinite((o.gain ?? 1) + (o.rate || 1) + (o.pan || 0) + (o.delay || 0) + (o.lp || 0))) return;   // one sound less, never a picture less: a number that is missing would throw here and stop the frame
     const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = (o.rate || 1) * (o.force ? 1 : pitch);
     const g = ac.createGain(); g.gain.value = o.gain ?? 1;
@@ -563,7 +563,7 @@ const Sound = (() => {
     const th = M.theta || 0, rev = Math.floor(th / TAU);
     if (!V && !fast && rev !== Math.floor(lastTheta / TAU) && w01 > 0.15) {
       // the eccentric goes over and the toggle plate seats: the slow "dunk, dunk" you hear all over a quarry. With stone in the jaw it is driven home harder, and a big machine is deeper
-      play(pick(banks.stroke), { gain: (0.3 + 0.7 * Math.min(1, loadF * 0.8)) * Math.min(1, 0.4 + 0.6 * w01) + (M.block > 0.5 ? 0.2 : 0), bus: 'mach', rate: (0.72 + 0.28 * w01) * Math.pow(rpm0 / 260, 0.6) * (1 + (rnd() - .5) * 0.05), pan: -0.3 });
+      play(pick(banks.stroke), { gain: (0.3 + 0.7 * Math.min(1, loadF * 0.8)) * Math.min(1, 0.4 + 0.6 * w01) + (M.block > 0.5 ? 0.2 : 0), bus: 'mach', rate: (0.72 + 0.28 * w01) * Math.pow(rpm0 / 260, 0.6) * (1 + (rnd() - .5) * 0.05), pan: -0.3, force: true });
     }
     lastTheta = th;
     const sq = clamp((M.beltSlip || 0) * 1.5, 0, 1) * (run ? 1 : 0);
