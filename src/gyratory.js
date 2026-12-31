@@ -136,8 +136,8 @@ class GyrSim {
     if (over > 0) M.block = Math.max(M.block, 0.3 + Math.min(0.9, over)); if (d0 > 2 && d <= 2 && !this.clearing) this.emit('impact', { x: 0, y: 960, v: 1.6, m: 900, steel: true });
   }
   // ---------- trucks ----------
-  // the trucks can bring two thirds more than it is rated for
-  static maxTph(T) { return Math.round(T.tph[1] * 1.65 / 50) * 50; }
+  // the trucks can bring half as much again as it is rated for
+  static maxTph(T) { return Math.round(T.tph[1] * 1.55 / 50) * 50; }
   // a block of the shot rock, mm: how coarse goes by the blast plan (Sim.blastSpec), and the biggest by the truck that carries it. (EST: what is under 170 mm is in the grains)
   blockMm() { const B = this.blast, n = B.n || 1.4, x50 = 300 * Math.pow(B.f || 1, 0.35); return clamp(x50 / Math.pow(Math.LN2, 1 / n) * Math.pow(-Math.log(1 - this.rng() * 0.999), 1 / n), 170, Math.max(400, B.maxMm || 1336)); }
   makeLoad() {
@@ -326,8 +326,8 @@ class GyrSim {
   jamStep(dt) {
     this.stuckStep(dt); this.ghostStep(); if (this.stepN % 30) return; const on = this.m.state === 'run' && this.clearing <= 0;
     for (const b of this.rocks) {
-      const r = b.rock, s = b.x > 0 ? 1 : 0; if (r.steel || b.dead || r.De < 480 || b.y < -470 || b.y > 60 || this.lift && this.lift.b === b) { b.still = null; continue; }
-      const q = b.still; if (!on || !q || this.fill[s] > 0.45 || Math.hypot(b.x - q.x, b.y - q.y) > 14) { b.still = { x: b.x, y: b.y, t: this.time }; continue; }
+      const r = b.rock, s = b.x > 0 ? 1 : 0; if (r.steel || b.dead || r.De < 300 || b.y < -520 || b.y > 60 || this.lift && this.lift.b === b) { b.still = null; continue; }
+      const q = b.still; if (!on || !q || this.fill[s] - (b.y > 20 ? r.A / 74000 : 0) > 0.45 || Math.hypot(b.x - q.x, b.y - q.y) > 14) { b.still = { x: b.x, y: b.y, t: this.time }; continue; }
       if (!this.stuck && this.time - q.t > 4) { this.stuck = { b, kind: 'bridge', free: 1, ph: 'jam', t: 0, x: b.x, y: b.y }; this.D.jams = (this.D.jams || 0) + 1; this.event('jam', { kind: 'bridge' }); }
     }
   }
@@ -361,7 +361,7 @@ class GyrSim {
     if (this.stepN % 2 === 0) this.partStep(dt * 2); if (this.stepN % 6 === 0) { this.meters(dt * 6); this.rate(dt * 6); } if (this.stepN % 30 === 0) this.watch();
   }
 }
-GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.BRIM = 0.9; GyrSim.BITE = 0.34; GyrSim.OVER = 7;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
+GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.BRIM = 0.9; GyrSim.BITE = 0.34; GyrSim.OVER = 8;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
 GyrSim.LORRY = [0.3, 0.5, 0.75, 1]; GyrSim.HAUL = [4, 7, 10, 13];   // tractor, 25, 40 and 60 t: how much they bring, and with only one of them how long he is away. LK: their size in the picture. COOL: the overload relay, s
 for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'mainCrack', 'workCrack', 'crackCells', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
 for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'pickMat', 'unput']) GyrSim.prototype[k] = ConeSim.prototype[k];
