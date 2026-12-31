@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 31.12.2026 – kontrollene under knuseren, også i nærbilde (Ørjan 04.49; beta)
+- Målere og kontroller lå over høyre side av maskinen i nærbilde. Nå står de på rad over verktøyene hele tiden (`.prow` i `src/shell.html`), på kjeft, kjegle og slagknuser. Maskinen får hele bredden.
+- Kameraet kan flyttes lenger ned: `staClamp` (kjegle, slagknuser) og `camBase` (kjeft). På korte telefoner løftes kjeftbildet så utløpet er synlig. Målestreken står over raden.
+- Veiledningen om amperemeteret sier «Beside it» i stedet for «Below it», alle språk.
+- Spillermelding 31.12 (iPhone): vil ha ekte knuserlyd, full kjegle, vindu med hva som er på lager, og en knapp for bare kjeft så 0–250 kan selges igjen. Sjekket: med sikteverk selges alt siktet, så 0/250 kan ikke lages da (`src/career.js`). Ikke gjort noe med ennå.
+
+
 ## 31.12.2026 – ingen ringer, og slagknuseren stopper bare når den er tett (Ørjan 02.06; bare beta)
 - Ringen rundt en stein som sitter fast, er borte på slagknuseren, og den gule streken og skiltet på kjegleknuseren og gyratory. Fingeren og ringen på stål på materen er også borte. Rådet i tekstlinja står.
 - Slagknuseren: varmetelleren som slo av motoren mens rotoren gikk for fullt og knuste godt, er borte. Nå mister rotoren fart når den får for mye, og den stopper først når den nesten står (under 16 % av farten i 2 s, `packT` i `src/impactor.js`).

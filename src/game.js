@@ -436,7 +436,7 @@
     coach([
       ...(op ? [{ el: 'goal', text: `Your first order: ${fmt.n(op.t)} t for ${op.cust}. Crush it, and it is delivered by itself after the shift. The bar at the top shows how far you are.` }] : []),
       { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.' },
-      { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.' },
+      { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Beside it: the jaw plates and the feeder speed.' },
       { el: 'tHammer', text: 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.' },
       { el: 'goal', text: 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.' }
     ], told('shift'));
@@ -2529,7 +2529,7 @@
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0, st.sim.fitT > 0); put('hState', t); klass($('hState'), 'chip ' + c);
     {   // More: over the scale bar, in Show all over the row of panels; the toasts over it
       const b = $('stMoreB'); if (b.getClientRects().length) {
-        const w = wrap.getBoundingClientRect(), u = w.width / 720, base = wrap.classList.contains('far') ? $('stG') : $('stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;
+        const w = wrap.getBoundingClientRect(), u = w.width / 720, base = $('stG'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;
         if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; }
         const T = y + h + 8 + ($('stMore').offsetHeight || -6) + 6; if (b._t !== T) { b._t = T; wrap.style.setProperty('--mt', T + 'px'); }   // (the messages stand over the open row, not on its buttons)
       }
@@ -2544,25 +2544,26 @@
   const val2 = (v, s) => typeof v === 'function' ? v(s) : v, staViews = () => viewsOf(st.def, st.sim);
   function staLayout() {
     const w = wrap.getBoundingClientRect(), k = 720 / (w.width || 1), bot = (id) => { const e = $(id); return e.getClientRects().length ? (e.getBoundingClientRect().bottom - w.top) * k : 0; };
-    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; stFit0 = { top: st.top, bot: st.bot, H }; $('stG').style.setProperty('--tb', w.bottom - $('stTools').getBoundingClientRect().top + 'px');   // (a tool with a long name makes the bar taller)
+    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; { const g = $('stG').getBoundingClientRect(); st.row = g.height ? clamp(g.height * k + 18, 150, 420) : 230; } stFit0 = { top: st.top, bot: st.bot, row: st.row, H }; $('stG').style.setProperty('--tb', w.bottom - $('stTools').getBoundingClientRect().top + 'px');   // (a tool with a long name makes the bar taller)
   }
-  const SIDE = 96;   // the panels stand over the machine's right side, as at the jaw: the picture gives way by this much
-  function staFit([x0, y0, x1, y1], F = st, far) {
-    const R = far ? 0 : SIDE, bot = far ? F.bot - 230 : F.bot, h = Math.max(100, bot - F.top), Z = Math.min((716 - R) / (x1 - x0), h / (y1 - y0));
-    return { Z, ox: (720 - R) / 2 - (x0 + x1) / 2 * Z, oy: F.top + h / 2 - (y0 + y1) / 2 * Z };
+  // The panels stand in a row under the machine, close up as well as far away (Ørjan 31.12), so the machine has the whole width. row: how high they reach
+  function staFit([x0, y0, x1, y1], F = st) {
+    const bot = F.bot - (F.row || 230), h = Math.max(100, bot - F.top), Z = Math.min(716 / (x1 - x0), h / (y1 - y0));
+    return { Z, ox: 360 - (x0 + x1) / 2 * Z, oy: F.top + h / 2 - (y0 + y1) / 2 * Z };
   }
   const staIsFar = () => st.C.Z < staFit(staViews().near).Z * 0.62;
-  function staView(k, now) { const V = staViews(); if (!st || !V[k]) return; st.view = k; st.goal = staFit(V[k], st, k === 'far'); if (now) { st.C = { ...st.goal }; st.goal = null; } }
+  function staView(k, now) { const V = staViews(); if (!st || !V[k]) return; st.view = k; st.goal = staFit(V[k]); if (now) { st.C = { ...st.goal }; st.goal = null; } }
   function staFree() { st.goal = null; st.view = ''; }
   function staSize() { if (!st) return; staLayout(); if (st.view) staView(st.view, true); else staClamp(); }
   // the picture's edge is the edge of the widest view; closer in it can be moved about inside that
   function staClamp() {
-    const V = staViews(), v = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(V.near[i], V.far[i])), C = st.C, top = st.def.ui.top; if (top !== undefined && top > v[1]) { const Zf = staFit(V.far, st, true).Z; v[1] += (top - v[1]) * clamp((C.Z / Zf - 1) / 0.5, 0, 1); }   // (closer in there is nothing to see in the sky)
+    const V = staViews(), v = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(V.near[i], V.far[i])), C = st.C, top = st.def.ui.top; if (top !== undefined && top > v[1]) { const Zf = staFit(V.far).Z; v[1] += (top - v[1]) * clamp((C.Z / Zf - 1) / 0.5, 0, 1); }   // (closer in there is nothing to see in the sky)
     const one = (o, a, b, lo, hi) => { const p = o + a * C.Z, q = o + b * C.Z; if (q - p <= hi - lo) return o + (lo + hi) / 2 - (p + q) / 2; return p > lo ? o + lo - p : q < hi ? o + hi - q : o; };
-    C.ox = one(C.ox, v[0], v[2], 0, 720 - SIDE); C.oy = one(C.oy, v[1], v[3], st.top, st.bot);
+    const bot = st.bot - (st.row || 230), near = C.Z > staFit(V.near).Z * 0.9;
+    C.ox = one(C.ox, v[0], v[2], 0, 720); C.oy = one(C.oy, v[1], v[3] + (near ? 0.35 * (bot - st.top) / C.Z : 0), st.top, bot);   // (close up the camera can go on down, so that what comes out at the bottom can stand well clear of the panels)
   }
   function staZoom(x, y, f) {
-    const V = staViews(), C = st.C, lo = staFit(V.far, st, true).Z * 0.85, Z = clamp(C.Z * f, lo, staFit(V.near).Z * 3.5);
+    const V = staViews(), C = st.C, lo = staFit(V.far).Z * 0.85, Z = clamp(C.Z * f, lo, staFit(V.near).Z * 3.5);
     // pinched out past the widest view: back to the whole yard, with this machine in the middle
     st.out = C.Z * f < lo ? (st.out || 1) * C.Z * f / lo : 1; st.out = 1;
     f = Z / C.Z;

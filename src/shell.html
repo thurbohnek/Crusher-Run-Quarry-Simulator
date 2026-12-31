@@ -74,9 +74,9 @@ button{font-family:inherit;color:inherit}
 .gcol{display:flex;flex-direction:column;gap:calc(var(--u)*7);align-items:stretch;width:max(calc(var(--u)*188),calc(80px + var(--u)*28))}
 #gauges{top:calc(var(--u)*(405 + var(--xh,0) + var(--gd,0)))}   /* --gd: a little lower at the PE-400, whose frame is so low that the operator beside it is taller (game.js) */
 /* the whole plant in view: the gauges stand in a row on the empty yard over the tool bar, not on top of the crusher */
-.far .gauges,.far #gauges{left:calc(var(--u)*10);right:calc(var(--u)*10);top:auto;bottom:calc(var(--u)*150 + var(--sab))}
-.far .gcol{flex-direction:row;width:auto;align-items:stretch}.far .gcol .gauge{flex:1 1 0;min-width:0}.far .fc{justify-content:flex-start;gap:calc(var(--u)*14)}.far .fc button{flex:0 1 max(48px,calc(var(--u)*84))}
-.far .toast{bottom:calc(var(--u)*418 + var(--sab))}
+.prow .gauges,.prow #gauges{left:calc(var(--u)*10);right:calc(var(--u)*10);top:auto;bottom:calc(var(--u)*150 + var(--sab))}
+.prow .gcol{flex-direction:row;width:auto;align-items:stretch}.prow .gcol .gauge{flex:1 1 0;min-width:0}.prow .fc{justify-content:flex-start;gap:calc(var(--u)*14)}.prow .fc button{flex:0 1 max(48px,calc(var(--u)*84))}
+.prow .toast{bottom:calc(var(--u)*418 + var(--sab))}
 .feedctl{pointer-events:auto;touch-action:none}
 .fc{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*6);margin:calc(var(--u)*3) 0}
 .fc button{appearance:none;flex:1 1 0;min-width:40px;height:max(40px,calc(var(--u)*48));border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:#25282d;color:var(--ink);font-size:max(14px,calc(var(--u)*30));font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
@@ -133,7 +133,7 @@ button{font-family:inherit;color:inherit}
 .notice{position:absolute;z-index:4;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:rgba(14,15,17,.97);border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*14) calc(var(--u)*18);display:flex;flex-direction:column;gap:calc(var(--u)*8);box-shadow:0 calc(var(--u)*8) calc(var(--u)*26) rgba(0,0,0,.6);pointer-events:auto;animation:nin .25s ease-out}
 .notice.good{border-color:var(--green)}.notice .nt{font-size:max(14px,calc(var(--u)*31));line-height:1.1;color:var(--amber)}.notice.good .nt{color:var(--green)}.notice p{font-size:max(14px,calc(var(--u)*24));line-height:1.25}.notice .btn{flex:1 1 0}
 @keyframes nin{from{transform:translateY(calc(var(--u)*30));opacity:0}}
-.far .notice{bottom:calc(var(--u)*400 + var(--sab))}#wrap.hoisting .notice{bottom:calc(var(--u)*330 + var(--sab))}
+.prow .notice{bottom:calc(var(--u)*400 + var(--sab))}#wrap.hoisting .notice{bottom:calc(var(--u)*580 + var(--sab))}
 .noord{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*14);background:#3a2008;border:calc(var(--u)*2) solid #ff9c50;border-radius:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*14);margin-bottom:calc(var(--u)*10);font-size:max(14px,calc(var(--u)*24));line-height:1.2;color:#ffd9b0}
 .jawnow{display:flex;background:#16181b;border:1px solid rgba(241,236,226,.14);border-radius:calc(var(--u)*8);padding:calc(var(--u)*8) calc(var(--u)*14);align-items:center;justify-content:space-between;gap:calc(var(--u)*14);margin-bottom:calc(var(--u)*10);font-size:max(14px,calc(var(--u)*24));line-height:1.2}.jawnow small{display:block;opacity:.75;font-size:.85em}.foot .jawnow .btn{width:auto;flex:none}
 .foot .noord .btn{width:auto;flex:none}p.noord{margin:0}.foot .half{flex:1 1 0;width:auto;padding-left:calc(var(--u)*10);padding-right:calc(var(--u)*10)}
@@ -155,12 +155,12 @@ button{font-family:inherit;color:inherit}
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:max(14px,calc(var(--u)*25));font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
 .toast.show{opacity:1}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
 /* a block hanging on the hoist: set it aside or drop it (floats above the tool bar; the toasts move up over it) */
-.hoistc{position:absolute;z-index:4;left:50%;bottom:calc(var(--u)*150 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;
+.hoistc{position:absolute;z-index:4;left:50%;bottom:calc(var(--u)*400 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;
   padding:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*12);display:flex;flex-direction:column;gap:calc(var(--u)*8);pointer-events:auto}
 .hoistc .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hoistc .row{flex-wrap:nowrap}
 .hoistc .btn{flex:1 1 0;min-width:0;min-height:max(44px,calc(var(--u)*88));font-size:max(14px,calc(var(--u)*26));padding:calc(var(--u)*8) calc(var(--u)*10);overflow:hidden;text-overflow:ellipsis}
-#wrap.hoisting .toast{bottom:calc(var(--u)*330 + var(--sab))}
+#wrap.hoisting .toast{bottom:calc(var(--u)*580 + var(--sab))}
 
 /* ---------- tools ---------- */
 .tools{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*10) calc(var(--u)*14 + var(--sab));
@@ -199,7 +199,7 @@ button{font-family:inherit;color:inherit}
 .plantmap .amber i{background:#ffb52e;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 7px #ffb52e}.plantmap .red{border-color:#ff7a62}.plantmap .red i{background:#ff4a30;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 9px #ff4a30;animation:blink .6s steps(2) infinite}
 .plantmap span{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin:1px 0 0 3px;font-size:max(13px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
 .pmt{width:max-content;max-width:calc(100% - max(var(--u)*200,108px));margin-top:3px;padding:calc(var(--u)*5) calc(var(--u)*12) calc(var(--u)*6);border-radius:calc(var(--u)*10);background:rgba(14,15,17,.82)}.plantmap .pmt span{margin:0;text-shadow:none}.plantmap #mapStone{white-space:normal;line-height:1.2;font-weight:600;font-size:max(13px,calc(var(--u)*18))}
-#wrap.sta:not(.hoisting) .toast{bottom:var(--mt)}#wrap.sta:not(.hoisting):not(.far) .toast{left:calc(var(--u)*16);transform:none;width:calc(100% - max(var(--u)*188,80px + var(--u)*28) - var(--u)*44)}.plantmap #mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
+#wrap.sta:not(.hoisting) .toast{bottom:var(--mt)}.plantmap #mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
 #wrap.sta.far .toast,#wrap.sta.far .notice{top:var(--gt,calc(var(--u)*190 + var(--sat)));bottom:auto}
 .notice.trouble{border-color:var(--red);cursor:pointer}.notice.trouble .nt{color:#ff9c88}
 /* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
@@ -207,8 +207,8 @@ button{font-family:inherit;color:inherit}
 #stG .gauge .gv b small{font-size:.62em;color:var(--muted);margin-left:.1em}#stG .sub:empty{display:none}#stG .sub{letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stG .sub.low{color:#ffb3a3}
 #stRpm{white-space:nowrap;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis}#stG .gcol{gap:calc(var(--u)*6)}#stG .fc{margin:calc(var(--u)*2) 0}
 /* Show all: four panels in the row the jaw has two in, so the motor stands on end and the buttons share what there is */
-.far #stG{bottom:calc(var(--tb,0px) + var(--u)*10)}.far #stG .gcol{gap:calc(var(--u)*5)}.far #stG .gauge{padding-left:3px;padding-right:3px}.far #stG #stMotor{flex:0 0 max(62px,calc(var(--u)*130));flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.far #stG .fc{gap:2px}.far #stG .fc button{flex:1 1 0;min-width:40px;max-width:calc(var(--u)*92)}
+.prow #stG{bottom:calc(var(--tb,0px) + var(--u)*10)}.prow #stG .gcol{gap:calc(var(--u)*5)}.prow #stG .gauge{padding-left:3px;padding-right:3px}.prow #stG #stMotor{flex:0 0 max(62px,calc(var(--u)*130));flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.prow #stG .fc{gap:2px}.prow #stG .fc button{flex:1 1 0;min-width:40px;max-width:calc(var(--u)*92)}
 /* the office: the jaw or the cone today */
 .foot.td{background:#0d0e10;border-top:1px solid rgba(241,236,226,.14);padding-top:calc(var(--u)*10)}
 .today{display:flex;flex-direction:column;gap:calc(var(--u)*8);margin-bottom:calc(var(--u)*10)}.tdr{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*10)}
@@ -341,7 +341,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 #gauges .lab,#gauges .sub,#gauges .gchip,#stG .lab{font-size:11px;line-height:1;letter-spacing:0}#gauges .gauge{padding-top:calc(var(--u)*4);padding-bottom:calc(var(--u)*4)}#gauges .gcol{gap:calc(var(--u)*4)}#wrap:not(.far) .toast{font-size:13px;line-height:1.15}}
 </style>
 
-<div id="wrap">
+<div id="wrap" class="prow">
   <canvas id="cv"></canvas>
   <canvas id="stSlide" class="hidden" aria-hidden="true"></canvas>
   <i id="safeP" aria-hidden="true"></i>

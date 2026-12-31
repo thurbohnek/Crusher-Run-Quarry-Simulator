@@ -542,10 +542,11 @@ const Render = (() => {
   }
   function camBase(sim) {
     const Z0 = baseZ(sim), Z = Z0 * cam.uz;
-    const dcx = Z0 < 0.6 ? -410 + 360 / Z0 : 508 - 146 / Z0, dcy = 1130 - (viewOf(sim)[1] - 780) / Z0;   // (the panels, from 506 on a small phone, start just right of the fixed jaw; at the PE-400 there is room for its plates between them)
+    const dcx = Z0 < 0.6 ? -410 + 360 / Z0 : 508 - 146 / Z0, dcy = 1130 - (viewOf(sim)[1] - 780) / Z0 + Math.max(0, CY + viewOf(sim)[1] - 780 - (H - 400)) / Z0;   // (last: on a short phone the picture goes up, so that the outlet stands clear of the row of panels)
+    // (across: the fixed jaw a little right of the middle)
     let cx = cam.cx ?? dcx, cy = cam.cy ?? dcy - (FT - FB) / 2 / Z;
     // the view centre stays over the plant: you can look around, but not off into the empty sky or yard
-    const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1150);
+    const E = plantBox(sim); cx = clamp(cx, E.x0, E.x1); cy = clamp(cy, Math.min(E.y0 + 300, 700), 1350);   // (down past the belt: the panels stand in a row at the bottom)
     return { Z, Z0, ox: 360 - cx * Z, oy: CY - cy * Z, cx, cy };
   }
   function leftMm(sim) { if (Look.on) return Look.leftMm(sim, sim.pileShape(), sim.stacker().head.x); const P = sim.pileShape(), st = sim.stacker(); return P.stock && P.stock.R > 0 ? Math.max(13500, (st.head.x - (P.stock.cx - P.stock.R)) * sim.mmpx + 7500) : 13500; }
@@ -2347,7 +2348,7 @@ const Render = (() => {
   function drawScaleBar(sim, cam) {
     const perM = 1000 / sim.mmpx * cam.Z;              // screen units per metre
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
-    const len = m * perM, x = 22, y = H - 168 - SB - (isFar(sim) ? 206 : 0);   // over the gauges when they stand in a row
+    const len = m * perM, x = 22, y = H - 374 - SB;   // over the gauges, which stand in a row
     ctx.setTransform(RS, 0, 0, RS, 0, 0);
     // the label stays at least 13 CSS px on a phone (the board is drawn at RS / dpr CSS px per unit)
     const fs = Math.max(17, 13 * dpr / RS), lab = m < 1 ? (m * 100) + ' cm' : m + ' m';
