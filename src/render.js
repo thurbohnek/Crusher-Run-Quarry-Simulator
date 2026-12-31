@@ -1400,13 +1400,13 @@ const Render = (() => {
     // the stream off the head now falls into the screen, not onto the pile
     void L;
   }
-  // a board on a post, drawn in world units but always the same size on the screen: a player could not read the old ones (28.12). up: a taller post, so that two signs close together do not cover each other
+  // a board on a post, drawn in world units but always the same size on the screen: a player could not read the old ones (28.12). (31.12) the letters themselves are 12 CSS px high (17 px type). up: a taller post, so that two signs close together do not cover each other; below 0: the board hangs under the point
   // tons: how much lies there, for a pile that can grow no higher
   const signs = [];   // the signs at the piles: drawn after the stones that fall on them
   function sign(x, gy, txt, up, tons) { txt = I18N.t(txt); if (tons >= 0.5) txt += ' · ' + I18N.t(Math.round(tons).toLocaleString('en-US') + ' t');
-    const s = signK / Math.max(0.01, view.camZ || 0.2), hgt = 19 * s, post = (18 + (up || 0) * 22) * s; ctx.font = `700 ${14 * s}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    const s = signK / Math.max(0.01, view.camZ || 0.2), hgt = 22 * s, post = up < 0 ? -34 * s : (18 + (up || 0) * 25) * s; ctx.font = `700 ${17 * s}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     const w = ctx.measureText(txt).width + 12 * s;
-    ctx.fillStyle = '#3a3c3f'; ctx.fillRect(x - 1.2 * s, gy - post, 2.4 * s, post); ctx.fillRect(x - w / 2 - s, gy - post - hgt - s, w + 2 * s, hgt + 2 * s);
+    ctx.fillStyle = '#3a3c3f'; ctx.fillRect(x - 1.2 * s, Math.min(gy, gy - post), 2.4 * s, Math.abs(post)); ctx.fillRect(x - w / 2 - s, gy - post - hgt - s, w + 2 * s, hgt + 2 * s);
     ctx.fillStyle = '#f1ece2'; ctx.fillRect(x - w / 2, gy - post - hgt, w, hgt);
     ctx.fillStyle = '#1b1c1e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x, gy - post - hgt * 0.47);
   }
@@ -2582,27 +2582,19 @@ const Render = (() => {
   let magT = -9, magNew = false;
   function drawMagnet(sim, time) {
     if (!sim.up.magnet) return;
-    // on the smallest crusher the magnet was easy to miss: there it is bigger, with a lamp that flashes when it takes steel
-    if (sim.tier.id === 0) {
-      const G = Machine.G, x0 = G.BELT_X0 - 52, y0 = G.BELT_Y - 122, w = 232;
-      if (magNew) { magNew = false; magT = time; }
-      if (Look.on) sprite('mag0', QK + '|' + I18N.paint, x0 - 16, y0 - 46, x0 + w + 18, y0 + 84, () => LookM.magnet(ctx, x0, y0, w, 62));
-      else {
-        ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0 + 24, y0); ctx.lineTo(x0 + 34, y0 - 40); ctx.moveTo(x0 + w - 24, y0); ctx.lineTo(x0 + w - 34, y0 - 40); ctx.stroke();
-        ctx.fillStyle = '#e2ab1c'; ctx.fillRect(x0, y0, w, 62); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 8, y0 + 62, w + 16, 13);
-        ctx.fillStyle = '#1b1b1b'; ctx.font = '700 28px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + w / 2, y0 + 41, w - 22);
-      }
-      const on = time - magT < 3 && time >= magT && Math.sin(time * 18) > 0;
-      ctx.fillStyle = '#1b1d21'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 11, 0, TAU); ctx.fill(); ctx.fillStyle = on ? '#fff3b0' : '#57c66a'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 7.5, 0, TAU); ctx.fill();
-      if (on) { ctx.fillStyle = 'rgba(255,214,90,.3)'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 30, 0, TAU); ctx.fill(); }
-      return;
+    // (31.12: a player on a bigger crusher did not find his either) the same big magnet at every crusher, with a lamp that flashes when it takes steel and a name one can read at any zoom
+    const G = Machine.G, x0 = G.BELT_X0 - 52, y0 = G.BELT_Y - 122, w = 232, k = signK / Math.max(0.01, view.camZ || 0.5), fs = clamp(15 * k, 34, 56), px = w / k;   // px: how wide it is on the phone
+    if (magNew) { magNew = false; magT = time; }
+    if (Look.on) sprite('mag0', QK, x0 - 16, y0 - 46, x0 + w + 18, y0 + 84, () => LookM.magnet(ctx, x0, y0, w, 62));
+    else {
+      ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0 + 24, y0); ctx.lineTo(x0 + 34, y0 - 40); ctx.moveTo(x0 + w - 24, y0); ctx.lineTo(x0 + w - 34, y0 - 40); ctx.stroke();
+      ctx.fillStyle = '#e2ab1c'; ctx.fillRect(x0, y0, w, 62); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 8, y0 + 62, w + 16, 13);
     }
-    const G = Machine.G, x0 = G.BELT_X0 - 20, y0 = G.BELT_Y - 92;
-    if (Look.on) { sprite('mag', QK + '|' + I18N.paint, x0 - 14, y0 - 50, x0 + 184, y0 + 60, () => LookM.magnet(ctx, x0, y0)); return; }
-    ctx.fillStyle = '#d8a520'; ctx.fillRect(x0, y0, 170, 40); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x0 - 6, y0 + 40, 182, 10);
-    ctx.fillStyle = '#1b1b1b'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(I18N.t('OVERBAND MAGNET'), x0 + 85, y0 + 26);
-    ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0 + 20, y0); ctx.lineTo(x0 + 30, y0 - 40); ctx.moveTo(x0 + 150, y0); ctx.lineTo(x0 + 140, y0 - 40); ctx.stroke();
-    void time;
+    if (px >= 46) { ctx.fillStyle = '#17181c'; ctx.font = `700 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(I18N.t('MAGNET'), x0 + w / 2, y0 + 33, w - 20); ctx.textBaseline = 'alphabetic'; }
+    else if (px >= 2) sign(x0 + w / 2, y0 + 75, 'MAGNET', -1);   // from afar: on a board under the belt, where it covers nothing
+    const on = time - magT < 3 && time >= magT && Math.sin(time * 18) > 0;
+    ctx.fillStyle = '#1b1d21'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 11, 0, TAU); ctx.fill(); ctx.fillStyle = on ? '#fff3b0' : '#57c66a'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 7.5, 0, TAU); ctx.fill();
+    if (on) { ctx.fillStyle = 'rgba(255,214,90,.3)'; ctx.beginPath(); ctx.arc(x0 + w / 2, y0 - 8, 30, 0, TAU); ctx.fill(); }
   }
 
   // ---------- rocks ----------

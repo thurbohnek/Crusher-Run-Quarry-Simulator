@@ -2448,4 +2448,5 @@ texts: {
 "A smaller gap pays better but works the motor harder.": "Daha dar açıklık daha çok kazandırır ama motoru zorlar.",
 "The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth and the feeder speed.": "Ampermetre motorun ne kadar zorlandığını gösterir. Yeşil iyi, kırmızı aşırı yük: besleyiciyi − ile yavaşlat. Altında: dişler ve besleyici hızı.",
 "Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Hidrolik ayar: CSS’yi çalışırken Dişler altındaki − ve + ile değiştirebilirsin. Çelikte ya da aşırı yükte silindirler mafsal plakasını kırmak yerine çeneyi açar (TAHLİYE).",
+'MAGNET': 'MIKNATIS',
 } });

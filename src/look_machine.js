@@ -390,8 +390,7 @@ const LookM = (() => {
   function magnet(g, x0, y0, w = 170, h = 40) {
     for (const [a, b] of [[20, 30], [w - 20, w - 30]]) { g.strokeStyle = '#191b20'; g.lineWidth = 7; g.beginPath(); g.moveTo(x0 + a, y0); g.lineTo(x0 + b, y0 - 40); g.stroke(); g.strokeStyle = '#8b929c'; g.lineWidth = 3; g.stroke(); }
     slab(g, [[x0 - 6, y0 + h - 2], [x0 + w + 6, y0 + h - 2], [x0 + w + 6, y0 + h + 11], [x0 - 6, y0 + h + 11]], [66, 70, 78], { w: 4 }); slab(g, [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]], [255, 184, 20], { w: 6 });
-    bolt(g, x0 + 9, y0 + 9, 3.4); bolt(g, x0 + w - 9, y0 + 9, 3.4); g.fillStyle = '#17181c'; g.textAlign = 'center';
-    if (h > 40) { g.font = '700 28px "Barlow Condensed", sans-serif'; g.fillText(I18N.t('OVERBAND MAGNET'), x0 + w / 2, y0 + 41, w - 26); } else { g.font = '700 16px "Barlow Condensed", sans-serif'; g.fillText(I18N.t('OVERBAND MAGNET'), x0 + w / 2, y0 + 26); }
+    bolt(g, x0 + 9, y0 + 9, 3.4); bolt(g, x0 + w - 9, y0 + 9, 3.4);   // (its name: render.js, at the size of the screen)
   }
   function scalper(g) { post(g, 1148, 880, 14, 250); slab(g, [[1090, 820], [1190, 870], [1190, 902], [1090, 864]], [112, 118, 128], { w: 8 }); slab(g, [[1088, 810], [1099, 810], [1099, 868], [1088, 868]], [255, 184, 20], { w: 3 }); bolt(g, 1112, 846, 4); bolt(g, 1172, 878, 4); }
   function tracks(g, P, gy, x0, x1, h, r) {

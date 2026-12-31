@@ -2498,4 +2498,5 @@ texts: {
 "A smaller gap pays better but works the motor harder.": "Mniejsza szczelina daje więcej pieniędzy, ale obciąża silnik.",
 "The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth and the feeder speed.": "Amperomierz pokazuje, jak ciężko pracuje silnik. Zielone jest dobre, czerwone to przeciążenie: zwolnij podajnik przyciskiem −. Pod spodem: zęby i prędkość podajnika.",
 "Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Hydrauliczna regulacja: CSS zmienisz w czasie pracy przyciskami − i + pod „Zęby”. Przy stali lub przeciążeniu siłowniki otwierają szczęki (ODCIĄŻENIE), zamiast łamać płytę rozporową.",
+'MAGNET': 'MAGNES',
 } });

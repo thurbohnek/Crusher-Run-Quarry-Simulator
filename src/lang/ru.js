@@ -2500,4 +2500,5 @@ texts: {
 "A smaller gap pays better but works the motor harder.": "Узкая щель даёт больше денег, но сильнее нагружает мотор.",
 "The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth and the feeder speed.": "Амперметр показывает, как тяжело мотору. Зелёное — хорошо, красное — перегрузка: замедли питатель кнопкой −. Ниже — зубья и скорость питателя.",
 "Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Гидравлическая щель: CSS меняется на ходу кнопками − и + под «Зубья». При стали или перегрузке цилиндры раскрывают щёки (СБРОС), и распорная плита не ломается.",
+'MAGNET': 'МАГНИТ',
 } });

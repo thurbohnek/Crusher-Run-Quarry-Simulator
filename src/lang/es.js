@@ -2492,4 +2492,5 @@ texts: {
 "A smaller gap pays better but works the motor harder.": "Una abertura menor da más dinero, pero carga más el motor.",
 "The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth and the feeder speed.": "El amperímetro muestra cuánto trabaja el motor. Verde está bien, rojo es sobrecarga: frena el alimentador con −. Debajo: los dientes y la velocidad del alimentador.",
 "Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Ajuste hidráulico: puedes cambiar la CSS con − y + en «Dientes» con la máquina en marcha. Si hay acero o sobrecarga, los cilindros abren la mandíbula (ALIVIO) y la placa basculante no se rompe.",
+'MAGNET': 'IMÁN',
 } });
