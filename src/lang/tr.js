@@ -1935,7 +1935,7 @@ texts: {
 'The bar cannot shift steel. Use the chain.': 'Levye çeliği oynatamaz. Zinciri kullan.',
 'A block is stuck. Pick Breaker and hold your finger on it.': 'Bir blok sıkıştı. Çekiç’i seç ve parmağını üstünde tut.',
 'A block is stuck. Pick Sledge and hit the top of it until it splits.': 'Bir blok sıkıştı. Balyoz’u seç ve yarılana kadar üstüne vur.',
-'Now the pry bar: push the marked stone loose. Or lift it out with the chain.': 'Şimdi levye: işaretli taşı iterek gevşet. Ya da zincirle çıkar.',
+'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.': 'Şimdi levye: sıkışan taşı iterek gevşet. Ya da zincirle çıkar.',
 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.': 'Bir levha taş iyice sıkıştı. Makineyi durdur, sonra levyeyi ya da zinciri kullan.',
 'Stop the machine first. Without hydraulics the gap is changed by hand.': 'Önce makineyi durdur. Hidrolik yoksa açıklık elle değiştirilir.',
 'Stop and lock out the crusher before going into the machine with the pry bar.': 'Levyeyle makineye girmeden önce kırıcıyı durdur ve kilitle.',

@@ -255,7 +255,7 @@ class MachineSim extends Sim {
   }
   mark(b, kind) { let say = this.mod.says ? this.mod.says(kind) : ''; if (Array.isArray(say)) say = say[this.kit.breaker ? 1 : 0]; this.jam = { b, kind, say, free: 1, p: 0, t: 0, x: b.x, y: b.y, a: b.a, knock: 0, dx: 0, dy: 0 }; this.jamN = (this.jamN || 0) + 1; this.tell('stuck', { kind }); }
   get held() { return this.jam && !this.jam.free ? this.jam : null; }   // (only a test holds a stone)
-  // Has a stone come to stand still where stones never do, in a machine that runs? It gets the ring and the advice, and nothing else: nothing holds it but the
+  // Has a stone come to stand still where stones never do, in a machine that runs? It gets the advice, and nothing else: nothing holds it but the
   // stones and the steel round it, and it can let go by itself (Ørjan 31.12: it was held fast from then on, and the feeder stopped)
   stillStep() {
     if (!this.mod.stillAt) return; for (const b of this.rocks) {
@@ -410,7 +410,7 @@ class MachineSim extends Sim {
   overDone() { if (!this.over) return; const b = this.over.b; if (b && !b.dead && this.mod.overAt) { b.rock.held = false; b.gravityScale = 1; } this.over = null; const M = this.m; if (M.state === 'trip') { M.timer = 0; M.heat = 0; M.state = 'stop'; this.emit('cleared'); this.say('It is free again. Press Start.'); this.tell('freed', { kind: 'trip', hand: true }); } }
   start() { const M = this.m; if (this.fitT > 0 || this.over || this.lift && this.liftBusy() || Object.keys(this.want).length || !this.kit.hydro && this.mod.free === this.mod.reverse && this.mod.reverse && M.state === 'trip') return false; if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { if (this.mod.canStart && !this.mod.canStart(this)) return false; M.state = 'run'; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = true; this.emit('start'); return true; } return false; }
   stop() { const M = this.m; if (M.state === 'run') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
-  trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; if (!this.kit.hydro && why !== 'vibration' && !this.mod.reverse) { const b = this.biggest(); this.over = b ? { b, p: 0 } : null; if (b && this.mod.overAt) { b.rock.held = true; b.gravityScale = 0; } } this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
+  trip(why) { const M = this.m; if (M.state !== 'run') return; M.state = 'trip'; M.tripWhy = why; M.timer = 2.5; this.D.trips++; if (!this.kit.hydro && why !== 'vibration' && !this.mod.reverse && !this.mod.noOver) { const b = this.biggest(); this.over = b ? { b, p: 0 } : null; if (b && this.mod.overAt) { b.rock.held = true; b.gravityScale = 0; } } this.emit('trip'); for (const f of this.listeners) f('trip', { why }); }
   tell(type, o) { for (const f of this.listeners) f(type, o || {}); }
 }
 MachineSim.FIT = 12.5;   // s of play, about 40 minutes of the shift, like the liners of the cone

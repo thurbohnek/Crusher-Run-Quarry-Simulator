@@ -1979,7 +1979,7 @@ texts: {
 'The bar cannot shift steel. Use the chain.': 'La palanca no mueve el acero. Usa la cadena.',
 'A block is stuck. Pick Breaker and hold your finger on it.': 'Hay un bloque atascado. Elige «Martillo» y mantén el dedo encima.',
 'A block is stuck. Pick Sledge and hit the top of it until it splits.': 'Hay un bloque atascado. Elige «Mazo» y golpéalo por arriba hasta que se parta.',
-'Now the pry bar: push the marked stone loose. Or lift it out with the chain.': 'Ahora la palanca: suelta la piedra marcada. O sácala con la cadena.',
+'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.': 'Ahora la palanca: suelta la piedra atascada. O sácala con la cadena.',
 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.': 'Hay una laja encajada. Para la máquina y usa la palanca o la cadena.',
 'Stop the machine first. Without hydraulics the gap is changed by hand.': 'Para antes la máquina. Sin hidráulica, la abertura se cambia a mano.',
 'Stop and lock out the crusher before going into the machine with the pry bar.': 'Para y bloquea la trituradora antes de entrar en la máquina con la palanca.',

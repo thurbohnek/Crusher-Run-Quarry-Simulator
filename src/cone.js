@@ -106,7 +106,7 @@ Stuck.tip = (s) => {
   if (s.note && s.time < s.note[1]) return [s.note[0], 'warn']; if (s.m.state === 'trip' && !s.has('hydro')) return [Stuck.tripText(s), 'bad'];
   const J = s.jam; if (!J || s.m.state === 'trip') return null; const stand = s.m.state !== 'run';
   if (J.tool === 'hammer' && J.kind !== 'slab') return [s.has('breaker') && s.constructor.KIT.includes('breaker') ? 'A block is stuck. Pick Breaker and hold your finger on it.' : 'A block is stuck. Pick Sledge and hit the top of it until it splits.', 'bad'];
-  return [stand ? 'Now the pry bar: push the marked stone loose. Or lift it out with the chain.' : 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.', 'bad'];
+  return [stand ? 'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.' : 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.', 'bad'];
 };
 const giveStuck = (C) => Object.defineProperties(C.prototype, Object.getOwnPropertyDescriptors(Object.assign(Object.defineProperties({}, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(Stuck)).filter(([k]) => !['DIG', 'tip', 'tripText'].includes(k)))))));
 

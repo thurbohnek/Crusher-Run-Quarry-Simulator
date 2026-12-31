@@ -1989,7 +1989,7 @@ texts: {
 'The bar cannot shift steel. Use the chain.': 'La barre à mine ne bouge pas l’acier. Prends la chaîne.',
 'A block is stuck. Pick Breaker and hold your finger on it.': 'Un bloc est coincé. Choisis « BRH » et garde le doigt dessus.',
 'A block is stuck. Pick Sledge and hit the top of it until it splits.': 'Un bloc est coincé. Choisis « Masse » et frappe-le sur le dessus jusqu’à ce qu’il se fende.',
-'Now the pry bar: push the marked stone loose. Or lift it out with the chain.': 'Maintenant la barre à mine : débloque la pierre marquée. Ou sors-la à la chaîne.',
+'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.': 'Maintenant la barre à mine : débloque la pierre coincée. Ou sors-la à la chaîne.',
 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.': 'Une dalle est coincée à fond. Arrête la machine, puis prends la barre à mine ou la chaîne.',
 'Stop the machine first. Without hydraulics the gap is changed by hand.': 'Arrête d’abord la machine. Sans hydraulique, le réglage se change à la main.',
 'Stop and lock out the crusher before going into the machine with the pry bar.': 'Arrête et consigne le concasseur avant d’aller dans la machine à la barre à mine.',

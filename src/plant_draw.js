@@ -210,18 +210,7 @@
     const l = Math.hypot(x1 - x0, y1 - y0); g.lineCap = 'butt'; g.strokeStyle = '#17181a'; g.lineWidth = 16; g.beginPath(); g.moveTo(x0, y0 + 8); g.lineTo(x1, y1 + 8); g.stroke();
     g.setLineDash([26, 40]); g.lineDashOffset = -run % 66; g.strokeStyle = '#3a3c3f'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 7); g.lineTo(x1, y1 + 7); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo(x1, y1 + 1); g.stroke(); void l;
   }
-  // the call to use a hand: a round sign with the tool on it over what is stuck, a ring that fills as the work goes on. Always the same size on the screen
-  function plantCall(j, tool, t) {
-    if (!j) return; const R = Math.min(120, 40 / (view.camZ || 0.5)), y = j.y - R * 1.55 - (j.hand ? R * 1.1 : Math.abs(Math.sin(t * 3.4)) * R * 0.28); if (hid(j.x, y, R)) return;
-    ctx.save(); ctx.translate(j.x, clamp(y, seen.y0 + R * 2.2, 1e9)); ctx.scale(R / 100, R / 100); plantSpr('call' + tool, -112, -112, 112, 150, () => {
-      const g = ctx; g.fillStyle = 'rgba(8,10,18,.35)'; g.beginPath(); g.arc(5, 8, 104, 0, TAU); g.fill(); g.fillStyle = '#16181c'; g.beginPath(); g.moveTo(-34, 84); g.lineTo(34, 84); g.lineTo(0, 142); g.fill(); g.beginPath(); g.arc(0, 0, 104, 0, TAU); g.fill(); g.fillStyle = '#ffcb1f'; g.beginPath(); g.arc(0, 0, 78, 0, TAU); g.fill();
-      g.strokeStyle = '#16181c'; g.fillStyle = '#16181c'; g.lineCap = 'round'; g.lineJoin = 'round'; if (tool === 'bar') { g.beginPath(); g.moveTo(-60, 8); g.lineTo(2, -22); g.lineTo(12, -2); g.lineTo(-50, 28); g.fill(); g.lineWidth = 13; g.beginPath(); g.moveTo(-30, 40); g.lineTo(56, -40); g.stroke(); g.beginPath(); g.moveTo(-4, 24); g.lineTo(22, 56); g.lineTo(-30, 56); g.fill(); }
-      else { g.beginPath(); g.rect(-24, -62, 48, 62); g.fill(); g.beginPath(); g.moveTo(-11, 4); g.lineTo(11, 4); g.lineTo(5, 38); g.lineTo(0, 48); g.lineTo(-5, 38); g.fill(); g.lineWidth = 8; for (const [a, b, c, d] of [[-24, 34, -44, 22], [24, 34, 44, 22], [-20, 52, -36, 60], [20, 52, 36, 60]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } }
-    }, { light: 0 });
-    if (j.work > 0.01) { ctx.strokeStyle = '#8df06a'; ctx.lineWidth = 17; ctx.beginPath(); ctx.arc(0, 0, 91, -Math.PI / 2, -Math.PI / 2 + TAU * j.work); ctx.stroke(); } ctx.restore();
-  }
   // its outline, pulsing, so it is plain which stone is meant
-  function plantMark(b, t, w) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); pathOf(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,203,31,${0.6 + 0.35 * Math.sin(t * 7)})`; ctx.lineWidth = w; ctx.stroke(); ctx.restore(); }
   const swapCtx = (g, f) => { const k = ctx; ctx = g; try { f(); } finally { ctx = k; } };
 
   // ============================================================ the cone crusher
@@ -482,7 +471,8 @@
       drawMan(sim, P.t || 0);
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); unspot(); glintN = 0; if (!RC_X.chips) drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);
-      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 5); plantCall(J, J.tool, sim.time); }
+      head(sim); bowlFront(sim); frameFront(sim); drive(sim); if (o.product !== false) chute(sim); if (o.feed !== false) level(sim); if (o.plate !== false) plate(sim); for (const b of sim.hop) if (b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); // (no mark on a stone that sticks: it can be seen. Ørjan 31.12)
+     
     }
     return { near, motor, backPic, dyn, productBack, feedBack, yardWall, spr };
   })();

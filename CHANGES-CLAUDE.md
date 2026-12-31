@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 31.12.2026 – ingen ringer, og slagknuseren stopper bare når den er tett (Ørjan 02.06; bare beta)
+- Ringen rundt en stein som sitter fast, er borte på slagknuseren, og den gule streken og skiltet på kjegleknuseren og gyratory. Fingeren og ringen på stål på materen er også borte. Rådet i tekstlinja står.
+- Slagknuseren: varmetelleren som slo av motoren mens rotoren gikk for fullt og knuste godt, er borte. Nå mister rotoren fart når den får for mye, og den stopper først når den nesten står (under 16 % av farten i 2 s, `packT` i `src/impactor.js`).
+- Målt over 150 s: mater 220 og 280 går hele tiden på alle tre størrelser. 420 pakker den tett etter 54–102 s. Den starter igjen og tømmer seg på 6–22 s. Noen ganger låser store steiner seg i innløpet på full mater i stedet (HSI-1416, 2 av 5 forsøk): ekte propp, tre til fem slag med slegga får den løs.
+- Uten hydraulikk flyttet koden den største steinen inn mot rotoren og holdt den der til den ble løsnet (`overAt`). Borte.
+
+
 ## 31.12.2026 – slagknuseren: ingen stein holdes fast av koden (Ørjan 01.28, video; bare beta)
 - En stein som sto stille i 5 s ved innløpet, ble frosset der (`stick` fra `stillStep` i `src/msim.js`), og materen stoppet. Nå får den bare ringen og rådet (`mark`), og ringen går bort når steinen flytter seg. Materen går videre.
 - Materens kunstige spark på steiner som hadde låst seg (`flow`), er også fjernet.

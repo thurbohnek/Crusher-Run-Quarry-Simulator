@@ -170,17 +170,6 @@
     }
     const streams = (sim, L) => { for (const b of sim.rocks) if (b.rock.steel) { drawRock(b, L, sim.weather); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); poly(ctx, b.rock.poly.map(q => [q.x, q.y])); ctx.strokeStyle = `rgba(255,140,30,${0.65 + 0.35 * Math.sin(sim.time * 12)})`; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); } };
 
-    // ---------- where to put your finger: a ring round the stuck stone that fills up with the blows, and a finger on steel ----------
-    function handArt(g) {
-      const P = [[0, 0], [9, 0], [12, 4], [12, 34], [16, 30], [23, 30], [26, 34], [30, 32], [36, 33], [39, 38], [44, 38], [48, 43], [48, 66], [42, 82], [40, 92], [8, 92], [5, 80], [-12, 58], [-14, 50], [-8, 46], [-3, 50], [-3, 4]];
-      g.save(); g.translate(22, 10); g.lineJoin = 'round'; poly(g, P.map(([x, y]) => [x + 3, y + 4])); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill(); poly(g, P); g.strokeStyle = '#14161b'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#fff6e2'; g.fill(); g.strokeStyle = 'rgba(20,22,28,.35)'; g.lineWidth = 2; g.beginPath(); for (const x of [13, 25, 37]) { g.moveTo(x, 40); g.lineTo(x, 56); } g.stroke(); g.restore();
-    }
-    function help(sim, Z) {
-      const J = sim.jam, s = sim.scrap, t = performance.now() / 1000, ring = (x, y, r, p, col) => { const w = Math.min(9, 5 / Z), q = r + 5 * Math.sin(t * 6); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(12,13,18,.75)'; ctx.lineWidth = w * 1.9; ctx.beginPath(); ctx.arc(x, y, q, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; if (p === null) ctx.setLineDash([r * 0.42, r * 0.32]); ctx.globalAlpha = p === null ? 1 : 0.55 + 0.4 * Math.sin(t * 6); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; if (p > 0.01) { ctx.strokeStyle = '#8ff07a'; ctx.lineWidth = w * 1.5; ctx.beginPath(); ctx.arc(x, y, q, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, p)); ctx.stroke(); } ctx.lineCap = 'butt'; };
-      const hand = (x, y) => { const k = 0.62 / Z; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); part('hand', '', 0, 0, 82, 116, handArt, { finish: false }); ctx.restore(); };
-      if (s && s.seen && !s.up) { const b = s.b, r = Math.max(34 / Z, b.rock.rad + 10), u = t * 1.4 % 1; ring(b.x, b.y, r, null, '#ff7a3a'); hand(b.x - 22 / Z * 0.62, b.y + (u < 0.35 ? 14 * u / 0.35 : 14) / Z - 14 / Z); }
-      const O = sim.over || J; if (!O || O.b.dead) return; const b = O.b; if (O.kind === 'lump') drawRock(b, light, sim.weather); ring(b.x, b.y, b.rock.rad + 10 / Z, O.p, '#ffc52e');
-    }
     function build(sim) {
       const key = [sim.tier.id, Look.tag, RS, I18N.paint].join('|'); if (key === layK && lay && lay.front) return;
       if (key !== layK || !lay) { if (lay) { free(lay.back); free(lay.front); } X.clear(); layK = key; lay = {}; }
@@ -205,7 +194,7 @@
       drawStacker(sim, L); drawBooth(sim, t); put(lay.back, true);
       drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
-      art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk); help(sim, C.Z);
+      art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk);
       ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt); ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (L.dark > 0.01) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, C, L.dark); }
       const vk = cv.width + 'x' + cv.height + Look.tag; if (vk !== vigK) { vigK = vk; drop(vig); vig = off(cv.width, cv.height); const g = vig.getContext('2d'), w = cv.width, h = cv.height, r = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, Look.on ? 'rgba(10,12,24,.32)' : 'rgba(0,0,0,.42)'); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, w, h); g.fillStyle = r; g.fillRect(0, 0, w, h); }

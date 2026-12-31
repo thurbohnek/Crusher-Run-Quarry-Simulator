@@ -1985,7 +1985,7 @@ texts: {
 'The bar cannot shift steel. Use the chain.': 'Łom nie ruszy stali. Użyj łańcucha.',
 'A block is stuck. Pick Breaker and hold your finger on it.': 'Bryła utknęła. Wybierz „Młot” i przytrzymaj na niej palec.',
 'A block is stuck. Pick Sledge and hit the top of it until it splits.': 'Bryła utknęła. Wybierz „Młot” i uderzaj od góry, aż pęknie.',
-'Now the pry bar: push the marked stone loose. Or lift it out with the chain.': 'Teraz łom: poluzuj zaznaczony kamień. Albo wyciągnij go łańcuchem.',
+'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.': 'Teraz łom: poluzuj zaklinowany kamień. Albo wyciągnij go łańcuchem.',
 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.': 'Płyta się zaklinowała. Zatrzymaj maszynę i użyj łomu albo łańcucha.',
 'Stop the machine first. Without hydraulics the gap is changed by hand.': 'Najpierw zatrzymaj maszynę. Bez hydrauliki szczelinę zmienia się ręcznie.',
 'Stop and lock out the crusher before going into the machine with the pry bar.': 'Zatrzymaj i zablokuj kruszarkę, zanim włożysz łom do maszyny.',

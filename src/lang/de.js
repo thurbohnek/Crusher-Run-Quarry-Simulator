@@ -1093,7 +1093,7 @@ texts: {
 'The bar cannot shift steel. Use the chain.': 'Mit der Stange bewegt sich Stahl nicht. Nimm die Kette.',
 'A block is stuck. Pick Breaker and hold your finger on it.': 'Ein Block steckt fest. Wähle „Hammer“ und halte den Finger darauf.',
 'A block is stuck. Pick Sledge and hit the top of it until it splits.': 'Ein Block steckt fest. Wähle „Hammer“ und schlag oben darauf, bis er bricht.',
-'Now the pry bar: push the marked stone loose. Or lift it out with the chain.': 'Jetzt die Stange: Drück den markierten Stein los. Oder heb ihn mit der Kette heraus.',
+'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.': 'Jetzt die Stange: Drück den festsitzenden Stein los. Oder heb ihn mit der Kette heraus.',
 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.': 'Eine Platte sitzt fest. Halte die Maschine an, dann nimm Stange oder Kette.',
 'Stop the machine first. Without hydraulics the gap is changed by hand.': 'Halte erst die Maschine an. Ohne Hydraulik wird der Spalt von Hand verstellt.',
 'Stop and lock out the crusher before going into the machine with the pry bar.': 'Halte den Brecher an und sichere ihn, bevor du mit der Stange in die Maschine gehst.',

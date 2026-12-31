@@ -1987,7 +1987,7 @@ texts: {
 'The bar cannot shift steel. Use the chain.': 'Ломом сталь не сдвинуть. Возьми цепь.',
 'A block is stuck. Pick Breaker and hold your finger on it.': 'Глыба застряла. Выбери «Молот» и держи на ней палец.',
 'A block is stuck. Pick Sledge and hit the top of it until it splits.': 'Глыба застряла. Выбери «Кувалда» и бей по верхушке, пока она не расколется.',
-'Now the pry bar: push the marked stone loose. Or lift it out with the chain.': 'Теперь лом: сдвинь отмеченный камень. Или вынь его цепью.',
+'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.': 'Теперь лом: сдвинь застрявший камень. Или вынь его цепью.',
 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.': 'Плиту заклинило. Останови машину, потом возьми лом или цепь.',
 'Stop the machine first. Without hydraulics the gap is changed by hand.': 'Сначала останови машину. Без гидравлики щель меняют вручную.',
 'Stop and lock out the crusher before going into the machine with the pry bar.': 'Останови и заблокируй дробилку, прежде чем лезть в машину с ломом.',

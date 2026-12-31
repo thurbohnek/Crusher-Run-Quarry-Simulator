@@ -233,7 +233,7 @@
       apron(sim); belt(sim, sim._run); signs(sim); truck(sim, L, w); const low = seen.y1 > 1180 ? sim.trap : []; drawRockShadows({ rocks: low.length ? sim.rocks.concat(low) : sim.rocks }, L);
       for (const b of low) drawRock(b, L, w); for (const p of sim.fly) drawRock(p, L, w); drawGrains(sim.parts, L); for (const b of low) if (b.rock.steel) steelMark(sim, b); pocket(sim);
       for (const b of sim.rocks) drawRock(b, L, w); for (const b of sim.rocks) if (b.rock.steel) steelMark(sim, b);
-      mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); if (sim.has('breaker')) breaker(sim); const J = sim.jam; if (J) { plantMark(J.b, sim.time, 9); plantCall(J, J.tool, sim.time); } drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
+      mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); if (sim.has('breaker')) breaker(sim); drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
     }
     return { near, dyn };
   })();

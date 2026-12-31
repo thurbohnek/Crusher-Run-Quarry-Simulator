@@ -1979,7 +1979,7 @@ texts: {
 'The bar cannot shift steel. Use the chain.': 'La leva non smuove il ferro. Usa la catena.',
 'A block is stuck. Pick Breaker and hold your finger on it.': 'Un blocco è incastrato. Scegli «Martello» e tienici sopra il dito.',
 'A block is stuck. Pick Sledge and hit the top of it until it splits.': 'Un blocco è incastrato. Scegli «Mazza» e colpiscilo in cima finché si spacca.',
-'Now the pry bar: push the marked stone loose. Or lift it out with the chain.': 'Ora la leva: smuovi la pietra segnata. Oppure tirala fuori con la catena.',
+'Now the pry bar: push the stuck stone loose. Or lift it out with the chain.': 'Ora la leva: smuovi la pietra incastrata. Oppure tirala fuori con la catena.',
 'A slab is wedged fast. Stop the machine, then use the pry bar or the chain.': 'Una lastra è incastrata. Ferma la macchina, poi usa la leva o la catena.',
 'Stop the machine first. Without hydraulics the gap is changed by hand.': "Prima ferma la macchina. Senza idraulica l'apertura si cambia a mano.",
 'Stop and lock out the crusher before going into the machine with the pry bar.': 'Ferma e blocca il frantoio prima di entrare nella macchina con la leva.',
