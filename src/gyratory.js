@@ -141,7 +141,7 @@ class GyrSim {
   // a block of the shot rock, mm: how coarse goes by the blast plan (Sim.blastSpec), and the biggest by the truck that carries it. (EST: what is under 170 mm is in the grains)
   blockMm() { const B = this.blast, n = B.n || 1.4, x50 = 300 * Math.pow(B.f || 1, 0.35); return clamp(x50 / Math.pow(Math.LN2, 1 / n) * Math.pow(-Math.log(1 - this.rng() * 0.999), 1 / n), 170, Math.max(400, B.maxMm || 1336)); }
   makeLoad() {
-    const u = this.rng, L = [], area0 = 430000 * GyrSim.LORRY[this.lorry]; let A = 0;
+    const u = this.rng, L = [], area0 = 250000 * GyrSim.LORRY[this.lorry]; let A = 0;
     while (A < area0 && L.length < 44) { const d = this.blockMm(); if (d >= this.sortMm) { this.D.armourT = (this.D.armourT || 0) + 2.7 * 0.55 * Math.pow(d / 1000, 3); A += 2000; continue; } if (L.length > 2 && Math.pow(d / this.mmpx, 2) * 0.72 > (area0 - A) * 1.6) { A += 4000; continue; } L.push({ d, big: d > 1066 ? 1 : 0 }); A += Math.pow(d / this.mmpx, 2) * 0.72; }
     L.sort((a, b) => a.d - b.d); const M = []; for (const it of L) M.splice(Math.floor(u() * (M.length + 1)), 0, it);
     for (const it of M) { const fol = u() * Math.PI; it.poly = Poly.simplify(Rocks.genBlockPoly(it.d / 2 / this.mmpx, it.mat = this.pickMat(), u, fol), 2.4, 0.015); it.fol = fol; it.a = u() * TAU; it.r = Poly.radius(it.poly); it.id = (u() * 1e6) | 0; }
@@ -361,7 +361,7 @@ class GyrSim {
     if (this.stepN % 2 === 0) this.partStep(dt * 2); if (this.stepN % 6 === 0) { this.meters(dt * 6); this.rate(dt * 6); } if (this.stepN % 30 === 0) this.watch();
   }
 }
-GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.BRIM = 0.96; GyrSim.BITE = 0.34; GyrSim.OVER = 7;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
+GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.BRIM = 0.9; GyrSim.BITE = 0.34; GyrSim.OVER = 7;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
 GyrSim.LORRY = [0.3, 0.5, 0.75, 1]; GyrSim.HAUL = [4, 7, 10, 13];   // tractor, 25, 40 and 60 t: how much they bring, and with only one of them how long he is away. LK: their size in the picture. COOL: the overload relay, s
 for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'mainCrack', 'workCrack', 'crackCells', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
 for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'pickMat', 'unput']) GyrSim.prototype[k] = ConeSim.prototype[k];
