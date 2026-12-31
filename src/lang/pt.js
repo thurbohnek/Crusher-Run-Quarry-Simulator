@@ -39,7 +39,7 @@ texts: {
 'Sub-base 0/63': 'Sub-base 0/63',
 'Base course 0/32': 'Brita graduada 0/32',
 'Aggregate 32/63': 'Brita 32/63',
-'Rock fill 63/120': 'Rachão 63/120',
+'Rock fill 63/120': 'Rachão 63/120', 'Rock fill 120/250': 'Rachão 120/250',
 'Crusher dust 0/4': 'Pó de pedra 0/4',
 'Chippings 4/8': 'Pedrisco 4/8',
 'Aggregate 8/16': 'Brita 8/16',

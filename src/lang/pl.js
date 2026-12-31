@@ -21,8 +21,8 @@ months3: ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź',
 date: '{D}, {d} {M} {y}', date3: '{D} {d} {M}', plural: 'pl',
 // products and machines in the genitive (300 t niesortu) and the accusative (daje podbudowę), quarries in the genitive and the locative (w Północnej Grani)
 forms: {
-gen: { 'Crusher run 0/250': 'niesortu 0/250', 'Crusher run 0/120': 'niesortu 0/120', 'Crusher run 0/90': 'niesortu 0/90', 'Sub-base 0/63': 'podbudowy 0/63', 'Base course 0/32': 'mieszanki 0/32', 'Aggregate 32/63': 'tłucznia 32/63', 'Rock fill 63/120': 'kamienia łamanego 63/120', 'Crusher dust 0/4': 'miału 0/4', 'Chippings 4/8': 'grysu 4/8', 'Aggregate 8/16': 'grysu 8/16', 'Aggregate 16/32': 'grysu 16/32', 'Manufactured sand 0/2': 'piasku łamanego 0/2', 'Fill 0/63 (scalpings)': 'zasypki 0/63 (odsiew)', 'Armourstone 1–6 t': 'kamienia hydrotechnicznego 1–6 t', 'Rockside Quarry': 'kamieniołomu Rockside', 'Northern Ridge': 'Północnej Grani', 'Harbour Cliffs': 'Portowych Klifów', 'Black Fell': 'Czarnego Grzbietu' },
-acc: { 'Crusher run 0/250': 'niesort 0/250', 'Crusher run 0/120': 'niesort 0/120', 'Crusher run 0/90': 'niesort 0/90', 'Sub-base 0/63': 'podbudowę 0/63', 'Base course 0/32': 'mieszankę 0/32', 'Aggregate 32/63': 'tłuczeń 32/63', 'Rock fill 63/120': 'kamień łamany 63/120', 'Crusher dust 0/4': 'miał 0/4', 'Chippings 4/8': 'grys 4/8', 'Aggregate 8/16': 'grys 8/16', 'Aggregate 16/32': 'grys 16/32', 'Manufactured sand 0/2': 'piasek łamany 0/2', 'Fill 0/63 (scalpings)': 'zasypkę 0/63 (odsiew)', 'Armourstone 1–6 t': 'kamień hydrotechniczny 1–6 t', 'the VSI sand crusher': 'kruszarkę VSI do piasku', 'cone crusher': 'kruszarkę stożkową', 'impact crusher': 'kruszarkę udarową', 'VSI sand crusher': 'kruszarkę VSI do piasku' },
+gen: { 'Crusher run 0/250': 'niesortu 0/250', 'Crusher run 0/120': 'niesortu 0/120', 'Crusher run 0/90': 'niesortu 0/90', 'Sub-base 0/63': 'podbudowy 0/63', 'Base course 0/32': 'mieszanki 0/32', 'Aggregate 32/63': 'tłucznia 32/63', 'Rock fill 63/120': 'kamienia łamanego 63/120', 'Rock fill 120/250': 'kamienia łamanego 120/250', 'Crusher dust 0/4': 'miału 0/4', 'Chippings 4/8': 'grysu 4/8', 'Aggregate 8/16': 'grysu 8/16', 'Aggregate 16/32': 'grysu 16/32', 'Manufactured sand 0/2': 'piasku łamanego 0/2', 'Fill 0/63 (scalpings)': 'zasypki 0/63 (odsiew)', 'Armourstone 1–6 t': 'kamienia hydrotechnicznego 1–6 t', 'Rockside Quarry': 'kamieniołomu Rockside', 'Northern Ridge': 'Północnej Grani', 'Harbour Cliffs': 'Portowych Klifów', 'Black Fell': 'Czarnego Grzbietu' },
+acc: { 'Crusher run 0/250': 'niesort 0/250', 'Crusher run 0/120': 'niesort 0/120', 'Crusher run 0/90': 'niesort 0/90', 'Sub-base 0/63': 'podbudowę 0/63', 'Base course 0/32': 'mieszankę 0/32', 'Aggregate 32/63': 'tłuczeń 32/63', 'Rock fill 63/120': 'kamień łamany 63/120', 'Rock fill 120/250': 'kamień łamany 120/250', 'Crusher dust 0/4': 'miał 0/4', 'Chippings 4/8': 'grys 4/8', 'Aggregate 8/16': 'grys 8/16', 'Aggregate 16/32': 'grys 16/32', 'Manufactured sand 0/2': 'piasek łamany 0/2', 'Fill 0/63 (scalpings)': 'zasypkę 0/63 (odsiew)', 'Armourstone 1–6 t': 'kamień hydrotechniczny 1–6 t', 'the VSI sand crusher': 'kruszarkę VSI do piasku', 'cone crusher': 'kruszarkę stożkową', 'impact crusher': 'kruszarkę udarową', 'VSI sand crusher': 'kruszarkę VSI do piasku' },
 loc: { 'Rockside Quarry': 'kamieniołomie Rockside', 'Northern Ridge': 'Północnej Grani', 'Harbour Cliffs': 'Portowych Klifach', 'Black Fell': 'Czarnym Grzbiecie' }
 },
 texts: {
@@ -44,7 +44,7 @@ texts: {
 'Sub-base 0/63': 'Podbudowa 0/63',
 'Base course 0/32': 'Mieszanka 0/32',
 'Aggregate 32/63': 'Tłuczeń 32/63',
-'Rock fill 63/120': 'Kamień łamany 63/120',
+'Rock fill 63/120': 'Kamień łamany 63/120', 'Rock fill 120/250': 'Kamień łamany 120/250',
 'Crusher dust 0/4': 'Miał 0/4',
 'Chippings 4/8': 'Grys 4/8',
 'Aggregate 8/16': 'Grys 8/16',

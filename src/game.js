@@ -285,9 +285,10 @@
   }
   const stockOpen = () => $('hStock').getAttribute('aria-expanded') === 'true';
   function stockTick(B) { if (!stockOpen()) return; const h = stockHTML(B); if (h !== stockShown) $('stockB').innerHTML = stockShown = h; }   // every 2 s with the orders, and only while it is open
-  function stockSet(on) { if (on === stockOpen()) return; $('hStock').setAttribute('aria-expanded', on); $('stockP').classList.toggle('hidden', !on); if (on) { ordListSet(false); stockShown = ''; stockTick(); $('stockP').scrollTop = 0; } }
+  function stockSet(on) { if (on === stockOpen()) return; for (const i of ['hStock', 'bStock']) $(i).setAttribute('aria-expanded', on); $('stockP').classList.toggle('hidden', !on); if (on) { ordListSet(false); stockShown = ''; stockTick(); $('stockP').scrollTop = 0; } }
   const stockTap = () => { if (mode !== 'shift' || paused) return; Sound.ui('click'); stockSet(!stockOpen()); };
   $('hStock').onclick = stockTap; $('hStock').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); stockTap(); } };
+  $('bStock').onclick = stockTap;
   $('bStockX').onclick = () => stockSet(false);
   function ordListSet(on) { const el = $('goal'); clearTimeout(goalOpenT); el.classList.remove('open'); el.classList.toggle('list', on); ordList(); placeGoal(); }
   $('goal').onclick = () => { if ($('goal').classList.contains('list')) { ordListSet(false); return; } if (ordB.length > 1) { Sound.ui('click'); ordListSet(true); return; }
@@ -500,7 +501,7 @@
     clearNotices(); mode = 'title'; paused = false; Render.resetView();
     $('goal').classList.add('hidden'); $('bOT').classList.add('hidden'); tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;   // (a toast still current here blocked every later toast)
     if (!sim || !sim.demo) sim = demoSim();
-    show('hud', false); show('gauges', false); show('tools', false); show('bView', false);
+    show('hud', false); show('gauges', false); show('tools', false); show('bView', false); show('bStock', false);
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
     const cont = save && !save.over;
     ov.innerHTML = `<div class="pad" style="margin-top:auto">
@@ -571,7 +572,7 @@
   function office() {
     mode = 'office'; paused = false; Render.resetView();
     if (!sim || !sim.demo) sim = demoSim();
-    show('hud', false); show('gauges', false); show('tools', false); show('bView', false);
+    show('hud', false); show('gauges', false); show('tools', false); show('bView', false); show('bStock', false);
     if (save.offersDay !== save.day && save.offers.length < 2) Career.genOffers(save);
     Career.ensureOffer(save);
     goalsTick(null);
@@ -1435,7 +1436,7 @@
     shiftT = 0; lastLoadT = 0; otAsked = false; otOn = false; otEnd = OT_MAX; $('bOT').classList.add('hidden'); paused = false; sl = null; br = null; autoFeed = !!save.autoFeed && !!save.tut.coachShift; tool = null;
     mode = 'shift'; qShift();
     $('ovMain').classList.add('hidden');
-    show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
+    show('hud', true); show('gauges', true); show('tools', true); show('bView', true); show('bStock', true);
     st = null; coneRun = null; if (!atCone) prepDrop(); if (atCone) { sim.D.at = 'cone'; try { coneOpen(); } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'cone shift' }); if (st) { st.broken = true; staClose(true); staHome(); } toast('The cone is being serviced today. You run the jaw.', 4200, 'bad'); shiftAt('jaw'); return; } }
     if (!st) setTool(null); updateTools(); feedUi(); spdUi(); ordListSet(false); stockSet(false); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
@@ -1506,7 +1507,7 @@
     if (got.length) Sound.ui('goal');
     if (rep.income > 0) setTimeout(() => Sound.ui('cash'), 500);
     Career.store(save); Career.clearShift();   // in this order: the day has moved on before the checkpoint goes
-    show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
+    show('hud', false); show('gauges', false); show('tools', false); show('bView', false); show('bStock', false); $('goal').classList.add('hidden');
     studioEv('shift', { day: rep.day || save.day, t: Math.round(rep.tonnes * 10) / 10, net: Math.round(rep.netDay - (rep.grants || 0)), money: Math.round(save.money), early: early ? 1 : 0, left: note ? 1 : 0, ot: Math.round((rep.otHours || 0) * 10) / 10, goals: got.map(g => g.id), over: save.over ? 1 : 0 });
     showReport(rep, early);
     /* only on good shifts (Ørjan 5.12): never after a loss-making day or the day the bank pulled the plug, never over a card */
@@ -1521,7 +1522,7 @@
   function finale() {
     mode = 'finale'; paused = false; pendingFinale = false;
     if (!save.finalShown) { save.finalShown = 1; Career.store(save); }
-    show('hud', false); show('gauges', false); show('tools', false); show('bView', false); $('goal').classList.add('hidden');
+    show('hud', false); show('gauges', false); show('tools', false); show('bView', false); show('bStock', false); $('goal').classList.add('hidden');
     tq.length = 0; clearTimeout(toastT); $('toast').classList.remove('show'); tCur = null;
     const s2 = JSON.parse(JSON.stringify(save));
     let d = save.day; for (let i = 0; i < 90; i++) { const w = Career.weather(save, save.day + i); if (w.kind === 'sun' || w.kind === 'clear') { d = save.day + i; break; } }
@@ -1799,24 +1800,19 @@
     const ov = $('ovMain'); ov.className = 'ov clear'; ov.classList.remove('hidden');
     // the HUD shortens the date and may cut the weather with … next to a long state chip: here it is in full
     const wName = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[weather.kind] || '';
-    ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Pause</h2>
+    ov.innerHTML = `<div class="pad pmenu"><h2>Pause</h2>
       <span class="lab" id="pDate">${cap(Career.dateStr(save.day))} · ${wName}${wName ? ', ' : ''}${weather.temp} °C</span>
-      <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bStockM">Stockpile</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${sndLabel(soundOn())}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
-      ${st && kitParts(st.id).length ? `<span class="lab">Parts for the ${shortOf(st.id)}</span><div class="row" id="pKit">${kitParts(st.id).map(o => `<button class="btn sm" data-kit="${o.part}" ${save.money >= o.price ? '' : 'disabled'}>${o.name} · ${kr(o.price)}</button>`).join('')}</div>` : ''}
-      <span class="lab">Graphics</span>
-      <div class="row" id="pLook">${['new', 'classic'].map(k => `<button class="btn sm ${Look.on === (k === 'new') ? 'pri' : ''}" data-lookp="${k}">${k === 'new' ? 'New' : 'Classic'}</button>`).join('')}</div>
-      <span class="lab">Speed</span>
-      <div class="row">${SPEEDS.map(([v, n]) => `<button class="btn sm ${(save.speed === 2 ? 2 : 1) === v ? 'pri' : ''}" data-spd="${v}">${n}</button>`).join('')}</div>
-      <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;
+      <button class="btn pri" id="bRes">Continue</button>
+      <div class="pgrid"><button class="btn" id="bStockM">Stockpile</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn" id="bSnd2">${sndLabel(soundOn())}</button></div>
+      ${st && kitParts(st.id).length ? `<span class="lab">Parts for the ${shortOf(st.id)}</span><div class="pgrid" id="pKit">${kitParts(st.id).map(o => `<button class="btn sm" data-kit="${o.part}" ${save.money >= o.price ? '' : 'disabled'}>${o.name} · ${kr(o.price)}</button>`).join('')}</div>` : ''}
+      <button class="btn pend" id="bEnd">End shift now</button>
+      <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;   // (the look, the test sound and the rest are in Settings; the speed is the button beside Pause)
     $('bRes').onclick = () => { paused = false; ov.classList.add('hidden'); };
     { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(shiftT < DAY_LEN); }; }   // after 15:00 (overtime) it did not end early
     $('bStockM').onclick = () => { ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Stockpile</h2>${stockHTML()}<div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`; ov.scrollTop = 0; $('bBk').onclick = pauseMenu; };
     $('bHB').onclick = () => handbook(() => pauseMenu());
     $('bSetP').onclick = () => settings(() => pauseMenu());
-    ov.querySelectorAll('[data-lookp]').forEach(x => x.onclick = () => { ov.querySelectorAll('[data-lookp]').forEach(y => y.classList.toggle('pri', y === x)); setTimeout(() => setLook(x.dataset.lookp), 30); });   // the button answers first: the picture behind the menu is painted anew
     ov.querySelectorAll('[data-kit]').forEach(x => x.onclick = () => { if (!st || !tapOk() || Career.buyKit(save, st.id, x.dataset.kit) !== 'ok') return; Sound.ui('cash'); Career.store(save); st.sim.kit = kitOf(st.id); kitUp(st.sim); staBuild(); I18N.flush(); pauseMenu(); });
-    ov.querySelectorAll('[data-spd]').forEach(x => x.onclick = () => { save.speed = +x.dataset.spd; Career.store(save); spdUi(); pauseMenu(); });
-    $('bSndT').onclick = () => { Sound.test(); setTimeout(() => { const st = Sound.state; const el = $('sndSt'); if (el) el.textContent = st === 'running' ? 'You should hear two short notes. If not, turn up the media volume on your phone.' : 'Sound is blocked by the browser (' + st + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     $('bSnd2').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd2').textContent = sndLabel(v); };
   }
   // Android back button (studio kit 70-app.js calls hooks.back; false = the app is minimised). One level back on every
@@ -2316,6 +2312,7 @@
   const feedOf = (id) => { if (plant && mode === 'shift') return Plant.of(plant, id).feed; const f = Stations.from(Object.keys(Stations.places(save)), id); return { top: f.length ? Math.max(...f.map(topOf)) : 0, tph: 0, empty: false, bin: 0.8, from: f }; };
   // under the strip and the overtime pill, whichever is lower
   function staPlace() {
+    { const o = $('bStock'); if (o.getClientRects().length) { const W = wrap.getBoundingClientRect(), k = W.width / 720, low = Math.max(...['hud', 'goal'].map(i => $(i).getClientRects().length ? $(i).getBoundingClientRect().bottom : 0)); o.style.top = low - W.top + 8 * k + 'px'; } }   // Stockpile: the pill at the right, under the strip
     { const o = $('bOT'); o.style.top = ''; if (!o.classList.contains('hidden') && !$('goal').classList.contains('hidden')) { const W = wrap.getBoundingClientRect(), g = $('goal').getBoundingClientRect().bottom, k = W.width / 720; if (g && o.getBoundingClientRect().top < g + 4 * k) o.style.top = (g - W.top + 8 * k) + 'px'; } }   // the overtime pill keeps under an unfolded strip
     const b = $('plantMap'); if (b.classList.contains('hidden')) { if (st) staLayout(); return; }
     const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.classList.contains('hidden') ? 0 : e.getBoundingClientRect().bottom - w.top; };

@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 31.12.2026 (sent): Sikteverket lønner seg, ryddet pausemeny, lagerknapp (bare beta)
+- **Sikteverket**: steinen over 120 mm ble solgt som sprengstein, så på PE-600 til PE-1500 tjente man mindre på å sikte enn på å selge alt i én haug. Nå er 120–250 mm et eget produkt, «Rock fill 120/250» (bare den lange økonomien), og ordrene på siktet stein betaler litt bedre på de tre minste kjeftene (`PREM`). Målt over 60 dager: sikteverk +10 til +20 %, med kjegle +19 til +64 % mot uten. Sen økonomi med kjegle på PE-1500 er som før. `test/screen_pays_test.js`.
+- **Pausemenyen**: Continue øverst, fire like knapper under, End shift for seg selv nederst. Grafikk, hastighet og «Test sound» er tatt bort der (de to første finnes i Settings og ved siden av Pause, lydprøven i Settings).
+- **Stockpile** er en egen knapp i spillet, under «Show all». Haugmerket ved «Delivered today» er borte, men tallet kan fortsatt trykkes på.
+
 ## 31.12.2026 (kveld): Auto er en egen knapp (bare beta)
 - «Auto» lå som et merke oppå «Tip load» og ble tatt for pynt. Nå er det en egen knapp ved siden av, med en bryter som står på eller av, ved kjeften, kjeglen og de andre maskinene med verktøy. Ett trykk sier hva som skjer. Er styringen ikke kjøpt, står det en lås og prisen.
 - Tasten A slår Auto av og på også ved kjeglen (før tippet den et lass der).

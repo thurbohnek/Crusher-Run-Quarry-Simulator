@@ -38,7 +38,7 @@ texts: {
 'Sub-base 0/63': 'Subbase 0/63',
 'Base course 0/32': 'Base 0/32',
 'Aggregate 32/63': 'Grava 32/63',
-'Rock fill 63/120': 'Piedra gruesa 63/120',
+'Rock fill 63/120': 'Piedra gruesa 63/120', 'Rock fill 120/250': 'Piedra gruesa 120/250',
 'Crusher dust 0/4': 'Polvo de piedra 0/4',
 'Chippings 4/8': 'Gravilla 4/8',
 'Aggregate 8/16': 'Gravilla 8/16',

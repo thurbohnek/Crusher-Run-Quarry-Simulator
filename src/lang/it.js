@@ -18,7 +18,7 @@ months: ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio',
 months3: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
 date: '{D} {d} {M} {y}', date3: '{D} {d} {M}', plural: 'one',
 // products inside a sentence: small first letter
-forms: { low: { 'Shot rock': 'roccia abbattuta', 'Crusher run 0/250': 'misto frantumato 0/250', 'Crusher run 0/120': 'misto frantumato 0/120', 'Crusher run 0/90': 'misto frantumato 0/90', 'Sub-base 0/63': 'sottofondo 0/63', 'Base course 0/32': 'stabilizzato 0/32', 'Aggregate 32/63': 'pietrisco 32/63', 'Rock fill 63/120': 'pezzame 63/120', 'Crusher dust 0/4': 'polvere di frantoio 0/4', 'Chippings 4/8': 'graniglia 4/8', 'Aggregate 8/16': 'pietrischetto 8/16', 'Aggregate 16/32': 'pietrisco 16/32', 'Manufactured sand 0/2': 'sabbia frantumata 0/2', 'Fill 0/63 (scalpings)': 'riempimento 0/63 (prevaglio)', 'Armourstone 1–6 t': 'massi da scogliera 1–6 t' } },
+forms: { low: { 'Shot rock': 'roccia abbattuta', 'Crusher run 0/250': 'misto frantumato 0/250', 'Crusher run 0/120': 'misto frantumato 0/120', 'Crusher run 0/90': 'misto frantumato 0/90', 'Sub-base 0/63': 'sottofondo 0/63', 'Base course 0/32': 'stabilizzato 0/32', 'Aggregate 32/63': 'pietrisco 32/63', 'Rock fill 63/120': 'pezzame 63/120', 'Rock fill 120/250': 'pezzame 120/250', 'Crusher dust 0/4': 'polvere di frantoio 0/4', 'Chippings 4/8': 'graniglia 4/8', 'Aggregate 8/16': 'pietrischetto 8/16', 'Aggregate 16/32': 'pietrisco 16/32', 'Manufactured sand 0/2': 'sabbia frantumata 0/2', 'Fill 0/63 (scalpings)': 'riempimento 0/63 (prevaglio)', 'Armourstone 1–6 t': 'massi da scogliera 1–6 t' } },
 texts: {
 // ---------- names that stay ----------
 /* the name of the game: keep */ 'Crusher': 'Crusher',
@@ -38,7 +38,7 @@ texts: {
 'Sub-base 0/63': 'Sottofondo 0/63',
 'Base course 0/32': 'Stabilizzato 0/32',
 'Aggregate 32/63': 'Pietrisco 32/63',
-'Rock fill 63/120': 'Pezzame 63/120',
+'Rock fill 63/120': 'Pezzame 63/120', 'Rock fill 120/250': 'Pezzame 120/250',
 'Crusher dust 0/4': 'Polvere di frantoio 0/4',
 'Chippings 4/8': 'Graniglia 4/8',
 'Aggregate 8/16': 'Pietrischetto 8/16',

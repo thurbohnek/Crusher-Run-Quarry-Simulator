@@ -4,8 +4,8 @@ const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'si
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 const seq = (x) => { x = x * 7919 + 13; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; };
 const AVG = [330, 1000, 2300, 4200, 6500], CSS = [70, 110, 150, 225, 255], N = 4, S = { sikt: true }, K = { sikt: true, kjegle: true }, I = { sikt: true, hsi: true };
-// [tier, plant, name, income a day with the old order sizes (same seeds, game money)]
-const PLANTS = [[0, {}, 'no screen', 50047], [0, S, 'screen', 53068], [1, {}, 'no screen', 154126], [1, S, 'screen', 154739], [1, K, 'cone', 168708], [2, {}, 'no screen', 357767], [2, S, 'screen', 322488], [2, K, 'cone', 384654], [2, I, 'impact', 405214], [2, { ...K, lines: 2 }, 'cone, 2 lines', 893122], [3, S, 'screen', 386529], [3, K, 'cone', 716434], [3, { ...K, lines: 2, sales: true }, 'cone, 2 lines, sales', 1717167], [4, K, 'cone', 1119693], [4, { ...K, lines: 2 }, 'cone, 2 lines', 2533614]];
+// [tier, plant, name, income a day (same seeds, game money), 31.12.2026 when screening was made to pay (screen_pays_test.js)]
+const PLANTS = [[0, {}, 'no screen', 50047], [0, S, 'screen', 51531], [1, {}, 'no screen', 151800], [1, S, 'screen', 162902], [1, K, 'cone', 193534], [2, {}, 'no screen', 348020], [2, S, 'screen', 421235], [2, K, 'cone', 466969], [2, I, 'impact', 510051], [2, { ...K, lines: 2 }, 'cone, 2 lines', 1032403], [3, S, 'screen', 673928], [3, K, 'cone', 778528], [3, { ...K, lines: 2, sales: true }, 'cone, 2 lines, sales', 1739199], [4, K, 'cone', 1116045], [4, { ...K, lines: 2 }, 'cone, 2 lines', 2407773]];
 function career(tier, up, seed) {
   const r = seq(seed), real = Math.random; Math.random = seq(seed + 99); const s = C.newGame('x'); s.seed = seed * 101; s.day = 10; s.stats.days = 9; s.rep = 60; s.tier = tier; s.css = CSS[tier]; s.up.dust = true; Object.assign(s.up, up); s.up.loader = Math.min(tier, 3); s.prodAvg = AVG[tier]; s.stats.totalT = 20000; s.grand = { state: 'declined', day: 1e6 };
   const o = { inc: 0, off: 0, can: 0, min: 1e9 }, seen = new Set();

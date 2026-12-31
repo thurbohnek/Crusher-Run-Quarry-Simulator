@@ -12,7 +12,7 @@
    ============================================================ */
 const Learn = (() => {
   const C = { a: '#c9a26a', b: '#9aa3ab', c: '#7f8a94', d: '#5f6972', ok: '#8fc46a', warn: '#ffd000', bad: '#e1412a', ink: '#f1ece2', steel: '#3d6d9a', plate: '#8a8a84' };
-  const COLOR = { f02: '#ead9a8', f04: '#d8bd84', f032: '#c9a26a', f48: '#bfb08a', f816: '#a9b0a8', f1632: '#94a3ae', f3263: '#7d93a8', f63120: '#64798f', spreng: '#565b66' };
+  const COLOR = { f02: '#ead9a8', f04: '#d8bd84', f032: '#c9a26a', f48: '#bfb08a', f816: '#a9b0a8', f1632: '#94a3ae', f3263: '#7d93a8', f63120: '#64798f', f120250: '#5c6c80', spreng: '#565b66' };
   // a stone of size r at x, y; k: which of a few outlines
   const stone = (x, y, r, k = 0, f = C.b) => { const n = 7, p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + k, q = r * (0.82 + 0.26 * Math.abs(Math.sin(i * 2.3 + k * 1.7))); p.push((x + Math.cos(a) * q).toFixed(1) + ',' + (y + Math.sin(a) * q).toFixed(1)); } return `<polygon points="${p.join(' ')}" fill="${f}" stroke="#15171a" stroke-width="2"/>`; };
   const heap = (x, y, w, r, f) => { let o = ''; const n = Math.max(2, Math.round(w / (r * 1.7))); for (let row = 0; row < n; row++) for (let i = 0; i < n - row; i++) o += stone(x - w / 2 + (i + 0.5 + row / 2) * w / n, y - r - row * r * 1.45, r, i + row * 3, f); return o; };

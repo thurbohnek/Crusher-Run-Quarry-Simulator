@@ -18,6 +18,8 @@ const PRODUCTS = {
   f032: { name: 'Base course 0/32', spec: 'screened', price: 136, demand: 210 },
   f3263: { name: 'Aggregate 32/63', spec: 'screened', price: 150, demand: 110 },
   f63120: { name: 'Rock fill 63/120', spec: 'screened', price: 130, demand: 100 },
+  // what a screen without a secondary crusher takes out above 120 mm (econ 6). It was sold as shot rock, and screening paid less than one unscreened pile (31.12.2026)
+  f120250: { name: 'Rock fill 120/250', spec: 'screened', price: 140, demand: 100 },
   f04: { name: 'Crusher dust 0/4', spec: 'crushed and screened', price: 112, demand: 90 },
   f48: { name: 'Chippings 4/8', spec: 'crushed and screened', price: 199, demand: 55 },
   f816: { name: 'Aggregate 8/16', spec: 'crushed and screened', price: 150, demand: 120 },
@@ -547,16 +549,17 @@ const Career = (() => {
   }
   function allInKey(top) { return top <= 63 ? 'k063' : top <= 90 ? 'k090' : top <= 120 ? 'k0120' : top <= 250 ? 'k0250' : 'spreng'; }
   function canMake(s) { const m = canMake0(s); return s.up.grapple ? m.concat(['armour']) : m; }   // armourstone: econ 6, sorted at the face
+  const jawScreened = (s) => ['f032', 'f3263', 'f63120'].concat(ek(s) > 1 ? ['f120250'] : []);   // the jaw's stone through the screens, nothing crushed again
   function canMake0(s) {
     if (past(s)) return ALLIN.concat(canMake0(screened(s)));   // (screening again is one tap away)
-    const m = coarseMode(s); if (m === 'sell') return ['f032', 'f3263', 'f63120'];
+    const m = coarseMode(s); if (m === 'sell') return jawScreened(s);
     if (s.up.kjegle || s.up.hsi) return [].concat(s.up.vsi || s.up.wash ? ['f02'] : []).concat(['f04', 'f48', 'f816', 'f1632', 'f3263', 'f63120']);
-    if (s.up.sikt) return ['f032', 'f3263', 'f63120'];
+    if (s.up.sikt) return jawScreened(s);
     return ['k063', 'k090', 'k0120', 'k0250'];
   }
   // the secondary cone: the first one, the 250 kW and the 600 kW one. What it can take, and what it makes: 0/4, 4/8, 8/16, 16/32
   const CONE_CAP = [1, 1.4, 2.8, 0.8, 1.25, 2.4], CONE_PAY = [1, 1.03, 1.08, 1.04, 1.06, 1.07], HSI_SPLIT = [0.26, 0.16, 0.27, 0.31], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24], [0.26, 0.16, 0.27, 0.31], [0.26, 0.16, 0.27, 0.31], [0.26, 0.17, 0.28, 0.29]], WASH_YIELD = 0.8;
-  const SCREENED = ['f02', 'f04', 'f48', 'f816', 'f1632', 'f032', 'f3263', 'f63120'];
+  const SCREENED = ['f02', 'f04', 'f48', 'f816', 'f1632', 'f032', 'f3263', 'f63120', 'f120250'];
   const lineK = (s) => s.up.power ? 0.75 : 0.6;   // what an extra line makes of what you manage yourself
   // the big cones have a bypass: with plenty of chippings in stock they leave alone what orders and the market take of
   // a coarse product, crushing that finer would only cost. Nothing is left while chippings are short
@@ -571,7 +574,7 @@ const Career = (() => {
     const mode = coarseMode(s);
     // saved for his own cone: what the jaw makes fine is split into chippings as always with a cone in the plant, the coarse stone goes on the piles
     if (mode === 'save') { const v = fineEnd(s, H[0], H[1], D, add); add('f816', H[2]); add('f1632', H[3]); add('f3263', b3263); add('f63120', b63120); add('spreng', over); Object.defineProperty(out, '_sec', { value: 0, enumerable: false }); Object.defineProperty(out, '_vsi', { value: v, enumerable: false }); return out; }
-    if (!s.up.kjegle && !s.up.hsi || mode === 'sell') { add('f032', fine); add('f3263', b3263); add('f63120', b63120); add('spreng', over); return out; }
+    if (!s.up.kjegle && !s.up.hsi || mode === 'sell') { add('f032', fine); add('f3263', b3263); add('f63120', b63120); const big = ek(s) > 1 ? H[7] + H[8] : 0; add('f120250', big); add('spreng', over - big); return out; }
     // the secondary takes the coarse stream (with capacity), its product is screened with the jaw fines.
     // An impactor has a bigger reduction ratio: more capacity and a finer, more cubical product than a cone
     const hsi = s.up.hsi && !s.up.kjegle, cone = hsi ? 0 : s.up.cone || 0, cap = [260, 520, 1300, 2600, 3600][topJaw(s)] * (hsi ? 1.25 : CONE_CAP[cone]) * (s.up.screen2 ? 1.15 : 1);
@@ -594,7 +597,7 @@ const Career = (() => {
     }
     const d63 = 0.72 * css; return 0.06 + 0.94 * (1 - Math.exp(-Math.pow(d / d63, 2.05)));
   }
-  const RANGE = { f032: [0, 32], f3263: [32, 63], f63120: [63, 120] };
+  const RANGE = { f032: [0, 32], f3263: [32, 63], f63120: [63, 120], f120250: [120, 250] };
   // what to set the jaw to for a product, and what share of the output it will be
   const ARMOUR_JOBS = [['Port Authority', 'armourstone for the breakwater toe'], ['River Board', 'bank protection after the spring floods'], ['Coastal Defence Works', 'rock revetment for the sea wall'], ['Lakeside Marina', 'armourstone for the new jetty'], ['Rail Infrastructure', 'scour protection at a river bridge']];
   // ---------- armourstone (econ 6): which blocks the grapple sorts out of each load ----------
@@ -689,6 +692,8 @@ const Career = (() => {
   // lo–hi: the share of a product's output an order wants; small: no order under this part of a shift; prem: orders now get
   // filled on time, so they pay a little less over spot, and the income a day stays what it was (test/order_size_test.js)
   const ORDER = { least: 0.05, stretch: 0.14, lo: 0.4, hi: 0.95, small: 0.3, prem: 0.88 };
+  // the same, by his biggest jaw: with the first three jaws one unscreened pile earned more than the screens, and as much as a cone (31.12.2026, the owner: screening has to pay. test/screen_pays_test.js)
+  const PREM = { screen: [0.95, 1, 1.12, 0.95, 0.88], cone: [1, 1.1, 1.2, 1, 0.88] };
   // the unscreened mix for one who owns the screens, by his biggest jaw: how much of a shift a customer asks for. One product takes the whole output, so with orders as big as those of a
   // quarry without screens a day past them would pay a good deal more than screening, most of all with the big jaws (test/bypass_test.js)
   const MIX = [0.5, 0.5, 0.25, 0.2, 0.13];
@@ -718,7 +723,7 @@ const Career = (() => {
       while (part && !stretch && days < 9 && base * size * days < avg * ORDER.small) days++;   // a small share: more days rather than a tiny order
       const t = Math.max(30, Math.round(base * size * days / 10) * 10);
       const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0) + (s.up.rail ? 0.06 : 0);
-      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * priceK(s, key) * (part ? Math.max(1.05, prem * ORDER.prem) : prem)), days, need: future, made: 0 };
+      const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * priceK(s, key) * (part ? Math.max(1.05, prem * (PREM[s.up.kjegle || s.up.hsi ? 'cone' : 'screen'][topJaw(s)] || ORDER.prem)) : prem)), days, need: future, made: 0 };
       // asphalt and concrete customers ask for cubical chippings
       if (CHIPS.includes(key) && r() < 0.5) { o.fi = r() < 0.5 ? 20 : 25; o.price = Math.round(o.price * 1.06); }
       // now and then a regular customer offers a frame agreement: a set amount every week for four weeks

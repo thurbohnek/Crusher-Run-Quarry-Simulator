@@ -22,7 +22,7 @@ texts: {
 
 // ---------- products ----------
 'Shot rock': 'Haufwerk', 'Crusher run 0/250': 'Mineralgemisch 0/250', 'Crusher run 0/120': 'Mineralgemisch 0/120', 'Crusher run 0/90': 'Mineralgemisch 0/90',
-'Sub-base 0/63': 'Frostschutz 0/63', 'Base course 0/32': 'Tragschicht 0/32', 'Aggregate 32/63': 'Schotter 32/63', 'Rock fill 63/120': 'Grobschotter 63/120',
+'Sub-base 0/63': 'Frostschutz 0/63', 'Base course 0/32': 'Tragschicht 0/32', 'Aggregate 32/63': 'Schotter 32/63', 'Rock fill 63/120': 'Grobschotter 63/120', 'Rock fill 120/250': 'Grobschotter 120/250',
 'Crusher dust 0/4': 'Brechsand 0/4', 'Chippings 4/8': 'Splitt 4/8', 'Aggregate 8/16': 'Splitt 8/16', 'Aggregate 16/32': 'Splitt 16/32',
 'Manufactured sand 0/2': 'Edelbrechsand 0/2', 'Fill 0/63 (scalpings)': 'Füllmaterial 0/63 (Vorsieb)', 'Armourstone 1–6 t': 'Wasserbausteine 1–6 t',
 'unscreened': 'ungesiebt', 'screened': 'gesiebt', 'crushed and screened': 'gebrochen und gesiebt', 'soil, sand and grit': 'Boden, Sand und Kies',
