@@ -15,8 +15,8 @@ const save = (tier, up) => { const s = C.newGame('Rock Ltd'); Object.assign(s, {
     await c.route('**/*', r => r.request().url().startsWith('http://t.local/') ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); const T = `PE ${tier} ${look}: `;
     await p.goto('http://t.local/'); await p.waitForTimeout(2000); await p.click('#bCont'); await p.waitForTimeout(800); await p.evaluate(() => { const e = document.getElementById('adCardOk'); if (e) e.click(); });
-    await p.evaluate(() => [...document.querySelectorAll('button')].find(x => /^\s*Equipment/.test(x.textContent)).click()); await p.waitForTimeout(300);
-    const card = await p.$eval('[data-item="magnet"]', e => e.innerText); ok(/over the belt/.test(card) && /cannot stop steel/.test(card) && /hydraulic/.test(card) === (tier > 0), T + 'the shop says where it hangs and what it does not do' + (tier ? ', and names the hydraulics' : ''));
+    await p.evaluate(() => { document.querySelector('[data-t="equipment"]').click(); document.querySelector('[data-g="to"]').click(); document.querySelector('[data-more="magnet"]').click(); }); await p.waitForTimeout(300);
+    const card = await p.$eval('[data-item="magnet"]+.smore', e => e.innerText); ok(/over the belt/.test(card) && /cannot stop steel/.test(card) && /hydraulic/.test(card) === (tier > 0), T + 'the shop says where it hangs and what it does not do' + (tier ? ', and names the hydraulics' : ''));
     if (OUT) { await p.$eval('[data-item="magnet"]', e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/magshop_${tier}_${look}.png` }); }
     await p.click('#bShift'); await p.waitForTimeout(3000);
     await p.evaluate(() => { const s = __rcSim(); s.emit('magnet', { x: Machine.G.BELT_X0 + 80, y: Machine.G.BELT_Y - 60 }); });

@@ -996,7 +996,7 @@
     const atCone = Career.machineToday(save) === 'cone';
     el.innerHTML = `${atCone ? cone : ''}${jawPart}${atCone ? '' : cone}${jaws ? `<div class="list">${jaws}</div>` : ''}<h3>Quarry</h3><div class="list">${quarryCard()}</div>`;
     el.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { wsOpen = wsOpen === b.dataset.ws ? '' : b.dataset.ws; Sound.ui('click'); renderOffice(); });
-    el.querySelectorAll('[data-wsjaw]').forEach(b => b.onclick = () => { if (tapOk()) goShop('T' + b.dataset.wsjaw); });
+    el.querySelectorAll('[data-wsjaw]').forEach(b => b.onclick = () => { if (tapOk()) goShop('T' + b.dataset.wsjaw, true); });
     // the gap: the slider, − and +, and the buttons that set it. Only the words are drawn again, so that the finger keeps the slider
     const set = (v) => { Career.setCss(save, clamp(v, T.css[0], T.css[1])); $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = makes(); $('gapFit').innerHTML = gapSay(); $('gapFix').innerHTML = gapFix(); if ($('gapNeed')) $('gapNeed').innerHTML = gapRows(); const e = $('iCss'); if (e && +e.value !== save.css) e.value = save.css; Career.store(save); };
     if ($('iCss')) $('iCss').oninput = () => set(+$('iCss').value);
@@ -1134,7 +1134,7 @@
     scalper: ['qu', 'Scalper', 'Keeps soil and sand out of your product'], mobile: ['qu', 'Crawler tracks', '40% cheaper haulage, and you pick the bench'],
     sales: ['pl', 'Sales office', 'One more request a day, about 6% better paid'], stockloader: ['pl', 'Wheel loader', 'Sell half as much again at spot price'], sikt: ['pl', 'Screening plant', 'Sorts your stone into sizes that pay better'], screen2: ['pl', 'Large screen', 'Screened stone pays 5% more'],
     line: ['pl', 'Extra line', () => `A crew makes ${save.up.power ? 75 : 60}% of what you make`], power: ['pl', 'Transformer station', 'Electricity costs 40% less'], wash: ['pl', 'Washing plant', 'Turns 0/4 into sand 0/2, which pays best'], rail: ['pl', 'Rail siding', 'Sell 60% more at spot price'] };
-  const shopGroup = (id) => SHOP[id] ? SHOP[id][0] : 'cr';
+  const shopGroup = (id) => id === 'lines' ? 'pl' : SHOP[id] ? SHOP[id][0] : 'cr';   // ('lines': the extra lines he has, while one more is for sale)
   let shopG = 'cr', shopFold = ''; try { const g = localStorage.getItem('rc_shop'); if (SHOPG.some(x => x[0] === g)) shopG = g; } catch (e) { /* ignore */ }   // the group he was in last; the folded row that is open
   // the crushers: [kind, stone and tonnes on the row, what it goes with]
   function crusherSay(id) {

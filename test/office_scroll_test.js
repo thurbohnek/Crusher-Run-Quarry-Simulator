@@ -19,8 +19,8 @@ for (const g of Career.GOALS) if (!g.only && g.id !== 'grand') s.goals.done[g.id
   if (await p.$('#adCardOk')) await p.click('#adCardOk');
   const top = () => p.$eval('#ovMain', e => e.scrollTop);
   // scroll the button into the middle of the screen, tap it, see where the page is
-  async function tapKeeps(tab, sel, what) {
-    await openTab(p, 'overview'); await p.waitForTimeout(100); await openTab(p, tab); await p.waitForTimeout(150);
+  async function tapKeeps(tab, sel, what, group) {
+    await p.click('[data-t="overview"]'); await p.waitForTimeout(100); if (/^(bank|set|looks)$/.test(tab)) { await p.click('[data-t="more"]'); await p.waitForTimeout(100); await p.click(`[data-go2="${tab}"]`); } else await p.click(`[data-t="${tab}"]`); await p.waitForTimeout(150); if (group) { await p.click(`[data-g="${group}"]`); await p.waitForTimeout(100); }
     ok(await top() === 0, `${what}: the tab opens at the top`);
     const el = await p.$(sel); if (!ok(!!el, `${what}: button ${sel} is there`)) return;
     // as far down as the page goes while the button is still on screen
@@ -33,8 +33,10 @@ for (const g of Career.GOALS) if (!g.only && g.id !== 'grand') s.goals.done[g.id
   }
   await tapKeeps('workshop', '#bBelts', 'new V-belts (Workshop)');
   await tapKeeps('workshop', '#bGrease', 'grease (Workshop)');
-  await tapKeeps('equipment', '[data-buy]', 'buy equipment');
-  await tapKeeps('equipment', '[data-paint="yellow"]', 'paint (Equipment · Looks)');
+  await tapKeeps('equipment', '[data-buy="lights"]', 'buy a tool (Shop)', 'to');
+  await tapKeeps('equipment', '[data-buy="sales"]', 'buy for the plant (Shop)', 'pl');
+  await tapKeeps('equipment', '[data-more="cone2"]', 'unfold a crusher (Shop)', 'cr');
+  await tapKeeps('looks', '[data-paint="yellow"]', 'paint (More, Paint and name)');
   await tapKeeps('bank', '#bL1', 'take a loan (Bank)');
   await tapKeeps('set', '#sHap', 'vibration on/off (Settings)');
   // the settings page from the pause menu

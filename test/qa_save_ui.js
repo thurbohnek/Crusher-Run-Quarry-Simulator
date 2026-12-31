@@ -187,7 +187,7 @@ function base(day) {
     const ctx = await context(s); let p = await ctx.open();
     await cont(p);
     let m0 = (await saved(p)).money;
-    await openTab(p, 'equipment'); await p.waitForTimeout(200);
+    await p.click('[data-t="equipment"]'); await p.waitForTimeout(200); await p.click('[data-g="to"]'); await p.waitForTimeout(400);
     await p.click('[data-buy="vfd"]'); await p.waitForTimeout(100); await kill(p);
     p = await ctx.open(); let a = await saved(p);
     ok(a.up.vfd === true && Math.round(m0 - a.money) === 38000 && a.stats.upgrades === 1, `5 purchase kept after kill, paid once (${Math.round(m0 - a.money)})`);

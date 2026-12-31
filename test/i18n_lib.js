@@ -130,7 +130,7 @@ async function tour(b, o, see) {
     await p.click('#tMotor'); await said(/^The crusher stands still/); await see('help-start', p); });
   await office(orders2(), 'orders2');
   // the shop: a machine opened, one in part exchange, too little money
-  await office(Object.assign(mid(), { econ: 6, money: 9e6 }), 'shop', async (p) => { await openTab(p, 'equipment'); for (const id of ['T3', 'cone2', 'mill', 'gyr', 'hsi']) if (await p.$(`[data-more="${id}"]`)) { await p.click(`[data-more="${id}"]`); await p.waitForTimeout(80); await see('shop-' + id, p); }
+  await office(Object.assign(mid(), { econ: 6, money: 9e6 }), 'shop', async (p) => { await p.click('[data-t="equipment"]'); for (const f of ['soon', 'sizes']) { await p.click(`[data-fold="${f}"]`); await p.waitForTimeout(80); await see('shop-' + f, p); } for (const g of ['to', 'qu', 'pl', 'cr']) { await p.click(`[data-g="${g}"]`); await p.waitForTimeout(80); await see('shop-' + g, p); for (const id of await p.$$eval('#tabBody [data-item]', E => E.map(e => e.dataset.item))) { await p.evaluate(id => document.querySelector(`#tabBody [data-more="${id}"]`).click(), id); await p.waitForTimeout(60); await see('shop-' + id, p); } }
     for (const id of ['cone1', 'gyr']) if (await p.$(`[data-buy="${id}"]`)) { await p.click(`[data-buy="${id}"]`); await p.waitForTimeout(120); await see('shop-tap-' + id, p); } });
   // every machine the player can run himself: running, stopped, and its help
   await T(plantAll(), async (p) => { await p.click('#bCont'); await p.waitForTimeout(400); await p.cards(); await p.click('#bShift'); await p.waitForTimeout(1200);
