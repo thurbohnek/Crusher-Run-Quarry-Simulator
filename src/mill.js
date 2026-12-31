@@ -209,8 +209,8 @@ class MillBase {
 // machine by a clock. The hammers go ~25 degrees a physics step and are not bodies: each step the sector they sweep is tested (as in impactor.js).
 // Estimates (EST): share of the energy that breaks stone, wear per tonne, how many slices like this one the machine is wide
 const Hammers = (() => {
-  const T = { id: 'mill', name: 'HM-1200', title: 'Hammer mill', size: 6, mmpx: 2, slices: 2.9, kw: 250, weight: 14.5, year: 2024, rust: 0.08, paint: [[62, 124, 104], [40, 84, 72]],
-    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 3 };
+  const T = { id: 'mill', name: 'HM-1200', title: 'Hammer mill', size: 6, mmpx: 2, slices: 2.6, kw: 250, weight: 14.5, year: 2024, rust: 0.08, paint: [[62, 124, 104], [40, 84, 72]],
+    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 3.1 };
   const C = { x: 330, y: 640 }, R = 300, R0 = 193, RP = 174, NB = 4, STEP = TAU / NB, GR = 313, GT = 34, BAR = 13, GA = 0.02, GB = 3.1, WEARPX = 30, HAMLIFE = 4200, GRATELIFE = 9000, MH = 60;   // GR: the inside of the grate; BAR: how wide a bar is; the lives in tonnes of granite: one side of a set of hammers, and the grate; MH: a row of hammers, kg
   // the inside of the housing: hopper, breaker plate, down past the grate and the funnel to the belt, up the left side
   const HOUSE = [[664, -120], [664, 112], [648, 112], [404, 292], [418, 304], [592, 316], [694, 393], [650, 640], [690, 690], [690, 960], [566, 1075], [566, 1200], [10, 1200], [10, 1090], [96, 1075], [-30, 960], [-30, 690], [8, 660], [2, 595], [28, 493], [116, 393], [116, 292], [24, 150], [16, -120]], OUT_Y = 1072;
@@ -240,7 +240,7 @@ const Hammers = (() => {
   function drive(sim, dt) {
     const M = sim.m, set = sim.set.tip * 1000 / (R * T.mmpx); if (sim.stepN % 24 === 0) M.slot = slots(sim);
     // the bed of stone over the grate rubs on the hammers and the bars: nothing while it is thin, more than the motor has when the room is full (EST)
-    if (M.w > 0.2) M.pendingJ += M.T0 * M.w * dt * 2.6 * clamp((M.bed - 0.48) / 0.5, 0, 1.2) ** 1.3;
+    if (M.w > 0.2) M.pendingJ += M.T0 * M.w * dt * 3 * clamp((M.bed - 0.5) / 0.5, 0, 1.2) ** 1.3;
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.06 * (M.w / M.wR) ** 2), M.starting ? 1.7 : 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake
@@ -284,7 +284,7 @@ const Hammers = (() => {
     // over the grate and along the breaker plate it cannot get away: it is sheared
     const a = Math.atan2(b.y - C.y, b.x - C.x), need = a > -0.7 && a < GB && q.rmax > GR - 8 ? 0.4 : 1, out = 0.14 + 0.3 * sim.rng();
     { const v = vb * (0.55 + 0.45 * pen) * share * 1000 / mm, e = Math.min(v, VMAX); b.vx = (tx + nx * out) * e; b.vy = (ty + ny * out) * e; b.rock.vk = e > 0 ? v / e : 1; b.w = clamp((sim.rng() - 0.4) * dv, -24, 24); }
-    hurt(sim, b, 0.5 * m * dv * dv * 0.5 * eff, x, y, need);
+    hurt(sim, b, 0.5 * m * dv * dv * 0.62 * eff, x, y, need);
   }
   // blow energy adds up in a stone until it is enough to halve it (Bond); a hard blow gives more and smaller pieces
   function hurt(sim, b, E, x, y, need) {

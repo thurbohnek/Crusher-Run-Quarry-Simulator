@@ -562,7 +562,7 @@ const Career = (() => {
     return ['k063', 'k090', 'k0120', 'k0250'];
   }
   // the secondary cone: the first one, the 250 kW and the 600 kW one. What it can take, and what it makes: 0/4, 4/8, 8/16, 16/32
-  const CONE_CAP = [1, 1.4, 2.8, 0.8, 1.25, 2.4, 0.8, 0.9], CONE_PAY = [1, 1.03, 1.08, 1.04, 1.06, 1.07, 1.02, 1.03], FINE_HIST = [[0.4, 0.22, 0.24, 0.14, 0, 0, 0], [0.1, 0.12, 0.26, 0.4, 0.12, 0, 0]], HSI_SPLIT = [0.26, 0.16, 0.27, 0.31], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24], [0.26, 0.16, 0.27, 0.31], [0.26, 0.16, 0.27, 0.31], [0.26, 0.17, 0.28, 0.29], [0.4, 0.22, 0.24, 0.14], [0.12, 0.14, 0.3, 0.44]], WASH_YIELD = 0.8;
+  const CONE_CAP = [1, 1.4, 2.8, 0.8, 1.25, 2.4, 0.8, 0.9], CONE_PAY = [1, 1.03, 1.08, 1.04, 1.06, 1.07, 1.02, 1.03], FINE_HIST = [[0.21, 0.28, 0.32, 0.19, 0, 0, 0], [0.06, 0.05, 0.14, 0.68, 0.07, 0, 0]], HSI_SPLIT = [0.26, 0.16, 0.27, 0.31], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24], [0.26, 0.16, 0.27, 0.31], [0.26, 0.16, 0.27, 0.31], [0.26, 0.17, 0.28, 0.29], [0.21, 0.28, 0.32, 0.19], [0.07, 0.07, 0.18, 0.68]], WASH_YIELD = 0.8;
   const SCREENED = ['f02', 'f04', 'f48', 'f816', 'f1632', 'f032', 'f3263', 'f63120', 'f120250'];
   const lineK = (s) => s.up.power ? 0.75 : 0.6;   // what an extra line makes of what you manage yourself
   // the big cones have a bypass: with plenty of chippings in stock they leave alone what orders and the market take of
@@ -1190,7 +1190,7 @@ const Career = (() => {
     const wage = 3400;                                  // your own day's pay (operator)
     // blow bars and aprons in the impactor wear with the abrasiveness of the rock
     if (s.up.hsi && !s.up.kjegle && prod._sec) { let t = 0, a = 0; for (const k in D.byMat) { if (!MATS[k] || MATS[k].soil) continue; t += D.byMat[k]; a += D.byMat[k] * MATS[k].ai; } const ai = t ? a / t : 0.3; rep.costs.push(['Blow bars and aprons, impact crusher (' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock)', -Math.round(prod._sec * (2 + 60 * ai))]); }
-    if (s.up.kjegle && (s.up.cone || CN) && secT > 0.5) { const ai = abrasive(D.byMat); rep.costs.push([({ hsi: 'Blow bars and liners, ', mill: 'Hammers and grate, ', rolls: 'Roll teeth, ' }[secKind(s)] || 'Cone liners, ') + n0(secT) + ' t of ' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock', -Math.round(secT * (1.5 + 6 * ai) * ({ hsi: 1.6, mill: 2.4, rolls: 0.8 }[secKind(s)] || 1))]); }
+    if (s.up.kjegle && (s.up.cone || CN) && secT > 0.5) { const ai = abrasive(D.byMat); rep.costs.push([({ hsi: 'Blow bars and liners, ', mill: 'Hammers and grate, ', rolls: 'Roll teeth, ' }[secKind(s)] || 'Cone liners, ') + n0(secT) + ' t of ' + (ai < 0.15 ? 'soft' : ai < 0.4 ? 'medium' : 'hard, abrasive') + ' rock', -Math.round(secT * (1.5 + 6 * ai) * ({ hsi: 1.6, mill: 1.8, rolls: 0.8 }[secKind(s)] || 1))]); }
     if (s.up.wash && !idle) rep.costs.push(['Washing plant: water, silt and an operator', -4200]);
     if (s.up.rail) rep.costs.push(['Rail siding and trains', -9500]);
     if (s.strip) rep.costs.push(['Stripping overburden (' + n0(fedT) + ' t)', -Math.round(fedT * 4)]);

@@ -17,7 +17,7 @@
    through. So this machine is for soft and medium rock.
    ============================================================ */
 const Rolls = (() => {
-  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 1.5, work: 12, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
+  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 1.5, work: 11, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
     feeder: 3600, feedMm: [40, 130, 80], loadA: 0.58e6, maxCurrent: 1.72, cap: 140, goodTph: 130, rpm: 60 };
   const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
   // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
