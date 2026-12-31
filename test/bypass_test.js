@@ -32,7 +32,7 @@ for (const [n, up] of [['screens', S], ['cone', K], ['impact crusher', { sikt: t
   ok(trip(co(2, K, { bypass: true })).bypass === true && !('bypass' in trip(co(2, K))) && !('bypass' in trip(co(2, K, { bypass: 'x' }))), 'kept in the save; an old save has none; a damaged one is dropped'); ok(!C.past(co(1, {}, { bypass: true })), 'without a screening plant it does nothing');
   const s = co(2, K, { bypass: true }); s.estate = { cur: 0, mgr: 0, net: [], parked: { 1: Object.assign(cp(co(2, K)), { since: 40, mgr: 0, net: [], qT: 0 }) } }; ok(C.switchQuarry(s, 1) === 'ok' && !C.past(s) && s.estate.parked[0].bypass === true && C.switchQuarry(s, 0) === 'ok' && C.past(s), 'each quarry has its own choice');
   C.storeShift(s, { t: 0.4, D: D(s, 500) }); C.setPast(s, false); const back = C.shiftJaw(s, C.loadShift(s)); ok(C.past(s), 'a shift broken off is settled the way it was run'); back(); ok(!C.past(s), '   and then his new choice holds'); }
-{ const s = co(1, S, { css: 75, bypass: true, lastMain: 'k0120', lastCss: 77 }); s.plates0 = 0.5; s.gap0 = Math.max(0, Machine.wornGap(s) - 4); ok(C.gapOff(s) > 3 && C.wornParts(s).some(w => w.id === 'gap'), 'the gap worn open is told'); }
+{ const s = co(1, S, { css: 75, bypass: true, lastMain: 'k0120', lastCss: 77 }); s.plates0 = 0.5; s.gap0 = Math.max(0, Machine.wornGap(s) - 6); ok(C.gapOff(s) > 3 && C.wornParts(s).some(w => w.id === 'gap'), 'the gap worn open is told'); }
 
 // ---------- the pay: whole careers of shifts, the gap and the orders chosen as well as the books can see ----------
 { const seq = (x) => { x = x * 7919 + 13; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; }, DAYS = +process.env.DAYS || 60, N = 3;

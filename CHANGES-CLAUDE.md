@@ -5,6 +5,14 @@
 - Tasten A slår Auto av og på også ved kjeglen (før tippet den et lass der).
 - Test: `test/auto_switch_test.js`.
 
+## 31.12.2026 (kveld): Alt i én haug, lageret i skiftet og feil funnet i gjennomgang (bare beta)
+- **Alt i én haug** (ønske fra spiller): den som har sikteverk, kan på kontoret velge «All in one pile» for en dag ved kjeften og lage 0/63 til 0/250 igjen. Ingenting går til kjeglen den dagen. Gjelder prognose, ordrer, marked, kostnader og haugen i skiftet. Valget lagres per brudd (`bypass`). Målt (60 dager, 3 frø, robot): 4–60 % mindre inntekt enn å sikte. `test/bypass_test.js`.
+- **Lageret i skiftet** (ønske fra spiller): trykk på «Delivered today», eller Pause → Stockpile. Viser lager, dagens tonn og hva ordrene mangler. `stockBook` i `career.js`, `test/stock_ui_test.js`.
+- **HSI kjøpt og en dag ved kjeften** ga strømregning som ikke var et tall, og pengene og lagringen gikk tapt. Rettet, med prøve i `test/hsi_stone_test.js`. Bare beta hadde feilen (HSI er låst for andre).
+- **Spalten**: slitasje på 2 mm får ikke lenger skylden når motoren slår ut, og det meldes ikke i skiftet når han har stilt tilbake samme morgen.
+- **«Cone crusher disappears» (29.12)**: tegnefeil i `pileColor` (`04c78be`), rettet samme natt i `cdf9dc3`, som er med i `live` `0bb93da`. Ingen slike feil logget etter 29.12 00:32 UTC.
+- Å se på: på PE-900 og større tjener et brudd helt uten sikteverk mer enn et med bare sikteverk (rundt 319 000 mot 181 000 per skift på PE-900). Gammel ubalanse, ikke rørt.
+
 ## 31.12.2026 – kontrollvalg, full kjegle, spalten som åpner seg, krasj kl. 19:00 (beta; IKKE på live)
 - **Krasj «null is not an object (evaluating 'st.sim')»:** kom ikke fra `frameBody` (de feilene merkes med w: frame, disse var umerket). Spilleren holdt fingeren på materens glidebryter da skiftet gikk ut 19:00; maskinen ble lukket, og neste fingerbevegelse kalte `staUi` uten maskin. Gjenskapt på live 0bb93da. Rettet i `staUi`, `set` og ved at bryteren slippes når maskinen lukkes. Resten av bildet hoppes også over når skiftet nettopp er slutt. Test: `cone_overtime_test`.
 - **Settings, Controls** (Ørjan 14.50): Automatic, On the side, Under the crusher, og venstre eller høyre side. `panel()` i `src/game.js`, lagres på telefonen (`rc_panel`, `rc_hand`).
