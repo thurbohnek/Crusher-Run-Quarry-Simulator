@@ -474,7 +474,7 @@
     if (fi && fi !== good) S.push({ pre: go('orders'), el: card(fi), text: flat });
     const pct = (c) => Math.round(Learn.share(Learn.alone(save), c, 'f032') * 100);
     S.push({ pre: go('workshop'), el: 'gapSet', text: sikt ? `The gap still sets the size. At ${T.css[0]} mm about ${pct(T.css[0])}% of your stone becomes 0/32, at ${T.css[1]} mm about ${pct(T.css[1])}%. The rest is coarser.` : 'The gap of the jaw still counts. A big gap gives more tonnes, but coarser stone and more work for the next crusher.' });
-    S.push({ pre: go('workshop'), el: 'gapWant', text: Career.gapNeeds(save).length ? 'Here you see which gap your orders need. When one has ✕, tap Set and it is right.' : 'When you have accepted an order that depends on the gap, you see here what to set.' });
+    S.push({ pre: () => { tab = 'workshop'; wsOpen = 'gap'; renderOffice(); }, el: 'gapWant', text: Career.gapNeeds(save).length ? 'Here you see which gap your orders need. When one has ✕, tap Set and it is right.' : 'When you have accepted an order that depends on the gap, you see here what to set.' });
     S.push({ el: () => document.querySelector('#tabsBar [data-t="more"]'), text: 'That was it. This tour is in the Handbook, under More, with short lessons on the rest of the quarry.' });
     return S;
   }
@@ -601,7 +601,7 @@
       </div>
       ${sub ? `<button class="subh" id="bSub"><span aria-hidden="true">‹</span><b>${sub[1]}</b></button>` : ''}
       <div class="pad" id="tabBody"></div>
-      <div class="foot${td ? ' td' : ''}">${td}${tab === 'overview' ? '' : gapNowHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift' : 'Start first shift'}${Career.hasCone(save) ? ` · ${Career.machineToday(save) === 'cone' ? Career.isHsi(save) ? 'Impact' : 'Cone' : 'Jaw'}` : ''}</button></div>`;
+      <div class="foot${td ? ' td' : ''}">${td}${tab === 'overview' || tab === 'workshop' ? '' : gapNowHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift' : 'Start first shift'}${Career.hasCone(save) ? ` · ${Career.machineToday(save) === 'cone' ? Career.isHsi(save) ? 'Impact' : 'Cone' : 'Jaw'}` : ''}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); }); if ($('bSub')) $('bSub').onclick = () => { tab = 'more'; renderOffice(); };
     toastPlace();
@@ -944,77 +944,84 @@
     el.scrollIntoView && el.parentElement && (el.parentElement.scrollTop = 0);
   }
   function wearBars(arr) { if (!arr) return '<p class="muted">Unknown until the first shift.</p>'; return `<div class="wear" aria-label="Wear per tooth, top on the left">${arr.map(w => `<i style="height:${clamp(1 - w, 0.02, 1) * 100}%;background:${w > 0.75 ? '#e1412a' : w > 0.45 ? '#ffd000' : '#8fc46a'}"></i>`).join('')}</div>`; }
+  // ---------- rows that open: a name, one fact and one button; a tap on the name opens the explanation and the other choices. One open at a time ----------
+  let wsOpen = '', setOpen = '';
+  const lineBtn = (at, k, open, body, cls = '') => `<button class="wsl ${cls}" data-${at}="${k}" aria-expanded="${open}">${body}</button>`;
+  const partRow = (k, name, v, state, cls, btn, more) => `<div class="wsr${btn ? '' : ' one'}" id="ws_${k}">${lineBtn('ws', k, wsOpen === k, `<span class="l"><b>${name}</b><span class="st ${cls}">${state}</span></span>${v === null ? '' : `<span class="meter"><i class="${cls === 'due' ? v < 0.25 ? 'b' : 'w' : ''}" style="width:${clamp(v, 0, 1) * 100}%"></i></span>`}`)}${btn}</div>${wsOpen === k ? `<div class="wsx">${more}</div>` : ''}`;
+  const lineRow = (k, name, now, more, em) => { const on = wsOpen === k; return `${lineBtn('ws', k, on, `<span><b>${name}</b><small>${now}</small></span><em>${on ? 'Close' : em || 'Change'}</em>`, 'lrow')}${on ? `<div class="wsx">${more}</div>` : ''}`; };
+  const partBtn = (id, t, price, now, off) => `<button class="btn sm two ${now ? 'pri' : ''}" id="${id}" ${off ? 'disabled' : ''}><span>${t}</span>${price ? `<small>${kr(price)}</small>` : ''}</button>`;
   function tabWorkshop(el) {
-    const T = TIERS[save.tier];
+    const T = TIERS[save.tier], t = save.tier, pct = (v) => Math.round(v * 100) + ' %';
     // the same forecast as the order checklist (Career.outlook), so the two never disagree
     // the orders beside the gap: what each needs, and whether it gets it now (Ørjan, 29.12.2026: hard to know what to set)
     const needs = Career.gapNeeds(save), gapBar = () => { const q = needs[0], [a, b] = T.css, p = (v) => (v - a) / (b - a) * 100; return q ? `<div class="gzone"><i style="left:${p(q.lo).toFixed(1)}%;right:${(100 - p(q.hi)).toFixed(1)}%"></i></div>` : ''; };
     const all = needs.length > 1 && Math.max(...needs.map(q => q.lo)) <= Math.min(...needs.map(q => q.css)) ? Math.min(...needs.map(q => q.css)) : 0;   // one setting for every order
-    const gapRows = () => needs.length ? needs.map((q, i) => { const w = save.css + Machine.opened(save) * (save.up.hydro ? 0 : 1), ok = w >= q.lo - 2 && w <= q.hi + 2; return `<div class="nr ${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '✕'}</i><span><b>${PRODUCTS[q.c.key].name}</b> <span class="spec">${q.c.cust}</span><br>${q.lo === q.hi ? `Gap ${q.lo} mm` : `Gap from ${q.lo} to ${q.hi} mm`}</span>${ok ? '' : `<button class="btn sm ${all ? '' : 'pri'}" data-gap="${q.css}">Set ${q.css} mm</button>`}</div>`; }).join('') + (all && Math.abs(save.css - all) > 2 && needs.some(q => save.css > q.hi + 2 || save.css < q.lo - 2) ? `<div class="nr"><span><b>${all} mm suits all of them</b></span><button class="btn sm pri" data-gap="${all}">Set ${all} mm</button></div>` : '') : `<div class="spec">${save.contracts.length ? 'None of your orders depend on the gap now.' : 'Accept an order, and you see here what to set.'}</div>`;
+    const fits = (q) => { const w = save.css + Machine.opened(save) * (save.up.hydro ? 0 : 1); return w >= q.lo - 2 && w <= q.hi + 2; };
+    const gapRows = () => needs.length ? needs.map(q => { const ok = fits(q); return `<div class="nr ${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '✕'}</i><span><b>${PRODUCTS[q.c.key].name}</b> <span class="spec">${q.c.cust}</span><br>${q.lo === q.hi ? `Gap ${q.lo} mm` : `Gap from ${q.lo} to ${q.hi} mm`}</span>${ok ? '' : `<button class="btn sm" data-gap="${q.css}">Set ${q.css} mm</button>`}</div>`; }).join('') + (all && Math.abs(save.css - all) > 2 && needs.some(q => save.css > q.hi + 2 || save.css < q.lo - 2) ? `<div class="nr"><span><b>${all} mm suits all of them</b></span><button class="btn sm" data-gap="${all}">Set ${all} mm</button></div>` : '') : `<div class="spec">${save.contracts.length ? 'None of your orders depend on the gap now.' : 'Accept an order, and you see here what to set.'}</div>`;
     const makes = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return splits() ? 'makes mostly ' + PRODUCTS[m[0]].name : 'makes ' + PRODUCTS[m[0]].name; };
-    el.innerHTML = `
-      <h3>Jaw in use</h3>
-      <div class="card" id="wsJaw"><div class="hd"><div><div class="t">${T.name}</div><div class="spec">Truck: ${truckNow()}</div>${save.jaws ? '<div class="d">Your other jaws keep their own plates, belts and spare parts.</div>' : ''}</div>${save.jaws ? '<button class="btn sm" id="bWsJaw">Change</button>' : ''}</div></div>
-      <h3>Before the shift</h3>
-      <div class="card"><div class="hd"><div><div class="t">Grease the bearings</div><div class="d">${save.up.autogrease ? 'The automatic lubrication system does this for you every day.' : 'The eccentric bearings need grease every day. Without it, the temperature rises and the bearings wear.'}</div></div>
-        ${save.up.autogrease ? '<span class="chip run">Automatic</span>' : `<button class="btn sm ${save.greased ? '' : 'pri'}" id="bGrease" ${save.greased ? 'disabled' : ''}>${save.greased ? 'Greased' : 'Grease'}</button>`}</div></div>
-      <h3>Quarry</h3>
-      ${quarryCard()}
-      <h3>Gap (CSS): sets the stone size</h3>
-      <div class="card">
-        <div class="d">Small gap: fine stone, fewer tonnes. Big gap: coarse stone, more tonnes.${save.up.kjegle || save.up.hsi ? ` A wide setting gives more tonnes but coarser stone, and more work for the ${save.up.kjegle ? 'cone' : 'impact crusher'} behind it; a tight one gives it spare room.` : ''}</div>
-        <div id="gapSet">${gapBar()}<input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">
-        <div class="row" style="justify-content:space-between"><b id="cssV">${save.css} mm</b><span class="spec" id="cssP">${makes()}</span></div></div>
-        ${Career.gapOff(save) ? `<div class="row" id="cssOpen" style="justify-content:space-between"><span class="spec">Worn open to ${Math.round(save.css + Career.gapOff(save))} mm</span><button class="btn sm pri" id="bShim">Set back to ${save.css} mm</button></div>` : ''}
-        <div class="gneed" id="gapWant"><div class="lab">What your orders need</div><div id="gapNeed">${gapRows()}</div></div>
-      </div>
-      <h3>Jaw plates (manganese steel)</h3>
-      <div class="card">
+    // whether it fits the orders, in a few words, and the one button that sets it right: for all of them, or for the one that is due first; or back to where it was, when the teeth have worn it open
+    const gapSay = () => { const n = needs.length, k = needs.filter(fits).length; return !n ? '' : k === n ? `<span class="ok">${n > 1 ? 'Fits your orders' : 'Fits your order'}</span>` : k ? `<span class="due">Fits ${k} of ${n} orders</span>` : `<span class="due">${n > 1 ? 'Does not fit your orders' : 'Does not fit your order'}</span>`; };
+    const gapFix = () => { const off = Career.gapOff(save), to = needs.every(fits) ? 0 : all || (needs[0] && !fits(needs[0]) ? needs[0].css : 0); return (off ? `<span class="due" id="cssOpen">Worn open to ${Math.round(save.css + off)} mm</span>` : '') + (to && to !== save.css ? `<button class="btn sm pri" data-gap="${to}">Set ${to} mm</button>` : off ? `<button class="btn sm pri" id="bShim">Set back to ${save.css} mm</button>` : ''); };
+    // ---------- the parts: what should be done now comes first ----------
+    const rows = [], add = (due, k, name, v, state, btn, more) => rows.push({ due, last: k === 'grease', h: (hot) => partRow(k, name, v, state, due ? 'due' : 'ok', btn(due && hot), more) });
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, third = (a, end) => a.slice(end ? -Math.ceil(a.length / 3) : 0, end ? undefined : Math.ceil(a.length / 3)), dull = Career.plateLife(save) < 0.22;
+    add(!save.up.autogrease && !save.greased, 'grease', 'Grease the bearings', null, save.up.autogrease ? 'Automatic' : save.greased ? 'Greased' : 'Not yet', (now) => save.up.autogrease || save.greased ? '' : partBtn('bGrease', 'Grease', 0, now),
+      `<div class="d">${save.up.autogrease ? 'The automatic lubrication system does this for you every day.' : 'The eccentric bearings need grease every day. Without it, the temperature rises and the bearings wear.'}</div>`);
+    for (const [k, name, arr, turned] of [['M', 'Teeth, swing jaw', save.wearM, save.turnedM], ['F', 'Teeth, fixed jaw', save.wearF, save.turnedF]]) {
+      const w = arr || [save.plates0 || 0], v = 1 - Math.min(1, Math.max(...w)), top = 1 - Math.min(1, mean(third(w))), low = 1 - Math.min(1, mean(third(w, true))), turn = !!arr && !turned && low <= 0.65 && top - low > 0.1, worn = dull && v < 0.22 && !turn;
+      add(turn || worn, 'teeth' + k, name, v, turn ? 'Turn now' : worn ? 'Change now' : pct(v), (now) => turned ? partBtn('bNew' + k, 'New', T.plates, now) : partBtn('bTurn' + k, 'Turn', 0, now && turn, !arr),
+        `${arr ? `${wearBars(arr)}<div class="ends"><span>Top ${pct(top)}</span><span>Bottom ${pct(low)}</span></div>` : wearBars(arr)}${turned ? '<div class="spec">This plate has been turned.</div>' : ''}
         <div class="d">Teeth wear most where the crushing happens, usually at the bottom. Turn a plate upside down when the bottom is about 30–50% worn, and you get fresh teeth where they're needed. Each plate can be turned once.</div>
-        <div class="row" style="justify-content:space-between"><span>Swing jaw</span><span class="spec">top → bottom</span></div>${wearBars(save.wearM)}
-        <div class="row" style="justify-content:space-between"><span>Fixed jaw</span><span class="spec">top → bottom</span></div>${wearBars(save.wearF)}
-        <div class="row"><button class="btn sm" id="bTurnM" ${save.turnedM || !save.wearM ? 'disabled' : ''}>${save.turnedM ? 'Swing jaw turned' : 'Turn swing jaw'}</button>
-        <button class="btn sm" id="bTurnF" ${save.turnedF || !save.wearF ? 'disabled' : ''}>${save.turnedF ? 'Fixed jaw turned' : 'Turn fixed jaw'}</button>
-        <button class="btn sm pri" id="bPlates">New plates · ${kr(T.plates)}</button>
-        <button class="btn sm" id="bPlatesMn">22% Mn plates · ${kr(Math.round(T.plates * 1.6))}</button></div>
         <div class="spec">${save.hiMn ? 'Fitted now: high-manganese (22% Mn) plates, about 40% longer life.' : 'Fitted now: standard 14% Mn plates. The 22% Mn plates cost 60% more and last about 40% longer: worth it in hard, abrasive rock.'}</div>
-      </div>
-      ${save.up.kjegle ? `<h3>${Career.isHsi(save) ? 'Blow bars and liners' : 'Cone liners'}</h3><div class="card">${meter(Career.coneState(save, save.up.cone || 0), secOf(save.up.cone || 0).name)}<div class="d">Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.</div><div class="row"><button class="btn sm" id="bLiners" ${Career.coneState(save, save.up.cone || 0) > 0.995 ? 'disabled' : ''}>${Career.isHsi(save) ? 'New bars and liners' : 'New liners'}</button></div></div>` : ''}
-      <h3>Guard plate</h3>
-      <div class="card">${meter(save.guard ?? 1, 'Plate over flywheel and eccentric shaft')}<div class="d">Stops rock tipping over behind the swing jaw. It takes the blows when the hopper is overfilled. If it's smashed, rock can fall onto the shaft and the belt.</div><div class="row"><button class="btn sm ${(save.guard ?? 1) < 0.5 ? 'pri' : ''}" id="bGuard" ${(save.guard ?? 1) >= 1 ? 'disabled' : ''}>New plate · ${kr([9000, 16000, 30000, 52000, 76000][save.tier])}</button></div></div>
-      <h3>Drive</h3>
-      <div class="card">${meter(save.vbelt, 'V-belts')}<div class="d">Worn belts slip and squeal when the jaw is full, and the crusher loses power.</div><div class="row"><button class="btn sm" id="bBelts">New V-belts · ${kr([3200, 5400, 11800, 19600, 28000][save.tier])}</button></div></div>
-      <div class="card">${meter(save.bearing, 'Eccentric bearings')}<div class="d">The bearings carry the full crushing force. Bad bearings mean heat, friction and in the end a breakdown.</div><div class="row"><button class="btn sm" id="bBear">Bearing service · ${kr([18000, 34000, 72000, 140000, 210000][save.tier])}</button></div></div>
-      <div class="card"><div class="hd"><div><div class="t">Spare toggle plate</div><div class="d">The toggle plate is the crusher's fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div></div><b>${save.spareToggle} in stock</b></div>
-        <div class="row"><button class="btn sm" id="bTog">Buy one · ${kr(T.toggle)}</button></div></div>`;
-    if ($('bWsJaw')) $('bWsJaw').onclick = () => { if (tapOk()) goShop('T' + save.tier); };
-    const sld = $('iCss');
-    sld.oninput = () => { Career.setCss(save, +sld.value); $('cssV').textContent = save.css + ' mm'; { const o = $('cssOpen'); if (o) o.remove(); } $('cssP').textContent = makes(); $('gapNeed').innerHTML = gapRows(); Career.store(save); };
-    $('gapNeed').onclick = (e) => { const b = e.target.closest('[data-gap]'); if (!b) return; sld.value = b.dataset.gap; sld.oninput(); toast(`Gap set to ${b.dataset.gap} mm.`, 2000, 'good'); };
+        <div class="spec">New plates come as a pair, for both jaws.</div>
+        <div class="row"><button class="btn sm" id="bPlates">New plates · ${kr(T.plates)}</button><button class="btn sm" id="bPlatesMn">22% Mn plates · ${kr(Math.round(T.plates * 1.6))}</button></div>`);
+    }
+    add(!save.spareToggle && !save.up.hydro, 'toggle', 'Toggle plate', null, save.spareToggle ? `${save.spareToggle} in stock` : 'No spare', (now) => partBtn('bTog', 'Buy', T.toggle, now),
+      '<div class="d">The toggle plate is the crusher\'s fuse and breaks when steel gets into the jaw. With one in stock, a swap takes about 40 minutes. Without, someone has to fetch one and the plant stands for about three hours.</div>');
+    add(save.vbelt < 0.3, 'belts', 'V-belts', save.vbelt, save.vbelt < 0.3 ? 'Change now' : pct(save.vbelt), (now) => partBtn('bBelts', 'New', [3200, 5400, 11800, 19600, 28000][t], now), '<div class="d">Worn belts slip and squeal when the jaw is full, and the crusher loses power.</div>');
+    add(save.bearing < 0.3, 'bear', 'Bearings', save.bearing, save.bearing < 0.3 ? 'Service now' : pct(save.bearing), (now) => partBtn('bBear', 'Service', [18000, 34000, 72000, 140000, 210000][t], now), '<div class="d">The bearings carry the full crushing force. Bad bearings mean heat, friction and in the end a breakdown.</div>');
+    const gd = save.guard ?? 1; add(gd < 0.5, 'guard', 'Guard plate', gd, gd < 0.5 ? 'Change now' : pct(gd), (now) => partBtn('bGuard', 'New', [9000, 16000, 30000, 52000, 76000][t], now, gd >= 1), "<div class=\"d\">Stops rock tipping over behind the swing jaw. It takes the blows when the hopper is overfilled. If it's smashed, rock can fall onto the shaft and the belt.</div>");
+    let hot = 0; const parts = rows.filter(r => r.due).concat(rows.filter(r => !r.due && !r.last), rows.filter(r => !r.due && r.last)).map(r => r.h(r.due && hot++ < 2)).join('');   // two yellow buttons at most
+    // ---------- the cone or the impact crusher, and the jaws that stand by ----------
+    let cone = ''; if (save.up.kjegle) { const i = save.up.cone || 0, v = Career.coneState(save, i), low = v < 0.2, hsi = Career.isHsi(save), rest = Object.keys(save.up.cones || {}).map(Number).filter(j => j !== i && save.up.cones[j]);
+      cone = `<div class="list">${partRow('cone', secOf(i).name, v, low ? 'Change now' : pct(v), low ? 'due' : 'ok', partBtn('bLiners', hsi ? 'New bars and liners' : 'New liners', 0, low, v > 0.995), `<div class="d">Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.</div>${rest.length ? `<div class="ledger">${rest.map(j => `<span>${secOf(j).name}</span><span>${pct(Career.coneState(save, j))}</span>`).join('')}</div>` : ''}`)}</div>`; }
+    const jaws = Object.keys(save.jaws || {}).map(Number).filter(j => save.jaws[j]).map(j => { const J = save.jaws[j], p = Career.plateLife(J); return lineRow('jaw' + j, TIERS[j].name, `Teeth ${pct(p)}`, `<div class="ledger"><span>Gap</span><span>${J.css} mm</span><span>Jaw plates</span><span>${pct(p)}</span><span>V-belts</span><span>${pct(J.vbelt)}</span><span>Bearings</span><span>${pct(J.bearing)}</span><span>Spare toggle plate</span><span>${J.spareToggle || 0}</span></div><div class="d">Your other jaws keep their own plates, belts and spare parts.</div><div class="row"><button class="btn sm" data-wsjaw="${j}">Change</button></div>`, 'Open'); }).join('');
+    const jawPart = `<h3 class="wsh"><span>${T.name}, in use</span><span>${truckNow()}</span></h3>
+      <div class="list gbox"><div id="gapSet"><div class="gtop">${lineBtn('ws', 'gap', wsOpen === 'gap', '<b>Gap</b>')}<button class="btn gstep" id="gapM" aria-label="Smaller gap">−</button><b id="cssV">${save.css} mm</b><button class="btn gstep" id="gapP" aria-label="Wider gap">+</button></div>
+        ${wsOpen === 'gap' ? `${gapBar()}<input type="range" id="iCss" min="${T.css[0]}" max="${T.css[1]}" step="5" value="${save.css}" aria-label="CSS in millimetres">` : ''}<div class="gsay"><span id="cssP">${makes()}</span><span id="gapFit">${gapSay()}</span></div></div>
+        <div class="gfix" id="gapFix">${gapFix()}</div>
+        ${wsOpen === 'gap' ? `<div class="gneed" id="gapWant"><div class="lab">What your orders need</div><div id="gapNeed">${gapRows()}</div></div><div class="spec">Small gap: fine stone, fewer tonnes. Big gap: coarse stone, more tonnes.${save.up.kjegle || save.up.hsi ? ` A wide setting gives more tonnes but coarser stone, and more work for the ${save.up.kjegle ? 'cone' : 'impact crusher'} behind it; a tight one gives it spare room.` : ''}</div>` : ''}</div>
+      <h3>Parts</h3><div class="list" id="wsParts">${parts}</div>`;
+    const atCone = Career.machineToday(save) === 'cone';
+    el.innerHTML = `${atCone ? cone : ''}${jawPart}${atCone ? '' : cone}${jaws ? `<div class="list">${jaws}</div>` : ''}<h3>Quarry</h3><div class="list">${quarryCard()}</div>`;
+    el.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { wsOpen = wsOpen === b.dataset.ws ? '' : b.dataset.ws; Sound.ui('click'); renderOffice(); });
+    el.querySelectorAll('[data-wsjaw]').forEach(b => b.onclick = () => { if (tapOk()) goShop('T' + b.dataset.wsjaw); });
+    // the gap: the slider, − and +, and the buttons that set it. Only the words are drawn again, so that the finger keeps the slider
+    const set = (v) => { Career.setCss(save, clamp(v, T.css[0], T.css[1])); $('cssV').textContent = save.css + ' mm'; $('cssP').textContent = makes(); $('gapFit').innerHTML = gapSay(); $('gapFix').innerHTML = gapFix(); if ($('gapNeed')) $('gapNeed').innerHTML = gapRows(); const e = $('iCss'); if (e && +e.value !== save.css) e.value = save.css; Career.store(save); };
+    if ($('iCss')) $('iCss').oninput = () => set(+$('iCss').value);
+    $('gapM').onclick = () => { set(save.css - 5); Sound.ui('click'); }; $('gapP').onclick = () => { set(save.css + 5); Sound.ui('click'); };
+    el.querySelector('.gbox').addEventListener('click', (e) => { const b = e.target.closest('[data-gap],#bShim'); if (!b || !tapOk()) return; if (b.id) { set(save.css); Sound.ui('click'); return; } set(+b.dataset.gap); toast(`Gap set to ${b.dataset.gap} mm.`, 2000, 'good'); });
     const act = (id, fn) => { const b = $(id); if (b) b.onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); goalsTick(null); renderOffice(); }; };
-    act('bShim', () => Career.setCss(save, save.css)); act('bLiners', () => Career.newLiners(save)); act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', () => { const r = Career.turnPlates(save, 'M'); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bTurnF', () => { const r = Career.turnPlates(save, 'F'); if (r === 'ok') save.goals.flags.plates = 1; return r; });
+    const plates = (hi) => () => { const r = Career.newPlates(save, hi); if (r === 'ok') save.goals.flags.plates = 1; return r; }, turn = (k) => () => { const r = Career.turnPlates(save, k); if (r === 'ok') save.goals.flags.plates = 1; return r; };
+    act('bLiners', () => Career.newLiners(save)); act('bGrease', () => { save.goals.flags.grease = 1; return Career.grease(save); }); act('bTurnM', turn('M')); act('bTurnF', turn('F'));
     for (const k in Sim.BLAST) act('bBl_' + k, () => { save.blastPlan = k; return 'ok'; });
     for (const o of Career.SORTS) act('bSort_' + o.k, () => { save.armourSort = o.k; return 'ok'; });
     act('bStrip', () => { save.strip = !save.strip; return 'ok'; });
     for (const k of ['soft', 'mixed', 'hard']) act('bBench_' + k, () => { save.bench = k; return 'ok'; });
-    act('bPlates', () => { const r = Career.newPlates(save, false); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bPlatesMn', () => { const r = Career.newPlates(save, true); if (r === 'ok') save.goals.flags.plates = 1; return r; }); act('bBelts', () => Career.newBelts(save)); act('bBear', () => Career.bearingService(save)); act('bTog', () => Career.buySpareToggle(save)); act('bGuard', () => Career.newGuard(save));
+    for (const id of ['bPlates', 'bNewM', 'bNewF']) act(id, plates(false)); act('bPlatesMn', plates(true)); act('bBelts', () => Career.newBelts(save)); act('bBear', () => Career.bearingService(save)); act('bTog', () => Career.buySpareToggle(save)); act('bGuard', () => Career.newGuard(save));
   }
-  // blast plan, overburden and bench: the rock the truck brings
+  // blast plan, overburden and bench: the rock the truck brings. One row each, with what is chosen now
   function quarryCard() {
     const T = TIERS[save.tier], bl = Sim.blastSpec(save), x50 = 0.3 * Sim.QUARRY * bl.f, xc = x50 / Math.pow(Math.LN2, 1 / bl.n);
-    const over = Math.exp(-Math.pow(T.feed / xc, bl.n)), big = save.tier >= 2;
-    const btn = (k) => { const P = Sim.BLAST[k], dis = save.tier < Sim.BLAST_FOR[k]; return `<button class="btn sm ${(save.blastPlan || 'normal') === k ? 'pri' : ''}" id="bBl_${k}" ${dis ? 'disabled' : ''}>${P.name}</button>`; };
-    const P = Sim.BLAST[save.blastPlan || 'normal'];
-    let h = `<div class="card"><div class="t">Blast plan</div><div class="d">The drill pattern and the explosive set how big the shot rock is, whatever crusher stands below. A small jaw wants fine rock; a big jaw eats coarse rock, which is cheaper to blast but brings blocks for the breaker. The truck sets the biggest block: it never carries more than its load.</div>
-      <div class="row">${Object.keys(Sim.BLAST).map(btn).join('')}</div>
-      <div class="spec">${P.desc} Typical block ${Math.round(x50 / 10) * 10} mm · about ${Math.round(over * 100)}% too big for your feed opening (${T.feed} mm) · ${bl.kr >= 0 ? '+' : '−'}${pt(Math.abs(bl.kr))} drilling and blasting${save.up.blast ? ' · electronic detonators: even sizes' : ''}</div>${big ? '' : save.tier ? '<div class="spec">Big holes needs a PE-900 or bigger.</div>' : '<div class="spec">Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.</div>'}</div>`;
-    if (save.up.grapple) h += `<div class="card"><div class="t">Sorting grapple</div><div class="d">Which blocks the grapple takes out of each load at the face and stacks as armourstone 1–6 t. Sorted blocks never reach the jaw: fewer blocks for the breaker, but less crushed product.</div>
-      <div class="row" style="flex-wrap:wrap">${Career.SORTS.map(o => `<button class="btn sm ${(save.armourSort || 'over') === o.k ? 'pri' : ''}" id="bSort_${o.k}">${o.name}</button>`).join('')}</div>
-      <div class="spec">About ${Math.round(Career.armourShare(save) * 100)}% of the blasted rock is sorted out with this setting and this blast plan · in stock ${tt(save.stock.armour || 0)} t</div></div>`;
-    h += `<div class="card"><div class="hd"><div><div class="t">Strip the overburden</div><div class="d">An excavator scrapes the soil and loose gravel off the top of the bench before it is drilled. Far fewer dirty loads. Costs ${pt(4)}.</div></div>
-      <button class="btn sm ${save.strip ? 'pri' : ''}" id="bStrip">${save.strip ? 'On' : 'Off'}</button></div></div>`;
-    if (save.up.mobile) h += `<div class="card"><div class="t">Bench</div><div class="d">The tracked crusher walks to the face you choose. The upper bench is soft marble and schist: easy on the plates, ideal for an impact crusher. The deep bench is hard gneiss, granite and gabbro: better paid, hard wearing.</div>
-      <div class="row">${[['soft', 'Upper (soft)'], ['mixed', 'Mixed'], ['hard', 'Deep (hard)']].map(([k, n]) => `<button class="btn sm ${(save.bench || 'mixed') === k ? 'pri' : ''}" id="bBench_${k}">${n}</button>`).join('')}</div></div>`;
+    const over = Math.exp(-Math.pow(T.feed / xc, bl.n)), big = save.tier >= 2, pick = (id, on, t, off) => `<button class="btn sm ${on ? 'sel' : ''}" id="${id}" aria-pressed="${on}" ${off ? 'disabled' : ''}>${t}</button>`;
+    const P = Sim.BLAST[save.blastPlan || 'normal'], S = Career.SORTS.find(o => o.k === (save.armourSort || 'over')), B = [['soft', 'Upper (soft)'], ['mixed', 'Mixed'], ['hard', 'Deep (hard)']];
+    let h = lineRow('blast', 'Blast plan', P.name, `<div class="row">${Object.keys(Sim.BLAST).map(k => pick('bBl_' + k, (save.blastPlan || 'normal') === k, Sim.BLAST[k].name, save.tier < Sim.BLAST_FOR[k])).join('')}</div>
+      <div class="spec">${P.desc} Typical block ${Math.round(x50 / 10) * 10} mm · about ${Math.round(over * 100)}% too big for your feed opening (${T.feed} mm) · ${bl.kr >= 0 ? '+' : '−'}${pt(Math.abs(bl.kr))} drilling and blasting${save.up.blast ? ' · electronic detonators: even sizes' : ''}</div>${big ? '' : save.tier ? '<div class="spec">Big holes needs a PE-900 or bigger.</div>' : '<div class="spec">Coarse needs a PE-600 or bigger, Big holes a PE-900 or bigger.</div>'}
+      <div class="d">The drill pattern and the explosive set how big the shot rock is, whatever crusher stands below. A small jaw wants fine rock; a big jaw eats coarse rock, which is cheaper to blast but brings blocks for the breaker. The truck sets the biggest block: it never carries more than its load.</div>`);
+    h += lineRow('strip', 'Strip the overburden', save.strip ? 'On' : 'Off', `<div class="d">An excavator scrapes the soil and loose gravel off the top of the bench before it is drilled. Far fewer dirty loads. Costs ${pt(4)}.</div><div class="row">${pick('bStrip', !!save.strip, save.strip ? 'On' : 'Off')}</div>`);
+    if (save.up.grapple) h += lineRow('sort', 'Sorting grapple', S ? S.name : '', `<div class="row">${Career.SORTS.map(o => pick('bSort_' + o.k, o === S, o.name)).join('')}</div>
+      <div class="spec">About ${Math.round(Career.armourShare(save) * 100)}% of the blasted rock is sorted out with this setting and this blast plan · in stock ${tt(save.stock.armour || 0)} t</div><div class="d">Which blocks the grapple takes out of each load at the face and stacks as armourstone 1–6 t. Sorted blocks never reach the jaw: fewer blocks for the breaker, but less crushed product.</div>`);
+    if (save.up.mobile) h += lineRow('bench', 'Bench', B.find(b => b[0] === (save.bench || 'mixed'))[1], `<div class="row">${B.map(([k, n]) => pick('bBench_' + k, (save.bench || 'mixed') === k, n)).join('')}</div><div class="d">The tracked crusher walks to the face you choose. The upper bench is soft marble and schist: easy on the plates, ideal for an impact crusher. The deep bench is hard gneiss, granite and gabbro: better paid, hard wearing.</div>`);
     return h;
   }
   // the jaws side by side at true scale, with a 1.8 m person, so the sizes can be compared
@@ -1214,8 +1221,45 @@
     const a = (id, fn) => $(id).onclick = () => { if (!tapOk()) return; const r = fn(); if (r === 'limit') toast('The bank says no: loan limit reached.', 2600, 'bad'); Career.store(save); renderOffice(); };
     a('bL1', () => Career.takeLoan(save, room1)); if ($('bL5')) a('bL5', () => Career.takeLoan(save, room5)); if ($('bR1')) a('bR1', () => Career.repay(save, 100000)); a('bRA', () => Career.repay(save, save.loan));
   }
+  // the words of the trade: a list of names, a tap on one opens what it means. All of it is in the page, so that the search finds words in the explanations too
+  const bookWords = () => [
+      ['Jaw crusher', 'The swing jaw hangs from an eccentric shaft. The bottom is held by the toggle plate. Each revolution, the jaw squeezes the rock against the fixed jaw and lets it drop a little further.'],
+      ['Nip angle', 'The angle between the jaws, about 19–23°. Too steep and the rock “boils”: it bounces up instead of being crushed.'],
+      ['CSS / OSS', 'Closed and open side setting at the bottom. CSS sets the top size of the product. Stroke = OSS − CSS.'],
+      ['Choke feeding', 'Keep the crushing chamber full. Rock then crushes against rock, shape improves and capacity peaks. Overfilled means overload.'],
+      ['Toggle plate', 'The fuse. If steel gets into the jaw, it breaks instead of the frame. Keep a spare in stock.'],
+      ['Hydraulics', 'Cylinders instead of toggle and shims: opens the setting on steel and overload, and empties the chamber in seconds.'],
+      ['Jaw plates', 'Manganese steel that work-hardens in use. Wears most at the bottom. Turned once, then replaced.'],
+      ['Oversize blocks', 'Bigger than about 85% of the feed opening. They bridge over the opening. Break them with a sledgehammer on top of the block, or with a boom-mounted hydraulic breaker.'],
+      ['Time-lapse', 'An 8-hour shift runs in about 2½ minutes, so you see a sample of the rock: every stone on screen stands for about 190 real stones. The tonnes are real: a PE-400×600 makes 130–500 t a day, a PE-600×900 400–1,400 t. The figure under Tip load shows what one tip counts as.'],
+      ['Safety', 'Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or drop it: it falls back from where it hangs.'],
+      ['Point load', 'The force needed to break a rock, F ≈ Is50 · D². Granite and gabbro are tough; marble and mica schist give way more easily.'],
+      ['Energy', 'Bond\'s law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.'],
+      ['Products', 'Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120, 120/250. With a cone crusher: 0/4, 4/8, 8/16, 16/32.'],
+      ['Blast plan', 'The rock size comes from the bench, not from the crusher. Fine blasting costs more explosive but gives rock a small jaw can take; coarse blasting is cheaper but makes blocks a small jaw chokes on. A big jaw pays for itself on cheap, coarse rock.'],
+      ['Haulage', 'The truck sets the load: a tractor with a tipping trailer, a dump truck of 25 or 40 t, or a 60 t hauler. A bigger crusher eats a load faster, so a bigger truck or a second one keeps it fed.'],
+      ['Soil and fill', 'The top of the bench brings soil and gravel. Stripping the overburden keeps it out of the loads; a scalper under the grizzly takes what still comes and makes cheap fill of it, so it does not spoil your product.'],
+      ['Secondary crushers', 'Cone crusher: compressive, little wear in hard rock. Impact crusher (HSI): cubical chippings that pay more, but the blow bars wear fast in hard, abrasive rock. VSI: rock-on-rock, makes manufactured sand.'],
+      ['Running the cone', 'With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone.'],
+      ['Mobile crusher', 'On crawler tracks the jaw walks to the face: a short haul, less diesel, and you choose the bench: soft rock on top, hard rock deep down.'],
+      ['Seasons', 'Short days in winter: without floodlight masts the plant is dark in the morning and overtime ends at sunset. Rain makes the rock slippery, frost and snow slow the market down.'],
+      ['Flakiness (FI)', 'The share of flat, slabby stones in the chippings. Asphalt and concrete want cubical stones, FI 20–25 or less. A jaw alone makes flat stones; a cone is better, an impact crusher or VSI best. Schist and gneiss split flat, and worn plates make it worse.'],
+      ['Frame agreements', 'A regular customer takes a set amount every week for four weeks at a fixed price. Deliver every week for a 5% bonus; a week three days late ends the agreement.'],
+      ['Tenders', 'On Mondays a big job may go out to tender. Bid sharp, at list or at a premium: the lower the price, the better your chance. Reputation helps. The result comes after the next shift.'],
+      ['While you are away', 'A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.'],
+      ['Bankruptcy', 'Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.'],
+      ['New quarries', 'After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.']
+  ].concat(save && Career.ek(save) > 1 ? [
+      ['Several quarries', 'With a PE-1200, a secondary crusher, two trucks and an extra line you can buy a second quarry (More → Quarries). You work at one of them; managers run the others and pay you 15–30% of what you earned there on your last shifts. Change place any day: orders at the quarry you leave wait for you.'],
+      ['The big plant', 'From the PE-1200 on (Shop). Most of what a big jaw makes is coarse, and a small secondary cone cannot take it all: the rest is sold as 63/120. Bigger cones turn it into chippings. A large screen, a washing plant, a transformer station and a rail siding make more of every tonne.'],
+      ['Armourstone', 'Big blocks for breakwaters, sea walls and river banks (EN 13383, heavy gradings 1–3 t and 3–6 t). With the sorting grapple, an excavator at the face takes the blocks out of each load before the truck leaves: only the ones too big for your jaw, or every block of a tonne or more. Sorted blocks are never crushed, so they cost no plates and no breaker time, but they are not crushed product either. Blocks you set aside with the chain go to the stack too.'],
+      ['The 60 t hauler and the PE-1500', 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.'],
+      ['Grand Project II', 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.']
+  ] : []);
   function bookHTML() {
-    return `<div class="hb" style="display:flex;flex-direction:column;gap:calc(var(--u)*16)">
+    const row = (n, more) => `<div class="hw"><button class="lrow" data-word aria-expanded="false"><span><b>${n}</b></span><em aria-hidden="true">+</em></button><div class="wsx">${more}</div></div>`;
+    return `<h3>Words and rules</h3><input type="text" id="bookQ" placeholder="Search" aria-label="Search" autocomplete="off" maxlength="30">
+      <div class="list hb" id="bookL">${row('The parts of a jaw crusher', `
       <svg viewBox="0 0 640 520" role="img" aria-label="Cross-section of a single-toggle jaw crusher with the parts named">
         <circle cx="120" cy="90" r="78" fill="none" stroke="#5a7fa0" stroke-width="10"/>
         <circle cx="120" cy="90" r="16" fill="#2a2c2f" stroke="#888" stroke-width="2"/>
@@ -1238,52 +1282,21 @@
           <text x="300" y="190">Chamber</text>
           <text x="300" y="210">nip angle ≈ 20°</text>
         </g>
-      </svg>
-      <dl>
-        <dt>Jaw crusher</dt><dd>The swing jaw hangs from an eccentric shaft. The bottom is held by the toggle plate. Each revolution, the jaw squeezes the rock against the fixed jaw and lets it drop a little further.</dd>
-        <dt>Nip angle</dt><dd>The angle between the jaws, about 19–23°. Too steep and the rock “boils”: it bounces up instead of being crushed.</dd>
-        <dt>CSS / OSS</dt><dd>Closed and open side setting at the bottom. CSS sets the top size of the product. Stroke = OSS − CSS.</dd>
-        <dt>Choke feeding</dt><dd>Keep the crushing chamber full. Rock then crushes against rock, shape improves and capacity peaks. Overfilled means overload.</dd>
-        <dt>Toggle plate</dt><dd>The fuse. If steel gets into the jaw, it breaks instead of the frame. Keep a spare in stock.</dd>
-        <dt>Hydraulics</dt><dd>Cylinders instead of toggle and shims: opens the setting on steel and overload, and empties the chamber in seconds.</dd>
-        <dt>Jaw plates</dt><dd>Manganese steel that work-hardens in use. Wears most at the bottom. Turned once, then replaced.</dd>
-        <dt>Oversize blocks</dt><dd>Bigger than about 85% of the feed opening. They bridge over the opening. Break them with a sledgehammer on top of the block, or with a boom-mounted hydraulic breaker.</dd>
-        <dt>Time-lapse</dt><dd>An 8-hour shift runs in about 2½ minutes, so you see a sample of the rock: every stone on screen stands for about 190 real stones. The tonnes are real: a PE-400×600 makes 130–500 t a day, a PE-600×900 400–1,400 t. The figure under Tip load shows what one tip counts as.</dd>
-        <dt>Safety</dt><dd>Never a sledgehammer or hands down in the jaw while it runs. Lock out before you work with the pry bar. Lift jammed blocks out with the chain: the hoist lifts the block clear of the mouth and holds it there until you set it aside or drop it: it falls back from where it hangs.</dd>
-        <dt>Point load</dt><dd>The force needed to break a rock, F ≈ Is50 · D². Granite and gabbro are tough; marble and mica schist give way more easily.</dd>
-        <dt>Energy</dt><dd>Bond's law: work index Wi in kWh/t. Every crush takes energy from the flywheel, and the speed dips.</dd>
-        <dt>Products</dt><dd>Unscreened 0/63, 0/90, 0/120 and 0/250 by top size (D95). With a screen: 0/32, 32/63, 63/120. With a cone crusher: 0/4, 4/8, 8/16, 16/32.</dd>
-        <dt>Blast plan</dt><dd>The rock size comes from the bench, not from the crusher. Fine blasting costs more explosive but gives rock a small jaw can take; coarse blasting is cheaper but makes blocks a small jaw chokes on. A big jaw pays for itself on cheap, coarse rock.</dd>
-        <dt>Haulage</dt><dd>The truck sets the load: a tractor with a tipping trailer, a 25 t dump truck or a 40 t dump truck. A bigger crusher eats a load faster, so a bigger truck or a second one keeps it fed.</dd>
-        <dt>Soil and fill</dt><dd>The top of the bench brings soil and gravel. Stripping the overburden keeps it out of the loads; a scalper under the grizzly takes what still comes and makes cheap fill of it, so it does not spoil your product.</dd>
-        <dt>Secondary crushers</dt><dd>Cone crusher: compressive, little wear in hard rock. Impact crusher (HSI): cubical chippings that pay more, but the blow bars wear fast in hard, abrasive rock. VSI: rock-on-rock, makes manufactured sand.</dd>
-        <dt>Running the cone</dt><dd>With a cone of your own you choose before each shift: run the jaw, or run the cone. The cone eats the coarse stone you have made with the jaw (32/63, 63/120 and coarser) and turns it into chippings that pay better. A bigger cone takes bigger stone. An impact crusher and a VSI are run by the crew.</dd>
-        <dt>Mobile crusher</dt><dd>On crawler tracks the jaw walks to the face: a short haul, less diesel, and you choose the bench: soft rock on top, hard rock deep down.</dd>
-        <dt>Seasons</dt><dd>Short days in winter: without floodlight masts the plant is dark in the morning and overtime ends at sunset. Rain makes the rock slippery, frost and snow slow the market down.</dd>
-        <dt>Flakiness (FI)</dt><dd>The share of flat, slabby stones in the chippings. Asphalt and concrete want cubical stones, FI 20–25 or less. A jaw alone makes flat stones; a cone is better, an impact crusher or VSI best. Schist and gneiss split flat, and worn plates make it worse.</dd>
-        <dt>Frame agreements</dt><dd>A regular customer takes a set amount every week for four weeks at a fixed price. Deliver every week for a 5% bonus; a week three days late ends the agreement.</dd>
-        <dt>Tenders</dt><dd>On Mondays a big job may go out to tender. Bid sharp, at list or at a premium: the lower the price, the better your chance. Reputation helps. The result comes after the next shift.</dd>
-        <dt>While you are away</dt><dd>A small crew keeps one line going, up to 14 hours: the output goes to the stockpile. Extra lines make it more.</dd>
-        <dt>Bankruptcy</dt><dd>Five days below the overdraft limit and the bank pulls the plug. An investor can rescue the company on hard terms: equipment sold at half price, more loan, and a share of your income for a while.</dd>
-        <dt>New quarries</dt><dd>After the first grand project, landowners offer you new quarries with other rock, prices and markets, each with its own grand project.</dd>
-        ${save && Career.ek(save) > 1 ? `<dt>Several quarries</dt><dd>With a PE-1200, a secondary crusher, two trucks and an extra line you can buy a second quarry (Quarries). You work at one of them; managers run the others and pay you 15–30% of what you earned there on your last shifts. Change place any day: orders at the quarry you leave wait for you.</dd>
-        <dt>The big plant</dt><dd>From the PE-1200 on (Equipment). Most of what a big jaw makes is coarse, and a small secondary cone cannot take it all: the rest is sold as 63/120. Bigger cones turn it into chippings. A large screen, a washing plant, a transformer station and a rail siding make more of every tonne.</dd>` : ''}
-        ${save && Career.ek(save) > 1 ? `<dt>Armourstone</dt><dd>Big blocks for breakwaters, sea walls and river banks (EN 13383, heavy gradings 1–3 t and 3–6 t). With the sorting grapple, an excavator at the face takes the blocks out of each load before the truck leaves: only the ones too big for your jaw, or every block of a tonne or more. Sorted blocks are never crushed, so they cost no plates and no breaker time, but they are not crushed product either. Blocks you set aside with the chain go to the stack too.</dd>
-        <dt>The 60 t hauler and the PE-1500</dt><dd>The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.</dd>
-        <dt>Grand Project II</dt><dd>After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.</dd>` : ''}
-      </dl></div>`;
+      </svg>`)}${bookWords().map(([a, b]) => row(a, `<p>${b}</p>`)).join('')}</div><p class="muted hidden" id="bookNo">No word like that.</p>`;
   }
-  const howBtn = '<div class="row"><button class="btn sm pri" id="bHowTo">Contracts: how to ›</button></div>';
   // the lessons: a list with what he has read ticked off, and one page for each (src/learn.js)
   const lessonsRead = () => Learn.LESSONS.filter(l => save && save.tut['l_' + l.id]).length;
   function learnHTML() {
     const tours = save && mode === 'office' ? Learn.TOURS.filter(t => t.has(save)) : [];
-    return `<h3>Learn it step by step${save ? ` · ${lessonsRead()}/${Learn.LESSONS.length}` : ''}</h3>${tours.map(t => `<button class="btn sm lless tr" data-tour="${t.id}"><i>▶</i><b>${t.name}</b><span class="spec">Tour</span></button>`).join('')}
-      ${Learn.LESSONS.map(l => { const d = save && save.tut['l_' + l.id]; return `<button class="btn sm lless ${d ? 'ok' : ''}" data-lesson="${l.id}"><i>${d ? '✓' : '○'}</i><b>${l.name}</b></button>`; }).join('')}<h3>More to read</h3>`;
+    const row = (at, mark, name, end, cls = '') => `<button class="lrow lless ${cls}" ${at}><i>${mark}</i><b>${name}</b><em>${end}</em></button>`;
+    return `<h3>Learn it step by step${save ? ` · ${lessonsRead()}/${Learn.LESSONS.length}` : ''}</h3><div class="list">${tours.map(t => row(`data-tour="${t.id}"`, '▶', t.name, 'Tour')).join('')}
+      ${Learn.LESSONS.map(l => { const d = save && save.tut['l_' + l.id]; return row(`data-lesson="${l.id}"`, d ? '✓' : '○', l.name, '›', d ? 'ok' : ''); }).join('')}${row('id="bHowTo"', '○', 'Contracts: how to', '›', 'how')}</div>`;
   }
   function wireLearn(el, redraw) {
     el.querySelectorAll('[data-lesson]').forEach(b => b.onclick = () => lesson(el, Learn.LESSONS.findIndex(l => l.id === b.dataset.lesson), redraw));
     el.querySelectorAll('[data-tour]').forEach(b => b.onclick = () => { if (tapOk()) tourStart(b.dataset.tour); });
+    el.querySelectorAll('[data-word]').forEach(b => b.onclick = () => { const on = b.parentNode.classList.toggle('open'); b.setAttribute('aria-expanded', on); b.lastElementChild.textContent = on ? '−' : '+'; });
+    const q = $('bookQ'); if (q) q.oninput = () => { const t = q.value.trim().toLowerCase(); let n = 0; el.querySelectorAll('.hw').forEach(w => { const on = !t || w.textContent.toLowerCase().includes(t); w.classList.toggle('hidden', !on); n += on; }); $('bookNo').classList.toggle('hidden', n > 0); };
   }
   function lesson(el, i, back) {
     const L = Learn.LESSONS, l = L[i], own = save && l.own ? l.own(save) : null, st = document.querySelector('#ovMain .sticktop'); if (save) { save.tut['l_' + l.id] = 1; Career.store(save); } studioEv('tutorial', { step: 'lesson-' + l.id });
@@ -1292,7 +1305,7 @@
       ${i + 1 < L.length ? `<span class="lab">Next lesson</span><button class="btn pri" id="bLsNext">${L[i + 1].name}</button>` : '<button class="btn pri" id="bLsNext">Done</button>'}</div>`;
     $('bOdBack').style.top = (st ? st.offsetHeight : 0) + 'px'; $('bOdBack').onclick = back; $('bLsNext').onclick = () => i + 1 < L.length ? lesson(el, i + 1, back) : back(); I18N.flush(); $('ovMain').scrollTop = 0;
   }
-  function tabBook(el) { el.innerHTML = learnHTML() + howBtn + bookHTML(); wireLearn(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); $('bHowTo').onclick = () => howTo(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); }
+  function tabBook(el) { el.innerHTML = learnHTML() + bookHTML(); wireLearn(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); $('bHowTo').onclick = () => howTo(el, () => { tabBook(el); $('ovMain').scrollTop = 0; }); }
   // ---------- settings ----------
   // Shop (studio kit runtime/40-ads.js, 45-iap.js): hidden until the server switches store_*/ads_* are on (admins see them)
   // and the app build has the RevenueCat/AdMob plugins. Products without a store price are never shown.
@@ -1376,30 +1389,35 @@
       $('lookOk').onclick = () => { studioEv('look-card', { k: Look.on ? 'new' : 'classic', lang: I18N.lang }); Look.told(); d.remove(); if (mode === 'office') renderOffice(); }; I18N.flush();
     }; draw();
   }
+  // one row for each setting: a tap on the name opens what it means, the button at the right end switches it
   function settingsHTML() {
-    const snd = soundOn(), two = save && save.speed === 2;
-    return `<h3>What's new</h3><div class="row"><button class="btn sm" id="sNews">See what's new</button></div>
-      <h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p><div class="row"><button class="btn sm ${Render.man.on ? 'pri' : ''}" id="sMan" aria-pressed="${Render.man.on}">${Render.man.on ? 'Operator beside the crusher: on' : 'Operator beside the crusher: off'}</button></div><p class="muted">He is 1.8 m tall and shows how big the crusher is.</p></div>
-      <h3>Controls</h3><div class="row">${[['auto', 'Automatic'], ['side', 'On the side'], ['under', 'Under the crusher']].map(([k, t]) => `<button class="btn sm ${PNL.pos === k ? 'pri' : ''}" data-panel="${k}" aria-pressed="${PNL.pos === k}">${t}</button>`).join('')}</div>
-      <div class="row">${[['left', 'Left side'], ['right', 'Right side']].map(([k, t]) => `<button class="btn sm ${PNL.hand === k ? 'pri' : ''}" data-hand="${k}" aria-pressed="${PNL.hand === k}">${t}</button>`).join('')}</div>
-      <p class="muted">${PNL.pos === 'under' ? 'The motor and the feeder always stand in a row under the crusher.' : PNL.pos === 'side' ? 'The motor and the feeder always stand on the side you choose.' : 'The motor and the feeder move by themselves, depending on the crusher and how close you are.'}</p>
-      <h3>🌐 Language</h3>${langRow()}
-      <h3>Sound</h3>
-      <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
-      <p class="muted" id="sndSt2"></p>
-      ${save ? `<h3>Game speed</h3><div class="row"><button class="btn sm ${two ? '' : 'pri'}" data-sp="1">Normal</button><button class="btn sm ${two ? 'pri' : ''}" data-sp="2">2× speed</button></div><p class="muted">You can also switch with the 1×/2× button at the top during a shift.</p>` : ''}
-      <h3>Phone</h3>
-      <div class="row">${document.fullscreenEnabled && !(window.Studio && Studio.native) ? `<button class="btn sm" id="sFull">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm ${save && save.haptics === false ? '' : 'pri'}" id="sHap">${save && save.haptics === false ? 'Vibration off' : 'Vibration on'}</button><button class="btn sm ${saver ? 'pri' : ''}" id="sSave">${saver ? 'Battery saver on' : 'Battery saver off'}</button></div><p class="muted">Battery saver draws 30 pictures a second and a slightly softer picture. The phone stays cooler and the battery lasts longer.</p>
-      ${save ? econSettingsHTML() : ''}
-      ${save ? `<h3>Help</h3><div class="row"><button class="btn sm" id="sTut">Show the tips again</button></div><p class="muted">Resets the one-time tips and the guided tour. Your milestones stay.</p>
-      <h3>Save</h3><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div><p class="muted" id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p>` : ''}
+    const snd = soundOn(), two = save && save.speed === 2, kit = window.Studio, S = [];
+    const priv = 'See the <a href="https://studio.grane.app/crusher/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.';
+    const row = (k, name, btn, more) => `<div class="wsr">${lineBtn('set', k, setOpen === k, `<b>${name}</b>`)}${btn}</div>${setOpen === k ? `<div class="wsx">${more}</div>` : ''}`;
+    const sw = (id, on, say) => `<button class="btn sm ${on ? 'sel' : ''}" id="${id}" aria-pressed="${!!on}" aria-label="${say}">${on ? 'On' : 'Off'}</button>`, go = (id, t) => `<button class="btn sm" id="${id}">${t}</button>`;
+    const opens = (k, name, now, more) => { const on = setOpen === k; return `${lineBtn('set', k, on, `<span><b>${name}</b></span><em>${on ? 'Close' : now}</em>`, 'lrow')}${on ? `<div class="wsx">${more}</div>` : ''}`; };
+    const pick = (at, on, t) => `<button class="btn sm ${on ? 'sel' : ''}" ${at} aria-pressed="${!!on}">${t}</button>`, vib = !(save && save.haptics === false), stat = kit && kit.stats && kit.stats.enabled(), POS = [['auto', 'Automatic'], ['side', 'On the side'], ['under', 'Under the crusher']];
+    return `<div class="list">
+      ${row('snd', 'Sound', sw('sSnd', snd, snd ? 'Sound on' : 'Sound off'), '<div class="row"><button class="btn sm" id="sTest">Test sound</button></div><p id="sndSt2"></p>')}
+      ${opens('lang', '🌐 Language', `<span translate="no">${(I18N.list.find(l => l[0] === I18N.lang) || ['', ''])[1].replace(/ \(.*/, '')}</span>`, langRow())}
+      ${save ? opens('speed', 'Game speed', two ? '2× speed' : 'Normal', `<div class="row">${pick('data-sp="1"', !two, 'Normal')}${pick('data-sp="2"', two, '2× speed')}</div><p>You can also switch with the 1×/2× button at the top during a shift.</p>`) : ''}
+      ${opens('look', 'Graphics', Look.on ? 'New' : 'Classic', `${lookRow()}<p>Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p>`)}
+      ${row('man', 'Operator beside the crusher', sw('sMan', Render.man.on, Render.man.on ? 'Operator beside the crusher: on' : 'Operator beside the crusher: off'), '<p>He is 1.8 m tall and shows how big the crusher is.</p>')}
+      ${opens('ctl', 'Controls', POS.find(p => p[0] === PNL.pos)[1], `<div class="row">${POS.map(([k, t]) => pick(`data-panel="${k}"`, PNL.pos === k, t)).join('')}</div><div class="row">${[['left', 'Left side'], ['right', 'Right side']].map(([k, t]) => pick(`data-hand="${k}"`, PNL.hand === k, t)).join('')}</div>
+      <p>${PNL.pos === 'under' ? 'The motor and the feeder always stand in a row under the crusher.' : PNL.pos === 'side' ? 'The motor and the feeder always stand on the side you choose.' : 'The motor and the feeder move by themselves, depending on the crusher and how close you are.'}</p>`)}
+      <div class="wsr"><b class="nm">Vibration</b>${sw('sHap', vib, vib ? 'Vibration on' : 'Vibration off')}</div>
+      ${row('save', 'Battery saver', sw('sSave', saver, saver ? 'Battery saver on' : 'Battery saver off'), '<p>Battery saver draws 30 pictures a second and a slightly softer picture. The phone stays cooler and the battery lasts longer.</p>')}
+      ${document.fullscreenEnabled && !(kit && kit.native) ? `<div class="wsr"><b class="nm">Full screen</b>${sw('sFull', document.fullscreenElement, document.fullscreenElement ? 'Leave full screen' : 'Full screen')}</div>` : ''}</div>
       ${shopHTML()}
-      ${window.Studio && Studio.ui && Studio.ui.cloud && Studio.cloud && Studio.cloud.on ? '<h3>Backup</h3><div class="row"><button class="btn sm" id="sCloud">Backup and restore code</button></div><p class="muted">Your company is backed up with a restore code, so you can move it to a new phone.</p>' : ''}
-      <h3>Feedback</h3>
-      <div class="row">${window.Studio && Studio.ui && Studio.ui.feedback ? '<button class="btn sm" id="sFb">Send feedback</button>' : ''}${window.Studio && Studio.stats ? `<button class="btn sm ${Studio.stats.enabled() ? 'pri' : ''}" id="sStats">${Studio.stats.enabled() ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'}</button>` : ''}</div>
-      <p class="muted">Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the <a href="https://studio.grane.app/crusher/privacy.html" target="_blank" rel="noopener" style="color:inherit">privacy policy</a>.</p>
-      <h3>About</h3>
-      <p class="muted" id="sAbout">Crusher Run: Quarry Simulator · version ${GAME_VERSION}${betaOn() ? ' · beta' : ''}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p>`;
+      <div class="list">
+      <button class="lrow" id="sNews"><span><b>What's new</b></span><em aria-hidden="true">›</em></button>
+      ${save ? row('tips', 'Tips and guided tour', go('sTut', 'Show again'), '<p>Resets the one-time tips and the guided tour. Your milestones stay.</p>') : ''}
+      ${save ? econSettingsHTML(opens) : ''}
+      ${kit && kit.ui && kit.ui.cloud && kit.cloud && kit.cloud.on ? row('cloud', 'Backup', go('sCloud', 'Open'), '<p>Your company is backed up with a restore code, so you can move it to a new phone.</p>') : ''}
+      ${kit && kit.ui && kit.ui.feedback ? row('fb', 'Feedback', go('sFb', 'Write'), '<p>Tell us what is too hard, too slow or broken.</p>') : ''}
+      ${kit && kit.stats ? row('stats', 'Share anonymous play stats', sw('sStats', stat, stat ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'), `<p>The anonymous play stats (no name) help us balance the game. ${priv}</p>`) : ''}
+      ${opens('about', 'About', GAME_VERSION, `<p id="sAbout">Crusher Run: Quarry Simulator · version ${GAME_VERSION}${betaOn() ? ' · beta' : ''}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p><p>${priv}</p>`)}
+      ${save ? opens('del', 'Delete company', '›', `<p id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div>`) : ''}</div>`;
   }
   // the shop needs the kit's ads/store to be ready (they start after the server switches load): when they get ready
   // while Settings is open, it is redrawn so the shop appears at once
@@ -1418,10 +1436,11 @@
     $('sBeta').onclick = () => { $('sBeta').disabled = true; $('sBeta').textContent = 'Loading …'; if (save) Career.store(save); if (!on && window.__rcOwn) __rcOwn(); /* a test company with test money stays in the beta (tools/betatest.js) */ Studio.dev(on); L.channel(on ? 'beta' : ''); setTimeout(() => { if (betaOn() !== on) Studio.dev(!on); if ($('sBeta')) $('sBeta').parentNode.remove(); }, 25000); };
   }
   function wireSettings(redraw) {
-    $('sAbout').onclick = aboutTap;
+    if ($('sAbout')) $('sAbout').onclick = aboutTap;
+    document.querySelectorAll('#ovMain [data-set]').forEach(b => b.onclick = () => { setOpen = setOpen === b.dataset.set ? '' : b.dataset.set; redraw(); });
     $('sNews').onclick = () => newsCard();
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
-    $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
+    if ($('sTest')) $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
     document.querySelectorAll('#ovMain [data-panel]').forEach(b => b.onclick = () => { setPanel('pos', b.dataset.panel); redraw(); }); document.querySelectorAll('#ovMain [data-hand]').forEach(b => b.onclick = () => { setPanel('hand', b.dataset.hand); redraw(); });
     document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
@@ -1463,7 +1482,7 @@
   }
   function handbook(back) {
     const ov = $('ovMain'); ov.className = 'ov'; ov.classList.remove('hidden');
-    ov.innerHTML = `<div class="pad" id="bookP"><h2>Handbook</h2>${learnHTML()}${howBtn}${bookHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;   // Back stays on screen
+    ov.innerHTML = `<div class="pad" id="bookP"><h2>Handbook</h2>${learnHTML()}${bookHTML()}</div><div class="foot"><div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`;   // Back stays on screen
     $('bBk').onclick = back; $('bHowTo').onclick = () => howTo($('bookP'), () => handbook(back)); wireLearn($('bookP'), () => handbook(back));
   }
 
@@ -1684,10 +1703,10 @@
   let kitMsgN = 0, kitMsg = '';
   const kitSaid = (n0, re) => kitMsgN !== n0 && (!re || re.test(kitMsg));
   // ---------- the longer economy for companies started before it (econ 6): told once, chosen freely, one way ----------
-  function econSettingsHTML() {
-    if (Career.ek(save) > 1) return save.veteran ? `<h3>Economy</h3><p class="muted">${esc(save.company)} runs on the longer economy since day ${save.veteran.day}. <span class="vet">★ Veteran</span></p>` : '';
-    return `<h3>Economy</h3><p class="muted">${esc(save.company)} runs on the original economy. The upgrade brings the PE-1500×2000, a 60 t hauler, armourstone and Grand Project II, and a longer game. It is optional and one way.</p>
-      ${mode === 'shift' ? '<p class="muted">You can upgrade from the office, between shifts.</p>' : `<div class="row"><button class="btn sm" id="sEcon">See the upgrade</button></div>`}`;
+  function econSettingsHTML(opens) {
+    if (Career.ek(save) > 1) return save.veteran ? opens('econ', 'Economy', '★ Veteran', `<p>${esc(save.company)} runs on the longer economy since day ${save.veteran.day}. <span class="vet">★ Veteran</span></p>`) : '';
+    return opens('econ', 'Economy', '›', `<p>${esc(save.company)} runs on the original economy. The upgrade brings the PE-1500×2000, a 60 t hauler, armourstone and Grand Project II, and a longer game. It is optional and one way.</p>
+      ${mode === 'shift' ? '<p>You can upgrade from the office, between shifts.</p>' : `<div class="row"><button class="btn sm" id="sEcon">See the upgrade</button></div>`}`);
   }
   let wnTries = 0;
   function whatsNewCheck() {
