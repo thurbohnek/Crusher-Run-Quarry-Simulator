@@ -71,7 +71,7 @@ class MachineSim extends Sim {
   // rock from the face: how coarse goes by the blast plan, how much by the truck he owns. The grapple sorts out blocks before they come
   blockMm() { const B = this.face.blast || {}, n = B.n || 1.4, x50 = 260 * Math.pow(B.f || 1, 0.35); return clamp(x50 / Math.pow(Math.LN2, 1 / n) * Math.pow(-Math.log(1 - this.rng() * 0.999), 1 / n), 120, Math.max(400, B.maxMm || 1336)); }
   shot(area) { const L = []; let a = 0; while (a < area && L.length < 60) { const mm = this.blockMm(); if (mm >= (this.face.sortMm || Infinity)) { this.D.armourT = (this.D.armourT || 0) + 2.7 * 0.55 * Math.pow(mm / 1000, 3); a += 4e4; continue; } if (L.length > 3 && mm * mm > (area - a) * 1.6) { a += 3e4; continue; } if (mm > this.tier.feed) this.D.big = (this.D.big || 0) + 1; L.push({ mm, mat: this.rock() }); a += mm * mm; } return L; }
-  carryLoad(t) { const L = []; let kg = t * 1000 / this.K; while (kg > 60 && L.length < 40) { const mm = Math.min(600, this.blockMm()); L.push({ mm, mat: this.rock() }); kg -= Math.pow(mm / 1000, 3) * 0.55 * 2700; } return L; }
+  carryLoad(t) { const L = []; let kg = t * 1000 / this.K; while (kg > 60 && L.length < 70) { const mm = Math.min(600, this.blockMm()); L.push({ mm, mat: this.rock() }); kg -= Math.pow(mm / 1000, 3) * 0.3 * 2700; } return L; }
   batch(part = 1, big = 1) {
     if (this.face) return this.shot(this.tier.loadA * [0.3, 0.5, 0.75, 1][clamp(this.face.truck ?? 3, 0, 3)]);
     const T = this.tier, items = [], mat = this.rock(), [lo, hi, x50] = Stone.fed(T.feedMm, this.feed).map(v => v * big); let a = 0;
@@ -107,6 +107,7 @@ class MachineSim extends Sim {
     if (b) { b.vx = dx > 60 ? 0 : -300; b.w = dx > 60 ? 0 : 3; this.emit('steelIn'); } return b;
   }
   deliver(kg, mm, mat, src, toPile) {
+    if (mat.steel && this.face && this.face.magnet) { this.D.scrap++; this.emit('magnet', { x: Machine.G.BELT_X0 + 60, y: Machine.G.BELT_Y - 60 }); return; }   // (his overband magnet hangs over this belt too)
     super.deliver(kg, mm, mat, src, toPile); if (mat.steel) { this.steelKg = (this.steelKg || 0) + kg; return; }
     if (this.face) { const d = kg * this.K; this.grade12[Sim.sieveBin(mm)] += d; this.byMat[mat.key] = (this.byMat[mat.key] || 0) + d; }
     { const d = kg * this.K; let g = 0; while (g < 6 && mm > [4, 8, 16, 32, 63, 120][g]) g++; this.grade[g] += d; this.D.madeKg += d; }
