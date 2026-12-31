@@ -6,12 +6,15 @@
  */
 /* ============================================================
    audio.js — all sound is synthesised, no samples.
-   Impacts use modal synthesis (damped resonators + contact click,
-   van den Doel & Pai): stone has fast-decaying inharmonic modes,
-   steel plate rings long and low. Crushing is granular (hundreds of
-   micro-fractures). Machine loops are live: mains hum, flywheel,
-   jaw thump per stroke, V-belt squeal, conveyor, diesel loader with
-   reversing alarm. Everything goes through a generated quarry
+   Stone and machine are built from noise and very short grains, not
+   from notes (31.12.2026, a player: "I want real crusher sound"): a
+   break is a sharp snap, a low body and crumbs after it (fracture),
+   stone on steel is a damped, crowded clang (plate). Each machine has
+   a bed of its own, a loop of hundreds of breaks (beds): the jaw's
+   comes in the closing half of the stroke, the cone's is a steady
+   roar, the impact crusher's a hail of hits under the rush of the
+   rotor. The low thump carries overtones, because a phone plays next
+   to nothing below 200 Hz. Hand tools and signals: modal synthesis. Everything goes through a generated quarry
    reverb (rock-wall reflections) and a compressor.
    ============================================================ */
 const Sound = (() => {
@@ -71,18 +74,94 @@ const Sound = (() => {
       norm(d, 0.9);
     });
   }
-  // granular crunch: many tiny fractures plus a low rumble
-  function crunch(sec, density, low) {
+  // ---- stone, built from grains ----
+  // (noise from a table: half a million numbers from Math.random took a slow phone too long)
+  const NZ = new Float32Array(32768); for (let i = 0; i < 32768; i++) NZ[i] = rnd() * 2 - 1;
+  // one grain: a tiny fracture, over in a few thousandths of a second, so it has a colour but no note. wrap: for a loop, what runs past the end goes on at the start
+  function grain(d, n, i0, f, tau, a, noise = 0.5, wrap = false) {
+    const len = Math.min(Math.floor(tau * 4.5 * SR), wrap ? n : n - i0), k = Math.exp(-1 / (tau * SR)), c = 2 * Math.cos(6.283 * f / SR) * k, k2 = k * k, ph = rnd() * 6.283, s = a * (1 - noise), w = a * noise;
+    let y1 = s * Math.sin(ph), y2 = s * Math.sin(ph - 6.283 * f / SR) / k, e = w, q = (rnd() * 32768) | 0, j = i0;   // (a turning number instead of a sine for each sample: a third of the work)
+    for (let i = 0; i < len; i++) { d[j] += y1 + e * NZ[q = q + 1 & 32767]; const y = c * y1 - k2 * y2; y2 = y1; y1 = y; e *= k; if (++j >= n) j = 0; }
+  }
+  // the low body of a blow. The fundamental is too low for a phone; bent (tanh, and a little crooked) it gets the overtones the ear hears it by
+  function thump(d, n, i0, f, tau, a, drive = 2.6, wrap = false) {
+    const len = Math.min(Math.floor(tau * 4.5 * SR), wrap ? n : n - i0), att = 0.0018 * SR, k = Math.exp(-1 / (tau * SR)), kk = k * k, w = 6.283 * f / SR; let ph = 0, e = 1, dr = 0.55, j = i0;
+    for (let i = 0; i < len; i++) { const env = i < att ? e * i / att : e; ph += w * (0.72 + dr); const x = drive * env * (Math.sin(ph) + 0.3), v = x / Math.sqrt(1 + x * x); d[j] += a * (v * 0.75 + (v * v - 0.25 * env) * 0.35) * (env < 0.333 ? env * 3 : 1); e *= k; dr *= kk; if (++j >= n) j = 0; }
+  }
+  // the snap itself: noise that is there at once and gone in a thousandth of a second or two
+  function snap(d, n, i0, tau, a, dull) { let lp = 0; const len = Math.floor(tau * 7 * SR), k = Math.exp(-1 / (tau * SR)); let e = a, q = (rnd() * 32768) | 0; for (let i = 0; i < len && i0 + i < n; i++) { lp += (NZ[q = q + 1 & 32767] - lp) * dull; d[i0 + i] += e * lp * 1.6; e *= k; } }
+  // a stone breaks. z: 0 = a fist, 1 = a block of half a metre. Snap, body, and the crumbs that let go after it; hard: more snap (a clean split)
+  function fracture(z, hard = 1) {
+    const sec = 0.16 + 0.55 * z;
     return buf(sec, (d, n) => {
-      const events = Math.floor(density * sec);
-      for (let e = 0; e < events; e++) {
-        const t0 = Math.pow(rnd(), 1.8) * sec * 0.85, i0 = Math.floor(t0 * SR);
-        const f = 220 + rnd() * 1600, tau = 0.0015 + rnd() * 0.005, a = (0.25 + rnd()) * Math.exp(-t0 / (sec * 0.45));
-        const len = Math.min(n - i0, Math.floor(tau * 6 * SR)), ph = rnd() * 6.28;
-        for (let i = 0; i < len; i++) { const t = i / SR; d[i0 + i] += a * 0.6 * Math.exp(-t / tau) * Math.sin(6.283 * f * t + ph) + a * 0.7 * (rnd() * 2 - 1) * Math.exp(-t / 0.002); }
-      }
-      let lp = 0, lp2 = 0;
-      for (let i = 0; i < n; i++) { const t = i / SR; lp += ((rnd() * 2 - 1) - lp) * 0.03; lp2 += (lp - lp2) * 0.05; d[i] += lp2 * low * 12 * Math.exp(-t / (sec * 0.5)) * Math.min(1, t / 0.01); }
+      snap(d, n, 0, 0.0016 + 0.0022 * z, 1.25 * hard, 0.62 - 0.22 * z);
+      for (let k = 0; k < 2 + 3 * z; k++) snap(d, n, Math.floor((0.003 + rnd() * (0.012 + 0.05 * z)) * SR), 0.0012 + rnd() * 0.002, (0.35 + rnd() * 0.6) * hard, 0.5 - 0.15 * z);
+      thump(d, n, 0, 235 - 135 * z, 0.018 + 0.05 * z, 0.55 + 0.5 * z);
+      const crumbs = 26 + 90 * z; for (let k = 0; k < crumbs; k++) { const t = Math.pow(rnd(), 2.3) * sec * 0.8; grain(d, n, Math.floor(t * SR), (260 + 1500 * Math.pow(rnd(), 1.6)) * (1.25 - 0.55 * z), 0.0014 + rnd() * (0.003 + 0.004 * z), Math.pow(rnd(), 2) * 0.95 * Math.exp(-t / (sec * 0.3)), 0.6); }
+      norm(d, 0.9);
+    });
+  }
+  // stone lands on stone: two or three contacts right after each other, dead at once; a heavy one has a thud in it
+  function clack(z) {
+    const f0 = 1500 - 1230 * Math.pow(z, 0.7);
+    return buf(0.05 + 0.22 * z, (d, n) => {
+      for (let c = 0; c < 3; c++) { const i0 = c ? Math.floor((0.002 + rnd() * (0.008 + 0.03 * z)) * SR) : 0, a = c ? 0.2 + rnd() * 0.45 : 1; snap(d, n, i0, 0.0007 + 0.0016 * z, a * 0.8, 0.6 - 0.3 * z); for (let k = 0; k < 5; k++) grain(d, n, i0, f0 * (0.6 + rnd() * 1.9), 0.0016 + rnd() * (0.002 + 0.007 * z), a * (0.3 + rnd() * 0.4), 0.3); }
+      if (z > 0.4) thump(d, n, 0, 190 - 105 * z, 0.02 + 0.045 * z, z * 0.9);
+      norm(d, 0.9);
+    });
+  }
+  // stone on a steel plate: a crowd of partials that die at different speeds, never one that rings on. The liner is bolted down with rock on it
+  function plate(z) {
+    const f0 = 420 - 300 * z;
+    return buf(0.16 + 0.4 * z, (d, n) => {
+      snap(d, n, 0, 0.0009 + 0.0012 * z, 0.9, 0.7 - 0.25 * z);
+      for (let k = 0; k < 15; k++) { const f = f0 * Math.pow(2, rnd() * 3.6); grain(d, n, 0, f, (0.012 + 0.05 * z) * (0.5 + rnd()) * Math.pow(f0 / f, 0.35), (0.3 + rnd() * 0.5) * Math.pow(f0 / f, 0.4), 0.06); }
+      thump(d, n, 0, 180 - 95 * z, 0.018 + 0.04 * z, 0.25 + 0.65 * z);
+      norm(d, 0.9);
+    });
+  }
+  // the jaw's stroke: the eccentric throws tonnes of steel over, and the toggle plate seats a moment later
+  function stroke() {
+    return buf(0.3, (d, n) => {
+      thump(d, n, 0, 62 + rnd() * 6, 0.055, 1, 3.4); const c = Math.floor((0.012 + rnd() * 0.006) * SR);
+      snap(d, n, c, 0.0022, 0.35, 0.22); for (let k = 0; k < 9; k++) grain(d, n, c, 210 + rnd() * 900, 0.006 + rnd() * 0.012, 0.09 + rnd() * 0.12, 0.35);
+      let lp = 0; for (let i = 0; i < n; i++) { const t = i / SR; lp += ((rnd() * 2 - 1) - lp) * 0.045; d[i] += lp * 1.5 * Math.exp(-t / 0.07) * Math.min(1, t / 0.01); }
+      norm(d, 0.9);
+    });
+  }
+  // The beds: what goes on inside a machine that has stone in it, as loops of a few seconds. Written round the end, so there is no seam
+  // jaw: a slow, uneven crunch, few and heavy. cone: a gravelly roar without holes. hsi: hard hits on steel bars, and splinters against the aprons
+  function bed(kind) {
+    const sec = kind === 'hsi' ? 2.6 : kind === 'cone' ? 3.1 : 3.7;
+    return buf(sec, (d, n) => {
+      const at = () => (rnd() * n) | 0, many = (perS, f) => { for (let k = perS * sec; k > 0; k--) f(at()); };
+      if (kind === 'jaw') { many(230, (i) => grain(d, n, i, 170 + 1300 * Math.pow(rnd(), 1.8), 0.002 + rnd() * 0.008, 0.08 + 0.5 * Math.pow(rnd(), 4), 0.55, true)); many(7, (i) => thump(d, n, i, 95 + rnd() * 60, 0.03 + rnd() * 0.03, 0.3 + rnd() * 0.4, 2.6, true)); }
+      else if (kind === 'cone') { many(620, (i) => grain(d, n, i, 210 + 1500 * Math.pow(rnd(), 1.7), 0.0015 + rnd() * 0.005, 0.12 + 0.25 * Math.pow(rnd(), 3), 0.6, true)); many(26, (i) => thump(d, n, i, 110 + rnd() * 70, 0.02 + rnd() * 0.02, 0.16 + rnd() * 0.16, 2.6, true)); }
+      else { many(52, (i) => { const a = 0.25 + 0.75 * Math.pow(rnd(), 2); grain(d, n, i, 900, 0.0012, a, 1, true); for (let k = 0; k < 4; k++) grain(d, n, i, 330 + 1700 * rnd(), 0.003 + rnd() * 0.009, a * 0.35, 0.1, true); if (a > 0.6) thump(d, n, i, 150 + rnd() * 50, 0.016, a * 0.5, 2.6, true); }); many(210, (i) => grain(d, n, i, 1100 + 1500 * rnd(), 0.001 + rnd() * 0.0015, 0.05 + 0.12 * rnd(), 0.6, true)); }
+      // inside a steel shell with a hopper of stone on top: the hiss does not come out (twice round, so the seam is right too)
+      const k = kind === 'hsi' ? 0.42 : kind === 'cone' ? 0.2 : 0.26; let lp = 0, l2 = 0; for (let i = -4000; i < n; i++) { const j = i < 0 ? i + n : i; lp += (d[j] - lp) * k; l2 += (lp - l2) * k; if (i >= 0) d[i] = l2; }
+      norm(d, 0.9);
+    });
+  }
+  // the rush of a fast rotor: air cut by the bars, a band of noise and not a note. One second at full speed; it is played slower and faster with the shaft
+  function rotorLoop() {
+    return buf(2, (d, n) => {
+      const R = [[430, 0.13, 1], [870, 0.1, 0.8], [1390, 0.1, 0.6]].map(([f, bw, a]) => ({ c: 2 * Math.cos(6.283 * f / SR) * (1 - bw * f * 3.14 / SR), r: (1 - bw * f * 3.14 / SR) ** 2, a: a * f / 430, x: 0, y: 0 })), pre = Math.floor(0.2 * SR);
+      const fade = Math.floor(0.05 * SR), tail = new Float32Array(fade);
+      for (let i = -pre; i < n + fade; i++) { const w = (rnd() * 2 - 1); let v = 0; for (const q of R) { const y = w + q.c * q.x - q.r * q.y; q.y = q.x; q.x = y; v += y * q.a; } const ph = ((i / SR * 27) % 1 + 1) % 1; v = v * (0.65 + 0.7 * Math.exp(-ph * 5)); if (i >= n) tail[i - n] = v; else if (i >= 0) d[i] = v; }
+      for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + tail[i] * (1 - k); }
+      norm(d, 0.8);
+    });
+  }
+  // a load slides off a steel body: stones scraping and knocking on hollow plate
+  function onBody(d, n, i, a, wrap) { for (let k = 0; k < 4; k++) grain(d, n, i, 150 * Math.pow(2, rnd() * 3.4), 0.006 + rnd() * 0.02, a * (0.25 + rnd() * 0.4), 0.15, wrap); grain(d, n, i, 900, 0.0014, a * 0.7, 1, wrap); }
+  function slideLoop() { return buf(2.3, (d, n) => { for (let k = 0; k < 230; k++) onBody(d, n, (rnd() * n) | 0, 0.1 + 0.7 * Math.pow(rnd(), 3), true); for (let k = 0; k < 520; k++) grain(d, n, (rnd() * n) | 0, 400 + 1500 * rnd(), 0.002 + rnd() * 0.003, 0.07 + rnd() * 0.15, 0.8, true); norm(d, 0.85); }); }
+  function avalanche(sec) {
+    return buf(sec, (d, n) => {
+      const env = (t) => Math.min(1, t / 0.2) * Math.pow(1 - t / sec, 1.3), T = () => sec * 0.92 * Math.pow(rnd(), 1.25);
+      for (let k = 0; k < 95 * sec; k++) { const t = T(); onBody(d, n, Math.floor(t * SR), env(t) * (0.15 + 0.7 * Math.pow(rnd(), 3)), false); }
+      for (let k = 0; k < 9 * sec; k++) { const t = T(); thump(d, n, Math.floor(t * SR), 80 + rnd() * 60, 0.04 + rnd() * 0.05, env(t) * (0.5 + rnd() * 0.6)); }
+      for (let k = 0; k < 330 * sec; k++) { const t = T(); grain(d, n, Math.floor(t * SR), 300 + 1500 * Math.pow(rnd(), 1.5), 0.002 + rnd() * 0.004, env(t) * (0.05 + rnd() * 0.25), 0.7); }
       norm(d, 0.9);
     });
   }
@@ -109,38 +188,24 @@ const Sound = (() => {
     });
   }
   // ---- loops tuned to be heard on a phone speaker (little below 150 Hz) ----
-  // electric motor: 100 Hz magnetostriction buzz with its harmonics and a slot whine
+  // electric motor: the hum of the plates (100 Hz and its overtones, each a little unsteady) under the noise of its own fan, which is most of what you hear
   function motorLoop() {
-    return buf(1, (d, n) => {
-      const H = [[100, 1], [200, .7], [300, .45], [400, .32], [500, .2], [600, .26], [700, .1], [900, .08], [1200, .06]];
-      const ph = H.map(() => rnd() * 6.283);
-      let lp = 0;
-      for (let i = 0; i < n; i++) { const t = i / SR; let v = 0; for (let k = 0; k < H.length; k++) v += H[k][1] * Math.sin(6.283 * H[k][0] * t + ph[k]); lp += ((rnd() * 2 - 1) - lp) * 0.2; d[i] = v + lp * 0.25; }
+    return buf(2, (d, n) => {
+      const H = [[100, .5], [200, .34], [300, .2], [400, .13], [600, .09]], ph = H.map(() => rnd() * 6.283); let lp = 0, l2 = 0, l3 = 0;
+      for (let i = 0; i < n; i++) { const t = i / SR; let v = 0; for (let k = 0; k < H.length; k++) v += H[k][1] * Math.sin(6.283 * H[k][0] * t + ph[k] + 1.1 * Math.sin(6.283 * (k + 1.5) * t)); lp += ((rnd() * 2 - 1) - lp) * 0.13; l2 += (lp - l2) * 0.13; l3 += (l2 - l3) * 0.012; d[i] = v * 0.5 + (l2 - l3) * 4.2; }
       norm(d, 0.8);
     });
   }
-  // vibrating feeder: an unbalanced-mass motor shakes the steel pan ~16 times a second;
-  // every stroke rings the pan and rattles the stones on it
+  // vibrating feeder: an unbalanced-mass motor shakes the steel pan ~16 times a second. No two strokes ring alike: the stones on it move
   function feederLoop() {
-    return buf(1, (d, n) => {
-      const strokes = 16, modes = plateModes(240, 0.035, 6), modes2 = stoneModes(1500, 0.006, 4);
+    return buf(2, (d, n) => {
+      const strokes = 32;
       for (let k = 0; k < strokes; k++) {
-        const i0 = Math.floor((k / strokes + (rnd() - .5) * 0.004) * n), a = 0.8 + rnd() * 0.4;
-        const ph = modes.map(() => rnd() * 6.283);
-        for (let i = 0; i < Math.min(n - i0, SR * 0.06); i++) {
-          const t = i / SR; let v = 0;
-          for (let m = 0; m < modes.length; m++) v += modes[m][2] * Math.exp(-t / modes[m][1]) * Math.sin(6.283 * modes[m][0] * t + ph[m]);
-          v += 0.35 * (rnd() * 2 - 1) * Math.exp(-t / 0.004);
-          d[i0 + i] += a * v;
-        }
-        // a few small rattles between strokes
-        for (let r = 0; r < 3; r++) {
-          const j0 = i0 + Math.floor(rnd() * n / strokes * 0.8);
-          for (let i = 0; i < Math.min(n - j0, SR * 0.02); i++) { const t = i / SR; let v = 0; for (const m of modes2) v += m[2] * Math.exp(-t / m[1]) * Math.sin(6.283 * m[0] * t); d[j0 + i] += 0.25 * v; }
-        }
+        const i0 = Math.floor((k + 0.5 + (rnd() - .5) * 0.16) / strokes * n), a = 0.6 + rnd() * 0.5;
+        for (let m = 0; m < 8; m++) grain(d, n, i0, 170 * Math.pow(2, rnd() * 2.8), 0.007 + rnd() * 0.013, a * (0.2 + rnd() * 0.3), 0.3, true);
+        for (let r = 0; r < 7; r++) grain(d, n, i0 + Math.floor(rnd() * n / strokes), 700 + 1500 * rnd(), 0.0012 + rnd() * 0.003, 0.08 + 0.3 * rnd() * rnd(), 0.5, true);
       }
-      // motor hum underneath
-      for (let i = 0; i < n; i++) d[i] += 0.12 * Math.sin(6.283 * 16 * 9 * i / SR);
+      let lp = 0, l2 = 0; for (let i = 0; i < n; i++) { lp += ((rnd() * 2 - 1) - lp) * 0.06; l2 += (lp - l2) * 0.06; d[i] += l2 * 1.6 * (1 + 0.6 * Math.sin(6.283 * 16 * i / SR)); }
       norm(d, 0.8);
     });
   }
@@ -156,7 +221,7 @@ const Sound = (() => {
         const x = pulse * (0.7 + 0.6 * lp);
         // two-pole resonance around 160 Hz and a rasp around 700 Hz
         b1 += (x - b1) * 0.12; b2 += (b1 - b2) * 0.12;
-        d[i] = b2 * 2.2 + x * 0.35 + 0.12 * Math.sin(6.283 * 700 * t) * pulse;
+        d[i] = b2 * 2.2 + x * 0.35 + 0.3 * lp * pulse;
       }
       norm(d, 0.8);
     });
@@ -173,8 +238,6 @@ const Sound = (() => {
       norm(d, 0.7);
     });
   }
-  // toggle/pitman knock: a short dull steel clunk you hear every stroke
-  function knock() { return modal(0.16, [[180 + rnd() * 30, 0.03, 1], [410 + rnd() * 40, 0.018, 0.6], [930 + rnd() * 80, 0.009, 0.35], [70, 0.06, 0.5]], 0.002, 0.35); }
 
   // ---- signals and UI ----
   // air horn: two slightly detuned reeds, rich in harmonics, through a body resonance
@@ -284,37 +347,42 @@ const Sound = (() => {
     comp = ac.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
     out = ac.createGain(); out.gain.value = on ? GAIN : 0;
-    hp.connect(lows).connect(pres).connect(comp); comp.connect(out).connect(lim).connect(ac.destination);
-    master = lim; comp = hp;
+    hp.connect(lows).connect(pres).connect(comp); 
+    // the limiter lets the first thousandth of a second through and makes up its own gain: sharp blows went over full scale. The last step rounds them off instead of cutting them
+    const trim = ac.createGain(), soft = ac.createWaveShaper(), cv = new Float32Array(1025); trim.gain.value = 0.8; for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1) / 0.72, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); } soft.curve = cv;
+    comp.connect(out).connect(lim).connect(trim).connect(soft).connect(ac.destination);
+    master = soft; comp = hp;
     rev = ac.createConvolver(); rev.buffer = impulseResponse();
     const revG = ac.createGain(); revG.gain.value = 0.32; rev.connect(revG).connect(comp);
     revIn = rev;
-    for (const k of ['sfx', 'mach', 'amb']) { const g = ac.createGain(); g.gain.value = k === 'amb' ? 0.55 : 1; if (k === 'sfx') { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.5; g.connect(lp).connect(comp); } else g.connect(comp); const s = ac.createGain(); s.gain.value = k === 'amb' ? 0.1 : k === 'mach' ? 0.18 : 0.28; g.connect(s).connect(revIn); buses[k] = g; }
+    for (const k of ['sfx', 'mach', 'amb']) { const g = ac.createGain(); g.gain.value = k === 'amb' ? 0.55 : 1; if (k === 'sfx') { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600; lp.Q.value = 0.5; g.connect(lp).connect(comp); } else g.connect(comp); const s = ac.createGain(); s.gain.value = k === 'amb' ? 0.1 : k === 'mach' ? 0.18 : 0.28; g.connect(s).connect(revIn); buses[k] = g; }
     // banks are synthesised a few at a time so the screen does not freeze on a slow phone
     const steps = [];
     const B = (fn) => steps.push(fn);
-    B(() => banks.rock = [1250, 780, 470, 270, 150].map((f0, si) => Array.from({ length: 4 }, () => modal(0.1 + si * 0.07, stoneModes(f0, 0.006 + si * 0.006, 4), 0.004 + si * 0.002, 0.35 - si * 0.05, si >= 3 ? [70 + rnd() * 30, 0.8, 0.05 + si * 0.02] : null))));
-    B(() => { banks.plate = [520, 330, 220, 150, 110].map((f0, si) => Array.from({ length: 3 }, () => modal(0.6 + si * 0.25, plateModes(f0, 0.18 + si * 0.12), 0.0015, 0.7, [55 + rnd() * 20, 0.9, 0.08]))); });
+    const four = (f) => Array.from({ length: 4 }, f), three = (f) => Array.from({ length: 3 }, f);
+    B(() => { banks.rock = [0, 0.25, 0.5, 0.75, 1].map(z => four(() => clack(z))); });
+    B(() => { banks.plate = [0, 0.25, 0.5, 0.75, 1].map(z => three(() => plate(z))); });
     B(() => { banks.belt = Array.from({ length: 3 }, () => modal(0.12, stoneModes(200, 0.012, 3), 0.004, 0.25, [80, 1, 0.04])); });
-    B(() => { banks.crunch = [0.22, 0.35, 0.55].map((s, i) => Array.from({ length: 3 }, () => crunch(s, 260 + i * 160, 0.4 + i * 0.3))).flat(); });
-    B(() => { banks.crack = Array.from({ length: 4 }, () => modal(0.16, stoneModes(650 + rnd() * 350, 0.01, 4), 0.006, 0.45)); });
+    for (const z of [0.1, 0.5, 1]) B(() => { banks.crunch = (banks.crunch || []).concat(three(() => fracture(z, 0.8))); });
+    B(() => { banks.crack = four(() => fracture(0.35, 1.5)); });
+    B(() => { banks.bedJaw = bed('jaw'); }); B(() => { banks.bedCone = bed('cone'); }); B(() => { banks.bedHsi = bed('hsi'); }); B(() => { banks.rotor = rotorLoop(); });
     B(() => { banks.sledge = Array.from({ length: 4 }, () => modal(0.4, plateModes(1250 + rnd() * 200, 0.035, 4).concat(stoneModes(330, 0.025, 3)), 0.004, 0.45, [95, 1.1, 0.06])); });
     B(() => { banks.sledgeSteel = Array.from({ length: 2 }, () => modal(1.3, plateModes(1180 + rnd() * 200, 0.55, 7), 0.001, 0.9)); });
     // hydraulic breaker: the piston drives a moil point (chisel) into the rock 8 times a second. Each blow is a heavy,
     // dull thud with a short gritty bite as the point goes in, not a ringing plate. In air ("blank firing") it is a hollow clank.
     B(() => { banks.breaker = Array.from({ length: 4 }, () => chisel(true)); banks.breakerBlank = Array.from({ length: 2 }, () => chisel(false)); });
-    B(() => { banks.chip = Array.from({ length: 5 }, () => modal(0.05, stoneModes(1500 + rnd() * 700, 0.003, 3), 0.003, 0.5)); });
+    B(() => { banks.chip = Array.from({ length: 5 }, () => clack(0)); });
     B(() => { banks.thump = Array.from({ length: 3 }, () => modal(0.4, [[48 + rnd() * 8, 0.18, 1], [96, 0.08, 0.35], [190, 0.04, 0.2]], 0.004, 0.15)); });
     B(() => { banks.clank = Array.from({ length: 3 }, () => modal(0.9, plateModes(640 + rnd() * 300, 0.35, 6), 0.001, 0.9)); });
     B(() => { banks.snap = [modal(1.4, plateModes(380, 0.6, 7).concat(stoneModes(1200, 0.05, 4)), 0.006, 0.95, [42, 1.6, 0.25])]; });
     B(() => { banks.contactor = [modal(0.12, [[1900, 0.012, 1], [3300, 0.008, .6], [180, 0.03, .5]], 0.0015, 0.9)]; });
-    B(() => { banks.avalanche = [crunch(1.2, 140, 1.1), crunch(1.0, 120, 1.0)]; });
+    B(() => { banks.avalanche = [avalanche(2.4)]; }); B(() => { banks.avalanche.push(avalanche(1.4)); }); B(() => { banks.slideLoop = slideLoop(); });
     B(() => { banks.gull = [gull(), gull()]; });
     B(() => { banks.chirp = Array.from({ length: 4 }, chirp); });
-    B(() => { banks.knock = Array.from({ length: 4 }, knock); });
+    B(() => { banks.stroke = four(stroke); });
     B(() => { banks.hornS = horn(0.35); banks.hornL = horn(1.4); banks.chime = chime(); banks.cash = cash(); banks.buzz = buzz(); banks.click = click(); });
     B(() => { banks.scrape = [scrape(0.22), scrape(0.3), scrape(0.4)]; });
-    B(() => { banks.motorLoop = motorLoop(); banks.feederLoop = feederLoop(); banks.dieselLoop = dieselLoop(); });
+    B(() => { banks.motorLoop = motorLoop(); }); B(() => { banks.feederLoop = feederLoop(); }); B(() => { banks.dieselLoop = dieselLoop(); });
     B(() => { banks.chain = Array.from({ length: 3 }, () => modal(0.3, plateModes(2600 + rnd() * 800, 0.05, 5), 0.001, 0.9)); });
     if (kept && kept.SR === SR) { banks = kept.banks; steps.length = 0; } kept = null;
     let i = 0; const g0 = ++gen;
@@ -376,6 +444,7 @@ const Sound = (() => {
     voices++; src.onended = () => { voices--; };
     src.start(ac.currentTime + (o.delay || 0));
   }
+  const big = (m) => m > 40 ? Math.max(0.55, 1 - 0.18 * Math.log10(m / 40)) : 1;   // heavier than the biggest one in the bank: slower and deeper
   const pick = (a) => a[(rnd() * a.length) | 0];
   let midX = 360;   // the middle of the picture: the jaw's mouth, or the axis of a machine built round x = 0
   const panX = (x) => (x - midX) / 420;
@@ -397,7 +466,7 @@ const Sound = (() => {
   // The machine loops (motor, feeder, loader, belt ...) only exist while the plant can be heard: a second
   // after the shift is left (office, title, pause) they are faded out over 50 ms, stopped and disconnected,
   // and built again (silent, then eased up by update) when the shift resumes. Wind and rain stay.
-  const MACH = ['motorBus', 'hum50', 'hum100', 'hum150', 'whine', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'crushBed', 'voice', 'voiceO', 'voiceL'];
+  const MACH = ['motorBus', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'bed', 'rotor', 'voice', 'voiceO', 'voiceL'];
   // What each machine of the player's own sounds like (stations.js). A machine may say it itself: voice() -> { g, f: how loud and how bright its
   // rush of stone and air is, l: pulses a second (teeth, bars, strokes), o, og: its hum, in Hz and loudness }. These are the ones that do not
   const u1 = (s) => { const M = s.m; return M.w0 > 0 ? clamp((M.w || 0) / M.w0, 0, 1.4) : 0; }, l1 = (s) => clamp(+s.load || 0, 0, 1.5), hz = (s, d) => (s.m.w || 0) / TAU || d;
@@ -408,8 +477,9 @@ const Sound = (() => {
     vsi: (s) => { const u = u1(s), l = l1(s); return { g: 0.06 * u * u + 0.03 * l * u, f: 900 + 1100 * u, l: 24, o: 150 + 210 * u, og: 0.022 * u * u }; }                    // a jet of stone: a rushing whistle
   };
   // and how its stones sound: big blocks in a deep bowl are dark, a jet of fines is bright
-  const PITCH = { gyr: 0.62, sizer: 0.8, rolls: 0.92, cone: 1.04, hsi: 1.16, mill: 1.28, vsi: 1.5 }; let pitch = 1;
+  const PITCH = { gyr: 0.62, sizer: 0.8, rolls: 0.92, cone: 0.82, hsi: 1.2, mill: 1.28, vsi: 1.5 }; let pitch = 1;
   const voiceOf = (sim, id) => { try { const v = sim.voice ? sim.voice() : VOICES[id] ? VOICES[id](sim) : null; if (!v) return null; for (const k of ['g', 'f', 'l', 'o', 'og']) if (!Number.isFinite(v[k])) return null; return v; } catch (e) { return null; } };
+  const ROTOR = { hsi: 0.11, mill: 0.1, vsi: 0.12 };   // how loud the rush of the rotor is
   let machOn = false, idleT = 0;
   function startLoops() { startMachine(); startAmb(); }
   function startAmb() {
@@ -428,17 +498,21 @@ const Sound = (() => {
     machOn = false;
     setTimeout(() => { for (const x of nodes) try { x.disconnect(); } catch (e) { /* ignore */ } }, 200);
   }
+  // the bed of the machine you stand at: one loop at a time, changed when another machine is opened
+  const BEDS = { cone: ['bedCone', 1], gyr: ['bedJaw', 0.62], sizer: ['bedJaw', 0.8], rolls: ['bedCone', 0.85], hsi: ['bedHsi', 1], mill: ['bedHsi', 1.25], vsi: ['bedHsi', 1.6] }; let bedKind = null;
+  function setBed(id) {
+    const q = BEDS[id] || ['bedJaw', 1], old = live.bed; if (old) { const t = ac.currentTime, g = old.g; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.03); try { old.s.stop(t + 0.2); old.s.onended = () => g.disconnect(); } catch (e) { /* ignore */ } }
+    live.bed = bufLoop(banks[q[0]], buses.mach, 0); live.bed.s.playbackRate.value = live.bed.r = q[1]; bedKind = id;
+  }
   function startMachine() {
     machOn = true;
     const m = ac.createGain(); m.gain.value = 0; m.connect(buses.mach); live.motorBus = m;
-    live.hum50 = osc('sine', 50, 0.1, m); live.hum100 = osc('sine', 100, 0.35, m); live.hum150 = osc('triangle', 150, 0.05, m);
-    live.whine = osc('sine', 740, 0.015, m);
     live.motor = bufLoop(banks.motorLoop, m, 0.35, ['lowpass', 1500]);
     live.feeder = bufLoop(banks.feederLoop, buses.mach, 0, ['highpass', 140]);
     live.engine = bufLoop(banks.dieselLoop, buses.mach, 0, ['lowpass', 1800]);
     live.hyd = osc('sawtooth', 190, 0, buses.mach);
     { const hf = ac.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 950; hf.Q.value = 2.5; live.hyd.g.disconnect(); live.hyd.g.connect(hf); hf.connect(buses.mach); live.hyd.x = [hf]; }
-    live.slide = noiseLoop(0.25, buses.sfx, 0, ['bandpass', 900, 0.6]);
+    live.slide = bufLoop(banks.slideLoop, buses.sfx, 0);
     live.pile = noiseLoop(0.6, buses.amb, 0, ['bandpass', 2600, 0.9]);
     live.fly = noiseLoop(0.05, m, 0.0, ['bandpass', 140, 1.2]);
     live.squeal = osc('sawtooth', 1650, 0, buses.mach); live.squeal2 = osc('sawtooth', 2310, 0, buses.mach);
@@ -447,9 +521,9 @@ const Sound = (() => {
     live.beltHum = noiseLoop(0.08, buses.mach, 0, ['bandpass', 420, 0.8]);
     live.diesel = osc('sawtooth', 42, 0, buses.mach);   // kept as sub-bass for headphones
     const df = ac.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 380; live.diesel.g.disconnect(); live.diesel.g.connect(df); df.connect(buses.mach); live.dieselF = df; live.diesel.x = [df];
-    live.beep = osc('square', 1180, 0, buses.mach);
+    live.beep = noiseLoop(0.6, buses.mach, 0, ['bandpass', 1500, 1.1]);   // the reversing alarm: the rushing kind ("psh, psh") that quarries use so it is not heard for miles, not a beep
     live.hiss = noiseLoop(0.9, buses.mach, 0, ['highpass', 3500]);
-    live.crushBed = noiseLoop(0.12, buses.mach, 0, ['bandpass', 380, 0.8]);
+    bedKind = ''; setBed(''); live.rotor = bufLoop(banks.rotor, buses.mach, 0);
     live.voice = noiseLoop(0.5, buses.mach, 0, ['bandpass', 300, 0.7]); live.voiceO = osc('triangle', 60, 0, buses.mach); live.voiceL = osc('sine', 8, 0, live.voice.g.gain);
   }
 
@@ -461,7 +535,7 @@ const Sound = (() => {
     const t = ac.currentTime, M = sim.m, T = sim.tier || {}; midX = view.station && sim.isPlant ? 0 : 360;
     // the office and title screens are quiet: no machine running in the background
     if (view.active === false) {
-      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'crushBed', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss', 'voice', 'voiceO', 'voiceL']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'bed', 'rotor', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss', 'voice', 'voiceO', 'voiceL']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
       if (machOn && (idleT += dt) > 1) stopMachine();
       for (const e of sim.fx) e._a = 1;
       return;
@@ -472,12 +546,10 @@ const Sound = (() => {
     // (a machine that is not the jaw may leave out what it does not have: view.station)
     const w01 = M.w0 > 0 ? (M.w || 0) / M.w0 : run ? 1 : 0, rpm0 = T.rpm || 275, fast = rpm0 > 420;   // fast: a rotor hums, it does not thump
     const loadF = M.power !== undefined && M.Prated ? clamp(M.power / M.Prated, 0, 2.5) : clamp(+sim.load || 0, 0, 2.5);
-    const V = view.station ? voiceOf(sim, view.station) : null, vg = V ? clamp(V.g, 0, 0.3) : 0;
+    const V = view.station ? voiceOf(sim, view.station) : null, vg = V ? clamp(V.g, 0, 0.3) * (view.station === 'hsi' ? 0.5 : 1) : 0;   // (its own beds carry most of it now)
     live.voice.g.gain.setTargetAtTime(vg, t, 0.08); live.voiceL.g.gain.setTargetAtTime(vg * 0.6, t, 0.08); live.voiceO.g.gain.setTargetAtTime(V ? clamp(V.og, 0, 0.15) : 0, t, 0.08);
     if (V) { live.voice.f.frequency.setTargetAtTime(clamp(V.f, 40, 6000), t, 0.06); live.voiceL.o.frequency.setTargetAtTime(clamp(V.l, 0.5, 70), t, 0.1); live.voiceO.o.frequency.setTargetAtTime(clamp(V.o, 20, 900), t, 0.08); }
-    live.motorBus.gain.setTargetAtTime(run ? (0.16 + 0.08 * loadF) * (V ? 0.6 : 1) : 0, t, run ? 0.08 : 0.35);
-    live.whine.o.frequency.setTargetAtTime(380 + 360 * w01, t, 0.1);
-    live.hum100.g.gain.setTargetAtTime(0.15 + 0.12 * loadF, t, 0.05);
+    live.motorBus.gain.setTargetAtTime(run ? (0.13 + 0.12 * loadF) * (V ? 0.7 : 1) : 0, t, run ? 0.08 : 0.35);
     live.fly.g.gain.setTargetAtTime(V ? 0 : fast ? 0.4 * w01 : 0.25 * w01 * (0.6 + 0.4 * Math.sin(M.theta || 0)), t, 0.02);
     live.fly.f.frequency.setTargetAtTime((80 + 90 * w01) * (fast ? 1.6 : 1), t, 0.1);
     // overload buzzer on the panel after the needle has sat in the red for a moment
@@ -485,24 +557,27 @@ const Sound = (() => {
     // jaw thump once per shaft revolution, harder under load
     const th = M.theta || 0, rev = Math.floor(th / TAU);
     if (!V && !fast && rev !== Math.floor(lastTheta / TAU) && w01 > 0.15) {
-      play(pick(banks.thump), { gain: 0.12 + 0.45 * Math.min(1, loadF * 0.7) + (M.block > 0.5 ? 0.3 : 0), bus: 'mach', rate: 0.8 + 0.25 * w01 * (275 / rpm0), pan: -0.4 });
-      // the toggle seats and pitman knock once a stroke; it is the "dunk-dunk" you hear on site
-      play(pick(banks.knock), { gain: (0.1 + 0.3 * Math.min(1, loadF)) * w01, bus: 'mach', rate: (0.85 + 0.15 * w01) * (1 + (rnd() - .5) * 0.06), pan: -0.25, lp: 1800 });
+      // the eccentric goes over and the toggle plate seats: the slow "dunk, dunk" you hear all over a quarry. With stone in the jaw it is driven home harder, and a big machine is deeper
+      play(pick(banks.stroke), { gain: (0.3 + 0.7 * Math.min(1, loadF * 0.8)) * Math.min(1, 0.4 + 0.6 * w01) + (M.block > 0.5 ? 0.2 : 0), bus: 'mach', rate: (0.72 + 0.28 * w01) * Math.pow(rpm0 / 260, 0.6) * (1 + (rnd() - .5) * 0.05), pan: -0.3 });
     }
     lastTheta = th;
     const sq = clamp((M.beltSlip || 0) * 1.5, 0, 1) * (run ? 1 : 0);
     live.squeal.g.gain.setTargetAtTime(sq * 0.05 * (0.7 + rnd() * 0.6), t, 0.02); live.squeal2.g.gain.setTargetAtTime(sq * 0.035, t, 0.02);
     live.squeal.o.frequency.setTargetAtTime(1550 + rnd() * 250, t, 0.01);
-    // the bed of stone grinds on the closing stroke
-    const close = fast ? 0.7 : Math.max(0, Math.sin(th));
-    live.crushBed.g.gain.setTargetAtTime(run && !V ? clamp((M.block > 0 ? 0.25 : 0) + loadF * 0.12, 0, 0.5) * (0.35 + 0.65 * close) : 0, t, 0.03);
-    live.motor.g.gain.setTargetAtTime(0.28 + 0.2 * loadF, t, 0.05);
-    live.motor.s.playbackRate.setTargetAtTime(0.97 + 0.03 * Math.min(1, w01), t, 0.1);
+    // the stone in the machine. Jaw: it cracks and grinds while the jaw closes, and is nearly quiet when it opens. The others: all the time, the cone with a slow swell
+    const id = V ? view.station : ''; if (id !== bedKind) setBed(id);
+    const close = fast ? 0.8 : Math.max(0, Math.sin(th)), ld = Math.min(1.4, loadF + (M.block > 0 ? 0.5 : 0));
+    // (an empty machine takes a little power too: only what is above that is stone)
+    const stone = clamp((ld - 0.1) * 1.15, 0, 1.2), bedG = !V ? 1.1 * Math.pow(stone, 0.7) * (0.12 + 0.88 * close) : (bedKind === 'cone' ? 1 : 0.85) * Math.pow(clamp((ld - 0.16) * 1.2, 0, 1.2), 0.75);
+    live.bed.g.gain.setTargetAtTime(run ? bedG * Math.min(1, w01) : 0, t, 0.028);
+    live.rotor.g.gain.setTargetAtTime(ROTOR[id] ? ROTOR[id] * Math.min(1.2, w01 * w01) : 0, t, 0.08); live.rotor.s.playbackRate.setTargetAtTime(clamp(w01, 0.05, 1.4) * (id === 'vsi' ? 1.7 : id === 'mill' ? 1.3 : 1), t, 0.08);
+    live.motor.g.gain.setTargetAtTime(0.5 + 0.3 * loadF, t, 0.05);
+    live.motor.s.playbackRate.setTargetAtTime(0.55 + 0.45 * Math.min(1, w01), t, 0.1);   // it is pulled down when a block stops the flywheel
     // vibrating feeder: runs with the crusher at the set level; louder with stones on the pan
     const lv = (sim.save ? Sim.feedMm(sim.save) : 250) / 84, fOn = (M.feedV || 0) > 0;
     let onPan = 0; const deck = M.feedDeck;
     if (deck) for (const b of sim.rocks) { for (const a of b.touch) if (a.A === deck || a.B === deck) { onPan++; break; } }
-    live.feeder.g.gain.setTargetAtTime(fOn ? 0.05 + 0.025 * lv + Math.min(0.12, onPan * 0.012) : 0, t, 0.12);
+    live.feeder.g.gain.setTargetAtTime(fOn ? 0.025 + 0.013 * lv + Math.min(0.17, onPan * 0.015) : 0, t, 0.12);
     live.feeder.s.playbackRate.setTargetAtTime(0.85 + lv * 0.05, t, 0.2);
     if (fOn && onPan) { feedT -= dt * Math.min(14, onPan * (0.6 + lv * 0.5)); if (feedT <= 0) { feedT = 1; const F = Machine.G.FEED; play(pick(rnd() < 0.7 ? banks.chip : banks.rock[1]), { gain: 0.05 + rnd() * 0.07, pan: panX((F.x0 + F.x1) / 2), rate: 0.7 + rnd() * 0.5 }); } }
     // stones landing on the stockpile
@@ -511,7 +586,7 @@ const Sound = (() => {
     live.pile.g.gain.setTargetAtTime(Math.min(0.08, pileR * 0.0012), t, 0.15);
     if (ph && rnd() < 0.25) play(pick(banks.rock[0]), { gain: 0.04 + rnd() * 0.04, pan: -0.95, rate: 0.8 + rnd() * 0.4, bus: 'amb' });
     // conveyor
-    live.beltHum.g.gain.setTargetAtTime(0.12 + Math.min(0.3, view.beltLoad * 0.02), t, 0.2);
+    live.beltHum.g.gain.setTargetAtTime(0.05 + Math.min(0.3, view.beltLoad * 0.02), t, 0.2);
     // loader
     const L = sim.loader || {}, wx = sim.weather || {};
     let dl = 0, rpm = 1, hyd = 0, reversing = false, slide = 0;
@@ -533,9 +608,9 @@ const Sound = (() => {
     live.hyd.g.gain.setTargetAtTime(hyd * 0.03, t, 0.2);
     live.hyd.o.frequency.setTargetAtTime(170 + 50 * hyd, t, 0.3);
     slideG = Math.max(slideG * Math.exp(-dt * 1.5), slide);
-    live.slide.g.gain.setTargetAtTime(slideG * 0.3, t, 0.05);
+    live.slide.g.gain.setTargetAtTime(slideG * 0.5, t, 0.05);
     beepT += dt;
-    live.beep.g.gain.setTargetAtTime(reversing && (beepT % 1.0) < 0.5 ? 0.018 : 0, t, 0.004);
+    live.beep.g.gain.setTargetAtTime(reversing && (beepT % 0.8) < 0.38 ? 0.11 : 0, t, 0.006);
     live.hiss.g.gain.setTargetAtTime(M.state === 'relief' || (M.state === 'clearing' && sim.up && sim.up.hydro) || sim.clearing > 0.7 ? 0.07 : 0, t, 0.05);
     // weather
     const wet = wx.wet || 0;
@@ -559,20 +634,20 @@ const Sound = (() => {
           const g = clamp(0.08 + Math.log10(1 + E) * 0.16, 0.05, 1);
           const sc = e.m < 0.15 ? 0 : e.m < 1 ? 1 : e.m < 6 ? 2 : e.m < 40 ? 3 : 4;
           if (e.belt) play(pick(banks.belt), { gain: g * 0.6, pan, rate: 0.9 + rnd() * 0.3 });
-          else if (e.steel) play(pick(banks.plate[clamp(sc, 0, 4)]), { gain: g * 0.75, pan, rate: 0.92 + rnd() * 0.16 });
-          else play(pick(banks.rock[sc]), { gain: g, pan, rate: 0.85 + rnd() * 0.3 });
+          else if (e.steel) play(pick(banks.plate[clamp(sc, 0, 4)]), { gain: g * 0.75, pan, rate: (0.88 + rnd() * 0.24) * big(e.m) });
+          else play(pick(banks.rock[sc]), { gain: g, pan, rate: (0.85 + rnd() * 0.3) * big(e.m) });
           break;
         }
         case 'crush': {
           const k = clamp(Math.log10(1 + e.mass * 10) / 2.4, 0.1, 1);
-          play(banks.crunch[Math.min(8, Math.floor(k * 3) * 3 + ((rnd() * 3) | 0))], { gain: 0.25 + k * 0.6, pan, rate: 0.85 + rnd() * 0.25 });
-          if (k > 0.4) play(pick(banks.crack), { gain: 0.2 + k * 0.4, pan, rate: 0.7 + rnd() * 0.4, delay: 0.01 });
+          play(banks.crunch[Math.min(8, Math.floor(k * 3) * 3 + ((rnd() * 3) | 0))], { gain: 0.3 + k * 0.7, pan, rate: (0.85 + rnd() * 0.3) * big(e.mass) });
+          if (k > 0.75) play(pick(banks.crack), { gain: 0.2 + k * 0.4, pan, rate: (0.7 + rnd() * 0.4) * big(e.mass), delay: 0.012 + rnd() * 0.03 });   // a block gives way in two goes
           break;
         }
         case 'chip': {   // teeth biting the edges off: a short grinding crunch and a patter of chips
           const k = clamp(Math.log10(1 + (e.mass || 0.5) * 30) / 2.4, 0.08, 0.7);
           play(banks.crunch[Math.min(8, Math.floor(k * 3) * 3 + ((rnd() * 3) | 0))], { gain: 0.16 + k * 0.4, pan, rate: 1.05 + rnd() * 0.3 });
-          for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.1 + k * 0.1, pan, delay: 0.03 + rnd() * 0.18 });
+          for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.07 + k * 0.08, pan, delay: 0.03 + rnd() * 0.18 });
           break;
         }
         case 'snap': {   // the sizer's teeth snap a block: one dry, heavy crack
