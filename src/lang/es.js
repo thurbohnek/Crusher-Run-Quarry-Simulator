@@ -745,7 +745,7 @@ texts: {
 'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.': 'Empieza el turno cuando quieras. El primero es de práctica: una tarjeta con la meta, arriba a la izquierda, te dice qué hacer en cada momento.',
 'Next step: your first shift. It is a short training shift, and a goal card in the top left corner tells you what to do. The office can wait until after.': 'Siguiente paso: tu primer turno. Es corto y de práctica, y una tarjeta con la meta, arriba a la izquierda, te dice qué hacer. La oficina puede esperar.',
 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.': '«Volcar» llama al tractor con una carga de roca volada. Tócalo para empezar. Con AUTO, las cargas llegan solas.',
-'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Beside it: the jaw plates and the feeder speed.': 'El amperímetro muestra cuánto trabaja el motor. Verde está bien, rojo es sobrecarga: frena el alimentador con −. Al lado: las placas y la velocidad del alimentador.',
+'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.': 'El amperímetro muestra cuánto trabaja el motor. Verde está bien, rojo es sobrecarga: frena el alimentador con −. Debajo: las placas y la velocidad del alimentador.',
 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.': 'Herramientas. El mazo rompe los bloques que no caben en la boca: elígelo, mantén el dedo sobre el bloque y suelta. La palanca y la cadena son para la máquina parada.',
 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.': 'La tarjeta con la meta. Síguela en los primeros turnos; tócala para leer el consejo completo. Arrastra con un dedo para mirar alrededor y pellizca para acercar o alejar.',
 
@@ -2233,4 +2233,13 @@ texts: {
 'The screening plant and the secondary crusher can now show you round. The Handbook has seven short lessons with pictures.': 'La planta de cribado y la trituradora secundaria ahora pueden enseñarte cómo funcionan. El Manual tiene siete lecciones cortas con imágenes.',
 'A control booth': 'Una cabina de control',
 'On the big crushers the operator now sits in a booth and looks down into the crusher.': 'En las trituradoras grandes, el operador se sienta ahora en una cabina y mira hacia dentro desde arriba.',
+'Controls': 'Controles',
+'On the side': 'A un lado',
+'Under the crusher': 'Debajo de la trituradora',
+'Left side': 'Lado izquierdo',
+'Right side': 'Lado derecho',
+'The motor and the feeder always stand in a row under the crusher.': 'El motor y el alimentador están siempre en fila debajo de la trituradora.',
+'The motor and the feeder always stand on the side you choose.': 'El motor y el alimentador están siempre en el lado que elijas.',
+'The motor and the feeder move by themselves, depending on the crusher and how close you are.': 'El motor y el alimentador se mueven solos, según la trituradora y lo cerca que estés.',
+'Not full yet. Give it a little more on the feeder.': 'Aún no está llena. Dale un poco más con el alimentador.',
 } });

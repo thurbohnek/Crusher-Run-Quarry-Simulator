@@ -1,5 +1,12 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 31.12.2026 – kontrollvalg, full kjegle, spalten som åpner seg, krasj kl. 19:00 (beta; IKKE på live)
+- **Krasj «null is not an object (evaluating 'st.sim')»:** kom ikke fra `frameBody` (de feilene merkes med w: frame, disse var umerket). Spilleren holdt fingeren på materens glidebryter da skiftet gikk ut 19:00; maskinen ble lukket, og neste fingerbevegelse kalte `staUi` uten maskin. Gjenskapt på live 0bb93da. Rettet i `staUi`, `set` og ved at bryteren slippes når maskinen lukkes. Resten av bildet hoppes også over når skiftet nettopp er slutt. Test: `cone_overtime_test`.
+- **Settings, Controls** (Ørjan 14.50): Automatic, On the side, Under the crusher, og venstre eller høyre side. `panel()` i `src/game.js`, lagres på telefonen (`rc_panel`, `rc_hand`).
+- **Full kjegle** (spiller 31.12): ingen av de fem trinnene på den enkle materen holdt kjeglen nesten full; trinn 3 ga ca. 70 %, trinn 4 rant over på den minste. Nå knuser en full kjegle mer (stein mot stein), så trinn 4 holder 80–90 %. Fullt kan fortsatt overbelaste. Nytt råd: «Not full yet». Test: `cone_full_test`.
+- **0/120 som blir 0/250** (spansk spiller 31.12): platene slites og åpner spalten ca. 2 mm per skift på PE-600, og varselet kom først ved 5 mm. Nå: fra 2 mm en rad ved Start med «Set back to 75 mm», og melding i skiftet når produktet blir grovere av det. Test: `gap_told_test`.
+
+
 ## 31.12.2026 – kontrollene under knuseren, også i nærbilde (Ørjan 04.49; beta)
 - Målere og kontroller lå over høyre side av maskinen i nærbilde. Nå står de på rad over verktøyene hele tiden (`.prow` i `src/shell.html`), på kjeft, kjegle og slagknuser. Maskinen får hele bredden.
 - Kameraet kan flyttes lenger ned: `staClamp` (kjegle, slagknuser) og `camBase` (kjeft). På korte telefoner løftes kjeftbildet så utløpet er synlig. Målestreken står over raden.

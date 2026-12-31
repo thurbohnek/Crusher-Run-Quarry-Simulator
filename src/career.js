@@ -1028,7 +1028,7 @@ const Career = (() => {
   // ---------- maintenance ----------
   // the gap is set with shims behind the toggle plate: from then on it opens by what wears off the teeth (Machine.opened, mm)
   function setCss(s, v) { s.css = v; s.gap0 = Machine.wornGap(s); return 'ok'; }
-  const gapOff = (s) => { const o = s.up && s.up.hydro ? 0 : Machine.opened(s); return o >= Math.max(5, s.css * 0.06) ? o : 0; };
+  const gapOff = (s) => { const o = s.up && s.up.hydro ? 0 : Machine.opened(s); return o >= Math.max(2, s.css * 0.025) ? o : 0; };   // (told early: two or three shifts are enough to turn 0/120 into 0/250. A player, 31.12)
   function turnPlates(s, which) {
     const k = which === 'M' ? 'wearM' : 'wearF', tk = which === 'M' ? 'turnedM' : 'turnedF';
     if (!s[k] || s[tk]) return 'no';
@@ -1644,7 +1644,7 @@ const Career = (() => {
     if (!open.some(c => usable(prod, c.key) > 0.5)) {
       const c = open.find(x => bestCss(s, x.key).css !== null && x.key !== 'armour'); if (!c) return null;
       const b = bestCss(s, c.key).css, up = b > s.css;
-      return { k: 'wrong', c, text: `${c.cust} wants ${PRODUCTS[c.key].name}`, how: b === s.css ? `You are making ${PRODUCTS[made[0]].name}. Worn plates or a full jaw make it coarser: lower the CSS a step.` : `You are making ${PRODUCTS[made[0]].name}, which this order can't take. ${s.up.hydro ? `Set the CSS to ${b} mm with ${up ? '+' : '−'}.` : `Set the CSS to ${b} mm in the Workshop after the shift.`}` };
+      return { k: 'wrong', c, text: `${c.cust} wants ${PRODUCTS[c.key].name}`, how: b === s.css && !gapOff(s) ? `You are making ${PRODUCTS[made[0]].name}. Worn plates or a full jaw make it coarser: lower the CSS a step.` : `You are making ${PRODUCTS[made[0]].name}, which this order can't take. ${s.up.hydro ? `Set the CSS to ${b} mm with ${up ? '+' : '−'}.` : `Set the CSS to ${b} mm in the Workshop after the shift.`}` };
     }
     const c = open[0], l = c.t - c.made - of(c);
     if (c.due <= s.day && frac > 0.6 && usable(prod, c.key) > 0.5) return { k: 'due', c, text: `${c.cust}: ${fmt.t(l)} t to go today`, how: `Due today. Overtime after 15:00 counts too. Late costs ${c.grand ? 1 : 4}% a day.` };

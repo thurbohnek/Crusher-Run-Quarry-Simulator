@@ -751,7 +751,7 @@ texts: {
 'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.': 'Zacznij zmianę, gdy zechcesz. Pierwsza jest szkoleniowa: karta celu w lewym górnym rogu mówi, co dalej.',
 'Next step: your first shift. It is a short training shift, and a goal card in the top left corner tells you what to do. The office can wait until after.': 'Następny krok: pierwsza zmiana. To krótka zmiana szkoleniowa, a karta celu w lewym górnym rogu mówi, co robić. Biuro może poczekać.',
 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.': '„Wysyp” wzywa traktor z ładunkiem urobku. Stuknij, żeby zacząć. AUTO samo zamawia kolejne kursy.',
-'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Beside it: the jaw plates and the feeder speed.': 'Amperomierz pokazuje, jak ciężko pracuje silnik. Zielone jest dobre, czerwone to przeciążenie: zwolnij podajnik przyciskiem −. Obok: płyty i prędkość podajnika.',
+'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.': 'Amperomierz pokazuje, jak ciężko pracuje silnik. Zielone jest dobre, czerwone to przeciążenie: zwolnij podajnik przyciskiem −. Pod spodem: płyty i prędkość podajnika.',
 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.': 'Narzędzia. Młot rozbija bryły za duże na wlot: wybierz go, przytrzymaj palec na wierzchu bryły i puść. Łom i łańcuch są do zatrzymanej maszyny.',
 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.': 'Karta celu. Kieruj się nią przez pierwsze zmiany. Stuknij, żeby przeczytać całą wskazówkę. Przeciągnij jednym palcem, żeby się rozejrzeć, a dwoma przybliżaj.',
 
@@ -2239,4 +2239,13 @@ texts: {
 'The screening plant and the secondary crusher can now show you round. The Handbook has seven short lessons with pictures.': 'Przesiewacz i kruszarka wtórna mogą teraz pokazać ci, jak działają. W Poradniku jest siedem krótkich lekcji z obrazkami.',
 'A control booth': 'Kabina sterownicza',
 'On the big crushers the operator now sits in a booth and looks down into the crusher.': 'Przy dużych kruszarkach operator siedzi teraz w kabinie i patrzy z góry do środka.',
+'Controls': 'Sterowanie',
+'On the side': 'Z boku',
+'Under the crusher': 'Pod kruszarką',
+'Left side': 'Lewa strona',
+'Right side': 'Prawa strona',
+'The motor and the feeder always stand in a row under the crusher.': 'Silnik i podajnik są zawsze w rzędzie pod kruszarką.',
+'The motor and the feeder always stand on the side you choose.': 'Silnik i podajnik są zawsze po stronie, którą wybierzesz.',
+'The motor and the feeder move by themselves, depending on the crusher and how close you are.': 'Silnik i podajnik przesuwają się same, zależnie od kruszarki i przybliżenia.',
+'Not full yet. Give it a little more on the feeder.': 'Jeszcze nie pełna. Daj trochę więcej na podajniku.',
 } });

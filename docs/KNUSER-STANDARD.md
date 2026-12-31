@@ -126,4 +126,6 @@ På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpning
 - En stein som har stått stille en stund, får bare rådet i tekstlinja. Koden holder den aldri fast, stopper aldri materen for den og sparker den aldri løs (Ørjan 31.12.2026). `test/hsi_free_test.js`.
 - Ingen ring, strek eller skilt på en stein som sitter fast, på noen knuser: det ses (Ørjan 31.12.2026). Rådet i tekstlinja og verktøyknappen er nok.
 - En slagknuser stopper bare når den er pakket tett: for mye stein tar farten fra rotoren til den nesten står. Ingen varmeteller stopper en rotor som går, og koden velger eller flytter ingen stein når den stopper (Ørjan 31.12.2026).
-- Målerne og kontrollene står på rad under maskinen, også i nærbilde, på alle knusere. Kameraet kan flyttes så langt ned at utløpet og båndet står fritt over raden (Ørjan 31.12.2026).
+- Målerne og kontrollene (Settings, Controls; Ørjan 31.12.2026): «Automatic» er standard. Kjeften: ved siden av, og på rad under når bildet er langt unna. Kjegle og slagknuser: på rad under hele maskinen, og over siden når spilleren går nærmere. Ellers fast på siden eller fast under, og venstre eller høyre side.
+- En kjegle holder seg nesten full på fjerde av fem trinn på materen, uten frekvensomformer, og kan fortsatt overfylles på fullt. `test/cone_full_test.js`.
+- Når slitasjen åpner spalten, skal spilleren få vite det før eller idet produktet skifter, og kunne rette det med ett trykk. `test/gap_told_test.js`.

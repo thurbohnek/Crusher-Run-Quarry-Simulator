@@ -1,0 +1,22 @@
+// The shift that ends by itself (19:00, or when it gets dark) while the player stands at the cone or the impact crusher: endShift closes the machine in the middle of a
+// picture, and nothing may ask for it afterwards. Seen by players as "null is not an object (evaluating 'st.sim')": their finger was on the feeder's slider at 19:00, and the
+// next move of it went to a machine that was gone. The same with a finger on + and on the picture. node test/cone_overtime_test.js
+const { chromium } = require('playwright'), fs = require('fs'), load = require('./load'), { Career } = load(load.all());
+let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; }, HTML = fs.readFileSync(process.env.HTML || 'rock-crusher.html', 'utf8');
+(async () => {
+  const b = await chromium.launch({ args: ['--mute-audio'] });
+  for (const [name, z, lights, at, finger] of [['cone, finger on the slider', 1, true, 'cone', '#stG .fslw'], ['cone, finger on +', 1, true, 'cone', '#stG .fc .p'], ['cone, finger on the picture', 1, true, 'cone', '#cv'], ['cone, 19:00', 1, true, 'cone'], ['cone, dark', 0, false, 'cone'], ['impact crusher', 3, true, 'cone'], ['jaw', 1, true, 'jaw']]) {
+    const s = Career.newGame('OT Co'); Object.assign(s, { seed: 9, day: lights ? 60 : 200, tier: 2, css: 130, money: 4e7, prodAvg: 1800, autoFeed: true, tut: { coachOffice: 1, coachShift: 1, tSpd: 1, dark: 1, hyd: 1 }, lastSeen: Date.now(), whatsNew6: 'kept', cfgSeen: 1 }); Object.assign(s.up, { loader: 2, breaker: 1, sikt: true, kjegle: true, cone: z, lights }); s.at = at; s.stock = { f63120: 9000, f3263: 9000 };
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errs.push(m.text().slice(0, 200)); });
+    await c.addInitScript((v) => { localStorage.setItem('rc_kit.dev', '1'); localStorage.setItem('rc_hsi', '1'); if (!localStorage.getItem('rc_save_v5')) localStorage.setItem('rc_save_v5', v); window.RC_NOTOUR = 1; window.__e = []; const f = console.error; console.error = (...a) => { __e.push(a.map(x => x && x.stack || String(x)).join(' ').slice(0, 300)); f(...a); }; }, JSON.stringify(s));
+    await c.route('**/*', r => r.request().url() === 'http://test.local/' ? r.fulfill({ contentType: 'text/html', body: HTML }) : r.abort()); await p.goto('http://test.local/'); await p.waitForTimeout(600); await p.click('#bCont'); await p.waitForTimeout(500);
+    await p.evaluate(() => { for (const i of ['lookCard', 'adCard', 'newsCard']) { const e = document.getElementById(i); if (e) e.remove(); } }); await p.click('#bShift'); await p.waitForTimeout(2500); await p.evaluate(() => { const e = document.getElementById('stHelpOk'); if (e) e.click(); });
+    const id = await p.evaluate(() => __rcSta().id); ok((id === 'jaw') === (at === 'jaw'), `${name}: he stands at the ${id}`);
+    await p.evaluate(() => __rcSkip(8)); await p.waitForTimeout(700); const ot = await p.$('#bOtYes'); if (ot) { await p.evaluate(() => document.getElementById('bOtYes').click()); await p.waitForTimeout(500); }
+    ok(await p.evaluate(() => !!__rcSta().sim) === (at !== 'jaw') || !ot, `   ${ot ? 'overtime, still at the machine' : 'no overtime today'}`);
+    let q = null; if (finger) { q = await p.evaluate(f => { const r = document.querySelector(f).getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }; }, finger); await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.move(q.x + 6, q.y); }
+    await p.evaluate(() => __rcSkip(4)); for (let i = 0; q && i < 12; i++) { await p.mouse.move(q.x + 8 - i * 3, q.y); await p.waitForTimeout(60); } if (q) { await p.evaluate(f => { const e = document.querySelector(f), o = { pointerId: 1, clientX: 80, clientY: 500, bubbles: true }; for (const t of ['pointermove', 'pointerup']) e.dispatchEvent(new PointerEvent(t, o)); }, finger); await p.mouse.up(); }   // (a phone goes on sending the finger's moves to what it was put down on, hidden or not)
+    await p.waitForTimeout(1800); const e2 = await p.evaluate(() => __e);
+    ok(/tonnes|Shift report|Result|report/i.test(await p.$eval('#ovMain', e => e.textContent)), '   the shift ended by itself, and the report is up'); ok(!errs.length && !e2.length, '   no errors ' + (e2[0] || errs[0] || '')); await c.close(); }
+  await b.close(); console.log(fail ? fail + ' FAILED' : 'all ok'); process.exit(fail ? 1 : 0);
+})();

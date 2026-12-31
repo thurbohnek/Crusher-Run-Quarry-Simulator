@@ -740,7 +740,7 @@ texts: {
 'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.': 'Hazır olunca vardiyayı başlat. İlk vardiya bir eğitim vardiyasıdır: sol üst köşedeki hedef kartı sırada ne yapacağını söyler.',
 'Next step: your first shift. It is a short training shift, and a goal card in the top left corner tells you what to do. The office can wait until after.': 'Sıradaki adım: ilk vardiyan. Kısa bir eğitim vardiyasıdır; sol üst köşedeki hedef kartı ne yapacağını söyler. Ofis sonraya kalabilir.',
 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.': 'Boşalt, traktörü bir yük patlatılmış kayayla çağırır. Başlatmak için dokun. OTO yüklerin kendiliğinden gelmesini sağlar.',
-'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Beside it: the jaw plates and the feeder speed.': 'Ampermetre motorun ne kadar zorlandığını gösterir. Yeşil iyi, kırmızı aşırı yük: besleyiciyi − ile yavaşlat. Yanında: çene astarı ve besleyici hızı.',
+'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.': 'Ampermetre motorun ne kadar zorlandığını gösterir. Yeşil iyi, kırmızı aşırı yük: besleyiciyi − ile yavaşlat. Altında: çene astarı ve besleyici hızı.',
 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.': 'Aletler. Balyoz, ağza sığmayan blokları kırar: seç, parmağını bloğun üstünde tut, bırak. Levye ve zincir duran makine içindir.',
 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.': 'Hedef kartı. İlk vardiyalarda onu izle; ipucunun tamamını okumak için dokun. Etrafa bakmak için tek parmakla sürükle, yakınlaştırmak için iki parmağını kullan.',
 
@@ -2189,4 +2189,13 @@ texts: {
 'The screening plant and the secondary crusher can now show you round. The Handbook has seven short lessons with pictures.': 'Elek tesisi ve ikincil kırıcı artık sana nasıl çalıştıklarını gösterebilir. El kitabında resimli yedi kısa ders var.',
 'A control booth': 'Kontrol kabini',
 'On the big crushers the operator now sits in a booth and looks down into the crusher.': 'Büyük kırıcılarda operatör artık bir kabinde oturuyor ve kırıcının içine yukarıdan bakıyor.',
+'Controls': 'Kontroller',
+'On the side': 'Yanda',
+'Under the crusher': 'Kırıcının altında',
+'Left side': 'Sol taraf',
+'Right side': 'Sağ taraf',
+'The motor and the feeder always stand in a row under the crusher.': 'Motor ve besleyici her zaman kırıcının altında sıralı durur.',
+'The motor and the feeder always stand on the side you choose.': 'Motor ve besleyici her zaman seçtiğin tarafta durur.',
+'The motor and the feeder move by themselves, depending on the crusher and how close you are.': 'Motor ve besleyici, kırıcıya ve yakınlığa göre kendiliğinden yer değiştirir.',
+'Not full yet. Give it a little more on the feeder.': 'Henüz dolu değil. Besleyiciyi biraz artır.',
 } });

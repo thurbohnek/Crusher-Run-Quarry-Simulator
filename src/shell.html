@@ -133,7 +133,7 @@ button{font-family:inherit;color:inherit}
 .notice{position:absolute;z-index:4;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:rgba(14,15,17,.97);border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*14) calc(var(--u)*18);display:flex;flex-direction:column;gap:calc(var(--u)*8);box-shadow:0 calc(var(--u)*8) calc(var(--u)*26) rgba(0,0,0,.6);pointer-events:auto;animation:nin .25s ease-out}
 .notice.good{border-color:var(--green)}.notice .nt{font-size:max(14px,calc(var(--u)*31));line-height:1.1;color:var(--amber)}.notice.good .nt{color:var(--green)}.notice p{font-size:max(14px,calc(var(--u)*24));line-height:1.25}.notice .btn{flex:1 1 0}
 @keyframes nin{from{transform:translateY(calc(var(--u)*30));opacity:0}}
-.prow .notice{bottom:calc(var(--u)*400 + var(--sab))}#wrap.hoisting .notice{bottom:calc(var(--u)*580 + var(--sab))}
+.prow .notice{bottom:calc(var(--u)*400 + var(--sab))}#wrap.hoisting .notice{bottom:calc(var(--u)*330 + var(--sab))}
 .noord{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*14);background:#3a2008;border:calc(var(--u)*2) solid #ff9c50;border-radius:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*14);margin-bottom:calc(var(--u)*10);font-size:max(14px,calc(var(--u)*24));line-height:1.2;color:#ffd9b0}
 .jawnow{display:flex;background:#16181b;border:1px solid rgba(241,236,226,.14);border-radius:calc(var(--u)*8);padding:calc(var(--u)*8) calc(var(--u)*14);align-items:center;justify-content:space-between;gap:calc(var(--u)*14);margin-bottom:calc(var(--u)*10);font-size:max(14px,calc(var(--u)*24));line-height:1.2}.jawnow small{display:block;opacity:.75;font-size:.85em}.foot .jawnow .btn{width:auto;flex:none}
 .foot .noord .btn{width:auto;flex:none}p.noord{margin:0}.foot .half{flex:1 1 0;width:auto;padding-left:calc(var(--u)*10);padding-right:calc(var(--u)*10)}
@@ -155,12 +155,13 @@ button{font-family:inherit;color:inherit}
   padding:calc(var(--u)*12) calc(var(--u)*18);font-size:max(14px,calc(var(--u)*25));font-weight:600;line-height:1.22;pointer-events:none;opacity:0;transition:opacity .25s;text-wrap:pretty}
 .toast.show{opacity:1}.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--green)}
 /* a block hanging on the hoist: set it aside or drop it (floats above the tool bar; the toasts move up over it) */
-.hoistc{position:absolute;z-index:4;left:50%;bottom:calc(var(--u)*400 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;
+#wrap.prow .hoistc{bottom:calc(var(--u)*400 + var(--sab))}
+.hoistc{position:absolute;z-index:4;left:50%;bottom:calc(var(--u)*150 + var(--sab));transform:translateX(-50%);width:84%;background:rgba(14,15,17,.94);border-left:calc(var(--u)*8) solid var(--amber);border-radius:0 calc(var(--u)*10) calc(var(--u)*10) 0;
   padding:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*12);display:flex;flex-direction:column;gap:calc(var(--u)*8);pointer-events:auto}
 .hoistc .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hoistc .row{flex-wrap:nowrap}
 .hoistc .btn{flex:1 1 0;min-width:0;min-height:max(44px,calc(var(--u)*88));font-size:max(14px,calc(var(--u)*26));padding:calc(var(--u)*8) calc(var(--u)*10);overflow:hidden;text-overflow:ellipsis}
-#wrap.hoisting .toast{bottom:calc(var(--u)*580 + var(--sab))}
+#wrap.hoisting .toast{bottom:calc(var(--u)*330 + var(--sab))}#wrap.hoisting.prow .toast,#wrap.hoisting.prow .notice{bottom:calc(var(--u)*580 + var(--sab))}
 
 /* ---------- tools ---------- */
 .tools{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*10) calc(var(--u)*14 + var(--sab));
@@ -199,7 +200,9 @@ button{font-family:inherit;color:inherit}
 .plantmap .amber i{background:#ffb52e;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 7px #ffb52e}.plantmap .red{border-color:#ff7a62}.plantmap .red i{background:#ff4a30;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 9px #ff4a30;animation:blink .6s steps(2) infinite}
 .plantmap span{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin:1px 0 0 3px;font-size:max(13px,calc(var(--u)*20));font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
 .pmt{width:max-content;max-width:calc(100% - max(var(--u)*200,108px));margin-top:3px;padding:calc(var(--u)*5) calc(var(--u)*12) calc(var(--u)*6);border-radius:calc(var(--u)*10);background:rgba(14,15,17,.82)}.plantmap .pmt span{margin:0;text-shadow:none}.plantmap #mapStone{white-space:normal;line-height:1.2;font-weight:600;font-size:max(13px,calc(var(--u)*18))}
-#wrap.sta:not(.hoisting) .toast{bottom:var(--mt)}.plantmap #mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
+#wrap.sta:not(.hoisting) .toast{bottom:var(--mt)}#wrap.sta:not(.hoisting):not(.prow) .toast{left:calc(var(--u)*16);transform:none;width:calc(100% - max(var(--u)*188,80px + var(--u)*28) - var(--u)*44)}
+/* the panels on the left side (Settings, Controls): what else stands there goes over to the right */
+#wrap.pleft:not(.prow) .gauges,#wrap.pleft:not(.prow) #gauges{right:auto;left:calc(var(--u)*6)}#wrap.pleft:not(.prow) .stmoreb{left:auto;right:calc(var(--u)*12)}#wrap.sta.pleft:not(.hoisting):not(.prow) .toast{left:auto;right:calc(var(--u)*16)}.plantmap #mapStone.wait{color:var(--amber)}#mapStone:empty{display:none}
 #wrap.sta.far .toast,#wrap.sta.far .notice{top:var(--gt,calc(var(--u)*190 + var(--sat)));bottom:auto}
 .notice.trouble{border-color:var(--red);cursor:pointer}.notice.trouble .nt{color:#ff9c88}
 /* a machine's own panels: the jaw's, with the level in the hopper as a bar under the feeder */
@@ -341,7 +344,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 #gauges .lab,#gauges .sub,#gauges .gchip,#stG .lab{font-size:11px;line-height:1;letter-spacing:0}#gauges .gauge{padding-top:calc(var(--u)*4);padding-bottom:calc(var(--u)*4)}#gauges .gcol{gap:calc(var(--u)*4)}#wrap:not(.far) .toast{font-size:13px;line-height:1.15}}
 </style>
 
-<div id="wrap" class="prow">
+<div id="wrap">
   <canvas id="cv"></canvas>
   <canvas id="stSlide" class="hidden" aria-hidden="true"></canvas>
   <i id="safeP" aria-hidden="true"></i>

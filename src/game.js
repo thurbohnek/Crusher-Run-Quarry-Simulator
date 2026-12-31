@@ -436,7 +436,7 @@
     coach([
       ...(op ? [{ el: 'goal', text: `Your first order: ${fmt.n(op.t)} t for ${op.cust}. Crush it, and it is delivered by itself after the shift. The bar at the top shows how far you are.` }] : []),
       { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.' },
-      { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Beside it: the jaw plates and the feeder speed.' },
+      { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.' },
       { el: 'tHammer', text: 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.' },
       { el: 'goal', text: 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.' }
     ], told('shift'));
@@ -591,13 +591,14 @@
         <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       </div>
       <div class="pad" id="tabBody"></div>
-      <div class="foot${Career.hasCone(save) ? " td" : ""}">${todayHTML()}${jawNowHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
+      <div class="foot${Career.hasCone(save) ? " td" : ""}">${todayHTML()}${jawNowHTML()}${gapNowHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     toastPlace();
     { const tb = $('tabsBar'), on = tb.querySelector('.on'), fade = () => tb.classList.toggle('more', tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4);   // a fading edge shows the row scrolls
       if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20; fade(); tb.onscroll = fade; }
     $('bShift').onclick = startShift; wireToday(ov);
+    if ($('bGapNow')) $('bGapNow').onclick = () => { if (!tapOk()) return; Career.setCss(save, save.css); Career.store(save); Sound.ui('click'); renderOffice(); };
     if ($('bJawNow')) $('bJawNow').onclick = () => { if (tapOk()) goShop('T' + save.tier); };
     if ($('bReq')) $('bReq').onclick = () => { if (tapOk()) goRequests(); };
     const body = $('tabBody');
@@ -625,6 +626,13 @@
   function tripText() { const c = [15, 25, 40, 60][truckFor(save)], n = Math.max(1, Math.round(lastLoadT / c)); return n + ' × ' + c + ' t'; }
   const TRUCKS = ['Tractor with trailer', 'Dump truck 25 t', 'Dump truck 40 t', 'Rigid hauler 60 t'], truckNow = () => TRUCKS[truckFor(save)];
   function jawNowHTML() { return save.jaws && Career.machineToday(save) !== 'cone' ? `<div class="jawnow" id="jawNow"><span><b>Jaw in use: ${TIERS[save.tier].name}</b><small>${truckNow()}</small></span><button class="btn sm" id="bJawNow">Change</button></div>` : ''; }
+  // the teeth have worn the gap open: said at the Start button, with the one tap that puts it right
+  function gapNowHTML() { const g = Career.machineToday(save) !== 'cone' && Career.gapOff(save); return g ? `<div class="jawnow" id="gapNow"><span><b>Worn open to ${Math.round(save.css + g)} mm</b></span><button class="btn sm pri" id="bGapNow">Set back to ${save.css} mm</button></div>` : ''; }
+  // in the shift: the product has become coarser than yesterday's with the same setting, because of that (lastCss: with what the wear had opened it by)
+  function gapTold(main) {
+    const a = PRODUCTS[save.lastMain], b = PRODUCTS[main], g = Machine.opened(save); if (sim.D.gapTold || save.up.sikt || save.up.hydro || !a || !b || !(b.top > a.top) || !(Math.abs(save.lastCss - save.css) <= g + 0.5) || g < 1.5 || sim.D.tonnes < Career.paceT(save) * 0.2) return;
+    sim.D.gapTold = 1; notice({ title: b.name, text: [`The teeth have worn and the gap has opened to ${Math.round(save.css + g)} mm. It was set to ${save.css} mm.`], kind: 'warn', snd: 'click', ms: 9 });
+  }
   // another jaw into use, and what that means for the orders he has taken
   function takeJaw(id) {
     const told = ordersLost(); if (Career.useJaw(save, id) !== 'ok') return; Sound.ui('click'); tq.length = 0; tCur = null; toastNow(`${TIERS[save.tier].name} is in use from the next shift, with this truck: ${truckNow()}.`, 3400, 'good');
@@ -1306,6 +1314,9 @@
     const snd = soundOn(), two = save && save.speed === 2;
     return `<h3>What's new</h3><div class="row"><button class="btn sm" id="sNews">See what's new</button></div>
       <h3>Graphics</h3><div class="card lookc">${lookRow()}<p class="muted">Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p><div class="row"><button class="btn sm ${Render.man.on ? 'pri' : ''}" id="sMan" aria-pressed="${Render.man.on}">${Render.man.on ? 'Operator beside the crusher: on' : 'Operator beside the crusher: off'}</button></div><p class="muted">He is 1.8 m tall and shows how big the crusher is.</p></div>
+      <h3>Controls</h3><div class="row">${[['auto', 'Automatic'], ['side', 'On the side'], ['under', 'Under the crusher']].map(([k, t]) => `<button class="btn sm ${PNL.pos === k ? 'pri' : ''}" data-panel="${k}" aria-pressed="${PNL.pos === k}">${t}</button>`).join('')}</div>
+      <div class="row">${[['left', 'Left side'], ['right', 'Right side']].map(([k, t]) => `<button class="btn sm ${PNL.hand === k ? 'pri' : ''}" data-hand="${k}" aria-pressed="${PNL.hand === k}">${t}</button>`).join('')}</div>
+      <p class="muted">${PNL.pos === 'under' ? 'The motor and the feeder always stand in a row under the crusher.' : PNL.pos === 'side' ? 'The motor and the feeder always stand on the side you choose.' : 'The motor and the feeder move by themselves, depending on the crusher and how close you are.'}</p>
       <h3>🌐 Language</h3>${langRow()}
       <h3>Sound</h3>
       <div class="row"><button class="btn sm snd ${snd ? 'pri' : ''}" id="sSnd">${sndLabel(snd)}</button><button class="btn sm" id="sTest">Test sound</button></div>
@@ -1345,6 +1356,7 @@
     $('sNews').onclick = () => newsCard();
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
+    document.querySelectorAll('#ovMain [data-panel]').forEach(b => b.onclick = () => { setPanel('pos', b.dataset.panel); redraw(); }); document.querySelectorAll('#ovMain [data-hand]').forEach(b => b.onclick = () => { setPanel('hand', b.dataset.hand); redraw(); });
     document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { I18N.set(b.dataset.lang); stillT = 0; redraw(); });
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { save.speed = +b.dataset.sp; Career.store(save); spdUi(); redraw(); });
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
@@ -2178,6 +2190,7 @@
     // of the day (the D95 is the jaw's, it says nothing about a screened product)
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
     sim.pileName = main && !save.up.sikt ? (/0\/\d+/.exec(PRODUCTS[main[0]].name) || [''])[0] : '';   // the sign at the pile (render.js)
+    if (main && !cn) gapTold(main[0]);
     put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val + now.other));
@@ -2197,7 +2210,7 @@
     put('gPlate', Math.round(Career.plateLife(save) * 100) + ' %');
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
     { const mm = Math.round(cssCache.css * sim.mmpx); put('gCss', `Gap ${mm} mm`); if (gapT !== cssCache) { gapT = cssCache; const q = Career.gapNeeds(save)[0], ok = q && mm >= q.lo - 2 && mm <= q.hi + 2, e = $('gWant'); e.classList.toggle('hidden', !q); e.classList.toggle('hot', !!q && !ok); if (q) put('gWant', ok ? '✓ Fits order' : `Order: ${q.css} mm`); } }
-    { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); }
+    { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); panel(); }
     put('bView', Render.isZoomed() && !intro ? '⤡ Close-up' : '⤢ Show all');
     updateTools(); hoistUi(); callTool(jawCall());
     $('tFeedBar').style.width = (sim.loader.busy ? Math.min(1, sim.loader.t / (sim.loader.exT3 || 3.5)) * 100 : sim.loader.cd > 0 ? (1 - sim.loader.cd / (sim.loader.cd0 || 1)) * 100 : 0) + '%';
@@ -2419,10 +2432,10 @@
     s2.kit = kitOf(id); if (!s2.kit.auto && s2.set) s2.set.auto = false; kitUp(s2); st = { id, def, sim: s2, G, C: { Z: 1, ox: 0, oy: 0 }, goal: null, view: '', acc: 0, time: 0, rows: [], btns: [], tips: {}, said: {}, gone: 0, tip: '', tipAt: 0, back: heard };
     if (s2.on && !heard) s2.on((t) => { const k = { trip: 6, tramp: 7, bounce: 5, relief: 5 }[t]; if (k) shake = Math.max(shake, k); if (t === 'trip') buzz(160); });
     studioEv('station', { k: id, day: save.day });
-    wrap.classList.add('sta'); wrap.classList.remove('far'); show('stG', true); show('stTools', true);
+    wrap.classList.add('sta'); wrap.classList.remove('far'); wrap.classList.toggle('prow', PNL.pos !== 'side'); show('stG', true); show('stTools', true);
     staBuild(); I18N.flush(); staLayout();
     const V = viewsOf(def, s2); st.k = def.timeK || clamp(Math.sqrt((V.near[2] - V.near[0]) * s2.mmpx / 3000), 0.6, 1);   // time as at the jaw: slower the closer the picture is
-    staView('near', true); hudT = 0; stillT = 0; staDraw(0.016); acc = 0;
+    staView('near', true); panel(true); hudT = 0; stillT = 0; staDraw(0.016); acc = 0;
     if (!(save.sta && save.sta.seen[def.kind === 'hsi' ? 'hsi' : id]) && !(window.RC_NOTOUR && DEV())) { staMem().seen[def.kind === 'hsi' ? 'hsi' : id] = 1; staHelp(true); }
   }
   const staMem = () => save.sta || (save.sta = { set: {}, seen: {} });
@@ -2438,7 +2451,7 @@
   }
   function staHome() {
     if (mode === 'shift') { setTool(null); brVis = null; }
-    sim.rateEnd(); sim.fx.length = 0; Render.resetView(); wrap.classList.remove('sta', 'far'); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
+    sim.rateEnd(); sim.fx.length = 0; Render.resetView(); wrap.classList.remove('sta', 'far'); setTimeout(() => panel(true)); acc = 0; hudT = 0; stillT = 0; cssT = 0; help = null; helpT = 0;
     if (mode === 'shift') { goalCard(); staPlace(); updateTools(); }
   }
   // ---------- panels and tools, from the machine's own description, in the jaw's style ----------
@@ -2461,12 +2474,12 @@
       const d = document.createElement('div'); d.className = 'gauge feedctl'; d.dataset.row = r.id;
       d.innerHTML = `<div class="gv"><span class="lab"></span><b class="v"></b>${i === 0 && !steps ? `<div class="fslw"><input type="range" class="fsl" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"></div>` : ''}<div class="fc"><button class="m" aria-label="Less">−</button><button class="p" aria-label="More">+</button></div>${i === 0 && st.level ? '<s class="lv"><u></u><i></i></s>' : ''}<span class="lab sub"></span></div>`; box.append(d);
       r.lab0 = r.lab; r.l = d.querySelector('.lab'); r.v = d.querySelector('.v'); r.sub = d.querySelector('.sub'); r.inp = d.querySelector('input'); r.i = i; r.drag = 0; write(r.l, r.lab);
-      const set = (v) => { if (byHand && s.m.state === 'run') { staSay(['Stop the machine first. Without hydraulics the gap is changed by hand.', 'warn']); return; } r.set(clamp(Math.round((v - r.min) / r.step) * r.step + r.min, r.min, r.max)); r.drag = 0.6; staUi(); };
+      const set = (v) => { if (!st || st.sim !== s) return; if (byHand && s.m.state === 'run') { staSay(['Stop the machine first. Without hydraulics the gap is changed by hand.', 'warn']); return; } r.set(clamp(Math.round((v - r.min) / r.step) * r.step + r.min, r.min, r.max)); r.drag = 0.6; staUi(); };
       const hold = (b, k) => { let t = 0, n = 0; const end = () => { clearTimeout(t); t = 0; }, go = () => { set(r.get() + (r.big || r.step) * k); n++; t = setTimeout(go, n < 2 ? 380 : 110); }; b.onpointerdown = (e) => { e.preventDefault(); if (paused) return; end(); n = 0; go(); }; b.onpointerup = b.onpointerleave = b.onpointercancel = end; stLoops.push(end); };
       hold(d.querySelector('.m'), -1); hold(d.querySelector('.p'), 1);
       if (r.inp) {   // the whole strip takes the finger, as on the jaw's feeder
         const sb = d.querySelector('.fslw'); let id = null; const at = (e) => { const q = r.inp.getBoundingClientRect(), pad = Math.min(8, q.width * 0.08); r.inp.value = r.min + clamp((e.clientX - q.left - pad) / Math.max(1, q.width - 2 * pad), 0, 1) * (r.max - r.min); set(+r.inp.value); };
-        sb.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (paused) return; id = e.pointerId; try { sb.setPointerCapture(id); } catch (_) {} at(e); }; sb.onpointermove = (e) => { if (e.pointerId === id) at(e); }; sb.onpointerup = sb.onpointercancel = () => { id = null; };
+        sb.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (paused) return; id = e.pointerId; try { sb.setPointerCapture(id); } catch (_) {} at(e); }; sb.onpointermove = (e) => { if (e.pointerId === id) at(e); }; sb.onpointerup = sb.onpointercancel = () => { id = null; }; stLoops.push(() => { id = null; });   // (the machine is closed: the finger that is still there lets go)
         if (st.level && st.level.band) { const u = d.querySelector('.lv u'); u.style.left = st.level.band[0] / st.level.max * 100 + '%'; u.style.width = (st.level.band[1] - st.level.band[0]) / st.level.max * 100 + '%'; } r.bar = d.querySelector('.lv i');
       }
       st.rows.push(r);
@@ -2511,6 +2524,7 @@
     st.tips[t] = st.time; st.tipAt = st.time + 4; toast(t, 3600, c === 'bad' ? 'bad' : ''); st.said[t] = 1; if (tCur) tCur.sta = true;
   }
   function staUi() {
+    if (!st) return;   // (a finger still on the panel when the shift ended)
     const s = st.sim, M = s.m, load = +s.load || 0, f = clamp(load / 2.2, 0, 1), th = Math.PI + f * Math.PI, n = $('stNeedle'); n.setAttribute('x2', 46 + Math.cos(th) * 34); n.setAttribute('y2', 62 + Math.sin(th) * 34);
     const hot = M.state === 'run' && load > 1.12, rpm = Math.round((M.w || 0) * 60 / TAU); $('stMotor').classList.toggle('hot', hot); put('stAmp', Math.round(M.amps || 0) + ' A'); put('stRpm', hot ? '▲ High' : rpm + ' rpm');
     for (const r of st.rows) {
@@ -2529,12 +2543,12 @@
     const [t, c] = staState(st.sim.m, st.sim.clearing > 0, st.sim.fitT > 0); put('hState', t); klass($('hState'), 'chip ' + c);
     {   // More: over the scale bar, in Show all over the row of panels; the toasts over it
       const b = $('stMoreB'); if (b.getClientRects().length) {
-        const w = wrap.getBoundingClientRect(), u = w.width / 720, base = $('stG'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;
+        const w = wrap.getBoundingClientRect(), u = w.width / 720, base = $(wrap.classList.contains('prow') ? 'stG' : 'stTools'), y = Math.round(w.bottom - base.getBoundingClientRect().top + (base.id === 'stG' ? 6 : 128 * u)), h = b.getBoundingClientRect().height;
         if (b._y !== y) { b._y = y; b.style.bottom = y + 'px'; $('stMore').style.bottom = y + h + 6 + 'px'; }
         const T = y + h + 8 + ($('stMore').offsetHeight || -6) + 6; if (b._t !== T) { b._t = T; wrap.style.setProperty('--mt', T + 'px'); }   // (the messages stand over the open row, not on its buttons)
       }
     }
-    put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); }
+    put('bView', st.view === 'far' || staIsFar() ? '⤡ Close-up' : '⤢ Show all'); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } panel();
       if (far) { const g = $(vis1('goal') ? 'goal' : 'hud').getBoundingClientRect(), y = Math.round(g.bottom - wrap.getBoundingClientRect().top) + 8; if (st.gt !== y) wrap.style.setProperty('--gt', (st.gt = y) + 'px'); } }   // (Show all: messages in the open sky under the order, off the machine, its belt and the panels)
     const R = coneRun, q = R && R.P[R.i]; if (q) put('hProd', st.sim.pile.left > 0.5 ? `${tt(st.sim.pile.left)} t of ${PNAME[q.key]} left` : 'Pile used up');
   }
@@ -2544,12 +2558,22 @@
   const val2 = (v, s) => typeof v === 'function' ? v(s) : v, staViews = () => viewsOf(st.def, st.sim);
   function staLayout() {
     const w = wrap.getBoundingClientRect(), k = 720 / (w.width || 1), bot = (id) => { const e = $(id); return e.getClientRects().length ? (e.getBoundingClientRect().bottom - w.top) * k : 0; };
-    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; { const g = $('stG').getBoundingClientRect(); st.row = g.height ? clamp(g.height * k + 18, 150, 420) : 230; } stFit0 = { top: st.top, bot: st.bot, row: st.row, H }; $('stG').style.setProperty('--tb', w.bottom - $('stTools').getBoundingClientRect().top + 'px');   // (a tool with a long name makes the bar taller)
+    st.top = Math.max(bot('hud'), bot('goal')) + 6; st.bot = ($('stTools').getBoundingClientRect().top - w.top) * k - 4; { const g = $('stG').getBoundingClientRect(); if (wrap.classList.contains('prow') && g.height) st.row = clamp(g.height * k + 18, 150, 420); else st.row = st.row || 230; } stFit0 = { top: st.top, bot: st.bot, row: st.row, H }; $('stG').style.setProperty('--tb', w.bottom - $('stTools').getBoundingClientRect().top + 'px');   // (a tool with a long name makes the bar taller)
   }
-  // The panels stand in a row under the machine, close up as well as far away (Ørjan 31.12), so the machine has the whole width. row: how high they reach
+  // Where the panels stand (Settings, Controls; Ørjan 31.12). auto: at the jaw beside it, and in a row under it when the picture is far away, as always. At the cone and the
+  // impact crusher, which fill the width, in a row under them, and over the side of the picture when he goes closer than the whole machine. side and under: always there.
+  // hand: which side. In localStorage: it goes with the phone, not with the company
+  const PNL = { pos: 'auto', hand: 'right' }; try { const p = localStorage.getItem('rc_panel'), h = localStorage.getItem('rc_hand'); if (['side', 'under'].includes(p)) PNL.pos = p; if (h === 'left') PNL.hand = h; } catch (e) {}
+  function panel(force) {
+    const c = wrap.classList, was = c.contains('prow'), left = PNL.hand === 'left';
+    const row = PNL.pos === 'under' || PNL.pos === 'auto' && (st ? st.C.Z < staFit(staViews().near).Z * (was ? 1.35 : 1.2) : c.contains('far'));   // (two limits, so that it does not go to and fro)
+    if (!force && row === was && left === c.contains('pleft')) return; c.toggle('prow', row); c.toggle('pleft', left); Render.setPanel({ row, left, low: PNL.pos === 'under' }); if (st) staLayout();
+  }
+  function setPanel(k, v) { PNL[k] = v; try { localStorage.setItem(k === 'pos' ? 'rc_panel' : 'rc_hand', v); } catch (e) {} studioEv('panel', { k: PNL.pos, h: PNL.hand }); if (st) st.goal = null; panel(true); if (st) { staLayout(); staView('near', true); } stillT = 0; }
+  const SIDE = 96;   // on the side they stand over the edge of the machine: the picture gives way by this much
   function staFit([x0, y0, x1, y1], F = st) {
-    const bot = F.bot - (F.row || 230), h = Math.max(100, bot - F.top), Z = Math.min(716 / (x1 - x0), h / (y1 - y0));
-    return { Z, ox: 360 - (x0 + x1) / 2 * Z, oy: F.top + h / 2 - (y0 + y1) / 2 * Z };
+    const R = PNL.pos === 'side' ? SIDE : 0, bot = F.bot - (R ? 0 : F.row || 230), h = Math.max(100, bot - F.top), Z = Math.min((716 - R) / (x1 - x0), h / (y1 - y0));
+    return { Z, ox: (720 + (PNL.hand === 'left' ? R : -R)) / 2 - (x0 + x1) / 2 * Z, oy: F.top + h / 2 - (y0 + y1) / 2 * Z };
   }
   const staIsFar = () => st.C.Z < staFit(staViews().near).Z * 0.62;
   function staView(k, now) { const V = staViews(); if (!st || !V[k]) return; st.view = k; st.goal = staFit(V[k]); if (now) { st.C = { ...st.goal }; st.goal = null; } }
@@ -2559,8 +2583,8 @@
   function staClamp() {
     const V = staViews(), v = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(V.near[i], V.far[i])), C = st.C, top = st.def.ui.top; if (top !== undefined && top > v[1]) { const Zf = staFit(V.far).Z; v[1] += (top - v[1]) * clamp((C.Z / Zf - 1) / 0.5, 0, 1); }   // (closer in there is nothing to see in the sky)
     const one = (o, a, b, lo, hi) => { const p = o + a * C.Z, q = o + b * C.Z; if (q - p <= hi - lo) return o + (lo + hi) / 2 - (p + q) / 2; return p > lo ? o + lo - p : q < hi ? o + hi - q : o; };
-    const bot = st.bot - (st.row || 230), near = C.Z > staFit(V.near).Z * 0.9;
-    C.ox = one(C.ox, v[0], v[2], 0, 720); C.oy = one(C.oy, v[1], v[3] + (near ? 0.35 * (bot - st.top) / C.Z : 0), st.top, bot);   // (close up the camera can go on down, so that what comes out at the bottom can stand well clear of the panels)
+    const side = !wrap.classList.contains('prow'), l = side && PNL.hand === 'left' ? SIDE : 0, bot = st.bot - (side ? 0 : st.row || 230), near = C.Z > staFit(V.near).Z * 0.9;
+    C.ox = one(C.ox, v[0], v[2], l, side && !l ? 720 - SIDE : 720); C.oy = one(C.oy, v[1], v[3] + (near ? 0.35 * (bot - st.top) / C.Z : 0), st.top, bot);   // (close up the camera can go on down, so that what comes out at the bottom can stand well clear of the panels)
   }
   function staZoom(x, y, f) {
     const V = staViews(), C = st.C, lo = staFit(V.far).Z * 0.85, Z = clamp(C.Z * f, lo, staFit(V.near).Z * 3.5);
@@ -2740,10 +2764,12 @@
         if (save.sound && !sndWarn && shiftT > 3 && Sound.state !== 'running') { sndWarn = true; Sound.unlock(); toast('No sound? Tap the screen, and check that your phone\'s media volume is turned up.', 4200); }
         if (shiftT >= DAY_LEN && !otAsked) askOvertime();
         else if (otAsked && shiftT >= DAY_LEN * otEnd) { endShift(false, { good: true, text: otEnd < OT_MAX - 0.01 ? 'It got dark, so the crew went home.' : 'It was 19:00, so the crew went home.' }); }
+        if (mode === 'shift') {   // (not when it has just ended)
         { const dk = Render.darkness(7 + 8 * shiftT / DAY_LEN, Career.month(save.day)); if (dk > 0.3) sim.D.darkT = (sim.D.darkT || 0) + sdt * (sim.skip || 1) * 8 / DAY_LEN; }
         goalT -= dt; if (goalT <= 0) { goalT = 0.5; if (!st) goalsTick(sim.D); }
         if (!st) helpT += sdt * (sim.skip || 1); if (helpT >= 0.5) { helpTick(helpT); helpT = 0; }
         noticeTick(dt); ordT -= dt; if (ordT <= 0) { ordT = 2; orderTick(); }
+        }
       }
     }
     if (sim) Render.setAction({ k: 0, box: null });   // the camera never moves by itself

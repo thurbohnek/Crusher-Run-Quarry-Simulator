@@ -496,7 +496,9 @@ class ConeSim {
       if (!w) continue;
       want[s] += Math.min(wF, Fav) * T.ring;
       if (wF > Fav) { M.block = Math.max(M.block, 0.5); continue; }
-      const r = w.rock; r.crushT += dt * Math.min(34, (Fav / wF - 1) * 9 + 1.5) * (this.finer || 1) * (0.4 + 0.6 * w01); r.nipped = 2;
+      // the fuller the chamber, the more stone breaks against stone: a cone takes more when it is full, and so it stays full (choke feeding). Without this it either sank to 70 %
+      // or ran over, and no step of the feeder kept it full (a player, 31.12). Too much is still too much: at full feed it runs over
+      const r = w.rock; r.crushT += dt * Math.min(34, (Fav / wF - 1) * 9 + 1.5) * (this.finer || 1) * (0.4 + 0.6 * w01) * (1 + 1.25 * clamp((this.level - 0.78) / 0.24, 0, 1)); r.nipped = 2;
       if (r.crushT > 0.35 && r.rad > 26) this.workCrack(w, ang, 0.05 + 0.8 * (Math.min(1, r.crushT) - 0.35));
       if (r.crushT >= 1) this.crush(w, { ang, cm, cf, n: chain.length, s, ratio: Fav / wF });
     }

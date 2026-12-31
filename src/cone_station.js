@@ -65,6 +65,7 @@
     if (s.time > 8 && s.level < LV[0]) return ['Half empty: coarse, flat stone and little of it. Speed up the feeder.', 'warn'];
     if (s.wear > 0.8) return ['The liners are nearly worn out. Change them in the Workshop after the shift, or stop the crusher and do it now.', 'warn'];
     if (s.cssTrue > s.tier.cssStd * 1.2 && s.set.css >= s.tier.cssStd) return ['Worn liners leave a wide gap. Close the setting a little.', 'warn'];
+    if (s.level >= LV[0] && s.level < 0.76) return ['Not full yet. Give it a little more on the feeder.', ''];
     if (s.level >= LV[0]) return s.loadS < 0.72 ? ['Full chamber, power to spare: a smaller setting pays better.', ''] : s.good > 0.92 ? ['Full chamber, hard-working motor. Perfect.', ''] : ['Full chamber. Running well.', ''];
     return ['Filling the chamber.', ''];
   }

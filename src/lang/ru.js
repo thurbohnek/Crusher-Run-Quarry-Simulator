@@ -753,7 +753,7 @@ texts: {
 'Start the shift when you are ready. The first shift is a training shift: a goal card in the top left corner tells you what to do next.': 'Начинай смену, когда захочешь. Первая смена учебная: карточка цели слева вверху подскажет, что делать дальше.',
 'Next step: your first shift. It is a short training shift, and a goal card in the top left corner tells you what to do. The office can wait until after.': 'Дальше — первая смена. Она короткая и учебная, а карточка цели слева вверху подскажет, что делать. Офис подождёт.',
 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.': '«Выгрузка» вызывает трактор с горной массой. Нажми, чтобы начать. С AUTO рейсы приходят сами.',
-'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Beside it: the jaw plates and the feeder speed.': 'Амперметр показывает, как тяжело мотору. Зелёное — хорошо, красное — перегрузка: замедли питатель кнопкой −. Рядом — щёки и скорость питателя.',
+'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.': 'Амперметр показывает, как тяжело мотору. Зелёное — хорошо, красное — перегрузка: замедли питатель кнопкой −. Ниже — щёки и скорость питателя.',
 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.': 'Инструменты. Кувалда разбивает глыбы, которые не лезут в зев: выбери её, держи палец на верхушке глыбы, отпусти. Лом и цепь — только когда машина стоит.',
 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.': 'Карточка цели. Следуй ей в первые смены; нажми, чтобы прочитать подсказку целиком. Веди одним пальцем, чтобы осмотреться, двумя — меняй масштаб.',
 
@@ -2241,4 +2241,13 @@ texts: {
 'The screening plant and the secondary crusher can now show you round. The Handbook has seven short lessons with pictures.': 'Грохот и вторичная дробилка теперь могут показать, как они работают. В справочнике семь коротких уроков с картинками.',
 'A control booth': 'Кабина управления',
 'On the big crushers the operator now sits in a booth and looks down into the crusher.': 'На больших дробилках оператор теперь сидит в кабине и смотрит сверху внутрь.',
+'Controls': 'Управление',
+'On the side': 'Сбоку',
+'Under the crusher': 'Под дробилкой',
+'Left side': 'Слева',
+'Right side': 'Справа',
+'The motor and the feeder always stand in a row under the crusher.': 'Мотор и питатель всегда стоят в ряд под дробилкой.',
+'The motor and the feeder always stand on the side you choose.': 'Мотор и питатель всегда стоят на той стороне, которую ты выберешь.',
+'The motor and the feeder move by themselves, depending on the crusher and how close you are.': 'Мотор и питатель перемещаются сами: это зависит от дробилки и приближения.',
+'Not full yet. Give it a little more on the feeder.': 'Ещё не полная. Прибавь немного на питателе.',
 } });
