@@ -892,7 +892,7 @@ const Career = (() => {
   }
   // what a used cone fetches, by the same rule as a jaw: its liners are what wears
   function coneState(s, i) { const cur = (s.up.cone || 0) === i, S = cur ? s.sta && s.sta.set && s.sta.set.cone : obj(s.up.cones) && s.up.cones[i] && s.up.cones[i].set; return S && (S.size === undefined || S.size === i) && S.wear > 0 ? clamp(1 - S.wear, 0, 1) : 1; }
-  function newLiners(s) { const q = s.sta && s.sta.set && s.sta.set.cone; if (!q || !(q.wear > 0)) return 'no'; q.wear = 0; delete q.fit; if (q.bars) { q.bars = [0, 0, 0, 0]; q.broken = [0, 0, 0, 0]; q.side = 0; q.lin = 0; } return 'ok'; }   // between shifts
+  function newLiners(s) { const q = s.sta && s.sta.set && s.sta.set.cone; if (!q || !(q.wear > 0)) return 'no'; q.wear = 0; delete q.fit; if (q.bars) { q.bars = [0, 0, 0, 0]; q.broken = [0, 0, 0, 0]; q.side = 0; q.lin = 0; q.rot = 0; } return 'ok'; }   // between shifts
   function coneWorth(s, i) { return hasConeOf(s.up, i) ? Math.round(valueOf(s, UPGRADES.find(u => u.id === CONE_OF[i])) * (0.35 + 0.25 * coneState(s, i))) : 0; }
   // sells a cone that is not in use
   function sellCone(s, i) {

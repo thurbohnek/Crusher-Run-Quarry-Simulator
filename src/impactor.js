@@ -19,11 +19,11 @@
    ============================================================ */
 const Impactor = (() => {
   const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
-    feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
+    feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400, life: 1.55 };
   // three sizes of the same machine: the rotor is 300 units in the picture, and mmpx says how big it really is. Only one is alive at a time (MachineSim), so size() sets T
-  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.9, work: 1.8, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 3.95, work: 1.64, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 4.2, work: 1.52, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
+  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.9, work: 1.8, loadA: 0.44e6, feeder: 3000, rpm: 480, life: 1 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 3.95, work: 1.64, loadA: 0.6e6, feeder: 3600, rpm: 400, life: 1.55 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 4.2, work: 1.52, loadA: 1.05e6, feeder: 4200, rpm: 340, life: 3 }];   // life: a bigger machine has thicker bars and liners
   const size = (i) => Object.assign(T, SIZES.find(q => q.size === i) || SIZES[1]);
-  const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000, LINLIFE = 3200;   // tonnes of granite: one side of a set of bars; the liners go faster (docs/HSI.md)
+  const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 7600, LINLIFE = 3500;   // EST, shortened to a playing time: one side of the bars lasts about eight shifts, the liners about five (docs/HSI.md)
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
   const H1 = { x: 455, y: 118 }, H2 = { x: -14, y: 372 }, A1 = -112 * Math.PI / 180, A2 = 176 * Math.PI / 180;
   // the inside of the housing: hood, roof, left wall, funnel to the belt, right wall, feed plate, inlet
@@ -37,7 +37,7 @@ const Impactor = (() => {
 
   function build(sim, o0 = {}) {
     const M = sim.m, W = sim.world, num = (a, hi) => Array.isArray(a) && a.length === NB ? a.map(v => clamp(+v || 0, 0, hi)) : [0, 0, 0, 0];
-    M.R = R; M.wear = num(o0.bars, 1.1); M.broken = num(o0.broken, 1).map(Math.round); M.side = o0.side ? 1 : 0; M.lin = clamp(+o0.lin || 0, 0, 1.1);   // side: the bars have been turned once; lin: wear of the liners in the housing
+    M.R = R; M.wear = num(o0.bars, 1.1); M.broken = num(o0.broken, 1).map(Math.round); M.side = o0.side ? 1 : 0; M.lin = clamp(+o0.lin || 0, 0, 1.1); M.rot = clamp(+o0.rot || 0, 0, 1);   // side: the bars have been turned once; lin: wear of the liners in the housing; rot: of the rotor itself
     M.vib = 0; M.hits = 0; M.cnt = { bar: 0, apron: 0, wall: 0 };
     M.wR = T.tipRated * 1000 / (R * T.mmpx); M.T0 = T.kw * 1000 / M.wR; M.I = 900; M.th = 0; M.spray = 0;
     const hub = new Phys.Body(Phys.KINEMATIC, C.x, C.y, 0); hub.tag = 'rotor';
@@ -80,26 +80,27 @@ const Impactor = (() => {
 
   // ---------- before the physics step ----------
   function drive(sim, dt) {
+    clearStep(sim, dt);
     const M = sim.m, S = sim.set, set = S.tip * 1000 / (R * T.mmpx) * (M.creep ? 0.05 : 1);
-    if (sim.held) { M.heat = Math.min(M.heat, 0.5); if (sim.held.kind === 'lump') { M.pendingJ += M.T0 * M.w * 0.42 * dt; } }
     M.barsLeft = M.broken.filter(b => !b).length;
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake: it stands after about six seconds
-    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.held ? 2 : sim.pile && !M.starting ? 0.05 : 0.8) * set && !M.creep;   // (in his own shift nothing stops the feeder for him once the rotor is up to speed)
+    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.pile && !M.starting ? 0.05 : 0.8) * set && !M.creep;   // (in his own shift nothing stops the feeder for him once the rotor is up to speed)
     // It stops for one thing only: that it has gone tight. Too much stone, and the rotor loses speed (the converter gives no more than 1.25 times the torque), breaks
     // worse, and is packed in at last. No counter stops a rotor that turns and crushes (Ørjan 31.12: the thermal relay did, with the rotor at 80 % and good stone coming out)
-    M.heat = 0; const tight = M.state === 'run' && M.w < 0.16 * set && (!M.starting || M.runT > 8); M.runT = M.state === 'run' ? (M.runT || 0) + dt : 0; M.packT = tight ? (M.packT || 0) + dt : 0; if (M.packT > 2) { M.packT = 0; sim.trip('stall'); }   // (a rotor that all but stands: the housing then holds 30 stones and more, against 5 to 15)
+    M.heat = 0; const tight = M.state === 'run' && !M.creep && M.w < 0.16 * set && (!M.starting || M.runT > 8); M.runT = M.state === 'run' ? (M.runT || 0) + dt : 0; M.packT = tight ? (M.packT || 0) + dt : 0; if (M.packT > 2) { M.packT = 0; sim.trip('stall'); }   // (a rotor that all but stands: the housing then holds 30 stones and more, against 5 to 15)
     // a broken or uneven set of bars throws the rotor out of balance
     const mean = M.wear.reduce((a, b) => a + b, 0) / NB; let un = 0; M.wear.forEach((w, i) => { un += Math.abs(w - mean) * 0.6 + M.broken[i] * 1.2; });
-    M.vib += (un * (M.w / M.wR) ** 2 - M.vib) * Math.min(1, dt * 3); if (M.vib > 0.8) { M.vibT = (M.vibT || 0) + dt; if (M.vibT > 1.6) { M.vibT = 0; sim.trip('vibration'); } } else M.vibT = 0;
+un += 0.35 * clamp((M.rot - 0.5) / 0.5, 0, 1); M.vib += (un * (M.w / M.wR) ** 2 - M.vib) * Math.min(1, dt * 3);   // (nothing stops it for him: it shakes until he does, and the rotor is what it costs)
+    M.rot = Math.min(1, M.rot + dt * (0.004 * M.vib + (M.w > 3 && mean > 0.97 ? 0.002 : 0)));   // run with a broken bar or bars worn down to the rotor, the rotor itself is worn
     // slow: the bars are bodies and carry the stones round. Fast: only the sweep below strikes
     const slow = M.tipV < 2.6; M.slow = slow; M.bars.mask = slow ? 0xFFFF : 0; M.bars.w = slow ? -M.w : 0; M.bars.shapes.forEach((s, i) => { s.off = !slow || M.broken[i]; });
     if (!slow) { M.bars.a = -M.th; M.bars.dirty = true; } else M.th = -M.bars.a;
     // aprons: set by their cylinders, pushed back by steel or a stone that will not break
     for (const A of M.ap) {
       const back = A.v > 0 ? A.v : -1.2; A.open = clamp(A.open + back * dt, 0, 0.3); A.v = Math.max(0, A.v - dt * 22);
-      const want = A.tgt + A.up * (A.open + 0.1 * clamp((M.lin - 0.7) / 0.3, 0, 1)) + (S.clear || M.state === 'stop' && S.openUp ? A.up * 0.26 : 0), d = clamp(want - A.a, -2.4 * dt, 2.4 * dt) * (A.open > 0.004 ? 3 : 0.25); A.a += d;
+      const want = A.tgt + A.up * (A.open + 0.1 * clamp((M.lin - 0.7) / 0.3, 0, 1)) + (sim.clearing > 0 ? A.up * 0.26 : 0), d = clamp(want - A.a, -2.4 * dt, 2.4 * dt) * (A.open > 0.004 ? 3 : 0.25); A.a += d;
       A.b.w = d / dt; A.b.vx = A.b.vy = 0;
     }
     if (!slow) sweep(sim, dt);
@@ -143,7 +144,7 @@ const Impactor = (() => {
     const t = m * sim.TLm / 1000, k = (dv / 35) ** 2 * eff;
     const g = dv * m; if (g > 25) { sim.emit('impact', { x, y, v: Math.min(16, dv * 0.5), m: Math.min(m, 60), steel: true, mat: r.mat.key }); if (m > 12) { sim.shake = Math.max(sim.shake || 0, Math.min(2.6, m * dv / 420)); sim.emit('dust', { x, y, amount: 0.7, mat: r.mat.key }); } }
     if (r.steel) { steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb); return; }
-    M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.55);
+    M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56 * T.life) * k * 0.55);
     if (r.mat.soil) { b.vx = tx * 1800 + nx * 700; b.vy = ty * 1800 + ny * 700; sim.crumble(b, x, y, 1, 200); return; }
     // a stone between a bar and the lip of an apron has nowhere to go: it is sheared off there
     let need = 1; for (const A of M.ap) { const c = Math.cos(A.b.a), s = Math.sin(A.b.a), px = A.H.x + A.tip.x * c - A.tip.y * s, py = A.H.y + A.tip.x * s + A.tip.y * c, gap = Math.hypot(px - C.x, py - C.y); if (q.rmax > gap - 3 && Math.hypot(b.x - px, b.y - py) < r.rad + 46) { need = 0.45; r.lip = A; } }
@@ -163,7 +164,7 @@ const Impactor = (() => {
     const M = sim.m; sim.emit('sparks', { x, y }); sim.emit('sparks', { x, y }); throwAt(b, vb * 0.8, tx, ty, nx, ny, 0.2 + 0.4 * sim.rng()); b.w = (sim.rng() - 0.5) * 30;
     for (const A of M.ap) A.v = Math.max(A.v, 5);                                  // the aprons are thrown back so it can get out
     if (dv < 6) return; const k = (dv / 35) ** 2; M.wear[i] = Math.min(1.1, M.wear[i] + 0.05 * k); M.steelHits = (M.steelHits || 0) + 1;
-    if (sim.rng() < 0.16 * k) { M.broken[i] = 1; sim.emit('toggle', { x, y }); sim.tell('barBroken', { i }); } else sim.tell('steelHit');
+    if (sim.rng() < 0.16 * k * (1 + M.rot)) { M.broken[i] = 1; sim.emit('toggle', { x, y }); sim.tell('barBroken', { i }); } else sim.tell('steelHit');
   }
   // a stone that lands on an apron or the liners: here the speed it really had counts (vk), not the one in the picture
   function impact(sim, e, b, other) {
@@ -171,7 +172,7 @@ const Impactor = (() => {
     const M = sim.m, v = e.speed * T.mmpx / 1000 * (r.vk || 1); r.vk = 1 + ((r.vk || 1) - 1) * 0.35;
     if (v < 5) return; M.cnt[tag === 'apron' ? 'apron' : 'wall']++;
     if (r.steel) { sim.emit('sparks', { x: e.x, y: e.y }); if (tag === 'apron') M.ap[other.user.apron].v = 4; return; }
-    if (!r.mat.soil) { M.lin = Math.min(1.1, M.lin + r.mass * sim.TLm / 1000 * (r.mat.ai + 0.012) / LINLIFE * (v / 25) ** 2); hurt(sim, b, 0.5 * r.mass * v * v * 0.62 * (1 - 0.45 * clamp((M.lin - 0.7) / 0.3, 0, 1)), e.x, e.y, 1, 1.2); }
+    if (!r.mat.soil) { M.lin = Math.min(1.1, M.lin + r.mass * sim.TLm / 1000 * (r.mat.ai + 0.012) / (LINLIFE * T.life) * (v / 25) ** 2); hurt(sim, b, 0.5 * r.mass * v * v * 0.62 * (1 - 0.45 * clamp((M.lin - 0.7) / 0.3, 0, 1)), e.x, e.y, 1, 1.2); }
   }
   // ---------- after the physics step ----------
   function after(sim, dt) {
@@ -181,8 +182,6 @@ const Impactor = (() => {
       if (b.x > 690 || b.rock.passed || b.rock.held) continue; const r = b.rock;
       // the chains in the inlet let the feed in and stop what is thrown back at it
       if (b.x > 600 && b.y < 250 && b.vx > 60) { b.vx *= 0.35; r.vk = 1; M.chain = Math.min(1, (M.chain || 0) + 0.25); }
-      // nothing may lie still in the housing while the rotor runs: the whole machine shakes
-      if (M.w > 3) { const v = Math.abs(b.vx) + Math.abs(b.vy); r.lazy = v < 70 ? (r.lazy || 0) + dt : 0; if (r.lazy > 0.7) { r.lazy = 0.3; b.vx += (C.x - b.x) * 0.5 + (sim.rng() - 0.5) * 160; b.vy -= 60 + sim.rng() * 140; } }
     }
     M.chain = (M.chain || 0) * Math.exp(-dt * 3);
   }
@@ -198,45 +197,35 @@ const Impactor = (() => {
   function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.35) / 0.4, 0, 1) * clamp(1.6 - sim.under(4) * 2.4, 0.3, 1); }
   // AUTO: feeds up to about 80 % of the motor, and at once less when the rotor slows down
   function auto(sim) { const M = sim.m; return M.w < 0.9 * M.w0 ? -120 : clamp((0.96 - sim.avgLoad) * 90, -30, 18); }
-  // a slab across the chains in the inlet, or a lump between the last apron and the rotor
-  const SLAB = ['A block is stuck in the inlet. Hit it with the sledge, or use the chain.', 'A block is stuck in the inlet. Use the breaker, or use the chain.'];
-  const lumpAt = (rad) => { const a = 187 * Math.PI / 180, r = R + rad * 0.62 + 6; return [C.x + Math.cos(a) * r, C.y + Math.sin(a) * r]; };
-  function jamFind(sim, k) {
-    const M = sim.m; M.jk = M.jk ?? (sim.rng() < 0.6 ? 0 : 1);
-    if (!M.jk) { for (const b of sim.rocks) if (b.x > 640 && b.x < 716 && b.y > 60 && b.y < 246 && b.rock.De > 200 * k && !b.rock.steel && !b.rock.mat.soil) { M.jk = 1; sim.stick(b, 'slab', 'pull', SLAB); return; } }
-    else for (const b of sim.rocks) if (b.x < 330 && b.x > -70 && b.y < C.y - 20 && b.y > 150 && b.rock.De > 125 * k && b.rock.De < 210 && !b.rock.steel && !b.rock.mat.soil) { M.jk = 0; sim.stick(b, 'lump', 'part', LUMP); const J = sim.jam, [x, y] = lumpAt(b.rock.rad); J.tx = x; J.ty = y; return; }
-  }
   // where a stone has no business standing still: in the inlet, or between the last apron and the rotor
   const stillAt = (sim, b) => b.x > 560 && b.x < 716 && b.y > 40 && b.y < 262 && b.rock.rad > 26 ? 'slab' : b.x < 330 && b.x > -70 && b.y < C.y - 20 && b.y > 150 && b.rock.rad > 16 ? 'lump' : null;
-  const LUMP = 'A lump is wedged under the apron. Stop, and use the pry bar. Or open the gap.';
-  function jamAt(sim, kind, b) { if (kind === 'slab') { sim.stick(b, 'slab', 'pull', SLAB); return; } sim.stick(b, 'lump', 'part', LUMP); const [x, y] = lumpAt(b.rock.rad); sim.jam.tx = x; sim.jam.ty = y; }
-  const sticky = (sim, kind) => { const [x, y] = lumpAt(38); return kind === 'slab' ? { De: 260, x: 668, y: 150 } : kind === 'lump' ? { De: 160, x, y } : null; };
-  // a slab in the inlet lies on the lip of the feeder and leans into the housing: never in the air
-  function slabRest(sim, J, dt) {
-    const b = J.b, P = b.rock.poly, k = Math.min(1, dt * 7); if (J.lie === undefined) { let m = 0, a = 0; for (const u of P) for (const v of P) { const d = Math.hypot(u.x - v.x, u.y - v.y); if (d > m) { m = d; a = Math.atan2(u.y - v.y, u.x - v.x); } } let q = -0.3 - a; while (q - J.a > Math.PI / 2) q -= Math.PI; while (q - J.a < -Math.PI / 2) q += Math.PI; J.lie = q; J.half = m / 2; }
-    J.a += (J.lie - J.a) * k; const x = 700 - J.half * 0.25, c = Math.cos(J.a), s = Math.sin(J.a); let low = 0;   // its underside over the lip
-    for (let i = 0; i < P.length; i++) { const u = P[i], v = P[(i + 1) % P.length], ux = u.x * c - u.y * s, uy = u.x * s + u.y * c, vx = v.x * c - v.y * s, vy = v.x * s + v.y * c, t = 706 - x; if ((ux - t) * (vx - t) <= 0 && ux !== vx) low = Math.max(low, uy + (vy - uy) * (t - ux) / (vx - ux)); }
-    J.x += (x - J.x) * k; J.y += (246 - low - J.y) * k;
+  // what he is told about it: only the advice, nothing holds the stone
+  const says = (k, sim) => k === 'slab' ? sim.kit.breaker ? 'A block is stuck in the inlet. Use the breaker, or pull it out with the chain.' : 'A block is stuck in the inlet. Hit it with the sledge, or pull it out with the chain.'
+    : sim.kit.hydro ? 'A lump is wedged under the apron. Tap More, then Clear.' : 'A lump is wedged under the apron. Stop, and use the pry bar. Or open the gap.';
+  // Clear (docs/HSI.md): the rotor stops, the cylinders draw both aprons right back, and the rotor is turned slowly until the housing is empty
+  const inside1 = (b) => b.x < 690 && !b.rock.passed && !b.rock.out && !b.rock.up;
+  const held = (sim) => { let n = 0; for (const b of sim.rocks) if (inside1(b) && !sim.onHook(b)) n++; return n; };
+  function clear(sim) {
+    const M = sim.m; if (!sim.kit.hydro || sim.fitT > 0 || sim.clearing > 0 || sim.lift && sim.liftBusy()) return false;
+    if (M.state === 'run') sim.stop(); M.state = 'stop'; M.timer = 0; sim.clearing = 26; M.clr = 0; M.none = 0; sim.emit('stop'); return true;
   }
-  const jamRest = (sim, J, dt) => { if (J.kind === 'slab') slabRest(sim, J, dt); };
-  function jamPose(sim, J, dt) {
-    const M = sim.m, q = Math.sin(sim.time * 41), k = Math.min(1, dt * 6);
-    if (J.kind === 'slab') { slabRest(sim, J, dt); J.ox = -J.p * 26 + q * 1.2; J.oy = J.p * 12; J.oa = -J.p * 0.25 + q * 0.012; M.chain = 0.4; return; }
-    J.x += (J.tx - J.x) * k; J.y += (J.ty - J.y) * k; J.dx = J.dy = 0; J.ox = -J.p * 16 + q * 2.4; J.oy = q * 1.5; J.oa = q * 0.03; const A = M.ap[1]; A.v = 0; A.open = Math.max(A.open, 0.05 + J.p * 0.25); sim.shake = Math.max(sim.shake || 0, 1.1);
-    if (sim.rng() < dt * 9 && M.w > 5) sim.emit('sparks', { x: J.b.x + J.b.rock.rad * 0.7, y: J.b.y });
+  function clearStep(sim, dt) {
+    const M = sim.m; if (!(sim.clearing > 0)) return; sim.clearing -= dt;
+    if (!M.creep) { if (M.w < 0.4) { M.clr += dt; if (M.clr > 1.6) { M.creep = true; M.state = 'run'; M.starting = true; M.runT = 0; } } }   // (the aprons first, then the rotor)
+    else { M.none = held(sim) ? 0 : M.none + dt; }
+    if (M.none > 0.8 || sim.clearing <= 0) { sim.clearing = 0; M.creep = false; M.state = 'stop'; M.none = 0; sim.emit('cleared'); const n = held(sim); sim.say(n ? 'Not all of it came out. Break or lift the block in the inlet, then Clear again.' : 'The housing is empty. Press Start.', n ? 'warn' : 'good'); }
   }
-  function jamFree(sim, J) { const b = J.b; if (J.kind === 'slab') { b.vx = -420; b.vy = 260; b.w = -3; } else { sim.emit('snap', { x: b.x, y: b.y, mass: b.rock.mass, mat: b.rock.mat.key }); sim.emit('split', { x: b.x, y: b.y, mass: 40, mat: b.rock.mat.key }); sim.shatter(b, 5, b.x + 20, b.y, { fines: 0.05, kick: 320, spin: 12, lift: 0 }); } }
   const restart = (sim) => { if (!sim.m.broken.some(b => b)) sim.start(); };   // (nobody starts it again with a broken bar)
-  function newBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; M.side = 0; }
+  function newBars(sim) { const M = sim.m; M.rot = 0; M.wear = [0, 0, 0, 0]; M.broken = [0, 0, 0, 0]; M.vib = 0; M.side = 0; }
   // a bar has two edges: worn on one, it is turned round once. A broken one cannot be
   const canTurn = (sim) => !sim.m.side && !sim.m.broken.some(b => b);
   function turnBars(sim) { const M = sim.m; M.wear = [0, 0, 0, 0]; M.side = 1; M.vib = 0; }
   function newLiners(sim) { sim.m.lin = 0; }
-  const barJob = (sim) => canTurn(sim) ? sim.change(() => turnBars(sim), 'The bars are turned: a fresh edge.') : sim.change(() => newBars(sim), 'Four new blow bars.');
+  const barJob = (sim) => canTurn(sim) ? sim.change(() => turnBars(sim), 'The bars are turned: a fresh edge.') : sim.change(() => newBars(sim), sim.m.rot > 0.3 ? 'Four new blow bars, and the rotor is welded up.' : 'Four new blow bars.', sim.m.rot > 0.3 ? 1.5 : 1);
   const linJob = (sim) => sim.change(() => newLiners(sim), 'New liners in the housing.');
   const OUT_Y = 1072;
   function info(sim) {
-    const M = sim.m, w = Math.max(...M.wear); return { amps: M.amps, ampsMax: T.kw * T.maxCurrent, speed: M.tipV, speedTxt: M.tipV.toFixed(0) + ' m/s', rpm: M.w * 60 / TAU, wear: M.barsLeft < NB ? 1.1 : w, load: sim.rocks.reduce((a, b) => a + (b.x < 700 && !b.rock.passed ? b.rock.A : 0), 0) / 1.1e5 };
+    const M = sim.m, w = Math.max(...M.wear); return { amps: M.amps, ampsMax: T.kw * T.maxCurrent, speed: M.tipV, speedTxt: M.tipV.toFixed(0) + ' m/s', rpm: M.w * 60 / TAU, wear: M.barsLeft < NB ? 1.1 : w, load: sim.rocks.reduce((a, b) => a + (b.x < 700 && !b.rock.passed && !b.rock.out ? b.rock.A : 0), 0) / 1.1e5 };
   }
 
   // ============ the picture (called only with a screen; X: what bench_draw.js lends out) ============
@@ -338,18 +327,19 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
     return { BX, lit: [120, 50, 1150, 1170], back, front, streaks, reset() { if (rot) rot.s.forEach(drop); rot = null; },
       behind(g, sim, dt) { rotor(g, sim); chains(g, sim, false, dt); }, before(g, sim, dt) { rods(g, sim); aprons(sim); chains(g, sim, true, dt); }, over(g, sim) { barrels(g, sim); } };
   }
-  const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
+  // worn bars: a duller, uneven beat; a bar with a piece gone: one heavy knock a turn (that is how the ground man hears it)
+  const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6), w = clamp(Math.max(...M.wear), 0, 1), v = clamp(M.vib, 0, 1); return { g: 0.09 * u * u + 0.03 * u * l + 0.05 * v + 0.02 * w * w * u, f: 180 + 620 * u * (1 - 0.35 * w * w), l: Math.max(1, (v > 0.12 ? 1 : w > 0.75 ? NB / 2 : NB) * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u + 0.03 * v }; };
   return { art, sound, T, SIZES, size, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, turnBars, canTurn, newLiners, barJob, linJob, WEARPX,
-    defaults: { feed: 220, tip: 38, gap: 30 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, stillAt, says: (k) => k === 'slab' ? SLAB : LUMP, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamRest, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, noOver: true, deckK: 0.62, free: restart,
-    keep: (sim) => ({ size: T.size, wear: +clamp(Math.max(sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear), sim.m.lin), 0, 1).toFixed(4), bars: sim.m.wear.map(w => +w.toFixed(4)), broken: sim.m.broken.slice(), side: sim.m.side, lin: +sim.m.lin.toFixed(4) }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
-    level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
+    defaults: { feed: 220, tip: 38, gap: 30 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], stillAt, says, real: true, clear, held, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, noOver: true, deckK: 0.62, free: restart,
+    keep: (sim) => ({ size: T.size, wear: +clamp(Math.max(sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear), sim.m.lin), 0, 1).toFixed(4), bars: sim.m.wear.map(w => +w.toFixed(4)), broken: sim.m.broken.slice(), side: sim.m.side, lin: +sim.m.lin.toFixed(4), rot: +sim.m.rot.toFixed(4) }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
+    level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed && !b.rock.out ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();
 if (typeof Stations !== 'undefined') Stations.add({ id: 'hsi', name: 'Impact crusher', short: 'Impact', kind: 'secondary', blurb: 'Four bars throw the stone against two aprons. Fast, fierce and good for chippings.',
-  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), KIT: MachineSim.KIT, RATE: { slab: 0.25, lump: 0.25, steel: 0.15, trip: 0.08 }, make: (s, o = {}) => { const z = s.up && s.up.kjegle && s.up.cone > 2 ? s.up.cone : 4, q = o.set; Impactor.size(z); return new MachineSim(s, { ...o, set: q && (q.size === undefined || q.size === z) ? q : {}, machine: Impactor }); },   // (another size since last time: its own settings)
+  owned: (s) => !!(s.up && s.up.hsi && !s.up.kjegle), KIT: MachineSim.KIT, RATE: { steel: 0.15, trip: 0.08 }, make: (s, o = {}) => { const z = s.up && s.up.kjegle && s.up.cone > 2 ? s.up.cone : 4, q = o.set; Impactor.size(z); return new MachineSim(s, { ...o, set: q && (q.size === undefined || q.size === z) ? q : {}, machine: Impactor }); },   // (another size since last time: its own settings)
   ui: { views: { Machine: [-170, -100, 1230, 1222], Rotor: [-60, 60, 720, 1010], Plant: [-1900, -900, 2300, 1330] },
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 20, max: 45, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 20, 45); }, show: (v) => `${Math.round(v)} m/s` },
       { id: 'gap', lab: 'Apron gap', min: 25, max: 120, step: 5, get: () => m.gap('gap'), set: (v) => m.setGap('gap', v), show: (v) => `${Math.round(v)} mm` }],
-    btns: (m) => [m.goBtn(), { t: () => Impactor.canTurn(m) ? 'Turn bars' : 'New bars', small: () => m.fitT > 0 ? 'locked out' : `${Math.round(clamp(Impactor.info(m).wear, 0, 1) * 100)}% worn`, cls: () => Impactor.info(m).wear > 0.85 ? 'call' : '', on: () => Impactor.barJob(m) },
+    btns: (m) => [m.goBtn(), ...(m.kit.hydro ? [{ t: 'Clear', small: () => m.clearing > 0 ? 'emptying' : 'open the aprons', cls: () => !(m.clearing > 0) && (m.m.state === 'trip' || m.jam && m.jam.kind === 'lump') ? 'call now' : '', on: () => Impactor.clear(m) ? ['The aprons open, and the rotor turns slowly until it is empty.', 'warn'] : null }] : []), { t: () => Impactor.canTurn(m) ? 'Turn bars' : 'New bars', small: () => m.fitT > 0 ? 'locked out' : `${Math.round(clamp(Impactor.info(m).wear, 0, 1) * 100)}% worn`, cls: () => Impactor.info(m).wear > 0.85 ? 'call' : '', on: () => Impactor.barJob(m) },
       { t: 'New liners', small: () => m.fitT > 0 ? 'locked out' : `${Math.round(clamp(m.m.lin, 0, 1) * 100)}% worn`, cls: () => m.m.lin > 0.85 ? 'call' : '', on: () => Impactor.linJob(m) }, ...(m.pile ? [] : [m.loadBtn(), m.slowBtn()])],
     gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 45, max: 1 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / (m.tier.goodTph * 1.5), max: 1 }, { lab: 'Blow bars', get: () => clamp(1 - Impactor.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }, { lab: 'Liners', get: () => clamp(1 - m.m.lin, 0, 1), max: 1, band: [0.15, 1] }],
     tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m, w = Impactor.info(m).wear, S = m.set;
