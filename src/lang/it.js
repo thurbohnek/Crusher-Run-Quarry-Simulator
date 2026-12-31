@@ -2246,4 +2246,8 @@ texts: {
 'loads: off': 'carichi: no',
 'Auto is on. The loads keep coming by themselves.': 'AUTO è acceso. I carichi arrivano da soli.',
 'Auto is off. Tap Tip load for each load.': 'AUTO è spento. Tocca «Scarica» per ogni carico.',
+'In stock': 'Nel cumulo',
+'Orders need': 'Manca agli ordini',
+'Nothing in stock, and nothing made yet today.': 'Niente nel cumulo, e oggi non hai ancora prodotto nulla.',
+'Orders need: what is missing after stock and today are counted.': 'Manca agli ordini: quello che manca contando il cumulo e la produzione di oggi.',
 } });

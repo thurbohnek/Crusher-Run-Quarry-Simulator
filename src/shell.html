@@ -129,6 +129,14 @@ button{font-family:inherit;color:inherit}
 .oa p{margin:calc(var(--u)*6) 0 0;height:calc(var(--u)*9);border-radius:calc(var(--u)*5);background:rgba(255,255,255,.14);overflow:hidden}.oa u{display:block;height:100%;background:var(--green)}
 .oa b::after{content:none}.oa.now b{color:var(--amber)}.oa.full b{color:var(--green)}
 .ordr.none{color:var(--muted)}.ordr.none i{display:none}
+/* the stockpile during the shift: a tap on Delivered today folds it out under the HUD, over the strip and the picture, so nothing else moves */
+.hud .stk{pointer-events:auto;cursor:pointer}.stkv{display:flex;align-items:center;gap:calc(var(--u)*12);min-width:0}
+.stki{flex:none;display:flex;align-items:center;height:max(16px,calc(var(--u)*28));padding:0 calc(var(--u)*8);border-radius:calc(var(--u)*20);background:rgba(255,208,0,.16);color:var(--amber)}.stki svg{width:max(17px,calc(var(--u)*28));height:auto}.stk[aria-expanded=true] .stki{background:var(--amber);color:#111}
+.stockp{position:absolute;left:0;right:0;top:100%;z-index:8;max-height:62vh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;pointer-events:auto;background:rgba(14,15,17,.97);border-bottom:calc(var(--u)*3) solid rgba(255,208,0,.6);padding:0 calc(var(--u)*18) calc(var(--u)*14)}.stockp.hidden{display:none}
+.stockh{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#0e0f11;padding:calc(var(--u)*8) 0;font-size:max(15px,calc(var(--u)*27))}.stockh b{color:var(--amber)}.stockh .pause{min-width:44px;min-height:44px}
+table.st.stock th{font-size:max(12px,calc(var(--u)*18));line-height:1.1;font-weight:600;color:var(--muted);text-align:right;vertical-align:bottom;padding:0 0 calc(var(--u)*6) calc(var(--u)*10)}table.st.stock th:first-child{text-align:left;padding-left:0}
+table.st.stock td{line-height:1.15;padding-top:calc(var(--u)*9);padding-bottom:calc(var(--u)*9)}table.st.stock td:not(:first-child){text-align:right;white-space:nowrap;padding-left:calc(var(--u)*10)}table.st.stock .lack{color:var(--amber);font-weight:700}table.st.stock .full{color:var(--green);font-weight:700}
+.stockn{margin:calc(var(--u)*10) 0 0;font-size:max(13px,calc(var(--u)*19));line-height:1.25;color:#c9c3b6}
 /* a notice: an order is finished, no orders left. In the toasts' place, which wait behind it */
 .notice{position:absolute;z-index:4;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:rgba(14,15,17,.97);border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*12);padding:calc(var(--u)*14) calc(var(--u)*18);display:flex;flex-direction:column;gap:calc(var(--u)*8);box-shadow:0 calc(var(--u)*8) calc(var(--u)*26) rgba(0,0,0,.6);pointer-events:auto;animation:nin .25s ease-out}
 .notice.good{border-color:var(--green)}.notice .nt{font-size:max(14px,calc(var(--u)*31));line-height:1.1;color:var(--amber)}.notice.good .nt{color:var(--green)}.notice p{font-size:max(14px,calc(var(--u)*24));line-height:1.25}.notice .btn{flex:1 1 0}
@@ -352,10 +360,11 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 
   <div class="hud hidden" id="hud">
     <div class="blk"><span class="lab" id="hDate">Monday</span><span class="val" id="hClock">07:00</span></div>
-    <div class="blk"><span class="lab">Delivered today</span><span class="val" id="hTon">0 <small>t</small></span><span class="prodline" id="hProd">—</span></div>
+    <div class="blk stk" id="hStock" role="button" tabindex="0" aria-expanded="false" aria-controls="stockP"><span class="lab">Delivered today</span><span class="stkv"><span class="val" id="hTon">0 <small>t</small></span><i class="stki" aria-label="Stockpile" role="img"><svg viewBox="0 0 30 16" aria-hidden="true"><path d="M1 15 L9 4 L14 10 L19 2 L29 15 Z" fill="currentColor"/></svg></i></span><span class="prodline" id="hProd">—</span></div>
     <div class="blk" style="text-align:right"><span class="lab">Value</span><span class="val" id="hKr">0</span><span id="hState" class="chip run" style="align-self:flex-end">Running</span></div>
     <button class="pause spd" id="bSpd" aria-label="Game speed">1×</button>
     <button class="pause" id="bPause" aria-label="Pause">II</button>
+    <div class="stockp hidden" id="stockP"><div class="stockh"><b>Stockpile</b><button class="pause" id="bStockX" aria-label="Close">✕</button></div><div id="stockB"></div></div>
   </div>
   <div class="gauges hidden" id="gauges">
     <div class="gcol">

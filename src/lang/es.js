@@ -2246,4 +2246,8 @@ texts: {
 'loads: off': 'cargas: no',
 'Auto is on. The loads keep coming by themselves.': 'AUTO activado. Las cargas llegan solas.',
 'Auto is off. Tap Tip load for each load.': 'AUTO desactivado. Toca «Volcar» para cada carga.',
+'In stock': 'En acopio',
+'Orders need': 'Falta para pedidos',
+'Nothing in stock, and nothing made yet today.': 'No hay nada en el acopio, y hoy aún no has producido nada.',
+'Orders need: what is missing after stock and today are counted.': 'Falta para pedidos: lo que falta después de contar el acopio y lo de hoy.',
 } });

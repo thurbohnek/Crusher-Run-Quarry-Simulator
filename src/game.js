@@ -277,6 +277,18 @@
     const h = ordB.map(x => `<div class="oa${x.full ? ' full' : ordP && ordP.id === 'o' + x.c.id ? ' now' : ''}"><div><span><b>${x.full ? '✓ ' : ''}${esc(x.c.cust)}</b></span><span>${fmt.n(Math.floor(x.made))} / ${fmt.n(x.c.t)} t</span></div><div class="ob"><span>${PRODUCTS[x.c.key].name}</span><span>due day ${x.c.due}</span></div>${!x.full && !x.fits && sim.D.tonnes > 5 ? '<div class="ow"><span>Not from what you make now</span></div>' : ''}<p><u style="width:${Math.min(100, x.made / x.c.t * 100)}%"></u></p></div>`).join('');
     if (h !== ordHTML) { ordHTML = h; const y = box.scrollTop; box.innerHTML = h; box.scrollTop = y; I18N.flush(); }
   }
+  // the stockpile (a tap on Delivered today, or Pause → Stockpile): what lies there, what today has added, what the open orders still lack
+  let stockShown = '';
+  function stockHTML(B) {
+    const R = Career.stockBook(save, sim.D, B); if (!R.length) return '<p class="muted">Nothing in stock, and nothing made yet today.</p>';
+    return `<table class="st stock"><thead><tr><th>Product</th><th>In stock</th><th>Today</th><th>Orders need</th></tr></thead><tbody>${R.map(r => `<tr><td>${PRODUCTS[r.key].name}</td><td>${r.stock > 0.05 ? tt(r.stock) + ' t' : '–'}</td><td>${r.today > 0.05 ? '+' + tt(r.today) + ' t' : '–'}</td><td${r.order ? ` class="${r.need ? 'lack' : 'full'}"` : ''}>${r.need ? tt(r.need) + ' t' : r.order ? '✓' : '–'}</td></tr>`).join('')}</tbody></table>${R.some(r => r.order) ? '<p class="stockn">Orders need: what is missing after stock and today are counted.</p>' : ''}`;
+  }
+  const stockOpen = () => $('hStock').getAttribute('aria-expanded') === 'true';
+  function stockTick(B) { if (!stockOpen()) return; const h = stockHTML(B); if (h !== stockShown) $('stockB').innerHTML = stockShown = h; }   // every 2 s with the orders, and only while it is open
+  function stockSet(on) { if (on === stockOpen()) return; $('hStock').setAttribute('aria-expanded', on); $('stockP').classList.toggle('hidden', !on); if (on) { ordListSet(false); stockShown = ''; stockTick(); $('stockP').scrollTop = 0; } }
+  const stockTap = () => { if (mode !== 'shift' || paused) return; Sound.ui('click'); stockSet(!stockOpen()); };
+  $('hStock').onclick = stockTap; $('hStock').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); stockTap(); } };
+  $('bStockX').onclick = () => stockSet(false);
   function ordListSet(on) { const el = $('goal'); clearTimeout(goalOpenT); el.classList.remove('open'); el.classList.toggle('list', on); ordList(); placeGoal(); }
   $('goal').onclick = () => { if ($('goal').classList.contains('list')) { ordListSet(false); return; } if (ordB.length > 1) { Sound.ui('click'); ordListSet(true); return; }
     if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
@@ -318,7 +330,7 @@
   const newOpening = () => save.contracts.find(c => c.opening && !c.made && c.due - c.days === save.day);
   function sayOpening() { const o = newOpening(); if (o) notice({ title: `${save.day === 1 ? 'Your first order' : 'New order'}: ${fmt.n(o.t)} t for ${o.cust}`, text: ['It is in your book already. Crush it, and it is delivered by itself after the shift. The bar at the top shows how far you are.'], ms: 9, kind: 'good' }); }
   function orderTick() {
-    const B = Career.orderBook(save, sim.D); orderProgress(B); orderNews(B);
+    const B = Career.orderBook(save, sim.D); orderProgress(B); orderNews(B); stockTick(B);
     const D = sim.D, a = D.tonnes > Career.paceT(save) * 0.08 ? Career.orderAlert(save, D, shiftT / DAY_LEN) : null;   // a first few tonnes, so the grading means something
     const k = (x) => x ? x.k + x.c.id : ''; if (k(a) === k(ordA)) { if (a && ordA && a.text !== ordA.text && $('goal').classList.contains('ord')) { goalShown = a.text; $('goalName').textContent = a.text; } ordA = a; return; }
     ordA = a; if (!$('goal').classList.contains('done')) goalCard();
@@ -1416,7 +1428,7 @@
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true);
     st = null; coneRun = null; if (!atCone) prepDrop(); if (atCone) { sim.D.at = 'cone'; try { coneOpen(); } catch (e) { console.error(e); studioEv('error', { m: String(e && e.message || e).slice(0, 120), w: 'cone shift' }); if (st) { st.broken = true; staClose(true); staHome(); } toast('The cone is being serviced today. You run the jaw.', 4200, 'bad'); shiftAt('jaw'); return; } }
-    if (!st) setTool(null); updateTools(); feedUi(); spdUi(); ordListSet(false); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
+    if (!st) setTool(null); updateTools(); feedUi(); spdUi(); ordListSet(false); stockSet(false); goalShown = null; ordA = null; ordT = 2; ordP = null; ordSeen = {}; spotT = 0; clearNotices(); orderProgress(Career.orderBook(save, sim.D)); help = null; helpT = 0; callTool(''); goalCard(); updateHud();   // (the help card may stop the clock before the first picture: never yesterday's numbers)
     Sound.ui('shiftStart');
     if (atCone) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
     cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70); introStart();
@@ -1780,7 +1792,7 @@
     const wName = { sun: 'Sunny', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', snow: 'Snow', frost: 'Frost', fog: 'Fog' }[weather.kind] || '';
     ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Pause</h2>
       <span class="lab" id="pDate">${cap(Career.dateStr(save.day))} · ${wName}${wName ? ', ' : ''}${weather.temp} °C</span>
-      <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${sndLabel(soundOn())}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
+      <div class="row"><button class="btn pri" id="bRes">Continue</button><button class="btn" id="bEnd">End shift now</button><button class="btn" id="bStockM">Stockpile</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn sm" id="bSnd2">${sndLabel(soundOn())}</button><button class="btn sm" id="bSndT">Test sound</button></div><p class="muted" id="sndSt"></p>
       ${st && kitParts(st.id).length ? `<span class="lab">Parts for the ${shortOf(st.id)}</span><div class="row" id="pKit">${kitParts(st.id).map(o => `<button class="btn sm" data-kit="${o.part}" ${save.money >= o.price ? '' : 'disabled'}>${o.name} · ${kr(o.price)}</button>`).join('')}</div>` : ''}
       <span class="lab">Graphics</span>
       <div class="row" id="pLook">${['new', 'classic'].map(k => `<button class="btn sm ${Look.on === (k === 'new') ? 'pri' : ''}" data-lookp="${k}">${k === 'new' ? 'New' : 'Classic'}</button>`).join('')}</div>
@@ -1789,6 +1801,7 @@
       <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;
     $('bRes').onclick = () => { paused = false; ov.classList.add('hidden'); };
     { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(shiftT < DAY_LEN); }; }   // after 15:00 (overtime) it did not end early
+    $('bStockM').onclick = () => { ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Stockpile</h2>${stockHTML()}<div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`; ov.scrollTop = 0; $('bBk').onclick = pauseMenu; };
     $('bHB').onclick = () => handbook(() => pauseMenu());
     $('bSetP').onclick = () => settings(() => pauseMenu());
     ov.querySelectorAll('[data-lookp]').forEach(x => x.onclick = () => { ov.querySelectorAll('[data-lookp]').forEach(y => y.classList.toggle('pri', y === x)); setTimeout(() => setLook(x.dataset.lookp), 30); });   // the button answers first: the picture behind the menu is painted anew
@@ -1825,6 +1838,7 @@
     const ovOn = !$('ovMain').classList.contains('hidden');
     if (mode === 'shift') {
       if (!$('stHelp').classList.contains('hidden')) { staHelp(false); return true; }
+      if (!paused && stockOpen()) { stockSet(false); return true; }
       if (!paused || !ovOn) { if (nCur) nextNotice(); else if (!paused) pauseMenu(); return true; }
       const b = $('bOdBack') || $('bBk') || $('bSetBk') || $('bRes'); if (b) b.click();   // handbook / settings -> pause menu -> continue
       return true;                                                         // the overtime question waits for an answer
@@ -1939,6 +1953,7 @@
     // nothing reaches the plant while a menu, the overtime question, a card, the guided tour or a kit dialog is up
     const modal = paused || !$('ovMain').classList.contains('hidden') || !!$('adCard') || !$('coach').classList.contains('hidden') || kitDlg();
     if (!$('stHelp').classList.contains('hidden')) { if (e.key === 'Escape') staHelp(false); return; }
+    if (e.key === 'Escape' && !modal && stockOpen()) { stockSet(false); return; }
     if (e.key === 'p' || e.key === 'Escape') { if (paused) { if ($('bRes')) $('bRes').click(); } else if (!modal) pauseMenu(); return; }
     if (mapKey && !modal && /^Arrow/.test(e.key)) { const to = Stations.next(save, here(), e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0); if (to) staGo(to); return; }
     if (st && !modal) { if (e.key === 's' || e.key === 'S') $('stPower') && $('stPower').click(); else if (e.key === 'a' || e.key === 'A') $('stAuto') && $('stAuto').click(); return; }

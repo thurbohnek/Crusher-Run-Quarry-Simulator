@@ -1360,4 +1360,8 @@ texts: {
 'loads: off': 'Fuhren: aus',
 'Auto is on. The loads keep coming by themselves.': 'AUTO ist an. Die Fuhren kommen von selbst.',
 'Auto is off. Tap Tip load for each load.': 'AUTO ist aus. Tippe für jede Fuhre auf „Kippen“.',
+'In stock': 'Auf Halde',
+'Orders need': 'Aufträge brauchen',
+'Nothing in stock, and nothing made yet today.': 'Nichts auf Halde, und heute noch nichts produziert.',
+'Orders need: what is missing after stock and today are counted.': 'Aufträge brauchen: was noch fehlt, wenn Halde und heute mitgezählt sind.',
 } });

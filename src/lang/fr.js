@@ -2256,4 +2256,8 @@ texts: {
 'loads: off': 'inactif',
 'Auto is on. The loads keep coming by themselves.': 'AUTO est activé. Les voyages s’enchaînent tout seuls.',
 'Auto is off. Tap Tip load for each load.': 'AUTO est désactivé. Appuie sur « Benner » pour chaque voyage.',
+'In stock': 'En stock',
+'Orders need': 'Manque aux commandes',
+'Nothing in stock, and nothing made yet today.': 'Rien en stock, et rien de produit encore aujourd’hui.',
+'Orders need: what is missing after stock and today are counted.': 'Manque aux commandes : ce qui manque une fois comptés le stock et la production du jour.',
 } });

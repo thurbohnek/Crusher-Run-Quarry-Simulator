@@ -2247,4 +2247,8 @@ texts: {
 'loads: off': 'cargas: não',
 'Auto is on. The loads keep coming by themselves.': 'AUTO ligado. As cargas chegam sozinhas.',
 'Auto is off. Tap Tip load for each load.': 'AUTO desligado. Toque em “Bascular” para cada carga.',
+'In stock': 'Em estoque',
+'Orders need': 'Falta para pedidos',
+'Nothing in stock, and nothing made yet today.': 'Nada em estoque, e nada produzido ainda hoje.',
+'Orders need: what is missing after stock and today are counted.': 'Falta para pedidos: o que falta depois de contar o estoque e a produção de hoje.',
 } });

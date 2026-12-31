@@ -2254,4 +2254,8 @@ texts: {
 'loads: off': 'выкл.',
 'Auto is on. The loads keep coming by themselves.': 'AUTO включён. Рейсы идут сами.',
 'Auto is off. Tap Tip load for each load.': 'AUTO выключен. Нажимай «Выгрузка» для каждого рейса.',
+'In stock': 'На складе',
+'Orders need': 'Не хватает заказам',
+'Nothing in stock, and nothing made yet today.': 'На складе ничего нет, и сегодня ещё ничего не сделано.',
+'Orders need: what is missing after stock and today are counted.': 'Не хватает заказам: сколько ещё нужно с учётом склада и сегодняшней работы.',
 } });

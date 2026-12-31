@@ -2202,4 +2202,8 @@ texts: {
 'loads: off': 'yük: kapalı',
 'Auto is on. The loads keep coming by themselves.': 'OTO açık. Yükler kendiliğinden gelir.',
 'Auto is off. Tap Tip load for each load.': 'OTO kapalı. Her yük için Boşalt’a dokun.',
+'In stock': 'Stokta',
+'Orders need': 'Siparişlere gereken',
+'Nothing in stock, and nothing made yet today.': 'Stokta bir şey yok, bugün de henüz bir şey üretilmedi.',
+'Orders need: what is missing after stock and today are counted.': 'Siparişlere gereken: stok ve bugünkü üretim sayıldıktan sonra eksik kalan.',
 } });

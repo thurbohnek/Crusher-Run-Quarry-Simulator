@@ -2252,4 +2252,8 @@ texts: {
 'loads: off': 'kursy: nie',
 'Auto is on. The loads keep coming by themselves.': 'AUTO jest włączone. Kursy idą same.',
 'Auto is off. Tap Tip load for each load.': 'AUTO jest wyłączone. Stuknij „Wysyp” przy każdym kursie.',
+'In stock': 'Na hałdzie',
+'Orders need': 'Brakuje do zleceń',
+'Nothing in stock, and nothing made yet today.': 'Na hałdzie nic nie ma, a dziś nic jeszcze nie powstało.',
+'Orders need: what is missing after stock and today are counted.': 'Brakuje do zleceń: ile brakuje po doliczeniu hałdy i dzisiejszej produkcji.',
 } });

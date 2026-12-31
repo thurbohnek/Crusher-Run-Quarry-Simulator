@@ -1612,6 +1612,12 @@ const Career = (() => {
     const got = new Map(fillOrders(stock, s.contracts).map(x => [x.c, x.take]));
     return s.contracts.map(c => { const made = c.made + (got.get(c) || 0); return { c, made, full: isFull(c, made), fits: usable(prod, c.key) > 0.5 }; });
   }
+  // the stockpile during a shift, a row per product: { key, stock, today, order (someone wants it), need }. need: what the open orders still lack when the
+  // stock and today's stone are counted in, as in the order strip. B: orderBook(s, D), when it is at hand. Products an order wants stand first
+  function stockBook(s, D, B = orderBook(s, D)) {
+    const stock = stockNow(s, D), prod = madeSoFar(s, D), need = {}; for (const x of B) need[x.c.key] = (need[x.c.key] || 0) + (x.full ? 0 : x.c.t - x.made);
+    return Object.keys(PRODUCTS).map(key => ({ key, stock: stock[key] || 0, today: prod[key] || 0, order: key in need, need: need[key] || 0 })).filter(r => r.order || r.stock > 0.5 || r.today > 0.5).sort((a, b) => b.order - a.order);
+  }
   // the books for a day on a copy of the company: nothing in s changes
   function dryDay(s, D) { return endDay(JSON.parse(JSON.stringify(s)), D, null, true); }
   // no open orders: what the market takes of today's main product, and whether more crushing costs more than it brings in
@@ -1691,7 +1697,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, secName, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, secName, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, stockBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
