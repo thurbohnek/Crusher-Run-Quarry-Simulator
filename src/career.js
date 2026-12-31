@@ -72,8 +72,8 @@ const UPGRADES = [
   { id: 'wash', group: 'Big plant', name: 'Washing plant for sand', price: 3500000, desc: 'Washes the cheap crusher dust 0/4 into sand 0/2, the best paid product in the quarry. About 8 of 10 tonnes become sand, the rest is silt. Concrete works buy washed sand, so you can sell three times as much of it.', econ: 6, need: ['sec'] },
   // the impact crusher in three sizes stands in the same place as the cone (CONE_OF: 3, 4 and 5)
   { id: 'hsi1', group: 'Plant', name: 'Impact crusher, 200 kW', price: 640000, desc: 'Four bars on a fast rotor throw the stone against two aprons. Cheaper than a cone, and it breaks more to a pass: cubical chippings and a lot of fines. The bars and the liners wear fast, most in hard rock, and steel can break a bar.', need: ['sikt'] },
-  { id: 'hsi2', group: 'Plant', name: 'Impact crusher, 315 kW', price: 980000, desc: 'The same machine with a rotor of 1.2 m, for more and bigger stone. It takes everything the jaw leaves.', need: ['sikt'] },
-  { id: 'hsi3', group: 'Big plant', name: 'Impact crusher, 560 kW', price: 3400000, desc: 'A rotor of 1.4 m and more than twice the capacity of the smallest one. It needs a bigger jaw in front of it to have enough to do.', need: ['sikt'] },
+  { id: 'hsi2', group: 'Plant', name: 'Impact crusher, 315 kW', price: 1900000, desc: 'The same machine with a rotor of 1.2 m, for more and bigger stone. It takes everything the jaw leaves.', need: ['sikt'] },
+  { id: 'hsi3', group: 'Big plant', name: 'Impact crusher, 560 kW', price: 5200000, desc: 'A rotor of 1.4 m and more than twice the capacity of the smallest one. It needs a bigger jaw in front of it to have enough to do.', need: ['sikt'] },
   { id: 'cone2', group: 'Big plant', name: 'Large hydraulic cone crusher, 600 kW', price: 12000000, desc: 'The biggest cone in the catalogue, with automatic setting. Twice the capacity of the 250 kW cone, and more of the fine 4/8 that pays best. Chippings pay 8% more, and flakiness goes down 6. It runs on high voltage and fills the large screen, so it needs both.', econ: 6, need: ['sikt', 'power', 'screen2'] },
   { id: 'rail', group: 'Big plant', name: 'Rail siding and loading silo', price: 6500000, desc: 'Your own track, a silo and trains of hopper wagons. The rock reaches customers a long way off: 60% more sold at spot price, one more request every day, about 6% better paid, and room for six orders instead of four.', econ: 6, need: ['stockloader'] }
 ];
@@ -231,8 +231,8 @@ const Career = (() => {
   // what a jaw shift does with the coarse stone. The crew needs the feed control; who bought the cone before he could run it himself has the whole kit, so for him nothing changes
   function coarseMode(s) { if (!hasCone(s)) return 'crew'; const crew = kitOf(s, 'cone').auto; return s.coarse === 'crew' ? crew ? 'crew' : 'save' : s.coarse || (crew ? 'crew' : 'save'); }
   // the stone that waits for the cone: [{ key, t, fits, need: the size of cone it takes }]
-  // In the beta the impact crusher never runs out of stone, so it can be tested without a jaw shift first (Ørjan 31.12). The stock itself is not touched: there is nothing extra to sell
-  const testStone = (s, key) => isHsi(s) && hsiOpen() && PILE[key].size <= coneFit(s) ? 3 * CONE_T[coneSize(s)] : 0;
+  // In the beta the impact crusher never runs out of stone, so it can be tested without a jaw shift first (Ørjan 31.12). The stock itself is not touched: there is nothing extra to sell. It goes by the beta channel, not by hsiOpen: it must never follow the machine out to all players
+  const testStone = (s, key) => isHsi(s) && typeof Stations !== 'undefined' && !!Stations.beta() && PILE[key].size <= coneFit(s) ? 3 * CONE_T[coneSize(s)] : 0;
   function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(testStone(s, key), +s.stock[key] || 0), fits: PILE[key].size <= coneFit(s), need: PILE[key].size })); }
   const MIN_PILE = 20;   // tonnes: less is not worth a load
   function pilesFor(s) { const P = piles(s).filter(p => p.fits && p.t >= MIN_PILE).sort((a, b) => (b.key === s.pile) - (a.key === s.pile) || b.t - a.t); return P; }   // in the order he uses them
