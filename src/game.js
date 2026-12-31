@@ -2432,7 +2432,8 @@
   const prepKey = (id) => [id, save.css, save.carryT || 0, save.blastPlan, conePlan().map(p => p.key + Math.round(p.t)).join(), save.seed, save.day, save.quarry || 0, JSON.stringify(save.up)].join('|'), lookKey = () => Look.tag + H + Render.RS;
   function prepDrop(f) { for (const k in kept) if (!f || k === f) { const p = kept[k]; delete kept[k]; try { withG(p, () => p.sim.dispose && p.sim.dispose()); } catch (e) { console.error(e); } if (k === 'mill' && kept.vsi) kept.vsi.done = false; if (k === 'vsi' && kept.mill) kept.mill.done = false; } }
   const staMake = (def, w, P = conePlan()) => { const s2 = def.make(JSON.parse(JSON.stringify(save)), {   // a copy: a machine built on sim.js must not wear the jaw's plates or use its spare parts
-    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: save.sta && save.sta.set[def.id], plant: ['jaw'], pile: P.length ? { mm: P[0].mm.slice(), left: P[0].t } : { mm: [32, 63], left: 0 }, scale: TL, kit: kitOf(def.id), ...(Career.PRIM_T[def.id] ? primOpt() : {}) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
+    seed: (save.seed + save.day * 131 + Math.round(shiftT * 7)) >>> 0, weather: w, set: Career.PRIM_T[def.id] ? Object.assign({}, save.sta && save.sta.set[def.id], { css: save.css, gap: save.css }) : save.sta && save.sta.set[def.id],   // (the setting of the machine at the face is the one in the Workshop)
+      plant: ['jaw'], pile: P.length ? { mm: P[0].mm.slice(), left: P[0].t } : { mm: [32, 63], left: 0 }, scale: TL, kit: kitOf(def.id), ...(Career.PRIM_T[def.id] ? primOpt() : {}) }); s2.step(STEP); return s2; };   // (one step, so that every gauge has something to show)
   function staPrep() {   // one more machine, if there is a family without: the ones he ran last first
     if (!save || saver) return; const L = Career.machineToday(save) === 'cone' || primDef() ? mine() : [], last = (save.sta && save.sta.last) || ''; for (const f in kept) if (!L.some(d => d.id === kept[f].id) || kept[f].key !== prepKey(kept[f].id)) prepDrop(f);
     const def = L.slice().sort((a, b) => (b.id === last) - (a.id === last)).find(d => !kept[famOf(d.id)] && !(st && famOf(st.id) === famOf(d.id))); if (!def) return;
@@ -2506,7 +2507,7 @@
     for (const i of [1, 0, 2]) {   // the setting where the jaw has its plates, then the feeder, then the speed
       const r0 = R[i]; if (!r0) continue; const r = { ...r0 }, steps = i === 0 && !kit.vfd, byHand = !kit.hydro && GAPS.test(r0.id); if (steps) r.big = r.step = (r.max - r.min) / 5;   // (without the variable speed: five fixed steps)
       const d = document.createElement('div'); d.className = 'gauge feedctl'; d.dataset.row = r.id;
-      d.innerHTML = `<div class="gv"><span class="lab"></span><b class="v"></b>${i === 0 && !steps ? `<div class="fslw"><input type="range" class="fsl" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"></div>` : ''}<div class="fc"><button class="m" aria-label="Less">−</button><button class="p" aria-label="More">+</button></div>${i === 0 && st.level ? '<s class="lv"><u></u><i></i></s>' : ''}<span class="lab sub"></span></div>`; box.append(d);
+      d.innerHTML = `<div class="gv"><span class="lab"></span><b class="v"></b>${i === 0 && !steps ? `<div class="fslw"><input type="range" class="fsl" aria-label="${r.lab}" min="${r.min}" max="${r.max}" step="${r.step}"></div>` : ''}<div class="fc"><button class="m" aria-label="Less">−</button><button class="p" aria-label="More">+</button></div>${i === 0 && st.level ? '<s class="lv"><u></u><i></i></s>' : ''}<span class="lab sub"></span></div>`; box.append(d); if (r.only) for (const q of d.querySelectorAll('.fslw,.fc')) q.classList.add('hidden');   // (only: something to read, nothing to set)
       r.lab0 = r.lab; r.l = d.querySelector('.lab'); r.v = d.querySelector('.v'); r.sub = d.querySelector('.sub'); r.inp = d.querySelector('input'); r.i = i; r.drag = 0; write(r.l, r.lab);
       const set = (v) => { if (!st || st.sim !== s) return; if (byHand && s.m.state === 'run') { staSay(['Stop the machine first. Without hydraulics the gap is changed by hand.', 'warn']); return; } r.set(clamp(Math.round((v - r.min) / r.step) * r.step + r.min, r.min, r.max)); r.drag = 0.6; staUi(); };
       const hold = (b, k) => { let t = 0, n = 0; const end = () => { clearTimeout(t); t = 0; }, go = () => { set(r.get() + (r.big || r.step) * k); n++; t = setTimeout(go, n < 2 ? 380 : 110); }; b.onpointerdown = (e) => { e.preventDefault(); if (paused) return; end(); n = 0; go(); }; b.onpointerup = b.onpointerleave = b.onpointercancel = end; stLoops.push(end); };
@@ -2678,7 +2679,7 @@
   let primRun = null;
   const primOpt = () => ({ truck: truckFor(save), truck2: !!save.up.truck2, blast: Sim.blastSpec(save), magnet: !!save.up.magnet, steel: save.day > 2, css: save.css, carry: mode === 'shift' ? carryIn : save.carryT || 0, sortMm: Career.sortMm(save), early: !!save.up.early });
   let carryIn = 0;
-  function primOpen() { carryIn = save.carryT || 0; const id = Career.prim(save); primRun = { id, t: 0 }; staOpen(id); st.sim.setCss && (st.sim.set.css = clamp(save.css, st.sim.tier.css[0], st.sim.tier.css[1])); }
+  function primOpen() { carryIn = save.carryT || 0; const id = Career.prim(save); primRun = { id, t: 0 }; staOpen(id); }
   function primTally(dt) {
     if (!primRun) return; const s = st.sim, D = sim.D, run = s.m.state === 'run'; D.runT = (D.runT || 0) + dt; D.dayF = Math.min(1, shiftT / DAY_LEN);
     if (run) { D.workT = (D.workT || 0) + dt; D.kWh += s.tier.kw * clamp(+s.loadS || +s.load || 0, 0.15, 1.6) * dt * TL / 3600; if (!(s.level > 0.06)) D.idleT = (D.idleT || 0) + dt; }
@@ -2687,7 +2688,7 @@
   function primBooks(end) {
     if (!st || !primRun) return; const s = st.sim, D = sim.D, g = s.grading(), k = s.leftKg() / 1000;
     D.prim = primRun.id; D.hist = Float64Array.from(g.t); D.tonnes = g.total; D.fedT = s.D.fedKg / 1000; D.leftT = Math.max(0, k); D.spillT = s.D.spillKg / 1000; D.trips = s.D.trips; D.crushes = s.D.crushes; D.blows = s.D.blows; D.splits = s.D.splits || 0; D.dumps = s.D.loads; D.scrap = s.D.scrap; D.steelOut = s.D.steelOut; D.claimKr = s.D.steelOut * 6000; D.armourT = s.D.armourT || 0; D.armourFaceT = D.armourT; D.partsKr = primRun.parts || 0; D.byMat = {}; for (const q in s.byMat) D.byMat[q] = s.byMat[q] / 1000;
-    save.css = Math.round(s.set.css / 5) * 5; if (end) staKeep();
+    save.css = clamp(Math.round((s.set.css ?? s.set.gap) / 5) * 5, ...TIERS[save.tier].css); if (end) staKeep();
   }
   // ---------- the cone's day ----------
   // coneRun: { P: his piles in the order they are used [{ key, t, mm }], i: the one that is being fed }. The machine itself counts what goes in and comes out (cone.js: pile.left,

@@ -26,11 +26,11 @@
 
     // ============================================================ what stands still behind (part of the cached scene)
     // Each part is a picture of its own (plantNear); beyond them the ground and the wall go on as plain colour
-    const TOP = GG.TOP, GY0 = GG.GROUND, LR = GG.LRIM, RR = GG.RIM, XL = LR[0] - 260, XR = RR[0] + 250, BOT = 2130;
+    const TOP = GG.TOP, GY0 = GG.GROUND, U = 1130 /* the floor under the crusher */, LR = GG.LRIM, RR = GG.RIM, XL = LR[0] - 260, XR = RR[0] + 250, BOT = 2130;
     function near(g, sim) {
       swapCtx(g, () => { const g = ctx;
         g.fillStyle = lin(g, 0, GY0, 0, BOT + 500, [0, '#6b5a47'], [0.08, '#5a4c3d'], [0.2, '#504a44'], [0.6, '#3d3b3c'], [1, '#2a292d']); g.fillRect(-9000, GY0, 18000, 6000); g.fillStyle = lin(g, 0, TOP, 0, GY0, [0, '#a59d90'], [0.5, '#8a837a'], [1, '#6e6963']); g.fillRect(-9000, TOP + 4, XL + 9000, GY0 - TOP - 4);
-        plantNear('gyrN1', -2760, GY0 - 4, 1960, 2960, groundArt); plantNear('gyrN2', -2760, TOP - 14, XL + 4, GY0 + 2, rampArt); plantNear('gyrN3', -1000, -80, 1180, GY0 + 130, () => houseArt(sim)); plantNear('gyrN4', -760, GY0 - 10, 2700, BOT + 110, underRoom); plantNear('gyrN5', XL - 10, -1100, XR + 480, 1280, wallsArt);
+        plantNear('gyrN1', -2760, GY0 - 4, 1960, 2960, groundArt); plantNear('gyrN2', -2760, TOP - 14, XL + 4, GY0 + 2, rampArt); plantNear('gyrN3', -1000, -80, 1180, U + 130, () => houseArt(sim)); plantNear('gyrN4', -970, U - 10, 2700, GY0 + 40, underRoom); plantNear('gyrN5', XL - 10, -1100, XR + 480, 1280, wallsArt);
         plantNear('gyrHopper', -1010, -1130, 1130, 60, hopperFar, { light: 0.5, rimA: 0.4 }); plantNear('gyrBack', -700, -330, 700, 1240, () => back(sim), { light: 0.4, rimA: 0.35 });
       });
     }
@@ -51,25 +51,26 @@
     }
     // the concrete house round the crusher: rear wall, lamps, walkways, the motor
     function houseArt(sim) {
-      const g = ctx, gy = GY0, xl = XL, xr = XR, x0 = xl + 90, x1 = xr - 90; g.fillStyle = '#23242a'; g.fillRect(xl, -60, xr - xl, gy + 120);
+      const g = ctx, gy = U, xl = XL, xr = XR, x0 = xl + 90, x1 = xr - 90; g.fillStyle = '#23242a'; g.fillRect(xl, -60, xr - xl, gy + 120);
       if (Look.on) Look.concrete(g, x0, x1, -60, gy + 60); else { g.fillStyle = '#8f897f'; g.fillRect(x0, -60, x1 - x0, gy + 120); } g.fillStyle = lin(g, 0, -60, 0, gy + 60, [0, 'rgba(8,10,20,.5)'], [0.3, 'rgba(8,10,20,.42)'], [1, 'rgba(8,10,20,.78)']); g.fillRect(x0, -60, x1 - x0, gy + 120);
       for (const [x, y] of [[-770, 330], [860, 330]]) { const q = g.createRadialGradient(x, y + 30, 6, x, y + 90, 330); q.addColorStop(0, 'rgba(255,222,150,.5)'); q.addColorStop(1, 'rgba(255,222,150,0)'); g.fillStyle = q; g.fillRect(x - 330, y - 240, 660, 700); g.fillStyle = '#2a2c30'; g.fillRect(x - 40, y - 14, 80, 16); g.fillStyle = '#fff3cf'; g.fillRect(x - 32, y + 2, 64, 13); }
       for (const s of [-1, 1]) { const a = s > 0 ? 640 : xl + 90, b = s > 0 ? xr - 90 : -640; g.fillStyle = lin(g, 0, 700, 0, 738, [0, '#a6adb5'], [0.2, '#686e77'], [1, '#2b2e35']); g.fillRect(a, 706, b - a, 26); g.fillStyle = 'rgba(8,10,18,.6)'; for (let x = a + 10; x < b; x += 18) g.fillRect(x, 709, 7, 8); railing(g, a + 10, b - 10, 706, 170); beam(g, (a + b) / 2, 732, (a + b) / 2, gy + 58, 34, IRON); }
       motor(g, sim); nameplate(g, sim);
     }
-    // under the crusher: the room of the apron feeder and the tunnel of the belt
+    // under the crusher, on the ground: the room of the apron feeder, and the belt that carries the stone out into the open
     function underRoom() {
-      const g = ctx, gy = GY0, bot = BOT, x0 = -640, x1 = 2700; g.fillStyle = lin(g, 0, 1180, 0, bot, [0, '#17181e'], [0.5, '#30313a'], [1, '#3b3a3e']); g.fillRect(x0, 1180, 1420, bot - 1180); g.fillRect(700, 1400, x1 - 700, bot - 1400); if (Look.on) { g.save(); g.globalAlpha = 0.32; Look.concrete(g, x0, 780, 1200, bot); Look.concrete(g, 780, x1, 1420, bot); g.restore(); }
-      for (const x of [820, 1560, 2300]) { const y = 1452, q = g.createRadialGradient(x, y + 20, 6, x, y + 100, 420); q.addColorStop(0, 'rgba(255,222,150,.42)'); q.addColorStop(1, 'rgba(255,222,150,0)'); g.fillStyle = q; g.fillRect(x - 420, y - 20, 840, 540); g.fillStyle = '#fff3cf'; g.fillRect(x - 40, y, 80, 12); g.fillStyle = '#2a2c30'; g.fillRect(x - 48, y - 12, 96, 13); }
-      conCut(g, [[x0 - 90, gy], [x0 + 20, gy], [x0 + 20, bot], [x1, bot], [x1, bot + 100], [x0 - 90, bot + 100]], 3); conCut(g, [[690, gy + 40], [800, gy + 40], [800, 1330], [x1, 1330], [x1, 1420], [690, 1420]], 4); rebar(g, x0 - 60, gy + 60, x0 - 60, bot, 130); rebar(g, x0 + 90, bot + 66, x1 - 700, bot + 66, 130);
-      const [a, b] = GG.APRON, [c, d] = GG.BELT; for (const x of [-250, 60, 420]) { beam(g, x, a[1] + 70, x, bot, 30, IRON); g.fillStyle = '#6d7178'; g.fillRect(x - 34, bot - 12, 68, 12); } g.fillStyle = lin(g, 0, a[1] + 46, 0, a[1] + 84, [0, '#d8a42a'], [0.4, '#b67f14'], [1, '#5c3d08']); g.fillRect(a[0] - 40, a[1] + 48, b[0] - a[0] + 60, 32);
-      for (const k of [0.1, 0.4, 0.7, 0.98]) { const x = lerp(c[0], d[0], k), y = lerp(c[1], d[1], k); beam(g, x, y + 40, x, bot, 22, IRON); } beam(g, c[0] - 40, c[1] + 48, d[0] + 900, lerp(c[1], d[1], 1 + 900 / (d[0] - c[0])) + 40, 26, [110, 116, 124]);
+      const g = ctx, gy = U, bot = GY0, x0 = XL, x1 = XR - 60; g.fillStyle = lin(g, 0, gy, 0, bot, [0, '#17181e'], [0.5, '#30313a'], [1, '#3b3a3e']); g.fillRect(x0 + 40, gy + 60, x1 - x0 - 40, bot - gy - 60); if (Look.on) { g.save(); g.globalAlpha = 0.32; Look.concrete(g, x0 + 40, x1, gy + 60, bot); g.restore(); }
+      for (const x of [-780, 860]) { const y = 1452, q = g.createRadialGradient(x, y + 20, 6, x, y + 100, 420); q.addColorStop(0, 'rgba(255,222,150,.42)'); q.addColorStop(1, 'rgba(255,222,150,0)'); g.fillStyle = q; g.fillRect(Math.max(x0 + 40, x - 420), y - 20, Math.min(x1, x + 420) - Math.max(x0 + 40, x - 420), 540); g.fillStyle = '#fff3cf'; g.fillRect(x - 40, y, 80, 12); g.fillStyle = '#2a2c30'; g.fillRect(x - 48, y - 12, 96, 13); }
+      // the walls down to the ground: whole on the side of the ramp, with an opening for the belt on the other
+      conCut(g, [[x0, gy + 40], [x0 + 100, gy + 40], [x0 + 100, bot], [x0, bot]], 3); conCut(g, [[x1 - 40, gy + 40], [x1 + 60, gy + 40], [x1 + 60, 1500], [x1 - 40, 1500]], 4); rebar(g, x0 + 34, gy + 60, x0 + 34, bot - 40, 130); rebar(g, x1 + 26, gy + 60, x1 + 26, 1480, 130); conCut(g, [[x0, bot - 26], [x1 + 60, bot - 26], [x1 + 60, bot + 30], [x0, bot + 30]], 5);
+      const [a, b] = GG.APRON, [c, d] = GG.BELT, lo = bot - 26; for (const x of [-250, 60, 420]) { beam(g, x, a[1] + 70, x, lo, 30, IRON); g.fillStyle = '#6d7178'; g.fillRect(x - 34, lo - 12, 68, 12); } g.fillStyle = lin(g, 0, a[1] + 46, 0, a[1] + 84, [0, '#d8a42a'], [0.4, '#b67f14'], [1, '#5c3d08']); g.fillRect(a[0] - 40, a[1] + 48, b[0] - a[0] + 60, 32);
+      for (const k of [0.1, 0.4, 0.7, 0.98, 1.3]) { const x = lerp(c[0], d[0], k), y = lerp(c[1], d[1], k); beam(g, x, y + 40, x, x > x1 ? bot : lo, 22, IRON); } beam(g, c[0] - 40, c[1] + 48, d[0] + 760, lerp(c[1], d[1], 1 + 760 / (d[0] - c[0])) + 40, 26, [110, 116, 124]);
     }
     // the front of the house: walls sawn through, and the blocks the crusher stands on
     function wallsArt() {
-      const g = ctx, T = TOP, gy = GY0, L = LR, R = RR, xl = XL, xr = XR, TH = GG.THROAT; conCut(g, [[L[0] - 24, T + 4], [xl, T + 4], [xl, gy + 60], [xl + 90, gy + 60], [xl + 90, 60], [-660, 60], [-660, TH[1] - 8], [-TH[0] - 24, TH[1] - 8], [L[0] - 24, L[1]]], 5); conCut(g, [[R[0] + 40, -1080], [xr, -1080], [xr, gy + 60], [xr - 90, gy + 60], [xr - 90, 60], [660, 60], [660, TH[1] - 8], [TH[0] + 24, TH[1] - 8], [R[0] + 24, R[1]]], 6);
+      const g = ctx, T = TOP, gy = U, L = LR, R = RR, xl = XL, xr = XR, TH = GG.THROAT; conCut(g, [[L[0] - 24, T + 4], [xl, T + 4], [xl, gy + 60], [xl + 90, gy + 60], [xl + 90, 60], [-660, 60], [-660, TH[1] - 8], [-TH[0] - 24, TH[1] - 8], [L[0] - 24, L[1]]], 5); conCut(g, [[R[0] + 40, -1080], [xr, -1080], [xr, gy + 60], [xr - 90, gy + 60], [xr - 90, 60], [660, 60], [660, TH[1] - 8], [TH[0] + 24, TH[1] - 8], [R[0] + 24, R[1]]], 6);
       rebar(g, xl + 34, T + 60, xl + 34, gy, 120); rebar(g, xr - 30, -1040, xr - 30, gy, 120); rebar(g, xl + 80, 26, -700, 26, 60); rebar(g, 700, 26, xr - 100, 26, 60);
-      for (const s of [-1, 1]) conCut(g, mir([[500, 1174], [s > 0 ? 780 : 640, 1174], [s > 0 ? 780 : 640, 1262], [524, 1262]], s), 8 + s);
+      for (const s of [-1, 1]) conCut(g, mir([[500, 1174], [s > 0 ? XR - 40 : -XL - 40, 1174], [s > 0 ? XR - 40 : -XL - 40, 1262], [524, 1262]], s), 8 + s);
       cabin(g);
     }
     function nameplate(g, sim) {
@@ -229,7 +230,7 @@
       const g = ctx, x = -500, y = GG.LRIM[1] - 500, go = sim.level < 1.05 && sim.m.state === 'run'; g.fillStyle = '#3a3e45'; g.fillRect(x + 26, y + 120, 16, 276); g.fillStyle = '#1b1d21'; g.fillRect(x, y, 68, 132); g.fillStyle = go ? '#4a1c14' : '#ff4a2e'; g.beginPath(); g.arc(x + 34, y + 36, 22, 0, TAU); g.fill(); g.fillStyle = go ? '#7dff6a' : '#1d3b1a'; g.beginPath(); g.arc(x + 34, y + 94, 22, 0, TAU); g.fill();
     }
     function dyn(sim, P) {
-      const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drive(sim);
+      const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drawMan(sim, P.t || 0); drive(sim);
       apron(sim); belt(sim, sim._run); signs(sim); truck(sim, L, w); const low = seen.y1 > 1180 ? sim.trap : []; drawRockShadows({ rocks: low.length ? sim.rocks.concat(low) : sim.rocks }, L);
       for (const b of low) drawRock(b, L, w); for (const p of sim.fly) drawRock(p, L, w); drawGrains(sim.parts, L); pocket(sim);
       for (const b of sim.rocks) drawRock(b, L, w);
