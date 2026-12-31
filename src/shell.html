@@ -177,11 +177,9 @@ button{font-family:inherit;color:inherit}
 /* (.now, further down, is the button that solves what is wrong) */
 .tb.call{border-color:var(--amber);animation:call .7s ease-in-out infinite alternate}@keyframes call{to{background:#5a4a08}}
 .tb:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*-6)}
-.tb .auto{position:absolute;top:calc(var(--u)*6);right:calc(var(--u)*6);font-size:max(11px,calc(var(--u)*13));line-height:1.1;padding:calc(var(--u)*2) calc(var(--u)*6);border-radius:calc(var(--u)*4);background:#2a2d31;color:var(--muted)}
-.tb .auto.on{background:var(--green);color:#132008}
 .tb .bar{position:absolute;left:0;bottom:0;height:calc(var(--u)*5);background:var(--amber);width:0}
 /* phone-sized board: the sub-labels stay ≥ 10 px, in small letters (narrower than capitals) and on two lines when long
-   (hold & release, overload relay); the AUTO badge sits above the icon's corner */
+   (hold & release, overload relay) */
 .narrow .tb small{text-transform:none;letter-spacing:.02em;line-height:1.05;text-align:center}
 
 /* ---------- another machine than the jaw (stations.js): the switch, the strip under the HUD and the operator's panel ---------- */
@@ -222,7 +220,10 @@ button{font-family:inherit;color:inherit}
 .stmore{position:absolute;z-index:4;left:calc(var(--u)*10);right:calc(var(--u)*10);bottom:calc(var(--u)*204 + var(--sab));display:grid;gap:calc(var(--u)*8);padding:calc(var(--u)*8);border-radius:calc(var(--u)*12);background:rgba(14,15,17,.92)}.stmore .tb{height:max(56px,calc(var(--u)*104))}
 .stmoreb{position:absolute;z-index:4;left:calc(var(--u)*12);bottom:calc(var(--u)*146 + var(--sab));min-height:40px;min-width:62px;padding:0 calc(var(--u)*16);border-radius:999px;border:calc(var(--u)*2) solid rgba(241,236,226,.35);background:rgba(20,21,24,.88);color:var(--ink);font-size:max(13.5px,calc(var(--u)*21));font-weight:700}.stmoreb.on{border-color:var(--amber);color:var(--amber)}
 .stmoreb.now,.tb.now,.fc button.now{border-color:var(--amber);animation:now .5s ease-in-out infinite alternate}@keyframes now{to{background:var(--amber);color:#17191c}}
-.tb.now small{color:inherit}.tb i.auto{font-style:normal}.tb .price~svg,.tb .auto:not(.hidden)~svg{align-self:flex-start;margin-left:calc(var(--u)*2)}#wrap.hoisting .stmoreb{display:none}
+.tb.now small{color:inherit}#wrap.hoisting .stmoreb{display:none}
+/* Auto is a button of its own beside Tip load: a switch that is seen to be on or off (it was a badge on top of Tip load) */
+.tools.six{grid-template-columns:1.2fr .93fr .93fr 1.17fr .95fr .98fr;gap:calc(var(--u)*6)}.six .tb{padding-left:0;padding-right:0}.narrow .six .tb small{letter-spacing:0}.tb .swt{width:calc(var(--u)*62);fill:none;stroke:currentColor;stroke-width:3}.tb .swt circle{fill:currentColor;stroke:none;transition:transform .15s}
+.tb.sw{border-style:solid}.tb.sw.on{background:#284a1f;border-color:#a7dd86;color:var(--ink)}.tb.sw.on small{color:#cfeabf}.tb.sw.on .swt rect{fill:var(--green);stroke:var(--green)}.tb.sw.on .swt circle{fill:#132008;transform:translateX(22px)}
 /* the picture that is left slides away over this */
 #stSlide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#cv,#stSlide{will-change:auto}
 .sthelp{position:absolute;z-index:6;left:4%;width:92%;bottom:calc(var(--u)*166 + var(--sab));background:#1b1d21;border:calc(var(--u)*3) solid var(--amber);border-radius:calc(var(--u)*14);padding:calc(var(--u)*18) calc(var(--u)*22);display:flex;flex-direction:column;gap:calc(var(--u)*12);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.6)}
@@ -377,11 +378,12 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <div class="notice hidden" id="notice" role="alert"></div>
   <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Drop it</button><button class="btn pri" id="bAside">Set aside</button></div></div>
 
-  <div class="tools hidden" id="tools">
+  <div class="tools six hidden" id="tools">
     <button class="tb on" id="tHammer"><svg viewBox="0 0 40 40"><rect x="5" y="4" width="22" height="11" rx="1.5" transform="rotate(-32 16 9)" fill="currentColor"/><path d="M18 13 L33 36" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg><span id="tHamName">Sledge</span><small id="tHamSub">hold &amp; release</small></button>
     <button class="tb" id="tPry"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M7 35 L27 9 q4-5 8-1"/></svg>Pry bar<small>drag</small></button>
     <button class="tb" id="tLift"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.5"><ellipse cx="20" cy="6" rx="3" ry="5"/><ellipse cx="20" cy="15" rx="5" ry="3"/><ellipse cx="20" cy="24" rx="3" ry="5"/><path d="M14 31 q0 6 6 6 q6 0 6 -6" stroke-linecap="round"/></svg>Chain<small>lift out</small></button>
-    <button class="tb" id="tFeed"><span class="auto" id="tAuto">AUTO</span><svg viewBox="0 0 40 40" fill="currentColor"><path d="M3 13h26l-5 16H8z"/><circle cx="11" cy="9" r="3"/><circle cx="19" cy="7" r="3.4"/><circle cx="26" cy="9" r="2.6"/><path d="M30 13l7-7v7z"/></svg><span id="tFeedName">Tip load</span><small id="tFeedSub">tipping</small><span class="bar" id="tFeedBar"></span></button>
+    <button class="tb" id="tFeed"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M3 13h26l-5 16H8z"/><circle cx="11" cy="9" r="3"/><circle cx="19" cy="7" r="3.4"/><circle cx="26" cy="9" r="2.6"/><path d="M30 13l7-7v7z"/></svg><span id="tFeedName">Tip load</span><small id="tFeedSub">tipping</small><span class="bar" id="tFeedBar"></span></button>
+    <button class="tb sw" id="tAuto" aria-pressed="false"><svg class="swt" viewBox="0 0 52 30"><rect x="2" y="2" width="48" height="26" rx="13"/><circle cx="15" cy="15" r="9"/></svg><span>Auto</span><small id="tAutoSub">loads: off</small></button>
     <button class="tb green" id="tMotor"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4"><circle cx="20" cy="21" r="13"/><path d="M20 6v14" stroke-linecap="round"/></svg><span id="tMotorName">Stop</span><small id="tMotorSub">running</small></button>
   </div>
 

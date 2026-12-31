@@ -162,7 +162,7 @@ function sizes() {
         if (fs < 10) res.bad.push(`"${txt}" ${fs} px`);
       }
       res.toolsGrow = R($('tools')).height - toolsH0;
-      const auto = parseFloat(getComputedStyle($('tAuto')).fontSize); if (auto < 9) res.bad.push('AUTO ' + auto + ' px');
+      const auto = parseFloat(getComputedStyle($('tAutoSub')).fontSize); if (auto < 9) res.bad.push('AUTO ' + auto + ' px');
       $('hoist').classList.remove('hidden');   // the hoist card (a block on the chain) floats above the tool bar
       const G = R($('gauges')), parts = [['HUD', $('hud')], ['Show all', $('bView')], ['goal card', $('goal')], ['tool bar', $('tools')], ['toast', t], ['hoist card', $('hoist')]];
       for (const [n, el] of parts) if (hit(G, R(el)) && !(n === 'toast' && W.width < 330)) res.bad.push('gauges overlap the ' + n);   // 320 px: a three-line toast may touch the panel, the buttons stay free (below)

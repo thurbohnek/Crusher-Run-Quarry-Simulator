@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 31.12.2026 (kveld): Auto er en egen knapp (bare beta)
+- «Auto» lå som et merke oppå «Tip load» og ble tatt for pynt. Nå er det en egen knapp ved siden av, med en bryter som står på eller av, ved kjeften, kjeglen og de andre maskinene med verktøy. Ett trykk sier hva som skjer. Er styringen ikke kjøpt, står det en lås og prisen.
+- Tasten A slår Auto av og på også ved kjeglen (før tippet den et lass der).
+- Test: `test/auto_switch_test.js`.
+
 ## 31.12.2026 – kontrollvalg, full kjegle, spalten som åpner seg, krasj kl. 19:00 (beta; IKKE på live)
 - **Krasj «null is not an object (evaluating 'st.sim')»:** kom ikke fra `frameBody` (de feilene merkes med w: frame, disse var umerket). Spilleren holdt fingeren på materens glidebryter da skiftet gikk ut 19:00; maskinen ble lukket, og neste fingerbevegelse kalte `staUi` uten maskin. Gjenskapt på live 0bb93da. Rettet i `staUi`, `set` og ved at bryteren slippes når maskinen lukkes. Resten av bildet hoppes også over når skiftet nettopp er slutt. Test: `cone_overtime_test`.
 - **Settings, Controls** (Ørjan 14.50): Automatic, On the side, Under the crusher, og venstre eller høyre side. `panel()` i `src/game.js`, lagres på telefonen (`rc_panel`, `rc_hand`).

@@ -372,7 +372,7 @@
     if (H.t < { start: 7, stall: 2, empty: 5 }[k] || (H.on && H.t < 25) || (k !== 'stall' && M.state !== 'trip' && save.day > 5) || (H.on = k, n >= (k === 'stall' ? 3 : 2))) return;
     H.said[k] = n + 1; H.t = 0; callTool(jawCall());
     if (k === 'stall') jawSay(b ? `Nothing comes out: a block lies across the opening. ${sim.up.breaker ? 'Pick Breaker and hold your finger on it.' : 'Pick Sledge and hit the top of it until it splits.'}` : `Nothing comes out: the jaw is packed. Slow the feeder with −${sim.up.breaker ? ', and break the biggest stones' : ', and hit the biggest stone on top with the sledge'}.`, 5200, 'bad');
-    else if (k === 'empty') jawSay('The jaw is empty. Tap Tip load for more rock, or AUTO on the same button to keep the loads coming.', 5000);
+    else if (k === 'empty') jawSay('The jaw is empty. Tap Tip load for more rock, or turn on Auto next to it to keep the loads coming.', 5000);
     else jawSay(sim.steelIn(true) ? 'There is steel in the jaw. Lift it out with the chain, then Start.' : M.state === 'trip' || sim.across() ? 'The jaw is full of rock. Tap Clear, then Start.' : 'The crusher stands still. Tap Start.', 5000);
   }
   // coach marks: a spotlight on one control and a short line, for the first office visit and the first shift
@@ -435,7 +435,7 @@
     const op = newOpening();
     coach([
       ...(op ? [{ el: 'goal', text: `Your first order: ${fmt.n(op.t)} t for ${op.cust}. Crush it, and it is delivered by itself after the shift. The bar at the top shows how far you are.` }] : []),
-      { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. AUTO keeps the loads coming by itself.' },
+      { el: 'tFeed', text: 'Tip load calls the tractor with a load of shot rock. Tap it to start. The Auto switch next to it keeps the loads coming by itself.' },
       { el: 'gauges', text: 'The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the jaw plates and the feeder speed.' },
       { el: 'tHammer', text: 'Tools. The sledgehammer breaks blocks that are too big for the opening: pick it, hold your finger on top of the block, let go. Pry bar and chain are for a stopped machine.' },
       { el: 'goal', text: 'The goal card. Follow it through the first shifts; tap it to read the whole tip. Drag with one finger to look around, pinch to zoom.' }
@@ -1897,7 +1897,8 @@
   $('tHammer').onclick = () => { Sound.ui('click'); setTool('hammer'); };
   $('tPry').onclick = () => { Sound.ui('click'); setTool('pry'); };
   $('tLift').onclick = () => { Sound.ui('click'); setTool('lift'); };
-  $('tAuto').onclick = (e) => { e.stopPropagation(); autoFeed = !autoFeed; if (save) { save.autoFeed = autoFeed; Career.store(save); } Sound.ui('click'); updateTools(); };
+  $('tAuto').onclick = () => { if (mode !== 'shift') return; autoFeed = !autoFeed; if (save) { save.autoFeed = autoFeed; Career.store(save); } Sound.ui('click'); toastNow(autoSays(autoFeed), 2600, ''); updateTools(); };
+  const autoSays = (on) => on ? 'Auto is on. The loads keep coming by themselves.' : 'Auto is off. Tap Tip load for each load.';
   $('tFeed').onclick = () => {
     if (mode !== 'shift') return;
     const st = sim.m.state;
@@ -1944,7 +1945,7 @@
     if (modal) return;   // (Space then presses the focused menu button, as usual)
     if (e.key === '1') setTool('hammer'); else if (e.key === '2') setTool('pry'); else if (e.key === '3') setTool('lift');
     else if ((e.key === 'd' || e.key === 'D') && !paused && sim.lift) $('bLower').click(); else if ((e.key === 'r' || e.key === 'R') && !paused && sim.lift) $('bAside').click();
-    else if (e.key === ' ') { e.preventDefault(); $('tFeed').click(); } else if (e.key === 'a' || e.key === 'A') { autoFeed = !autoFeed; updateTools(); }
+    else if (e.key === ' ') { e.preventDefault(); $('tFeed').click(); } else if (e.key === 'a' || e.key === 'A') $('tAuto').click();
     else if (e.key === 's' || e.key === 'S') $('tMotor').click();
   });
   // remaining time shown on the shift clock's scale (plant time), not in game seconds
@@ -1954,7 +1955,7 @@
     const st = sim.m.state;
     put('tHamName', sim.up.breaker ? 'Breaker' : 'Sledge');
     put('tHamSub', sim.up.breaker ? 'hydraulic' : 'hold & release');
-    $('tAuto').classList.toggle('on', autoFeed);
+    { const a = $('tAuto'); if (a.classList.contains('on') !== !!autoFeed) { a.classList.toggle('on', !!autoFeed); a.setAttribute('aria-pressed', !!autoFeed); } put('tAutoSub', autoFeed ? 'loads: on' : 'loads: off'); }
     const stopped = st === 'stop' || st === 'trip';
     put('tFeedName', stopped ? 'Clear' : 'Tip load');
     put('tFeedSub', stopped ? (sim.up.hydro ? 'open setting' : 'remove shims') : sim.loader.busy ? 'tipping …' : sim.loader.cd > 0 ? 'hauling …' : lastLoadT ? tripText() : 'tipper');
@@ -2491,8 +2492,10 @@
     const buyAuto = () => [offer && offer.hint || 'Feed control is not fitted. Buy it in the office or in the pause menu.', 'warn'];
     if (hand) {
       for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
-      // as Tip load at the jaw: a tap is a load, the AUTO badge is the driver who keeps coming (feed control)
-      if (au) all.push({ t: 'Tip load', auto: true, icon: 'load', badge: kit.auto ? 'AUTO' : offer ? kr(offer.price).replace(/[^\d]\d{3}(?=\D*$)/, 'k') : 'AUTO', priced: !kit.auto && !!offer, badgeOn: () => kit.auto ? au.auto.tog() : buyAuto(), locked: !kit.auto, small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
+      // as at the jaw: a tap on Tip load is a load, and Auto next to it is the driver who keeps coming (feed control)
+      if (au) all.push({ t: 'Tip load', feed: true, icon: 'load', small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
+      if (au) all.push(kit.auto ? { t: 'Auto', small: () => au.auto.get() ? 'loads: on' : 'loads: off', auto: true, sw: true, cls: () => au.auto.get() ? 'sw on' : 'sw', on: () => { const m = au.auto.tog(); return m || autoSays(au.auto.get()); } }
+        : { t: 'Auto', small: offer ? kr(offer.price).replace(/[^\d]\d{3}(?=\D*$)/, 'k') : 'not fitted', icon: 'lock', auto: true, cls: () => 'locked', on: buyAuto });
       extra.push(help);
     } else {
       while (all.length < 3 && !all.some(b => b.help)) all.push(help);
@@ -2500,9 +2503,9 @@
       else if (au) all.push({ t: 'Auto', small: () => au.auto.get() ? 'feed: on' : 'feed: off', icon: 'auto', cls: () => au.auto.get() ? 'on' : '', on: () => au.auto.tog(), auto: true });
     }
     if (power) all.push(power);
-    const row = (T, all, more) => { T.innerHTML = ''; T.style.gridTemplateColumns = `repeat(${all.length},1fr)`; return all.map(b => {
-      const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
-      e.innerHTML = `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg><span></span><small></small>`; if (b.badge) { const q = document.createElement('i'); q.className = 'auto' + (b.priced ? ' price' : ''); q.textContent = b.badge; q.onclick = (ev) => { ev.stopPropagation(); if (paused || !st) return; Sound.ui('click'); staSay(b.badgeOn()); staUi(); }; e.prepend(q); b.q = q; }
+    const row = (T, all, more) => { T.innerHTML = ''; const six = !more && hand && all.length === 6; T.classList.toggle('six', six); T.style.gridTemplateColumns = six ? '' : `repeat(${all.length},1fr)`; return all.map(b => {
+      const e = document.createElement('button'); e.className = 'tb'; if (b.auto) e.id = 'stAuto'; if (b.feed) e.id = 'stFeed'; if (b.icon === 'motor') e.id = 'stPower'; if (b.help) e.id = 'stQ'; if (b.tool) { e.dataset.tool = b.tool; b.cls = () => tool === b.tool ? 'on' : ''; }
+      e.innerHTML = (b.sw ? $('tAuto').querySelector('svg').outerHTML : `<svg viewBox="0 0 40 40" ${b.tool && b.tool !== 'hammer' ? 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"' : ''}>${b.svg || iconOf(b)}</svg>`) + '<span></span><small></small>';
       e.onclick = () => { if (paused || !st) return; Sound.ui('click'); if (more) staMore(false); staSay(b.on()); staUi(); }; T.append(e); b.e = e; return b; }); };
     st.btns = row($('stTools'), all).concat(extra.length ? row($('stMore'), extra, true) : []); st.auto = au; staMore(false); show('stMoreB', extra.length > 0);
     staUi();
@@ -2534,7 +2537,7 @@
       else if (r.i === 1 && st.wear) { const b = st.wear, x = clamp((+b.get() || 0) / b.max, 0, 1), worn = /wear|worn|liner/i.test(val(b.lab) + (val(b.sub) || '')) && !b.band ? 1 - x : x; write(r.sub, 'Wear parts ' + Math.round(worn * 100) + ' %'); klass(r.sub, 'lab sub' + (worn < 0.2 ? ' low' : '')); }
       else write(r.sub, '');
     }
-    for (const b of st.btns) { write(b.e.querySelector('span'), String(val(b.t))); write(b.e.querySelector('small'), val(b.small) || ''); if (b.q && !b.locked) b.q.classList.toggle('on', !!st.auto.auto.get()); klass(b.e, 'tb ' + (val(b.cls) || '')); }
+    for (const b of st.btns) { write(b.e.querySelector('span'), String(val(b.t))); write(b.e.querySelector('small'), val(b.small) || ''); klass(b.e, 'tb ' + (val(b.cls) || '')); }
     { const b = $('stMoreB'); b.classList.toggle('now', !b.classList.contains('on') && !!$('stMore').querySelector('.tb.now')); }   // the button he needs lies under More: More blinks until it is opened
   }
   const vis1 = (id) => $(id).getClientRects().length > 0;
