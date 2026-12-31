@@ -1041,7 +1041,7 @@ const Career = (() => {
   // any bigger crusher can be bought, not only the next one: whoever saves up may skip a size (to: the wanted tier)
   // What a gyratory or a sizer still lacks at his quarry, said on the card before he pays: [text]. It runs without, but not well (docs/PRIMARY.md)
   function primNeeds(s, id) {
-    const T = TIERS[id], own = s.up.loader || 0, L = []; if (own < 3 || !s.up.truck2) { const m = primFeed(s), full = DEF_T[id]; if (m < 0.95) L.push(`${own < 3 ? `Your truck carries ${[15, 25, 40, 60][own]} t. It is made for ${own === 2 && s.up.truck2 ? '' : 'two of '}the 60 t hauler` : 'You have one truck. It is made for two'}: now about ${n0(Math.round(full * m / 100) * 100)} t a shift, not ${n0(full)} t.`); }
+    const T = TIERS[id], own = s.up.loader || 0, L = []; if (own < 3 || !s.up.truck2) { const m = primFeed(s), full = DEF_T[id]; if (m < 0.95) L.push(`${own < 3 ? `Your truck carries ${[15, 25, 40, 60][own]} t. This one wants two 60 t haulers.` : 'You have one truck. This one wants two.'} With what you have: about ${n0(Math.round(full * m / 100) * 100)} t a shift, not ${n0(full)} t.`); }
     if (!s.up.sikt) L.push(`No screening plant: all of it goes in one pile, and the market takes about ${n0(demand(Object.assign({}, s, { tier: id }), 'k0250', s.day))} t of that a day.`);
     else if (!s.up.kjegle && !s.up.hsi) L.push('No cone crusher: the stone over 32 mm is sold as it is.');
     if (T.prim === 'sizer') { const d = deposit(s), W = Object.values(d).reduce((a, b) => a + b, 0) || 1, hard = Object.keys(d).reduce((a, k) => a + (MATS[k] && MATS[k].is50 > 8 ? d[k] : 0), 0) / W; if (hard > 0.3) L.push(`${Math.round(hard * 100)}% of your rock is hard. It wears the teeth fast, and big hard blocks stop them.`); }

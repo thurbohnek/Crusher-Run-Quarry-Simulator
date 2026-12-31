@@ -136,8 +136,8 @@ class GyrSim {
     if (over > 0) M.block = Math.max(M.block, 0.3 + Math.min(0.9, over)); if (d0 > 2 && d <= 2 && !this.clearing) this.emit('impact', { x: 0, y: 960, v: 1.6, m: 900, steel: true });
   }
   // ---------- trucks ----------
-  // the trucks can bring half as much again as it is rated for
-  static maxTph(T) { return Math.round(T.tph[1] * 1.5 / 50) * 50; }
+  // the trucks can bring two thirds more than it is rated for
+  static maxTph(T) { return Math.round(T.tph[1] * 1.65 / 50) * 50; }
   // a block of the shot rock, mm: how coarse goes by the blast plan (Sim.blastSpec), and the biggest by the truck that carries it. (EST: what is under 170 mm is in the grains)
   blockMm() { const B = this.blast, n = B.n || 1.4, x50 = 300 * Math.pow(B.f || 1, 0.35); return clamp(x50 / Math.pow(Math.LN2, 1 / n) * Math.pow(-Math.log(1 - this.rng() * 0.999), 1 / n), 170, Math.max(400, B.maxMm || 1336)); }
   makeLoad() {
