@@ -259,7 +259,7 @@
   // the strip sits right under the HUD; the pills go under the strip
   let goalShown = null, goalOpenT = 0;
   function placeGoal() {
-    $('goal').classList.toggle('orow', !$('ordRow').classList.contains('hidden'));
+    $('goal').classList.toggle('two', !$('ordRow').classList.contains('hidden'));
     I18N.flush();   // the sizes below are those of the translated text
     const el = $('goal'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
     if (!el.classList.contains('hidden') && h.height) el.style.top = (h.bottom - w.top) + 'px'; staPlace();
