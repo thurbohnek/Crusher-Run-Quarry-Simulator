@@ -2420,7 +2420,7 @@
   const feedOf = (id) => { if (plant && mode === 'shift') return Plant.of(plant, id).feed; const f = Stations.from(Object.keys(Stations.places(save)), id); return { top: f.length ? Math.max(...f.map(topOf)) : 0, tph: 0, empty: false, bin: 0.8, from: f }; };
   // the pills and the map of the plant, under the strip
   function staPlace() {
-    const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.getClientRects().length ? e.getBoundingClientRect().bottom - w.top : 0; }, P = $('pills'), top = Math.max(bot('hud'), bot('goal')) + 8 * u; P.style.top = top + 'px';
+    const w = wrap.getBoundingClientRect(), u = w.width / 720, bot = (id) => { const e = $(id); return e.getClientRects().length ? e.getBoundingClientRect().bottom - w.top : 0; }, P = $('pills'), top = Math.max(bot('hud'), bot('goal')) + 8 * u; P.style.top = Math.max(top, bot('ordAll') + 8 * u) + 'px';   // (the list of all orders open: under it, so that they can still be used)
     const b = $('plantMap'); if (b.classList.contains('hidden')) { if (st) staLayout(); return; }
     // the map beside the pills when there is room for both, else under them
     I18N.flush(); const m = b.querySelector('.pmr').lastElementChild.getBoundingClientRect().right, l = Math.min(...[...P.children].map(e => e.getClientRects().length ? e.getBoundingClientRect().left : 1e9));
