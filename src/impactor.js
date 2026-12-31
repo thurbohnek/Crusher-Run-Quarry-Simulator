@@ -21,7 +21,7 @@ const Impactor = (() => {
   const T = { id: 'hsi', name: 'HSI-1212', title: 'Impact crusher', mmpx: 2, slices: 2.5, kw: 315, weight: 14, year: 2024, rust: 0.05, paint: [[158, 46, 26], [104, 28, 18]],
     feeder: 3600, feedMm: [70, 340, 185], loadA: 0.6e6, maxCurrent: 1.72, tip: [20, 45], tipRated: 35, cap: 250, goodTph: 200, rpm: 400 };
   // three sizes of the same machine: the rotor is 300 units in the picture, and mmpx says how big it really is. Only one is alive at a time (MachineSim), so size() sets T
-  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.1, work: 2.1, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 2.5, work: 2.2, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 3.7, work: 1.5, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
+  const SIZES = [{ size: 3, name: 'HSI-1010', mmpx: 1.67, kw: 200, weight: 9.5, feedMm: [58, 285, 155], goodTph: 125, cap: 160, slices: 2.9, work: 1.8, loadA: 0.44e6, feeder: 3000, rpm: 480 }, { size: 4, name: 'HSI-1212', mmpx: 2, kw: 315, weight: 14, feedMm: [70, 340, 185], goodTph: 200, cap: 250, slices: 3.95, work: 1.64, loadA: 0.6e6, feeder: 3600, rpm: 400 }, { size: 5, name: 'HSI-1416', mmpx: 2.35, kw: 560, weight: 24, feedMm: [82, 400, 217], goodTph: 330, cap: 420, slices: 4.2, work: 1.52, loadA: 1.05e6, feeder: 4200, rpm: 340 }];
   const size = (i) => Object.assign(T, SIZES.find(q => q.size === i) || SIZES[1]);
   const C = { x: 330, y: 690 }, R = 300, R0 = 245, NB = 4, STEP = TAU / NB, BARLIFE = 9000, LINLIFE = 3200;   // tonnes of granite: one side of a set of bars; the liners go faster (docs/HSI.md)
   const WEARPX = 34;                                     // how much of a bar's height is gone when it is worn out
@@ -146,10 +146,10 @@ const Impactor = (() => {
     M.wear[i] = Math.min(1.1, M.wear[i] + t * (r.mat.ai + 0.012) / (BARLIFE / NB * 0.56) * k * 0.55);
     if (r.mat.soil) { b.vx = tx * 1800 + nx * 700; b.vy = ty * 1800 + ny * 700; sim.crumble(b, x, y, 1, 200); return; }
     // a stone between a bar and the lip of an apron has nowhere to go: it is sheared off there
-    let need = 1; for (const A of M.ap) { const c = Math.cos(A.b.a), s = Math.sin(A.b.a), px = A.H.x + A.tip.x * c - A.tip.y * s, py = A.H.y + A.tip.x * s + A.tip.y * c, gap = Math.hypot(px - C.x, py - C.y); if (q.rmax > gap - 3 && Math.hypot(b.x - px, b.y - py) < r.rad + 46) { need = 0.3; r.lip = A; } }
+    let need = 1; for (const A of M.ap) { const c = Math.cos(A.b.a), s = Math.sin(A.b.a), px = A.H.x + A.tip.x * c - A.tip.y * s, py = A.H.y + A.tip.x * s + A.tip.y * c, gap = Math.hypot(px - C.x, py - C.y); if (q.rmax > gap - 3 && Math.hypot(b.x - px, b.y - py) < r.rad + 46) { need = 0.45; r.lip = A; } }
     const out = 0.22 + 0.3 * sim.rng(); throwAt(b, vb * (0.86 + 0.2 * sim.rng()) * (0.55 + 0.45 * pen), tx, ty, nx, ny, out); b.w = (sim.rng() - 0.6) * 26;
     const E = 0.5 * m * dv * dv * 0.45 * eff;
-    if (!hurt(sim, b, E, x, y, need, 1 + 0.02 * dv) && need < 1 && E < 60 * m) r.lip.v = Math.max(r.lip.v, 3);   // cannot break it: the apron gives way
+    if (!hurt(sim, b, E, x, y, need, 1 + 0.02 * dv) && need < 1 && E < 12 * m) r.lip.v = Math.max(r.lip.v, 3);   // cannot break it: the apron gives way
   }
   // blow energy adds up in a stone until it is enough to halve it (Bond); a hard blow gives more and smaller pieces
   function hurt(sim, b, E, x, y, need, dust) {
