@@ -64,13 +64,13 @@ class MachineSim extends Sim {
     for (const k in o) if (G[k] && typeof G[k] === 'object') { for (const q in G[k]) if (!(q in o[k])) delete G[k][q]; Object.assign(G[k], o[k]); } else G[k] = o[k];
     if (MachineSim.live === this) MachineSim.live = null; if (this.onGone) this.onGone(); this.listeners.length = 0;
   }
-  rock() { let t = 0; for (const [, w] of this.dep) t += w; let r = this.rng() * t; for (const [k, w] of this.dep) if ((r -= w) <= 0) { return this.mod.soft ? weathered(MATS[k]) : MATS[k]; } return this.mod.soft ? weathered(MATS[this.dep[0][0]]) : MATS[this.dep[0][0]]; }
+  rock() { let t = 0; for (const [, w] of this.dep) t += w; let r = this.rng() * t; for (const [k, w] of this.dep) if ((r -= w) <= 0) { return this.mod.soft && !this.pile ? weathered(MATS[k]) : MATS[k]; } return this.mod.soft && !this.pile ? weathered(MATS[this.dep[0][0]]) : MATS[this.dep[0][0]]; }
   // the operator's tools (hand.js): the machine's own opening, if it has said where it is
   // ---------- feed ----------
   batch(part = 1, big = 1) {
     const T = this.tier, items = [], mat = this.rock(), [lo, hi, x50] = Stone.fed(T.feedMm, this.feed).map(v => v * big); let a = 0;
     const want = part * T.loadA * (0.85 + 0.3 * this.rng()) * clamp(this.set.feed / 300, 0.7, 1.9);   // the faster the feeder, the more the driver brings
-    while (a < want && items.length < 60) { const x = clamp(x50 * Math.pow(-Math.log(1 - this.rng() * 0.999) / Math.LN2, 1 / 1.7), lo, hi); items.push({ mm: x, mat }); a += x * x; }
+    while (a < want && items.length < (this.mod.loadN || 60)) { const x = clamp(x50 * Math.pow(-Math.log(1 - this.rng() * 0.999) / Math.LN2, 1 / 1.7), lo, hi); items.push({ mm: x, mat }); a += x * x; }
     return items;
   }
   addRock(poly, x, y, a, mat, o) {
