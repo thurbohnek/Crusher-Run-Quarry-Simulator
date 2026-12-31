@@ -1028,7 +1028,7 @@ const Career = (() => {
   // ---------- maintenance ----------
   // the gap is set with shims behind the toggle plate: from then on it opens by what wears off the teeth (Machine.opened, mm)
   function setCss(s, v) { s.css = v; s.gap0 = Machine.wornGap(s); return 'ok'; }
-  const gapOff = (s) => { const o = s.up && s.up.hydro ? 0 : Machine.opened(s); return o >= Math.max(2, s.css * 0.025) ? o : 0; };   // (told early: two or three shifts are enough to turn 0/120 into 0/250. A player, 31.12)
+  const gapOff = (s, worn) => { const o = s.up && s.up.hydro ? 0 : Machine.opened(s); return o >= (worn ? Math.max(5, s.css * 0.06) : Math.max(2, s.css * 0.025)) ? o : 0; };   // (told early: two or three shifts are enough to turn 0/120 into 0/250. A player, 31.12. worn: so much that it counts as a worn part, wornParts)
   function turnPlates(s, which) {
     const k = which === 'M' ? 'wearM' : 'wearF', tk = which === 'M' ? 'turnedM' : 'turnedF';
     if (!s[k] || s[tk]) return 'no';
@@ -1409,7 +1409,7 @@ const Career = (() => {
   function wornParts(s) {
     const o = [], pc = (v) => Math.round(v * 100) + ' %', pl = plateLife(s);
     if (s.vbelt < 0.3) o.push({ id: 'vbelt', text: `The V-belts are worn (${pc(s.vbelt)}). They slip and the jaw loses power.` });
-    { const g = gapOff(s); if (g) o.push({ id: 'gap', text: `The teeth have worn and the gap has opened to ${Math.round(s.css + g)} mm. It was set to ${s.css} mm.` }); }
+    { const g = gapOff(s, true); if (g) o.push({ id: 'gap', text: `The teeth have worn and the gap has opened to ${Math.round(s.css + g)} mm. It was set to ${s.css} mm.` }); }
     if (pl < 0.22) o.push({ id: 'plates', text: `The jaw teeth are blunt (${pc(pl)}). They need more motor power.` });
     if (s.bearing < 0.3) o.push({ id: 'bearing', text: `The bearings are worn (${pc(s.bearing)}). The jaw loses force.` });
     return o;

@@ -640,9 +640,9 @@
   function jawNowHTML() { return save.jaws && Career.machineToday(save) !== 'cone' ? `<div class="jawnow" id="jawNow"><span><b>Jaw in use: ${TIERS[save.tier].name}</b><small>${truckNow()}</small></span><button class="btn sm" id="bJawNow">Change</button></div>` : ''; }
   // the teeth have worn the gap open: said at the Start button, with the one tap that puts it right
   function gapNowHTML() { const g = Career.machineToday(save) !== 'cone' && Career.gapOff(save); return g ? `<div class="jawnow" id="gapNow"><span><b>Worn open to ${Math.round(save.css + g)} mm</b></span><button class="btn sm pri" id="bGapNow">Set back to ${save.css} mm</button></div>` : ''; }
-  // in the shift: the product has become coarser than yesterday's with the same setting, because of that (lastCss: with what the wear had opened it by)
+  // in the shift: the product has become coarser than yesterday's with the same setting, because of that (lastCss: with what the wear had opened it by. No wider than it was then, as after it has been set back: something else made it coarser)
   function gapTold(main) {
-    const a = PRODUCTS[save.lastMain], b = PRODUCTS[main], g = Machine.opened(save); if (sim.D.gapTold || save.up.sikt || save.up.hydro || !a || !b || !(b.top > a.top) || !(Math.abs(save.lastCss - save.css) <= g + 0.5) || g < 1.5 || sim.D.tonnes < Career.paceT(save) * 0.2) return;
+    const a = PRODUCTS[save.lastMain], b = PRODUCTS[main], g = Machine.opened(save); if (sim.D.gapTold || save.up.sikt || save.up.hydro || !a || !b || !(b.top > a.top) || !(Math.abs(save.lastCss - save.css) <= g + 0.5) || g < 1.5 || save.css + g <= save.lastCss || sim.D.tonnes < Career.paceT(save) * 0.2) return;
     sim.D.gapTold = 1; notice({ title: b.name, text: [`The teeth have worn and the gap has opened to ${Math.round(save.css + g)} mm. It was set to ${save.css} mm.`], kind: 'warn', snd: 'click', ms: 9 });
   }
   // another jaw into use, and what that means for the orders he has taken
