@@ -1227,7 +1227,7 @@ texts: {
 'The sorting grapple is on.': 'La pinza selezionatrice è accesa.',
 'The order': "L'ordine",
 "Estimates come from your average output and last shift's grading. Rock type, worn plates and how full you keep the jaw change it a little.": "Le stime vengono dalla tua produzione media e dalla granulometria dell'ultimo turno. Tipo di roccia, piastre consumate e quanto tieni pieno il frantoio le cambiano un po'.",
-'Your screening plant splits the unscreened mix into sizes. You no longer make {0}.': 'Il tuo impianto di vagliatura divide il misto in pezzature. Non produci più {0:low}.',
+'This jaw cannot make {0}.': 'Questo frantoio a mascelle non può produrre: {0}.',
 'Your secondary crusher turns this into finer products. You no longer make {0}.': 'Il tuo frantoio secondario ne fa prodotti più fini. Non produci più {0:low}.',
 'Cancel it: only what is in stock can go to this order.': "Annullalo: a questo ordine può andare solo quello che c'è a cumulo.",
 'Decline it: only what is in stock can go to this order.': "Rifiutalo: a questo ordine può andare solo quello che c'è a cumulo.",
@@ -1305,7 +1305,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': "Frantuma.¦ A mano non consegni niente. Dopo ogni turno il prodotto giusto va da solo ai tuoi ordini, partendo dal primo dell'elenco.",
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': "Occhio alla scadenza.¦ Il ritardo costa il 4% al giorno, e dopo tre giorni di ritardo l'ordine è annullato. Gli straordinari contano per lo stesso giorno.",
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 vuol dire pietre fino a 90 mm. A 90 mm questo frantoio fa 0/120: troppo grosso. Metti 70 mm, fai due turni normali ed è consegnato.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Un impianto di vagliatura cambia quello che vendi.¦ Da 0/63 a 0/250 tutto viene diviso in 0/32, 32/63 e 63/120. Un frantoio a cono ne fa graniglia. Completa i vecchi ordini prima di comprare.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Un impianto di vagliatura cambia quello che vendi.¦ Da 0/63 a 0/250 tutto viene diviso in 0/32, 32/63 e 63/120. Un frantoio a cono ne fa graniglia. Per un turno da 0/63 a 0/250 scegli «Tutto in un cumulo» vicino al pulsante di inizio.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ dice quanto è piatta la graniglia. Se è troppo piatta è pagata il 20% in meno, ma conta lo stesso.',
 
 // ---------- when nothing happens ----------
@@ -2161,7 +2161,7 @@ texts: {
 'To cancel this one costs {n0} and some reputation.': "Annullare questo costa {n0} e un po' di fama.",
 'You can cancel this one for free.': 'Questo puoi annullarlo gratis.',
 'Or choose Sell it for a shift: then you make 0/32 again.': 'Oppure scegli «Vendila» per un turno: così produci di nuovo 0/32.',
-'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.': "I tuoi ordini sono a posto. D'ora in poi accetta richieste di 0/32, 32/63 e 63/120. Non produci più da 0/63 a 0/250.",
+'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': "I tuoi ordini sono a posto. D'ora in poi accetta richieste di 0/32, 32/63 e 63/120. Per un turno da 0/63 a 0/250 scegli «Tutto in un cumulo» vicino al pulsante di inizio.",
 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.': "I tuoi ordini sono a posto. D'ora in poi accetta richieste di 0/4, 4/8, 8/16 e 16/32.",
 'This is what an order needs.': 'Ecco cosa serve a un ordine.',
 '✓ is fine.': '✓ va bene.',
@@ -2208,7 +2208,7 @@ texts: {
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Ogni piastra si può girare una volta. Dopo, comprane di nuove in «Officina».',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Senza vaglio, tutta la pietra va in un solo cumulo. Si vende secondo le pietre più grosse: 0/63, 0/90, 0/120 o 0/250.',
 'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Con il vaglio, la stessa pietra si divide in 0/32, 32/63 e 63/120. Sopra i 120 mm si vende come roccia abbattuta.',
-'You no longer make 0/63 to 0/250 then. Finish those orders before you buy the screen.': 'Allora non produci più da 0/63 a 0/250. Finisci quegli ordini prima di comprare il vaglio.',
+'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Per un turno da 0/63 a 0/250 scegli «Tutto in un cumulo» vicino al pulsante di inizio. Allora niente viene vagliato e niente va al cono.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Il mercato prende solo una certa quantità di ogni prodotto al giorno. Con tre prodotti puoi vendere di più.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Il cono frantuma ancora una volta la pietra grossa. Da 32/63 in su diventa 0/4, 4/8, 8/16 e 16/32.',
 'The fine stone from the jaw is split the same way, so you no longer make 0/32.': 'La pietra fine delle mascelle si divide allo stesso modo, quindi non produci più 0/32.',
@@ -2250,4 +2250,17 @@ texts: {
 'Orders need': 'Manca agli ordini',
 'Nothing in stock, and nothing made yet today.': 'Niente nel cumulo, e oggi non hai ancora prodotto nulla.',
 'Orders need: what is missing after stock and today are counted.': 'Manca agli ordini: quello che manca contando il cumulo e la produzione di oggi.',
+
+// ---------- past the screens (31.12.2026) ----------
+'All in one pile': 'Tutto in un cumulo',
+'Screen it': 'Vaglia',
+'The screens split your stone into sizes.': 'Il vaglio divide la tua pietra in pezzature.',
+'Nothing is screened. At this gap you make {0}.': 'Niente viene vagliato. Con questa apertura produci: {0}.',
+'The screens split your stone now. This order wants it unscreened': 'Ora il vaglio divide la tua pietra. Questo ordine la vuole non vagliata',
+'All your stone goes in one pile now. This order wants it screened': 'Ora tutta la tua pietra va in un solo cumulo. Questo ordine la vuole vagliata',
+'Choose All in one pile, then run a shift.': 'Scegli «Tutto in un cumulo», poi fai un turno.',
+'Choose Screen it, then run a shift.': 'Scegli «Vaglia», poi fai un turno.',
+'Today all your stone goes in one pile. Choose Screen it before the next shift.': 'Oggi tutta la tua pietra va in un solo cumulo. Scegli «Vaglia» prima del prossimo turno.',
+'The screens split your stone today. Choose All in one pile before the next shift.': 'Oggi il vaglio divide la tua pietra. Scegli «Tutto in un cumulo» prima del prossimo turno.',
+'{0} is not screened. For a shift on this order, choose All in one pile at the Start button.': 'Non vagliato: {0}. Per un turno su questo ordine scegli «Tutto in un cumulo» vicino al pulsante di inizio.',
 } });

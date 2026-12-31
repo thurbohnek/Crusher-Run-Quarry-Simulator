@@ -12,7 +12,7 @@ function career(tier, up, seed) {
   while (s.day <= 155) {
     s.money = 1e8; s.neg = 0; s.tender = null; s.wearM = s.wearF = null; s.plates0 = 0.3; s.bearing = s.vbelt = 1; C.grease(s); if (s.offersDay !== s.day && s.offers.length < 2) C.genOffers(s);
     for (const f of s.offers) if (!seen.has(f.id) && !f.need && f.key !== 'armour' && !f.frameOf) { seen.add(f.id); const k = C.checklist(Object.assign({}, s, { contracts: [] }), f); o.off++; if (k.shifts <= k.days) o.can++; o.min = Math.min(o.min, f.t / s.prodAvg); }
-    for (const f of s.offers.slice()) { if (f.need || f.grand) continue; const k = C.checklist(s, f); if (k.state === 'ok' || (k.state === 'do' && !f.frameOf)) C.acceptOffer(s, f.id); }
+    for (const f of s.offers.slice()) { if (f.need || f.grand || C.runAs(s, f.key) !== s) continue; const k = C.checklist(s, f); if (k.state === 'ok' || (k.state === 'do' && !f.frameOf)) C.acceptOffer(s, f.id); }
     if (!s.up.sikt) { const w = s.contracts.find(c => C.checklist(s, c).css !== s.css); if (w) s.css = C.checklist(s, w).css; }
     const t = AVG[tier] * (0.75 + r() * 0.5), H = C.gradingAt(Object.assign({}, s, { lastHist: null }), s.css).map(v => v * t), dep = C.deposit(s), W = Object.values(dep).reduce((a, b) => a + b, 0);
     const rep = C.endDay(s, { tonnes: t, hist: Float64Array.from(H), byMat: Object.fromEntries(Object.entries(dep).map(([k, v]) => [k, v / W * t])), kWh: t, crushes: 0, blows: 0, spalls: 0, splits: 0, trips: 0, toggles: 0, fedT: t * 1.05, jamT: 0, scrap: 0, runT: 100 }, null);

@@ -547,7 +547,8 @@ class Sim {
   // of this jaw (80 t of it drawn) fills it up. The sign says the tonnes
   pileTons() { const t = this.pileT || 0, v = this.pileSee; return v === undefined || v > t || t - v > 60 ? t : v; }
   pileDrawn() { return this.pileTons() * Math.min(1, 80 / ((Array.isArray(this.tier.cap) ? this.tier.cap[1] : this.tier.cap || 250) * 8)); }
-  pileShare() { const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
+  get past() { return !!(this.save && this.save.bypass && this.up.sikt); }   // his choice in the office: past the screens, all in one pile (Career.past)
+  pileShare() { if (this.past) return [0, 0, 1]; const h = this.D.hist, a = h[0] + h[1] + h[2] + h[3], b = h[4]; let c = 0; for (let i = 5; i < h.length; i++) c += h[i]; const n = a + b + c; return n > 1e-6 ? [a / n, b / n, c / n] : [1 / 3, 1 / 3, 1 / 3]; }   // 0/32, 32/63, over 63
   pileGrow(dt) { const t = this.pileT || 0, v = this.pileTons(); this.pileSee = v + (t - v) * Math.min(1, dt * 2); }
   pileShape() {
     const st = this.stacker(), mm = this.mmpx, V = this.pileDrawn() * (this.up.sikt ? this.pileShare()[2] : 1) / 1.6;   // m³ (bulk 1.6 t/m³). With a screening plant the smaller sizes lie in piles of their own (render.js)
@@ -562,7 +563,7 @@ class Sim {
       r = Math.min(Math.sqrt(3 * V / (Math.PI * h)), rf * 1.08); top = Math.max(0, r - rf); stockV = Math.max(0, V - Vc * 1.2);
     }
     // the stock heap: a long, low windrow behind and left of the cone
-    const sh = Math.min(hMax * 1.15, Math.cbrt(3 * stockV * tan * tan / Math.PI)), sr = sh > 0 && !this.up.sikt ? Math.max(sh / tan, Math.min(stockV / Math.max(0.1, sh) / 2.2, sh / tan * 1.6)) : 0;
+    const sh = Math.min(hMax * 1.15, Math.cbrt(3 * stockV * tan * tan / Math.PI)), sr = sh > 0 && (!this.up.sikt || this.past) ? Math.max(sh / tan, Math.min(stockV / Math.max(0.1, sh) / 2.2, sh / tan * 1.6)) : 0;
     return { cx: st.cx, R: r * 1000 / mm, H: h * 1000 / mm, top: top * 1000 / mm, stock: { cx: st.cx - (r + sr * 0.8 + 1.5) * 1000 / mm, R: sr * 1000 / mm, H: sh * 1000 / mm, top: Math.max(0, sr - sh / tan) * 1000 / mm } };
   }
   // the scalpings heap beside the crusher (soil and fines from the scalper chute): soil stands steeper

@@ -464,9 +464,10 @@
     S.push({ el: null, pic: `<span class="lab">Before, each shift</span>${mixBars(Learn.before(save, id))}<span class="lab">Now, each shift</span>${mixBars(Learn.after(save, id))}`,
       text: sikt ? 'The same stone, sold in another way. The screen splits it by size, and each size is a product of its own.' : 'The coarse stone is crushed once more. The fine stone is split too, so you no longer make 0/32.' });
     if (!sikt && Career.hasCone(save)) { const m = Career.coarseMode(save); S.push({ pre: go('overview'), el: 'today', text: m === 'crew' ? 'The crew runs this crusher while you run the jaw. You can also save the coarse stone, and crush it yourself another day.' : m === 'save' ? 'The coarse stone is saved on a pile now. When there is enough, choose the crusher here and crush it yourself.' : 'The coarse stone is sold as it is now. Choose Save it for me, and you can crush it yourself.' }); }
-    const bad = Learn.lost(save), b = bad[0], good = save.contracts.find(c => !bad.includes(c)) || save.offers.find(o => Career.checklist(save, o).state !== 'cant');
-    if (b) { const C = Career.cancelTerms(save, b.id); S.push({ pre: go('orders'), el: card(b), text: `You no longer make ${PRODUCTS[b.key].name}. ${bad.length > 1 ? `${bad.length} of your orders ask for stone you no longer make.` : 'This order asks for it.'} Only what lies in stock can be delivered. ${C.fee ? `To cancel this one costs ${kr(C.fee)} and some reputation.` : 'You can cancel this one for free.'}${b.key === 'f032' && Career.hasCone(save) ? ' Or choose Sell it for a shift: then you make 0/32 again.' : ''}` }); }
-    else S.push({ pre: go('orders'), el: 'hReq', text: sikt ? 'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.' : 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.' });
+    const mix = sikt && save.contracts.find(c => Career.ALLIN.includes(c.key) && Career.checklist(save, c).past), bad = Learn.lost(save), b = mix || bad[0], good = save.contracts.find(c => !bad.includes(c)) || save.offers.find(o => Career.checklist(save, o).state !== 'cant');
+    if (mix) S.push({ pre: go('orders'), el: card(mix), text: `${PRODUCTS[mix.key].name} is not screened. For a shift on this order, choose All in one pile at the Start button.` });
+    else if (b) { const C = Career.cancelTerms(save, b.id); S.push({ pre: go('orders'), el: card(b), text: `You no longer make ${PRODUCTS[b.key].name}. ${bad.length > 1 ? `${bad.length} of your orders ask for stone you no longer make.` : 'This order asks for it.'} Only what lies in stock can be delivered. ${C.fee ? `To cancel this one costs ${kr(C.fee)} and some reputation.` : 'You can cancel this one for free.'}${b.key === 'f032' && Career.hasCone(save) ? ' Or choose Sell it for a shift: then you make 0/32 again.' : ''}` }); }
+    else S.push({ pre: go('orders'), el: 'hReq', text: sikt ? 'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.' : 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.' });
     const fi = !sikt && save.contracts.concat(save.offers).find(o => o.fi && o !== b), flat = fi && `FI ≤ ${fi.fi} is a limit for flat stones. Flatter ones are paid 20% less.`;
     if (good) S.push({ pre: go('orders'), el: card(good), text: (save.contracts.includes(good) ? 'This is what an order needs. ✓ is fine. ✕ is what to change, often with a button that does it for you.' : 'You can make this one. Tap a request, and you see all it needs before you accept it.') + (fi === good && flat ? ' ' + flat : '') });
     if (fi && fi !== good) S.push({ pre: go('orders'), el: card(fi), text: flat });
@@ -603,7 +604,7 @@
         <div class="tabs" role="tablist" id="tabsBar">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
       </div>
       <div class="pad" id="tabBody"></div>
-      <div class="foot${Career.hasCone(save) ? " td" : ""}">${todayHTML()}${jawNowHTML()}${gapNowHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
+      <div class="foot${todayHTML() ? " td" : ""}">${todayHTML()}${jawNowHTML()}${gapNowHTML()}${noOrderHTML()}<button class="btn pri" id="bShift">${save.hist.length ? 'Start shift · 07:00' : 'Start first shift · 07:00'}</button></div>`;
     I18N.flush();
     ov.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderOffice(); });
     toastPlace();
@@ -619,19 +620,25 @@
   }
   // ---------- today: the jaw or the cone, what happens to the coarse stone, which pile (docs/CONE-SHIFT.md). Only with a cone ----------
   const COARSE = [['crew', 'Crew crushes it', 'The crew runs the cone while you run the jaw.'], ['save', 'Save it for me', 'Stone your cone can take goes on the piles, for a shift at the cone.'], ['sell', 'Sell it', 'The coarse stone is sold as it is.']];
+  // the screens or past them: every owner of a screening plant has this choice for his days at the jaw (Career.past)
+  const PASTT = 'All in one pile', pastNote = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return `Nothing is screened. At this gap you make ${PRODUCTS[m[0]].name}.`; };
+  const pastBtn = (on) => `<button class="btn sm ${on ? 'pri' : ''}" id="tdPast" data-past="1" aria-pressed="${on}">${PASTT}</button>`;
   function todayHTML() {
-    if (!Career.hasCone(save)) return '';
+    const by = Career.past(save);
+    if (!Career.hasCone(save)) return !save.up.sikt || tab !== 'overview' ? '' : `<div class="today" id="today"><div class="tds"><button class="btn sm ${by ? '' : 'pri'}" data-past="0" aria-pressed="${!by}">Screen it</button>${pastBtn(by)}</div><span class="tdn">${by ? pastNote() : 'The screens split your stone into sizes.'}</span></div>`;
     const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 20), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto, open = tab === 'overview';
     const pick = (k, t, d, off) => `<button class="tdb ${at === k ? 'on' : ''}" data-at="${k}" ${off ? 'aria-disabled="true"' : ''} aria-pressed="${at === k}"><b>${t}</b><span>${d}</span></button>`;
     return `<div class="today" id="today"><span class="lab">Today</span><div class="tdr">${pick('jaw', 'Jaw', 'Crush rock from the face')}${pick('cone', Career.isHsi(save) ? 'Impact' : 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `Crush ${tt(c.t)} t into chippings`, !!no)}</div>`
       + (!open ? '' : at === 'cone' ? `<div class="tds" id="tdPile">${Career.piles(save).filter(p => P.some(q => q.key === p.key)).map(p => `<button class="btn sm ${p.key === P[0].key ? 'pri' : ''}" aria-pressed="${p.key === P[0].key}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${CONES3[p.need]}`).join(' · ')}</span>` : '')
-        : `<div class="tds" id="tdCoarse">${COARSE.map(([k, t]) => `<button class="btn sm ${m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('')}</div><span class="tdn">${COARSE.find(x => x[0] === m)[2]}${m === 'save' && P.length ? ` ${tt(P.reduce((a, p) => a + p.t, 0))} t waits.` : ''}</span>`) + '</div>';
+        : `<div class="tds four" id="tdCoarse">${COARSE.map(([k, t]) => `<button class="btn sm ${!by && m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('')}${pastBtn(by)}</div><span class="tdn">${by ? pastNote() : COARSE.find(x => x[0] === m)[2]}${!by && m === 'save' && P.length ? ` ${tt(P.reduce((a, p) => a + p.t, 0))} t waits.` : ''}</span>`) + '</div>';
   }
+  const setPast = (on) => { if (Career.past(save) !== on) studioEv('past-screens', { on: on ? 1 : 0 }); Career.setPast(save, on); };
   function wireToday(ov) {
     const go = () => { Career.store(save); Sound.ui('click'); renderOffice(); setTimeout(prepIdle, 300); };
     ov.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const k = b.dataset.at, no = k === 'cone' ? Career.coneNo(save) : ''; if (no) { toastNow(no, 4200, 'bad'); return; } if (k === 'cone') save.at = 'cone'; else delete save.at; go(); });
     ov.querySelectorAll('[data-pile]').forEach(b => b.onclick = () => { save.pile = b.dataset.pile; go(); });
-    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow('The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; go(); });
+    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow('The crew needs feed control on the cone. Buy it in Equipment, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; Career.setPast(save, false); go(); });
+    ov.querySelectorAll('[data-past]').forEach(b => b.onclick = () => { if (!tapOk()) return; setPast(b.dataset.past === '1'); go(); });
   }
   // with several jaws: which one runs today, and with which truck
   // the day runs fast, so one tip on the screen stands for many trips: said as trips × what the truck carries
@@ -640,9 +647,10 @@
   function jawNowHTML() { return save.jaws && Career.machineToday(save) !== 'cone' ? `<div class="jawnow" id="jawNow"><span><b>Jaw in use: ${TIERS[save.tier].name}</b><small>${truckNow()}</small></span><button class="btn sm" id="bJawNow">Change</button></div>` : ''; }
   // the teeth have worn the gap open: said at the Start button, with the one tap that puts it right
   function gapNowHTML() { const g = Career.machineToday(save) !== 'cone' && Career.gapOff(save); return g ? `<div class="jawnow" id="gapNow"><span><b>Worn open to ${Math.round(save.css + g)} mm</b></span><button class="btn sm pri" id="bGapNow">Set back to ${save.css} mm</button></div>` : ''; }
+  const splits = () => save.up.sikt && !Career.past(save);   // his jaw's stone goes through the screens today
   // in the shift: the product has become coarser than yesterday's with the same setting, because of that (lastCss: with what the wear had opened it by. No wider than it was then, as after it has been set back: something else made it coarser)
   function gapTold(main) {
-    const a = PRODUCTS[save.lastMain], b = PRODUCTS[main], g = Machine.opened(save); if (sim.D.gapTold || save.up.sikt || save.up.hydro || !a || !b || !(b.top > a.top) || !(Math.abs(save.lastCss - save.css) <= g + 0.5) || g < 1.5 || save.css + g <= save.lastCss || sim.D.tonnes < Career.paceT(save) * 0.2) return;
+    const a = PRODUCTS[save.lastMain], b = PRODUCTS[main], g = Machine.opened(save); if (sim.D.gapTold || splits() || save.up.hydro || !a || !b || !(b.top > a.top) || !(Math.abs(save.lastCss - save.css) <= g + 0.5) || g < 1.5 || save.css + g <= save.lastCss || sim.D.tonnes < Career.paceT(save) * 0.2) return;
     sim.D.gapTold = 1; notice({ title: b.name, text: [`The teeth have worn and the gap has opened to ${Math.round(save.css + g)} mm. It was set to ${save.css} mm.`], kind: 'warn', snd: 'click', ms: 9 });
   }
   // another jaw into use, and what that means for the orders he has taken
@@ -820,7 +828,7 @@
   // ---------- what an order needs: the checklist from Career.checklist, green or red, with a button that fixes it ----------
   const verdict = (k) => k.big ? '<span class="chip off">Too big for you now</span>' : ({ ok: '<span class="chip run">You can make it</span>', do: '<span class="chip warn">Change one thing</span>', late: '<span class="chip warn">Tight on time</span>', cant: '<span class="chip off">Not with this plant</span>' }[k.state]);
   function needsHTML(k) {
-    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.at ? 'at:' + a.at : a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : 'sort:' + a.sort}">${a.at ? 'Run the cone' : a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : 'Fix it'}</button>`;
+    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.at ? 'at:' + a.at : a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : a.past !== undefined ? 'past:' + (a.past ? 1 : 0) : 'sort:' + a.sort}">${a.at ? 'Run the cone' : a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : a.past !== undefined ? a.past ? PASTT : 'Screen it' : 'Fix it'}</button>`;
     return `<div class="need"><div class="lab">What you need</div>${k.rows.map(r => `<div class="nr ${r.ok ? 'ok' : 'no'}"><i aria-label="${r.ok ? 'in order' : 'missing'}">${r.ok ? '✓' : '✕'}</i><span>${esc(r.text)}</span>${btn(r.act)}</div>`).join('')}
       <div class="nx"><b>Next</b><span>${esc(k.next.text)}</span></div>${k.next.jaw !== undefined ? `<div class="row"><button class="btn sm pri" data-fix="jaw:${k.next.jaw}">Use the ${TIERS[k.next.jaw].name}</button></div>` : ''}</div>`;
   }
@@ -829,6 +837,7 @@
       const [a, v] = b.dataset.fix.split(':'); studioEv('order-fix', { k: b.dataset.fix });
       if (a === 'buy') { Sound.ui('click'); goShop(v); return; }
       if (a === 'jaw') { takeJaw(+v); return; }
+      if (a === 'past') { setPast(v === '1'); Career.store(save); Sound.ui('click'); renderOffice(); return; }
       if (a === 'css') { Career.setCss(save, +v); toast(save.up.hydro ? `Gap set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
       Sound.ui('click'); Career.store(save); redraw(); });
   }
@@ -851,7 +860,7 @@
       <h3>Example</h3><div class="card"><div class="t">County Highways</div><div class="row" style="justify-content:space-between"><span>Crusher run 0/90</span><b>300 t</b></div>${ex}
         <div class="d">0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.</div></div>
       <h3>Good to know</h3>
-      <div class="card"><div class="d"><b>A screening plant changes what you sell.</b> 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.</div>
+      <div class="card"><div class="d"><b>A screening plant changes what you sell.</b> 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.</div>
         <div class="d"><b>FI</b> is how flat the chippings are. Too flat is paid 20% less, but still counts.</div></div>`;
     const st = document.querySelector('#ovMain .sticktop'); $('bOdBack').style.top = (st ? st.offsetHeight : 0) + 'px'; $('bOdBack').onclick = back; $('ovMain').scrollTop = 0;
   }
@@ -896,7 +905,7 @@
     const needs = Career.gapNeeds(save), gapBar = () => { const q = needs[0], [a, b] = T.css, p = (v) => (v - a) / (b - a) * 100; return q ? `<div class="gzone"><i style="left:${p(q.lo).toFixed(1)}%;right:${(100 - p(q.hi)).toFixed(1)}%"></i></div>` : ''; };
     const all = needs.length > 1 && Math.max(...needs.map(q => q.lo)) <= Math.min(...needs.map(q => q.css)) ? Math.min(...needs.map(q => q.css)) : 0;   // one setting for every order
     const gapRows = () => needs.length ? needs.map((q, i) => { const w = save.css + Machine.opened(save) * (save.up.hydro ? 0 : 1), ok = w >= q.lo - 2 && w <= q.hi + 2; return `<div class="nr ${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '✕'}</i><span><b>${PRODUCTS[q.c.key].name}</b> <span class="spec">${q.c.cust}</span><br>${q.lo === q.hi ? `Gap ${q.lo} mm` : `Gap from ${q.lo} to ${q.hi} mm`}</span>${ok ? '' : `<button class="btn sm ${all ? '' : 'pri'}" data-gap="${q.css}">Set ${q.css} mm</button>`}</div>`; }).join('') + (all && Math.abs(save.css - all) > 2 && needs.some(q => save.css > q.hi + 2 || save.css < q.lo - 2) ? `<div class="nr"><span><b>${all} mm suits all of them</b></span><button class="btn sm pri" data-gap="${all}">Set ${all} mm</button></div>` : '') : `<div class="spec">${save.contracts.length ? 'None of your orders depend on the gap now.' : 'Accept an order, and you see here what to set.'}</div>`;
-    const makes = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return save.up.sikt ? 'makes mostly ' + PRODUCTS[m[0]].name : 'makes ' + PRODUCTS[m[0]].name; };
+    const makes = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return splits() ? 'makes mostly ' + PRODUCTS[m[0]].name : 'makes ' + PRODUCTS[m[0]].name; };
     el.innerHTML = `
       <h3>Jaw in use</h3>
       <div class="card" id="wsJaw"><div class="hd"><div><div class="t">${T.name}</div><div class="spec">Truck: ${truckNow()}</div>${save.jaws ? '<div class="d">Your other jaws keep their own plates, belts and spare parts.</div>' : ''}</div>${save.jaws ? '<button class="btn sm" id="bWsJaw">Change</button>' : ''}</div></div>
@@ -1139,7 +1148,7 @@
     el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
     if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
     el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
-    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(CONE_IDS.includes(id) ? 'Delivered and installed. To run it yourself, choose Cone before you start a shift.' : 'Delivered and installed.', CONE_IDS.includes(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); if (r === 'ok') setTimeout(tourCheck, 900); });
+    el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save).concat(Career.ALLIN), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(CONE_IDS.includes(id) ? 'Delivered and installed. To run it yourself, choose Cone before you start a shift.' : 'Delivered and installed.', CONE_IDS.includes(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); if (r === 'ok') setTimeout(tourCheck, 900); });
   }
   function tabBank(el) {
     const lim = Career.loanLimit(save);
@@ -2205,9 +2214,9 @@
     // straight from the jaw: the product and its D95. With a screening plant: the product you make most of and its share
     // of the day (the D95 is the jaw's, it says nothing about a screened product)
     const share = main ? Math.round(100 * main[1] / Math.max(1e-6, Object.values(prod).reduce((a, b) => a + b, 0))) : 0;
-    sim.pileName = main && !save.up.sikt ? (/0\/\d+/.exec(PRODUCTS[main[0]].name) || [''])[0] : '';   // the sign at the pile (render.js)
+    sim.pileName = main && !splits() ? (/0\/\d+/.exec(PRODUCTS[main[0]].name) || [''])[0] : '';   // the sign at the pile (render.js)
     if (main && !cn) gapTold(main[0]);
-    put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (save.up.sikt ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
+    put('hProd', !main ? 'waiting for rock …' : PRODUCTS[main[0]].name + (cn || splits() ? (share < 100 ? ' · ' + share + ' %' : '') : d95 && d95 < 9999 ? ' · D95 ' + d95 : ''));
     let val = 0; const qm = Career.quality(sim.D.byMat); for (const k in prod) val += prod[k] * Career.spotPrice(save, k, save.day) * qm;
     put('hKr', kr(val + now.other));
     if (atSta()) { staHud(); return; }

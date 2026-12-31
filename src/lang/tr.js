@@ -1222,7 +1222,7 @@ texts: {
 'The sorting grapple is on.': 'Ayırma kepçesi açık.',
 'The order': 'Sipariş',
 "Estimates come from your average output and last shift's grading. Rock type, worn plates and how full you keep the jaw change it a little.": 'Tahminler ortalama üretiminden ve son vardiyanın tane dağılımından gelir. Kaya türü, aşınmış astarlar ve çeneyi ne kadar dolu tuttuğun bunu biraz değiştirir.',
-'Your screening plant splits the unscreened mix into sizes. You no longer make {0}.': 'Elek tesisin elenmemiş karışımı boylara ayırıyor. Artık şunu üretmiyorsun: {0}.',
+'This jaw cannot make {0}.': 'Bu çeneli kırıcı bunu üretemez: {0}.',
 'Your secondary crusher turns this into finer products. You no longer make {0}.': 'Sekonder kırıcın bunu daha ince ürünlere çeviriyor. Artık şunu üretmiyorsun: {0}.',
 'Cancel it: only what is in stock can go to this order.': 'İptal et: bu siparişe yalnızca stoktaki gidebilir.',
 'Decline it: only what is in stock can go to this order.': 'Reddet: bu siparişe yalnızca stoktaki gidebilir.',
@@ -1300,7 +1300,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Kır.¦ Elle teslim edilecek bir şey yok. Her vardiyadan sonra doğru ürün, listenin başından başlayarak siparişlerine kendiliğinden gider.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Son teslimi izle.¦ Gecikme günde %4 tutar, üç gün gecikince sipariş iptal olur. Fazla mesai aynı güne sayılır.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90, 90 mm’ye kadar taş demektir. Bu kırıcı 90 mm’de 0/120 yapar: fazla iri. 70 mm’ye ayarla, iki normal vardiya kır, teslim edilir.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Elek tesisi sattığını değiştirir.¦ 0/63 ile 0/250 arası ürünler artık 0/32, 32/63 ve 63/120 olarak ayrılır. Konik kırıcı bunları mıcıra çevirir. Almadan önce eski siparişleri bitir.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Elek tesisi sattığını değiştirir.¦ 0/63 ile 0/250 arası ürünler artık 0/32, 32/63 ve 63/120 olarak ayrılır. Konik kırıcı bunları mıcıra çevirir. 0/63 ile 0/250 arası bir vardiya için başlat düğmesinin yanında “Hepsi tek yığına” seç.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ mıcırın ne kadar yassı olduğudur. Fazla yassıya %20 az ödenir ama yine de sayılır.',
 
 // ---------- orders during the shift, and none left ----------
@@ -2117,7 +2117,7 @@ texts: {
 'To cancel this one costs {n0} and some reputation.': 'Bunu iptal etmek {n0} ve biraz itibar tutar.',
 'You can cancel this one for free.': 'Bunu ücretsiz iptal edebilirsin.',
 'Or choose Sell it for a shift: then you make 0/32 again.': 'Ya da bir vardiya için Sat’ı seç: o zaman yine 0/32 üretirsin.',
-'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.': 'Siparişlerin iyi durumda. Bundan sonra 0/32, 32/63 ve 63/120 taleplerini al. Artık 0/63 ile 0/250 arasını üretmiyorsun.',
+'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Siparişlerin iyi durumda. Bundan sonra 0/32, 32/63 ve 63/120 taleplerini al. 0/63 ile 0/250 arası bir vardiya için başlat düğmesinin yanında “Hepsi tek yığına” seç.',
 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.': 'Siparişlerin iyi durumda. Bundan sonra 0/4, 4/8, 8/16 ve 16/32 taleplerini al.',
 'This is what an order needs.': 'Bir siparişin istediği budur.',
 '✓ is fine.': '✓ tamam demektir.',
@@ -2164,7 +2164,7 @@ texts: {
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Her astar bir kez çevrilebilir. Sonra Atölye’den yenilerini al.',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Eleksiz bütün taş tek yığına gider. En iri taşlarına göre satılır: 0/63, 0/90, 0/120 ya da 0/250.',
 'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Elekle aynı taş 0/32, 32/63 ve 63/120 olarak ayrılır. 120 mm üstü patlatılmış kaya olarak satılır.',
-'You no longer make 0/63 to 0/250 then. Finish those orders before you buy the screen.': 'O zaman 0/63 ile 0/250 arasını artık üretmezsin. Eleği almadan önce o siparişleri bitir.',
+'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': '0/63 ile 0/250 arası bir vardiya için başlat düğmesinin yanında “Hepsi tek yığına” seç. O zaman hiçbir şey elenmez ve koniğe bir şey gitmez.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Pazar her üründen günde ancak belli bir miktar alır. Üç ürünle daha çok satabilirsin.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Konik iri taşı bir kez daha kırar. 32/63 ve daha irisi 0/4, 4/8, 8/16 ve 16/32 olur.',
 'The fine stone from the jaw is split the same way, so you no longer make 0/32.': 'Çeneden çıkan ince taş da aynı şekilde ayrılır, bu yüzden artık 0/32 üretmezsin.',
@@ -2206,4 +2206,17 @@ texts: {
 'Orders need': 'Siparişlere gereken',
 'Nothing in stock, and nothing made yet today.': 'Stokta bir şey yok, bugün de henüz bir şey üretilmedi.',
 'Orders need: what is missing after stock and today are counted.': 'Siparişlere gereken: stok ve bugünkü üretim sayıldıktan sonra eksik kalan.',
+
+// ---------- past the screens (31.12.2026) ----------
+'All in one pile': 'Hepsi tek yığına',
+'Screen it': 'Elekten geçir',
+'The screens split your stone into sizes.': 'Elek taşını boylara ayırır.',
+'Nothing is screened. At this gap you make {0}.': 'Hiçbir şey elenmiyor. Bu açıklıkta ürettiğin: {0}.',
+'The screens split your stone now. This order wants it unscreened': 'Şimdi elek taşını ayırıyor. Bu sipariş elenmemiş istiyor',
+'All your stone goes in one pile now. This order wants it screened': 'Şimdi bütün taşın tek yığına gidiyor. Bu sipariş elenmiş istiyor',
+'Choose All in one pile, then run a shift.': '“Hepsi tek yığına” seç, sonra bir vardiya çalış.',
+'Choose Screen it, then run a shift.': '“Elekten geçir” seç, sonra bir vardiya çalış.',
+'Today all your stone goes in one pile. Choose Screen it before the next shift.': 'Bugün bütün taşın tek yığına gidiyor. Sonraki vardiyadan önce “Elekten geçir” seç.',
+'The screens split your stone today. Choose All in one pile before the next shift.': 'Bugün elek taşını ayırıyor. Sonraki vardiyadan önce “Hepsi tek yığına” seç.',
+'{0} is not screened. For a shift on this order, choose All in one pile at the Start button.': 'Elenmemiş ürün: {0}. Bu sipariş için bir vardiyada başlat düğmesinin yanında “Hepsi tek yığına” seç.',
 } });

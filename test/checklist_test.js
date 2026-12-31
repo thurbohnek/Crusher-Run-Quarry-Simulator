@@ -12,7 +12,7 @@ function D(s) {
 function company(i) {
   const s = C.newGame('T' + i); s.seed = i * 13 + 1; s.econ = r() < 0.8 ? 6 : 1; s.tier = int(0, s.econ > 1 ? 4 : 3); const T = TIERS[s.tier], u = s.up;
   s.css = T.css[0] + 5 * int(0, (T.css[1] - T.css[0]) / 5); s.day = int(1, 200); s.stats.days = s.day - 1; s.money = 1e9; s.rep = int(5, 100);
-  if (r() < 0.55) { u.sikt = true; if (r() < 0.65) { u[pick(['kjegle', 'hsi'])] = true; if (r() < 0.4) u.vsi = true; } }
+  if (r() < 0.55) { u.sikt = true; if (r() < 0.65) { u[pick(['kjegle', 'hsi'])] = true; if (r() < 0.4) u.vsi = true; } if (i % 3 === 0) s.bypass = true; }
   u.loader = int(0, 3); if (r() < 0.4) s.blastPlan = pick(['fine', 'coarse', 'xcoarse']);
   if (s.tier >= 2) { u.lines = int(0, 2); if (s.econ > 1 && r() < 0.4) { u.grapple = true; s.armourSort = pick(['over', 'big', 'off']); } }
   if (r() < 0.8) { s.prodAvg = Math.round([200, 700, 1800, 3500, 6000][s.tier] * (0.3 + r() * 1.4)); }
@@ -32,14 +32,14 @@ for (let i = 0; i < N; i++) {
   const set = k.rows.find(x => x.k === 'set'), kit = k.rows.find(x => x.k === 'kit');
   // 1. the shifts it promises (at the advised setting) are the shifts it takes. The average holds still when every day is alike
   if (k.state !== 'cant') {
-    const a = clone(s); if (k.sort) a.armourSort = k.sort; if (k.css !== a.css) { const h = C.gradingAt(a, k.css); a.lastHist = h; a.lastCss = k.css; a.css = k.css; }
+    const a = clone(s); if (k.past !== undefined) C.setPast(a, k.past); if (k.sort) a.armourSort = k.sort; if (k.css !== a.css) { const h = C.gradingAt(a, k.css); a.lastHist = h; a.lastCss = k.css; a.css = k.css; }
     if (!a.prodAvg) a.prodAvg = C.paceT(a); if (!a.lastHist) { a.lastHist = C.gradingAt(a, a.css); a.lastCss = a.css; }
     const R = run(a, o.id); count.shifts++;
     if ((k.shifts <= 12 ? k.shifts : 99) !== R.n) bad(`says ${k.shifts} shifts, endDay took ${R.n}`, s, o);
-    if (k.state === 'ok' !== (k.shifts <= o.due - s.day + 1 && k.css === s.css && !k.sort && (!set || set.ok))) bad('state ' + k.state, s, o);
+    if (k.state === 'ok' !== (k.shifts <= o.due - s.day + 1 && k.css === s.css && !k.sort && k.past === undefined && (!set || set.ok))) bad('state ' + k.state, s, o);
   }
   // 2. a red setting: what it makes now gives (nearly) nothing for the order, or a good deal less than the advised one
-  if (set && !set.ok && set.act && set.act.css) { count.css++; const a = C.usable(C.outlook(s), o.key), b = C.usable(C.outlook(s, set.act.css), o.key); if (!(b > a * 1.1 && b > 0.5)) bad(`advises ${set.act.css} mm: ${a} → ${b} t`, s, o); }
+  if (set && !set.ok && set.act && set.act.css) { count.css++; const a = C.usable(C.outlook(C.runAs(s, o.key)), o.key), b = C.usable(C.outlook(C.runAs(s, o.key), set.act.css), o.key); if (!(b > a * 1.1 && b > 0.5)) bad(`advises ${set.act.css} mm: ${a} → ${b} t`, s, o); }
   // 3. "you can't": alone in the book, real shifts give the order nothing but what is in stock, at any setting
   if (k.state === 'cant') { count.cant++; for (const css of [TIERS[s.tier].css[0], s.css, TIERS[s.tier].css[1]]) { const a = clone(s); a.css = css; if (!a.prodAvg) a.prodAvg = C.paceT(a); a.contracts = a.contracts.filter(c => c.id === o.id); const c = a.contracts[0], m0 = c.made; run(a, o.id, 1); const stock = Object.keys(s.stock).filter(x => C.fits(x, o.key)).reduce((x, y) => x + s.stock[y], 0); if (c.made - m0 > stock + 1) bad(`says no, but endDay delivered ${c.made - m0 - stock} t at ${css} mm`, s, o); } }
   // 4. missing equipment: buying the list, in order, is possible in the shop and makes the product

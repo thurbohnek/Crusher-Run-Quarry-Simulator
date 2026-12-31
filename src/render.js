@@ -1361,10 +1361,10 @@ const Render = (() => {
       ctx.strokeStyle = '#55585c'; ctx.lineWidth = Math.max(2, Pm(180)); ctx.beginPath(); ctx.moveTo(spots[k].x, spots[k].y); ctx.lineTo(c, ground - Math.max(sz.hh, Pm(600)) - Pm(200)); ctx.stroke();
       if (sz.r > 2) drawPile(sim, 'side' + k, c, sz.r, sz.hh, sz.r * 0.03, k ? [32, 45, 63] : (sim.up.kjegle || sim.up.hsi ? [2, 6, 16] : [2, 12, 32]), L, sim.weather && sim.weather.wet > 0.5);
       // what runs out of the chute, as long as something falls into the box
-      if (flow > 0) { const top = ground - Math.max(sz.hh, Pm(600)) - Pm(200), dr = ground - sz.hh - top, n = k ? 26 : 44, T = Math.sqrt(2 * Math.max(1, dr) / G9); ctx.fillStyle = rgb(mixc(pileColor(sim), [255, 255, 255], 0.3)); for (let i = 0; i < n; i++) { if ((i * 7 % n) / n >= flow) continue; const q = (t / T + i / n) % 1, u = Math.max(1.5 / (view.camZ * RS), Pm(k ? 26 : 13) * (0.7 + (i * 5 % 7) / 9)); ctx.fillRect(c + Pm(((i * 37) % 11 - 5) * 24) - q * Pm(70) - u, top + dr * q * q - u, u * 2, u * 2); } }
-      signs.push([c, ground, names[k], 2 - k, fr[k] * tons]);
+      if (flow > 0 && !sim.past) { const top = ground - Math.max(sz.hh, Pm(600)) - Pm(200), dr = ground - sz.hh - top, n = k ? 26 : 44, T = Math.sqrt(2 * Math.max(1, dr) / G9); ctx.fillStyle = rgb(mixc(pileColor(sim), [255, 255, 255], 0.3)); for (let i = 0; i < n; i++) { if ((i * 7 % n) / n >= flow) continue; const q = (t / T + i / n) % 1, u = Math.max(1.5 / (view.camZ * RS), Pm(k ? 26 : 13) * (0.7 + (i * 5 % 7) / 9)); ctx.fillRect(c + Pm(((i * 37) % 11 - 5) * 24) - q * Pm(70) - u, top + dr * q * q - u, u * 2, u * 2); } }
+      if (!sim.past) signs.push([c, ground, names[k], 2 - k, fr[k] * tons]);
     }
-    signs.push([P.cx, ground, names[2], 0, fr[2] * tons]);
+    if (!sim.past) signs.push([P.cx, ground, names[2], 0, fr[2] * tons]);   // (past the screens: one pile, with its own name)
     if (Yard.on(sim)) return;   // the cone, the impact crusher and the VSI stand in the tower behind
     if (sim.up.kjegle && !sim.up.cone) {
       // cone crusher beside the screen; the coarse stream goes through it and back to the screen
@@ -1574,10 +1574,10 @@ const Render = (() => {
     if (P.stock && P.stock.R > 2) {
       // the stock heap is the loader's work: a row of tipped heaps, each a cone at the angle of repose
       const S = P.stock, rc = S.H / Math.tan(36 * Math.PI / 180), n = clamp(Math.round(S.R / (rc * 0.7)), 1, 4);
-      for (let i = n - 1; i >= 0; i--) { const x = S.cx + S.R - rc - (n > 1 ? i * (2 * S.R - 2 * rc) / (n - 1) : S.R - rc), hh = S.H * (0.82 + 0.18 * ((i * 7 + 3) % 5) / 4); drawPile(sim, 'stock' + i, x, hh / Math.tan(36 * Math.PI / 180), hh, hh * 0.05, sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet); }
+      for (let i = n - 1; i >= 0; i--) { const x = S.cx + S.R - rc - (n > 1 ? i * (2 * S.R - 2 * rc) / (n - 1) : S.R - rc), hh = S.H * (0.82 + 0.18 * ((i * 7 + 3) % 5) / 4); drawPile(sim, 'stock' + i, x, hh / Math.tan(36 * Math.PI / 180), hh, hh * 0.05, sim.up.sikt && !sim.past ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet); }
     }
-    drawPile(sim, 'main', P.cx, P.R, P.H, Math.max(P.top, P.R * 0.03), sim.up.sikt ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet);
-    if (sim.up.sikt) drawScreenPlant(sim, L, P); else if (sim.pileName && P.H > 0) signs.push([P.cx, 1130, sim.pileName, 0, sim.pileTons()]);
+    drawPile(sim, 'main', P.cx, P.R, P.H, Math.max(P.top, P.R * 0.03), sim.up.sikt && !sim.past ? [63, 90, 120] : [4, 22, Math.round(css * 1.45)], L, wet);
+    if (sim.up.sikt) drawScreenPlant(sim, L, P); if ((!sim.up.sikt || sim.past) && sim.pileName && P.H > 0) signs.push([P.cx, 1130, sim.pileName, 0, sim.pileTons()]);
     if (sim.up.scalper) drawScalper(sim, L);
   }
   // scalper: a chute out of the side of the frame, and the heap of soil and fines under it
@@ -2121,7 +2121,7 @@ const Render = (() => {
     if (!faceC.has(faceK)) addJob('face|' + faceK, faceGen(save, weather), (c) => { settle(c); keep(faceC, faceK, () => c, layers.face); });
     if (!gravC.has(gravK)) addJob('grav|' + gravK, gravelGen(weather), (c) => { settle(c); keep(gravC, gravK, () => c, layers.gravel); });
     if (Look.on && !warmed) { warmed = true; addJob('warm', warmGen(), () => {}); }
-    const up = save.up || {}, sz = up.sikt ? [63, 90, 120] : [4, 22, Math.round((save.css || 80) * 1.45)];
+    const up = save.up || {}, sz = up.sikt && !save.bypass ? [63, 90, 120] : [4, 22, Math.round((save.css || 80) * 1.45)];
     const dep = Career.deposit(save); let t = 0, c = [0, 0, 0];
     for (const key in dep) { const m = MATS[key]; if (!m || m.steel || m.soil) continue; const w = dep[key], col = mixc(m.base, m.fresh, 0.55); c = c.map((v, i) => v + col[i] * w); t += w; }
     const cols = [[160, 156, 148]]; if (t > 0) cols.push(c.map(v => v / t));

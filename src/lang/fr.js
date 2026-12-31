@@ -1237,7 +1237,7 @@ texts: {
 'The sorting grapple is on.': 'Le grappin de tri est activé.',
 'The order': 'La commande',
 "Estimates come from your average output and last shift's grading. Rock type, worn plates and how full you keep the jaw change it a little.": 'Les estimations viennent de ta production moyenne et de la granulométrie du dernier poste. Le type de roche, des plaques usées et le remplissage des mâchoires les changent un peu.',
-'Your screening plant splits the unscreened mix into sizes. You no longer make {0}.': 'Ton crible sépare le mélange non criblé en plusieurs tailles. Tu ne fais plus {0:de}.',
+'This jaw cannot make {0}.': 'Ce concasseur à mâchoires ne peut pas faire : {0}.',
 'Your secondary crusher turns this into finer products. You no longer make {0}.': 'Ton concasseur secondaire en fait des produits plus fins. Tu ne fais plus {0:de}.',
 'Cancel it: only what is in stock can go to this order.': 'Annule-la : seul ce qui est en stock peut aller à cette commande.',
 'Decline it: only what is in stock can go to this order.': 'Refuse-la : seul ce qui est en stock peut aller à cette commande.',
@@ -1315,7 +1315,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Concasse.¦ Rien à livrer à la main. Après chaque poste, le bon produit part tout seul dans tes commandes, en commençant par le haut de la liste.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Surveille le délai.¦ Un retard coûte 4% par jour, et trois jours de retard annulent la commande. Les heures sup comptent pour le même jour.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90, ce sont des pierres jusqu’à 90 mm. À 90 mm, ce concasseur fait du 0/120 : trop gros. Règle 70 mm, concasse deux postes normaux, et c’est livré.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Un crible change ce que tu vends.¦ Du 0/63 au 0/250, tout est alors séparé en 0/32, 32/63 et 63/120. Un concasseur à cône en fait des gravillons. Termine les anciennes commandes avant d’acheter.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Un crible change ce que tu vends.¦ Du 0/63 au 0/250, tout est alors séparé en 0/32, 32/63 et 63/120. Un concasseur à cône en fait des gravillons. Pour un poste de 0/63 à 0/250, choisis « Tout en un tas » près du bouton de départ.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'Le FI¦, c’est l’aplatissement des gravillons. Trop plats, ils sont payés 20% de moins, mais ils comptent quand même.',
 
 // ---------- when nothing happens ----------
@@ -2171,7 +2171,7 @@ texts: {
 'To cancel this one costs {n0} and some reputation.': 'Annuler celle-ci coûte {n0} et un peu de renommée.',
 'You can cancel this one for free.': 'Tu peux annuler celle-ci sans frais.',
 'Or choose Sell it for a shift: then you make 0/32 again.': 'Ou choisis « La vendre » pour un poste : tu refais alors du 0/32.',
-'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.': 'Tes commandes vont bien. À partir de maintenant, prends les demandes de 0/32, 32/63 et 63/120. Tu ne fais plus de 0/63 à 0/250.',
+'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Tes commandes vont bien. À partir de maintenant, prends les demandes de 0/32, 32/63 et 63/120. Pour un poste de 0/63 à 0/250, choisis « Tout en un tas » près du bouton de départ.',
 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.': 'Tes commandes vont bien. À partir de maintenant, prends les demandes de 0/4, 4/8, 8/16 et 16/32.',
 'This is what an order needs.': 'Voici ce qu’il faut pour une commande.',
 '✓ is fine.': '✓ est bon.',
@@ -2218,7 +2218,7 @@ texts: {
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Chaque plaque peut être retournée une fois. Ensuite, achètes-en de nouvelles dans « Atelier ».',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Sans crible, toute la pierre va sur un seul tas. Elle se vend selon ses plus grosses pierres : 0/63, 0/90, 0/120 ou 0/250.',
 'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Avec un crible, la même pierre est séparée en 0/32, 32/63 et 63/120. Au-dessus de 120 mm, elle est vendue comme brut d’abattage.',
-'You no longer make 0/63 to 0/250 then. Finish those orders before you buy the screen.': 'Tu ne fais alors plus de 0/63 à 0/250. Termine ces commandes avant d’acheter le crible.',
+'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Pour un poste de 0/63 à 0/250, choisis « Tout en un tas » près du bouton de départ. Alors rien n’est criblé, et rien ne va au cône.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Le marché ne prend qu’une certaine quantité de chaque produit par jour. Avec trois produits, tu peux vendre plus.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Le cône concasse la pierre grossière une fois de plus. Le 32/63 et plus gros devient du 0/4, 4/8, 8/16 et 16/32.',
 'The fine stone from the jaw is split the same way, so you no longer make 0/32.': 'La pierre fine de la mâchoire est séparée de la même façon, donc tu ne fais plus de 0/32.',
@@ -2260,4 +2260,17 @@ texts: {
 'Orders need': 'Manque aux commandes',
 'Nothing in stock, and nothing made yet today.': 'Rien en stock, et rien de produit encore aujourd’hui.',
 'Orders need: what is missing after stock and today are counted.': 'Manque aux commandes : ce qui manque une fois comptés le stock et la production du jour.',
+
+// ---------- past the screens (31.12.2026) ----------
+'All in one pile': 'Tout en un tas',
+'Screen it': 'Cribler',
+'The screens split your stone into sizes.': 'Le crible sépare ta pierre en plusieurs tailles.',
+'Nothing is screened. At this gap you make {0}.': 'Rien n’est criblé. Avec ce réglage, tu fais : {0}.',
+'The screens split your stone now. This order wants it unscreened': 'Le crible sépare ta pierre en ce moment. Cette commande la veut non criblée',
+'All your stone goes in one pile now. This order wants it screened': 'Toute ta pierre va sur un seul tas en ce moment. Cette commande la veut criblée',
+'Choose All in one pile, then run a shift.': 'Choisis « Tout en un tas », puis fais un poste.',
+'Choose Screen it, then run a shift.': 'Choisis « Cribler », puis fais un poste.',
+'Today all your stone goes in one pile. Choose Screen it before the next shift.': 'Aujourd’hui, toute ta pierre va sur un seul tas. Choisis « Cribler » avant le prochain poste.',
+'The screens split your stone today. Choose All in one pile before the next shift.': 'Aujourd’hui, le crible sépare ta pierre. Choisis « Tout en un tas » avant le prochain poste.',
+'{0} is not screened. For a shift on this order, choose All in one pile at the Start button.': 'Non criblé : {0}. Pour un poste sur cette commande, choisis « Tout en un tas » près du bouton de départ.',
 } });

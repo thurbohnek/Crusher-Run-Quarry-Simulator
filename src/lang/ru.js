@@ -1235,7 +1235,7 @@ texts: {
 'The sorting grapple is on.': 'Сортировочный грейфер включён.',
 'The order': 'Заказ',
 "Estimates come from your average output and last shift's grading. Rock type, worn plates and how full you keep the jaw change it a little.": 'Это оценка по твоему среднему выпуску и фракциям прошлой смены. Порода, стёртые щёки и то, насколько полна дробилка, её немного меняют.',
-'Your screening plant splits the unscreened mix into sizes. You no longer make {0}.': 'Грохот делит смесь без рассева на фракции. Ты больше не делаешь {0:gen}.',
+'This jaw cannot make {0}.': 'Эта щековая дробилка не может сделать: {0}.',
 'Your secondary crusher turns this into finer products. You no longer make {0}.': 'Дробилка второй стадии делает из этого продукты мельче. Ты больше не делаешь {0:gen}.',
 'Cancel it: only what is in stock can go to this order.': 'Отмени его: в этот заказ пойдёт только то, что есть на складе.',
 'Decline it: only what is in stock can go to this order.': 'Откажись: в этот заказ пойдёт только то, что есть на складе.',
@@ -1313,7 +1313,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Дроби.¦ Вручную ничего отгружать не надо. После каждой смены нужный продукт сам уходит в заказы, начиная с верхнего.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Следи за сроком.¦ Опоздание стоит 4% в день, а через три дня заказ отменяется. Сверхурочные идут в счёт того же дня.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 — это камни до 90 мм. При 90 мм эта дробилка делает 0/120: слишком крупно. Поставь 70 мм, отработай две обычные смены, и заказ отгружен.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Грохот меняет то, что ты продаёшь.¦ Вместо 0/63 – 0/250 получаются 0/32, 32/63 и 63/120. Конусная дробилка делает из них мелкий щебень. Закрой старые заказы до покупки.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Грохот меняет то, что ты продаёшь.¦ Вместо 0/63 – 0/250 получаются 0/32, 32/63 и 63/120. Конусная дробилка делает из них мелкий щебень. Для смены с 0/63 – 0/250 выбери «Всё в одну кучу» у кнопки начала смены.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ — насколько щебень плоский. За слишком плоский платят на 20% меньше, но он всё равно засчитывается.',
 
 // ---------- when nothing happens ----------
@@ -2169,7 +2169,7 @@ texts: {
 'To cancel this one costs {n0} and some reputation.': 'Отмена этого заказа стоит {n0} и немного репутации.',
 'You can cancel this one for free.': 'Этот заказ можно отменить бесплатно.',
 'Or choose Sell it for a shift: then you make 0/32 again.': 'Или выбери «Продать» на одну смену: тогда снова будет 0/32.',
-'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.': 'С твоими заказами всё в порядке. Теперь бери запросы на 0/32, 32/63 и 63/120. От 0/63 до 0/250 ты больше не делаешь.',
+'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'С твоими заказами всё в порядке. Теперь бери запросы на 0/32, 32/63 и 63/120. Для смены с 0/63 – 0/250 выбери «Всё в одну кучу» у кнопки начала смены.',
 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.': 'С твоими заказами всё в порядке. Теперь бери запросы на 0/4, 4/8, 8/16 и 16/32.',
 'This is what an order needs.': 'Вот что нужно заказу.',
 '✓ is fine.': '✓ — всё в порядке.',
@@ -2216,7 +2216,7 @@ texts: {
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Каждую щеку можно перевернуть один раз. Потом купи новые в разделе «Мастерская».',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Без грохота весь камень идёт в одну кучу. Его продают по самым крупным камням: 0/63, 0/90, 0/120 или 0/250.',
 'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'С грохотом тот же камень делится на 0/32, 32/63 и 63/120. Камень больше 120 мм продаётся как горная масса.',
-'You no longer make 0/63 to 0/250 then. Finish those orders before you buy the screen.': 'Тогда ты больше не делаешь от 0/63 до 0/250. Закончи эти заказы, прежде чем покупать грохот.',
+'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Для смены с 0/63 – 0/250 выбери «Всё в одну кучу» у кнопки начала смены. Тогда ничего не рассеивается и ничего не идёт на конусную.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Рынок берёт в день лишь немного каждого продукта. С тремя продуктами можно продать больше.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Конусная дробит крупный камень ещё раз. Из 32/63 и крупнее выходит 0/4, 4/8, 8/16 и 16/32.',
 'The fine stone from the jaw is split the same way, so you no longer make 0/32.': 'Мелкий камень из щековой делится так же, поэтому ты больше не делаешь 0/32.',
@@ -2258,4 +2258,17 @@ texts: {
 'Orders need': 'Не хватает заказам',
 'Nothing in stock, and nothing made yet today.': 'На складе ничего нет, и сегодня ещё ничего не сделано.',
 'Orders need: what is missing after stock and today are counted.': 'Не хватает заказам: сколько ещё нужно с учётом склада и сегодняшней работы.',
+
+// ---------- past the screens (31.12.2026) ----------
+'All in one pile': 'Всё в одну кучу',
+'Screen it': 'Рассеивать',
+'The screens split your stone into sizes.': 'Грохот делит твой камень на фракции.',
+'Nothing is screened. At this gap you make {0}.': 'Ничего не рассеивается. При этой щели выходит: {0}.',
+'The screens split your stone now. This order wants it unscreened': 'Сейчас грохот делит твой камень. Этому заказу нужен камень без рассева',
+'All your stone goes in one pile now. This order wants it screened': 'Сейчас весь твой камень идёт в одну кучу. Этому заказу нужен рассеянный',
+'Choose All in one pile, then run a shift.': 'Выбери «Всё в одну кучу» и отработай смену.',
+'Choose Screen it, then run a shift.': 'Выбери «Рассеивать» и отработай смену.',
+'Today all your stone goes in one pile. Choose Screen it before the next shift.': 'Сегодня весь твой камень идёт в одну кучу. Перед следующей сменой выбери «Рассеивать».',
+'The screens split your stone today. Choose All in one pile before the next shift.': 'Сегодня грохот делит твой камень. Перед следующей сменой выбери «Всё в одну кучу».',
+'{0} is not screened. For a shift on this order, choose All in one pile at the Start button.': 'Без рассева: {0}. Для смены по этому заказу выбери «Всё в одну кучу» у кнопки начала смены.',
 } });

@@ -1233,7 +1233,7 @@ texts: {
 'The sorting grapple is on.': 'Chwytak sortujący jest włączony.',
 'The order': 'Zlecenie',
 "Estimates come from your average output and last shift's grading. Rock type, worn plates and how full you keep the jaw change it a little.": 'Szacunki opierają się na twojej średniej produkcji i uziarnieniu z ostatniej zmiany. Rodzaj skały, zużyte płyty i wypełnienie komory trochę je zmieniają.',
-'Your screening plant splits the unscreened mix into sizes. You no longer make {0}.': 'Przesiewacz dzieli nieprzesianą mieszankę na frakcje. Nie robisz już: {0}.',
+'This jaw cannot make {0}.': 'Ta kruszarka szczękowa tego nie zrobi: {0}.',
 'Your secondary crusher turns this into finer products. You no longer make {0}.': 'Kruszarka wtórna robi z tego drobniejsze produkty. Nie robisz już: {0}.',
 'Cancel it: only what is in stock can go to this order.': 'Anuluj je: na to zlecenie może pójść tylko to, co masz w zapasie.',
 'Decline it: only what is in stock can go to this order.': 'Odrzuć je: na to zlecenie może pójść tylko to, co masz w zapasie.',
@@ -1311,7 +1311,7 @@ texts: {
 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Krusz.¦ Niczego nie dostarczasz ręcznie. Po każdej zmianie właściwy produkt sam trafia na zlecenia, od góry listy.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Pilnuj terminu.¦ Spóźnienie kosztuje 4% dziennie, a po trzech dniach zlecenie przepada. Nadgodziny liczą się do tego samego dnia.',
 '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 to kamienie do 90 mm. Przy 90 mm ta kruszarka robi 0/120: za grubo. Ustaw 70 mm, krusz dwie zwykłe zmiany i gotowe.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Przesiewacz zmienia to, co sprzedajesz.¦ 0/63 do 0/250 dzieli się wtedy na 0/32, 32/63 i 63/120. Kruszarka stożkowa robi z nich grys. Skończ stare zlecenia, zanim kupisz.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Przesiewacz zmienia to, co sprzedajesz.¦ 0/63 do 0/250 dzieli się wtedy na 0/32, 32/63 i 63/120. Kruszarka stożkowa robi z nich grys. Na zmianę z 0/63 do 0/250 wybierz „Wszystko na hałdę” przy przycisku startu.',
 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ mówi, jak płaski jest grys. Za zbyt płaski płacą 20% mniej, ale i tak się liczy.',
 
 // ---------- when nothing happens ----------
@@ -2167,7 +2167,7 @@ texts: {
 'To cancel this one costs {n0} and some reputation.': 'Anulowanie tego kosztuje {n0} i trochę renomy.',
 'You can cancel this one for free.': 'To możesz anulować za darmo.',
 'Or choose Sell it for a shift: then you make 0/32 again.': 'Albo wybierz „Sprzedaj” na jedną zmianę: wtedy znów robisz 0/32.',
-'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.': 'Twoje zlecenia są w porządku. Od teraz bierz zapytania o 0/32, 32/63 i 63/120. Nie robisz już od 0/63 do 0/250.',
+'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Twoje zlecenia są w porządku. Od teraz bierz zapytania o 0/32, 32/63 i 63/120. Na zmianę z 0/63 do 0/250 wybierz „Wszystko na hałdę” przy przycisku startu.',
 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.': 'Twoje zlecenia są w porządku. Od teraz bierz zapytania o 0/4, 4/8, 8/16 i 16/32.',
 'This is what an order needs.': 'Tego wymaga zlecenie.',
 '✓ is fine.': '✓ jest w porządku.',
@@ -2214,7 +2214,7 @@ texts: {
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Każdą płytę można obrócić raz. Potem kup nowe w zakładce „Warsztat”.',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Bez przesiewacza cały kamień idzie na jedną hałdę. Sprzedaje się go według największych kamieni: 0/63, 0/90, 0/120 lub 0/250.',
 'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Z przesiewaczem ten sam kamień dzieli się na 0/32, 32/63 i 63/120. Kamień powyżej 120 mm sprzedaje się jako urobek.',
-'You no longer make 0/63 to 0/250 then. Finish those orders before you buy the screen.': 'Wtedy nie robisz już od 0/63 do 0/250. Skończ te zlecenia, zanim kupisz przesiewacz.',
+'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Na zmianę z 0/63 do 0/250 wybierz „Wszystko na hałdę” przy przycisku startu. Wtedy nic nie jest przesiewane i nic nie idzie na stożkową.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Rynek bierze dziennie tylko trochę każdego produktu. Z trzema produktami sprzedasz więcej.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Stożkowa kruszy gruby kamień jeszcze raz. Z 32/63 i większego robi 0/4, 4/8, 8/16 i 16/32.',
 'The fine stone from the jaw is split the same way, so you no longer make 0/32.': 'Drobny kamień ze szczękowej dzieli się tak samo, więc nie robisz już 0/32.',
@@ -2256,4 +2256,17 @@ texts: {
 'Orders need': 'Brakuje do zleceń',
 'Nothing in stock, and nothing made yet today.': 'Na hałdzie nic nie ma, a dziś nic jeszcze nie powstało.',
 'Orders need: what is missing after stock and today are counted.': 'Brakuje do zleceń: ile brakuje po doliczeniu hałdy i dzisiejszej produkcji.',
+
+// ---------- past the screens (31.12.2026) ----------
+'All in one pile': 'Wszystko na hałdę',
+'Screen it': 'Przesiewaj',
+'The screens split your stone into sizes.': 'Przesiewacz dzieli twój kamień na frakcje.',
+'Nothing is screened. At this gap you make {0}.': 'Nic nie jest przesiewane. Przy tej szczelinie powstaje: {0}.',
+'The screens split your stone now. This order wants it unscreened': 'Przesiewacz dzieli teraz twój kamień. To zlecenie chce nieprzesianego',
+'All your stone goes in one pile now. This order wants it screened': 'Cały twój kamień idzie teraz na jedną hałdę. To zlecenie chce przesianego',
+'Choose All in one pile, then run a shift.': 'Wybierz „Wszystko na hałdę” i zrób zmianę.',
+'Choose Screen it, then run a shift.': 'Wybierz „Przesiewaj” i zrób zmianę.',
+'Today all your stone goes in one pile. Choose Screen it before the next shift.': 'Dziś cały twój kamień idzie na jedną hałdę. Przed następną zmianą wybierz „Przesiewaj”.',
+'The screens split your stone today. Choose All in one pile before the next shift.': 'Dziś przesiewacz dzieli twój kamień. Przed następną zmianą wybierz „Wszystko na hałdę”.',
+'{0} is not screened. For a shift on this order, choose All in one pile at the Start button.': 'Bez przesiewania: {0}. Na zmianę dla tego zlecenia wybierz „Wszystko na hałdę” przy przycisku startu.',
 } });

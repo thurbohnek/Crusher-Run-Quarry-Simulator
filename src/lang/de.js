@@ -471,7 +471,7 @@ texts: {
 'You can make it': 'Schaffst du', 'Change one thing': 'Erst einstellen', 'Tight on time': 'Zeit ist knapp', 'Not with this plant': 'Geht so nicht', 'Too big for you now': 'Noch zu groß',
 'What you need': 'Was du brauchst', 'See it ›': 'Ansehen ›', 'Set {n0} mm': '{n0} mm stellen', 'Fix it': 'Beheben', 'in order': 'in Ordnung', 'missing': 'fehlt', 'The sorting grapple is on.': 'Der Sortiergreifer ist an.', 'The order': 'Der Auftrag',
 "Estimates come from your average output and last shift's grading. Rock type, worn plates and how full you keep the jaw change it a little.": 'Die Schätzung kommt aus deiner Durchschnittsmenge und der Sieblinie der letzten Schicht. Gestein, Verschleiß und ein voller Brecher ändern sie etwas.',
-'Your screening plant splits the unscreened mix into sizes. You no longer make {0}.': 'Deine Siebanlage trennt das Gemisch in Körnungen. Das stellst du nicht mehr her: {0}.', 'Your secondary crusher turns this into finer products. You no longer make {0}.': 'Dein Nachbrecher macht daraus feinere Produkte. Das stellst du nicht mehr her: {0}.',
+'This jaw cannot make {0}.': 'Das schafft dieser Backenbrecher nicht: {0}.', 'Your secondary crusher turns this into finer products. You no longer make {0}.': 'Dein Nachbrecher macht daraus feinere Produkte. Das stellst du nicht mehr her: {0}.',
 'Cancel it: only what is in stock can go to this order.': 'Storniere ihn: Nur was auf Halde liegt, kann in diesen Auftrag.', 'Decline it: only what is in stock can go to this order.': 'Lehne ab: Nur was auf Halde liegt, kann in diesen Auftrag.',
 'Missing: {0}': 'Fehlt: {0}', 'Missing: cone crusher (or an impact crusher)': 'Fehlt: Kegelbrecher (oder Prallbrecher)', 'VSI sand crusher': 'VSI-Sandbrecher', 'the VSI sand crusher': 'VSI-Sandbrecher', 'sorting grapple for armourstone': 'Sortiergreifer für Wasserbausteine',
 'Buy the {0} first.': 'Kauf zuerst: {0}.', 'Buy the {0} first, then the {1}.': 'Kauf zuerst: {0}, dann {1}.', 'Until then, decline it.': 'Lehne bis dahin ab.', 'Everything is in stock already': 'Alles liegt schon auf Halde', 'You have the equipment': 'Die Ausrüstung hast du',
@@ -492,7 +492,7 @@ texts: {
 'Read the checklist.¦ Every order shows what you need. Green is fine. Red is the thing to fix, often with a button beside it.': 'Lies die Liste.¦ Jeder Auftrag zeigt, was du brauchst. Grün passt. Rot musst du ändern, oft ist gleich ein Knopf daneben.', 'Accept only green ones at first.¦ Tap Accept under Orders. You can hold four.': 'Nimm am Anfang nur grüne.¦ Tippe unter „Aufträge“ auf „Annehmen“. Vier kannst du gleichzeitig haben.',
 'Set the gap (CSS).¦ It decides the stone size: smaller gap, finer product. Finer than asked is fine, coarser is not.': 'Stell den Spalt (CSS) ein.¦ Er bestimmt die Korngröße: kleinerer Spalt, feineres Material. Feiner als verlangt ist in Ordnung, gröber nicht.', 'Crush.¦ There is nothing to deliver by hand. After each shift the right product goes to your orders by itself, from the top of the list.': 'Brich.¦ Von Hand liefern musst du nichts. Nach jeder Schicht geht das richtige Material von selbst in deine Aufträge, von oben nach unten.',
 'Watch the deadline.¦ Late costs 4% a day, and three days late cancels the order. Overtime counts for the same day.': 'Achte auf den Termin.¦ Verspätung kostet 4% pro Tag, und nach drei Tagen wird storniert. Überstunden zählen noch für denselben Tag.', '0/90 means stones up to 90 mm. At 90 mm this crusher makes 0/120: too coarse. Set 70 mm, crush two normal shifts, and it is delivered.': '0/90 heißt Steine bis 90 mm. Mit 90 mm macht dieser Brecher 0/120: zu grob. Stell 70 mm ein, fahr zwei normale Schichten, und er ist geliefert.',
-'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. Finish the old orders before you buy.': 'Eine Siebanlage ändert, was du verkaufst.¦ 0/63 bis 0/250 werden dann in 0/32, 32/63 und 63/120 getrennt. Ein Kegelbrecher macht Splitt daraus. Erledige die alten Aufträge, bevor du kaufst.', 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ sagt, wie plattig der Splitt ist. Zu plattig bringt 20% weniger, zählt aber trotzdem.',
+'A screening plant changes what you sell.¦ 0/63 to 0/250 are then split into 0/32, 32/63 and 63/120. A cone crusher turns those into chippings. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Eine Siebanlage ändert, was du verkaufst.¦ 0/63 bis 0/250 werden dann in 0/32, 32/63 und 63/120 getrennt. Ein Kegelbrecher macht Splitt daraus. Für eine Schicht mit 0/63 bis 0/250 wähle „Alles auf eine Halde“ beim Startknopf.', 'FI¦ is how flat the chippings are. Too flat is paid 20% less, but still counts.': 'FI¦ sagt, wie plattig der Splitt ist. Zu plattig bringt 20% weniger, zählt aber trotzdem.',
 
 // ---------- orders during the shift, and none left ----------
 '{n0} t of {0}, due day {n1}.': '{n0} t {0}, fällig Tag {n1}.', 'It is delivered by itself after the shift.': 'Das wird nach der Schicht von selbst geliefert.', 'No open orders': 'Keine offenen Aufträge', 'What you make now is sold at spot price, or goes to stock.': 'Was du jetzt machst, wird zum Tagespreis verkauft oder kommt auf Halde.',
@@ -1275,7 +1275,7 @@ texts: {
 'To cancel this one costs {n0} and some reputation.': 'Diesen zu stornieren kostet {n0} und etwas Ruf.',
 'You can cancel this one for free.': 'Diesen kannst du kostenlos stornieren.',
 'Or choose Sell it for a shift: then you make 0/32 again.': 'Oder wähle für eine Schicht „Verkaufen“: Dann stellst du wieder 0/32 her.',
-'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. You no longer make 0/63 to 0/250.': 'Deine Aufträge sind in Ordnung. Nimm ab jetzt Anfragen für 0/32, 32/63 und 63/120 an. 0/63 bis 0/250 stellst du nicht mehr her.',
+'Your orders are fine. From now on, take requests for 0/32, 32/63 and 63/120. For a shift of 0/63 to 0/250, choose All in one pile at the Start button.': 'Deine Aufträge sind in Ordnung. Nimm ab jetzt Anfragen für 0/32, 32/63 und 63/120 an. Für eine Schicht mit 0/63 bis 0/250 wähle „Alles auf eine Halde“ beim Startknopf.',
 'Your orders are fine. From now on, take requests for 0/4, 4/8, 8/16 and 16/32.': 'Deine Aufträge sind in Ordnung. Nimm ab jetzt Anfragen für 0/4, 4/8, 8/16 und 16/32 an.',
 'This is what an order needs.': 'Das braucht ein Auftrag.',
 '✓ is fine.': '✓ ist in Ordnung.',
@@ -1322,7 +1322,7 @@ texts: {
 'Each plate can be turned once. After that, buy new ones in the Workshop.': 'Jede Backe kann einmal gewendet werden. Danach kaufst du in der „Werkstatt“ neue.',
 'Without a screen, all the stone goes in one pile. It is sold by its biggest stones: 0/63, 0/90, 0/120 or 0/250.': 'Ohne Sieb kommt alles Gestein auf eine Halde. Verkauft wird es nach den größten Steinen: 0/63, 0/90, 0/120 oder 0/250.',
 'With a screen, the same stone is split into 0/32, 32/63 and 63/120. Stone over 120 mm is sold as shot rock.': 'Mit Sieb wird dasselbe Gestein in 0/32, 32/63 und 63/120 getrennt. Was über 120 mm ist, wird als Haufwerk verkauft.',
-'You no longer make 0/63 to 0/250 then. Finish those orders before you buy the screen.': '0/63 bis 0/250 stellst du dann nicht mehr her. Mach diese Aufträge fertig, bevor du das Sieb kaufst.',
+'For a shift of 0/63 to 0/250, choose All in one pile at the Start button. Then nothing is screened, and nothing goes to the cone.': 'Für eine Schicht mit 0/63 bis 0/250 wähle „Alles auf eine Halde“ beim Startknopf. Dann wird nichts gesiebt, und nichts geht in den Kegelbrecher.',
 'The market takes only so much of each product a day. With three products you can sell more.': 'Der Markt nimmt von jedem Produkt nur eine gewisse Menge am Tag. Mit drei Produkten kannst du mehr verkaufen.',
 'The cone crushes the coarse stone once more. 32/63 and bigger become 0/4, 4/8, 8/16 and 16/32.': 'Der Kegelbrecher bricht das grobe Gestein noch einmal. Aus 32/63 und Größerem werden 0/4, 4/8, 8/16 und 16/32.',
 'The fine stone from the jaw is split the same way, so you no longer make 0/32.': 'Das feine Gestein aus dem Backenbrecher wird genauso getrennt, deshalb stellst du kein 0/32 mehr her.',
@@ -1364,4 +1364,17 @@ texts: {
 'Orders need': 'Aufträge brauchen',
 'Nothing in stock, and nothing made yet today.': 'Nichts auf Halde, und heute noch nichts produziert.',
 'Orders need: what is missing after stock and today are counted.': 'Aufträge brauchen: was noch fehlt, wenn Halde und heute mitgezählt sind.',
+
+// ---------- past the screens (31.12.2026) ----------
+'All in one pile': 'Alles auf eine Halde',
+'Screen it': 'Sieben',
+'The screens split your stone into sizes.': 'Das Sieb trennt dein Gestein in Körnungen.',
+'Nothing is screened. At this gap you make {0}.': 'Nichts wird gesiebt. Bei diesem Spalt entsteht: {0}.',
+'The screens split your stone now. This order wants it unscreened': 'Dein Gestein geht jetzt durchs Sieb. Dieser Auftrag will es ungesiebt',
+'All your stone goes in one pile now. This order wants it screened': 'Dein Gestein geht jetzt auf eine Halde. Dieser Auftrag will es gesiebt',
+'Choose All in one pile, then run a shift.': 'Wähle „Alles auf eine Halde“, dann fahr eine Schicht.',
+'Choose Screen it, then run a shift.': 'Wähle „Sieben“, dann fahr eine Schicht.',
+'Today all your stone goes in one pile. Choose Screen it before the next shift.': 'Heute geht dein ganzes Gestein auf eine Halde. Wähle vor der nächsten Schicht „Sieben“.',
+'The screens split your stone today. Choose All in one pile before the next shift.': 'Das Sieb trennt heute dein Gestein. Wähle vor der nächsten Schicht „Alles auf eine Halde“.',
+'{0} is not screened. For a shift on this order, choose All in one pile at the Start button.': 'Nicht gesiebt: {0}. Für eine Schicht an diesem Auftrag wähle „Alles auf eine Halde“ beim Startknopf.',
 } });
