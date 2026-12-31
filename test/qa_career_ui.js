@@ -87,8 +87,8 @@ const html = '<!doctype html><html><head><meta charset=utf-8></head><body>' + fs
     const t = base('Mover'); t.tier = 3; t.up.kjegle = true; t.money = 2e6; t.grand = { state: 'done', end: 29 }; t.finalShown = 1; t.goals.done.grand = 29;
     t.frames = [{ id: 5, cust: 'Regular Roads', key: 'f032', tw: 100, price: 140, weeks: 4, left: 2, done: 2, week: 2, next: 33 }];
     t.tender = { id: 30313, cust: 'County Highways', job: 'road widening', key: 'f032', t: 4000, base: 170, days: 10, closes: 30, bid: 'low' };
-    const q = await page(t);
-    ok(/Moving ends the frame agreement with Regular Roads \(2 weeks left, no bonus\) and your bid on the County Highways tender/.test(await q.$eval('#tabBody', e => e.textContent)), 'Overview says what a move ends');
+    const q = await page(t); await openTab(q, 'quarries'); await q.waitForTimeout(200);
+    ok(/Moving ends the frame agreement with Regular Roads \(2 weeks left, no bonus\) and your bid on the County Highways tender/.test(await q.$eval('#tabBody', e => e.textContent)), 'Quarries says what a move ends');
     await q.click('[data-mv="1"]'); await q.waitForTimeout(100);
     ok(await q.evaluate(() => Career.load().quarry || 0) === 0 && /Yes, move and end them/.test(await q.$eval('[data-mv="1"]', e => e.textContent)) && await q.$('#mvLoss'), 'first tap asks again and lists the losses');
     await q.click('[data-mv="1"]'); await q.waitForTimeout(300);
