@@ -325,16 +325,21 @@ const Sound = (() => {
     const wake = () => { try { if (out) out.gain.value = on ? GAIN : 0; } catch (e) {} away = true; unlock(); };
     // (28.12) back from another app: an iPhone can say 'running' and still be silent. So the first touch builds a new context there, as after an ad, with the finished
     // sounds taken along (no work, no pause). On other phones only when the clock of the old one stands still
-    const back = () => { if (!away || !ac || !on || document.hidden) return; away = false; if (IOS) { reset(true); return; } const a = ac, t = a.currentTime; setTimeout(() => { if (ac === a && on && !document.hidden && !(a.state === 'running' && a.currentTime > t)) again = true; }, 700); };
-    for (const ev of ['touchend', 'click']) document.addEventListener(ev, () => { if (again) { again = false; reset(true); } else back(); }, { capture: true, passive: true });
+    // (31.12) whatever a touch did, it is looked at a moment later (check): a context that does not run by then, a new one too, is replaced at the next touch, until one is heard
+    const check = () => { const a = ac, t = a ? a.currentTime : 0; if (!a || !on || checking === a) return; checking = a; setTimeout(() => { if (checking === a) checking = null; if (ac === a && on && !document.hidden && !(a.state === 'running' && a.currentTime > t)) again = true; }, 700); };
+    const back = () => { if (!ac || !on || document.hidden) return; const was = away; away = false; if (again || was && IOS) { again = false; reset(true); check(); } else if (was || ac.state !== 'running') check(); };
+    for (const ev of ['touchend', 'click']) document.addEventListener(ev, back, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
-    addEventListener('pagehide', sleep);
+    // (31.12) pagehide silences too, and the page can come back without a visibilitychange: then nothing ever turned the output up again
+    addEventListener('pagehide', sleep); addEventListener('pageshow', () => { if (!document.hidden) wake(); });
     try { const AP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App; if (AP && AP.addListener) { AP.addListener('pause', sleep); AP.addListener('resume', wake); } } catch (e) {}
   }
   function init() {
     if (ac) { unlock(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e2) { ac = null; return; } }
     SR = ac.sampleRate || 44100;
+    // (31.12) a call, Siri, an alarm or a glance at another app can take the sound without the page being hidden ('interrupted' on iPhone): the first touch after it sees to it, as after a trip away
+    { const a = ac; try { a.addEventListener('statechange', () => { if (a === ac && on && !document.hidden && a.state !== 'running') away = true; }); } catch (e) { /* ignore */ } }
     hook(); unlock();
     try { build(); } catch (e) { console.error('sound init failed', e); }
   }
@@ -427,7 +432,7 @@ const Sound = (() => {
   const GAIN = 2.2;
   // sound off: the output fades, and a second later the whole context is suspended (the oscillators, noise
   // loops, reverb and compressors then cost nothing); turning it on again (a tap) wakes it
-  let mutedT = 0, away = false, again = false, kept = null;
+  let mutedT = 0, away = false, again = false, checking = null, kept = null;
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function setOn(v) { on = v; mutedT = 0; if (out) out.gain.setTargetAtTime(v ? GAIN : 0, ac.currentTime, 0.05); if (v && ac && ac.state !== 'running') { try { resumeAc(); } catch (e) { /* ignore */ } } }
 
@@ -441,7 +446,7 @@ const Sound = (() => {
     if (o.pan !== undefined && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node = node.connect(p); }
     if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; node = node.connect(f); }
     node.connect(buses[o.bus || 'sfx']);
-    voices++; src.onended = () => { voices--; };
+    voices++; const a = ac; src.onended = () => { if (a === ac) voices--; };   // (not those of a context that is gone)
     src.start(ac.currentTime + (o.delay || 0));
   }
   const big = (m) => m > 40 ? Math.max(0.55, 1 - 0.18 * Math.log10(m / 40)) : 1;   // heavier than the biggest one in the bank: slower and deeper
@@ -691,7 +696,7 @@ const Sound = (() => {
   // It may start suspended; the first tap resumes it (hook/unlock above).
   function reset(keep) {
     if (!ac) return;
-    const old = ac; kept = keep === true && ready ? { SR, banks } : null; machOn = false; ac = null; ready = false; master = null; out = null; buses = {}; banks = {}; live = {}; voices = 0;
+    const old = ac; kept = keep === true && ready ? { SR, banks } : null; machOn = false; ac = null; ready = false; master = null; out = null; buses = {}; banks = {}; live = {}; voices = 0; ovNext = 0;   // (ovNext is a time on the old context's clock)
     try { old.close(); } catch (e) { /* ignore */ }
     init();
   }
