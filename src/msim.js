@@ -208,7 +208,7 @@ class MachineSim extends Sim {
       mod.grain(this, p, dt);
       const l = H.get(Math.floor(p.x / cs) * 4096 + Math.floor(p.y / cs));
       for (let j = 0, n = (l ? l.length : 0) + big.length; j < n; j++) {
-        const s = l && j < l.length ? l[j] : big[j - (l ? l.length : 0)], a = s.aabb; if (p.x < a.x0 || p.x > a.x1 || p.y < a.y0 || p.y > a.y1 || s.off) continue;
+        const s = l && j < l.length ? l[j] : big[j - (l ? l.length : 0)], a = s.aabb; if (p.x < a.x0 || p.x > a.x1 || p.y < a.y0 || p.y > a.y1 || s.off || s.body.sift) continue;
         const wv = s.wv, wn = s.wn; let best = -Infinity, bi = -1; for (let k = 0; k < wv.length; k++) { const d = wn[k].x * (p.x - wv[k].x) + wn[k].y * (p.y - wv[k].y); if (d > 0) { bi = -1; break; } if (d > best) { best = d; bi = k; } }
         if (bi < 0) continue;
         const nn = wn[bi], b = s.body; p.x += nn.x * (0.3 - best); p.y += nn.y * (0.3 - best);
@@ -272,11 +272,11 @@ class MachineSim extends Sim {
     return this._hand = Hand.box(m, {
       mouth: m.mod.mouth, bot: D[1], reach: 1e5, hang: () => -110, inMouth: () => false, inside: (x) => x < F.x0 + 20, blow: { x: m.mod.mouth.x1 + 300, y: -60, r: 1300, low: D[1], x0: -60 }, get running() { return m.m.state === 'run' || m.m.w > 0.4; },
       // 0 sticks up in the feed opening · 1 in the hopper over the moving parts · 2 between them
-      depth: (b) => m.jam && m.jam.b === b ? { slab: 0, rider: 0, block: 1, lump: 2 }[m.jam.kind] : m.over && m.over.b === b && m.mod.overAt ? 2 : b.x > F.x0 ? 0 : b.y < D[0] ? 0 : b.y < D[1] ? 1 : 2,
+      depth: (b) => m.jam && m.jam.b === b ? { slab: 0, rider: 0, block: 1, lump: 2 }[m.jam.kind] : m.over && m.over.b === b && m.mod.overAt ? 2 : b.x > F.x0 && b.y < F.y0 + 60 ? 0 : b.y < D[0] ? 0 : b.y < D[1] ? 1 : 2,
       open(b) { return this.depth(b) === 0; },
       // may this tool be used on this stone, and if not: the jaw's own word for it (why) and a sentence for the player (text)
       can(tool, b) {
-        const d = this.depth(b), out = b.x > F.x0 + 20;
+        const d = this.depth(b), out = b.x > F.x0 + 20 && b.y < F.y0 + 60;
         if (tool === 'sledge' || tool === 'breaker') return b.rock.steel ? no('steel', 'Steel does not break. Lift it off with the chain.') : d > (tool === 'breaker' ? 1 : 0) ? no('deep', this.running ? d > 1 ? 'Too far down. Stop the machine and use the pry bar.' : 'Too far down for the sledge. Stop the machine: pry bar or chain.' : d > 1 ? 'Too far down for the sledge. Use the pry bar.' : 'Too far down for the sledge. Use the pry bar or the chain.') : { ok: true };
         if (!out && this.running && !(tool === 'chain' && d === 0)) return no('running', m.m.state === 'run' ? 'Stop the machine first.' : 'Wait until it stands still.');
         if (tool === 'pry') return { ok: true };
@@ -290,7 +290,7 @@ class MachineSim extends Sim {
       },
       free(b, tool) {
         const r = b.rock, over = m.over && m.over.b === b; if (m.scrap && m.scrap.b === b) m.scrap = null; if (m.jam && m.jam.b === b) m.jamOut(false); if (over) m.overDone();
-        if (tool === 'chain') { r.slung = m.time + 0.01; r.up = true; b.mask = 0; b.cat = 0; return; }
+        if (tool === 'chain') { r.slung = m.time + 0.01; r.up = true; if (m.mod.cover) { b.mask = 0xFFF3; b.wake(); return; } b.mask = 0; b.cat = 0; return; }   // (cover: the housing is opened, so steel and stone go up in front of it, and push aside the stones that lie on top)
         if (r.steel) return; r.eased = 1; b.wake(); b.w = 1.5; b.vy = -50; b.vx = b.x < 200 ? -30 : 30; m.crackRock(b, m.rng() * TAU); m.emit('chip', { x: b.x, y: b.y, mass: 0.6, mat: r.mat.key });   // (turned so that it is gripped, and cracked)
       },
       aside(b, L) { if (b.rock.steel) m.steelOff = (m.steelOff || 0) + 1; else m.rejKg = (m.rejKg || 0) + b.rock.mass; m.hands = 14; m.emit(b.rock.steel ? 'scrap' : 'setAside', { x: L.ax, y: L.ay, hoist: true }); }
@@ -387,7 +387,7 @@ class MachineSim extends Sim {
   // auto: feed control and the quick crew · vfd: any feeder speed · hydro: gap changed while it runs, overload cleared by itself · guard: the feeder waits for steel
   get kit() { return this._kit; }
   set kit(k) {
-    const was = this._kit, K = this._kit = {}; for (const id of MachineSim.KIT) K[id] = !k || typeof k !== 'object' || !!k[id]; if (k && k.breaker === undefined && K.auto && K.vfd && K.hydro && K.guard) K.breaker = true; if (this.mod && this.mod.noBreaker) K.breaker = false;
+    const was = this._kit, K = this._kit = {}; for (const id of MachineSim.KIT) K[id] = !k || typeof k !== 'object' || !!k[id]; if (k && k.breaker === undefined && K.auto && K.vfd && K.hydro && K.guard) K.breaker = true; if (this.mod && this.mod.noBreaker) K.breaker = false; if (this.mod && this.mod.noHydro) K.hydro = false;
     if (!K.auto) this.set.auto = false; else if (was && !was.auto) this.set.auto = true; if (!K.vfd) this.set.feed = this.nearStep(this.set.feed); if (K.hydro) { for (const id in this.want) this.set[id] = this.want[id]; this.want = {}; this.over = null; }
   }
   nearStep(v) { return MachineSim.STEPS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); }
