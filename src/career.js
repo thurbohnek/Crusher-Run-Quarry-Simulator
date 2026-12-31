@@ -1144,7 +1144,7 @@ const Career = (() => {
     function qOf(k) { return k === 'fill' ? 1 : qm * (s.up.screen2 && SCREENED.includes(k) ? 1.05 : 1) * (s.up.hsi && !s.up.kjegle && (k === 'f48' || k === 'f816' || k === 'f1632') ? 1.07 : s.up.kjegle && s.up.cone && CHIPS.includes(k) ? CONE_PAY[s.up.cone] : 1); }
     const done = [], late = [];
     for (const c of s.contracts) {
-      if (isFull(c)) { done.push(c); if (!c.opening) { s.rep = Math.min(100, s.rep + 3); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; } if (c.frame) income += frameWeekDone(s, c, rep); rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.` });
+      if (isFull(c)) { done.push(c); if (!c.opening) { s.rep = Math.min(100, s.rep + 3); s.stats.ordersDone = (s.stats.ordersDone || 0) + 1; } if (c.frame) income += frameWeekDone(s, c, rep); rep.events.push({ good: true, text: `${c.cust}: the order for ${n0(c.t)} t ${PRODUCTS[c.key].name} is delivered.`, k: 'done' });
         if (c.grand && s.grand) { s.grand.done = (s.grand.done || 0) + 1; if (s.grand.done >= s.grand.lots) { s.grand.state = 'done'; s.grand.end = day; s.grand.late = Math.max(0, day - c.due); const wasII = two(s); rep.events.push({ good: true, text: wasII ? PHASE2[s.quarry || 0].done : Q(s).grand.done });
           if (wasII) { s.grand2.done = day; s.grand2.active = false; const g = 900000; income += g; oneOff += g; s.rep = Math.min(100, s.rep + 8); rep.lines.push(['Completion bonus, Grand Project II', g]); }
           else if (ek(s) > 1 && !s.grand2 && (!s.estate || !s.quarry || s.goals.done.grand)) s.grand2 = { target: Math.max(2000000, Math.round((s.stats.totalT + 1000000) / 100000) * 100000) };   // the next grand project, a million tonnes on
@@ -1201,7 +1201,7 @@ const Career = (() => {
     if (s.up.sales) rep.costs.push(['Sales office', -900]);
     if (s.up.stockloader) rep.costs.push(['Wheel loader, stockpile (driver and diesel)', -1400]);
     if (s.up.lights && D.darkT > 0.05) rep.costs.push(['Floodlights (' + D.darkT.toFixed(1) + ' h)', -Math.round(D.darkT * 24 * 1.35)]);
-    if (D.leftT > 0.5) rep.events.push({ good: true, text: n0(D.leftT) + ' t of rock is still in the hopper and on the feeder. It waits there for tomorrow and is only paid for when it is crushed.' });
+    if (D.leftT > 0.5) rep.events.push({ good: true, text: n0(D.leftT) + ' t of rock is still in the hopper and on the feeder. It waits there for tomorrow and is only paid for when it is crushed.', k: 'left' });
     if (grease) rep.costs.push(['Bearing lubrication', -grease]);
     if (interest) rep.costs.push(['Interest', -interest]);
     if (D.toggleKr) rep.costs.push(['Toggle plate', -D.toggleKr]);
@@ -1562,6 +1562,7 @@ const Career = (() => {
     const V = runAs(s, o.key), out = outlook(V), now = usable(out, o.key), pace = paceT(s), best = bestCss(s, o.key);
     const kit = o.key === 'armour' ? (fromStock || s.up.grapple ? [] : ['grapple']) : fromStock || own || now > 0.5 || canProduce(s, o.key, pace * 40) ? [] : missingKit(s, o.key), no = mine ? 'Cancel it' : 'Decline it';
     let state = 'ok', next = null; const todo = (st, text, act) => { if (state === 'ok') state = st; if (!next) next = { text, act: act || null }; };
+    let ot = false;   // in time with overtime
     let big = false;   // too many tonnes: cancelled for lateness long before it is full
     // 1. equipment
     if (kit === null) {
@@ -1613,7 +1614,7 @@ const Career = (() => {
       rows.push({ k: 't', ok: can && late <= 0, text: `${fmt.t(left)} t left: ${fromStock ? 'delivered after this shift' : can ? `about ${pl(n, 'shift')} at ${n0(per)} t a shift` : 'more than you make in 60 shifts'}${!fromStock && ahead ? ', after the orders above it' : ''}` });
       rows.push({ k: 'due', ok: days >= 1 && late <= 0, text: `${mine ? 'Due day ' + o.due + ': ' : ''}${days < 1 ? `late by ${pl(1 - days, 'day')}` : `${pl(days, 'shift')} left, today included`}` });
       if (late > 0) {
-        const ot = shiftsToFill(V, book, outlook(s1, css, pace * 1.4)).get(o) <= days;
+        ot = shiftsToFill(V, book, outlook(s1, css, pace * 1.4)).get(o) <= days;
         const tail = lost ? ' It is cancelled when it is three days late.' : '';
         big = lost && !ot;
         // hopeless even at the best setting: say that, not which setting to use
@@ -1631,7 +1632,7 @@ const Career = (() => {
     // an order he has taken that this jaw cannot do, and another of his can
     if (mine && !bare && s.jaws && (state === 'cant' || state === 'late')) { const J = jawFor(s, o); if (J !== null) next = { text: `Your ${TIERS[J].name} can do this one. Take it into use.`, act: null, jaw: J }; }
     if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the ${own ? 'cone' : 'jaw'} full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
-    return { state, big, rows, next, css, sort, past: turn ? past(V) : undefined, per, shifts: n, days, left, kit };
+    return { state, big, rows, next, css, sort, past: turn ? past(V) : undefined, per, shifts: n, days, left, kit, own, fromStock, ot };
   }
   // ---------- the shift so far, as endDay would settle it ----------
   function madeSoFar(s, D) {
