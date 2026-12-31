@@ -585,7 +585,7 @@
   // (Setting innerHTML empties the scroller for a moment, and the browser snaps it back to the top.)
   let roTab = null;
   // what lies under More: [tab, name]
-  const MORE = [['bank', 'Bank'], ['quarries', 'Quarries'], ['goals', 'Goals'], ['stats', 'Statistics'], ['hb', 'Handbook'], ['set', 'Settings']];
+  const MORE = [['bank', 'Bank'], ['quarries', 'Quarries'], ['goals', 'Goals'], ['stats', 'Statistics'], ['looks', 'Paint and name'], ['hb', 'Handbook'], ['set', 'Settings']];
   function renderOffice() {
     const ov = $('ovMain'), keep = roTab === tab && !ov.classList.contains('hidden') && !!$('tabsBar') ? ov.scrollTop : 0;
     ov.className = 'ov'; ov.classList.remove('hidden');
@@ -607,9 +607,9 @@
     toastPlace();
     $('bShift').onclick = startShift; wireToday(ov);
     const body = $('tabBody');
-    ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, quarries: tabQuarries, bank: tabBank, goals: tabGoals, stats: tabStats, more: tabMore, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
+    ({ overview: tabOverview, orders: tabOrders, workshop: tabWorkshop, equipment: tabUpgrades, quarries: tabQuarries, bank: tabBank, goals: tabGoals, stats: tabStats, looks: tabLooks, more: tabMore, hb: tabBook, set: (el) => { el.innerHTML = settingsHTML(); wireSettings(() => renderOffice()); } })[tab](body);
     if ($('bGapNow')) $('bGapNow').onclick = () => { if (!tapOk()) return; Career.setCss(save, save.css); Career.store(save); Sound.ui('click'); renderOffice(); };
-    if ($('bJawNow')) $('bJawNow').onclick = () => { if (tapOk()) goShop('T' + save.tier); };
+    if ($('bJawNow')) $('bJawNow').onclick = () => { if (tapOk()) goShop('T' + save.tier, true); };
     if ($('bReq')) $('bReq').onclick = () => { if (tapOk()) goRequests(); };
     I18N.flush(); ov.scrollTop = keep; roTab = tab;
   }
@@ -721,7 +721,7 @@
   const goTabs = (el) => el.querySelectorAll('[data-go2]').forEach(b => b.onclick = () => { tab = b.dataset.go2; renderOffice(); });
   // the list under More: a name, and the one number or fact that tells whether he needs to go in
   function tabMore(el) {
-    const n = Career.ownCount(save), line = { bank: save.loan > 0 ? `Loan ${kr(save.loan)}` : `You can borrow ${kr(Career.loanLimit(save))}`, quarries: `You have ${n} of ${Career.QUARRIES.length}`, goals: `${Career.goalsDone(save)} of ${Career.goalsOf(save).length} done`, stats: `${tt(save.stats.totalT)} t since the start`, hb: 'Short lessons, and words explained', set: 'Sound, language, graphics, controls' };
+    const n = Career.ownCount(save), line = { bank: save.loan > 0 ? `Loan ${kr(save.loan)}` : `You can borrow ${kr(Career.loanLimit(save))}`, quarries: `You have ${n} of ${Career.QUARRIES.length}`, goals: `${Career.goalsDone(save)} of ${Career.goalsOf(save).length} done`, stats: `${tt(save.stats.totalT)} t since the start`, looks: Career.PAINTS.find(p => p.id === Career.cos(save).paint).name, hb: 'Short lessons, and words explained', set: 'Sound, language, graphics, controls' };
     el.innerHTML = `<p class="muted" style="margin:0">${esc(save.company)}${save.veteran ? ' <span class="vet" title="Played since the first version">★ Veteran</span>' : ''} · ${Career.QUARRIES[save.quarry || 0].name}</p><div class="list">${MORE.filter(([k]) => k !== 'quarries' || quarriesOn() || Career.quarryMoves(save).length).map(([k, t]) => `<button class="lrow" data-go2="${k}"><span><b>${t}</b><small>${line[k]}</small></span><em aria-hidden="true">›</em></button>`).join('')}</div>`; goTabs(el);
   }
   function tabStats(el) {
@@ -885,9 +885,10 @@
       if (a === 'css') { Career.setCss(save, +v); toast(save.up.hydro ? `Gap set to ${v} mm.` : `Shims changed: CSS ${v} mm.`, 2400, 'good'); } else { save.armourSort = v; toast('The sorting grapple is on.', 2400, 'good'); }
       Sound.ui('click'); Career.store(save); redraw(); });
   }
-  // the Shop, scrolled to one item, which blinks
-  function goShop(id) {
-    tab = 'equipment'; renderOffice();
+  // the Shop, in the group of one item, unfolded and scrolled to it, and it blinks. list: only shown among the others (he comes to choose between his jaws)
+  function goShop(id, list) {
+    const soon = Career.offer(save, id).state === 'soon'; if (soon && HSI_IDS.includes(id)) id = 'hsi';   // (the three sizes have one card while they are coming soon)
+    tab = 'equipment'; shopG = shopGroup(id); shopOpen = list ? '' : id; if (soon || SOON.some(x => x[0] === id)) shopFold = 'soon'; renderOffice();
     const c = document.querySelector(`#tabBody [data-item="${id}"]`), ov = $('ovMain'); if (!c) return;
     ov.scrollTop += c.getBoundingClientRect().top - ov.querySelector('.sticktop').getBoundingClientRect().bottom - 12; c.classList.add('spot');
   }
@@ -1082,7 +1083,7 @@
   const jawRow = (i, line) => [`T${i}`, 'Jaw', TIERS[i].name, `${TIERS[i].kw} kW`, `${fmt.n(TIERS[i].cap[1])} t/h`, line];
   const CRUSHERS = [jawRow(0, 'The one you start with.'), jawRow(1, 'More than double the work.'), jawRow(2, 'For a proper quarry.'), jawRow(3, 'Eats metre-sized blocks.'), jawRow(4, 'The biggest jaw there is.')];
   // an impact crusher and a VSI from before go on with their crew; whoever has none sees them under Coming soon (27.12.2026)
-  const CREWED = [['hsi', 'Impact', 'Impact crusher', '315 kW', '220 t/h', 'Throws stone to bits. Cubical chippings.'], ['vsi', 'Impact', 'VSI sand crusher', '160 kW', '180 t/h', 'Stone against stone: makes sand.']], crewSoon = (x) => Career.offer(save, x[0]).state === 'soon';
+  const CREWED = [['hsi', 'Impact', 'Impact crusher', '315 kW', '220 t/h', 'Throws stone to bits. Cubical chippings.'], ['vsi', 'Impact', 'VSI sand crusher', '160 kW', '180 t/h', 'Stone against stone: makes sand.']];
   const SOON = [['mill', 'Hammers', 'Hammer mill', '', '', 'Soft stone to garden gravel and lime.'], ['sizer', 'Rolls', 'Twin-shaft sizer', '', '', 'Big teeth snap the rock. Little dust.'], ['rolls', 'Rolls', 'Four-roll crusher', '', '', 'Two pairs of rolls: an even grain.'],
     ['gyr', 'Gyratory', 'Gyratory crusher', '', '', 'The giant. Trucks tip right into it.']];
   // the cone: one machine in three sizes (CONES in cone.js), which stone each takes and the jaw it keeps up with
@@ -1119,56 +1120,92 @@
     const L = Career.kitMissing(save, id); if (!L.length) return '';
     return `<div class="kit"><div class="t">${Career.isHsi(save) ? 'Upgrades for your impact crusher' : 'Upgrades for your cone'}</div>${L.includes('auto') ? '<div class="d">Without feed control there is no crew for it: you run it yourself.</div>' : ''}${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
   }
-  let shopOpen = '';   // the machine whose details are open
-  function crusherMore(id, o, title) {
-    const u = UPGRADES.find(x => x.id === id), T = !u && TIERS[+id[1]], buys = o.state === 'buy';
-    const sum = buys && (o.parts.length > 1 || o.trade) ? `<div class="sum">${o.parts.map(p => { const v = UPGRADES.find(x => x.id === p.id), last = p === o.parts[o.parts.length - 1], back = last && o.trade ? o.trade.kr : 0; return `<span>${v ? v.name : TIERS[+p.id[1]].name}</span><b>${kr(p.price + back)}</b>${back ? `<span>Part exchange</span><b>−${kr(back)}</b>` : ''}`; }).join('')}<span>Price</span><b>${kr(o.price)}</b></div>` : '';
-    return `<div class="card mcmore"><div class="t">${title || (u ? u.name : T.name)}</div><div class="d">${u ? u.desc : T.note}</div>${T ? `<div class="spec">Feed opening ${fmt.n(T.gape)} mm · max block ${fmt.n(T.feed)} mm · CSS ${T.css[0]}–${T.css[1]} mm · ${fmt.n(T.cap[0])}–${fmt.n(T.cap[1])} t/h · ${T.kw} kW · ${T.rpm} rpm · ${T.weight} t</div>` : ''}${sum}</div>`;
+  let shopOpen = '';   // the item whose details are open
+  // ---------- the shop: four groups; in each what he can buy, then what he has (docs/UI-STANDARD.md) ----------
+  const SHOPG = [['cr', 'Crushers'], ['to', 'Tools'], ['qu', 'Quarry'], ['pl', 'Plant']];
+  // id: [group, short name, one line that says what it does for him]. The full name and text are in UPGRADES, shown when the row is unfolded
+  const SHOP = {
+    breaker: ['to', 'Hydraulic breaker', 'Breaks big blocks while the jaw runs'], breaker2: ['to', 'Heavy breaker', 'Hits twice as hard, for the biggest blocks'], hydro: ['to', 'Hydraulic setting', 'Clears steel and overloads by itself'],
+    vfd: ['to', 'Feeder slider', 'Set any feed rate, not just five steps'], early: ['to', 'Early start', 'The feeder is loaded when you arrive'], autogrease: ['to', 'Auto grease', 'Greases the bearings every day'], lights: ['to', 'Floodlights', 'Light for dark mornings and overtime'],
+    magnet: ['to', 'Overband magnet', 'Takes steel off the belt after the jaw'], detector: ['to', 'Metal detector', 'Stops the feeder when steel comes'], dust: ['to', 'Water spray', 'Less dust, and no complaints about it'],
+    loader2: ['qu', 'Dump truck 25 t', 'Bigger loads than the tractor'], truck2: ['qu', 'Second truck', 'One tips while the other is loading'],
+    loader3: ['qu', 'Dump truck 40 t', () => Career.topJaw(save) < 2 ? 'Needs the PE-900 or bigger' : 'Bigger loads for the PE-900 and up'], loader4: ['qu', 'Rigid hauler 60 t', () => Career.topJaw(save) < 3 ? 'Needs the PE-1200 or the PE-1500' : 'Keeps the biggest jaws fed'],
+    grapple: ['qu', 'Sorting grapple', () => Sim.blastSpec(save).maxMm <= 750 ? 'Your truck brings no blocks that big' : 'Sells the biggest blocks as armourstone'], blast: ['qu', 'New blast plan', 'Fewer blocks too big for the jaw'],
+    scalper: ['qu', 'Scalper', 'Keeps soil and sand out of your product'], mobile: ['qu', 'Crawler tracks', '40% cheaper haulage, and you pick the bench'],
+    sales: ['pl', 'Sales office', 'One more request a day, about 6% better paid'], stockloader: ['pl', 'Wheel loader', 'Sell half as much again at spot price'], sikt: ['pl', 'Screening plant', 'Sorts your stone into sizes that pay better'], screen2: ['pl', 'Large screen', 'Screened stone pays 5% more'],
+    line: ['pl', 'Extra line', () => `A crew makes ${save.up.power ? 75 : 60}% of what you make`], power: ['pl', 'Transformer station', 'Electricity costs 40% less'], wash: ['pl', 'Washing plant', 'Turns 0/4 into sand 0/2, which pays best'], rail: ['pl', 'Rail siding', 'Sell 60% more at spot price'] };
+  const shopGroup = (id) => SHOP[id] ? SHOP[id][0] : 'cr';
+  let shopG = 'cr', shopFold = ''; try { const g = localStorage.getItem('rc_shop'); if (SHOPG.some(x => x[0] === g)) shopG = g; } catch (e) { /* ignore */ }   // the group he was in last; the folded row that is open
+  // the crushers: [kind, stone and tonnes on the row, what it goes with]
+  function crusherSay(id) {
+    if (/^T/.test(id)) { const T = TIERS[+id[1]], C = CRUSHERS[+id[1]]; return ['Jaw', `${fmt.n(T.cap[1])} t/h · Stone up to ${Math.round(T.feed / 10)} cm`, C[5], C[3]]; }
+    const i = CONE_IDS.indexOf(id), h = HSI_IDS.indexOf(id); if (i < 0 && h < 0) { const x = CREWED.find(q => q[0] === id); return [x[1], x[4], x[5], x[3]]; }
+    const C = h < 0 ? CONES[i] : Impactor.SIZES[h]; return [h < 0 ? 'Cone' : 'Impact', `${fmt.n(h < 0 ? C.tph[1] : C.cap)} t/h · Stone up to ${Math.round(C.feedMm[1] / 10)} cm`, (h < 0 ? CONE_FOR[i] : HSI_FOR[h]), `${C.kw} kW`];
+  }
+  // everything in one group, each item in one list only: buy, have, not (not for him now), soon
+  function shopLists(g) {
+    const L = { buy: [], have: [], not: [], soon: [] }, soonIds = SOON.map(x => x[0]);
+    for (const id of g === 'cr' ? [...CRUSHERS.map(x => x[0]), ...CONE_IDS, ...HSI_IDS, 'hsi', 'vsi', ...soonIds] : Object.keys(SHOP).filter(k => SHOP[k][0] === g)) {
+      const o = Career.offer(save, id), st = o.state, x = { id, o };
+      if (st === 'soon' && (HSI_IDS.includes(id) || id === 'hsi' && Career.hsiOpen())) continue;   // the same machine is shown in the other way
+      if (st === 'own' || st === 'have' || st === 'small' && Career.bought(save, id)) L.have.push(x); else if (st === 'soon' || soonIds.includes(id) && st !== 'buy') L.soon.push(x);
+      else if (st === 'buy' || st === 'econ') { const b = Career.kitId(id) && st === 'buy' ? Career.offer(save, id, true) : null; x.two = !!o.keep || !!b && b.price < o.price; x.min = b ? Math.min(b.price, o.price) : o.price; L.buy.push(x); if (id === 'line' && save.up.lines) L.have.push({ id: 'lines', o }); }
+      else if (st !== 'no' || g !== 'cr') L.not.push(x);
+    }
+    const rank = (x) => x.o.state === 'econ' ? 2 : save.money >= x.min ? 0 : 1; L.buy.sort((a, b) => rank(a) - rank(b) || a.min - b.min);
+    if (g === 'cr') L.have.sort((a, b) => (b.o.state === 'own') - (a.o.state === 'own'));
+    return L;
+  }
+  const shopName = (id) => id === 'lines' ? `Extra line${save.up.lines > 1 ? 's' : ''}: ${save.up.lines}` : id === 'line' ? save.up.lines && Career.offer(save, 'line').state === 'own' ? `Extra lines: ${save.up.lines}` : save.up.lines ? 'Second extra line' : SHOP.line[1] : SHOP[id] ? SHOP[id][1] : crName(id);
+  // a crusher's picture on its row; nothing is decoded before the row is on the screen
+  const thumb = (id) => shopGroup(id) === 'cr' ? `<span class="sth">${picOf(HSI_IDS.includes(id) ? 'hsi' : id).replace('<img', '<img loading="lazy"')}</span>` : '';
+  function shopRow({ id, o, two, min }, where) {
+    const cr = !SHOP[id], open = shopOpen === id, say = cr ? crusherSay(id) : null, own = o.state === 'own', pre = o.state === 'buy' ? o.parts.slice(0, -1).map(x => PART[x.id]) : [], needs = pre.length ? `Needs ${pre.length > 1 ? pre.length + ' other things' : pre[0]}: included.` : '';
+    const line = cr ? say[1] : needs || (typeof SHOP[id][2] === 'function' ? SHOP[id][2]() : SHOP[id][2]), miss = own && Career.kitId(id) ? Career.kitMissing(save, id).length : 0;
+    const right = where === 'have' ? own ? '<span class="chip run">In use</span>' : `<button class="btn sm" ${/^T/.test(id) ? `data-usejaw="${id[1]}"` : `data-usecone="${CONE_IDS.concat(HSI_IDS).indexOf(id)}"`}>Use this one</button>` : where === 'not' ? `<em>${notNow(o)}</em>`
+      : two ? open ? '' : `<button class="btn sm buy two ${save.money >= min ? 'pri' : 'short'}" data-more="${id}"><small>From</small>${kr(min)}</button>` : offerBtn(o);
+    return `<div class="srow ${open ? 'open' : ''}" data-item="${id}"><div class="srh"><button class="srm" data-more="${id}" aria-expanded="${open}">${thumb(id)}<span><b>${shopName(id)}</b><small>${line}</small>${cr && needs ? `<small class="with">${needs}</small>` : ''}${miss && !open ? `<small class="with">Parts you can add: ${miss}</small>` : ''}</span></button>${right}</div>${open ? shopMore(id, o, two) : ''}</div>`;
+  }
+  const notNow = (o) => o.state === 'jaw' ? 'Not for this jaw' : o.state === 'no' ? 'Too heavy a jaw' : 'Bigger one owned';
+  // what is behind a row or a chip: all there is to know about it, and the choices
+  function shopMore(id, o, two) {
+    const cr = shopGroup(id) === 'cr', u = UPGRADES.find(x => x.id === (id === 'lines' ? 'line' : id)), T = /^T/.test(id) ? TIERS[+id[1]] : null, say = cr ? crusherSay(id) : null, own = o.state === 'own', note = u && u.note && u.note(save), i = CONE_IDS.concat(HSI_IDS).indexOf(id);
+    const end = id === 'lines' ? '' : o.state === 'have' ? `<button class="btn sm wide two" ${T ? `data-selljaw="${id[1]}"` : `data-sellcone="${i}"`}><small>Sell it</small>${kr(T ? Career.jawWorth(save, T.id) : Career.coneWorth(save, i))}</button>` : two ? T ? jawBtns(o) : crusherBtns(id, o) : '';
+    return `<div class="smore">${cr ? `<div class="mcp">${picOf(HSI_IDS.includes(id) ? 'hsi' : id)}<em>${say[0]}</em></div>` : ''}${u && u.name !== shopName(id) ? `<div class="t">${u.name}</div>` : ''}${say ? `<div class="d">${say[2]}</div>` : ''}<div class="d">${u ? u.desc : T.note}</div>${i >= 0 ? `<div class="d">${i > 2 ? 'Throws the coarse stone to bits. Cheaper than a cone, but the bars wear fast, and steel breaks them.' : 'Crushes the coarse stone you have made into chippings that pay better.'}</div>` : ''}
+      ${note ? `<div class="d note">${note}</div>` : ''}${o.state === 'jaw' ? '<div class="with">It goes on a PE-600 or bigger. Take that jaw into use first.</div>' : ''}${CREWED.some(x => x[0] === id) && (own || o.state === 'small') ? '<div class="spec">Run it yourself: coming soon</div>' : ''}
+      ${T ? `<div class="spec">Feed opening ${fmt.n(T.gape)} mm · max block ${fmt.n(T.feed)} mm · CSS ${T.css[0]}–${T.css[1]} mm · ${fmt.n(T.cap[0])}–${fmt.n(T.cap[1])} t/h · ${T.kw} kW · ${T.rpm} rpm · ${T.weight} t</div>` : say ? `<div class="spec">${say[3]}</div>` : ''}
+      ${id !== 'lines' && o.state === 'buy' ? offerNote(o) + (two && !T ? '<div class="spec">Sledge, pry bar and chain come with it.</div>' : '') + sumHTML(o) : ''}${own && i >= 0 ? kitHTML(id) : ''}${end ? `<div class="end">${end}</div>` : ''}</div>`;
+  }
+  // the price, part by part
+  function sumHTML(o) {
+    if (o.parts.length < 2 && !o.trade) return '';
+    return `<div class="sum">${o.parts.map(p => { const v = UPGRADES.find(x => x.id === p.id), last = p === o.parts[o.parts.length - 1], back = last && o.trade ? o.trade.kr : 0; return `<span>${v ? v.name : TIERS[+p.id[1]].name}</span><b>${kr(p.price + back)}</b>${back ? `<span>Part exchange</span><b>−${kr(back)}</b>` : ''}`; }).join('')}<span>Price</span><b>${kr(o.price)}</b></div>`;
   }
   const picOf = (id) => { const p = typeof SHOP_PICS !== 'undefined' && SHOP_PICS[id]; return p ? `<img src="${p[Look.on ? 'new' : 'classic']}" alt="" decoding="async">` : ''; };
-  // why it cannot be bought now, in plain words
-  function whyNot(o) { return o.state === 'small' ? 'You have a bigger one' : o.state === 'other' ? 'Your cone does this job' : o.needs.includes('sec') ? 'Needs a cone or an impact crusher first' : 'Needs the screening plant first'; }
-  function crusherCard([id, kind, name, n1, n2, line], crewed) {
-    const o = Career.offer(save, id); if (o.state === 'no') return '';
-    const own = o.state === 'own', have = o.state === 'have', open = shopOpen === id, many = save.jaws && /^T/.test(id);
-    return `<div class="card mc ${own ? 'on' : ''} ${o.state === 'small' ? 'past' : ''} ${open ? 'open' : ''} ${id === 'T4' ? 'wide' : ''}" data-item="${id}"><button class="mcp" data-more="${id}" aria-expanded="${open}" aria-label="${name}: details">${picOf(id)}<em>${kind}</em>${own || have ? '<span class="chip run">Yours</span>' : ''}</button>
-      <div class="t">${name}</div><div class="nums"><b>${n1}</b><b>${n2}</b></div><div class="d">${line}</div>${crewed ? '<div class="spec">Run it yourself: coming soon</div>' : ''}${o.state === 'buy' ? offerNote(o) : ''}
-      <div class="end">${own ? `<span class="mine">${many ? '✓ In use' : '✓ Yours'}</span>` : have ? `<button class="btn sm wide" data-usejaw="${id[1]}">Use this one</button><button class="btn sm wide two" data-selljaw="${id[1]}"><small>Sell it</small>${kr(Career.jawWorth(save, +id[1]))}</button>` : o.keep ? jawBtns(o) : o.state === 'buy' || o.state === 'econ' ? offerBtn(o, true) : `<span class="mine">${whyNot(o)}</span>`}</div></div>${open ? crusherMore(id, o) : ''}`;
-  }
-  // one card for the cone, with its three sizes under each other
-  function coneCard(hsi) {
-    const ids = hsi ? HSI_IDS : CONE_IDS, k0 = hsi ? 3 : 0, cur = save.up.kjegle ? (save.up.cone || 0) - k0 : -1, lv = cur >= 0 && cur < 3 ? cur : -1, F = ids.map(id => Career.offer(save, id)), bare = ids.some((id, i) => F[i].state === 'buy' && Career.offer(save, id, true).price < F[i].price);
-    return `<div class="card mc wide cones ${lv >= 0 ? 'on' : ''}" data-item="${hsi ? 'impact' : 'cone'}"><div class="mcp">${picOf(hsi ? 'hsi' : CONE_IDS[Math.max(0, lv)])}<em>${hsi ? 'Impact' : 'Cone'}</em>${lv >= 0 || F.some(f => f.state === 'have') ? '<span class="chip run">Yours</span>' : ''}</div>
-      <div class="t">${hsi ? 'Impact crusher' : 'Cone crusher'}</div><div class="d">${hsi ? 'Throws the coarse stone to bits. Cheaper than a cone, but the bars wear fast, and steel breaks them.' : 'Crushes the coarse stone you have made into chippings that pay better.'}</div>${bare ? '<div class="spec">Three sizes, two prices. Sledge, pry bar and chain come with it.</div>' : ''}
-      ${ids.map((id, i) => { const C = secOf(i + k0), o = F[i], own = o.state === 'own', have = o.state === 'have', open = shopOpen === id;
-        return `<div class="sz ${own ? 'on' : ''}" data-item="${id}"><button class="szh" data-more="${id}" aria-expanded="${open}"><b>${C.name}</b><span>${C.kw} kW</span>${own || have ? '<span class="chip run">Yours</span>' : ''}<i>${open ? '−' : '+'}</i></button>
-          <div class="nums"><b>Stone up to ${Math.round(C.feedMm[1] / 10)} cm</b><b>${fmt.n(hsi ? C.cap : C.tph[1])} t/h</b></div><div class="d">${(hsi ? HSI_FOR : CONE_FOR)[i]}</div>${o.state === 'buy' ? offerNote(o) : ''}
-          ${own ? (F.some(f => f.state === 'have') ? '<div class="end"><span class="mine">✓ In use</span></div>' : '') + kitHTML(id) : have ? `<div class="end"><button class="btn sm wide" data-usecone="${i + k0}">Use this one</button><button class="btn sm wide two" data-sellcone="${i + k0}"><small>Sell it</small>${kr(Career.coneWorth(save, i + k0))}</button></div>` : `<div class="end">${o.state === 'buy' || o.state === 'econ' ? crusherBtns(id, o) : `<span class="mine">${whyNot(o)}</span>`}</div>`}${open ? crusherMore(id, o, C.name) : ''}</div>`; }).join('')}</div>`;
-  }
-  function crushersHTML() {
-    return `<h3 id="hCr">Crushers</h3><div class="mcs">${CRUSHERS.map(x => crusherCard(x)).join('')}${coneCard()}${Career.hsiOpen() ? coneCard(true) : ''}${CREWED.filter(x => !crewSoon(x)).map(x => crusherCard(x, true)).join('')}</div>
-      <h3>Coming soon</h3><div class="mcs">${CREWED.filter(x => crewSoon(x) && !(x[0] === 'hsi' && Career.hsiOpen())).concat(SOON).map(([id, kind, name, , , line]) => `<div class="card mc soon" data-item="${id}"><div class="mcp">${picOf(id)}<em>${kind}</em><span class="chip warn">Coming soon</span></div><div class="t">${name}</div><div class="d">${line}</div></div>`).join('')}</div>`;
-  }
-  function tabUpgrades(el) {
-    let html = crushersHTML() + `<h3>Crusher sizes</h3><div class="card">${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div></div>`;
+  // the company's own colours, under More
+  function tabLooks(el) {
     const C = Career.cos(save);
-    html += `<h3>Looks</h3><div class="card"><div class="d">Paint the crusher and the plant in your own colours. Paid with what you earn; it changes nothing but the look.</div>
+    el.innerHTML = `<div class="card"><div class="d">Paint the crusher and the plant in your own colours. Paid with what you earn; it changes nothing but the look.</div>
       <div class="row" style="flex-wrap:wrap">${Career.PAINTS.filter(p => !p.veteran || save.veteran).map(p => { const own = C.own.includes(p.id), on = C.paint === p.id, col = p.rgb || TIERS[save.tier].paint[0];
         return `<button class="btn sm ${on ? 'pri' : ''}" data-paint="${p.id}" ${!own && save.money < p.price ? 'disabled' : ''}><span style="display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.15em;margin-right:.4em;background:rgb(${col.join(',')});border:1px solid rgba(255,255,255,.4)"></span>${p.name}${own ? '' : ' · ' + kr(p.price)}</button>`; }).join('')}</div>
       <div class="row"><button class="btn sm ${C.decalOn ? 'pri' : ''}" id="bDecal" ${!C.decal && save.money < Career.DECAL_PRICE ? 'disabled' : ''}>${C.decal ? (C.decalOn ? 'Company name on the crusher: on' : 'Company name on the crusher: off') : 'Company name on the crusher · ' + kr(Career.DECAL_PRICE)}</button></div></div>`;
-    const groups = {}, isCr = new Set([...CRUSHERS, ...CREWED, ...SOON].map(x => x[0]).concat(CONE_IDS, HSI_IDS));
-    for (const u of UPGRADES) if (!isCr.has(u.id)) (groups[u.group] = groups[u.group] || []).push(u);
-    for (const g in groups) {
-      html += `<h3>${g}</h3>`;
-      for (const u of groups[g]) {
-        const o = Career.offer(save, u.id), own = o.state === 'own' || o.state === 'small';
-        html += `<div class="card ${own ? 'owned' : ''}" data-item="${u.id}"><div class="hd"><div><div class="t">${u.name}${u.id === 'line' && save.up.lines ? ` (own ${save.up.lines})` : ''}</div><div class="d">${u.desc}</div>${u.note && u.note(save) ? `<div class="d" style="margin-top:4px;color:var(--amber)">${u.note(save)}</div>` : ''}${o.state === 'jaw' ? '<div class="with">It goes on a PE-600 or bigger. Take that jaw into use first.</div>' : ''}${o.state === 'buy' ? offerNote(o) : ''}</div>
-          ${own ? `<span class="chip run">${o.state === 'small' && !Career.bought(save, u.id) ? 'Bigger one owned' : 'Owned'}</span>` : o.state === 'no' ? '<span class="chip off">Too heavy a jaw</span>' : o.state === 'jaw' ? '<span class="chip off">Not for this jaw</span>' : offerBtn(o)}</div></div>`;
-      }
-    }
-    if (Career.ek(save) === 1 && !save.over) html += `<h3>More to build</h3><div class="card"><div class="d">A bigger jaw, bigger cones, a washing plant, a rail siding and more quarries are in the longer economy.</div><div class="row"><button class="btn sm" id="bMoreEcon">See the upgrade</button></div></div>`;
+    el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
+    if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
+  }
+  function tabUpgrades(el) {
+    const cr = shopG === 'cr', L = shopLists(shopG), can = L.buy.filter(x => x.o.state === 'buy' && save.money >= x.min).length, fold = (k, t, n, html) => `<button class="lrow" data-fold="${k}" aria-expanded="${shopFold === k}"><span><b>${t}</b></span><em>${n} ${shopFold === k ? '−' : '+'}</em></button>${shopFold === k ? `<div class="sfold">${html()}</div>` : ''}`;
+    const head = (t, r) => `<div class="shh"><h3>${t}</h3><span>${r}</span></div>`, rows = (A, w) => `<div class="list">${A.map(x => shopRow(x, w)).join('')}</div>`;
+    let html = `<div class="seg" role="tablist">${SHOPG.map(([k, t]) => `<button role="tab" data-g="${k}" aria-selected="${k === shopG}" class="${k === shopG ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    html += head('You can buy', L.buy.length ? `${can} of ${L.buy.length} you can afford` : '0') + (L.buy.length ? rows(L.buy, 'buy') : '<p class="muted">You have it all.</p>');
+    html += head('You have', L.have.length) + (!L.have.length ? '<p class="muted">Nothing here yet.</p>' : cr ? rows(L.have, 'have') : `<div class="chips">${L.have.map(({ id, o }) => `<button class="hch ${shopOpen === id ? 'open' : ''}" data-more="${id}" data-item="${id}" aria-expanded="${shopOpen === id}">${shopName(id)}</button>${shopOpen === id ? shopMore(id, o) : ''}`).join('')}</div>`);
+    if (L.not.length) html += head('Not for sale now', L.not.length) + rows(L.not, 'not');
+    if (cr) html += `<div class="list folds">${L.soon.length ? fold('soon', 'Coming soon', L.soon.length, () => `<div class="mcs">${CREWED.concat(SOON).filter(x => L.soon.some(q => q.id === x[0])).map(([id, kind, name, , , line]) => `<div class="card mc soon" data-item="${id}"><div class="mcp">${picOf(id)}<em>${kind}</em><span class="chip warn">Coming soon</span></div><div class="t">${name}</div><div class="d">${line}</div></div>`).join('')}</div>`) : ''}
+      ${fold('sizes', 'Compare sizes', '', () => `${sizeSVG(save.tier)}${othersHTML()}<div class="spec">All crushers drawn to the same scale. Height and weight under each. The figure is a 1.8 m person.</div>`)}</div>`;
+    if (Career.ek(save) === 1 && !save.over) html += `<div class="card"><div class="d">A bigger jaw, bigger cones, a washing plant, a rail siding and more quarries are in the longer economy.</div><div class="row"><button class="btn sm" id="bMoreEcon">See the upgrade</button></div></div>`;
     html += `<p class="muted">Short of money? Borrow from the bank with the machines as security.</p>`;
     el.innerHTML = html;
+    el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { shopG = b.dataset.g; try { localStorage.setItem('rc_shop', shopG); } catch (e) { /* ignore */ } Sound.ui('click'); renderOffice(); });
+    el.querySelectorAll('[data-fold]').forEach(b => b.onclick = () => { shopFold = shopFold === b.dataset.fold ? '' : b.dataset.fold; Sound.ui('click'); renderOffice(); });
     if ($('bMoreEcon')) $('bMoreEcon').onclick = () => upgradeDialog('equipment');
     el.querySelectorAll('[data-econ]').forEach(b => b.onclick = () => { if (tapOk()) upgradeDialog('equipment'); });
     el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { shopOpen = shopOpen === b.dataset.more ? '' : b.dataset.more; Sound.ui('click'); renderOffice(); });
@@ -1198,8 +1235,6 @@
       if (Career.sellJaw(save, id) === 'ok') { studioEv('selljaw', { tier: id }); Sound.ui('cash'); tq.length = 0; tCur = null; toastNow(`${name} sold for ${kr(v)}.`, 3000, 'good'); }
       Career.store(save); renderOffice();
     });
-    el.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { if (!tapOk()) return; const r = Career.buyPaint(save, b.dataset.paint); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else { Sound.ui('click'); studioEv('paint', { p: b.dataset.paint }); } Career.store(save); renderOffice(); });
-    if ($('bDecal')) $('bDecal').onclick = () => { if (!tapOk()) return; const r = Career.buyDecal(save); if (r === 'money') toast('Not enough money in the account.', 2400, 'bad'); else Sound.ui('click'); Career.store(save); renderOffice(); };
     el.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { if (!tapOk()) return; const [id, part] = b.dataset.kit.split(':'), o = Career.kitOffer(save, id, part); if (!o || short(o)) return; if (Career.buyKit(save, id, part) === 'ok') { studioEv('kit', { k: id, p: part }); Sound.ui('cash'); toast(`${o.name} fitted.`, 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); });
     el.querySelectorAll('[data-buy],[data-bare]').forEach(b => b.onclick = () => { if (!tapOk()) return; const bare = !!b.dataset.bare, id = b.dataset.buy || b.dataset.bare, o = Career.offer(save, id, bare); if (short(o) || !sure(b, o)) return; const r = Career.buyUpgrade(save, id, bare); if (r === 'ok') { studioEv(bare ? 'upgrade-bare' : 'upgrade', { k: id, money: Math.round(save.money) }); { const mk = Career.canMake(save).concat(Career.ALLIN), lost = save.contracts.filter(c => !mk.includes(c.key) && !(save.stock[c.key] >= c.t - c.made)); if (lost.length) setTimeout(() => toast(`With the new plant you no longer make ${[...new Set(lost.map(c => PRODUCTS[c.key].name))].join(', ')}. ${lost.length === 1 ? 'That order' : 'Those orders'} can only be filled from stock; cancel under Orders if needed.`, 6000), 400); } Sound.ui('cash'); toast(CONE_IDS.includes(id) ? 'Delivered and installed. To run it yourself, choose Cone before you start a shift.' : 'Delivered and installed.', CONE_IDS.includes(id) ? 3600 : 2200, 'good'); } Career.store(save); goalsTick(null); renderOffice(); idleDo(prepIdle); if (r === 'ok') setTimeout(tourCheck, 900); });
   }
