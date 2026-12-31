@@ -81,12 +81,12 @@ const Impactor = (() => {
   // ---------- before the physics step ----------
   function drive(sim, dt) {
     const M = sim.m, S = sim.set, set = S.tip * 1000 / (R * T.mmpx) * (M.creep ? 0.05 : 1);
-    if (sim.jam) { M.heat = Math.min(M.heat, 0.5); if (sim.jam.kind === 'lump') { M.pendingJ += M.T0 * M.w * 0.42 * dt; } }
+    if (sim.held) { M.heat = Math.min(M.heat, 0.5); if (sim.held.kind === 'lump') { M.pendingJ += M.T0 * M.w * 0.42 * dt; } }
     M.barsLeft = M.broken.filter(b => !b).length;
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.05 * (M.w / M.wR) ** 2), 1.25);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake: it stands after about six seconds
-    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.jam ? 2 : sim.pile && !M.starting ? 0.05 : 0.8) * set && !M.creep;   // (in his own shift nothing stops the feeder for him once the rotor is up to speed)
+    M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.held ? 2 : sim.pile && !M.starting ? 0.05 : 0.8) * set && !M.creep;   // (in his own shift nothing stops the feeder for him once the rotor is up to speed)
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // a broken or uneven set of bars throws the rotor out of balance
     const mean = M.wear.reduce((a, b) => a + b, 0) / NB; let un = 0; M.wear.forEach((w, i) => { un += Math.abs(w - mean) * 0.6 + M.broken[i] * 1.2; });
@@ -338,7 +338,7 @@ X.foot(g, 580, 1100, 1090, P, ru, [630, 690, 800, 860, 980, 1040], [716, 282]); 
   }
   const sound = (sim) => { const M = sim.m, u = clamp(M.w / M.wR, 0, 1.4), l = clamp(M.power / (T.kw * 1000), 0, 1.6); return { g: 0.09 * u * u + 0.03 * u * l, f: 180 + 620 * u, l: Math.max(1, NB * M.w / TAU), o: Math.max(20, 2 * NB * M.w / TAU), og: 0.035 * u }; };
   return { art, sound, T, SIZES, size, C, R, R0, NB, HOUSE, H1, H2, OUT_Y, home: { x: 600, y: 120 }, layout, inside, build, drive, after, impact, grain, info, setGaps, gap1Of, gapOf, barPoly, newBars, turnBars, canTurn, newLiners, barJob, linJob, WEARPX,
-    defaults: { feed: 220, tip: 38, gap: 30 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, stillAt, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamRest, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, overAt: (rad) => lumpAt(rad), deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
+    defaults: { feed: 220, tip: 38, gap: 30 }, sliders: [['feed', 0, 420], ['tip', 20, 45], ['gap', 25, 120]], jamFind, jamAt, stillAt, says: (k) => k === 'slab' ? SLAB : LUMP, sticky, wearOut: (sim) => { sim.m.wear = [1, 1, 1, 1]; }, out: [4, 70], full: [{ n: 9, x0: -30, x1: 600, y0: 150, y1: 420, mm: [60, 230], vy: 100, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 6 && y > 300 - x * 0.4 }, { n: 14, x0: -70, x1: 60, y0: 480, y1: 860, mm: [45, 100], vy: 300, ok: (x, y, r) => Math.hypot(x - C.x, y - C.y) > R + r + 4 }], jamPose, jamRest, jamFree, mouth: { x0: 568, x1: 706, y: 250 }, deep: [262, 440], bareFeed: 170, feedMin: 60, lipY: 0, dropY: 110, overAt: (rad) => lumpAt(rad), deckK: 0.62, lock: (sim, b) => sim.stick(b, 'slab', 'pull', SLAB), free: restart,
     keep: (sim) => ({ size: T.size, wear: +clamp(Math.max(sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear), sim.m.lin), 0, 1).toFixed(4), bars: sim.m.wear.map(w => +w.toFixed(4)), broken: sim.m.broken.slice(), side: sim.m.side, lin: +sim.m.lin.toFixed(4) }), worn: (sim) => sim.m.barsLeft < NB ? 1 : Math.max(...sim.m.wear),
     level: (sim) => sim.rocks.reduce((a, b) => a + (b.x < 770 && !b.rock.passed ? b.rock.A : 0), 0) / 6e4, quality, auto };
 })();

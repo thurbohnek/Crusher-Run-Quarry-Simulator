@@ -248,16 +248,20 @@ class MachineSim extends Sim {
     const M = this.m, J = this.jam; this.steelStep(dt); for (const b of this.rocks) if (b.rock.slung && !(this.lift && this.lift.b === b) && b.y > (this.mod.dropY ?? -1e9)) { b.rock.slung = 0; b.rock.up = false; b.mask = 0xFFFF; b.cat = 1; }   // (off the hook: it falls)
     if (!J) { if (M.state === 'run' && !M.starting && !(M.back > 0) && !(this.fitT > 0)) { if (this.stepN % 30 === 0) this.stillStep(); if (this.jamDue <= 0 && this.stepN % 6 === 0) this.mod.jamFind(this, 0.8); } return; }
     const b = J.b; if (b.dead || !this.rocks.includes(b)) { this.loose(); return; }
+    if (J.free) { J.t += dt; J.x += (b.x - J.x) * Math.min(1, dt * 0.2); J.y += (b.y - J.y) * Math.min(1, dt * 0.2); if (b.rock.passed || Math.hypot(b.x - J.x, b.y - J.y) > 24) this.loose(); return; }
     if (J.kind === 'lump' && this.set.gap >= (J.g0 ?? (J.g0 = this.set.gap)) + 20) J.p = 1;   // (the apron was opened)
     if (J.p >= 1) { this.jamOut(true); return; } J.knock *= Math.exp(-dt * 9); if (M.state !== 'run') { if (this.mod.jamRest && !J.own) this.mod.jamRest(this, J, dt); if (!(this.pry && this.pry.b === b)) { const n = J.knock * 5; b.x = J.x + (J.ox || 0) + (this.rng() - 0.5) * n; b.y = J.y + (J.oy || 0) + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); } b.vx = b.vy = b.w = 0; b.dirty = true; return; }   // (stopped or tripped: it stays wedged where it is, also under the sledge, until somebody gets it loose)
     J.t += dt; if (J.own) { J.ox = -J.p * 20; J.oy = 0; } else this.mod.jamPose(this, J, dt); const n = J.knock * 7; b.x = J.x + J.ox + (this.rng() - 0.5) * n; b.y = J.y + J.oy + (this.rng() - 0.5) * n; b.a = J.a + (J.oa || 0); b.vx = b.vy = b.w = 0; b.dirty = true;
   }
-  // Has a stone come to stand still where stones never do, in a machine that runs? Seen, not decided. It is held where it stands from then on, for the tools
+  mark(b, kind) { let say = this.mod.says ? this.mod.says(kind) : ''; if (Array.isArray(say)) say = say[this.kit.breaker ? 1 : 0]; this.jam = { b, kind, say, free: 1, p: 0, t: 0, x: b.x, y: b.y, a: b.a, knock: 0, dx: 0, dy: 0 }; this.jamN = (this.jamN || 0) + 1; this.tell('stuck', { kind }); }
+  get held() { return this.jam && !this.jam.free ? this.jam : null; }   // (only a test holds a stone)
+  // Has a stone come to stand still where stones never do, in a machine that runs? It gets the ring and the advice, and nothing else: nothing holds it but the
+  // stones and the steel round it, and it can let go by itself (Ørjan 31.12: it was held fast from then on, and the feeder stopped)
   stillStep() {
     if (!this.mod.stillAt) return; for (const b of this.rocks) {
       const r = b.rock, kind = !b.dead && !r.steel && !r.mat.soil && !r.held && !r.up && this.mod.stillAt(this, b); if (!kind) { b.still = null; continue; }
       const q = b.still; if (!q || Math.hypot(b.x - q.x, b.y - q.y) > 12) { b.still = { x: b.x, y: b.y, t: this.time }; continue; }
-      if (this.time - q.t > 5) { b.still = null; this.mod.jamAt(this, kind, b); if (this.jam) this.jam.own = 1; return; }
+      if (this.time - q.t > 5) { b.still = null; this.mark(b, kind); return; }
     }
   }
   // it lets go. smash: it breaks, as the machine's own file has it
@@ -304,7 +308,7 @@ class MachineSim extends Sim {
   }
   steelStep(dt) {
     const M = this.m, F = Machine.G.FEED; this.stopFeed = false; let s = this.scrap;
-    if (!s) { if (M.state === 'run' && !M.starting && !this.jam && (this.steelDue -= dt * clamp(this.set.feed / 220, 0, 2)) <= 0) { this.steelDue = -130 * Math.log(1 - this.rng() * 0.98);   // (it comes with the stone: nothing fed, no steel)
+    if (!s) { if (M.state === 'run' && !M.starting && !this.held && (this.steelDue -= dt * clamp(this.set.feed / 220, 0, 2)) <= 0) { this.steelDue = -130 * Math.log(1 - this.rng() * 0.98);   // (it comes with the stone: nothing fed, no steel)
       const b = this.dropSteel(this.kit.guard ? 330 : 560); if (b) this.scrap = { b, t: 0 }; } return; }
     const b = s.b; if (b.dead || !this.rocks.includes(b)) { this.scrap = null; return; }
     if (s.up) { s.up += dt; b.vx = 0; b.vy = -Math.min(900, 300 + s.up * 900); b.w = 1.2; if (b.y < F.y0 - 1100) { this.removeRock(b); this.scrap = null; this.steelOff = (this.steelOff || 0) + 1; } return; }
@@ -367,21 +371,17 @@ class MachineSim extends Sim {
     const M = this.m, mod = this.mod, S = this.set, T = this.tier; this.lv = (this.lv || 0) + (mod.level(this) - (this.lv || 0)) * Math.min(1, dt * 24 * 1.5);
     const ok = M.state === 'run' && !M.starting && !(M.back > 0), out = clamp(this.tph / T.goodTph, 0, 1);
     const fill = clamp(this.lv / 0.65, 0, 1), good = clamp(0.5 * out + 0.25 * mod.quality(this) + 0.25 * fill + (this.hands > 0 ? 0.1 : 0), 0, 1); this.hands -= dt * 24;
-    this.zone += ((ok && !this.jam && fill > 0.85 && out > 0.7 ? 1 : 0) - this.zone) * Math.min(1, dt * 24 * 0.8); if (this.zone > 0.6 && this.rng() < 0.45) this.emit('grind', { x: 330, y: 500, mass: 0.35 });   // (well fed: stone on stone all the time)
-    this.gs += ((ok ? good * (1 - 0.5 * clamp((mod.worn(this) - 0.8) / 0.2, 0, 1)) * (this.jam ? 0.5 : 1) : 0) - this.gs) * (1 - Math.exp(-dt * 24 / (ok ? 4 : 1.2)));
+    this.zone += ((ok && !this.held && fill > 0.85 && out > 0.7 ? 1 : 0) - this.zone) * Math.min(1, dt * 24 * 0.8); if (this.zone > 0.6 && this.rng() < 0.45) this.emit('grind', { x: 330, y: 500, mass: 0.35 });   // (well fed: stone on stone all the time)
+    this.gs += ((ok ? good * (1 - 0.5 * clamp((mod.worn(this) - 0.8) / 0.2, 0, 1)) * (this.held ? 0.5 : 1) : 0) - this.gs) * (1 - Math.exp(-dt * 24 / (ok ? 4 : 1.2)));
     this.avgLoad = (this.avgLoad || 0) + (this.load - (this.avgLoad || 0)) * Math.min(1, dt * 24 / 3);
     if (!S.auto || this.pile) { this.idle = 0; return; }   // (in the player's own shift AUTO is only the driver, as at the cone: the feeder, the overload and the restart are his)
     if (ok && !(this.feed && this.feed.empty)) { if (this.kit.vfd) S.feed = clamp(S.feed + mod.auto(this) * dt * 24, mod.feedMin, mod.sliders[0][2]); else { this.feedWant = clamp((this.feedWant || S.feed) + mod.auto(this) * dt * 24, 100, mod.sliders[0][2]); if (Math.abs(this.feedWant - S.feed) > 55) S.feed = this.nearStep(this.feedWant); } }
     this.idle = M.state === 'trip' ? (this.idle || 0) + dt * 24 : 0; if (this.idle > 9) { this.idle = 0; (mod.free || ((s) => s.start()))(this); }
   }
-  // what lies on the feeder, and stones that have locked together in front of the opening: the feeder jolts them loose
-  flow(dt) {
-    const F = Machine.G.FEED, y0 = this.mod.lipY ?? -1e9, near = []; let a = 0, n = 0; for (const b of this.rocks) { const r = b.rock; if (r.passed || r.scroll) continue; if (b.x > F.x0) a += r.A; if (b.x < F.x0 - 40) { if (!r.inn) { r.inn = true; n++; } } else if (b.x < F.x0 + 260) near.push(b); }
-    this.deck = a; if (n || !this.m.feedV || !near.length) { this.lockT = 0; return; } if (this.jam || this.stopFeed) return; this.lockT = (this.lockT || 0) + dt; if (this.lockT < (near.length < 3 ? 3.2 : 2.2)) return; const top = near.filter(b => b.y - b.rock.rad < y0 + 12 && b.x < F.x0 + 150).sort((a, b) => a.x - b.x)[0];
-    if (top && top.rock.rad > 48 && !top.rock.steel && !top.rock.mat.soil && this.jamDue < 34 && this.mod.lock) { this.lockT = 0; this.mod.lock(this, top); return; }   // (a real one: his to pull loose)
-    if (top) { top.vx = 520; top.vy = -260; }
-    const k = Math.min(2, 0.6 + (this.lockT - 2.2) * 0.4); this.jolts = (this.jolts || 0) + 1;
-    for (const b of near) { b.wake(); b.vy -= (40 + this.rng() * 150) * k; b.vx += (b.y < y0 ? 150 : -170) * k * (0.5 + this.rng()); b.w += (this.rng() - 0.5) * 3 * k; }
+  // what lies on the feeder. Stones that lock together in front of the opening are left to themselves and to the player: the feeder used to kick them loose (Ørjan 31.12)
+  flow() {
+    const F = Machine.G.FEED; let a = 0; for (const b of this.rocks) { const r = b.rock; if (r.passed || r.scroll) continue; if (b.x > F.x0) a += r.A; if (b.x < F.x0 - 40) r.inn = true; }
+    this.deck = a;
   }
   // ---------- the kit (docs/PLANT.md, C): what is bought for the machine. Nothing given = all of it, the machine as it always was ----------
   // auto: feed control and the quick crew · vfd: any feeder speed · hydro: gap changed while it runs, overload cleared by itself · guard: the feeder waits for steel

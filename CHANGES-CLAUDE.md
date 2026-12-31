@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 31.12.2026 – slagknuseren: ingen stein holdes fast av koden (Ørjan 01.28, video; bare beta)
+- En stein som sto stille i 5 s ved innløpet, ble frosset der (`stick` fra `stillStep` i `src/msim.js`), og materen stoppet. Nå får den bare ringen og rådet (`mark`), og ringen går bort når steinen flytter seg. Materen går videre.
+- Materens kunstige spark på steiner som hadde låst seg (`flow`), er også fjernet.
+- Målt på HSI-1010/1212/1416, 450 s hver: 0–2 steiner står stille over 5 s, og de løsner selv (lengst 17 s). Produksjonen er som før.
+- Kjegleknuseren var alt slik (`free`). Sizer, valseknuser og hammermølle («coming soon») har fortsatt steiner som koden setter fast; det må bort før de slippes.
+- Test: `hsi_free_test`.
+
+
 ## 31.12.2026 – slagknuseren har alltid stein i betaen (Ørjan 00.00; bare beta)
 - Den som har en HSI og betakanalen på, har alltid minst tre skift stein i hver haug HSI-en tar (`testStone` i `src/career.js`), så den kan prøves uten å kjøre kjeften først. Lageret i lagringen røres ikke, så det er ingenting ekstra å selge av den steinen. Kjeglene og vanlige spillere er som før. Må bort eller bli stående bak betaen når HSI slippes.
 - Test: `hsi_stone_test`.
