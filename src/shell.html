@@ -35,14 +35,13 @@ button{font-family:inherit;color:inherit}
 .hidden{display:none!important}
 
 /* ---------- HUD ---------- */
-/* one line: the clock, the tonnes (what he makes in small under them), the money, speed and pause. The state word is there when the machine is not
-   running as it should, and with the experts' numbers (.xp). The date and the weather: the pause menu */
-.hud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:auto minmax(calc(var(--u)*140),1fr) auto auto auto;align-items:center;gap:calc(var(--u)*14);
+/* one line: the clock, the tonnes (what he makes in small under them), the money, speed and pause, with the date and the state in small */
+.hud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:minmax(calc(var(--u)*96),auto) minmax(calc(var(--u)*140),1fr) auto auto auto;align-items:center;gap:calc(var(--u)*14);
   padding:calc(var(--u)*10 + var(--sat)) calc(var(--u)*16) calc(var(--u)*8);background:rgba(14,15,17,.92);pointer-events:none}
 .hud .blk{display:flex;flex-direction:column;justify-content:center;line-height:1.05;min-width:0}
 .hud .chip{white-space:nowrap}
 .hud .mon{min-width:max-content;align-items:flex-end}#hKr{color:#a9dc84}
-#hState.run{display:none}#wrap.xp #hState.run{display:inline-flex}
+.hud .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lab{font-size:max(12px,calc(var(--u)*16));color:var(--muted);text-transform:none;letter-spacing:.02em}
 .val{font-size:calc(var(--u)*34);font-weight:700;font-variant-numeric:tabular-nums}
 .val small{font-size:max(12px,.55em);color:var(--muted);font-weight:600;margin-left:.2em}
@@ -82,11 +81,9 @@ button{font-family:inherit;color:inherit}
 .gauge{background:rgba(14,15,17,.82);border:calc(var(--u)*2) solid var(--line);border-radius:calc(var(--u)*10);padding:calc(var(--u)*7) calc(var(--u)*9);display:flex;gap:calc(var(--u)*8);align-items:center}
 .gauge svg{width:calc(var(--u)*68);height:calc(var(--u)*52);flex-shrink:0}
 .gauge .gv{display:flex;flex-direction:column;line-height:1.05;flex:1;min-width:0}
-#gMot,#gRpm,#gAmp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* one line always: the motor box must not change height */
-/* a panel: the name and its figure on one line. What only an expert reads (amps, rpm, mm/s, t/h) comes with a tap on a panel (.xp) */
+#gRpm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* one line always: the motor box must not change height */
+/* a panel: the name and its figure on one line */
 .gh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px;min-width:0}.gh .lab{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gh b{flex:none}
-.gg{margin-top:2px;flex-wrap:nowrap;gap:2px;letter-spacing:-.01em}#gauges .gg .lab{letter-spacing:-.01em}.gg .lab.set{color:#8fc46a;font-weight:700}.gg .lab.hot{color:#ffb3a3;font-weight:700}.gok{flex:none;font-size:.85em;font-style:normal;font-weight:700;color:var(--green)}
-#wrap:not(.xp) .xpl{display:none}#wrap.xp .gok{display:none}#wrap:not(.xp) #gWant:not(.hot){display:none}
 .gauge .gv b{font-size:max(14px,calc(var(--u)*28));font-variant-numeric:tabular-nums}
 /* Stockpile and Show all: two small pills beside each other under the strip, at the right, clear of the opening; the overtime pill in the same row.
    They look small, but each takes the finger 12 px below as well (over them the strip takes it) */
@@ -97,10 +94,9 @@ button{font-family:inherit;color:inherit}
 .goalc{position:absolute;left:0;right:0;top:calc(var(--u)*102 + var(--sat));z-index:4;background:rgba(14,15,17,.92);
   padding:calc(var(--u)*8) calc(var(--u)*18) calc(var(--u)*13);min-height:max(30px,calc(var(--u)*56));
   display:flex;flex-wrap:wrap;align-items:center;column-gap:calc(var(--u)*14);row-gap:calc(var(--u)*8);pointer-events:auto;cursor:pointer}
-/* one order: product · customer, how far, and a thin bar along the lower edge. Under a goal the order keeps its own line, but never with the tip as well */
+/* one order: product · customer, how far, and a thin bar along the lower edge. Under a goal the order keeps its own line */
 .goalc.oo .lab{display:none}.oamt{display:none;flex:none;font-weight:700;font-size:max(14px,calc(var(--u)*25));line-height:1.1;font-variant-numeric:tabular-nums}.goalc.oo .oamt:not(:empty){display:block}
 .obar{display:none;position:absolute;left:calc(var(--u)*18);right:calc(var(--u)*18);bottom:calc(var(--u)*4);height:max(3px,calc(var(--u)*6));border-radius:3px;background:#33363b;overflow:hidden}.obar u{display:block;height:100%;width:0;background:var(--green)}.goalc.oo:not(.none) .obar{display:block}
-.goalc.open .ordr{display:none}
 /* the goal strip under the HUD: a yellow GOAL badge and the goal on one line; tap (or a new goal) opens the tip below for a few seconds */
 .goalc .lab{flex:none;background:var(--amber);color:#111;font-weight:700;padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*20);letter-spacing:.02em}
 .goalc b{flex:1;min-width:0;font-size:max(14px,calc(var(--u)*25));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -126,7 +122,7 @@ button{font-family:inherit;color:inherit}
 .ordr span{flex:none;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ordr i{flex:1;height:calc(var(--u)*9);border-radius:calc(var(--u)*5);background:rgba(0,0,0,.55);overflow:hidden}.ordr u{display:block;height:100%;width:0;background:var(--green)}
 /* more than one order: +2 on the strip, and a tap on it folds out all of them, over the picture so nothing else moves */
 .omore{flex:none;font-style:normal;font-weight:700;font-size:max(13px,calc(var(--u)*20));line-height:1;padding:calc(var(--u)*5) calc(var(--u)*10);border-radius:calc(var(--u)*20);background:var(--green);color:#111}
-.goalc.orow #ordMoreA{display:none}.goalc.list{z-index:6}
+.goalc.orow #ordMoreA{display:none}.goalc.list{z-index:6;flex-direction:row;overflow:visible;border-radius:0;background:#0e0f11}   /* (not the office's .list) */
 .oall{position:absolute;left:0;right:0;top:100%;max-height:52vh;overflow-y:auto;touch-action:pan-y;background:rgba(14,15,17,.96);border-bottom:calc(var(--u)*3) solid rgba(255,208,0,.6);padding:calc(var(--u)*4) calc(var(--u)*18) calc(var(--u)*12)}
 .oall.hidden{display:none}
 .oa{padding:calc(var(--u)*11) 0;border-top:1px solid rgba(241,236,226,.16);font-size:max(14px,calc(var(--u)*23));line-height:1.25}.oa:first-child{border-top:0}
@@ -186,7 +182,6 @@ table.st.stock td{line-height:1.15;padding-top:calc(var(--u)*9);padding-bottom:c
   padding:calc(var(--u)*9) calc(var(--u)*4);border-radius:calc(var(--u)*8);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*3);cursor:pointer;position:relative;overflow:hidden;touch-action:manipulation;min-height:calc(var(--u)*112)}
 .tb svg{width:calc(var(--u)*40);height:calc(var(--u)*40)}
 .tb small{font-size:max(12px,calc(var(--u)*14));font-weight:500;color:var(--muted);letter-spacing:.02em;text-transform:none}
-.tb small.use{visibility:hidden}.tb.on small.use{visibility:visible}   /* how to use a tool: when it is picked */
 .tb.on{background:var(--amber);color:#1b1206;border-color:#ffd790}.tb.on small{color:#4a2e06}
 .tb.locked{color:var(--muted);border-style:dashed}
 .tb.red{background:#6d1f14;border-color:#ff9c88}.tb.green{background:#284a1f;border-color:#a7dd86}
@@ -397,7 +392,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 .hb dt{color:var(--amber);font-weight:700}.hb dd{margin:0;color:#ddd5c6}
 @media (prefers-reduced-motion:reduce){.chip.bad{animation:none}}
 .gauge .lab,#gRpm,#stRpm{letter-spacing:.02em}#bDecal{white-space:normal}
-@media (max-width:379px){.prodline{font-size:12px;letter-spacing:0}#gRpm,#stRpm,.goalc .ordr{font-size:12px;letter-spacing:0}.tools .tb{letter-spacing:0;font-size:12.5px}.tools .tb small{font-size:11.5px;letter-spacing:0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:379px){.hud .lab,.prodline{font-size:11.5px;letter-spacing:0}#gRpm,#stRpm,.goalc .ordr{font-size:12px;letter-spacing:0}.tools .tb{letter-spacing:0;font-size:12.5px}.tools .tb small{font-size:11.5px;letter-spacing:0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #gauges .lab,#gauges .sub,#gauges .gchip,#stG .lab{font-size:11px;line-height:1;letter-spacing:0}#gauges .gauge{padding-top:calc(var(--u)*4);padding-bottom:calc(var(--u)*4)}#gauges .gcol{gap:calc(var(--u)*4)}#wrap:not(.far) .toast{font-size:13px;line-height:1.15}}
 </style>
 
@@ -407,7 +402,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <i id="safeP" aria-hidden="true"></i>
 
   <div class="hud hidden" id="hud">
-    <span class="val" id="hClock">07:00</span>
+    <div class="blk"><span class="lab" id="hDate">Monday</span><span class="val" id="hClock">07:00</span></div>
     <div class="blk stk" id="hStock" role="button" tabindex="0" aria-label="Delivered today" aria-expanded="false" aria-controls="stockP"><span class="stkv"><span class="val" id="hTon">0 <small>t</small></span></span><span class="prodline" id="hProd">—</span></div>
     <div class="blk mon"><span class="val" id="hKr" aria-label="Value">0</span><span id="hState" class="chip run">Running</span></div>
     <button class="pause spd" id="bSpd" aria-label="Game speed">1×</button>
@@ -418,10 +413,10 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
     <div class="gcol">
     <div class="gauge" id="gMotor">
       <svg viewBox="0 0 92 70" aria-hidden="true"><path d="M10 62 A38 38 0 0 1 82 62" fill="none" stroke="#2c2f33" stroke-width="9"/><path id="gArcG" d="M10 62 A38 38 0 0 1 66 30" fill="none" stroke="#6fa94e" stroke-width="9"/><path d="M66 30 A38 38 0 0 1 82 62" fill="none" stroke="#c9462e" stroke-width="9"/><line id="gNeedle" x1="46" y1="62" x2="14" y2="58" stroke="#f1ece2" stroke-width="3.5" stroke-linecap="round"/><circle cx="46" cy="62" r="5" fill="#f1ece2"/></svg>
-      <div class="gv"><span class="lab" id="gMot">Motor</span><b id="gPct">0 %</b><span class="lab xpl" id="gAmp">0 A</span><span class="lab xpl" id="gRpm">0 rpm</span></div>
+      <div class="gv"><span class="lab">Motor</span><b id="gAmp">0 A</b><span class="lab" id="gRpm">0 rpm</span></div>
     </div>
-    <div class="gauge"><div class="gv"><div class="gh"><span class="lab">Teeth</span><b id="gPlate">—</b></div><div class="gh gg"><span class="lab" id="gCss">CSS —</span><i class="gok hidden" id="gOk">✓</i></div><span class="gchip hidden" id="gWant"></span><div class="fc hidden" id="cssCtl" style="pointer-events:auto"><button id="cMinus" aria-label="Tighter setting">−</button><button id="cPlus" aria-label="Wider setting">+</button></div><span class="gchip xpl hidden" id="gHyd">HYDRAULIC</span></div></div>
-    <div class="gauge feedctl"><div class="gv"><div class="gh"><span class="lab" id="fLab">Feeder</span><b id="fLv">3</b></div><div class="fslw hidden" id="fSlW"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab hidden" id="gLoad"></span><span class="lab xpl" id="fSpd">170 mm/s</span></div></div></div>
+    <div class="gauge"><div class="gv"><div class="gh"><span class="lab">Teeth</span><b id="gPlate">—</b></div><span class="lab" id="gCss">CSS —</span><span class="gchip hidden" id="gWant"></span><div class="fc hidden" id="cssCtl" style="pointer-events:auto"><button id="cMinus" aria-label="Tighter setting">−</button><button id="cPlus" aria-label="Wider setting">+</button></div><span class="gchip hidden" id="gHyd">HYDRAULIC</span></div></div>
+    <div class="gauge feedctl"><div class="gv"><div class="gh"><span class="lab" id="fLab">Feeder</span><b id="fLv">3</b></div><div class="fslw hidden" id="fSlW"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab hidden" id="gLoad"></span><span class="lab" id="fSpd">170 mm/s</span></div></div></div>
   </div>
   <div class="pills" id="pills"><button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button><button class="viewbtn stockbtn" id="bStock" aria-expanded="false" aria-controls="stockP"><svg viewBox="0 0 30 16" aria-hidden="true"><path d="M1 15 L9 4 L14 10 L19 2 L29 15 Z" fill="currentColor"/></svg><span>Stockpile</span></button><button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button></div>
   <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/28</span><b id="goalName">Tip the first load</b><span class="oamt" id="goalAmt"></span><em class="omore hidden" id="ordMoreA"></em><span class="how" id="goalHow"></span><span class="ordr hidden" id="ordRow"><span id="ordName"></span><em class="omore hidden" id="ordMoreB"></em><i><u id="ordBar"></u></i></span><i class="obar" aria-hidden="true"><u id="goalBar"></u></i><div class="oall hidden" id="ordAll"></div></div>
@@ -435,9 +430,9 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
   <div class="hoistc hidden" id="hoist"><span class="lab" id="hoistLab">Block on the hoist</span><div class="row"><button class="btn" id="bLower">Drop it</button><button class="btn pri" id="bAside">Set aside</button></div></div>
 
   <div class="tools six hidden" id="tools">
-    <button class="tb on" id="tHammer"><svg viewBox="0 0 40 40"><rect x="5" y="4" width="22" height="11" rx="1.5" transform="rotate(-32 16 9)" fill="currentColor"/><path d="M18 13 L33 36" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg><span id="tHamName">Sledge</span><small class="use" id="tHamSub">hold &amp; release</small></button>
-    <button class="tb" id="tPry"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M7 35 L27 9 q4-5 8-1"/></svg>Pry bar<small class="use">drag</small></button>
-    <button class="tb" id="tLift"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.5"><ellipse cx="20" cy="6" rx="3" ry="5"/><ellipse cx="20" cy="15" rx="5" ry="3"/><ellipse cx="20" cy="24" rx="3" ry="5"/><path d="M14 31 q0 6 6 6 q6 0 6 -6" stroke-linecap="round"/></svg>Chain<small class="use">lift out</small></button>
+    <button class="tb on" id="tHammer"><svg viewBox="0 0 40 40"><rect x="5" y="4" width="22" height="11" rx="1.5" transform="rotate(-32 16 9)" fill="currentColor"/><path d="M18 13 L33 36" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg><span id="tHamName">Sledge</span><small id="tHamSub">hold &amp; release</small></button>
+    <button class="tb" id="tPry"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M7 35 L27 9 q4-5 8-1"/></svg>Pry bar<small>drag</small></button>
+    <button class="tb" id="tLift"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.5"><ellipse cx="20" cy="6" rx="3" ry="5"/><ellipse cx="20" cy="15" rx="5" ry="3"/><ellipse cx="20" cy="24" rx="3" ry="5"/><path d="M14 31 q0 6 6 6 q6 0 6 -6" stroke-linecap="round"/></svg>Chain<small>lift out</small></button>
     <button class="tb" id="tFeed"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M3 13h26l-5 16H8z"/><circle cx="11" cy="9" r="3"/><circle cx="19" cy="7" r="3.4"/><circle cx="26" cy="9" r="2.6"/><path d="M30 13l7-7v7z"/></svg><span id="tFeedName">Tip load</span><small id="tFeedSub">tipping</small><span class="bar" id="tFeedBar"></span></button>
     <button class="tb sw" id="tAuto" aria-pressed="false"><svg class="swt" viewBox="0 0 52 30"><rect x="2" y="2" width="48" height="26" rx="13"/><circle cx="15" cy="15" r="9"/></svg><span>Auto</span><small id="tAutoSub">loads: off</small></button>
     <button class="tb green" id="tMotor"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4"><circle cx="20" cy="21" r="13"/><path d="M20 6v14" stroke-linecap="round"/></svg><span id="tMotorName">Stop</span><small id="tMotorSub">running</small></button>

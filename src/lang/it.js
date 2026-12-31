@@ -2490,6 +2490,6 @@ texts: {
 "Close the gap a little.": "Stringi un po' l'apertura.",
 "Full chamber, power to spare: a smaller gap pays better.": "Camera piena e motore con margine: un'apertura più stretta rende di più.",
 "A smaller gap pays better but works the motor harder.": "Un'apertura più stretta rende di più ma affatica il motore.",
-"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "L'amperometro dice quanto fatica il motore. Verde va bene, rosso è sovraccarico: rallenta l'alimentatore con −. Sotto: i denti, l'apertura e l'alimentatore. Tocca un pannello per altri numeri.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth and the feeder speed.": "L'amperometro dice quanto fatica il motore. Verde va bene, rosso è sovraccarico: rallenta l'alimentatore con −. Sotto: i denti e la velocità dell'alimentatore.",
 "Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Regolazione idraulica: con − e + sotto «Denti» cambi la CSS a macchina in moto. Con ferro o sovraccarico i cilindri aprono le mascelle (SFOGO) invece di spezzare la ginocchiera.",
 } });

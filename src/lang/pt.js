@@ -2491,6 +2491,6 @@ texts: {
 "Close the gap a little.": "Reduza um pouco a abertura.",
 "Full chamber, power to spare: a smaller gap pays better.": "Câmara cheia, motor com folga: uma abertura menor rende mais.",
 "A smaller gap pays better but works the motor harder.": "Uma abertura menor rende mais, mas força o motor.",
-"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth, the gap and the feeder. Tap a panel for more numbers.": "O amperímetro mostra o esforço do motor. Verde é bom, vermelho é sobrecarga: diminua o alimentador com −. Embaixo: os dentes, a abertura e o alimentador. Toque num painel para ver mais números.",
+"The ammeter shows how hard the motor works. Green is fine, red is overload: slow the feeder with −. Below it: the teeth and the feeder speed.": "O amperímetro mostra o esforço do motor. Verde é bom, vermelho é sobrecarga: diminua o alimentador com −. Embaixo: os dentes e a velocidade do alimentador.",
 "Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.": "Ajuste hidráulico: mude a CSS com − e + em “Dentes” com o britador rodando. Com aço ou sobrecarga, os cilindros abrem o britador (ALÍVIO) em vez de quebrar a abanadeira.",
 } });
