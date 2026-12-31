@@ -624,7 +624,7 @@ class Sim {
       if ((p.st >= 1 && p.st <= 3) || (p.st === 0 && p.passed)) { if (p.counted) this.pileT = (this.pileT || 0) + p.kg * this.TLm / 1000; else this.deliver(p.kg, p.size, p.mat, p.src); this.parts.splice(i, 1); }
       else if (p.st === 5) { this.deliver(p.kg, p.size, p.mat, 'scalp'); this.parts.splice(i, 1); }
     }
-    for (const b of this.rocks.slice()) if (b.rock.passed) { this.removeRock(b); this.deliver(b.rock.mass, Sim.sieveSize(b.rock.minW, b.rock.De, b.rock.th * this.mmpx), b.rock.mat); }
+    for (const b of this.rocks.slice()) if (b.rock.passed) { this.removeRock(b); if (b.rock.steel && this.up.magnet) { this.D.scrap++; continue; } this.deliver(b.rock.mass, Sim.sieveSize(b.rock.minW, b.rock.De, b.rock.th * this.mmpx), b.rock.mat); }
     this.D.leftT = this.leftNow();
   }
   // what is still lying in the hopper and the chamber is crushed first thing tomorrow: not charged for today
@@ -1048,7 +1048,8 @@ class Sim {
       }
       if (r.steel) {
         if (b.x < -60 && b.y < Machine.G.PLAT_L) { this.removeRock(b); this.D.scrap++; this.emit('scrap', { x: b.x, y: b.y }); continue; }
-        if (this.up.magnet && r.passed && b.x > G.BELT_X0 && b.x < G.BELT_X0 + 150 && b.y > G.BELT_Y - 120) { this.removeRock(b); this.D.scrap++; this.emit('magnet', { x: b.x, y: b.y }); continue; }
+        if (this.up.magnet && r.passed && b.x < G.BELT_X0 + 150 && b.y > G.BELT_Y - (b.x < G.BELT_X0 + 10 ? 200 : 120)) {   // (to the very end of the belt: steel that fell on its last bit went out to the customer, 2 of 62)
+          this.removeRock(b); this.D.scrap++; this.emit('magnet', { x: b.x, y: b.y }); continue; }
         if (r.passed && b.y < G.BELT_Y - 160 && b.x > G.FX + 40) { this.removeRock(b); this.D.scrap++; this.emit('scrap', { x: b.x, y: b.y }); continue; }
       }
       if (r.passed && b.x < G.BELT_X0 + 10 && b.y > G.BELT_Y - 200) {
@@ -1066,7 +1067,7 @@ class Sim {
       if (!r.passed && b.y <= 1360 && (b.x < -100 || b.x > Machine.G.FEED.x1 + 400)) { this.outside(b); continue; }
       if (b.y > 1360 || b.x < -100 || b.x > Machine.G.FEED.x1 + 400) {
         this.removeRock(b);
-        if (r.passed || b.y > 1360) this.deliver(r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat);
+        if (r.steel && this.up.magnet) this.D.scrap++; else if (r.passed || b.y > 1360) this.deliver(r.mass, Sim.sieveSize(r.minW, r.De, r.th * this.mmpx), r.mat);
       }
     }
     // fines move at 60 Hz
