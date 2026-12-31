@@ -884,7 +884,7 @@
   }
   // the Shop, in the group of one item, unfolded and scrolled to it, and it blinks. list: only shown among the others (he comes to choose between his jaws)
   function goShop(id, list) {
-    const soon = Career.offer(save, id).state === 'soon'; if (soon && HSI_IDS.includes(id)) id = 'hsi';   // (the three sizes have one card while they are coming soon)
+    const soon = Career.offer(save, id).state === 'soon'; if (soon && HSI_IDS.includes(id)) id = 'hsi'; else if (soon && id === 'hsi' && Career.hsiOpen()) return goShop('hsi1', list);   // (the three sizes have one card while they are coming soon, and rows of their own after that)
     tab = 'equipment'; shopG = shopGroup(id); shopOpen = list ? '' : id; if (soon || SOON.some(x => x[0] === id)) shopFold = 'soon'; renderOffice();
     const c = document.querySelector(`#tabBody [data-item="${id}"]`), ov = $('ovMain'); if (!c) return;
     ov.scrollTop += c.getBoundingClientRect().top - ov.querySelector('.sticktop').getBoundingClientRect().bottom - 12; c.classList.add('spot');
