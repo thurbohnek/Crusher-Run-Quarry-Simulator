@@ -2923,6 +2923,7 @@
   }
   // the machine that is run instead of the jaw, for tests: { id, def, sim, C, go(id), step(n), view(name) } · go('jaw') goes back
   window.__rcSta = () => DEV() ? { C: st && st.C, id: st ? st.id : 'jaw', busy: stBusy, kept: Object.values(kept).map(p => ({ id: p.id, done: p.done, left: !!p.heard })), plant, fixing: fixing && { ...fixing }, trouble: st ? staTrouble(st.sim) : null, flat: st && st.view, def: st && st.def, sim: st && st.sim, C: st && st.C, jaw: sim, go: staGo, view: staView, step: (n) => { for (let i = 0; i < n && st; i++) st.sim.step(STEP); } } : undefined;
+  window.__rcShop = (id) => { if (DEV()) goShop(id); };
   window.__rcSim = () => DEV() ? sim : undefined;   // for automated tests (developer mode only)
   // for automated tests (developer mode only): run the shift clock on by some hours, e.g. __rcSkip(8) → 15:00 and the overtime
   // question on the next frame. Returns the new clock hour, or undefined outside developer mode or a shift.
