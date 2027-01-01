@@ -300,6 +300,55 @@ const Sound = (() => {
     }, 2);
   }
 
+  // ---------- recorded-like sounds (sounds.js, ElevenLabs, 1.1.2027) ----------
+  // The synthesised sounds above are always made first, and the game sounds with them from the start. Then these are decoded one at a time in the background, and each takes the
+  // place of the synthesised one at the same loudness. One that cannot be decoded is left out: the synthesised one stays. put: bank, and where in it. loop: laid end over start.
+  // g: turned down, where the new one has more of what a phone speaker and the ear hear (measured A-weighted) than the one it replaces
+  const REAL = [
+    { f: ['crack0', 'crack1', 'crack2'], put: (b, B) => { B.crack = b; for (let i = 0; i < 3; i++) B.crunch[6 + i] = b[i % b.length]; }, like: (B) => B.crack[0] },
+    { f: ['plateB0', 'plateB1', 'plateB2'], put: (b, B) => { B.plate[3] = b; B.plate[4] = b; }, like: (B) => B.plate[4][0] },
+    { f: ['plateS0', 'plateS1'], put: (b, B) => { B.plate[1] = b; }, like: (B) => B.plate[1][0] },
+    { f: ['sledge0', 'sledge1'], put: (b, B) => { B.sledge = b; }, like: (B) => B.sledge[0] },
+    { f: ['brk0', 'brk1', 'brk2', 'brk3', 'brk4'], g: 0.65, put: (b, B) => { B.breaker = b; }, like: (B) => B.breaker[0] },
+    { f: ['dump0', 'dump1'], g: 0.65, put: (b, B) => { B.avalanche = b; }, like: (B) => B.avalanche[0] },
+    { f: ['chain0', 'chain1'], put: (b, B) => { B.chainLong = b; }, like: (B) => B.chain[0] },
+    { f: ['start'], put: (b, B) => { B.runUp = b[0]; }, rms: 0.14 }, { f: ['stop'], put: (b, B) => { B.runDown = b[0]; }, rms: 0.14 },
+    { f: ['jaw'], loop: 1, g: 0.45, put: (b, B) => { B.realJaw = b[0]; }, like: (B) => B.bedJaw }, { f: ['cone'], loop: 1, g: 0.72, put: (b, B) => { B.realCone = b[0]; }, like: (B) => B.bedCone },
+    { f: ['hsi'], loop: 1, g: 0.8, put: (b, B) => { B.realHsi = b[0]; }, like: (B) => B.bedHsi }, { f: ['gyr'], loop: 1, g: 0.5, put: (b, B) => { B.realGyr = b[0]; }, like: (B) => B.bedJaw },
+    { f: ['rolls'], loop: 1, put: (b, B) => { B.realRolls = b[0]; }, like: (B) => B.bedCone }, { f: ['mill'], loop: 1, g: 0.8, put: (b, B) => { B.realMill = b[0]; }, like: (B) => B.bedHsi },
+    { f: ['belt'], loop: 1, put: (b, B) => { B.beltLoop = b[0]; }, rms: 0.1 }, { f: ['feeder'], loop: 1, g: 0.8, put: (b, B) => { B.feederLoop = b[0]; }, like: (B) => B.feederLoop },
+    { f: ['diesel'], loop: 1, g: 0.35, put: (b, B) => { B.dieselLoop = b[0]; }, like: (B) => B.dieselLoop }, { f: ['drill'], loop: 1, put: (b, B) => { B.drillLoop = b[0]; }, rms: 0.2 }
+  ];
+  // how loud: a loop by all of it, a single sound by its loudest twentieth of a second
+  function loud(d, one) {
+    const n = d.length, h = one ? Math.min(n, Math.floor(SR * 0.05)) : n; let s = 0, m = 0; for (let i = 0; i < n; i++) { s += d[i] * d[i]; if (i >= h) s -= d[i - h] * d[i - h]; if (s > m) m = s; } return Math.sqrt((one ? m : s) / h) || 1e-6;
+  }
+  function fitLevel(b, loop, want) {   // b: a decoded AudioBuffer. Returns one of ours, mono, at the level `want`, never over 0.95
+    const x = b.getChannelData(0), skip = loop ? Math.floor(SR * 0.06) : 0, L = loop ? Math.floor(SR * 0.25) : 0, n = x.length - skip - (loop ? Math.floor(SR * 0.04) : 0) - L; if (!(n > SR * 0.1)) return null;
+    const r = ac.createBuffer(1, n, b.sampleRate), d = r.getChannelData(0); for (let i = 0; i < n; i++) d[i] = x[skip + i];
+    for (let i = 0; i < L; i++) { const k = i / L; d[i] = d[i] * Math.sin(k * Math.PI / 2) + x[skip + n + i] * Math.cos(k * Math.PI / 2); }   // (what comes after the end, over the start: no seam)
+    let p = 0; for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(d[i])); if (!(p > 1e-4)) return null; const g = Math.min(want / loud(d, !loop), 0.95 / p); for (let i = 0; i < n; i++) d[i] *= g; return r;
+  }
+  function realSounds(g0) {
+    if (banks.real || typeof SOUNDS === 'undefined') return; const B = banks, C = ac; let k = 0;
+    const decode = (name) => new Promise((ok, no) => {
+      const s = atob(SOUNDS[name]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      const p = C.decodeAudioData(u.buffer, ok, no); if (p && p.catch) p.then(ok, no); setTimeout(() => no(new Error('decode: no answer')), 8000);   // (older iPhones only know the callbacks)
+    });
+    const next = () => {
+      if (g0 !== gen || C !== ac) return;
+      if (k >= REAL.length) { B.real = true; if (machOn) stopMachine(); return; }   // (the loops are built again with the new sounds at the next picture)
+      const q = REAL[k++], out = [], n = q.f.filter(f => SOUNDS[f]); let i = 0;
+      const one = () => {
+        if (g0 !== gen || C !== ac) return;
+        if (i >= n.length) { if (out.length) try { q.put(out, B); } catch (e) { /* the synthesised one stays */ } setTimeout(next, 30); return; }
+        decode(n[i++]).then((b) => { if (g0 !== gen || C !== ac) return; try { const r = fitLevel(b, q.loop, q.rms || (q.g || 1) * loud(q.like(B).getChannelData(0), !q.loop)); if (r) out.push(r); } catch (e) { /* ignore */ } }, () => {}).then(() => setTimeout(one, 10));
+      };
+      one();
+    };
+    setTimeout(next, 400);
+  }
+
   // ---------- setup ----------
   // Mobile browsers and in-app web views only let audio start inside a touch. Every touch tries to
   // wake the context and plays one silent sample, which is what unlocks some web views.
@@ -396,7 +445,7 @@ const Sound = (() => {
       const t0 = performance.now();
       while (i < steps.length && performance.now() - t0 < 30) { try { steps[i](); } catch (e) { console.error('sound bank', i, e); } i++; }
       if (i < steps.length) { setTimeout(run, 0); return; }
-      try { startLoops(); ready = true; } catch (e) { console.error('sound loops', e); }
+      try { startLoops(); ready = true; realSounds(g0); } catch (e) { console.error('sound loops', e); }
     };
     run();
   }
@@ -471,7 +520,7 @@ const Sound = (() => {
   // The machine loops (motor, feeder, loader, belt ...) only exist while the plant can be heard: a second
   // after the shift is left (office, title, pause) they are faded out over 50 ms, stopped and disconnected,
   // and built again (silent, then eased up by update) when the shift resumes. Wind and rain stay.
-  const MACH = ['motorBus', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'bed', 'rotor', 'voice', 'voiceO', 'voiceL'];
+  const MACH = ['motorBus', 'motor', 'feeder', 'engine', 'hyd', 'slide', 'pile', 'fly', 'squeal', 'squeal2', 'beltHum', 'diesel', 'beep', 'hiss', 'bed', 'rotor', 'voice', 'voiceO', 'voiceL', 'drill'];
   // What each machine of the player's own sounds like (stations.js). A machine may say it itself: voice() -> { g, f: how loud and how bright its
   // rush of stone and air is, l: pulses a second (teeth, bars, strokes), o, og: its hum, in Hz and loudness }. These are the ones that do not
   const u1 = (s) => { const M = s.m; return M.w0 > 0 ? clamp((M.w || 0) / M.w0, 0, 1.4) : 0; }, l1 = (s) => clamp(+s.load || 0, 0, 1.5), hz = (s, d) => (s.m.w || 0) / TAU || d;
@@ -505,8 +554,10 @@ const Sound = (() => {
   }
   // the bed of the machine you stand at: one loop at a time, changed when another machine is opened
   const BEDS = { cone: ['bedCone', 1], gyr: ['bedJaw', 0.62], sizer: ['bedJaw', 0.8], rolls: ['bedCone', 0.85], hsi: ['bedHsi', 1], mill: ['bedHsi', 1.25], vsi: ['bedHsi', 1.6] }; let bedKind = null;
+  // and the real ones, where they are decoded: each machine has its own
+  const BEDS_R = { '': ['realJaw', 1], cone: ['realCone', 1], gyr: ['realGyr', 1], sizer: ['realRolls', 0.8], rolls: ['realRolls', 1], hsi: ['realHsi', 1], mill: ['realMill', 1], vsi: ['realHsi', 1.5] };
   function setBed(id) {
-    const q = BEDS[id] || ['bedJaw', 1], old = live.bed; if (old) { const t = ac.currentTime, g = old.g; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.03); try { old.s.stop(t + 0.2); old.s.onended = () => g.disconnect(); } catch (e) { /* ignore */ } }
+    const r = BEDS_R[id], q = r && banks[r[0]] ? r : BEDS[id] || ['bedJaw', 1], old = live.bed; if (old) { const t = ac.currentTime, g = old.g; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.03); try { old.s.stop(t + 0.2); old.s.onended = () => g.disconnect(); } catch (e) { /* ignore */ } }
     live.bed = bufLoop(banks[q[0]], buses.mach, 0); live.bed.s.playbackRate.value = live.bed.r = q[1]; bedKind = id;
   }
   function startMachine() {
@@ -523,7 +574,8 @@ const Sound = (() => {
     live.squeal = osc('sawtooth', 1650, 0, buses.mach); live.squeal2 = osc('sawtooth', 2310, 0, buses.mach);
     const sf = ac.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 2000; sf.Q.value = 3;
     live.squeal.g.disconnect(); live.squeal2.g.disconnect(); live.squeal.g.connect(sf); live.squeal2.g.connect(sf); sf.connect(buses.mach); live.squeal.x = [sf];
-    live.beltHum = noiseLoop(0.08, buses.mach, 0, ['bandpass', 420, 0.8]);
+    live.beltHum = banks.beltLoop ? bufLoop(banks.beltLoop, buses.mach, 0) : noiseLoop(0.08, buses.mach, 0, ['bandpass', 420, 0.8]);
+    if (banks.drillLoop) live.drill = bufLoop(banks.drillLoop, buses.sfx, 0);
     live.diesel = osc('sawtooth', 42, 0, buses.mach);   // kept as sub-bass for headphones
     const df = ac.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 380; live.diesel.g.disconnect(); live.diesel.g.connect(df); df.connect(buses.mach); live.dieselF = df; live.diesel.x = [df];
     live.beep = noiseLoop(0.6, buses.mach, 0, ['bandpass', 1500, 1.1]);   // the reversing alarm: the rushing kind ("psh, psh") that quarries use so it is not heard for miles, not a beep
@@ -540,7 +592,7 @@ const Sound = (() => {
     const t = ac.currentTime, M = sim.m, T = sim.tier || {}; midX = view.station && sim.isPlant ? 0 : 360;
     // the office and title screens are quiet: no machine running in the background
     if (view.active === false) {
-      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'bed', 'rotor', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss', 'voice', 'voiceO', 'voiceL']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'bed', 'rotor', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss', 'voice', 'voiceO', 'voiceL', 'drill']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
       if (machOn && (idleT += dt) > 1) stopMachine();
       for (const e of sim.fx) e._a = 1;
       return;
@@ -595,6 +647,8 @@ const Sound = (() => {
     if (ph && rnd() < 0.25) play(pick(banks.rock[0]), { gain: 0.04 + rnd() * 0.04, pan: -0.95, rate: 0.8 + rnd() * 0.4, bus: 'amb' });
     // conveyor (the belt, the feeder and the motor lay a carpet of noise over the blows. Turned down 1.1.2027, after recordings of real jaws: near quiet between the strokes)
     live.beltHum.g.gain.setTargetAtTime(0.02 + Math.min(0.08, view.beltLoad * 0.006), t, 0.2);
+    // the rock drill, while a hole is made for a lifting bolt (hand.js)
+    if (live.drill) live.drill.g.gain.setTargetAtTime(sim.lift && sim.lift.ph === 'drill' ? 0.5 : 0, t, 0.06);
     // loader
     const L = sim.loader || {}, wx = sim.weather || {};
     let dl = 0, rpm = 1, hyd = 0, reversing = false, slide = 0;
@@ -672,7 +726,7 @@ const Sound = (() => {
         case 'split': play(pick(banks.crack), { gain: 0.8, pan, rate: 0.7 + rnd() * 0.2 }); play(pick(banks.rock[4]), { gain: 0.6, pan, delay: 0.03 }); break;
         case 'sledge': {
           const g = clamp(0.35 + e.E / 600, 0.3, 1);
-          if (e.onSteel) play(pick(banks.sledgeSteel), { gain: g, pan }); else play(pick(banks.sledge), { gain: g, pan, rate: 0.95 + rnd() * 0.1 });
+          if (e.onSteel) play(pick(banks.sledgeSteel), { gain: g, pan }); else play(pick(banks.sledge), { gain: g, pan, rate: 0.9 + rnd() * 0.2 });
           for (let i = 0; i < 2; i++) play(pick(banks.chip), { gain: 0.12, pan, delay: 0.04 + rnd() * 0.2 });
           break;
         }
@@ -681,13 +735,13 @@ const Sound = (() => {
         case 'guardHit': play(pick(banks.clank), { gain: clamp(0.25 + e.E / 3000, 0.25, 0.9), pan, rate: 0.75 + rnd() * 0.2 }); break;
         case 'guardBroken': case 'overspill': play(pick(banks.clank), { gain: 0.9, pan, rate: 0.55 }); play(pick(banks.avalanche), { gain: 0.5, pan, delay: 0.1 }); break;
         case 'toggle': play(banks.snap[0], { gain: 1, force: true }); play(pick(banks.clank), { gain: 0.6, delay: 0.25, rate: 0.6 }); break;
-        case 'trip': case 'stop': play(banks.contactor[0], { gain: 0.6, force: true, pan: -0.6 }); break;
-        case 'start': play(banks.contactor[0], { gain: 0.6, force: true, pan: -0.6 }); break;
+        case 'trip': case 'stop': play(banks.contactor[0], { gain: 0.6, force: true, pan: -0.6 }); if (banks.runDown && w01 > 0.4) play(banks.runDown, { gain: 0.3, bus: 'mach', force: true }); break;
+        case 'start': play(banks.contactor[0], { gain: 0.6, force: true, pan: -0.6 }); if (banks.runUp && w01 < 0.5) play(banks.runUp, { gain: 0.3, bus: 'mach', force: true }); break;
         case 'relief': play(pick(banks.clank), { gain: 0.45, rate: 0.7 }); break;
         case 'clearing': for (let i = 0; i < (e.hydro ? 1 : 5); i++) play(pick(banks.clank), { gain: 0.35, rate: 1.1 + rnd() * 0.4, delay: i * 0.6 + rnd() * 0.3 }); break;
         case 'magnet': case 'scrap': play(pick(banks.clank), { gain: 0.55, pan, rate: 0.9 + rnd() * 0.3 }); break;
         case 'dump': play(pick(banks.avalanche), { gain: clamp(0.3 + e.mass / 150, 0.3, 0.95), pan: 0.3 }); play(pick(banks.plate[4]), { gain: 0.5, pan: 0.4, delay: 0.12 }); break;
-        case 'chain': for (let i = 0; i < 4; i++) play(pick(banks.chain), { gain: 0.2, delay: i * 0.07, pan }); break;
+        case 'chain': if (banks.chainLong) play(pick(banks.chainLong), { gain: 0.3, pan, rate: 0.92 + rnd() * 0.16 }); else for (let i = 0; i < 4; i++) play(pick(banks.chain), { gain: 0.2, delay: i * 0.07, pan }); break;
         case 'deny': play(banks.contactor[0], { gain: 0.25, rate: 0.6 }); break;
         case 'setAside': play(pick(banks.rock[4]), { gain: 0.5, pan, rate: 0.7 }); break;
         case 'repaired': case 'cleared': play(pick(banks.clank), { gain: 0.3, rate: 1.3 }); break;

@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – ekte lyder (beta)
+- 31 lyder laget med ElevenLabs (`src/sounds.js`, ca. 600 KB): stein som sprekker, stein mot stål, slegge, hydraulikkhammer, kjetting, lass som tippes, mater, belte, diesel, bor, motorstart og -stopp, og gangen i alle knuserne. De gamle lydene spiller til de nye er klare, og blir stående hvis noe ikke kan dekodes.
+- Målt på kjeft, gyratory og konus: ingen klipping, høyst 2 dB høyere enn før. Ikke lyttet til, og ikke prøvd på ekte telefon.
+
 ## 1.1.2027 – appversjon 1.0.8 og kit 1.4.16 (felles chat, bare `main`)
 - `version` i `studio.config.json` er 1.0.8, fordi det bygges en ny iPhone-app 1.0.8. **Siden på `live` må også være 1.0.8 før den appen slippes**, ellers henter den ikke oppdateringer. Følger med neste gang `main` går til `live`.
 - Kit 1.4.16: iPhone-byggene tar med Unity-adapteret (`-ObjC`), og bygget stopper hvis det mangler. Ingenting endres i spillet.
