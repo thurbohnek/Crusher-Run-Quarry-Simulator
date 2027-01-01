@@ -739,7 +739,7 @@ class Sim {
     const M = this.m; if (M.state !== 'run' || this.demo) { M.press = 0; this.heapT = 0; return; }
     const h = this.mouthHeap(); this.heapT = clamp((this.heapT || 0) + (h > this.heapMax() ? dt : -dt), 0, Sim.PRESS + 3);
     if (this.heapT > Sim.WARN && this.time - (this.heapSaid ?? -99) > 20) { this.heapSaid = this.time; this.event('heap', { h }); }
-    M.press = (M.press || 0) + clamp((this.heapT > Sim.PRESS ? 1.1 : 0) - (M.press || 0), -0.5 * dt, 0.08 * dt);
+    M.press = (M.press || 0) + clamp((this.heapT > Sim.PRESS ? 1.5 : 0) - (M.press || 0), -0.5 * dt, 0.2 * dt);   // (1.1.2027: it took 45 to 60 s from the first heap to the trip, and Ørjan never got there. Full feed shall overload a jaw in 20 to 45 s)
   }
   // the block that lies across the feed opening and holds everything back, if any: in the mouth, resting, nearly as wide as the gape
   bridging() {
@@ -1424,4 +1424,4 @@ Sim.BLAST = {
 };
 Sim.BLAST_FOR = { fine: 0, normal: 0, coarse: 1, xcoarse: 2 };   // the smallest jaw each plan is offered for: coarse rock lies across the mouth of a PE-400 most of the day
 Hand.give(Sim);
-Sim.HEAP = 0.9; Sim.WARN = 4; Sim.PRESS = 22;   // (HEAP: with the feeder at full)
+Sim.HEAP = 0.9; Sim.WARN = 3; Sim.PRESS = 9;   // (HEAP: with the feeder at full)

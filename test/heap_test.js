@@ -9,7 +9,7 @@ function shift(tier, lv, plan, secs) {
   return { warn, trip, press };
 }
 for (const t of (process.argv[2] || '0,1,2,3,4').split(',').map(Number)) {
-  const r = shift(t, 5, t < 2 ? 'fine' : 'normal', 160); ok(r.trip > 35 && r.trip < 140 && r.warn > 0 && r.trip - r.warn > 15, `${TIERS[t].name}: feeder at full: warning at ${r.warn.toFixed(0)} s, trips at ${r.trip.toFixed(0)} s`);
+  const r = shift(t, 5, t < 2 ? 'fine' : 'normal', 160); ok(r.trip > 18 && r.trip < 60 && r.warn > 0 && r.trip - r.warn > 10, `${TIERS[t].name}: feeder at full: warning at ${r.warn.toFixed(0)} s, trips at ${r.trip.toFixed(0)} s`);
   const n = shift(t, 3, t < 2 ? 'fine' : 'normal', 40); ok(n.press === 0 && !n.warn, `${TIERS[t].name}: feeder at 3: the heap does nothing`);
 }
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

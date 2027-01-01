@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – full mating overlaster kjeften raskere (bare beta)
+- Ørjan filmet 83 sekunder på PE-400 med mating 5 og en diger haug over kjeften uten at motoren slo ut. Regelen ventet 22 s (skifttid) med varsel og økte lasten sakte. Nå 9 s, og lasten øker fortere og høyere (`Sim.PRESS`, `heapStep`). Målt: PE-400 etter 23 s, PE-600 28, PE-900 26, PE-1200 33, PE-1500 55 (før 40–80). Ekte tid er omtrent det dobbelte på de små kjeftene på 1×. Mating 3 og 4: ingen utløsning.
+- **Før `live`:** gjelder alle som kjører på 5, også nye spillere. Bør prøves av Ørjan først.
+- `jaw_now_test.js` har tre feil om meldinger som dekker steinen på liggende skjerm. De var der fra før.
+
 ## 1.1.2027 – tennene varer lenger, nye plater synes med én gang (bare beta)
 - Slitte tenner knuste for dårlig for tidlig: PE-900 mistet en tredel av tonnene ved 36 % slitt og over halvparten ved 50 %. Et nytt firma starter på 34 %. Nå er det nesten ingen forskjell til to tredeler er slitt. Målt på PE-900, tre skift: nye 2 850 t, 36 % 2 960 t, 75 % ca. 2 430 t, 95 % 500–1 000 t. Den gamle regelen ligger fortsatt i `live`.
 - Nye plater: bildet av de gamle sto i halvannet sekund etter skiftstart. Nå males de nye før første bilde (`freshPlates` i `render.js`). Bilder: `test/new_plates_shot.js`.
