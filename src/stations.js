@@ -27,13 +27,13 @@ const Stations = (() => {
   const STAGE = { jaw: 1, gyr: 1, cone: 2, hsi: 2, sizer: 2, mill: 3, rolls: 3, vsi: 3 }, MAP = { vsi: 0, rolls: 1, mill: 2, sizer: 3, cone: 4, hsi: 4, gyr: 5, jaw: 6 };
   // the biggest stone out of a machine, mm, from its gap (EST: product top over closed setting, as in the makers' curves). set: its settings, or nothing
   const val = (o, k, d) => o && typeof o[k] === 'number' && isFinite(o[k]) ? o[k] : d;
-  const TOP = { jaw: (o, s) => (s.css || 80) * 1.5, gyr: (o) => val(o, 'css', 150) * 1.5, cone: (o, s) => val(o, 'css', [20, 30, 44][s.up.cone || 0]) * 1.4, hsi: (o) => val(o, 'gap', 60) * 1.2, sizer: (o) => val(o, 'gap', 100) * 1.5 };
+  const TOP = { jaw: (o, s) => (s.css || 80) * 1.5, gyr: (o) => val(o, 'css', 150) * 1.5, cone: (o, s) => val(o, 'css', [20, 30, 44, 60, 60, 60, 30, 35][s.up.cone || 0]) * 1.4, hsi: (o) => val(o, 'gap', 60) * 1.2, sizer: (o) => val(o, 'gap', 100) * 1.5 };
   return {
     all, MAP, STAGE,
     // the machines that are not for everybody yet are open in the beta (set by game.js) and in the tests
     _beta: typeof window === 'undefined', beta() { return this._beta; },
     // the machine in the cone's place: an impact crusher there is run with its own picture and panel
-    second: (s) => all.find(x => x.id === (s && s.up && (s.up.cone || 0) > 2 ? 'hsi' : 'cone')) || null,
+    second: (s) => all.find(x => x.id === (s && s.up && s.up.kjegle ? Career.kindOf(s.up.cone || 0) : 'cone')) || null,
     top: (id, set, s) => TOP[id] ? Math.round(TOP[id](set, s)) : 0,
     // its gap over the standard one (1 = standard)
     gapK(id, set, s) { const a = this.top(id, set, s), b = this.top(id, null, s); return b ? a / b : 1; },
@@ -45,9 +45,9 @@ const Stations = (() => {
     next(s, id, dx) { const P = this.places(s), at = P[id]; return at && dx && Object.keys(P).find(k => P[k][0] === at[0] + dx) || null; },
     add(d) { if (all.some(x => x.id === d.id)) throw new Error('station twice: ' + d.id); all.push(d); },
     get: (id) => all.find(x => x.id === id) || null,
-    owned(s) { return s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)).map(d => d.id === 'cone' && (s.up.cone || 0) > 2 ? this.stand() : d) : []; }, OPEN,
-    // the impact crusher as the machine in the cone's place: it answers to 'cone' in the save and in the accounts, and is itself in everything else (kind)
-    stand() { const h = all.find(x => x.id === 'hsi'); return this._stand || (this._stand = Object.assign({}, h, { id: 'cone', kind: 'hsi' })); },
+    owned(s) { return s && s.up ? all.filter(d => OPEN.includes(d.id) && on(d, s)).map(d => d.id === 'cone' && (s.up.cone || 0) > 2 ? this.stand(Career.kindOf(s.up.cone)) : d) : []; }, OPEN,
+    // the impact crusher, the hammer mill or the four-roll as the machine in the cone's place: it answers to 'cone' in the save and in the accounts, and is itself in everything else (kind)
+    stand(k = 'hsi') { const S = this._stand || (this._stand = {}); return S[k] || (S[k] = Object.assign({}, all.find(x => x.id === k), { id: 'cone', kind: k })); },
     good: (sim) => sim.m && sim.m.state === 'run' ? num(sim.good, 0, 1) : 0,
     tph: (sim) => num(sim.tphNow, 0, 1e5),
     // settings a sim wants kept: plain JSON of a sensible size, or null

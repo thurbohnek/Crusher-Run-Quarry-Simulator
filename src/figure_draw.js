@@ -25,8 +25,8 @@
   // Beside the small ones, which have none, he stands on the ground with his radio control. x, y: the middle of its floor; f: which way he faces; m: where he stands
   // from the middle, mm; leg: how far down its legs are seen (machine units)
   const CAB = { w: 1150, top: -2330, win: -2080, sill: -900 };
-  const BOOTH = { jaw: { 2: { x: 372, y: 645, f: 1, m: -30, leg: 760 }, 3: { x: 366, y: 515, f: 1, m: 0, leg: 760 }, 4: { x: 350, y: 432, f: 1, m: 130, leg: 760 } }, cone: { 1: { x: 330, y: 50, f: -1, m: 0, leg: 700 }, 2: { x: 330, y: -235, f: -1, m: -160, leg: 700 } }, hsi: { 3: { x: 40, y: 395, f: 1, m: 200, leg: 1130 }, 4: { x: 60, y: 345, f: 1, m: 320, leg: 1130 }, 5: { x: 80, y: 265, f: 1, m: 420, leg: 1130 } } };
-  function boothOf(sim) { const t = sim.isPlant === 'cone' ? BOOTH.cone : sim.isPlant ? null : sim.tier.id === 'hsi' ? BOOTH.hsi : sim.stacker && sim.m && sim.tier && !sim.mod ? BOOTH.jaw : null; return t && t[sim.tier.size ?? sim.tier.id] || null; }
+  const BOOTH = { jaw: { 2: { x: 372, y: 645, f: 1, m: -30, leg: 760 }, 3: { x: 366, y: 515, f: 1, m: 0, leg: 760 }, 4: { x: 350, y: 432, f: 1, m: 130, leg: 760 } }, cone: { 1: { x: 330, y: 50, f: -1, m: 0, leg: 700 }, 2: { x: 330, y: -235, f: -1, m: -160, leg: 700 } }, mill: { 6: { x: 60, y: 320, f: 1, m: 200, leg: 1130 } }, rolls: { 7: { x: 60, y: 330, f: 1, m: 200, leg: 1130 } }, hsi: { 3: { x: 40, y: 395, f: 1, m: 200, leg: 1130 }, 4: { x: 60, y: 345, f: 1, m: 320, leg: 1130 }, 5: { x: 80, y: 265, f: 1, m: 420, leg: 1130 } } };
+  function boothOf(sim) { const t = sim.isPlant === 'cone' ? BOOTH.cone : sim.isPlant ? null : BOOTH[sim.mod && sim.tier.id] ? BOOTH[sim.tier.id] : sim.stacker && sim.m && sim.tier && !sim.mod ? BOOTH.jaw : null; return t && t[sim.tier.size ?? sim.tier.id] || null; }
 
   // a soft closed outline through points; a point with a third value 1 is a corner
   function softPath(g, P) {

@@ -617,7 +617,7 @@
     I18N.flush(); ov.scrollTop = keep; roTab = tab;
   }
   // ---------- today: the jaw or the cone, what happens to the coarse stone, which pile (docs/CONE-SHIFT.md). Only with a cone ----------
-  const COARSE = [['crew', 'Crew crushes it', 'The crew runs the cone while you run the jaw.'], ['save', 'Save it for me', 'Stone your cone can take goes on the piles, for a shift at the cone.'], ['sell', 'Sell it', 'The coarse stone is sold as it is.']];
+  const COARSE = [['crew', 'Crew crushes it', 'The crew runs the cone while you run the jaw.', 'The crew runs your other crusher while you run the jaw.'], ['save', 'Save it for me', 'Stone your cone can take goes on the piles, for a shift at the cone.', 'Stone your other crusher can take goes on the piles, for a shift there.'], ['sell', 'Sell it', 'The coarse stone is sold as it is.']];
   // the screens or past them: every owner of a screening plant has this choice for his days at the jaw (Career.past)
   const PASTT = 'All in one pile', pastNote = () => { const m = Object.entries(Career.outlook(save)).filter(([k]) => k !== 'armour').sort((a, b) => b[1] - a[1])[0]; return `Nothing is screened. At this gap you make ${PRODUCTS[m[0]].name}.`; };
   const pastBtn = (on) => `<button class="btn sm ${on ? 'pri' : ''}" id="tdPast" data-past="1" aria-pressed="${on}">${PASTT}</button>`;
@@ -629,16 +629,16 @@
     if (!Career.hasCone(save)) return `<div class="today" id="today">${row('Your stone', by ? 'all in one pile' : 'screened', `<button class="btn sm ${by ? '' : 'pri'}" data-past="0" aria-pressed="${!by}">Screen it</button>${pastBtn(by)}`, by ? pastNote() : 'The screens split your stone into sizes.')}</div>`;
     const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 20), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto;
     const pick = (k, t, d, off) => `<button class="tdb ${at === k ? 'on' : ''}" data-at="${k}" ${off ? 'aria-disabled="true"' : ''} aria-pressed="${at === k}"><b>${t}</b><span>${d}</span></button>`;
-    return `<div class="today" id="today"><div class="tdr">${pick('jaw', faceName(), 'Rock from the face')}${pick('cone', Career.isHsi(save) ? 'Impact' : 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `${tt(c.t)} t waits`, !!no)}</div>`
+    return `<div class="today" id="today"><div class="tdr">${pick('jaw', faceName(), 'Rock from the face')}${pick('cone', { cone: 'Cone', hsi: 'Impact', mill: 'Hammer mill', rolls: 'Four-roll' }[Career.secKind(save)], no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `${tt(c.t)} t waits`, !!no)}</div>`
       + (at === 'cone' ? `<div class="tds" id="tdPile">${Career.piles(save).filter(p => P.some(q => q.key === p.key)).map(p => `<button class="btn sm ${p.key === P[0].key ? 'pri' : ''}" aria-pressed="${p.key === P[0].key}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${Career.isHsi(save) ? 'HSI-1212' : CONES3[p.need]}`).join(' · ')}</span>` : '')
-        : row('Coarse stone', by ? 'all in one pile' : { crew: 'the crew crushes it', save: 'saved for you', sell: 'sold as it is' }[m], COARSE.map(([k, t]) => `<button class="btn sm ${!by && m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('') + pastBtn(by), by ? pastNote() : Career.said(save, COARSE.find(x => x[0] === m)[2]))) + '</div>';
+        : row('Coarse stone', by ? 'all in one pile' : { crew: 'the crew crushes it', save: 'saved for you', sell: 'sold as it is' }[m], COARSE.map(([k, t]) => `<button class="btn sm ${!by && m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('') + pastBtn(by), by ? pastNote() : (q => Career.coneSize(save) > 5 && q[3] || Career.said(save, q[2]))(COARSE.find(x => x[0] === m)))) + '</div>';
   }
   const setPast = (on) => { if (Career.past(save) !== on) studioEv('past-screens', { on: on ? 1 : 0 }); Career.setPast(save, on); };
   function wireToday(ov) {
     const go = () => { Career.store(save); Sound.ui('click'); renderOffice(); setTimeout(prepIdle, 300); }; if ($('tdMore')) $('tdMore').onclick = () => { tdOpen = !tdOpen; Sound.ui('click'); renderOffice(); };
     ov.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const k = b.dataset.at, no = k === 'cone' ? Career.coneNo(save) : ''; if (no) { toastNow(no, 4200, 'bad'); return; } if (k === 'cone') save.at = 'cone'; else delete save.at; go(); });
     ov.querySelectorAll('[data-pile]').forEach(b => b.onclick = () => { save.pile = b.dataset.pile; go(); });
-    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow(Career.said(save, 'The crew needs feed control on the cone. Buy it in the Shop, or run the cone yourself.'), 4200, 'bad'); return; } save.coarse = k; Career.setPast(save, false); go(); });
+    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow(Career.coneSize(save) > 5 ? 'The crew needs feed control on the crusher. Buy it in the Shop, or run it yourself.' : Career.said(save, 'The crew needs feed control on the cone. Buy it in the Shop, or run the cone yourself.'), 4200, 'bad'); return; } save.coarse = k; Career.setPast(save, false); go(); });
     ov.querySelectorAll('[data-past]').forEach(b => b.onclick = () => { if (!tapOk()) return; setPast(b.dataset.past === '1'); go(); });
   }
   // with several jaws: which one runs today, and with which truck
@@ -790,7 +790,7 @@
     const o = []; if (q.price !== 1) o.push(`Prices ${pctOf(q.price)}`); if (q.demand !== 1) o.push(`Market ${pctOf(q.demand)}`); if (q.haul !== 1) o.push(`Haulage ${pctOf(q.haul)}`); return o.map(x => `<span>${x}</span>`).join('');
   }
   function plantText(s) {
-    const up = s.up, o = [TIERS[s.tier].name]; if (up.kjegle) o.push(up.cone > 2 ? 'impact crusher' : up.cone ? ['', '250 kW cone', '600 kW cone'][up.cone] : 'cone crusher'); else if (up.hsi) o.push('impact crusher'); else if (up.sikt) o.push('screening plant'); if (up.lines) o.push(up.lines + 1 + ' lines'); return o.join(', ');
+    const up = s.up, o = [TIERS[s.tier].name]; if (up.kjegle) o.push(up.cone > 2 ? Career.secName(s) : up.cone ? ['', '250 kW cone', '600 kW cone'][up.cone] : 'cone crusher'); else if (up.hsi) o.push('impact crusher'); else if (up.sikt) o.push('screening plant'); if (up.lines) o.push(up.lines + 1 + ' lines'); return o.join(', ');
   }
   function tabQuarries(el) {
     if (!quarriesOn()) { el.innerHTML = quarriesHTML(); wireMoves(el); return; }
@@ -891,6 +891,7 @@
   }
   // the Shop, in the group of one item, unfolded and scrolled to it, and it blinks. list: only shown among the others (he comes to choose between his jaws)
   function goShop(id, list) {
+    if (FINE[id] && Career.hsiOpen()) return goShop(FINE[id].id, list); if (FINE_IDS.includes(id) && !Career.hsiOpen()) return goShop(id.slice(0, -1), list);
     if (Career.PRIM_T[id] && Career.offer(save, 'T' + Career.PRIM_T[id]).state !== 'soon') return goShop('T' + Career.PRIM_T[id], list);   // (for sale: a row of its own among the jaws)
     const soon = Career.offer(save, id).state === 'soon'; if (soon && HSI_IDS.includes(id)) id = 'hsi'; else if (soon && id === 'hsi' && Career.hsiOpen()) return goShop('hsi1', list);   // (the three sizes have one card while they are coming soon, and rows of their own after that)
     tab = 'equipment'; shopG = shopGroup(id); shopOpen = list ? '' : id; if (soon || SOON.some(x => x[0] === id)) shopFold = 'soon'; renderOffice();
@@ -993,7 +994,7 @@
     let hot = 0; const parts = rows.filter(r => r.due).concat(rows.filter(r => !r.due && !r.last), rows.filter(r => !r.due && r.last)).map(r => r.h(r.due && hot++ < 2)).join('');   // two yellow buttons at most
     // ---------- the cone or the impact crusher, and the jaws that stand by ----------
     let cone = ''; if (save.up.kjegle) { const i = save.up.cone || 0, v = Career.coneState(save, i), low = v < 0.2, hsi = Career.isHsi(save), rest = Object.keys(save.up.cones || {}).map(Number).filter(j => j !== i && save.up.cones[j]);
-      cone = `<div class="list">${partRow('cone', secOf(i).name, v, low ? 'Change now' : pct(v), low ? 'due' : 'ok', partBtn('bLiners', hsi ? 'New bars and liners' : 'New liners', 0, low && hot < 2, v > 0.995), `<div class="d">Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.</div>${rest.length ? `<div class="ledger">${rest.map(j => `<span>${secOf(j).name}</span><span>${pct(Career.coneState(save, j))}</span>`).join('')}</div>` : ''}`)}</div>`; }
+      cone = `<div class="list">${partRow('cone', secOf(i).name, v, low ? 'Change now' : pct(v), low ? 'due' : 'ok', partBtn('bLiners', { cone: 'New liners', hsi: 'New bars and liners', mill: 'New hammers and grate', rolls: 'New teeth' }[Career.secKind(save)], 0, low && hot < 2, v > 0.995), `<div class="d">Changed between shifts, no time is lost. In a shift the crusher must stand empty and locked out for about 40 minutes. The liners are paid for by the tonne you crush.</div>${rest.length ? `<div class="ledger">${rest.map(j => `<span>${secOf(j).name}</span><span>${pct(Career.coneState(save, j))}</span>`).join('')}</div>` : ''}`)}</div>`; }
     const jaws = Object.keys(save.jaws || {}).map(Number).filter(j => save.jaws[j]).map(j => { const J = save.jaws[j], p = Career.plateLife(J); return lineRow('jaw' + String(j).replace('.', '_'), TIERS[j].name, TIERS[j].prim ? pct(p) : `Teeth ${pct(p)}`, `<div class="ledger"><span>Gap</span><span>${J.css} mm</span>${TIERS[j].prim ? `<span>${TIERS[j].part}</span><span>${pct(p)}</span>` : `<span>Jaw plates</span><span>${pct(p)}</span><span>V-belts</span><span>${pct(J.vbelt)}</span><span>Bearings</span><span>${pct(J.bearing)}</span><span>Spare toggle plate</span><span>${J.spareToggle || 0}</span>`}</div><div class="d">${PR ? 'Your other crushers keep their own wear parts.' : 'Your other jaws keep their own plates, belts and spare parts.'}</div><div class="row"><button class="btn sm" data-wsjaw="${j}">Change</button></div>`, 'Open'); }).join('');
     const jawPart = `<h3 class="wsh"><span>${T.name}, in use</span><span>${truckNow()}</span></h3>
       <div class="list gbox"><div id="gapSet"><div class="gtop">${lineBtn('ws', 'gap', wsOpen === 'gap', '<b>Gap</b>')}<button class="btn gstep" id="gapM" aria-label="Smaller gap">−</button><b id="cssV">${save.css} mm</b><button class="btn gstep" id="gapP" aria-label="Wider gap">+</button></div>
@@ -1102,14 +1103,16 @@
   // the cone: one machine in three sizes (CONES in cone.js), which stone each takes and the jaw it keeps up with
   const CONE_IDS = ['kjegle', 'cone1', 'cone2'], CONE_FOR = ['Takes 32/63. Goes with a PE-400 or PE-600.', 'Takes 32/63 and 63/120. Goes with a PE-900.', 'Takes all coarse stone. Goes with a PE-1200 or PE-1500.'];
   // the impact crusher in its three sizes: it stands in the cone's place (Career, sizes 3 to 5)
-  const HSI_FOR = ['Takes 32/63 and 63/120. Goes with a PE-400 or PE-600.', 'Takes all coarse stone. Goes with a PE-900.', 'Takes all coarse stone. Goes with a PE-1200 or PE-1500.'], secOf = (i) => i > 2 ? Impactor.SIZES[i - 3] : CONES[i];
-  const crName = (id) => HSI_IDS.includes(id) ? Impactor.SIZES[HSI_IDS.indexOf(id)].name : CONE_IDS.includes(id) ? CONES[CONE_IDS.indexOf(id)].name : [...CRUSHERS, ...PRIM_ROWS, ...CREWED, ...SOON].find(x => x[0] === id)[2];
+  const HSI_FOR = ['Takes 32/63 and 63/120. Goes with a PE-400 or PE-600.', 'Takes all coarse stone. Goes with a PE-900.', 'Takes all coarse stone. Goes with a PE-1200 or PE-1500.'], secOf = (i) => i > 6 ? Rolls.T : i > 5 ? Hammers.T : i > 2 ? Impactor.SIZES[i - 3] : CONES[i];
+  // the two that make finer stone, one size each (sizes 6 and 7; docs/FINE.md)
+  const FINE = { mill: { id: 'mill1', name: 'Hammer mill', tag: 'Hammers', d: 'Beats the stone through a grate: fine stone in one go. Cheap to buy, but the hammers wear fast, and steel breaks them.', f: 'Takes 32/63 and 63/120. Goes with a PE-400 or PE-600.' }, rolls: { id: 'rolls1', name: 'Four-roll crusher', tag: 'Rolls', d: 'Squeezes the stone twice: an even grain and little dust. The rolls wear slowly.', f: 'Takes 32/63 and 63/120. Goes with a PE-600 or PE-900.' } };
+  const crName = (id) => FINE_IDS.includes(id) ? secOf(6 + FINE_IDS.indexOf(id)).name : HSI_IDS.includes(id) ? Impactor.SIZES[HSI_IDS.indexOf(id)].name : CONE_IDS.includes(id) ? CONES[CONE_IDS.indexOf(id)].name : [...CRUSHERS, ...PRIM_ROWS, ...CREWED, ...SOON].find(x => x[0] === id)[2];
   const PART = { sikt: 'the screening plant', kjegle: 'a cone crusher', power: 'the transformer station', screen2: 'the large screen', stockloader: 'the wheel loader', T1: 'a PE-600×900' };
   const listed = (L) => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
   // what comes along or goes away with a purchase, in plain words
   function offerNote(o) {
     const p = o.parts.slice(0, -1).map(x => PART[x.id]), T = o.trade && !/^T/.test(o.trade.id);
-    return (p.length ? `<div class="with">Needs ${listed(p)}: included.</div>` : '') + (T ? `<div class="with">Your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'} goes in part exchange.</div>` : '');
+    return (p.length ? `<div class="with">Needs ${listed(p)}: included.</div>` : '') + (T ? `<div class="with">Your ${o.trade.id === 'hsi' ? 'impact crusher' : 'cone'} goes in part exchange.</div>` : '') + (FINE_IDS.includes(o.id) && !['f3263', 'f63120'].some(k => (save.stock[k] || 0) >= 20) ? '<div class="with">You have no stone for it yet. Run the jaw first: it crushes the 32/63 and 63/120 you make.</div>' : '');
   }
   function offerBtn(o, wide) {
     const c = wide ? ' wide' : '';
@@ -1132,7 +1135,7 @@
   // the parts still missing on a machine he owns, each with its price
   function kitHTML(id) {
     const L = Career.kitMissing(save, id); if (!L.length) return '';
-    return `<div class="kit"><div class="t">${id === 'gyr' ? 'Upgrades for your gyratory' : id === 'sizer' ? 'Upgrades for your sizer' : Career.isHsi(save) ? 'Upgrades for your impact crusher' : 'Upgrades for your cone'}</div>${L.includes('auto') && !Career.PRIM_T[id] ? '<div class="d">Without feed control there is no crew for it: you run it yourself.</div>' : ''}${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
+    return `<div class="kit"><div class="t">${id === 'gyr' ? 'Upgrades for your gyratory' : id === 'sizer' ? 'Upgrades for your sizer' : { cone: 'Upgrades for your cone', hsi: 'Upgrades for your impact crusher', mill: 'Upgrades for your hammer mill', rolls: 'Upgrades for your four-roll crusher' }[Career.secKind(save)]}</div>${L.includes('auto') && !Career.PRIM_T[id] ? '<div class="d">Without feed control there is no crew for it: you run it yourself.</div>' : ''}${L.map(p => { const k = Career.kitOffer(save, id, p); return `<div class="kr"><div><b>${k.name}</b><div class="d">${k.text}</div></div><button class="btn sm buy ${save.money >= k.price ? 'pri' : 'short'}" data-kit="${k.id}:${p}">${kr(k.price)}</button></div>`; }).join('')}</div>`;
   }
   let shopOpen = '';   // the item whose details are open
   // ---------- the shop: four groups; in each what he can buy, then what he has (docs/UI-STANDARD.md) ----------
@@ -1154,15 +1157,15 @@
   function crusherSay(id) {
     { const x = PRIM_ROWS.find(q => q[0] === id); if (x) { const T = TIERS[+id.slice(1)]; return [x[1], `${fmt.n(T.cap[1])} t/h`, x[5], x[3]]; } }
     if (/^T/.test(id)) { const T = TIERS[+id[1]], C = CRUSHERS[+id[1]]; return ['Jaw', `${fmt.n(T.cap[1])} t/h · Stone up to ${Math.round(T.feed / 10)} cm`, C[5], C[3]]; }
-    const i = CONE_IDS.indexOf(id), h = HSI_IDS.indexOf(id); if (i < 0 && h < 0) { const x = CREWED.find(q => q[0] === id); return [x[1], x[4], x[5], x[3]]; }
+    const i = CONE_IDS.indexOf(id), h = HSI_IDS.indexOf(id), fn = Object.values(FINE).find(q => q.id === id); if (fn) { const C = secOf(6 + FINE_IDS.indexOf(id)); return [fn.tag, `Stone up to ${Math.round(C.feedMm[1] / 10)} cm`, fn.f, `${C.kw} kW`]; } if (i < 0 && h < 0) { const x = CREWED.find(q => q[0] === id); return [x[1], x[4], x[5], x[3]]; }
     const C = h < 0 ? CONES[i] : Impactor.SIZES[h]; return [h < 0 ? 'Cone' : 'Impact', `${fmt.n(h < 0 ? C.tph[1] : C.cap)} t/h · Stone up to ${Math.round(C.feedMm[1] / 10)} cm`, (h < 0 ? CONE_FOR[i] : HSI_FOR[h]), `${C.kw} kW`];
   }
   // everything in one group, each item in one list only: buy, have, not (not for him now), soon
   function shopLists(g) {
     const L = { buy: [], have: [], not: [], soon: [] }, soonIds = SOON.map(x => x[0]);
-    for (const id of g === 'cr' ? [...CRUSHERS.map(x => x[0]), ...primRows().map(x => x[0]), ...CONE_IDS, ...HSI_IDS, 'hsi', 'vsi', ...soonIds.filter(k => !Career.PRIM_T[k] || Career.offer(save, 'T' + Career.PRIM_T[k]).state === 'soon')] : Object.keys(SHOP).filter(k => SHOP[k][0] === g)) {
+    for (const id of g === 'cr' ? [...CRUSHERS.map(x => x[0]), ...primRows().map(x => x[0]), ...CONE_IDS, ...HSI_IDS, ...FINE_IDS, 'hsi', 'vsi', ...soonIds.filter(k => !(FINE[k] && Career.hsiOpen()) && ( !Career.PRIM_T[k] || Career.offer(save, 'T' + Career.PRIM_T[k]).state === 'soon'))] : Object.keys(SHOP).filter(k => SHOP[k][0] === g)) {
       const o = Career.offer(save, id), st = o.state, x = { id, o };
-      if (st === 'soon' && (HSI_IDS.includes(id) || id === 'hsi' && Career.hsiOpen())) continue;   // the same machine is shown in the other way
+      if (st === 'soon' && (HSI_IDS.includes(id) || FINE_IDS.includes(id) || id === 'hsi' && Career.hsiOpen())) continue;   // the same machine is shown in the other way
       if (st === 'own' || st === 'have' || st === 'small' && Career.bought(save, id)) L.have.push(x); else if (st === 'soon' || soonIds.includes(id) && st !== 'buy') L.soon.push(x);
       else if (st === 'buy' || st === 'econ') { const b = (Career.kitId(id) || /^T/.test(id) && TIERS[id.slice(1)].prim) && st === 'buy' ? Career.offer(save, id, true) : null; x.two = !!o.keep || !!b && b.price < o.price; x.min = b ? Math.min(b.price, o.price) : o.price; L.buy.push(x); if (id === 'line' && save.up.lines) L.have.push({ id: 'lines', o }); }
       else if (st !== 'no' || g !== 'cr') L.not.push(x);
@@ -1173,23 +1176,23 @@
   }
   const shopName = (id) => id === 'lines' ? `Extra line${save.up.lines > 1 ? 's' : ''}: ${save.up.lines}` : id === 'line' ? save.up.lines && Career.offer(save, 'line').state === 'own' ? `Extra lines: ${save.up.lines}` : save.up.lines ? 'Second extra line' : SHOP.line[1] : SHOP[id] ? SHOP[id][1] : crName(id);
   // a crusher's picture on its row; nothing is decoded before the row is on the screen
-  const thumb = (id) => shopGroup(id) === 'cr' ? `<span class="sth">${picOf(HSI_IDS.includes(id) ? 'hsi' : id).replace('<img', '<img loading="lazy"')}</span>` : '';
+  const thumb = (id) => shopGroup(id) === 'cr' ? `<span class="sth">${picOf(HSI_IDS.includes(id) ? 'hsi' : FINE_IDS.includes(id) ? id.slice(0, -1) : id).replace('<img', '<img loading="lazy"')}</span>` : '';
   function shopRow({ id, o, two, min }, where) {
     const cr = !SHOP[id], open = shopOpen === id, say = cr ? crusherSay(id) : null, own = o.state === 'own', pre = o.state === 'buy' ? o.parts.slice(0, -1).map(x => PART[x.id]) : [], needs = pre.length ? `Needs ${pre.length > 1 ? pre.length + ' other things' : pre[0]}: included.` : '';
     const line = cr ? say[1] : needs || (typeof SHOP[id][2] === 'function' ? SHOP[id][2]() : SHOP[id][2]), pt = /^T/.test(id) && TIERS[id.slice(1)].prim, miss = own && (Career.kitId(id) || pt) ? Career.kitMissing(save, pt || id).length : 0;
-    const right = where === 'have' ? own ? '<span class="chip run">In use</span>' : `<button class="btn sm" ${/^T/.test(id) ? `data-usejaw="${id.slice(1)}"` : `data-usecone="${CONE_IDS.concat(HSI_IDS).indexOf(id)}"`}>Use this one</button>` : where === 'not' ? `<em>${notNow(o)}</em>`
+    const right = where === 'have' ? own ? '<span class="chip run">In use</span>' : `<button class="btn sm" ${/^T/.test(id) ? `data-usejaw="${id.slice(1)}"` : `data-usecone="${CONE_IDS.concat(HSI_IDS, FINE_IDS).indexOf(id)}"`}>Use this one</button>` : where === 'not' ? `<em>${notNow(o)}</em>`
       : two ? open ? '' : `<button class="btn sm buy two ${save.money >= min ? 'pri' : 'short'}" data-more="${id}"><small>From</small>${kr(min)}</button>` : offerBtn(o);
     return `<div class="srow ${open ? 'open' : ''}" data-item="${id}"><div class="srh"><button class="srm" data-more="${id}" aria-expanded="${open}">${thumb(id)}<span><b>${shopName(id)}</b><small>${line}</small>${cr && needs ? `<small class="with">${needs}</small>` : ''}${miss && !open ? `<small class="with">Parts you can add: ${miss}</small>` : ''}</span></button>${right}</div>${open ? shopMore(id, o, two) : ''}</div>`;
   }
   const notNow = (o) => o.state === 'jaw' ? 'Not for this jaw' : o.state === 'no' ? 'Too heavy a jaw' : 'Bigger one owned';
   // what is behind a row or a chip: all there is to know about it, and the choices
   function shopMore(id, o, two) {
-    const cr = shopGroup(id) === 'cr', u = UPGRADES.find(x => x.id === (id === 'lines' ? 'line' : id)), T = /^T/.test(id) ? TIERS[+id.slice(1)] : null, pt = T && T.prim, say = cr ? crusherSay(id) : null, own = o.state === 'own', note = u && u.note && u.note(save), i = CONE_IDS.concat(HSI_IDS).indexOf(id);
+    const cr = shopGroup(id) === 'cr', u = UPGRADES.find(x => x.id === (id === 'lines' ? 'line' : id)), T = /^T/.test(id) ? TIERS[+id.slice(1)] : null, pt = T && T.prim, say = cr ? crusherSay(id) : null, own = o.state === 'own', note = u && u.note && u.note(save), i = CONE_IDS.concat(HSI_IDS, FINE_IDS).indexOf(id);
     const end = id === 'lines' ? '' : o.state === 'have' ? T && Career.jawKept(save, T.id) ? '' : `<button class="btn sm wide two" ${T ? `data-selljaw="${id.slice(1)}"` : `data-sellcone="${i}"`}><small>Sell it</small>${kr(T ? Career.jawWorth(save, T.id) : Career.coneWorth(save, i))}</button>` : two ? T && !pt ? jawBtns(o) : crusherBtns(id, o) : '';
-    return `<div class="smore">${cr ? `<div class="mcp">${picOf(HSI_IDS.includes(id) ? 'hsi' : id)}<em>${say[0]}</em></div>` : ''}${u && u.name !== shopName(id) ? `<div class="t">${u.name}</div>` : ''}${say ? `<div class="d">${say[2]}</div>` : ''}<div class="d">${u ? u.desc : T.note || ''}</div>${i >= 0 ? `<div class="d">${i > 2 ? 'Throws the coarse stone to bits. Cheaper than a cone, but the bars wear fast, and steel breaks them.' : 'Crushes the coarse stone you have made into chippings that pay better.'}</div>` : ''}
+    return `<div class="smore">${cr ? `<div class="mcp">${picOf(HSI_IDS.includes(id) ? 'hsi' : FINE_IDS.includes(id) ? id.slice(0, -1) : id)}<em>${say[0]}</em></div>` : ''}${u && u.name !== shopName(id) ? `<div class="t">${u.name}</div>` : ''}${say ? `<div class="d">${say[2]}</div>` : ''}<div class="d">${u ? u.desc : T.note || ''}</div>${i >= 0 ? `<div class="d">${i > 5 ? Object.values(FINE).find(q => q.id === id).d : i > 2 ? 'Throws the coarse stone to bits. Cheaper than a cone, but the bars wear fast, and steel breaks them.' : 'Crushes the coarse stone you have made into chippings that pay better.'}</div>` : ''}
       ${note ? `<div class="d note">${note}</div>` : ''}${o.state === 'jaw' ? '<div class="with">It goes on a PE-600 or bigger. Take that jaw into use first.</div>' : ''}${CREWED.some(x => x[0] === id) && (own || o.state === 'small') ? '<div class="spec">Run it yourself: coming soon</div>' : ''}
       ${T ? `<div class="spec">Feed opening ${fmt.n(T.gape)} mm · max block ${fmt.n(T.feed)} mm · CSS ${T.css[0]}–${T.css[1]} mm · ${fmt.n(T.cap[0])}–${fmt.n(T.cap[1])} t/h · ${T.kw} kW · ${T.rpm} rpm · ${T.weight} t</div>` : say ? `<div class="spec">${say[3]}</div>` : ''}
-      ${id !== 'lines' && o.state === 'buy' ? offerNote(o) + (two && !T ? '<div class="spec">Sledge, pry bar and chain come with it.</div>' : '') + sumHTML(o) : ''}${pt ? primNote(o, T.id) : ''}${own && i >= 0 ? kitHTML(id) : own && pt ? kitHTML(pt) : ''}${end ? `<div class="end">${end}</div>` : ''}</div>`;
+      ${id !== 'lines' && o.state === 'buy' ? offerNote(o) + (two && !T ? i > 5 ? '<div class="spec">Pry bar and chain come with it.</div>' : '<div class="spec">Sledge, pry bar and chain come with it.</div>' : '') + sumHTML(o) : ''}${pt ? primNote(o, T.id) : ''}${own && i >= 0 ? kitHTML(id) : own && pt ? kitHTML(pt) : ''}${end ? `<div class="end">${end}</div>` : ''}</div>`;
   }
   // the price, part by part
   function sumHTML(o) {
@@ -1842,7 +1845,7 @@
       ${rep.tip ? `<div class="card" id="repTip"><div class="lab">Foreman's tip</div><div class="d">${esc(rep.tip)}</div></div>` : ''}
       <button class="tdm" id="bRepAll" aria-controls="repAll" aria-expanded="${repOpen}"><span>All costs and income</span><em>${repOpen ? 'Close' : 'Show'}</em></button>
       <div id="repAll" class="ogr${repOpen ? '' : ' hidden'}">
-      ${rep.at === 'cone' ? `<h3>${Career.isHsi(save) ? 'Fed to the impact crusher' : 'Fed to the cone'}</h3><div class="ledger" id="repFed">${Object.entries(rep.fed || {}).map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('')}${rep.spillT > 0.5 ? row('Spilled over the rim', tt(rep.spillT) + ' t', 'neg') : ''}</div>` : ''}
+      ${rep.at === 'cone' ? `<h3>${{ cone: 'Fed to the cone', hsi: 'Fed to the impact crusher', mill: 'Fed to the hammer mill', rolls: 'Fed to the four-roll crusher' }[Career.secKind(save)]}</h3><div class="ledger" id="repFed">${Object.entries(rep.fed || {}).map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('')}${rep.spillT > 0.5 ? row('Spilled over the rim', tt(rep.spillT) + ' t', 'neg') : ''}</div>` : ''}
       <h3>Produced</h3>
       <div class="ledger">${prod.length ? prod.map(([k, t]) => row(PRODUCTS[k].name, tt(t) + ' t')).join('') : row('Nothing came out of the crusher', '')}${rep.linesT ? row('From extra lines', tt(rep.linesT) + ' t') : ''}${rep.d95 && rep.d95 < 9999 ? row('Top size', rep.d95 + ' mm') : ''}</div>
       ${rep.deliveries.length ? `<h3>Delivered on orders</h3><div class="ledger">${rep.deliveries.map(d => row(`${esc(d.c.cust)}: ${tt(d.take)} t`, kr(d.kr), 'pos')).join('')}</div>` : ''}
@@ -2423,7 +2426,7 @@
     const g = $('gLoad'), on = !st && loads.jaw > 0; g.classList.toggle('hidden', !on); if (on) put('gLoad', loadText('jaw')); }
   // ---------- the balance between the stages (Career.stageLoad): in the panels, on the map, and one calm tip ----------
   let loads = {}, loadT = 0;
-  const shortOf = (id) => id === 'cone' && Career.isHsi(save) ? 'impact crusher' : ({ jaw: 'jaw', gyr: 'gyratory', cone: 'cone', hsi: 'impact crusher', sizer: 'sizer', vsi: 'VSI', mill: 'hammer mill', rolls: 'four-roll' })[id];
+  const shortOf = (id) => id === 'cone' && Career.coneSize(save) > 2 ? Career.secName(save) : ({ jaw: 'jaw', gyr: 'gyratory', cone: 'cone', hsi: 'impact crusher', sizer: 'sizer', vsi: 'VSI', mill: 'hammer mill', rolls: 'four-roll' })[id];
   const loadText = (id) => `Load ${Math.round((loads[id] || 0) * 100)} %`;
   const setOf = (id) => { if (st && st.id === id) return st.sim.set; const k = Object.values(kept).find(k => k.id === id); return k ? k.sim.set : save.sta && save.sta.set[id]; };
   const topOf = (id) => Stations.top(id, setOf(id), save);
@@ -2593,8 +2596,9 @@
     staBuild(); I18N.flush(); staLayout();
     const V = viewsOf(def, s2); st.k = def.timeK || clamp(Math.sqrt((V.near[2] - V.near[0]) * s2.mmpx / 3000), 0.6, 1);   // time as at the jaw: slower the closer the picture is
     staView('near', true); panel(true); hudT = 0; stillT = 0; staDraw(0.016); acc = 0;
-    if (!(save.sta && save.sta.seen[def.kind === 'hsi' ? 'hsi' : id]) && !(window.RC_NOTOUR && DEV())) { staMem().seen[def.kind === 'hsi' ? 'hsi' : id] = 1; staHelp(true); }
+    if (!(save.sta && save.sta.seen[seenOf(def)]) && !(window.RC_NOTOUR && DEV())) { staMem().seen[seenOf(def)] = 1; staHelp(true); }
   }
+  const seenOf = (def) => ['hsi', 'mill', 'rolls'].includes(def.kind) ? def.kind : def.id;   // (what stands in the cone's place is itself here)
   const staMem = () => save.sta || (save.sta = { set: {}, seen: {} });
   function staKeep() { if (!st) return; const q = Stations.settings(st.sim); if (q) staMem().set[st.id] = q; }
   function staClose(more) {   // more: straight to another machine
@@ -2647,7 +2651,7 @@
     const help = { t: 'Help', small: 'how to run it', icon: 'help', help: true, on: () => staHelp(true) }, power = pw && { ...pw, icon: 'motor', cls: () => { const c = s.m.state; return c === 'run' ? 'green' : c === 'trip' ? 'red' : ''; }, on: () => { if (hand && s.m.state !== 'run' && s.liftBusy()) return ['A block is on the chain over the mouth. Wait until it hangs clear, or until it is set down.', 'bad']; return pw.on(); } };
     const buyAuto = () => [offer && offer.hint || 'Feed control is not fitted. Buy it in the office or in the pause menu.', 'warn'];
     if (hand) {
-      for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) if (!s.tools || s.tools.includes(k)) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
+      for (const [k, id] of [['hammer', 'tHammer'], ['pry', 'tPry'], ['lift', 'tLift']]) if (!s.tools || s.tools.includes(k)) if (!U.tools || U.tools.includes(k)) all.push({ tool: k, svg: $(id).querySelector('svg').innerHTML, t: k === 'hammer' ? () => s.up && s.up.breaker ? 'Breaker' : 'Sledge' : k === 'pry' ? 'Pry bar' : 'Chain', small: k === 'hammer' ? () => s.up && s.up.breaker ? 'hydraulic' : 'hold & release' : k === 'pry' ? 'drag' : 'lift out', on: () => setTool(k) });
       // as at the jaw: a tap on Tip load is a load, and Auto next to it is the driver who keeps coming (feed control)
       if (au) all.push({ t: 'Tip load', feed: true, icon: 'load', small: () => s.pile && !(s.pile.left > 1e-6) ? 'pile used up' : s.loader.busy ? s.loader.ph === 'tip' ? 'tipping …' : 'on its way' : 'dumper', on: () => { if (s.pile && !(s.pile.left > 1e-6)) return ['There is no more stone on your piles.', 'warn']; if (!s.callLoad()) return ['The dumper is on its way.', '']; } });
       if (au) all.push(kit.auto ? { t: 'Auto', small: () => au.auto.get() ? 'loads: on' : 'loads: off', auto: true, sw: true, cls: () => au.auto.get() ? 'sw on' : 'sw', on: () => { const m = au.auto.tog(); return m || autoSays(au.auto.get()); } }
@@ -2826,7 +2830,7 @@
       const q = R.P[R.i + 1]; if (q) { const was = R.P[R.i]; R.i++; s.pile.mm = q.mm.slice(); s.pile.left = q.t; s._empty = false; toast(`The ${PNAME[was.key]} is used up. The dumper brings ${PNAME[q.key]} now.`, 4200); }
       else { R.out = 1; toast('The last load is in: your piles are used up. Run the machine empty, then end the shift.', 5200); }
     }
-    if (R.out === 1 && s.D.fedKg > 0 && (R.chk = (R.chk || 0) - dt) <= 0) { R.chk = 1; if (s.leftKg() < s.D.fedKg * 0.02 + 300) { R.out = 2; notice({ title: 'The piles are used up', text: [Career.isHsi(save) ? 'There is no more stone for the impact crusher. Run the jaw to make some.' : 'There is no more stone for the cone. Run the jaw to make some.'], kind: 'warn', snd: 'click', ms: 25, btns: endBtns() }); } }
+    if (R.out === 1 && s.D.fedKg > 0 && (R.chk = (R.chk || 0) - dt) <= 0) { R.chk = 1; if (s.leftKg() < s.D.fedKg * 0.02 + 300) { R.out = 2; notice({ title: 'The piles are used up', text: [Career.isHsi(save) ? 'There is no more stone for the impact crusher. Run the jaw to make some.' : Career.coneSize(save) > 5 ? 'There is no more stone for this machine. Run the jaw to make some.' : 'There is no more stone for the cone. Run the jaw to make some.'], kind: 'warn', snd: 'click', ms: 25, btns: endBtns() }); } }
   }
   // what the machine has weighed so far, as the day's tallies. What is still in it goes back on the pile
   function coneBooks() {
@@ -2840,7 +2844,7 @@
   function staDraw(dt) {
     const s = st.sim, hour = 7 + 8 * shiftT / DAY_LEN; staCam(dt);
     if (!still()) Render.station(s, st.C, weather, { dt, hour, time: st.time, shake, sledge: sl && sl.tg ? sl : null, aim: sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null, breaker: s.hand ? brPose(dt) : null });
-    Sound.update(s.soundSim ? s.soundSim() : s, { hour, beltLoad: clamp(Stations.tph(s) / 20, 0, 15), active: !paused, station: st.def.kind === 'hsi' ? 'hsi' : st.id }, dt);
+    Sound.update(s.soundSim ? s.soundSim() : s, { hour, beltLoad: clamp(Stations.tph(s) / 20, 0, 15), active: !paused, station: seenOf(st.def) }, dt);
     if (s.trimFx) s.trimFx(); else if (s.fx.length > 60) s.fx.splice(0, s.fx.length - 60);
     sim.fx.length = 0;
   }

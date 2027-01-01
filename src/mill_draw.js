@@ -202,48 +202,21 @@ const rock = (b, L, w) => drawRock(b, L, w);
     return { spr, tiles, spin, flat, cut, wear, cast, sect, side, walls, plates, pocket, back2, under, floor, conc, yard, bar, shadeV, shadeH, stones, fx, streaks, product, productNear, feedNear, feedBelt, cabinet, lamp, plate, steelGlow, pulley, band2, rock, free, mark, heap, packed, pebble, colOf, jolt, lens };
   })();
 
-  // ============================================================ the hammer mill
-  const MillArt = (() => {
-    const C = HM.C, W = ([x, y]) => [C.x + x, C.y + y], HR = HM.HOUSE.map(W), LF = HM.LEFT.map(W), Y0 = 340, YB = 850, MO = { x: 868, y: 896, r: 92 }, PC = HAMMERMILL.paint[0], OUTR = [...HR, [474, 330], [486, 420], [500, 790], [474, 822], [474, 852]], OUTL = [[-474, 852], [-474, 822], [-500, 790], [-486, 420], [-470, 336], ...LF];
-    const spr = MK.spr;
-    // ---------- what stands still behind: yard, legs, belts, motor, the far wall of the mill ----------
-    function near(g, sim) {
-      const low = sim.below; MK.yard(g, -900, 1180, -760, 1040); MK.feedNear(g, HM.FEED_Y, HM.FEED_X + 26, 1700, [800, 1130], 1112);
-      if (low) lower(g); else { MK.productNear(g, sim); MK.conc(g, -790, -352, 866, 1130); MK.conc(g, 352, 780, 866, 1130); g.fillStyle = '#17191d'; g.fillRect(-352, 852, 704, 260); MK.shadeV(g, -352, 866, 352, 1112, [[0, 0.5], [1, 0]]); MK.productNear(g, sim); }
-      MK.conc(g, 764, 1010, 1006, 1130); motor(g); MK.cabinet(g, 1030, 884); swapCtx(g, () => spr('millBack', -560, -240, 580, 880, back, { light: 0.3, rimA: 0.3 }, 1, true));
-    }
-    // the storey below: a hole in the floor, a chute, and the hopper of the next machine
-    function lower(g) {
-      const y = 1108, c = typeof Rolls !== 'undefined' && Rolls.T ? Rolls.T.paint[0] : [150, 122, 60], ST = [150, 155, 162]; MK.conc(g, -980, 1240, 1150, 2130); MK.shadeV(g, -980, 1150, 1240, 2130, [[0, 0.82], [0.35, 0.5], [1, 0.62]]);
-      MK.floor(g, -980, 1240, y, [-880, 1000], 2110, [-330, 330]); for (const s of [-1, 1]) { MK.bar(g, s * 560, 880, s * 560, y, 40, [92, 98, 104]); MK.cast(g, mir([[330, 866], [352, 866], [352, 1190], [318, 1190]], s), [104, 107, 108], 6); }
-      // the four-roll crusher: its hopper, frame and the upper pair of rolls, and the lower pair under them
-      MK.back2(g, [[-330, 1340], [330, 1340], [330, 2070], [-330, 2070]], 1340, 2070);
-      for (const [q, R] of [[1660, 176], [1970, 150]]) for (const s of [-1, 1]) { const x = s * (R + 12); g.fillStyle = 'rgba(4,7,18,.5)'; g.beginPath(); g.arc(x + 10, q + 14, R + 6, 0, TAU); g.fill(); g.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU, k = i % 2 ? R : R - 13; g.lineTo(x + Math.cos(a) * k, q + Math.sin(a) * k); } g.closePath(); const r = g.createRadialGradient(x - R * 0.4, q - R * 0.45, 10, x, q, R); r.addColorStop(0, '#c9ccce'); r.addColorStop(0.5, '#7f848a'); r.addColorStop(1, '#33373e'); g.fillStyle = r; g.fill(); g.strokeStyle = 'rgba(8,10,18,.8)'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#2a2e35'; g.beginPath(); g.arc(x, q, R * 0.42, 0, TAU); g.fill(); g.fillStyle = rgb(ST); g.beginPath(); g.arc(x, q, R * 0.24, 0, TAU); g.fill(); for (let i = 0; i < 6; i++) plantBolt(g, x + Math.cos(i / 6 * TAU) * R * 0.34, q + Math.sin(i / 6 * TAU) * R * 0.34, 6); }
-      for (const s of [-1, 1]) { MK.cast(g, mir([[330, 1300], [690, 1300], [690, 2090], [330, 2090]], s), c, 13); for (const [u, v] of [[1360, 1540], [1580, 1780], [1820, 2030]]) MK.pocket(g, s > 0 ? 440 : -650, u, s > 0 ? 650 : -440, v, c); const l = s > 0 ? [[330, 1300], [330, 2090]] : [[-330, 2090], [-330, 1300]]; MK.walls(g, l, 22, 18); for (const v of [1330, 1560, 1800, 2060]) plantBolt(g, s * 405, v, 10); hazard(g, s > 0 ? 330 : -690, 1286, 360, 16, 12); }
-      MK.cast(g, [[-900, 2088], [1160, 2088], [1160, 2130], [-900, 2130]], [104, 110, 116], 7);
-    }
-    function motor(g) {
-      const { x, y, r } = MO; g.fillStyle = '#33363a'; g.fillRect(x - 104, 994, 208, 18); MK.flat(g, [[x - 80, 996], [x - 60, y + 40], [x + 60, y + 40], [x + 80, 996]], Look.on ? '#24598f' : '#3c5468'); g.fillStyle = Look.on ? '#1d4a7c' : '#2a3f52'; g.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, q = i % 2 ? r : r * 0.9; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill();
-      const c = g.createRadialGradient(x - 30, y - 36, 8, x, y, r); c.addColorStop(0, Look.on ? '#8fbbe6' : '#5f86a4'); c.addColorStop(0.45, Look.on ? '#2a6cb4' : '#56798f'); c.addColorStop(1, Look.on ? '#123458' : '#2b4254'); g.fillStyle = c; g.beginPath(); g.arc(x, y, r * 0.87, 0, TAU); g.fill(); for (let i = 0; i < 4; i++) plantBolt(g, x + Math.cos(i * TAU / 4 + 0.8) * r * 0.76, y + Math.sin(i * TAU / 4 + 0.8) * r * 0.76, 6); g.fillStyle = Look.on ? '#3174ba' : '#56798f'; g.fillRect(x - 34, y - r - 24, 68, 30); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.strokeRect(x - 34, y - r - 24, 68, 30);
-    }
-    function back(g) {
-      const IN = [...HR.slice(0, 5), [488, Y0], [500, YB], [-500, YB], [-486, Y0], ...LF]; pathOf(g, IN); g.strokeStyle = '#1c2024'; g.lineWidth = 60; g.lineJoin = 'round'; g.stroke(); MK.back2(g, IN, -240, 880);
-      g.save(); pathOf(g, IN); g.clip(); if (Look.on) { const s = g.createRadialGradient(C.x, C.y, 300, C.x, C.y, 480); s.addColorStop(0, 'rgba(226,220,204,0)'); s.addColorStop(0.6, 'rgba(226,220,204,.2)'); s.addColorStop(1, 'rgba(226,220,204,0)'); g.fillStyle = s; g.fillRect(-560, -240, 1140, 1100); }
-      const r = g.createRadialGradient(C.x + 16, C.y + 28, 200, C.x + 16, C.y + 28, 345); r.addColorStop(0, 'rgba(4,6,14,.82)'); r.addColorStop(1, 'rgba(4,6,14,0)'); g.fillStyle = r; g.fillRect(-400, -100, 820, 820); MK.under(g, HR.slice(0, 5), 44); MK.under(g, LF, 40); MK.shadeV(g, -560, Y0 + 60, 580, YB, [[0, 0], [1, 0.5]]); g.restore();
-      pathOf(g, [[HM.INL, -168], [HM.INR, -168], [HM.INR + 22, -232], [HM.INL - 22, -232]]); g.fillStyle = '#2e3136'; g.fill();
-    }
-    function hopperBack() { spr('millHopB', -440, -770, 310, -160, (g) => { const HB = [[HM.RL - 20, -730], [HM.RL, -400], [HM.INL, -170], [HM.INR, -170], [HM.RR, -400], [HM.RR + 75, -452]]; if (HB) { MK.back2(g, HB, -770, -160); g.save(); pathOf(g, HB); g.clip(); MK.shadeV(g, -440, -420, 310, -160, [[0, 0], [1, 0.55]]); MK.under(g, [[HM.RL - 20, -730], [HM.RL, -400], [HM.INL, -170]], 40); MK.under(g, [[HM.INR, -170], [HM.RR, -400]], 20); g.restore(); return; } pathOf(g, [[HM.RL - 20, -730], [HM.RL, -400], [HM.INL, -170], [HM.INR, -170], [HM.RR, -400], [HM.RR + 75, -452]]); if (Look.on) { const c = g.createLinearGradient(-400, 0, 215, 0); c.addColorStop(0, '#2d3035'); c.addColorStop(0.5, '#6f7375'); c.addColorStop(1, '#2a2d32'); g.fillStyle = c; } else g.fillStyle = '#5a5e62'; g.fill(); g.save(); g.clip(); g.fillStyle = pat('noise'); g.fillRect(-440, -770, 750, 610); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.beginPath(); for (const x of [-240, -95, 50]) { g.moveTo(-95 + (x + 95) * 1.6, -400); g.lineTo(x, -170); } g.moveTo(-420, -400); g.lineTo(215, -400); g.stroke(); for (const x of [-300, -170, -20, 110]) plantBolt(g, x, -372, 6); MK.shadeV(g, -440, -420, 310, -160, [[0, 0], [1, 0.6]]); g.restore(); }, { light: 0.4, rimA: 0.3 }); }
-    // ---------- the rotor: discs, pins and hammers ----------
+  // ============================================================ the hammer mill (mill.js, Hammers): its picture for bench_draw.js. The rotor and the hammers were drawn for a bigger
+  // scale (radius 400): K brings them down to the machine's own
+  Hammers.art = (X) => {
+    const { rgb, mixc, lin, poly, nut, slab, pocketBox, cut, plates, part } = X, H = Hammers, { C, T, GR, GT, GA, GB, BAR, R0 } = H, K = 0.75, BX = { x: -300, y: -330, w: 1400, h: 1600 };
+    // the inside, clockwise from the lip of the feeder, and the edges the stones wear
+    const RI = [[648, 112], [404, 292], [418, 304], [592, 316], [694, 393], [650, 640]], RL = [[690, 690], [690, 960], [566, 1075]], LE = [[96, 1075], [-30, 960], [-30, 690], [8, 660], [2, 595], [28, 493], [116, 393], [116, 292], [24, 150], [16, -120]], IN = [...RI, ...RL, [566, 1092], [96, 1092], ...LE, [648, -120]];
     function disc(g) {
       const R = 264; g.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * TAU, q = R - 20 * Math.pow(Math.abs(Math.sin(a * 2)), 1.6); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); if (Look.on) { const c = g.createRadialGradient(0, 0, 30, 0, 0, R); c.addColorStop(0, '#6a6f76'); c.addColorStop(0.45, '#4e535a'); c.addColorStop(0.86, '#646a71'); c.addColorStop(1, '#3b3f45'); g.fillStyle = c; } else g.fillStyle = '#565b62'; g.fill(); g.fillStyle = pat('noise'); g.fill(); g.strokeStyle = '#14161a'; g.lineWidth = 3; g.stroke();
       for (const [r, w, c] of [[206, 3, 'rgba(8,10,16,.5)'], [204, 2, 'rgba(255,248,230,.16)'], [112, 4, 'rgba(8,10,16,.55)'], [109, 2, 'rgba(255,248,230,.18)']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
       for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * TAU / 4 + TAU / 8); const h = g.createRadialGradient(152, -4, 4, 156, 0, 42); h.addColorStop(0, '#0b0c0f'); h.addColorStop(1, '#22252a'); g.fillStyle = h; g.beginPath(); g.ellipse(156, 0, 30, 46, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,248,230,.2)'; g.lineWidth = 2; g.stroke(); g.restore(); plantBolt(g, Math.cos(i * TAU / 4 + 0.36) * 226, Math.sin(i * TAU / 4 + 0.36) * 226, 6); }
       const h = g.createRadialGradient(-20, -24, 6, 0, 0, 84); h.addColorStop(0, '#9a9fa5'); h.addColorStop(1, '#3e4248'); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 82, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2.5; g.stroke(); for (let i = 0; i < 6; i++) plantBolt(g, Math.cos(i / 6 * TAU) * 66, Math.sin(i / 6 * TAU) * 66, 6);
-      const s = g.createRadialGradient(-14, -16, 2, 0, 0, 48); s.addColorStop(0, '#f2f2ee'); s.addColorStop(0.5, '#a9adb1'); s.addColorStop(1, '#5b6067'); g.fillStyle = s; g.beginPath(); g.arc(0, 0, 46, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.stroke(); g.fillStyle = '#1b1d21'; g.fillRect(-9, -50, 18, 20); g.fillStyle = '#ffc52e'; g.fillRect(124, -8, 30, 16);
     }
     // one hammer, its pin at 0,0, pointing to the right; the turning goes towards +y, so that is the striking side
     function hammer(g, w, broken) {
-      const L = 168 - w * HM.WEARPX, f = 6 + w * 34, P = broken ? [[-30, -26], [34, -25], [46, -8], [40, 4], [54, 14], [36, 25], [-30, 26]] : [[-34, -24], [-20, -31], [44, -29], [66, -40], [L - 4, -42], [L, -34], [L, 40 - f], [L - f * 0.8, 42], [66, 42], [44, 29], [-20, 31], [-34, 24]];
+      const L = 168 - w * 40, f = 6 + w * 34, P = broken ? [[-30, -26], [34, -25], [46, -8], [40, 4], [54, 14], [36, 25], [-30, 26]] : [[-34, -24], [-20, -31], [44, -29], [66, -40], [L - 4, -42], [L, -34], [L, 40 - f], [L - f * 0.8, 42], [66, 42], [44, 29], [-20, 31], [-34, 24]];
       pathOf(g, P); if (Look.on) { const c = g.createLinearGradient(0, -42, 0, 42); c.addColorStop(0, '#5a5e63'); c.addColorStop(0.5, '#83878b'); c.addColorStop(0.86, '#b9b8b2'); c.addColorStop(1, '#e6e3da'); g.fillStyle = c; } else g.fillStyle = '#94928c'; g.fill(); g.fillStyle = pat('noise'); g.fill();
       if (!broken) { g.save(); g.clip(); const e = g.createLinearGradient(L - 40, 0, L, 0); e.addColorStop(0, 'rgba(255,250,236,0)'); e.addColorStop(1, 'rgba(255,250,236,.55)'); g.fillStyle = e; g.fillRect(L - 40, -44, 40, 88); g.strokeStyle = 'rgba(20,20,24,.4)'; g.lineWidth = 1.6; g.beginPath(); for (let i = 0; i < 9; i++) { const x = 70 + i * (L - 74) / 9; g.moveTo(x, 42); g.lineTo(x + 7, 28 - (i * 7) % 13); } g.stroke(); g.restore(); } else { g.strokeStyle = '#d8d4c8'; g.lineWidth = 4; g.beginPath(); g.moveTo(34, -25); g.lineTo(46, -8); g.lineTo(40, 4); g.lineTo(54, 14); g.lineTo(36, 25); g.stroke(); }
       pathOf(g, P); g.strokeStyle = '#15171a'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#23262a'; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill(); g.fillStyle = Look.on ? '#c9ccce' : '#a9adb0'; g.beginPath(); g.arc(-1, -1.5, 14, 0, TAU); g.fill(); g.fillStyle = 'rgba(20,22,28,.5)'; g.beginPath(); g.arc(2, 3, 11, 0, TAU); g.fill(); g.fillStyle = '#b9bdc0'; g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill();
@@ -252,89 +225,48 @@ const rock = (b, L, w) => drawRock(b, L, w);
       const n = 34, da = 1.32 / n; for (let i = 0; i < 4; i++) for (let k = 0; k < n; k++) { const a = i * TAU / 4 - 0.05 - k * da, v = Math.pow(1 - k / n, 1.7); g.fillStyle = `rgba(214,212,204,${0.4 * v})`; g.beginPath(); g.arc(0, 0, 398, a - da, a); g.arc(0, 0, 270 + 34 * v, a, a - da, true); g.fill(); g.fillStyle = `rgba(150,152,150,${0.28 * v})`; g.beginPath(); g.arc(0, 0, 270 + 34 * v, a - da, a); g.arc(0, 0, 236, a, a - da, true); g.fill(); }
       g.strokeStyle = 'rgba(255,252,240,.3)'; g.lineWidth = 2; for (const r of [396, 372, 338]) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
     }
-    function sheen(g) { const l = g.createLinearGradient(-190, -200, 190, 200); l.addColorStop(0, 'rgba(255,240,206,.3)'); l.addColorStop(0.45, 'rgba(255,240,206,0)'); l.addColorStop(0.55, 'rgba(8,12,26,0)'); l.addColorStop(1, 'rgba(8,12,26,.5)'); g.fillStyle = l; g.beginPath(); g.arc(0, 0, 262, 0, TAU); g.fill(); }
-    function rotor(sim) {
-      const u = clamp(((sim.visW || 0) - 5) / 6, 0, 1), dv = clamp(sim.vis - sim.vis0, 0, 0.3) * 1.4, wob = sim.vib > 0.03 ? Math.sin(sim.time * 61) * sim.vib * 7 : 0, X = C.x + wob, Y = C.y + wob * 0.6;
-      MK.spin(X, Y, sim.vis, () => spr('millDisc', -270, -270, 270, 270, disc, 0)); if (Look.on) { ctx.save(); ctx.translate(X, Y); spr('millSheen', -264, -264, 264, 264, sheen, 0, 0.5); ctx.restore(); }
-      if (u > 0) { ctx.globalAlpha = 0.6 * u; MK.spin(X, Y, sim.vis, () => spr('millBlur', -404, -404, 404, 404, blur, 0, 0.7)); ctx.globalAlpha = 1; }
-      const G = u > 0.25 ? 1 : 0; for (let q = G; q >= 0; q--) for (let i = 0; i < 4; i++) {
-        if (sim.svc && sim.svc.kind === 'hammers' && sim.m.w === 0 && i === sim.svc.n && sim.svc.n < 4) continue;
-        const a = sim.vis + i * HM.STEP - q * (0.075 + dv * 0.3), h = sim.ham[i], w = Math.round(sim.wear[i] * 8) / 8, br = sim.broken[i]; if (q && br) continue; ctx.save(); ctx.translate(X + Math.cos(a) * HM.RP, Y + Math.sin(a) * HM.RP); ctx.rotate(a + h.a); ctx.globalAlpha = q ? 0.26 - q * 0.055 : 1 - u * 0.12; spr('millHam' + (br ? 'B' : w), -38, -46, 172, 46, (g) => hammer(g, w, br), { light: 0, rimA: 0.2 }); ctx.restore();
-      }
-      ctx.globalAlpha = 1;
+    function back(g) {
+      if (X.on) X.Look.concrete(g, -230, 60, 1086, 1130); else { g.fillStyle = '#77736b'; g.fillRect(-230, 1086, 290, 44); }
+      X.motor(g, -296, 700, 112, 112);
+      X.wall(g, IN, -120, 1092, { sun: [120, 520], more: (q) => { const s = q.createRadialGradient(C.x, C.y, 230, C.x, C.y, 380); s.addColorStop(0, 'rgba(226,218,200,0)'); s.addColorStop(0.55, 'rgba(226,218,200,.2)'); s.addColorStop(1, 'rgba(226,218,200,0)'); q.fillStyle = s; q.fillRect(-100, 240, 860, 800); X.shadow(q, C.x + 14, C.y + 24, R0 * 0.8, R0 * 1.4, 0.8); } });
+      X.pit(g);
     }
-    // ---------- the grate: a cage with bars, hung on a hinge at the right, a latch at the left ----------
-    const HG = { x: 462, y: 356 }, CR = [[-520, 320, -230, 780], [-230, 640, 230, 820], [230, 320, 520, 780]], FR = [[-740, -310, -270, 290], [-740, 290, -420, 870], [80, -300, 740, -20], [420, -20, 740, 420], [440, 420, 740, 870]];
-    function cage(g) {
-      const r0 = HM.GR + 34, r1 = HM.GR + 74, P = []; for (let i = 0; i <= 30; i++) { const a = lerp(HM.GA - 0.03, HM.GB + 0.04, i / 30); P.push([C.x + Math.cos(a) * r1, C.y + Math.sin(a) * r1]); } for (let i = 30; i >= 0; i--) { const a = lerp(HM.GA - 0.03, HM.GB + 0.04, i / 30); P.push([C.x + Math.cos(a) * r0, C.y + Math.sin(a) * r0]); }
-      pathOf(g, P); g.fillStyle = Look.on ? '#2d3036' : '#3a3e44'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,246,226,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(C.x, C.y, r0 + 3, HM.GA, HM.GB); g.stroke();
-      for (let i = 0; i < 9; i++) { const a = lerp(HM.GA + 0.1, HM.GB - 0.1, i / 8); plantBolt(g, C.x + Math.cos(a) * (r0 + 21), C.y + Math.sin(a) * (r0 + 21), 6); } painted(g, [[430, 336], [488, 336], [496, 380], [440, 392]], [92, 98, 104], 1, 0.2); plantBolt(g, HG.x, HG.y, 10); painted(g, [[-486, 336], [-430, 336], [-436, 384], [-494, 372]], [92, 98, 104], 1, 0.2);
-    }
-    function barArt(g) { const P = [[0, -14], [8, -13], [HM.GT, -8], [HM.GT, 8], [8, 13], [0, 14]]; pathOf(g, P); if (Look.on) { const c = g.createLinearGradient(0, 0, HM.GT, 0); c.addColorStop(0, '#e9e6dc'); c.addColorStop(0.18, '#a3a29c'); c.addColorStop(1, '#4b4e52'); g.fillStyle = c; } else g.fillStyle = '#8d8b85'; g.fill(); g.strokeStyle = '#141518'; g.lineWidth = 2; g.stroke(); }
-    // clay in a slot: six different lumps, each also turned over, so that no two beside each other are alike
-    const mudArt = (k) => (g) => {
-      const N = makeNoise(40 + k), P = []; for (let i = 0; i < 13; i++) { const t = i / 13 * TAU, e = 0.8 + N.r() * 0.3; P.push([19 + Math.cos(t) * 25 * e, Math.sin(t) * 18 * e]); } pathOf(g, P); g.fillStyle = ['#4e3f2c', '#54432e', '#493a29'][k % 3]; g.fill(); g.save(); g.clip();
-      for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? 'rgba(122,99,68,.5)' : 'rgba(50,39,27,.5)'; g.beginPath(); g.ellipse(N.r() * 40, (N.r() - 0.5) * 30, 4 + N.r() * 8, 3 + N.r() * 5, N.r() * 3, 0, TAU); g.fill(); }
-      for (let i = 0; i < 4 + k % 3; i++) { const v = 105 + N.r() * 60 | 0, x = 2 + N.r() * 34, y = (N.r() - 0.5) * 26, r = 1.3 + N.r() * 2.6; g.fillStyle = `rgb(${v},${v - 6},${v - 16})`; pathOf(g, [0, 1, 2, 3, 4].map(q => [x + Math.cos(q * 1.26 + v) * r, y + Math.sin(q * 1.26 + v) * r * 0.8])); g.fill(); } g.restore();
-    };
-    function grate(sim) {
-      const open = sim.gateA * 0.42, rap = sim.rap > 0 ? Math.sin(sim.time * 190) * 3 : 0, n = sim.nSlot, pt = sim.pitch, w = HM.BAR / 28; ctx.save(); ctx.translate(HG.x, HG.y + rap); ctx.rotate(-open); ctx.translate(-HG.x, -HG.y);
-      MK.tiles('millCage', [-520, 320, 520, 820], CR, cage, { light: 0.5, rimA: 0.4 });
-      for (let i = 0; i <= n; i++) { const a = HM.GA + i * pt, ca = Math.cos(a), sa = Math.sin(a); ctx.save(); ctx.transform(ca, sa, -sa * w, ca * w, C.x + ca * HM.GR, C.y + sa * HM.GR); spr('millBar', -2, -16, HM.GT + 2, 16, barArt, { light: 0, rimA: 0.3 }); ctx.restore(); }
-      for (let i = 0; i < n; i++) { const c = sim.clog[i]; if (c < 0.12) continue; const a = HM.GA + (i + 0.5) * pt, ca = Math.cos(a), sa = Math.sin(a), q = sim.gapPx / 32 * Math.min(1, 0.35 + c * 0.75); ctx.save(); ctx.transform(ca, sa, -sa * q, ca * q, C.x + ca * HM.GR, C.y + sa * HM.GR); ctx.globalAlpha = Math.min(1, c * 1.6); const k = (i * 7 + (i / 5 | 0)) % 6; if (i % 3 === 1) ctx.scale(1, -1); spr('millMud' + k, -12, -24, 50, 24, mudArt(k), 0); ctx.restore(); }
-      ctx.restore();
-    }
-    // ---------- the cut housing in front of the stones ----------
     function front(g) {
-      const p = PC, F = [104, 110, 116];
-      // one casting to each side, like the frame of the jaw: ribs with deep pockets, the edge towards the chamber sawn open
-      MK.cast(g, [...OUTR.slice(0, -1), [474, 852], [720, 852], [720, -140], [610, -262], [95, -262], [95, -170]], p, 13);
-      MK.cast(g, [[-474, 852], [-474, 822], [-500, 790], [-486, 420], [-470, 336], ...LF, [-286, -262], [-400, -262], [-560, -170], [-720, 20], [-720, 852]], p, 13);
-      for (const [x0, y0, x1, y1] of [[572, -110, 696, 60], [566, 84, 696, 262], [586, 306, 696, 420], [566, 448, 696, 606], [566, 630, 696, 792], [-696, 40, -506, 200], [-696, 224, -552, 420], [-696, 448, -552, 606], [-696, 630, -552, 792]]) MK.pocket(g, x0, y0, x1, y1, p);
-      MK.pocket(g, 190, -240, 380, -198, p, 9); MK.pocket(g, 400, -236, 560, -180, p, 9);
-      if (Look.on) { g.fillStyle = 'rgba(206,184,146,.35)'; for (const y of [74, 434, 618]) { g.fillRect(560, y, 140, 3.5); g.fillRect(-700, y, 150, 3.5); } LookM_chips(g); }
-      MK.walls(g, HR.slice(0, 4), 26, 20); MK.walls(g, HR.slice(3), 32, 20); MK.walls(g, LF.slice(0, 4), 26, 20); MK.walls(g, LF.slice(3), 26, 16);
-      for (const s of [-1, 1]) { const l = s > 0 ? [[486, 424], [500, 790], [474, 822], [474, 852]] : [[-474, 852], [-474, 822], [-500, 790], [-486, 392]]; MK.sect(g, l.concat(MK.side(l, 20).reverse()));
-        MK.cast(g, mir([[474, 316], [736, 316], [736, 348], [474, 348]], s).map(q => q), p, 7); for (const x of [600, 648, 700]) plantBolt(g, s * x, 332, 9); MK.cast(g, mir([[474, 818], [736, 818], [736, 852], [474, 852]], s), p, 7); for (const x of [540, 600, 660, 710]) plantBolt(g, s * x, 835, 9); }
-      for (const [x, y] of [[545, -20], [545, 170], [545, 520], [545, 720], [-530, 120], [-534, 330], [-534, 520], [-534, 720], [-352, -120], [-352, -220], [160, -190], [420, -205]]) plantBolt(g, x, y, 9.5);
-      // the trap for steel behind the breaker plate: an open box in the wall
-      g.clearRect(486, 292, 70, 124); MK.cast(g, [[474, 280], [568, 280], [568, 294], [488, 294], [488, 414], [568, 414], [568, 428], [474, 428]], F, 5); MK.cast(g, [[554, 280], [568, 280], [568, 428], [554, 428]], F, 5); for (const [x, y] of [[481, 287], [561, 287], [481, 421], [561, 421]]) plantBolt(g, x, y, 5);
-      for (const [x, y] of [[250, -276], [-330, -276]]) { g.strokeStyle = '#3d4146'; g.lineWidth = 10; g.beginPath(); g.arc(x, y - 6, 16, Math.PI * 0.9, Math.PI * 2.1); g.stroke(); }
-      MK.plate(g, 566, 468, ['HAMMER MILL 1200', '250 kW · 700 rpm', 'Grate 20–80 mm', '14.5 t'], 0.74);
+      const P = X.paint(T), ru = T.rust;
+      slab(g, [[648, 134], [1100, 134], [1100, 1090], [566, 1090], [566, 1075], [690, 960], [690, 690], [650, 640], [694, 393], [592, 316], [418, 304], [404, 292]], P, { w: 12 });
+      for (const [y0, y1] of [[190, 330], [364, 500], [534, 670], [704, 840], [874, 1010]]) for (const [a, b] of [[790, 926], [956, 1086]]) pocketBox(g, a, y0, b, y1, P);
+      const left = [[16, -120], [24, 150], [116, 292], [116, 393], [28, 493], [2, 595], [8, 660], [-30, 690], [-30, 960], [96, 1075], [84, 1090], [-60, 1090], [-172, 980], [-172, 420], [-60, 250], [-40, -120]]; slab(g, left, P, { w: 11 });
+      for (const [y0, y1] of [[470, 600], [630, 770], [800, 940]]) pocketBox(g, -158, y0, -112, y1, P, 9);
+      cut(g, RI.slice(1).concat(RL), 30); cut(g, RI.slice(0, 2), 30); cut(g, LE, 26);
+      const pl = (l, th, n) => { for (let i = 1; i < l.length; i++) plates(g, l[i], l[i - 1], th, n); }; pl(RI.slice(1), 16); pl(RI.slice(0, 2), 15, 3); pl(RL, 14); pl(LE.slice(0, 3), 14); pl(LE.slice(3), 14);
+      for (const [x, y] of [[-10, -70], [-6, 60], [20, 210], [60, 320], [-30, 420], [-70, 540], [-70, 700], [-70, 930], [738, 210], [738, 360], [738, 520], [738, 700], [738, 880]]) nut(g, x, y, 8, ru);
+      X.foot(g, 612, 1100, 1090, P, ru, [660, 720, 830, 890, 1000, 1060], [664, 150]); X.chips(g, [670, 154], [1090, 154], 11, 5); X.chips(g, [-164, 440], [-164, 960], 8, 17);
+      X.plate(g, 838, 204, 0.58, [T.name, `${T.kw} kW · 4 rows`, 'Grate 15–60 mm', `${T.weight} t · built ${T.year}`]); X.button(g, 976, 204, 0.56); X.stripes(g, 648, 134, 1100, 148);
     }
-    // paint knocked off along the edges the stones and the spanners reach
-    function LookM_chips(g) { const N = makeNoise(9); for (let i = 0; i < 46; i++) { const k = N.r(), R0 = i % 2, x = k < 0.4 ? (R0 ? 560 : -700) + N.r() * 140 : (R0 ? 552 : -546) + N.r() * 10, y = k < 0.4 ? [70, 434, 618, 312][N.r() * 4 | 0] + N.r() * 6 : -20 + N.r() * 820, q = 2 + N.r() * 5; g.fillStyle = '#8f949a'; g.beginPath(); g.ellipse(x, y, q * 1.6, q * 0.7, N.r() * 0.6, 0, TAU); g.fill(); g.strokeStyle = 'rgba(70,36,20,.7)'; g.lineWidth = 1; g.stroke(); } }
-    function hopperFront(g) {
-      const p = [112, 118, 126]; for (const l of [[[HM.RR + 75, -452], [HM.RR, -400], [HM.INR, -170]], [[HM.INL, -170], [HM.RL, -400], [HM.RL - 20, -732]]]) { const o = MK.side(l, 30); MK.cast(g, l.concat(o.slice().reverse()), p, 7); const m = MK.side(l, 15); for (let i = 1; i < m.length; i++) for (const k of [0.25, 0.75]) plantBolt(g, lerp(m[i - 1][0], m[i][0], k), lerp(m[i - 1][1], m[i][1], k), 7); }
-      MK.cast(g, [[-420, -262], [-256, -262], [-256, -234], [-420, -234]], PC, 6); hazard(g, 262, -470, 62, 18, 12); hazard(g, -456, -750, 50, 18, 12);
+    function rotor(g, sim) {
+      const M = sim.m, u = clamp((M.visW - 4) / 5, 0, 1), wob = M.vib > 0.03 ? Math.sin(sim.time * 61) * M.vib * 5 : 0, at = (a, f) => { g.save(); g.translate(C.x + wob, C.y + wob * 0.6); g.scale(K, K); g.rotate(a); f(); g.restore(); };
+      at(M.vis, () => part('disc', '', -270, -270, 540, 540, disc, { finish: false })); X.sheen(C.x + wob, C.y + wob * 0.6, 262 * K);
+      if (u > 0) { g.globalAlpha = 0.6 * u; at(M.vis, () => part('blur', '', -404, -404, 808, 808, blur, { finish: false, cap: 1e6 })); g.globalAlpha = 1; }
+      for (let q = u > 0.25 ? 1 : 0; q >= 0; q--) for (let i = 0; i < 4; i++) {
+        const br = !!M.broken[i], w = Math.round(clamp(M.wear[i], 0, 1) * 8) / 8; if (q && br || sim.fitT > 0 && M.w === 0 && Math.floor((1 - sim.fitT / MachineSim.FIT) * 4) === i) continue;   // (the one the fitters are at is off its pin)
+        at(M.vis + i * TAU / 4 - q * 0.12, () => { g.translate(232, 0); g.rotate(M.ham[i].a); g.globalAlpha = q ? 0.24 : 1 - u * 0.1; part('ham' + i, (br ? 'B' : w) + '', -38, -46, 210, 92, (c) => hammer(c, w, br), { finish: false, cap: 4e5 }); g.globalAlpha = 1; });
+      }
     }
-    function chute(g) { MK.cast(g, [[-760, 850], [760, 850], [760, 884], [-760, 884]], [96, 102, 108], 7); for (let x = -720; x <= 720; x += 120) plantBolt(g, x, 867, 8); for (const s of [-1, 1]) MK.cast(g, mir([[474, 884], [510, 884], [330, 966], [330, 992], [298, 992], [298, 956]], s), [112, 117, 122], 6); }
-    // chains over the inlet: pushed by the stones going in, blown up by what the rotor throws back
-    const fl = Array.from({ length: 9 }, () => ({ a: 0, v: 0 }));
-    function flaps(sim, dt) {
-      const n = fl.length, d = Math.min(dt, 0.03) * (sim.slowT > 0 ? 0.125 : 1); ctx.lineCap = 'round'; ctx.beginPath();
-      for (let i = 0; i < n; i++) { const f = fl[i], x = lerp(HM.INL + 12, HM.INR - 12, i / (n - 1)); let q = Math.sin(sim.time * 7 + i) * 0.8 * (sim.m.w / 100) + (sim.chain || 0) * 9 * Math.sin(i * 2 + sim.time * 20); for (const b of sim.rocks) { const dx = x - b.x; if (Math.abs(dx) < b.rock.rad && Math.abs(b.y + 100) < 70 + b.rock.rad) q += Math.sign(dx || 1) * (b.rock.rad - Math.abs(dx)) * 1.1; } f.v += (-f.a * 60 - f.v * 5 + q) * d; f.a = clamp(f.a + f.v * d, -1, 1); const l = 104; ctx.moveTo(x, -168); ctx.quadraticCurveTo(x + Math.sin(f.a * 0.4) * l * 0.5, -168 + l * 0.5, x + Math.sin(f.a) * l, -168 + Math.cos(f.a) * l); }
-      ctx.setLineDash([8, 9]); ctx.strokeStyle = '#101114'; ctx.lineWidth = 12; ctx.stroke(); ctx.strokeStyle = '#b4b6b3'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#55595e'; ctx.lineWidth = 4; ctx.lineDashOffset = 8.5; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = 'butt';
+    // the cage with its bars: as many as there is room for with the gap it is set to
+    function cage(g, gap, n) {
+      const r0 = GR + GT - 4, r1 = GR + GT + 22, P = []; for (let i = 0; i <= 30; i++) { const a = lerp(GA, GB, i / 30); P.push([C.x + Math.cos(a) * r1, C.y + Math.sin(a) * r1]); } for (let i = 30; i >= 0; i--) { const a = lerp(GA, GB, i / 30); P.push([C.x + Math.cos(a) * r0, C.y + Math.sin(a) * r0]); }
+      // side plate of the cage: a ring behind the bars, with the holes the bolts go through
+      poly(g, P); g.fillStyle = X.on ? '#3a3f47' : '#3a3e44'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,246,226,.25)'; g.lineWidth = 2; g.beginPath(); g.arc(C.x, C.y, r0 + 2, GA, GB); g.stroke();
+      for (let i = 0; i < 9; i++) { const a = lerp(GA + 0.12, GB - 0.12, i / 8); nut(g, C.x + Math.cos(a) * (r0 + 14), C.y + Math.sin(a) * (r0 + 14), 5); }
+      const st = (GB - GA) / n, half = Math.max(3, st * GR / 2 - gap / 2); for (let i = 0; i <= n; i++) { const a = GA + i * st; g.save(); g.translate(C.x + Math.cos(a) * GR, C.y + Math.sin(a) * GR); g.rotate(a); poly(g, [[0, -half], [GT, -half * 0.62], [GT, half * 0.62], [0, half]]); g.fillStyle = X.on ? lin(g, 0, 0, GT, 0, [0, '#e9e6dc'], [0.2, '#a3a29c'], [1, '#4b4e52']) : '#8d8b85'; g.fill(); g.strokeStyle = '#141518'; g.lineWidth = 1.6; g.stroke(); g.restore(); }
     }
-    function drive(sim) {   // two V-belts from the shaft (behind the wall) down to the motor
-      const r0 = 168, r1 = 62, dx = MO.x - C.x, dy = MO.y - C.y, l = Math.hypot(dx, dy), a = Math.atan2(dy, dx), g = ctx; void l; g.lineCap = 'butt';
-      for (const s of [-1, 1]) { const q = a + s * (Math.PI / 2 - (r0 - r1) / l * s * s), x0 = C.x + Math.cos(q) * r0, y0 = C.y + Math.sin(q) * r0, x1 = MO.x + Math.cos(q) * r1, y1 = MO.y + Math.sin(q) * r1, k = clamp((700 - x0) / (x1 - x0), 0, 1), X = lerp(x0, x1, k), Y = lerp(y0, y1, k); g.strokeStyle = '#121315'; g.lineWidth = 17; g.beginPath(); g.moveTo(X, Y); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = 'rgba(150,152,156,.55)'; g.lineWidth = 7; g.setLineDash([12, 34]); g.lineDashOffset = -s * sim.vis * r0; g.beginPath(); g.moveTo(X, Y); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]); }
-      MK.pulley('millPul', MO.x, MO.y, r1 + 8, sim.vis * r0 / r1, [112, 118, 124]);
+    const sw = Array.from({ length: 7 }, () => ({ a: 0, v: 0 }));
+    function chains(g, sim, dt) {   // the curtain in the inlet: the stones push it aside, and what is thrown up blows it out
+      const n = sw.length, d = Math.min(dt, 0.03), M = sim.m; g.beginPath(); for (let i = 0; i < n; i++) { const f = sw[i], x = lerp(130, 392, i / (n - 1)); let q = Math.sin(sim.time * 7 + i) * 0.6 * Math.min(1, M.w / 40) + (M.chain || 0) * 9 * Math.sin(i * 2 + sim.time * 20); for (const b of sim.rocks) { const dx = x - b.x; if (Math.abs(dx) < b.rock.rad && Math.abs(b.y - 330) < 50 + b.rock.rad) q += Math.sign(dx || 1) * (b.rock.rad - Math.abs(dx)) * 1.4; } f.v += (-f.a * 60 - f.v * 5 + q) * d; f.a = clamp(f.a + f.v * d, -1, 1); const l = 76; g.moveTo(x, 294); g.quadraticCurveTo(x + Math.sin(f.a * 0.4) * l * 0.5, 294 + l * 0.5, x + Math.sin(f.a) * l, 294 + Math.cos(f.a) * l); }
+      g.lineCap = 'round'; g.setLineDash([7, 8]); g.strokeStyle = '#101114'; g.lineWidth = 9; g.stroke(); g.strokeStyle = '#b4b6b3'; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = '#55595e'; g.lineWidth = 3; g.lineDashOffset = 7.5; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt';
     }
-    function trap(sim, L, w) {
-      ctx.fillStyle = '#17191d'; ctx.fillRect(480, 286, 82, 136); for (const t of sim.trap) { drawRock(t, L, w); } const g = ctx, a = -sim.trapOpen * 1.1; MK.spin(470, 296, a, () => { g.fillStyle = '#8e8c86'; g.fillRect(-7, 0, 14, 118); g.fillStyle = '#d8d5cb'; g.fillRect(-7, 0, 4, 118); g.fillStyle = '#17181b'; g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill(); });
-    }
-    function dyn(sim, P) {
-      const L = P.L, w = P.weather, k = sim.slowT > 0 ? 0.125 : 1; if (!sim.below) MK.product(sim, L); drive(sim); hopperBack(); grate(sim); rotor(sim);
-      const inM = (p) => p.st !== 4; for (const b of sim.fly) MK.rock(b, L, w); for (const b of sim.rocks) if (!b.rock.steel) MK.rock(b, L, w);
-      MK.streaks(sim.parts, 0.011 * k, 'rgba(232,224,204,.34)', 5e5); MK.stones(sim.parts, inM); trap(sim, L, w); for (const b of sim.rocks) if (b.rock.steel) MK.steelGlow(b, P.t, L, w);
-      drawFxBack(L); drawFxFront(L, P.dt * k); flaps(sim, P.dt);
-      MK.tiles('millFront', [-740, -310, 740, 870], FR, front, { light: 0.8, rimA: 0.5 }); spr('millHopF', -470, -760, 340, -160, hopperFront, { light: 0.8, rimA: 0.5 }); spr('millChute', -770, 840, 770, 1000, chute, { light: 0.6, rimA: 0.5 });
-      MK.feedBelt(HM.FEED_Y, HM.FEED_X + 24, 1500, sim.feedRun); MK.stones(sim.parts, (p) => p.st === 4); for (const b of sim.rocks) if (b.y < HM.FEED_Y + 30 && b.x > HM.FEED_X - 20) drawRock(b, L, w);
-      MK.mark(sim, P.t); MK.lamp(sim, 1089, 884);
-    }
-    return { near, dyn };
-  })();
+    return { BX, lit: [120, 60, 1150, 1290], back, front,
+      behind(g, sim) { const s = sim.m.slot || H.slots(sim); part('cage', s.n + '|' + Math.round(s.g), C.x - GR - 70, C.y - 10, 2 * GR + 140, GR + 80, (c) => cage(c, s.g, s.n), { finish: false }); rotor(g, sim); },
+      before(g, sim, dt) { chains(g, sim, dt); }, over() {} };
+  };
   MillBase.prototype.freeArt = () => MK.free();
-  HammerMill.prototype.near = function (g) { MillArt.near(g, this); };
-  HammerMill.prototype.paint = function (P) { sweepSprites({ rocks: this.rocks.concat(this.fly, this.trap) }, P.dt); MK.fx(this); const [jx, jy] = MK.jolt(this); P.at(jx + (this.vib > 0.2 ? Math.sin(this.time * 47) * this.vib * 2.5 : 0), jy, 1, () => MK.lens(() => MillArt.dyn(this, P))); };
