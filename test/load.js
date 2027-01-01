@@ -19,5 +19,5 @@ module.exports.extra = [];
 // the game's own files without the drawing, in build order, with every machine there is: load(load.all())
 module.exports.all = () => {
   const b = fs.readFileSync(path.join(__dirname, '../build.js'), 'utf8'), m = /const order = (\[[\s\S]*?\])/.exec(b);
-  return eval(m[1]).filter(n => !['i18n', 'audio', 'look', 'look_machine', 'render', 'game'].includes(n) && fs.existsSync(path.join(__dirname, '../src', n + '.js'))).map(n => n + '.js');
+  return eval(m[1]).filter(n => !['i18n', 'sounds', 'audio', 'look', 'look_machine', 'render', 'game'].includes(n) && fs.existsSync(path.join(__dirname, '../src', n + '.js'))).map(n => n + '.js');
 };
