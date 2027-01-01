@@ -1,7 +1,7 @@
 // What the gyratory and the sizer earn against the jaws: 60 days of books, the same seeds, the best gap each day, all orders that can be made (the method of screen_pays_test.js).
 // Tonnes a shift: AVG, measured in the simulations (test/prim_run_test.js), with two 60 t haulers. node test/prim_pays_test.js
 const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js', 'stations.js']), { Career: C, TIERS } = L; let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
-const seq = (x) => { x = x * 7919 + 13; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; }, AVG = { 2: 2300, 2.5: 3700, 3: 4200, 4: 6500, 4.5: 10500 }, DAYS = 60, N = +process.env.N || 4;
+const seq = (x) => { x = x * 7919 + 13; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; }, AVG = { 2: 2300, 2.5: 3300, 3: 4200, 4: 6500, 4.5: 10500 }, DAYS = 60, N = +process.env.N || 4;
 function career(tier, up, seed, dep) {
   const r = seq(seed), real = Math.random; Math.random = seq(seed + 99); const s = C.newGame('x'), T = TIERS[tier]; Object.assign(s, { seed: seed * 101, day: 10, rep: 60, tier, css: Math.round((T.css[0] + T.css[1]) / 10) * 5, prodAvg: AVG[tier] }); if (tier % 1) s.jaws = { 0: { css: 70, bearing: 1, vbelt: 1, guard: 1 } }; s.stats.days = 9; s.stats.totalT = dep || 60000; s.grand = { state: 'declined', day: 1e6 }; Object.assign(s.up, { dust: true, truck2: true }, up, { loader: tier === 2 ? 2 : 3 });
   const cap = (c) => T.cap[0] + (T.cap[1] - T.cap[0]) * (c - T.css[0]) / (T.css[1] - T.css[0]), mid = cap((T.css[0] + T.css[1]) / 2), step = Math.ceil((T.css[1] - T.css[0]) / 6 / 5) * 5; let net = 0, stock = 0;

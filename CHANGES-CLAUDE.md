@@ -1,5 +1,14 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 (morgen): De nye knuserne flettet inn (bare beta; låst for vanlige spillere)
+- **HSI-1010/1212/1416 og VSI** (`docs/HSI.md`): produktet ble talt på nytt for hvert lass, rettet. Ingen kode holder eller flytter stein. Slitasje på slaglister, foringer og rotor. Hvert verktøy har sin jobb.
+- **Gyratory 1070 og Sizer 950** (`docs/PRIMARY.md`): står i kjeftens plass, én maskin per skift, kjeften beholdes. Kortet sier hva som mangler før kjøp.
+- **Hammerknuser HM-1200 og firevalse DR-4×660** (`docs/FINE.md`): står i kjeglens plass, spiser 32/63 og 63/120.
+- Alt ligger i den nye butikken og verkstedet. Rapporten sa alltid «ran empty 100%» for hammerknuser og firevalse; rettet.
+- Kjente feil fra før, like i `live` `abf74a0`: `cone_run_test` (7: full mater velter ikke lenger kjeglen), `jaw_clear_test` (1), `jaw_now_test` (3: en melding dekker knuseren).
+- **Sizer**: hadde samme dobbelttelling som HSI. Akslene regnes nå som 1,4 m (før 0,85), så den gir ca. 3 300 t per skift ved vanlig mating (220 mm/s). Å prøve: renner trakten over, må han reversere flere ganger for å tømme den.
+- Ikke målt: fps på ekte telefon.
+
 ## 1.1.2027 (natt): Tips av, simulatorvisning, og måleren sier sannheten (bare beta)
 - **Settings → «Tips during the shift»**: av betyr bare advarsler, ordrenytt og svar på egne trykk. Lagres på telefonen (`rc_notips`).
 - **Settings → «Simulator view»**: bare knuseren, kontrollene og pauseknappen. Ingen klokke, penger, ordre eller meldinger (`rc_simview`, klassen `simv` på `#wrap`).

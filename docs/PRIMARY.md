@@ -28,7 +28,7 @@ Kilder: savree.com (gyratory crusher), 911metallurgist.com (surge pocket), minin
 | | Rundknuser | Sizer | PE-1200 | PE-1500 |
 |---|---|---|---|---|
 | Pris i spillet (econ 6, før visning) | 66 mill., bare knuseren 47,5 | 15,6 mill., bare knuseren 11,2 | 20,4 mill. | 33,6 mill. |
-| Tonn per skift, godt matet | ca. 10 500 | ca. 3 700 | 4 200 | 6 500 |
+| Tonn per skift, godt matet | ca. 10 500 | ca. 3 300 | 4 200 | 6 500 |
 | Hvem | Den som har PE-1500, to 60 t biler, sikteverk og kjegle | Brudd med marmor og skifer, som vil ha mer enn PE-900 uten å betale for PE-1200 | | |
 
 Mangler han bil, bil nummer to, sikteverk eller kjegle, står det på kortet før han betaler, med tonnene han kan regne med (`Career.primNeeds`). Den virker likevel: halvtom, og med én usiktet haug.
@@ -44,7 +44,7 @@ Unntak som er igjen: en stein som fysikken har presset inn i stålet på sizeren
 
 ### Hva de tåler (målt, `gyr_run_test.js` og `sizer_run_test.js`)
 - **Rundknuser**: bilene står på 1450 t/h fra start. Det og 250 til går 90 s uten stopp. Full mating (3650 t/h) slår ut motoren etter 33–39 s, og rådet kommer 10–24 s før.
-- **Sizer**: materen står på 250 mm/s fra start, og går uten stopp med vanlig sprengplan. Full mating (420) stopper den etter 14–39 s, og rådet kommer 7–13 s før. Trinnet 330 kan bli for mye. Med den groveste sprengplanen bør materen stå på 170–200. I gabbro stopper den av og til.
+- **Sizer**: materen står på 220 mm/s fra start, og går uten stopp med vanlig sprengplan. Full mating (420) stopper den etter 14–39 s, og rådet kommer 7–13 s før. Trinnet 330 kan bli for mye. Med den groveste sprengplanen bør materen stå på 170–200. I gabbro stopper den av og til.
 
 ### Med vilje enklere
 Det kommer ingen jord med lassene (kjeften får det). Bare én side av tippen er tegnet; steinen fordeler seg på begge sider av armen.
