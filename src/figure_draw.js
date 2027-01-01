@@ -16,7 +16,8 @@
   const MAN = { h: 1800, x0: -168, x1: 230 };   // his height and how far he reaches to each side of his middle, mm
   // where the middle of his feet is, in the machine's own units. Clear of the mouth and, at the ordinary view, inside the picture and left of the panels
   const MAN_JAW = [-250, -180, -112, -66, -44], MAN_CONE = [-905, -868, -838];
-  function manPos(sim) { const cone = sim.isPlant === 'cone'; if (boothOf(sim) || sim.isPlant && !cone) return null; const x = (cone ? MAN_CONE : MAN_JAW)[sim.tier.id]; return x === undefined ? null : { x, y: cone ? CG.GROUND : 1130, k: 1 / sim.mmpx }; }
+  function manPos(sim) { const cone = sim.isPlant === 'cone'; if (sim.isPlant === 'gyr') return { x: -775, y: 706, k: 1 / sim.mmpx };   // (on the walkway beside the crusher)
+     if (boothOf(sim) || sim.isPlant && !cone) return null; const x = (cone ? MAN_CONE : MAN_JAW)[sim.tier.id]; return x === undefined ? null : { x, y: cone ? CG.GROUND : 1130, k: 1 / sim.mmpx }; }
   // read-only, for the tests: his box in the machine's units
   function manBox(sim) { const q = boothOf(sim); if (q) { const k = 1 / sim.mmpx, x = q.x + q.m * q.f * k; return { x0: x - 190 * k, x1: x + 190 * k, y0: q.y - MAN.h * k, y1: q.y, mm: sim.mmpx, booth: 1, sill: q.y + CAB.sill * k }; } const p = manPos(sim); return p && { x0: p.x + MAN.x0 * p.k, x1: p.x + MAN.x1 * p.k, y0: p.y - MAN.h * p.k, y1: p.y, mm: sim.mmpx }; }
 

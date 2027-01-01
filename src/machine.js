@@ -31,9 +31,20 @@ const TIERS = [
     note: 'The biggest jaw in the catalogue. 400 kW, blocks up to 1.3 m, hydraulic setting and overload protection as standard. Needs a 60 t hauler to stay fed.' }
 ];
 
+// The other two primary crushers (docs/PRIMARY.md). They stand where the jaw stands and eat the same shot rock, so in the save, the shop and the books they are
+// one more jaw: owned, used, sold and settled like the others. Their number is their place among the jaws by size (between the PE-900 and the PE-1200, and over the
+// PE-1500), and it is not a whole one: TIERS.length, .map and .filter still see the five jaws only. Never built by Machine: each has its own simulation (stations.js)
+TIERS[2.5] = { id: 2.5, prim: 'sizer', name: 'Sizer 950', gape: 950, feed: 800, css: [80, 200], cap: [250, 600], kw: 400, rpm: 16, plates: 64000, toggle: 0, price: 2600000, weight: 27, paint: [[206, 122, 24], [142, 76, 12]], rust: 0.04, year: 2025, econ: 6, part: 'Teeth', life: 160000, wearKr: 0.9, first: { css: 120, hist: [0.03, 0.03, 0.05, 0.09, 0.15, 0.15, 0.17, 0.2, 0.11, 0.02, 0, 0] },
+  note: 'Two slow shafts with big teeth that snap the rock. Little dust, few fines, and wet, sticky stone goes straight through. Made for soft and medium rock: hard, abrasive rock wears the teeth fast and can stop them.' };
+TIERS[4.5] = { id: 4.5, prim: 'gyr', name: 'Gyratory 1070', gape: 1066, feed: 850, css: [100, 190], cap: [900, 1900], kw: 450, rpm: 135, plates: 260000, toggle: 0, price: 11000000, weight: 120, paint: [[206, 122, 34], [140, 74, 14]], rust: 0.08, year: 2026, econ: 6, part: 'Liners', life: 450000, wearKr: 0.8, first: { css: 135, hist: [0.07, 0.06, 0.02, 0.04, 0.17, 0.2, 0.17, 0.2, 0.06, 0.01, 0, 0] },   // wearKr: against a jaw, per tonne. first: what it gives before there is a shift of his own to go by (measured)
+  note: 'The giant of the big mines: a cone on a spindle inside a deep bowl. Trucks tip straight into it, and it crushes on one side while it lets go on the other, without a pause. It takes a block no bigger than a PE-1200 does, but far more of them.' };
+const PRIMS = [2.5, 4.5], isPrim = (t) => !!(TIERS[t] && TIERS[t].prim);
+// a value from a list made for the five jaws, for any of them: the sizer lies between its neighbours, the gyratory over the last by g
+const byJaw = (L, t, g = 1.5) => t === 4.5 ? L[4] * g : t === 2.5 ? (L[2] + L[3]) / 2 : L[t];
+
 // What belongs to which crusher (Ørjan, 27.12.2026: nobody backs a 60 t hauler up to the smallest jaw). The game picks the truck itself among those he owns:
 // the tractor for the PE-400 (the 25 t dump truck when that is all he has bought), 25 t for the PE-600, 40 t for the PE-900, 60 t for the two biggest
-const TRUCK_FOR = [0, 1, 2, 3, 3];
+const TRUCK_FOR = [0, 1, 2, 3, 3]; TRUCK_FOR[2.5] = TRUCK_FOR[4.5] = 3;
 function truckFor(save) { const own = save && save.up && save.up.loader || 0, t = save && save.tier || 0; return t === 0 && own === 1 ? 1 : Math.min(own, TRUCK_FOR[t] ?? 3); }
 
 const Machine = (() => {
@@ -151,7 +162,7 @@ const Machine = (() => {
     const T = TIERS[save.tier || 0], m = save.wearM, f = save.wearF, one = (w) => T.tooth * (worn(w) + thin(w)), p = save.plates0 || 0; return one(m && m.length ? m[m.length - 1] : p) + one(f && f.length ? f[f.length - 1] : p);
   }
   // how much wider than set it is now. gap0: the wear when it was last set (undefined: from before there was a gap0, or another jaw: set now)
-  const opened = (save) => save.gap0 >= 0 ? Math.max(0, wornGap(save) - save.gap0) : 0;
+  const opened = (save) => isPrim(save.tier) ? 0 : save.gap0 >= 0 ? Math.max(0, wornGap(save) - save.gap0) : 0;
   function toothH(sim, w) { return sim.m.toothPx * (1 - worn(w)); }
   function plateEro(sim, w) { return sim.m.toothPx * thin(w); }
   function updateTeeth(sim, force) {

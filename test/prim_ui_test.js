@@ -1,0 +1,31 @@
+// The gyratory and the sizer in the page: hidden for ordinary players, sold in the beta with what is missing said first, a whole shift, the report, the save. node test/prim_ui_test.js [shots dir] [gyr|sizer]
+const { chromium } = require('playwright'), fs = require('fs'), load = require('./load'), { Career, TIERS } = load(load.all()), SH = process.argv[2] || '', ONLY = process.argv[3]; if (SH) fs.mkdirSync(SH, { recursive: true });
+let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; }, HTML = fs.readFileSync(process.env.HTML || 'rock-crusher.html', 'utf8');
+const IDS = { gyr: 4.5, sizer: 2.5 }, mk = (id, bare, o = {}) => { const s = Career.newGame('P Co'); Object.assign(s, { seed: 9, day: 60, tier: 3, css: 200, money: 4e8, prodAvg: 4000, autoFeed: true, tut: { coachOffice: 1, coachShift: 1, tSpd: 1, dark: 1, hyd: 1 }, lastSeen: Date.now(), whatsNew6: 'kept', cfgSeen: 1 }); Object.assign(s.up, { loader: 3, truck2: true, breaker: 1, sikt: true, dust: true }, o); s.stats.totalT = 90000; s.stats.days = 59; if (id) Career.buyTier(s, IDS[id], true, bare); return s; };
+(async () => {
+  const b = await chromium.launch({ args: ['--mute-audio'] });
+  const page = async (s, beta, w = 390, h = 844, look = 'new') => { const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true }), p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) p.errs.push(m.text().slice(0, 300)); });
+    await c.addInitScript(([v, k, l]) => { localStorage.setItem('rc_kit.dev', '1'); if (k) localStorage.setItem('rc_hsi', '1'); if (!localStorage.getItem('rc_save_v5')) localStorage.setItem('rc_save_v5', v); localStorage.setItem('rc_look', l); window.RC_NOTOUR = 1; }, [JSON.stringify(Career.pack(s)), beta, look]);
+    await c.route('**/*', r => r.request().url() === 'http://test.local/' ? r.fulfill({ contentType: 'text/html', body: HTML }) : r.abort()); await p.goto('http://test.local/'); await p.waitForTimeout(900); await p.click('#bCont'); await p.waitForTimeout(700);
+    await p.evaluate(() => { for (const i of ['lookCard', 'adCard', 'newsCard']) { const e = document.getElementById(i); if (e) e.remove(); } }); return p; };
+  const shot = async (p, n) => { if (SH) await p.screenshot({ path: `${SH}/${n}.png` }); };
+  for (const id of Object.keys(IDS).filter(x => !ONLY || x === ONLY)) {
+    const T = TIERS[IDS[id]], item = `[data-item="T${IDS[id]}"]`;
+    if (!process.env.SHIFT) {
+      { const p = await page(mk(), false); await p.evaluate((i) => __rcShop(i), id); await p.waitForTimeout(400); ok(!await p.$(item) && !!await p.$(`.soon[data-item=${id}]`), `${id}: coming soon for an ordinary player`); await p.context().close(); }
+      { const s = Career.newGame('Day 1'); Object.assign(s, { money: 4e8, lastSeen: Date.now(), tut: { coachOffice: 1, coachShift: 1 }, cfgSeen: 1 }); const p = await page(s, true, 360, 640); await p.evaluate((i) => __rcShop('T' + i), IDS[id]); await p.waitForTimeout(400); const c = await p.$(item); ok(!!c && !await p.$(`.soon[data-item=${id}]`), `${id}: for sale in the beta`); await c.scrollIntoViewIfNeeded(); await shot(p, id + '_shop'); const t = await c.textContent(); ok(/15 t/.test(t) && /60 t hauler/.test(t) && /No screening plant/.test(t), '   day 1: what is missing stands on the card');
+        await (await p.$(`${item} [data-barejaw]`)).tap(); await p.waitForTimeout(500); const q = await p.evaluate(() => { const s = Career.load(); return [s.tier, Object.keys(s.jaws || {}).join(), JSON.stringify(s.up.kit), JSON.parse(localStorage.rc_save_v5).tier]; }); ok(q[0] === IDS[id] && q[1] === '0' && q[3] === 0, `   bought bare: in use ${q[0]}, the jaw kept, stored for older versions with jaw ${q[3]}`); await shot(p, id + '_bought');
+        for (const t of ['workshop', 'overview', 'orders']) { await p.click(`[data-t=${t}]`); await p.waitForTimeout(300); if (t !== 'orders') await shot(p, `${id}_${t}`); } ok(!p.errs.length, '   no errors ' + (p.errs[0] || '')); await p.context().close(); }
+    }
+    for (const [w, h, bare, look] of process.env.SMALL ? [[320, 568, false, 'new'], [384, 700, true, 'classic']] : process.env.ONE ? [[390, 844, false, 'new']] : [[360, 640, true, 'classic'], [390, 844, false, 'new'], [844, 390, false, 'new']]) {
+      const p = await page(mk(id, bare), true, w, h, look), N = `${id} ${w}x${h} ${bare ? 'bare' : 'full'} ${look}: `; await p.click('#bShift', { timeout: 60000 }); await p.waitForTimeout(2500); if (await p.$('#stHelpOk') && await p.isVisible('#stHelpOk')) { await shot(p, `${id}_help_${w}`); await p.tap('#stHelpOk'); }
+      if (bare) await p.tap('#stFeed'); await p.waitForTimeout(5000); await shot(p, `${id}_shift_${w}`);
+      const d = await p.evaluate(() => { const x = __rcSta(); for (let i = 0; i < 120 * 22; i++) { if (i % 1200 === 0) x.sim.callLoad(); x.sim.step(1 / 120); } x.sim.fx.length = 0; return { id: x.id, st: x.sim.m.state, made: x.sim.D.madeKg }; }); await p.waitForTimeout(2500); await shot(p, `${id}_later_${w}`);
+      const t = await p.evaluate(() => { const D = __rcSim().D; return [D.tonnes, D.fedT, D.leftT, D.prim, D.kWh]; }); ok(d.id === id && t[0] > 1 && Math.abs(t[1] - t[0] - t[2]) < t[1] * 0.02 + 3, `${N}${t[0].toFixed(0)} t made of ${t[1].toFixed(0)}, ${t[2].toFixed(0)} t inside`);
+      if (h > w) { await p.click('#bView'); await p.waitForTimeout(900); await shot(p, `${id}_all_${w}`); }
+      await p.click('#bPause'); await p.waitForTimeout(300); await p.click('#bEnd'); await p.click('#bEnd'); await p.waitForTimeout(1200); await shot(p, `${id}_report_${w}`); const r = await p.$eval('#ovMain', e => e.textContent); ok(/Shift over/.test(r) && !/NaN|undefined/.test(r), N + 'the report'); const q = await p.evaluate(() => { const s = Career.load(); return [s.tier, s.day, s.carryT, s.money, s.sta && s.sta.set]; }); ok(q[0] === IDS[id] && q[1] === 61 && Number.isFinite(q[3]) && q[4][id].wear > 0, N + `saved: day ${q[1]}, ${Math.round(q[2])} t waits in the hopper, wear ${q[4] && q[4][id].wear}`); ok(!p.errs.length, N + 'no errors ' + (p.errs[0] || '')); await p.context().close();
+    }
+    void T;
+  }
+  await b.close(); console.log(fail ? fail + ' FAILED' : 'all ok'); process.exit(fail ? 1 : 0);
+})();

@@ -1,0 +1,21 @@
+// What the gyratory and the sizer earn against the jaws: 60 days of books, the same seeds, the best gap each day, all orders that can be made (the method of screen_pays_test.js).
+// Tonnes a shift: AVG, measured in the simulations (test/prim_run_test.js), with two 60 t haulers. node test/prim_pays_test.js
+const L = require('./load')(['util.js', 'phys.js', 'rocks.js', 'machine.js', 'sim.js', 'career.js', 'stations.js']), { Career: C, TIERS } = L; let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
+const seq = (x) => { x = x * 7919 + 13; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; }, AVG = { 2: 2300, 2.5: 3700, 3: 4200, 4: 6500, 4.5: 10500 }, DAYS = 60, N = +process.env.N || 4;
+function career(tier, up, seed, dep) {
+  const r = seq(seed), real = Math.random; Math.random = seq(seed + 99); const s = C.newGame('x'), T = TIERS[tier]; Object.assign(s, { seed: seed * 101, day: 10, rep: 60, tier, css: Math.round((T.css[0] + T.css[1]) / 10) * 5, prodAvg: AVG[tier] }); if (tier % 1) s.jaws = { 0: { css: 70, bearing: 1, vbelt: 1, guard: 1 } }; s.stats.days = 9; s.stats.totalT = dep || 60000; s.grand = { state: 'declined', day: 1e6 }; Object.assign(s.up, { dust: true, truck2: true }, up, { loader: tier === 2 ? 2 : 3 });
+  const cap = (c) => T.cap[0] + (T.cap[1] - T.cap[0]) * (c - T.css[0]) / (T.css[1] - T.css[0]), mid = cap((T.css[0] + T.css[1]) / 2), step = Math.ceil((T.css[1] - T.css[0]) / 6 / 5) * 5; let net = 0, stock = 0;
+  const day = (css, k) => { const t = AVG[tier] * k * cap(css) / mid, dep = C.deposit(s), W = Object.values(dep).reduce((a, b) => a + b, 0); return { tonnes: t, hist: Array.from(C.gradingAt(Object.assign({}, s, { lastHist: null, css }), css).map(v => v * t)), byMat: Object.fromEntries(Object.entries(dep).map(([q, v]) => [q, v / W * t])), kWh: t * (tier === 4.5 ? 0.15 : 0.25) * 1, crushes: 0, blows: 0, spalls: 0, splits: 0, trips: 0, toggles: 0, fedT: t * 1.05, jamT: 0, scrap: 0, runT: 100 }; };
+  for (let d = 0; d < DAYS; d++) {
+    Object.assign(s, { money: 1e9, neg: 0, tender: null, wearM: null, wearF: null, plates0: 0.3, bearing: 1, vbelt: 1 }); C.grease(s); if (s.offersDay !== s.day && s.offers.length < 2) C.genOffers(s);
+    for (const f of s.offers.slice()) { if (f.need || f.grand || C.runAs(s, f.key) !== s) continue; const k = C.checklist(s, f); if (k.state === 'ok' || k.state === 'do' && !f.frameOf) C.acceptOffer(s, f.id); }
+    const k = 0.75 + r() * 0.5; let best = null; for (let c = T.css[0]; c <= T.css[1]; c += step) { const n = C.dryDay(Object.assign({}, s, { css: c }), day(c, k)).netDay; if (!best || n > best[0]) best = [n, c]; } s.css = best[1]; net += C.endDay(s, day(s.css, k), null).netDay;
+  }
+  const w = T.prim ? AVG[tier] * 0.45 * (T.prim === 'gyr' ? 1.8 : 3) / T.life * T.plates : T.plates * AVG[tier] / T.plateLife * 0.8; stock = Object.values(s.stock).reduce((a, b) => a + b, 0); Math.random = real; return { net: net / DAYS - w, stock };
+}
+const KIT = { 'one pile': {}, screens: { sikt: true }, 'screens and cone': { sikt: true, kjegle: true, cone: 1, cones: {} } }, out = {};
+for (const k in KIT) { const R = out[k] = {}; for (const t of [2, 2.5, 3, 4, 4.5]) { let a = 0, st = 0; for (let i = 1; i <= N; i++) { const x = career(t, KIT[k], i); a += x.net / N; st += x.stock / N; } R[t] = a; R['s' + t] = st; }
+  console.log(`${k}: ` + [2, 2.5, 3, 4, 4.5].map(t => `${TIERS[t].name} ${Math.round(R[t] / 1000)}k (${Math.round(R['s' + t] / 1000)}k t left)`).join(' · ')); }
+const P = (t) => TIERS[t].price * 6, back = (k, a, b) => Math.round((P(a) - 0) / Math.max(1, out[k][a] - (b ? out[k][b] : 0)));
+for (const k of ['screens', 'screens and cone']) { ok(out[k][4.5] > out[k][4] * 1.15, `${k}: the gyratory ${Math.round((out[k][4.5] / out[k][4] - 1) * 100)} % over the PE-1500`); ok(back(k, 4.5, 4) > 40, `   and it takes ${back(k, 4.5, 4)} shifts to pay back what it gives over the PE-1500`); ok(out[k][2.5] > out[k][2] && out[k][2.5] < out[k][4], `${k}: the sizer ${Math.round((out[k][2.5] / out[k][2] - 1) * 100)} % over the PE-900, ${Math.round((out[k][2.5] / out[k][3] - 1) * 100)} % against the PE-1200`); }
+console.log(fail ? fail + ' FAILED' : 'all ok'); process.exit(fail ? 1 : 0);
