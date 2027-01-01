@@ -182,7 +182,7 @@ class MachineSim extends Sim {
     }
     if (this.stepN % 2 === 0) this.partStep(dt * 2);
     this.updateLoader(dt);
-    const T0 = this.tier; if (this.set.feed > 0 && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1 : this.mod.deckK || 0.8) && this.feederRoom() && this.mayLoad()) { this.D.loads++; const L = this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1); this.callLoader(L, !!mod.real && !this.noSteel && this.rng() < 1 - (1 - MachineSim.STEEL) ** L.length); this.extra = false; }
+    const T0 = this.tier; if ((this.set.feed > 0 || mod.real && this.called) && !this.loader.busy && this.loader.cd <= 0 && this.stepN % 20 === 0 && this.deck < T0.loadA / this.mmpx ** 2 * (this.extra ? 1 : this.mod.deckK || 0.8) && this.feederRoom() && this.mayLoad()) { this.D.loads++; const L = this.batch(this.extra ? 1.25 : 1, this.extra ? 1.35 : 1); this.callLoader(L, !!mod.real && !this.noSteel && this.rng() < 1 - (1 - MachineSim.STEEL) ** L.length); this.extra = false; if (mod.real) this.called = false; }
     if (this.stepN % 24 === 0) this.take();
     // meters: tonnes an hour over the last seconds, the size curve over the last ~20 s
     const k = 1 - Math.exp(-dt / 3); this.outRate += ((this._outAcc || 0) / dt - this.outRate) * k; this._outAcc = 0;
