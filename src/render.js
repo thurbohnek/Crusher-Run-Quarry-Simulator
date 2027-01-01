@@ -2963,7 +2963,7 @@ const Render = (() => {
       if (Look.on) {
         const c = Math.cos(b.a), sn = Math.sin(b.a); let pl = null, pr = null, bl = Infinity, brr = Infinity;
         for (const q of b.rock.poly) { const wx = b.x + q.x * c - q.y * sn, wy = b.y + q.x * sn + q.y * c, dx = wx - b.x; if (wy + dx < bl) { bl = wy + dx; pl = { x: wx, y: wy }; } if (wy - dx < brr) { brr = wy - dx; pr = { x: wx, y: wy }; } }
-        for (const p of [pl, pr]) if (p) LookM.chain(ctx, { x: l.ax, y: l.ay }, p, link * 0.8, lw * 0.9);
+        if (l.bolt) drawBolt(sim, l, mm); else for (const p of [pl, pr]) if (p) LookM.chain(ctx, { x: l.ax, y: l.ay }, p, link * 0.8, lw * 0.9);
         LookM.chain(ctx, { x: l.ax, y: hy }, { x: l.hx, y: hy - n * link }, link, lw); LookM.hook(ctx, l.ax, l.ay, hr, mm, hy);
       } else {
       ctx.save(); ctx.lineCap = 'round';
@@ -2976,7 +2976,7 @@ const Render = (() => {
       for (const q of b.rock.poly) { const wx = b.x + q.x * c - q.y * sn, wy = b.y + q.x * sn + q.y * c, dx = wx - b.x;
         if (wy + dx < bl) { bl = wy + dx; pl = { x: wx, y: wy }; } if (wy - dx < brr) { brr = wy - dx; pr = { x: wx, y: wy }; } }
       ctx.strokeStyle = '#3c3f42'; ctx.lineWidth = lw * 1.1; ctx.setLineDash([link * 0.55, link * 0.25]);
-      for (const p of [pl, pr]) if (p) { ctx.beginPath(); ctx.moveTo(l.ax, l.ay); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+      if (l.bolt) { ctx.setLineDash([]); drawBolt(sim, l, mm); } else for (const p of [pl, pr]) if (p) { ctx.beginPath(); ctx.moveTo(l.ax, l.ay); ctx.lineTo(p.x, p.y); ctx.stroke(); }
       ctx.setLineDash([]);
       // the hook
       ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = Math.max(3, 14 / mm); ctx.beginPath(); ctx.arc(l.ax, l.ay - hr * 0.6, hr * 0.6, 0.3, Math.PI * 1.35); ctx.stroke();
@@ -3162,6 +3162,13 @@ const Render = (() => {
   }
   let PlantKit = null, BenchKit = null;   // set by plant_draw.js (isPlant machines) and bench_draw.js (MachineSim)
   // a machine the player runs himself (stations.js), either kind. C: camera { Z, ox, oy } · opt: { dt, hour, time, shake }
+  // a lifting bolt in the stone: the plate against the rock, the shank and the eye the hook goes in. While it is drilled: the drill steel, turning
+  function drawBolt(sim, l, mm) {
+    const p = sim.boltAt(), u = Math.max(1, 1 / mm * 3.2), g = ctx; g.save(); g.translate(p.x, p.y); g.lineCap = 'round';
+    if (l.ph === 'drill') { const j = Math.sin((sim.time || l.t) * 90) * 1.5 * u; g.fillStyle = '#0f1114'; g.beginPath(); g.arc(0, 0, 7 * u, 0, TAU); g.fill(); g.strokeStyle = '#14161a'; g.lineWidth = 9 * u; g.beginPath(); g.moveTo(0, j); g.lineTo(0, -62 * u + j); g.stroke(); g.strokeStyle = '#c3c9cf'; g.lineWidth = 5 * u; g.stroke(); g.fillStyle = '#e2b01f'; g.strokeStyle = '#14161a'; g.lineWidth = 2 * u; g.beginPath(); g.rect(-13 * u, -104 * u + j, 26 * u, 46 * u); g.fill(); g.stroke(); }
+    else { g.fillStyle = '#2b2f35'; g.beginPath(); g.ellipse(0, 0, 13 * u, 7 * u, 0, 0, TAU); g.fill(); g.strokeStyle = '#14161a'; g.lineWidth = 9 * u; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -8 * u); g.arc(0, -18 * u, 9 * u, Math.PI / 2, Math.PI / 2 + TAU); g.stroke(); g.strokeStyle = '#c8ced3'; g.lineWidth = 5 * u; g.stroke(); }
+    g.restore();
+  }
   function station(sim, C, weather, opt) { const K = sim.isPlant ? PlantKit : BenchKit; if (!K) return false; atStation = true; opt = opt || {}; K.frame(sim, C, weather, opt);
     if (sim.hand && (opt.sledge || opt.aim || opt.breaker || sim.pry || sim.lift && sim.lift.b)) { ctx.save(); ctx.setTransform(RS * C.Z, 0, 0, RS * C.Z, C.ox * RS, C.oy * RS); toolC = C; try { drawTools(sim, opt); } finally { toolC = null; ctx.restore(); } }   // the operator's tools, over everything
     return true; }

@@ -2789,4 +2789,5 @@ texts: {
 'Next shift': 'Sıradaki vardiya',
 'Ready in the plant': 'Tesiste hazır',
 'Crushes the coarse stone again': 'İri taşı yeniden kırar',
+'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Zincir için yer yok. Kaldırma cıvatası için delik açılıyor …',
 } });

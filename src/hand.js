@@ -119,17 +119,19 @@ class HandTools {
     // A chain has to go round the block: only a stone in the mouth, with its top free, can be slung.
     // Down in the chamber there is no room for a chain between the plates.
     const r = b.rock.rad || 30, top = b.y - r, inMouth = this.hand.inMouth(b);
-    if (inMouth && top > this.hand.sling) return { ok: false, why: 'deep' };
-    if (inMouth) for (const o of this.rocks) { if (o === b || !o.rock || o.rock.passed) continue; const orr = o.rock.rad || 20; if (o.y < b.y - r * 0.4 && Math.abs(o.x - b.x) < r * 0.8 + orr * 0.5 && o.y + orr > top - 4) return { ok: false, why: 'covered' }; }
+    let why = inMouth && top > this.hand.sling ? 'deep' : ''; if (inMouth && !why) for (const o of this.rocks) { if (o === b || !o.rock || o.rock.passed) continue; const orr = o.rock.rad || 20; if (o.y < b.y - r * 0.4 && Math.abs(o.x - b.x) < r * 0.8 + orr * 0.5 && o.y + orr > top - 4) { why = 'covered'; break; } }
+    // no room for a chain round it: then a hole is drilled where he points, a bolt with an eye goes in, and the hook takes the eye (Ørjan, 1.1.2027). In a machine that stands, in a stone big enough to hold a bolt
+    const bolt = why && !this.hand.running && !b.rock.steel && !b.rock.mat.soil && b.rock.De >= HandTools.BOLT_MM; if (why && !bolt) return { ok: false, why };
     // the hoist (on the loader) has a rated load: a heavier block is not even tried
     if (b.rock.mass > this.hoistKg() * 0.95) return { ok: false, why: 'heavy', kg: b.rock.mass, cap: this.hoistKg() };
     if (this.hand.free) this.hand.free(b, 'chain');
     // slung round the middle: it comes up level and hangs steady under the hook
     const e = this.liftExt(b);
     this.lift = { b, lx: 0, ly: 0, hx: b.x, ax: b.x, ay: b.y + e.hi, t: 0, ph: 'up', x0: b.x, y0: b.y, ty: b.y, line: this.hand.hang(b), best: b.y, stuckT: 0, slackT: 0, hangT: 0 };
+    if (bolt) { const q = b.toLocal(x, y); Object.assign(this.lift, { bolt: { x: q.x, y: q.y }, ph: 'drill', hx: x }); }
     this.liftHook();
     this.emit('chain');
-    return { ok: true };
+    return { ok: true, bolt: !!bolt };
   }
   // how far the block reaches above (hi < 0) and below (lo > 0) its centre, as it lies now
   liftExt(b) {
@@ -137,7 +139,8 @@ class HandTools {
     for (const q of b.rock.poly) { const dy = q.x * s + q.y * c; if (dy < hi) hi = dy; if (dy > lo) lo = dy; }
     return { hi, lo };
   }
-  liftHook() { const L = this.lift, b = L.b, e = this.liftExt(b); L.ax = b.x; L.ay = b.y + e.hi - Math.max(18, (b.rock.rad || 30) * 0.45); }
+  boltAt() { const L = this.lift, b = L.b, c = Math.cos(b.a), s = Math.sin(b.a); return { x: b.x + L.bolt.x * c - L.bolt.y * s, y: b.y + L.bolt.x * s + L.bolt.y * c }; }
+  liftHook() { const L = this.lift, b = L.b; if (L.bolt) { const p = this.boltAt(); L.ax = p.x; L.ay = p.y - 70 / this.mmpx; return; } const e = this.liftExt(b); L.ax = b.x; L.ay = b.y + e.hi - Math.max(18, (b.rock.rad || 30) * 0.45); }
   // what has to be in sight while a block goes up: the hook and the block where it will hang, and the mouth under it
   liftBox() {
     const L = this.lift, b = L.b, e = this.liftExt(b), r = b.rock.rad || 30, sling = Math.max(18, r * 0.45);
@@ -174,6 +177,11 @@ class HandTools {
     const cap = this.hoistKg() * 9.81 * 1000 / mm;
     const e = this.liftExt(b), hangY = L.line - e.lo;
     let vmax = 300 / mm;
+    if (L.ph === 'drill') {   // the hole and the bolt: a while with the rock drill, and nothing is lifted yet
+      if (this.hand.running) { this.lift = null; return; }
+      const p = this.boltAt(); L.hx = p.x; if ((L.dust = (L.dust || 0) - dt) <= 0) { L.dust = 0.28; this.emit('grind', { x: p.x, y: p.y, mass: 0.3 }); this.emit('dust', { x: p.x, y: p.y, amount: 0.25, mat: b.rock.mat.key }); }
+      if (L.t > HandTools.BOLT_S) { L.ph = 'up'; L.best = b.y; L.stuckT = 0; this.emit('chain'); } this.liftHook(); return;
+    }
     if (L.ph === 'up') {
       L.ty = hangY;
       if (b.y < L.best - 20 / mm) { L.best = b.y; L.stuckT = 0; } else L.stuckT += dt;
@@ -186,12 +194,13 @@ class HandTools {
       L.hangT += dt; L.ty = hangY; b.w *= 0.9;
     }
     // slung round the middle a long slab comes to hang level as soon as it is out of the opening (Hand.box; the jaw's blocks hang as they came up)
-    if (this.hand.level && (L.ph === 'hang' || b.y + e.lo < this.hand.mouth.y)) {
+    if (this.hand.level && !L.bolt && (L.ph === 'hang' || b.y + e.lo < this.hand.mouth.y)) {
       if (L.axis === undefined) { let xx = 0, yy = 0, xy = 0; for (const q of b.rock.poly) { xx += q.x * q.x; yy += q.y * q.y; xy += q.x * q.y; } L.axis = Math.atan2(2 * xy, xx - yy) / 2; }
       const d = b.a + L.axis; b.w = clamp(-Math.atan2(Math.sin(2 * d), Math.cos(2 * d)) / 2 * 3, -1.2, 1.2);
     }
     if (L.ph !== 'up') L.boost = 0;
-    this.springTo(b, 0, 0, L.hx, L.ty, cap, 3, vmax, L.boost || 0);
+    if (L.bolt) { const p = this.boltAt(); this.springTo(b, L.bolt.x, L.bolt.y, L.hx, L.ty + p.y - b.y, cap, 3, vmax, L.boost || 0); }   // (it hangs in the bolt, and tips the way its weight wants)
+    else this.springTo(b, 0, 0, L.hx, L.ty, cap, 3, vmax, L.boost || 0);
     this.liftHook();
   }
   springTo(b, lx, ly, tx, ty, Fmax, k, vmax, pull = 0) {
@@ -237,6 +246,7 @@ class HandTools {
     for (const q of cells) { const m = Poly.centroid(q), nb = this.addRock(q.map(k => ({ x: k.x - m.x, y: k.y - m.y, f: k.f })), b.x + m.x * c - m.y * s, b.y + m.x * s + m.y * c, a, r.mat, { tex: r.tex, tox: (r.tox || 0) + m.x, toy: (r.toy || 0) + m.y, thick: r.th }); if (nb) { nb.vx = v[0]; nb.vy = v[1]; } }
   }
 }
+HandTools.BOLT_MM = 200; HandTools.BOLT_S = 4;   // the smallest stone a lifting bolt goes into; seconds to drill it (about ten minutes of the shift)
 const Hand = {
   // the tools for every sim of this class; what the class has itself is left alone (the jaw: strike)
   give(C) { const P = C.prototype || C, T = HandTools.prototype; for (const k of Object.getOwnPropertyNames(T)) if (k !== 'constructor' && !(k in P)) Object.defineProperty(P, k, Object.getOwnPropertyDescriptor(T, k)); return C; },

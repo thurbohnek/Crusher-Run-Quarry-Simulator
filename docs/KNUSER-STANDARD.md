@@ -33,7 +33,7 @@ Mønster i koden: `src/cone.js` + `src/cone_station.js` (maskin med eget panel),
 | Slegge | Slår på det spilleren peker på: blokker som stikker opp av åpningen, også når maskinen går, **og store blokker på materen når materen står på 0**. Går materen, sier spillet «Set Feeder to 0 first». Aldri ned i en maskin som går. |
 | Hydraulisk hammer | Tar over for sleggen når den er kjøpt. |
 | Spett | Bare når maskinen står. Løsner stein, ikke stål. |
-| Kjetting | Bare når maskinen står, unntatt stein som stikker opp av åpningen. **Stein og stål dras fysisk opp gjennom det som ligger over.** Steinene må vike, og det kan stoppe helt. Slå aldri av kollisjonene (`mask = 0`). |
+| Kjetting | Bare når maskinen står, unntatt stein som stikker opp av åpningen. **Stein og stål dras fysisk opp gjennom det som ligger over.** Steinene må vike, og det kan stoppe helt. Slå aldri av kollisjonene (`mask = 0`). **Når det ikke er plass til kjetting rundt steinen (for dypt, eller noe ligger over), bores det inn en løftebolt der spilleren peker, og kroken tar i den** (stein fra 20 cm, maskinen står; Ørjan 1.1.2027). Steinen henger i bolten og svinger med sin egen vekt. |
 
 - Det teller som ute først når det henger fritt, ikke når kjettingen tar tak.
 - **Sleggen lager én sprekk der spilleren slår. Den blir lenger for hvert slag, og når den når andre siden, deler steinen seg i to langs den.** Aldri mange biter på én gang, og aldri en ferdig sprekk som ikke vokser. Delene er den samme steinen med samme vekt. En stor halvdel kan deles igjen.

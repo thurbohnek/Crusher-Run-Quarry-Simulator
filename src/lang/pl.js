@@ -2839,4 +2839,5 @@ texts: {
 'Next shift': 'Następna zmiana',
 'Ready in the plant': 'Gotowa w zakładzie',
 'Crushes the coarse stone again': 'Kruszy gruby kamień jeszcze raz',
+'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Łańcuch się tu nie zmieści. Wiercony jest otwór pod śrubę do podnoszenia …',
 } });

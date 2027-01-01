@@ -2300,6 +2300,7 @@
         else if (r.why === 'busy') { refuse('The hoist already holds a block. Set it aside or drop it first.', 2800); Q.emit('deny'); }
         else if (r.why === 'heavy') { refuse(`Too heavy for the hoist: about ${(r.kg / 1000).toFixed(1)} t, and it takes ${r.cap / 1000} t. Break it first.`, 4200, 'bad'); Q.emit('deny'); }
       }
+      else if (r.bolt) toastNow('No room for a chain round it. Drilling a hole for a lifting bolt …', 3600);
       else hint('lift', 'The chain hooks the block onto the hoist and lifts it clear of the mouth. Then set it aside, or drop it. Take the top ones first so the rest don\'t lock up.', 6000);
       return;
     }

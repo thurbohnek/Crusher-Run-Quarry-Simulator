@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – løftebolt når kjettingen ikke får plass (beta)
+- Kjetting på en stein som ligger for dypt, eller som har stein over seg: det bores et hull der spilleren peker (4 s), en bolt med øye settes i, og kroken tar i den (`hand.js`, `liftStart`, `boltAt`). Maskinen må stå, og steinen må være minst 20 cm.
+- Steinen henger i bolten og svinger med sin egen vekt. Den må fortsatt dytte seg fri av steinene rundt; sitter den fast, slipper kroken etter 5 s uten bevegelse, som før.
+- Gjelder kjeftknuser, gyratory, konus og impact crusher. Regelen står i `docs/KNUSER-STANDARD.md`.
+
 ## 1.1.2027 – gyratory tipper på ekte, og én maskin er valgt (beta)
 - **Gyratory:** lasset var flyttet av kode og steinene satt inn under lemmen. Nå er hver stein i planet et ekte legeme, planet tipper, og de samme steinene sklir ut (`loadBodies`, `tipStep`). Bakkanten holder igjen til planet er bratt nok. Mest stein havner på siden mot lastebilen.
 - **Snø og regn** faller ikke lenger inne i gyratory, sizer, impact crusher, hammerknuser og firevalse.

@@ -2843,4 +2843,5 @@ texts: {
 'Next shift': 'Prochain poste',
 'Ready in the plant': 'Prêt dans l’installation',
 'Crushes the coarse stone again': 'Reconcasse la pierre grossière',
+'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Pas de place pour une chaîne. On perce un trou pour un boulon de levage …',
 } });

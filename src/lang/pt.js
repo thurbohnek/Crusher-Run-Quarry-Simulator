@@ -2834,4 +2834,5 @@ texts: {
 'Next shift': 'Próximo turno',
 'Ready in the plant': 'Pronto na planta',
 'Crushes the coarse stone again': 'Brita de novo a pedra grossa',
+'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Não há espaço para uma corrente. Furando para um parafuso de içamento …',
 } });

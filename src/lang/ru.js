@@ -2841,4 +2841,5 @@ texts: {
 'Next shift': 'Следующая смена',
 'Ready in the plant': 'Готова на участке',
 'Crushes the coarse stone again': 'Дробит крупный камень ещё раз',
+'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Цепь не обвести. Сверлится отверстие под подъёмный болт …',
 } });

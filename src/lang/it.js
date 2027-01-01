@@ -2833,4 +2833,5 @@ texts: {
 'Next shift': 'Prossimo turno',
 'Ready in the plant': 'Pronto nell’impianto',
 'Crushes the coarse stone again': 'Frantuma di nuovo la pietra grossa',
+'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Non c’è spazio per una catena. Si fora per un bullone di sollevamento …',
 } });

@@ -286,7 +286,7 @@ class MachineSim extends Sim {
   get hand() {
     if (this._hand) return this._hand; if (!this.mod) return null; const m = this, F = Machine.G.FEED, D = this.mod.deep, no = (code, text) => ({ ok: false, why: code, text });
     return this._hand = Hand.box(m, {
-      mouth: m.mod.mouth, bot: D[1], reach: 1e5, hang: () => -110, inMouth: () => false, inside: (x) => x < F.x0 + 20, blow: { x: m.mod.mouth.x1 + 300, y: -60, r: 1300, low: D[1], x0: -60 }, get running() { return m.m.state === 'run' || m.m.w > 0.4; },
+      mouth: m.mod.mouth, bot: D[1], reach: 1e5, hang: () => -110, inMouth(b) { return !!m.mod.real && this.depth(b) > 1; }, sling: -1e9, inside: (x) => x < F.x0 + 20, blow: { x: m.mod.mouth.x1 + 300, y: -60, r: 1300, low: D[1], x0: -60 }, get running() { return m.m.state === 'run' || m.m.w > 0.4; },
       // 0 sticks up in the feed opening · 1 in the hopper over the moving parts · 2 between them
       depth: (b) => m.jam && m.jam.b === b ? { slab: 0, rider: 0, block: 1, lump: 2 }[m.jam.kind] : m.over && m.over.b === b && m.mod.overAt ? 2 : b.x > F.x0 && b.y < F.y0 + 60 ? 0 : b.y < D[0] ? 0 : b.y < D[1] ? 1 : 2,
       open(b) { return this.depth(b) === 0; },
@@ -296,7 +296,7 @@ class MachineSim extends Sim {
         if (tool === 'sledge' || tool === 'breaker') return b.rock.steel ? no('steel', 'Steel does not break. Lift it off with the chain.') : d > (tool === 'breaker' ? 1 : 0) ? no('deep', this.running ? d > 1 ? 'Too far down. Stop the machine and use the pry bar.' : 'Too far down for the sledge. Stop the machine: pry bar or chain.' : d > 1 ? 'Too far down for the sledge. Use the pry bar.' : 'Too far down for the sledge. Use the pry bar or the chain.') : { ok: true };
         if (!out && this.running && !(tool === 'chain' && d === 0)) return no('running', m.m.state === 'run' ? 'Stop the machine first.' : 'Wait until it stands still.');
         if (tool === 'pry') return { ok: true };
-        return d > 1 ? no('deep', 'No room for a chain down there. Use the pry bar.') : { ok: true };
+        return d > 1 && !(m.mod.real && !this.running && !b.rock.steel && b.rock.De >= HandTools.BOLT_MM) ? no('deep', 'No room for a chain down there. Use the pry bar.') : { ok: true };   // (a stone big enough takes a lifting bolt instead: hand.js, liftStart)
       },
       // the stuck stone first, also under others; then the one under the finger
       pick(x, y) { const J = m.jam || m.over, near = (b, e) => Math.hypot(b.x - x, b.y - y) < b.rock.rad + e; if (J && near(J.b, 12)) return J.b; let best = null, d = 1e9; for (const b of m.rocks) { const q = Math.hypot(b.x - x, b.y - y) - b.rock.rad; if (!b.rock.passed && !b.rock.out && !b.rock.scroll && !b.rock.slung && q < 8 && q < d) { d = q; best = b; } } return best; },

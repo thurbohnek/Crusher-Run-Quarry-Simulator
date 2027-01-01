@@ -1947,4 +1947,5 @@ texts: {
 'Next shift': 'Nächste Schicht',
 'Ready in the plant': 'Bereit im Werk',
 'Crushes the coarse stone again': 'Zerkleinert das grobe Gestein noch einmal',
+'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Kein Platz für eine Kette. Ein Loch für einen Hebebolzen wird gebohrt …',
 } });
