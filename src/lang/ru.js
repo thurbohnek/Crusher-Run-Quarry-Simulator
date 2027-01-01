@@ -2860,11 +2860,7 @@ texts: {
 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.': 'Камни сами соскальзывают из самосвала. Что упало мимо, остаётся на земле.',
 'Lift stones from deep down': 'Поднимайте камни из глубины',
 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.': 'Нет места для цепи? Тогда сверлят отверстие, ставят болт, и таль вынимает камень. Сначала остановите дробилку.',
-'A calmer screen': 'Экран спокойнее',
-'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.': 'Можно выключить подсказки или показывать только дробилку и её управление. И то и другое есть в настройках.',
 'January 2027': 'Январь 2027',
 'New sounds': 'Новые звуки',
 'Stones, tools and every crusher sound more like the real thing.': 'Камни, инструменты и все дробилки звучат правдоподобнее.',
-'The whole plant from the cone': 'Весь завод от конусной дробилки',
-'Tap the view button twice, and you see the whole quarry while the cone works on.': 'Дважды нажмите кнопку вида: виден весь карьер, а дробилка продолжает работать.',
 } });

@@ -1405,9 +1405,7 @@
       ['Stone of every size', 'The crushers now make chippings of every size, not only dust and coarse stone. The grading follows real crushers.'],
       ['Real loads at the cone', 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.'],
       ['Lift stones from deep down', 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.'],
-      ['New sounds', 'Stones, tools and every crusher sound more like the real thing.'],
-      ['The whole plant from the cone', 'Tap the view button twice, and you see the whole quarry while the cone works on.'],
-      ['A calmer screen', 'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.']
+      ['New sounds', 'Stones, tools and every crusher sound more like the real thing.']
     ] },
     { when: 'January 2027', items: [
       ['Auto has a switch of its own', 'It stands beside Tip load. Green means that the loads keep coming by themselves.'],
