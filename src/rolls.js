@@ -17,7 +17,7 @@
    through. So this machine is for soft and medium rock.
    ============================================================ */
 const Rolls = (() => {
-  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 3.4, work: 4.3, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
+  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 3.4, work: 4.9, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
     feeder: 3600, feedMm: [40, 130, 80], loadA: 0.58e6, maxCurrent: 1.72, cap: 140, goodTph: 130, rpm: 60 };
   const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
   // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
@@ -46,13 +46,13 @@ const Rolls = (() => {
   function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = (i ? sim.set.gap2 : clamp(sim.set.gap2 * 1.6 + 44, 76, 130)) / T.mmpx; if (snap) p.gap = p.want; }); }
   function drive(sim, dt) {
     const M = sim.m, S = sim.set, set = S.v * 1000 / (150 * T.mmpx) * (1);
-    if (M.w > 0.05) M.pendingJ += M.T0 * M.w * dt * 1.6 * clamp((Math.max(M.hop || 0, M.mid || 0) - 0.35) / 0.4, 0, 1);
-    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, M.starting ? 1.9 : 1.5); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
+    if (M.w > 0.05) M.pendingJ += M.T0 * M.w * dt * Math.min(1.1, 1.6 * clamp((Math.max(M.hop || 0, M.mid || 0) - 0.35) / 0.4, 0, 1));
+    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, M.starting ? 2.6 : 1.5); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // how full the hopper and the room between the pairs are. Nobody stops the feeder for him: what lies on the rolls rubs on them, and when it is deep the motor cannot turn them (EST)
     let hop = 0, mid = 0; for (const b of sim.rocks) if (b.x < 760) { if (b.y < PAIR[0].y - 60) hop += b.rock.A; else if (b.y > PAIR[0].y + 60 && b.y < PAIR[1].y) mid += b.rock.A; } M.mid = mid / 60000; { const e = (M.due || 0) * Math.min(1, M.w * 0.5 * dt); M.due = (M.due || 0) - e; M.pendingJ += e; }   // (the work of a crack is spread over the third of a turn the stone is on its way through)
     M.hop = Math.max(hop / 62000, M.mid * 0.8);
-    M.feedOk = M.w > (sim.pile && !M.starting ? 0.05 : 0.8) * set; setGaps(sim); if (M.state === 'trip' && sim.kit.hydro) for (const p of M.pairs) p.ov = 90;   // (the cylinders let go of a packed crusher: the rolls go apart, and what lay between them falls through. He starts it himself)
+    M.feedOk = M.w > (sim.pile && !M.starting ? 0.05 : 0.8) * set; setGaps(sim); if (M.state === 'trip' && sim.kit.hydro) { M.due = 0; for (const p of M.pairs) p.ov = 90; }   // (the cylinders let go of a packed crusher: the rolls go apart, and what lay between them falls through. He starts it himself)
     for (const p of M.pairs) {
       const P = p.P; p.gap += clamp(p.want - p.gap, -30 * dt, 30 * dt); if (p.ov > 0) { p.open = Math.min(42, p.open + p.ov * dt); p.ov = 0; } else p.open = Math.max(0, p.open - (p.open > 25 ? 60 : 34) * dt);
       const h = half(P, p.gap), sp = M.w * (p.k ? 1.06 : 1);
