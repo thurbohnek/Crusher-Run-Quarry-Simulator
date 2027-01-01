@@ -6,7 +6,8 @@ const freeOver = (q) => { go(q, 25, () => !q.hand.running); if (!q.over) return 
 const wait2 = (q, f, sec) => go(q, sec, f) < sec;
 const jaw = (n) => { const s = save(); s.tier = 1; const j = new B.Sim(s, { seed: 5 }); j.start(); let h = 0; const M = [B.MATS.gneis], it = []; for (let i = 0; i < 20; i++) it.push(...j.makeLoad(() => M[0], 0.22)); j.callLoader(it, false); for (let i = 0; i < n * 120; i++) j.step(1 / 120); for (const b of j.rocks) h += b.x * 3 + b.y; return h + '|' + JSON.stringify(j.D); };
 const j0 = jaw(12);
-for (const D of B.Stations.all) { if (process.argv[2] && !process.argv[2].split(',').includes(D.id)) continue;
+for (const D of B.Stations.all) { if (D.id === 'hsi') continue;   // (it has tests of its own: hsi_*_test.js. Nothing is held or made to stick there any more)
+  if (process.argv[2] && !process.argv[2].split(',').includes(D.id)) continue;
   console.log(D.id); const G0 = JSON.stringify(B.Machine.G);
   let m = D.make(save(), { seed: 11 }); m.help = 1; const ui = D.ui, ev = {}; m.on((e, o) => { (ev[e] = ev[e] || []).push(o); }); go(m, 25);
   ok(ui.rows(m).length <= 3 && ui.btns(m).length <= 4 && ui.gauges(m).length <= 4 && ui.help.length === 3 && val(ui.btns(m)[0].t) === 'Stop', 'panel within the contract'); for (const r of ui.rows(m)) { const v = r.get(); ok(v >= r.min && v <= r.max && typeof r.show(v) === 'string', `${r.lab}: ${r.show(v)}`); } for (const g of ui.gauges(m)) ok(isFinite(g.get()), `${g.lab} ${g.get().toFixed(2)}`);

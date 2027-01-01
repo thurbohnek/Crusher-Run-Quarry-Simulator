@@ -129,3 +129,6 @@ På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpning
 - Målerne og kontrollene (Settings, Controls; Ørjan 31.12.2026): «Automatic» er standard. Kjeften: ved siden av, og på rad under når bildet er langt unna. Kjegle og slagknuser: på rad under hele maskinen, og over siden når spilleren går nærmere. Ellers fast på siden eller fast under, og venstre eller høyre side.
 - En kjegle holder seg nesten full på fjerde av fem trinn på materen, uten frekvensomformer, og kan fortsatt overfylles på fullt. `test/cone_full_test.js`.
 - Når slitasjen åpner spalten, skal spilleren få vite det før eller idet produktet skifter, og kunne rette det med ett trykk. `test/gap_told_test.js`.
+- Et verktøy vises bare ved en maskin der det har noe å gjøre. Der steinen alltid er liten (VSI), er det ingen slegge, spett eller kjetting. Det ekte arbeidet (åpne huset, tømme sjakta) har egen knapp (1.1.2027).
+- Mål alltid massebalansen over flere lass: det som går inn, skal være det som kommer ut og det som ligger i maskinen. En maskin som arver fra `Sim`, må ikke bruke navn `sim.js` bruker til noe annet (`outKg`: slagknuseren spiste sitt eget produkt om igjen, 1.1.2027).
+- En maskin som rister, stopper ikke av seg selv. Ristingen sliter rotoren til spilleren stopper den.

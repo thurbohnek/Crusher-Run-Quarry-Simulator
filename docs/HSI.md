@@ -39,20 +39,58 @@ Han sier spillet er «super accurate», med to innvendinger: føreren sitter van
 - Styrebu å sette føreren i, i stedet for ved knuseren.
 - (Ørjan 29.12) Nattskift: i dag går skiftet 07–15 og overtid til 19.00. Flomlys som krav, bedre betalt, dyrere mannskap. Flomlysmastene tegnes ikke ved kjeglen.
 
-## Status på grenen `hsi` (29.12.2026)
-Ferdig, i `src/impactor.js` og `src/msim.js`, test `test/hsi_wear_test.js`:
-- Slaglistene snus én gang, så nye. En ødelagt liste kan ikke snus. Fantes fra før: stål kan knekke en liste, og hele knuseren rister.
-- Slitplatene i huset slites ca. 1,5 ganger så fort som listene. Er de tynne, blir spalten større og steinen grovere.
-- Alle maskinene i `msim.js` må nå stoppes før slitedeler byttes, låst ute i 12,5 s (ca. 40 min), og spilleren starter selv.
+## Status 1.1.2027 (fortsatt låst: bare beta)
 
-- HSI-1010, HSI-1212 og HSI-1416 står i kjeglens plass (`up.cone` 3, 4 og 5): kjøp, eie flere, bytte, selge, haug, tonn, penger, rapport og Workshop følger med. Maskinen selv velges i `Stations.stand()`. Ca. 800 / 1 400 / 3 000 t per skift.
-- Bare for beta-telefoner: `Career.hsiOpen()` (`Stations._beta` settes av `betaOn()` i `game.js`). Alle andre ser «Coming soon», også når koden ligger på `live`. I tester: `localStorage rc_hsi = 1`.
-- Tester: `hsi_shift_test`, `hsi_wear_test`, `hsi_ui_test`.
+### Slik virker den
+- **Ingen kode holder, dytter, flytter, merker eller stopper noe.** Steinen ligger der fysikken legger den. Maskinen stopper bare når den er pakket tett (rotoren under 16 % av farten i 2 s). Vibrasjonsstoppen er borte.
+- **Feil rettet:** det maskinen laget, ble kjørt inn igjen med neste lass og talt om og om igjen (to tellere het `outKg`). På full mater ga det opptil seks ganger for mange tonn. Gjaldt også valse- og tannknuseren.
+- **Tonn per skift** (mater 250 mm/s, 90 s, seks frø, største stein): HSI-1010 ca. 700, HSI-1212 ca. 1 250, HSI-1416 ca. 2 600. Med fri fart på materen litt mer. Full mater: rotoren taper fart innen et halvt minutt, spillet ber om mindre mating, og den kan pakkes tett etter 1–2 min, eller store steiner låser seg i innløpet.
+- **Stål** ligger i lasset med en sjanse per stein (ca. ett per skift). Detektoren stopper bare materen, som ved kjeften. Spilleren tar stålet med kjettingen. Uten detektor må han se det selv. Skrur han materen opp mens den står for stål, slipper han det inn.
+- Stein over kanten av materen faller til bakken og går opp med neste lass.
 
-Gjenstår før den kan gå til alle:
+### Verktøyene: hva de er til her
+| Verktøy | Bruk ved slagknuseren |
+|---|---|
+| Slegge / hammer | Blokk i innløpet. Én sprekk som vokser, som ved kjeften. Aldri ned i huset. |
+| Kjetting | Dra en blokk ut av innløpet, og løfte stål av materen. Aldri ned i huset. |
+| Spett | Bare når rotoren står: stein i innløpet og i huset. Sitter klumpen hardt under plata, må spalten åpnes først. |
+| Clear | Hydraulikken trekker prallplatene helt tilbake, og rotoren dreies sakte til huset er tomt (4–5 s). Krever hydraulisk justering. |
+
+Grunnlag: irske og britiske tilsynsråd sier hydraulisk hammer først, kjetting på for stor stein, spett bare på stoppet og låst maskin. Produsentens håndbok (CI-serien) tømmer maskinen og åpner huset hydraulisk etter at den er stoppet og låst, og låser rotoren før listene snus.
+
+### Slitasje
+- **Slaglister** snus én gang, så nye. **Slitplatene** går ca. 1,5 ganger så fort. Større maskin har tykkere deler (`life`). I myk stein ca. 5 % og 8 % per skift, i gneis og granitt regnet til omtrent det tredobbelte.
+- **Slitte lister merkes:** ved samme mating går amperemeteret ned ca. 17–26 %, steinen blir grovere (98 → 65–73 % under 63 mm), og lyden blir dovere med ujevn takt.
+- **Ødelagt liste:** hele maskinen rister til han stopper den. Kjører han videre, slites **rotoren**. Slitt rotor rister selv med hele lister, og stål knekker lister lettere. Nye lister: rotoren sveises opp samtidig (ca. en time i stedet for 40 min).
+- Spillet sier fra ved 80 % og 95 %. Bytte bare på stoppet, tom og låst maskin, eller gratis i Workshop mellom skiftene.
+
+### Økonomi (60 dager, `test/hsi_pays_test.js`, to frø)
+- Med mannskap ved siden av kjeften: HSI-1010 +8 til +16 %, HSI-1212 +16 til +53 %, HSI-1416 +34 til +73 % over bare sikteverk. Litt under kjeglen i samme klasse, men billigere.
+- HSI-1212 og HSI-1416 var for billige (tjent inn på en tredel av tida til kjeglen). Grunnprisene er nå 1,9 og 5,2 mill. (før 0,98 og 3,4). De tjenes inn på 50–75 % av tida til kjeglen.
+- **Egne skift** (spar steinen, kjør selv) tjener mindre enn mannskapet, både ved slagknuseren og kjeglene. Gammelt forhold, ikke rørt.
+
+### Gjenstår før den kan gå til alle
 1. Ørjans prøve i betaen.
-2. **Nye tekster er ikke oversatt** til de 8 språkene. Noen tekster sier fortsatt «cone» der det skal stå slagknuser.
-3. Økonomien mot kjeglene er ikke prøvd over tid. Prisene er et forslag.
-4. `bench_player.js`: tre punkter for HSI feiler (panelet, AUTO etter delebytte, slitte lister i prøven).
-5. Se størrelsesforskjellen bedre (figur ved maskinen), flomlys ved kjegle og HSI, fart på telefon.
-6. Den som har HSI fra betaen og går tilbake til en eldre `live`-versjon, får den tolket som en stor kjegle.
+2. Fart på telefon (MÅL i appen).
+3. `testStone` (gratis stein) følger betakanalen, ikke `hsiOpen()`. Den blir altså borte av seg selv for vanlige spillere.
+4. Den som har HSI fra betaen og går tilbake til en eldre `live`-versjon, får den tolket som en stor kjegle.
+
+### Sjekklisten (docs/KNUSER-STANDARD.md)
+| Punkt | HSI-1010 | HSI-1212 | HSI-1416 | Prøve |
+|---|---|---|---|---|
+| 90 s, seks frø, største stein | ja | ja | ja | `hsi_long_test` (tregeste stein 0,3–0,5 s; 2,2 s på full mater) |
+| Slegge, spett, kjetting | ja | ja | ja | `hsi_stuck_test` (spett på 1212, hammer på 1416) |
+| Ingenting går gjennom noe annet | ja | ja | ja | `hsi_stuck_test` |
+| Riktig knapp blinker, meldingen hjelper | ja | ja | ja | `hsi_stuck_test`, bilder |
+| Clear tømmer, Start virker | ja | ja | ja | `hsi_stuck_test` |
+| Kan overbelastes, varsler først | ja | ja | ja | `hsi_shift_test` |
+| Kjøp, eie flere, bytte, selge, lagre | ja | ja | ja | `hsi_shift_test`, `cones_test`, `hsi_ui_test` |
+| Største lass uten søl | ja | ja | ja | `hsi_long_test` |
+| New og Classic, 8 språk | ja | ja | ja | bilder (New 1010/1212, Classic 1416, tysk 320 px) |
+| MÅL i appen | nei | nei | nei | må gjøres på telefon |
+
+## VSI (sandknuser), 1.1.2027: ikke åpen for noen, heller ikke i betaen
+- Borte: leirpropp, skorpe og blokk som koden la inn på klokke (de krasjet dessuten), våt stein på klokke, stål på klokke, automatisk mating, automatisk omstart, varmeteller og vibrasjonsstopp.
+- All stein er under 45 mm. Slegge, spett og kjetting har ingenting å gjøre der og er tatt bort. Ekte handlinger: **Clear** (luka under rotoren åpnes) og **New tips** (lokket opp, tre nye spisser). Begge bare på stoppet og låst maskin.
+- Slitasje på spissene: ca. 7 % per skift i myk stein. Steinsenga beskytter huset, så det er ingen ambolter å bytte (stein mot stein).
+- `test/vsi_test.js`. Gjenstår: eget skift fra egne hauger (tonn, penger, lass), oversettelser, den kan ikke pakkes tett i tørt vær, og bilder på telefon.
