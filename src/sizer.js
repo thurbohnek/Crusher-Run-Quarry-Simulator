@@ -17,8 +17,8 @@
    code: only the stones, the teeth and the load (docs/PRIMARY.md).
    ============================================================ */
 const Sizer = (() => {
-  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 0.75, kw: 400, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
-    feeder: 4200, feed: 800, feedMm: [110, 640, 330], loadA: 2.4e6, maxCurrent: 1.72, cap: 700, goodTph: 500, rpm: 16 };
+  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 0.62, kw: 400, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
+    feeder: 4200, feed: 800, feedMm: [110, 640, 330], loadA: 2.4e6, maxCurrent: 1.72, cap: 600, goodTph: 430, rpm: 16 };
   const CX = 330, SY = 560, RB = 104, RT = 196, NT = 4, STEP = TAU / NT, V0 = 0.8, VMAX = 1.4, LOSS = 26, LIFE = 160000, FAV = 900e3, BRIM = 0.95;   // LOSS: how much of a tooth is gone when it is worn out
   const HOUSE = [[-70, -80], [-70, 130], [25, 403], [-52, 560], [-95, 640], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 640], [712, 560], [638, 398], [790, 146], [790, -80]], OUT_Y = 1072;
   const v2 = (p) => p.map(([x, y]) => ({ x, y }));

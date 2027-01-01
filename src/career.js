@@ -720,7 +720,7 @@ const Career = (() => {
   function genOffers(s) {
     openingOrder(s);
     const r = makeRng(s.seed + s.day * 131), rs = makeRng(s.seed + s.day * 389);   // rs: the stretch orders, so the other draws stay as they were
-    const avg = Math.max(60, Math.min(s.prodAvg || DEF_T[s.tier], prim(s) && !s.up.sikt ? 7000 : Infinity));   // (nobody wants more than a big jaw's day of one unscreened mix: the gyratory has to be split into sizes to sell)
+    const avg = Math.max(60, s.prodAvg || DEF_T[s.tier]), flood = prim(s) === 'gyr' && !s.up.sikt ? 0.8 : 1;   // (flood: so much of one unscreened mix brings the price down. No jaw makes that much)
     // tonnes of each product the plant (extra lines too) really makes in a shift at its best setting: the size of an order
     // follows that, not the whole output. With one unscreened mix the two are the same
     // A company that keeps the original economy (econ 1) keeps its requests as they were too: it was promised that nothing
@@ -742,7 +742,7 @@ const Career = (() => {
       const stretch = rs() < ORDER.stretch; if (part) { if (stretch) size = 1.3 + rs() * 0.7; else size = ORDER.lo + (size - 0.3) * 2 * (ORDER.hi - ORDER.lo); }
       while (part && !stretch && days < 9 && base * size * days < avg * ORDER.small) days++;   // a small share: more days rather than a tiny order
       const t = Math.max(30, Math.round(base * size * days / 10) * 10);
-      const prem = 1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0) + (s.up.rail ? 0.06 : 0);
+      const prem = (1.08 + r() * 0.2 + s.rep / 1000 + (s.up.sales ? 0.06 : 0) + (s.up.rail ? 0.06 : 0)) * flood;
       const o = { id: freeId(s, s.day * 10 + i + Math.floor(r() * 1e6)), cust, job, key, t, price: Math.round(PRODUCTS[key].price * priceK(s, key) * (part ? Math.max(1.05, prem * (byJaw(PREM[s.up.kjegle || s.up.hsi ? 'cone' : 'screen'], topJaw(s), 1) || ORDER.prem)) : prem)), days, need: future, made: 0 };
       // asphalt and concrete customers ask for cubical chippings
       if (CHIPS.includes(key) && r() < 0.5) { o.fi = r() < 0.5 ? 20 : 25; o.price = Math.round(o.price * 1.06); }
@@ -1532,7 +1532,7 @@ const Career = (() => {
   // ---------- the order checklist: what an order needs, checked against the plant as it stands ----------
   // Nothing here has its own idea of the rules: the products come from classify() and lineOutput(), the deliveries from
   // fillOrders()/isFull(), the shape from flakiness()/fiFails(), all of them what endDay uses. (test/checklist_test.js)
-  const DEF_T = [120, 380, 1100, 2200, 3300]; DEF_T[2.5] = 4200; DEF_T[4.5] = 10500;   // (the last two: a well-fed shift, measured. docs/PRIMARY.md)
+  const DEF_T = [120, 380, 1100, 2200, 3300]; DEF_T[2.5] = 3700; DEF_T[4.5] = 10500;   // (the last two: a well-fed shift, measured. docs/PRIMARY.md)
   const paceT = (s) => s.prodAvg || DEF_T[s.tier] * 0.5;   // tonnes a shift: your average, or a careful guess before the first shift
   // the grading to expect at a setting: last shift's, scaled to it
   function gradingAt(s, css) { let a = 0; return SIEVE.map(d => { const p = Math.max(a, passing(s, css, d)), v = p - a; a = p; return v; }); }
