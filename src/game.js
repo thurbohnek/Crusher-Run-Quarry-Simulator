@@ -628,15 +628,15 @@
     const at = Career.machineToday(save), no = Career.coneNo(save), P = Career.pilesFor(save), big = Career.piles(save).filter(p => !p.fits && p.t >= 20), c = Career.coneDay(save), m = Career.coarseMode(save), crew = Career.kitOf(save, 'cone').auto;
     const pick = (k, t, d, off) => `<button class="tdb ${at === k ? 'on' : ''}" data-at="${k}" ${off ? 'aria-disabled="true"' : ''} aria-pressed="${at === k}"><b>${t}</b><span>${d}</span></button>`;
     return `<div class="today" id="today"><div class="tdr">${pick('jaw', 'Jaw', 'Rock from the face')}${pick('cone', Career.isHsi(save) ? 'Impact' : 'Cone', no ? P.length || big.length ? 'Your stone is too coarse' : 'No stone yet' : `${tt(c.t)} t waits`, !!no)}</div>`
-      + (at === 'cone' ? `<div class="tds" id="tdPile">${Career.piles(save).filter(p => P.some(q => q.key === p.key)).map(p => `<button class="btn sm ${p.key === P[0].key ? 'pri' : ''}" aria-pressed="${p.key === P[0].key}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${CONES3[p.need]}`).join(' · ')}</span>` : '')
-        : row('Coarse stone', by ? 'all in one pile' : { crew: 'the crew crushes it', save: 'saved for you', sell: 'sold as it is' }[m], COARSE.map(([k, t]) => `<button class="btn sm ${!by && m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('') + pastBtn(by), by ? pastNote() : COARSE.find(x => x[0] === m)[2])) + '</div>';
+      + (at === 'cone' ? `<div class="tds" id="tdPile">${Career.piles(save).filter(p => P.some(q => q.key === p.key)).map(p => `<button class="btn sm ${p.key === P[0].key ? 'pri' : ''}" aria-pressed="${p.key === P[0].key}" data-pile="${p.key}">${PNAME[p.key]} · ${tt(p.t)} t</button>`).join('')}</div>` + (big.length ? `<span class="tdn">${big.map(p => `${tt(p.t)} t ${PNAME[p.key]}: needs ${Career.isHsi(save) ? 'HSI-1212' : CONES3[p.need]}`).join(' · ')}</span>` : '')
+        : row('Coarse stone', by ? 'all in one pile' : { crew: 'the crew crushes it', save: 'saved for you', sell: 'sold as it is' }[m], COARSE.map(([k, t]) => `<button class="btn sm ${!by && m === k ? 'pri' : ''}" data-coarse="${k}" ${k === 'crew' && !crew ? 'aria-disabled="true"' : ''}>${t}</button>`).join('') + pastBtn(by), by ? pastNote() : Career.said(save, COARSE.find(x => x[0] === m)[2]))) + '</div>';
   }
   const setPast = (on) => { if (Career.past(save) !== on) studioEv('past-screens', { on: on ? 1 : 0 }); Career.setPast(save, on); };
   function wireToday(ov) {
     const go = () => { Career.store(save); Sound.ui('click'); renderOffice(); setTimeout(prepIdle, 300); }; if ($('tdMore')) $('tdMore').onclick = () => { tdOpen = !tdOpen; Sound.ui('click'); renderOffice(); };
     ov.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const k = b.dataset.at, no = k === 'cone' ? Career.coneNo(save) : ''; if (no) { toastNow(no, 4200, 'bad'); return; } if (k === 'cone') save.at = 'cone'; else delete save.at; go(); });
     ov.querySelectorAll('[data-pile]').forEach(b => b.onclick = () => { save.pile = b.dataset.pile; go(); });
-    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow('The crew needs feed control on the cone. Buy it in the Shop, or run the cone yourself.', 4200, 'bad'); return; } save.coarse = k; Career.setPast(save, false); go(); });
+    ov.querySelectorAll('[data-coarse]').forEach(b => b.onclick = () => { const k = b.dataset.coarse; if (k === 'crew' && !Career.kitOf(save, 'cone').auto) { toastNow(Career.said(save, 'The crew needs feed control on the cone. Buy it in the Shop, or run the cone yourself.'), 4200, 'bad'); return; } save.coarse = k; Career.setPast(save, false); go(); });
     ov.querySelectorAll('[data-past]').forEach(b => b.onclick = () => { if (!tapOk()) return; setPast(b.dataset.past === '1'); go(); });
   }
   // with several jaws: which one runs today, and with which truck
@@ -874,7 +874,7 @@
   }
   // ---------- what an order needs: the checklist from Career.checklist, green or red, with a button that fixes it ----------
   function needsHTML(k) {
-    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.at ? 'at:' + a.at : a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : a.past !== undefined ? 'past:' + (a.past ? 1 : 0) : 'sort:' + a.sort}">${a.at ? 'Run the cone' : a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : a.past !== undefined ? a.past ? PASTT : 'Screen it' : 'Fix it'}</button>`;
+    const btn = (a) => !a ? '' : `<button class="btn sm" data-fix="${a.at ? 'at:' + a.at : a.buy ? 'buy:' + a.buy : a.css ? 'css:' + a.css : a.past !== undefined ? 'past:' + (a.past ? 1 : 0) : 'sort:' + a.sort}">${a.at ? Career.said(save, 'Run the cone') : a.buy ? 'See it ›' : a.css ? 'Set ' + a.css + ' mm' : a.past !== undefined ? a.past ? PASTT : 'Screen it' : 'Fix it'}</button>`;
     return `<div class="need"><div class="lab">What you need</div>${k.rows.map(r => `<div class="nr ${r.ok ? 'ok' : 'no'}"><i aria-label="${r.ok ? 'in order' : 'missing'}">${r.ok ? '✓' : '✕'}</i><span>${esc(r.text)}</span>${btn(r.act)}</div>`).join('')}
       <div class="nx"><b>Next</b><span>${esc(k.next.text)}</span></div>${k.next.jaw !== undefined ? `<div class="row"><button class="btn sm pri" data-fix="jaw:${k.next.jaw}">Use the ${TIERS[k.next.jaw].name}</button></div>` : ''}</div>`;
   }
@@ -2011,7 +2011,7 @@
     const little = (cp.D.tonnes || 0) < 1;   // next to nothing crushed: starting over is the better default
     const h = 7 + 8 * Math.min(Math.max(0, cp.t || 0), OT_MAX), at = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
     ov.innerHTML = `<div class="pad"><span class="lab">${esc(save.company)} · day ${save.day}</span><h2>Shift interrupted</h2>
-      <p class="lead">You left the quarry at ${at}, with ${tt(cp.D.tonnes || 0)} t crushed ${cp.D.at === 'cone' ? 'at the cone ' : ''}so far.</p>
+      <p class="lead">You left the quarry at ${at}, with ${tt(cp.D.tonnes || 0)} t crushed ${cp.D.at === 'cone' ? Career.said(save, 'at the cone ') : ''}so far.</p>
       <p class="muted">End the shift there and what you crushed counts, but the fixed costs run for the whole day, just like End shift now. Or start the day again from 07:00: today's crushing is dropped, and money and equipment stay as they are.</p>
       <div class="row"><button class="btn${little ? '' : ' pri'}" id="bLeftEnd">End the shift at ${at}</button><button class="btn${little ? ' pri' : ''}" id="bLeftRedo">Start the day again</button></div></div>`;
     $('bLeftEnd').onclick = () => {

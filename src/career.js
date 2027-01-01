@@ -231,6 +231,8 @@ const Career = (() => {
   // what a jaw shift does with the coarse stone. The crew needs the feed control; who bought the cone before he could run it himself has the whole kit, so for him nothing changes
   function coarseMode(s) { if (!hasCone(s)) return 'crew'; const crew = kitOf(s, 'cone').auto; return s.coarse === 'crew' ? crew ? 'crew' : 'save' : s.coarse || (crew ? 'crew' : 'save'); }
   // the stone that waits for the cone: [{ key, t, fits, need: the size of cone it takes }]
+  // the texts say cone; with an impact crusher in its place they say impact crusher (each of them stands in src/lang as well)
+  const said = (s, t) => isHsi(s) && t ? t.replace(/Choose Cone\b/, 'Choose Impact').replace(/\bcone crusher\b|\bcone\b/g, 'impact crusher').replace(/\bCone\b/g, 'Impact crusher') : t;
   // In the beta the impact crusher never runs out of stone, so it can be tested without a jaw shift first (Ørjan 31.12). The stock itself is not touched: there is nothing extra to sell. It goes by the beta channel, not by hsiOpen: it must never follow the machine out to all players
   const testStone = (s, key) => isHsi(s) && typeof Stations !== 'undefined' && !!Stations.beta() && PILE[key].size <= coneFit(s) ? 3 * CONE_T[coneSize(s)] : 0;
   function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(testStone(s, key), +s.stock[key] || 0), fits: PILE[key].size <= coneFit(s), need: PILE[key].size })); }
@@ -239,7 +241,7 @@ const Career = (() => {
   // why he cannot run the cone today, or ''
   function coneNo(s) {
     if (!hasCone(s)) return 'You have no cone crusher.'; if (pilesFor(s).length) return '';
-    const big = piles(s).filter(p => !p.fits && p.t >= MIN_PILE)[0]; return big ? `The stone you have is too coarse for this cone. Close the jaw a little, or get a bigger cone.` : 'Run the jaw first: the cone crushes stone you have made.';
+    const big = piles(s).filter(p => !p.fits && p.t >= MIN_PILE)[0]; return said(s, big ? `The stone you have is too coarse for this cone. Close the jaw a little, or get a bigger cone.` : 'Run the jaw first: the cone crushes stone you have made.');
   }
   const machineToday = (s) => s.at === 'cone' && !coneNo(s) ? 'cone' : 'jaw';
   // chippings on to the sand crusher and the washing plant: the same for the crew's day and his own
@@ -625,7 +627,7 @@ const Career = (() => {
       return r;
     }
     if (key === 'f02' && s.up.wash) {
-      r.css = lo; r.share = 0.85 * 0.18 * WASH_YIELD; r.note = 'The washing plant makes sand from the crusher dust 0/4. The more the cone crushes, the more dust there is to wash.';
+      r.css = lo; r.share = 0.85 * 0.18 * WASH_YIELD; r.note = said(s, 'The washing plant makes sand from the crusher dust 0/4. The more the cone crushes, the more dust there is to wash.');
       return r;
     }
     if (RANGE[key]) {
@@ -956,7 +958,7 @@ const Career = (() => {
   // a missing part of a machine he owns: { id, part, price, name, text, hint }, or null
   function kitOffer(s, id, part) {
     const m = kitId(id) || id, buy = m === 'cone' ? CONE_OF[s.up.cone || 0] : m; if (!KIT_OF[m] || !owned(s, buy) || !kitMissing(s, m).includes(part)) return null;
-    const P = PARTS[part], base = listOf(s, UPGRADES.find(u => u.id === buy)) / ek(s), price = Math.ceil(base * (1 - BARE) * LOOSE * partW(m, part) / 100) * 100 * ek(s);
+    const P = m === 'cone' && part === 'guard' && isHsi(s) ? Object.assign({}, PARTS.guard, { name: 'Metal detector', text: 'Stops the feeder when steel comes, so that you can lift it off with the chain.' }) : m === 'cone' && part === 'hydro' && isHsi(s) ? Object.assign({}, PARTS.hydro, { text: 'Change the gap while it runs. Clear opens the aprons and empties it.' }) : PARTS[part], base = listOf(s, UPGRADES.find(u => u.id === buy)) / ek(s), price = Math.ceil(base * (1 - BARE) * LOOSE * partW(m, part) / 100) * 100 * ek(s);
     return { id: m, part, price, name: P.name, text: P.text, hint: `${P.name} is not fitted. Buy it in the Shop.` };
   }
   function buyKit(s, id, part) {
@@ -1196,7 +1198,7 @@ const Career = (() => {
     if (s.up.wash && !idle) rep.costs.push(['Washing plant: water, silt and an operator', -4200]);
     if (s.up.rail) rep.costs.push(['Rail siding and trains', -9500]);
     if (s.strip) rep.costs.push(['Stripping overburden (' + n0(fedT) + ' t)', -Math.round(fedT * 4)]);
-    if (CN) rep.costs.push(['Wheel loader at the cone (driver and diesel)', -Math.round([2400, 3800, 6200, 8800][s.up.loader] * Q(s).haul)]);
+    if (CN) rep.costs.push([said(s, 'Wheel loader at the cone (driver and diesel)'), -Math.round([2400, 3800, 6200, 8800][s.up.loader] * Q(s).haul)]);
     if (CN && D.spillT > 0.5) rep.costs.push(['Clearing up spilled stone (' + n0(D.spillT) + ' t)', -Math.round(D.spillT * 45)]);
     if (!CN || linesT > 0) rep.costs.push(['Drilling and blasting, ' + (Sim.BLAST[s.blastPlan || 'normal'] || Sim.BLAST.normal).name.toLowerCase() + ' plan (' + n0(fedT) + ' t)', -blastKr], ['Haulage from the bench (' + (s.up.truck2 ? 'two trucks, ' : '') + (s.up.mobile ? 'short haul, ' : '') + 'drivers and diesel)', -loaderKr]);
     rep.costs.push(['Electricity (' + n0(D.kWh) + ' kWh)', -energyKr],
@@ -1220,7 +1222,7 @@ const Career = (() => {
     if (D.scrap) income += D.scrap * 450, rep.lines.push(['Scrap iron (' + pl(D.scrap, 'piece') + ')', D.scrap * 450]);
     for (const x of sta) {
       if (x.base > 0) { income += x.base; rep.lines.push([x.name + ', run by its crew', x.base]); }
-      if (x.bonus > 0) { income += x.bonus; rep.lines.push([CN && x.id === 'cone' ? 'Cone run by you: bonus' : x.name + ', run well by you', x.bonus]); }
+      if (x.bonus > 0) { income += x.bonus; rep.lines.push([CN && x.id === 'cone' ? said(s, 'Cone run by you: bonus') : x.name + ', run well by you', x.bonus]); }
     }
     const ownIncome = income;
     // the other quarries of the company: the managers' results count as income of the day
@@ -1460,7 +1462,7 @@ const Career = (() => {
   }
   const truckMax = (s) => Math.min(ek(s) > 1 ? 3 : 2, [1, 1, 2, 3, 3][s.tier]);   // the biggest truck that is of use to this jaw
   function advice(s, rep, D) {
-    const run = Math.max(1, D.runT || 0), tips = []; if (D.at === 'cone') return coneAdvice(s, rep, D, run);
+    const run = Math.max(1, D.runT || 0), tips = []; if (D.at === 'cone') return said(s, coneAdvice(s, rep, D, run));
     if (D.toggles > 0 && !s.up.hydro) tips.push(s.up.magnet ? s.tier >= 1 ? 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock. Hydraulic overload protection (Shop) lets steel through by itself.' : 'Steel broke the toggle plate today. The magnet sits after the jaw and cannot stop it: lift steel out with the chain or the pry bar first, and keep a spare in stock.' : 'Steel broke the toggle plate today. Watch the feeder: pry steel over the edge into the scrap skip before it reaches the jaw, and keep a spare toggle plate in stock.');
     const worn = wornParts(s);
     if (D.trips >= 2 && worn.length) tips.push(`The overload relay tripped ${D.trips} times. ${worn[0].text} Fix it in the Workshop before the next shift.`);
@@ -1476,7 +1478,7 @@ const Career = (() => {
     { // made more than the market takes: every tonne was paid for, only some of them were sold
       const sales = rep.sales || [], sold = sales.reduce((a, x) => a + x.t, 0) + (rep.deliveries || []).reduce((a, d) => a + d.take, 0), top = sales[0];
       if (rep.netDay - (rep.grants || 0) < 0 && top && rep.tonnes > sold * 1.25) tips.push(`You made ${n0(rep.tonnes)} t, but only ${n0(sold)} t were sold today: the market takes just so much of one product. The rest is in stock. An order sells more, at a better price: see Orders.`); }
-    const sv = coarseMode(s) === 'save', wait = sv ? pilesFor(s).reduce((a, p) => a + p.t, 0) : 0; if (sv && wait >= coneT(s) * 0.8) tips.push(`${n0(wait)} t of coarse stone waits for the cone: enough for a whole shift. Choose Cone in the office.`);
+    const sv = coarseMode(s) === 'save', wait = sv ? pilesFor(s).reduce((a, p) => a + p.t, 0) : 0; if (sv && wait >= coneT(s) * 0.8) tips.push(said(s, `${n0(wait)} t of coarse stone waits for the cone: enough for a whole shift. Choose Cone in the office.`));
     const stockT = Object.entries(s.stock).reduce((a, [k, b]) => a + (sv && PILE[k] ? 0 : b), 0);
     if (stockT > Math.max(400, (s.prodAvg || 0) * 2.5)) tips.push('Your stockpile is growing faster than the market buys. Take more orders, or invest so you can make more products.');
     if (rep.fi && rep.fi > 22 && s.contracts.some(c => c.fi)) tips.push(`Your chippings measure FI ${rep.fi}. A bigger cone or fresh plates make them more cubical.`);
@@ -1590,9 +1592,9 @@ const Career = (() => {
     }
     if (own) {
       const P = pilesFor(s).reduce((a, p) => a + p.t, 0), today = machineToday(s) === 'cone';
-      if (today) rows.push({ k: 'set', ok: true, text: `You make it at the cone today: ${n0(P)} t of coarse stone waits` });
-      else if (P >= MIN_PILE) { rows.push({ k: 'set', ok: false, text: `The cone makes it. ${n0(P)} t of coarse stone waits`, act: { at: 'cone' } }); todo('do', 'Run the cone today.', { at: 'cone' }); }
-      else { rows.push({ k: 'set', ok: false, text: 'The cone makes it, but there is no stone for it yet' }); todo('do', coarseMode(s) === 'sell' ? 'Save the coarse stone for the cone (Today), and run the jaw.' : 'Run the jaw first, then the cone.'); }
+      if (today) rows.push({ k: 'set', ok: true, text: said(s, `You make it at the cone today: ${n0(P)} t of coarse stone waits`) });
+      else if (P >= MIN_PILE) { rows.push({ k: 'set', ok: false, text: said(s, `The cone makes it. ${n0(P)} t of coarse stone waits`), act: { at: 'cone' } }); todo('do', said(s, 'Run the cone today.'), { at: 'cone' }); }
+      else { rows.push({ k: 'set', ok: false, text: said(s, 'The cone makes it, but there is no stone for it yet') }); todo('do', said(s, coarseMode(s) === 'sell' ? 'Save the coarse stone for the cone (Today), and run the jaw.' : 'Run the jaw first, then the cone.')); }
     } else if (!fromStock && kit && !kit.length) {
       if (o.key === 'armour') {
         // the sorting that gives the most: the player's own unless it gives nothing
@@ -1639,7 +1641,7 @@ const Career = (() => {
     }
     // an order he has taken that this jaw cannot do, and another of his can
     if (mine && !bare && s.jaws && (state === 'cant' || state === 'late')) { const J = jawFor(s, o); if (J !== null) next = { text: `Your ${TIERS[J].name} can do this one. Take it into use.`, act: null, jaw: J }; }
-    if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the ${own ? 'cone' : 'jaw'} full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
+    if (!next) next = { text: mine ? (fromStock ? 'Run a shift: it is delivered from stock when you finish.' : `Start the shift and keep the ${own ? secName(s) : 'jaw'} full. Your ${P.name} goes to this order by itself.`) : 'You can make this. Accept it, then just keep crushing.', act: null };
     return { state, big, rows, next, css, sort, past: turn ? past(V) : undefined, per, shifts: n, days, left, kit, own, fromStock, ot };
   }
   // ---------- the shift so far, as endDay would settle it ----------
@@ -1740,7 +1742,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, past, setPast, runAs, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, secName, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, stockBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, past, setPast, runAs, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, secName, said, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, stockBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
