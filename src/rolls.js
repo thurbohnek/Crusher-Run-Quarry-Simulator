@@ -50,7 +50,7 @@ const Rolls = (() => {
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, M.starting ? 1.9 : 1.5); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // how full the hopper and the room between the pairs are. Nobody stops the feeder for him: what lies on the rolls rubs on them, and when it is deep the motor cannot turn them (EST)
-    let hop = 0, mid = 0; for (const b of sim.rocks) if (b.x < 760) { if (b.y < PAIR[0].y - 60) hop += b.rock.A; else if (b.y > PAIR[0].y + 60 && b.y < PAIR[1].y) mid += b.rock.A; } M.mid = mid / 60000; { const e = (M.due || 0) * Math.min(1, dt * 2.5); M.due = (M.due || 0) - e; M.pendingJ += e; }   // (the work of a crack is spread over the half second the stone is on its way through)
+    let hop = 0, mid = 0; for (const b of sim.rocks) if (b.x < 760) { if (b.y < PAIR[0].y - 60) hop += b.rock.A; else if (b.y > PAIR[0].y + 60 && b.y < PAIR[1].y) mid += b.rock.A; } M.mid = mid / 60000; { const e = (M.due || 0) * Math.min(1, M.w * 0.5 * dt); M.due = (M.due || 0) - e; M.pendingJ += e; }   // (the work of a crack is spread over the third of a turn the stone is on its way through)
     M.hop = Math.max(hop / 62000, M.mid * 0.8);
     M.feedOk = M.w > (sim.pile && !M.starting ? 0.05 : 0.8) * set; setGaps(sim); if (M.state === 'trip' && sim.kit.hydro) for (const p of M.pairs) p.ov = 90;   // (the cylinders let go of a packed crusher: the rolls go apart, and what lay between them falls through. He starts it himself)
     for (const p of M.pairs) {
