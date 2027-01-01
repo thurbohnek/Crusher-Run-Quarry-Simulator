@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – ekte stein overalt, riktig siktekurve, halv pris, prøvetid (beta)
+- **Halv pris** (listepris) på PE-600, sikteverket, early, autogrease, vfd, lights, dust og detector. Det som alt er kjøpt, beholder verdien i lån, innbytte og salg (`was`, `s.dear`, `healCut`).
+- **Prøvetid:** en knuser kan leveres tilbake etter ett skift for 5 % av prisen, gratis før første skift. Den gamle maskinen fra innbyttet kommer tilbake. Én gang per maskin (`trialOf`, `giveBack`, `test/trial_test.js`).
+- **Gyratory:** tippested også på høyre side. Bilen velger siden med minst stein. Bommen til hydraulikkhammeren står bak.
+- **Konus:** dumperlasset er ekte stein som sklir ut. Er siloen full, blir resten liggende i skuffa til det er plass.
+- **Ingen stein settes tilbake av koden** i konus, gyratory, sizer, hammerknuser, firevalse og kjeft. Det som faller utenfor, blir liggende.
+- **Siktekurve:** impact crusher ga for grovt (bare 49 % under 16 mm; tabellen sier 63 %). Alle knusere gir nå korn i alle størrelser, også 4–32 mm, som nesten manglet. Impact crusher kan ikke lenger gi «Shot rock» av 63/120.
+
 ## 1.1.2027 – løftebolt når kjettingen ikke får plass (beta)
 - Kjetting på en stein som ligger for dypt, eller som har stein over seg: det bores et hull der spilleren peker (4 s), en bolt med øye settes i, og kroken tar i den (`hand.js`, `liftStart`, `boltAt`). Maskinen må stå, og steinen må være minst 20 cm.
 - Steinen henger i bolten og svinger med sin egen vekt. Den må fortsatt dytte seg fri av steinene rundt; sitter den fast, slipper kroken etter 5 s uten bevegelse, som før.

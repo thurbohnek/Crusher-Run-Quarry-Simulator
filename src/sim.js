@@ -107,12 +107,15 @@ class Sim {
     if (this.pry && this.pry.b === b) this.pry = null;
     if (this.lift && this.lift.b === b) this.lift = null;
   }
+  // mm: the smallest piece that stays a body, and so the biggest that is among the chips
+  chipTop(minA) { return 2 * Math.sqrt(minA / Math.PI) * this.mmpx; }
   // replace a rock by fragments (cells in its local frame)
   fragment(b, cells, o = {}) {
     const r = b.rock; if (b.dead || !cells || cells.length < 2) return null;
     const c = Math.cos(b.a), s = Math.sin(b.a), vx = b.vx, vy = b.vy, w = b.w;
     this.removeRock(b);
     const minA = this.rocks.length > 110 ? 1100 : this.rocks.length > 80 ? 800 : 560;
+    const top = this.chipTop(minA); if (o.chips) o = Object.assign({}, o, { finesKg: r.mass * (o.share || 1) * Rocks.chipShare(o.finesKg / r.mass / (o.share || 1), top, o.chips === true ? undefined : o.chips) });
     const out = []; let massOut = 0;
     cells.sort((p, q) => Math.abs(Poly.area(q)) - Math.abs(Poly.area(p)));
     // the pieces can never weigh more than the stone (minus the fines it gives)
@@ -168,7 +171,7 @@ class Sim {
     }
     // true fines (dust and grit) from the crushed zone
     if (o.finesKg > 0) {
-      for (let i = 0; i < 5; i++) this.addPart(fx + (this.rng() - .5) * 16, fy + (this.rng() - .5) * 16, (this.rng() - .5) * 300, -this.rng() * 200, o.finesKg / 5, this.rng.range(0.3, 6), r.mat, r.passed);
+      for (let i = 0; i < 5; i++) this.addPart(fx + (this.rng() - .5) * 16, fy + (this.rng() - .5) * 16, (this.rng() - .5) * 300, -this.rng() * 200, o.finesKg / 5, o.chips ? Rocks.chipMm(this.rng, top) : this.rng.range(0.3, 6), r.mat, r.passed);
     }
     return out;
   }
@@ -305,7 +308,7 @@ class Sim {
     const fz = { x: (info.cm.x + info.cf.x) / 2, y: (info.cm.y + info.cf.y) / 2 };
     this.emit('crush', { x: b.x, y: b.y, size: r.De, mass: r.mass, mat: mat.key, E });
     this.emit('dust', { x: fz.x, y: fz.y, amount: 0.4 + r.mass * fines * 2, mat: mat.key });
-    const kids = this.fragment(b, cells, { from: fz, kick: 20 + 6 * ratio, lift: 0.1, spin: 1, fz, finesKg: r.mass * fines }); this._src = null; return kids;
+    const kids = this.fragment(b, cells, { from: fz, kick: 20 + 6 * ratio, lift: 0.1, spin: 1, fz, finesKg: r.mass * fines, chips: true }); this._src = null; return kids;
   }
 
   // slow wear by rubbing against the plates: a thin skin comes off at the contact(s) as grit
@@ -381,7 +384,7 @@ class Sim {
     this.emit('chip', { x: info.cm.x, y: info.cm.y, size: r.De * Math.sqrt(share), mass: r.mass * share, mat: mat.key });
     this.emit('dust', { x: info.cm.x, y: info.cm.y, amount: 0.2 + fines * 3, mat: mat.key });
     this.emit('dust', { x: info.cf.x, y: info.cf.y, amount: 0.15 + fines * 2, mat: mat.key });
-    const kids = this.fragment(b, cells, { keep: true, from: fz, kick: 25, lift: 0.2, spin: 1, fz, finesKg: fines });
+    const kids = this.fragment(b, cells, { keep: true, from: fz, kick: 25, lift: 0.2, spin: 1, fz, finesKg: fines, chips: true, share });
     if (kids && kids[0]) {
       const nr = kids[0].rock; nr.dmg = Math.min(1.5, r.dmg * 0.85 / 0.85 + 0.18 + 0.1 * this.rng());
     }
@@ -405,7 +408,7 @@ class Sim {
   // (same material, source, size class and kind): the mass stays in the plant and is counted when it passes.
   mergeGrains(target) {
     const P = this.parts, cs = 12, H = new Map(), key = (x, y) => Math.floor(x / cs) * 8192 + Math.floor(y / cs);
-    const like = (p) => p.st === 0 && !p.passed && !p.grizzly && !p.chunk;
+    const like = (p) => p.st === 0 && !(p.hid > 0) && !p.passed && !p.grizzly && !p.chunk;
     for (const p of P) if (like(p)) { const k = key(p.x, p.y); let a = H.get(k); if (!a) H.set(k, a = []); a.push(p); }
     let n = P.length;
     for (const p of P) {   // oldest first
@@ -439,12 +442,14 @@ class Sim {
       for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx * 4096 + gy; let l = G.get(k); if (!l) { l = free[used] || (free[used] = []); used++; l.length = 0; G.set(k, l); } l.push(s); }
     }
   }
+  static chuteT(h, g) { return Math.sqrt(2 * Math.max(20, h) / g) * 1.3; }   // s: down a steep chute, h units
   partStep(dt) {
     const G = this.grid, cs = 48, g = this.g, MG = Machine.G;
     this.buildGrid();
     const bx0 = MG.BELT_X0, bx1 = MG.BELT_X1;
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
+      if (p.hid > 0) { if ((p.hid -= dt) <= 0) [p.st, p.x, p.y, p.vx, p.vy] = p.to; continue; }   // on its way down the chute behind the front wall, out of sight: it takes the time the fall takes
       if (p.st === 1) {   // riding the crusher belt towards the stacker
         p.x -= this.beltV * dt;
         if (p.x < bx0 + 10) {
@@ -491,9 +496,9 @@ class Sim {
         // grizzly bars at the discharge end of the feeder: fines drop through and bypass the jaw onto the belt
         if (s.tag === 'feeder' && p.x < MG.FEED.x0 + 160 && this.up.scalper) {
           // scalper: the grizzly fines (soil, sand, grit) go down a chute to their own pile instead of into the product
-          p.st = 5; p.x = 1150 + this.rng() * 30; p.y = 880; p.vx = 120 + this.rng() * 160; p.vy = 60; p.passed = true; p.src = 'scalp'; break;
+          p.hid = Sim.chuteT(880 - p.y, g); p.x = p.y = -1e5; p.to = [5, 1150 + this.rng() * 30, 880, 120 + this.rng() * 160, 60]; p.passed = true; p.src = 'scalp'; break;
         }
-        if (s.tag === 'feeder' && p.x < MG.FEED.x0 + 160) { p.x = MG.BELT_X1 - 30 + this.rng() * 20; p.y = MG.BELT_Y - 60; p.vx = -20; p.vy = 0; p.passed = true; p.grizzly = true; break; }
+        if (s.tag === 'feeder' && p.x < MG.FEED.x0 + 160) { p.hid = Sim.chuteT(MG.BELT_Y - 60 - p.y, g); p.x = p.y = -1e5; p.to = [0, MG.BELT_X1 - 30 + this.rng() * 20, MG.BELT_Y - 60, -20, 180]; p.passed = true; p.grizzly = true; break; }
         if (s.tag === 'belt' && n.y < -0.7) { p.st = 1; p.y = MG.BELT_Y - p.r - this.rng() * 2; p.passed = true; break; }
       }
       { // grains that slipped off behind or under the feeder are shovelled back onto it

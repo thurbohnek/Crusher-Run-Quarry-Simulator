@@ -2835,4 +2835,11 @@ texts: {
 'Ready in the plant': 'Pronto na planta',
 'Crushes the coarse stone again': 'Brita de novo a pedra grossa',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Não há espaço para uma corrente. Furando para um parafuso de içamento …',
+'Return it': 'Devolver',
+'Yes, return it': 'Sim, devolver',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': 'Não gostou? Devolva depois de um turno e perca só 5% do preço.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'Em teste: você pode devolver agora, antes do próximo turno. A taxa é de {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'Em teste: trabalhe um turno com ele. Se não gostar, devolva e perca só 5% do preço.',
+'You get your {0} back.': 'Você recebe seu {0} de volta.',
+'{0} returned. You got {1} back.': '{0} devolvido. Você recebeu {1} de volta.',
 } });

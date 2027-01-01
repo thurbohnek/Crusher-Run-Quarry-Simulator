@@ -132,6 +132,7 @@ un += 0.35 * clamp((M.rot - 0.5) / 0.5, 0, 1); M.vib += (un * (M.w / M.wR) ** 2 
     }
     M.th += dth;
   }
+  const BOND = 0.35;   // so that what comes out follows a maker's table (docs/KNUSER-STANDARD.md): hard rock, 33 m/s and 38 mm, gives 28 % under 4.75, 63 % under 16, 88 % under 32 mm. It was 0.6: too coarse
   const VMAX = 4600;                                       // px/s a stone may fly in the picture (the engine stops at 6000)
   function throwAt(b, vt, tx, ty, nx, ny, out) { const v = vt * 1000 / T.mmpx, e = Math.min(v, VMAX); b.vx = (tx + nx * out) * e; b.vy = (ty + ny * out) * e; b.rock.vk = v / e; }
   function strike(sim, b, i, q, period) {
@@ -154,7 +155,7 @@ un += 0.35 * clamp((M.rot - 0.5) / 0.5, 0, 1); M.vib += (un * (M.w / M.wR) ** 2 
   }
   // blow energy adds up in a stone until it is enough to halve it (Bond); a hard blow gives more and smaller pieces
   function hurt(sim, b, E, x, y, need, dust) {
-    const r = b.rock; r.dmgJ = (r.dmgJ || 0) + E; const N = 0.6 * need * clamp(r.De / 130, 0.4, 1) * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5);   // (many small blows to a small stone that is not followed one by one)
+    const r = b.rock; r.dmgJ = (r.dmgJ || 0) + E; const N = BOND * need * clamp(r.De / 130, 0.4, 1) * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5);   // (many small blows to a small stone that is not followed one by one)
     if (r.dmgJ < N) { if (r.dmgJ > N * 0.45 && r.stage === 0 && r.De > 90) { r.stage = 1; sim.crackRock(b, Math.atan2(b.y - y, b.x - x)); } return false; }
     const big = clamp(r.De / 150, 0.6, 1.6), K = clamp(Math.round(1.6 + Math.sqrt(r.dmgJ / N) * 1.25 * big), 2, 7), vk = r.vk;
     const kids = sim.shatter(b, K, x, y, { fines: clamp((0.018 + 0.012 * Math.min(4, r.dmgJ / N)) * (dust || 1), 0.01, 0.16), kick: 260, spin: 14, lift: 0 });

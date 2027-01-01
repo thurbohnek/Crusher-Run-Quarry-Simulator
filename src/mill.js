@@ -292,7 +292,7 @@ const Hammers = (() => {
   function hurt(sim, b, E, x, y, need) {
     const r = b.rock; r.dmgJ = (r.dmgJ || 0) + E; const N = 0.6 * need * clamp(r.De / 130, 0.4, 1) * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5);
     if (r.dmgJ < N) { if (r.dmgJ > N * 0.45 && r.stage === 0 && r.De > 70) { r.stage = 1; sim.crackRock(b, Math.atan2(b.y - y, b.x - x)); } return false; }
-    const K = clamp(Math.round(1.6 + Math.sqrt(r.dmgJ / N) * 1.25 * clamp(r.De / 110, 0.6, 1.5)), 2, 7), vk = r.vk, fT = r.freeT, kids = sim.shatter(b, K, x, y, { fines: clamp(0.02 + 0.012 * Math.min(4, r.dmgJ / N), 0.01, 0.09), kick: 220, spin: 12, lift: 0 });
+    const K = clamp(Math.round(1.6 + Math.sqrt(r.dmgJ / N) * 1.25 * clamp(r.De / 110, 0.6, 1.5)), 2, 7), vk = r.vk, fT = r.freeT, kids = sim.shatter(b, K, x, y, { fines: clamp(0.05 + 0.02 * Math.min(4, r.dmgJ / N), 0.01, 0.13), chips: 0.34, kick: 220, spin: 12, lift: 0 });
     if (kids) for (const k of kids) { k.rock.vk = vk; k.rock.freeT = fT; k.w = clamp(k.w, -22, 22); } return true;
   }
   // steel does not break and does not go through the grate: it goes round and hammers on everything until he stops and lifts it out. Each blow cracks the hammer that gives it a little more

@@ -87,7 +87,7 @@ const Rolls = (() => {
         if (r.crushT < 1) continue;
         const g = (p.gap + p.open) * T.mmpx, K = clamp(Math.round((p.k ? 1.7 : 0.9) + r.De / Math.max(20, g) * 1.15), 2, 7); M.cnt.nip++; M.due = (M.due || 0) + 0.6 * T.work * Rocks.bondJ(r.mat, r.mass, r.De, r.De * 0.5) * T.slices; wear(sim, p, r.mass, r.mat.ai);
         if (r.De > 170) { sim.shake = Math.max(sim.shake || 0, Math.min(2, r.De / 190)); sim.emit('snap', { x: (cl.x + cr.x) / 2, y: (cl.y + cr.y) / 2, mass: r.mass * 0.5, mat: r.mat.key }); if (r.De > 215) sim.emit('split', { x: cl.x, y: cl.y, mass: 30, mat: r.mat.key }); }
-        sim.shatter(w, K, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, { fines: p.k ? 0.07 : 0.025, kick: 45, spin: 2, lift: 0, dust: 0.3 });
+        sim.shatter(w, K, (cl.x + cr.x) / 2, (cl.y + cr.y) / 2, { fines: p.k ? 0.16 : 0.03, chips: 0.34, kick: 45, spin: 2, lift: 0, dust: 0.3 });
       }
       p.cake = Math.max(0, p.cake - dt * 0.012 * run01);   // the scrapers keep at it
     }

@@ -26,7 +26,7 @@ function loadFrom(read) {
 const NEW = loadFrom(f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'));
 const BASE = process.env.BASE || 'a34f647';
 let OLD = null; try { OLD = loadFrom(f => cp.execSync(`git show ${BASE}:src/${f}`, { cwd: path.join(__dirname, '..'), maxBuffer: 1 << 26 }).toString()); } catch (e) { console.log('     (no git baseline ' + BASE + ': ' + e.message.split('\n')[0] + ')'); }
-const { Career, UPGRADES, PRODUCTS, TIERS } = NEW;
+const { Career, UPGRADES, PRODUCTS, TIERS } = NEW; for (const u of UPGRADES.concat(TIERS)) if (u.was) u.price = u.was;   // (the first steps are at half price since 1.1.2027: trial_test.js. Here the rest of the books is compared)
 
 const fakeD = (t, more) => Object.assign({ tonnes: t, kg: t * 1000, hist: [0.1, 0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0, 0, 0, 0, 0].map(v => v * t), byMat: { granitt: t * 0.6, gneis: t * 0.4 }, kWh: t * 1.2,
   crushes: 0, blows: 0, spalls: 0, splits: 0, trips: 0, toggles: 0, reliefs: 0, clears: 0, rejectT: 0, bySrc: {}, steelOut: 0, scrap: 0, maxAmps: 0, fedT: t * 1.05, dumps: 0, jamT: 0, oversizeIn: 0, runT: 1000, idleT: 0, leftT: 0 }, more || {});
@@ -60,7 +60,7 @@ if (OLD) {
     }
     return out;
   };
-  const SAME = (x) => typeof x === 'string' ? x.replace(/,"k":"done"(?=\})/g, '').replace(/,?"cones":\{[^}]*\}/g, '').replace(/,?"cone":0/g, '').replace(/a cone or an impact crusher/g, 'a cone crusher').replace(/An impact crusher or a VSI makes/g, 'A bigger cone makes').replace(/An impact crusher or VSI makes|A VSI makes|A bigger cone or fresh plates make/g, 'X') : x;   // (changed on purpose 27.12.2026: several cones, impact crusher and VSI not for sale)
+  const SAME = (x) => typeof x === 'string' ? (x[0] === '{' && /"trial":/.test(x) ? (() => { const o = JSON.parse(x); delete o.trial; return JSON.stringify(o); })() : x).replace(/,"k":"done"(?=\})/g, '').replace(/,?"cones":\{[^}]*\}/g, '').replace(/,?"cone":0/g, '').replace(/"cut":1,/g, '').replace(/a cone or an impact crusher/g, 'a cone crusher').replace(/An impact crusher or a VSI makes/g, 'A bigger cone makes').replace(/An impact crusher or VSI makes|A VSI makes|A bigger cone or fresh plates make/g, 'X') : x;   // (changed on purpose 27.12.2026: several cones, impact crusher and VSI not for sale)
   const a = run(OLD).map(SAME), b = run(NEW).map(SAME);
   let diff = -1; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { diff = i; break; }
   ok(diff < 0, `old save, 45 shifts with orders, purchases, a new crusher and the grand project: identical to the code before (${BASE})` + (diff >= 0 ? `\n       first difference at ${diff}:\n       before ${String(a[diff]).slice(0, 300)}\n       now    ${String(b[diff]).slice(0, 300)}` : ''));

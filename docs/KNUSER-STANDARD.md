@@ -132,3 +132,23 @@ På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpning
 - Et verktøy vises bare ved en maskin der det har noe å gjøre. Der steinen alltid er liten (VSI), er det ingen slegge, spett eller kjetting. Det ekte arbeidet (åpne huset, tømme sjakta) har egen knapp (1.1.2027).
 - Mål alltid massebalansen over flere lass: det som går inn, skal være det som kommer ut og det som ligger i maskinen. En maskin som arver fra `Sim`, må ikke bruke navn `sim.js` bruker til noe annet (`outKg`: slagknuseren spiste sitt eget produkt om igjen, 1.1.2027).
 - En maskin som rister, stopper ikke av seg selv. Ristingen sliter rotoren til spilleren stopper den.
+
+## Hva som kommer ut (Ørjan, 1.1.2027)
+Det som kommer ut, skal følge tabellene fra produsentene. Mål med en lang kjøring ved laveste, midterste og høyeste innstilling.
+
+| Maskin | Skal være omtrent | Målt 1.1.2027 |
+|---|---|---|
+| Kjeft, gyratory | 75–90 % under åpen spalte, rundt halvparten under halve spalten, 20–30 % under en firedel | 90–99 %, 50–70 %, 18–39 % |
+| Konus | 75–85 % under spalten, 10–20 % under 4 mm | 83–94 %, 13–19 %. Ved trangeste spalte 58–70 % |
+| Impact crusher | Osborn, hard stein, 33 m/s, 38 mm: 28 % under 4,75, 63 % under 16, 88 % under 32, 100 % under 63 mm | 22–28, 60–66, 85–88, 99–100 % |
+| Hammerknuser, firevalse | alt under rist eller spalte og litt til, flest korn like under | som ventet |
+
+- Knust stein gir korn i **alle** størrelser, ikke bare støv: bruk `Rocks.chipShare` og `Rocks.chipMm`.
+- Ingenting kommer ut større enn haugen det ble matet fra.
+
+## Ingen stein flyttes av koden (Ørjan, 1.1.2027)
+- Lasset er ekte legemer fra bilen kommer, og de sklir ut av seg selv.
+- Stein som faller utenfor, ligger på bakken og går opp med neste lass, eller er tapt. Den settes aldri tilbake oppå eller inni maskinen.
+- Grus som går gjennom risten foran kjeften, bruker tiden fallet tar bak frontplata.
+- Sjekk ved å følge hver stein fra steg til steg: den skal aldri flytte seg lenger enn farten tilsier.
+

@@ -26,21 +26,22 @@
 
     // ============================================================ what stands still behind (part of the cached scene)
     // Each part is a picture of its own (plantNear); beyond them the ground and the wall go on as plain colour
-    const TOP = GG.TOP, GY0 = GG.GROUND, U = 1130 /* the floor under the crusher */, LR = GG.LRIM, RR = GG.RIM, XL = LR[0] - 260, XR = RR[0] + 250, BOT = 2130;
+    const TOP = GG.TOP, GY0 = GG.GROUND, U = 1130 /* the floor under the crusher */, LR = GG.LRIM, RR = GG.RIM, XL = LR[0] - 260, XR = RR[0] + 250, BOT = 2130, CULV = 1480;
     function near(g, sim) {
       swapCtx(g, () => { const g = ctx;
         g.fillStyle = lin(g, 0, GY0, 0, BOT + 500, [0, '#6b5a47'], [0.08, '#5a4c3d'], [0.2, '#504a44'], [0.6, '#3d3b3c'], [1, '#2a292d']); g.fillRect(-9000, GY0, 18000, 6000); g.fillStyle = lin(g, 0, TOP, 0, GY0, [0, '#a59d90'], [0.5, '#8a837a'], [1, '#6e6963']); g.fillRect(-9000, TOP + 4, XL + 9000, GY0 - TOP - 4);
-        plantNear('gyrN1', -2760, GY0 - 4, 1960, 2960, groundArt); plantNear('gyrN2', -2760, TOP - 14, XL + 4, GY0 + 2, rampArt); plantNear('gyrN3', -1000, -80, 1180, U + 130, () => houseArt(sim)); plantNear('gyrN4', -970, U - 10, 2700, GY0 + 40, underRoom); plantNear('gyrN5', XL - 10, -1100, XR + 480, 1280, wallsArt);
+        plantNear('gyrN1', -2760, GY0 - 4, 2960, 2960, groundArt); plantNear('gyrN2', -2760, TOP - 14, XL + 4, GY0 + 2, rampArt); g.fillStyle = lin(g, 0, TOP, 0, GY0, [0, '#a59d90'], [0.5, '#8a837a'], [1, '#6e6963']); g.fillRect(XR - 4, TOP + 4, 9000, CULV - TOP); g.fillStyle = '#17181e'; g.fillRect(XR - 70, CULV, 9000, GY0 - CULV);   // the tip road on the right: a deck on a wall, and under it the way out for the belt
+        plantNear('gyrN6', XR - 70, TOP - 14, 2960, GY0 + 2, rampRight); plantNear('gyrN3', -1000, -80, 1180, U + 130, () => houseArt(sim)); plantNear('gyrN4', -970, U - 10, 2700, GY0 + 40, underRoom); plantNear('gyrN5', XL - 10, -1100, XR + 480, 1280, wallsArt);
         plantNear('gyrHopper', -1010, -1130, 1130, 60, hopperFar, { light: 0.5, rimA: 0.4 }); plantNear('gyrBack', -700, -330, 700, 1240, () => back(sim), { light: 0.4, rimA: 0.35 });
       });
     }
     // the ground cut open: soil on top, then rock with its layers and cracks
     function groundArt() {
-      const g = ctx, gy = GY0, N = makeNoise(23), H = 1830; g.fillStyle = lin(g, 0, gy, 0, BOT + 500, [0, '#77654e'], [0.08, '#5f5040'], [0.2, '#565049'], [0.6, '#403e3f'], [1, '#2a292d']); g.fillRect(-2760, gy, 4720, H); g.fillStyle = pat('noise'); g.fillRect(-2760, gy, 4720, H);
-      for (const [n, c, a, b, q0, q1, k] of [[60, 'rgba(168,150,124,.5)', 0, 0.07, 5, 16, 0.7], [330, 'rgba(170,164,158,.1)', 0.07, 1, 14, 52, 0.32], [330, 'rgba(10,10,16,.2)', 0.07, 1, 14, 52, 0.32]]) { g.fillStyle = c; blobs(g, n, () => { const q = q0 + N.r() * q1; return [-2760 + N.r() * 4720, gy + 24 + lerp(a, b, N.r()) * H, q, q * k, (N.r() - 0.5) * 0.5]; }); }
-      for (let r = 0; r < 7; r++) { let x = -2760, y = gy + 260 + r * 230 + N.r() * 60; g.strokeStyle = r % 2 ? 'rgba(190,180,168,.09)' : 'rgba(8,8,14,.24)'; g.lineWidth = 10 + N.r() * 26; g.beginPath(); g.moveTo(x, y); while (x < 1960) { x += 130; y += (N.r() - 0.47) * 40; g.lineTo(x, y); } g.stroke(); }
-      g.strokeStyle = 'rgba(8,8,14,.4)'; for (let i = 0; i < 26; i++) { let x = -2760 + N.r() * 4700, y = gy + 190 + N.r() * 1500; g.lineWidth = 2.5 + N.r() * 4; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += 40 + N.r() * 80; y += (N.r() - 0.4) * 70; g.lineTo(x, y); } g.stroke(); }
-      g.fillStyle = lin(g, 0, gy + H - 420, 0, gy + H - 4, [0, 'rgba(42,41,45,0)'], [1, 'rgb(42,41,45)']); g.fillRect(-2760, gy + H - 420, 4720, 420);
+      const g = ctx, gy = GY0, N = makeNoise(23), H = 1830; g.fillStyle = lin(g, 0, gy, 0, BOT + 500, [0, '#77654e'], [0.08, '#5f5040'], [0.2, '#565049'], [0.6, '#403e3f'], [1, '#2a292d']); g.fillRect(-2760, gy, 5720, H); g.fillStyle = pat('noise'); g.fillRect(-2760, gy, 5720, H);
+      for (const [n, c, a, b, q0, q1, k] of [[73, 'rgba(168,150,124,.5)', 0, 0.07, 5, 16, 0.7], [400, 'rgba(170,164,158,.1)', 0.07, 1, 14, 52, 0.32], [400, 'rgba(10,10,16,.2)', 0.07, 1, 14, 52, 0.32]]) { g.fillStyle = c; blobs(g, n, () => { const q = q0 + N.r() * q1; return [-2760 + N.r() * 5720, gy + 24 + lerp(a, b, N.r()) * H, q, q * k, (N.r() - 0.5) * 0.5]; }); }
+      for (let r = 0; r < 7; r++) { let x = -2760, y = gy + 260 + r * 230 + N.r() * 60; g.strokeStyle = r % 2 ? 'rgba(190,180,168,.09)' : 'rgba(8,8,14,.24)'; g.lineWidth = 10 + N.r() * 26; g.beginPath(); g.moveTo(x, y); while (x < 2960) { x += 130; y += (N.r() - 0.47) * 40; g.lineTo(x, y); } g.stroke(); }
+      g.strokeStyle = 'rgba(8,8,14,.4)'; for (let i = 0; i < 26; i++) { let x = -2760 + N.r() * 5700, y = gy + 190 + N.r() * 1500; g.lineWidth = 2.5 + N.r() * 4; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += 40 + N.r() * 80; y += (N.r() - 0.4) * 70; g.lineTo(x, y); } g.stroke(); }
+      g.fillStyle = lin(g, 0, gy + H - 420, 0, gy + H - 4, [0, 'rgba(42,41,45,0)'], [1, 'rgb(42,41,45)']); g.fillRect(-2760, gy + H - 420, 5720, 420);
     }
     // the ramp the trucks come on: a wall of concrete panels with the fill behind it
     function rampArt() {
@@ -48,6 +49,12 @@
       const w = 300, h = 300; for (let r = 0, y = T + 44; y < gy; y += h, r++) for (let x = xl - (r % 2 ? w / 2 : 0) + (r % 2 ? w : 0); x > x0; x -= w) { const v = 0.05 + N.r() * 0.1, y1 = Math.min(y + h, gy); g.fillStyle = N.r() < 0.5 ? `rgba(255,248,232,${v})` : `rgba(20,20,34,${v})`; g.fillRect(x - w, y, w, y1 - y); g.fillStyle = 'rgba(18,18,26,.6)'; g.fillRect(x - w, y1 - 7, w, 7); g.fillRect(x - 6, y, 6, y1 - y); g.fillStyle = 'rgba(255,250,234,.38)'; g.fillRect(x - w, y, w, 5); g.fillRect(x - w, y, 4, y1 - y); if (N.r() < 0.5) { g.fillStyle = lin(g, 0, y, 0, y + 200, [0, 'rgba(56,46,40,.3)'], [1, 'rgba(56,46,40,0)']); g.fillRect(x - w + 30 + N.r() * 200, y, 8 + N.r() * 26, 200); } }
       g.fillStyle = lin(g, 0, T - 6, 0, T + 44, [0, '#a8977c'], [0.3, '#8b7a61'], [1, '#54493c']); g.fillRect(x0, T - 2, xl - x0 + 4, 46); g.fillStyle = 'rgba(255,240,206,.45)'; g.fillRect(x0, T - 2, xl - x0, 5); for (let i = 0; i < 200; i++) { const x = x0 + N.r() * (xl - x0), q = 3 + N.r() * 7; g.fillStyle = i % 2 ? 'rgba(200,186,160,.7)' : 'rgba(60,52,44,.6)'; g.fillRect(x, T + N.r() * 26, q * 1.5, q); }
       g.fillStyle = lin(g, 0, gy - 220, 0, gy, [0, 'rgba(150,128,98,0)'], [1, 'rgba(150,128,98,.45)']); g.fillRect(x0, gy - 220, xl - x0, 220);
+    }
+    // the same on the other side, with the opening for the belt under it
+    function rampRight() {
+      const g = ctx, gy = GY0; g.save(); g.translate(GG.MIRROR, 0); g.scale(-1, 1); rampArt(); g.restore();
+      g.fillStyle = lin(g, 0, CULV, 0, gy, [0, '#0e0f14'], [0.5, '#24252c'], [1, '#34333a']); g.fillRect(XR - 70, CULV, 1900, gy - CULV); conCut(g, [[XR - 4, CULV - 70], [2960, CULV - 70], [2960, CULV], [XR - 4, CULV]], 12);
+      for (const x of [1560, 2200, 2840]) conCut(g, [[x, CULV], [x + 70, CULV], [x + 70, gy], [x, gy]], x);
     }
     // the concrete house round the crusher: rear wall, lamps, walkways, the motor
     function houseArt(sim) {
@@ -68,8 +75,8 @@
     }
     // the front of the house: walls sawn through, and the blocks the crusher stands on
     function wallsArt() {
-      const g = ctx, T = TOP, gy = U, L = LR, R = RR, xl = XL, xr = XR, TH = GG.THROAT; conCut(g, [[L[0] - 24, T + 4], [xl, T + 4], [xl, gy + 60], [xl + 90, gy + 60], [xl + 90, 60], [-660, 60], [-660, TH[1] - 8], [-TH[0] - 24, TH[1] - 8], [L[0] - 24, L[1]]], 5); conCut(g, [[R[0] + 40, -1080], [xr, -1080], [xr, gy + 60], [xr - 90, gy + 60], [xr - 90, 60], [660, 60], [660, TH[1] - 8], [TH[0] + 24, TH[1] - 8], [R[0] + 24, R[1]]], 6);
-      rebar(g, xl + 34, T + 60, xl + 34, gy, 120); rebar(g, xr - 30, -1040, xr - 30, gy, 120); rebar(g, xl + 80, 26, -700, 26, 60); rebar(g, 700, 26, xr - 100, 26, 60);
+      const g = ctx, T = TOP, gy = U, L = LR, R = RR, xl = XL, xr = XR, TH = GG.THROAT; conCut(g, [[L[0] - 24, T + 4], [xl, T + 4], [xl, gy + 60], [xl + 90, gy + 60], [xl + 90, 60], [-660, 60], [-660, TH[1] - 8], [-TH[0] - 24, TH[1] - 8], [L[0] - 24, L[1]]], 5); conCut(g, [[R[0] + 24, T + 4], [xr, T + 4], [xr, gy + 60], [xr - 90, gy + 60], [xr - 90, 60], [660, 60], [660, TH[1] - 8], [TH[0] + 24, TH[1] - 8], [R[0] + 24, R[1]]], 6);
+      rebar(g, xl + 34, T + 60, xl + 34, gy, 120); rebar(g, xr - 30, T + 60, xr - 30, gy, 120); rebar(g, xl + 80, 26, -700, 26, 60); rebar(g, 700, 26, xr - 100, 26, 60);
       for (const s of [-1, 1]) conCut(g, mir([[500, 1174], [s > 0 ? XR - 40 : -XL - 40, 1174], [s > 0 ? XR - 40 : -XL - 40, 1262], [524, 1262]], s), 8 + s);
       cabin(g);
     }
@@ -83,7 +90,7 @@
     const xR = () => GG.RIM[0] + 250;
     // the operator's cabin on the far side of the hopper
     function cabin(g) {
-      const x = GG.RIM[0] + 190, y = -1080; beam(g, x - 40, y, x - 40, y - 60, 26, IRON); beam(g, x + 260, y - 60, x + 260, GG.GROUND, 34, IRON); g.fillStyle = 'rgba(4,7,18,.3)'; g.fillRect(x - 60, y - 60, 390, 16); box(g, x - 70, y - 76, 400, 20, IRON, 5); box(g, x - 60, y - 400, 360, 326, [226, 222, 210], 12); g.fillStyle = lin(g, x - 50, y - 380, x + 120, y - 170, [0, '#cfe4ee'], [0.45, '#6f97ab'], [0.5, '#a9c8d6'], [1, '#2d4654']); g.fillRect(x - 46, y - 372, 200, 190); g.fillRect(x + 176, y - 372, 96, 270); g.strokeStyle = '#2c3036'; g.lineWidth = 7; g.strokeRect(x - 46, y - 372, 200, 190); g.strokeRect(x + 176, y - 372, 96, 270); box(g, x - 84, y - 424, 408, 30, [206, 122, 34], 6); railing(g, x + 300, x + 420, y - 76, 150);
+      const x = GG.RIM[0] + 190, y = -1080; beam(g, x - 40, GG.TOP, x - 40, y - 60, 26, IRON); beam(g, x + 260, y - 60, x + 260, GG.TOP, 34, IRON); g.fillStyle = 'rgba(4,7,18,.3)'; g.fillRect(x - 60, y - 60, 390, 16); box(g, x - 70, y - 76, 400, 20, IRON, 5); box(g, x - 60, y - 400, 360, 326, [226, 222, 210], 12); g.fillStyle = lin(g, x - 50, y - 380, x + 120, y - 170, [0, '#cfe4ee'], [0.45, '#6f97ab'], [0.5, '#a9c8d6'], [1, '#2d4654']); g.fillRect(x - 46, y - 372, 200, 190); g.fillRect(x + 176, y - 372, 96, 270); g.strokeStyle = '#2c3036'; g.lineWidth = 7; g.strokeRect(x - 46, y - 372, 200, 190); g.strokeRect(x + 176, y - 372, 96, 270); box(g, x - 84, y - 424, 408, 30, [206, 122, 34], 6); railing(g, x + 300, x + 420, y - 76, 150);
     }
     // the hopper's far wall: worn plates in rows, and the concrete lip above
     function hopperFar() {
@@ -149,10 +156,10 @@
       void th; void p;
     }
     function hopperArt(s) {
-      const g = ctx, T = GG.THROAT, R = s > 0 ? GG.RIM : [-GG.LRIM[0], GG.LRIM[1]], up = s > 0 ? [R[0] + 20, -1080] : [R[0], GG.TOP - 26], q = (P) => mir(P, s), d = Math.hypot(R[0] - T[0], R[1] - T[1]), n = [-(R[1] - T[1]) / d * 40, (R[0] - T[0]) / d * 40];
-      const a = q([R])[0], b = q([[T[0], T[1] - 6]])[0]; pathOf(g, q([R, [T[0], T[1] - 6], [T[0] + n[0] * 1.6, T[1] - 6], [R[0] + n[0] * 1.6, R[1] + n[1] * 1.6]])); g.fillStyle = '#2e3138'; g.fill(); plates(g, a, b, [s * n[0], n[1]], 4, 31); plates(g, q([up])[0], a, [s * 40, 0], s > 0 ? 4 : 1, 32);
-      // the lip the wheels stop against, or the top of the wall across from it
-      if (s < 0) { const x = GG.LRIM[0]; box(g, x - 86, GG.TOP - 100, 84, 106, [238, 178, 30], 10); hazard(g, x - 84, GG.TOP - 66, 80, 44, 22); plantBolt(g, x - 70, GG.TOP - 84, 6); plantBolt(g, x - 18, GG.TOP - 84, 6); } else { box(g, up[0] - 6, -1100, 240, 26, CON, 7); hazard(g, up[0] - 4, -1074, 46, 20, 16); }
+      const g = ctx, T = GG.THROAT, R = s > 0 ? GG.RIM : [-GG.LRIM[0], GG.LRIM[1]], up = [R[0], GG.TOP - 26], q = (P) => mir(P, s), d = Math.hypot(R[0] - T[0], R[1] - T[1]), n = [-(R[1] - T[1]) / d * 40, (R[0] - T[0]) / d * 40];
+      const a = q([R])[0], b = q([[T[0], T[1] - 6]])[0]; pathOf(g, q([R, [T[0], T[1] - 6], [T[0] + n[0] * 1.6, T[1] - 6], [R[0] + n[0] * 1.6, R[1] + n[1] * 1.6]])); g.fillStyle = '#2e3138'; g.fill(); plates(g, a, b, [s * n[0], n[1]], 4, 31); plates(g, q([up])[0], a, [s * 40, 0], s > 0 ? 2 : 1, 32);
+      // the lip the wheels stop against, on both sides
+      { const x = s < 0 ? GG.LRIM[0] - 86 : GG.RIM[0] + 2; box(g, x, GG.TOP - 100, 84, 106, [238, 178, 30], 10); hazard(g, x + 2, GG.TOP - 66, 80, 44, 22); plantBolt(g, x + 16, GG.TOP - 84, 6); plantBolt(g, x + 68, GG.TOP - 84, 6); }
     }
     function hubArt(sim) {
       const g = ctx, p = sim.tier.paint[0], H = GG.HUB, P = [...H, ...H.slice(1).reverse().map(([x, y]) => [-x, y])];
@@ -183,7 +190,7 @@
 
     // ---------- the truck ----------
     const WH = 266, HI = GG.HINGE;
-    function truckArt(lorry) {   // chassis, cab and near fittings; 0,0 = the hinge of the body
+    function truckArt(lorry, R) {   // chassis, cab and near fittings; 0,0 = the hinge of the body
       const g = ctx, y = GG.TOP - HI[1], C = [236, 170, 30]; g.fillStyle = 'rgba(8,10,18,.4)'; g.fillRect(-1500, y - 20, 1500, 16);
       cast(g, [[80, 40], [80, 118], [-1180, 128], [-1240, 60], [-1240, 20], [-300, 24]], [52, 56, 64], 9); cyl(g, -900, 124, 240, 92, [70, 76, 84], false); box(g, -640, 122, 190, 120, [52, 56, 64], 8); for (const x of [-620, -560, -500]) { g.fillStyle = 'rgba(6,8,16,.5)'; g.fillRect(x, 130, 20, 100); }
       // hydraulic tank, steps, front
@@ -191,7 +198,7 @@
       // cab
       cast(g, [[-1250, -700], [-1520, -700], [-1580, -470], [-1580, -330], [-1230, -330]], C, 14); g.fillStyle = lin(g, -1560, -680, -1300, -380, [0, '#d8eaf2'], [0.42, '#7ba1b3'], [0.47, '#a8c6d3'], [1, '#1f3440']); pathOf(g, [[-1452, -668], [-1506, -668], [-1552, -470], [-1552, -388], [-1452, -388]]); g.fill(); g.strokeStyle = '#22262c'; g.lineWidth = 8; g.stroke(); pathOf(g, [[-1286, -668], [-1424, -668], [-1424, -388], [-1286, -388]]); g.fill(); g.stroke(); box(g, -1290, -350, 60, 18, IRON, 3);
       g.fillStyle = '#fff6d2'; for (const yy of [30, 74]) { g.beginPath(); g.ellipse(-1602, yy, 12, 17, 0, 0, TAU); g.fill(); } g.strokeStyle = '#e8b323'; g.lineWidth = 10; g.beginPath(); g.moveTo(-1602, -60); g.lineTo(-1660, 190); g.moveTo(-1500, 190); g.lineTo(-1540, 196); g.stroke(); box(g, -1640, 190, 420, 26, [40, 43, 50], 5);
-      g.fillStyle = '#24272d'; g.font = '700 92px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText(['15 t', '25 t', '40 t', '60 t'][lorry], -1400, 40); hazard(g, -1600, 150, 360, 30, 18);
+      g.fillStyle = '#24272d'; g.font = '700 92px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.save(); g.translate(-1400, 40); if (R) g.scale(-1, 1); g.fillText(['15 t', '25 t', '40 t', '60 t'][lorry], 0, 0); g.restore(); hazard(g, -1600, 150, 360, 30, 18);
       // mudguards
       for (const x of [-150, -1130]) { g.strokeStyle = '#1b1d22'; g.lineWidth = 26; g.beginPath(); g.arc(x, y - WH, WH + 26, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); }
     }
@@ -203,38 +210,38 @@
     }
     const wheelPic = () => { if (Look.on) LookM.wheelArt(ctx, 0, 0, WH, '#e0a020'); else { const g = ctx; for (const [r, c] of [[WH, '#1c1d20'], [WH * 0.9, '#2a2c30'], [WH * 0.52, '#d9a21c'], [WH * 0.4, '#a87a12'], [WH * 0.16, '#33363b']]) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); } } for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ctx.save(); ctx.rotate(a); ctx.fillStyle = '#0d0e10'; ctx.fillRect(WH - 20, -12, 21, 13); ctx.restore(); } };
     function truck(sim, L, weather) {
-      const t = sim.truck; if (!t) return; const g = ctx, k = GyrSim.LK[sim.lorry], ax = GG.TAIL[0], ay = GG.TOP, map = (x, y) => [ax + (x - ax) * k, ay + (y - ay) * k], size = () => { g.save(); g.translate(ax, ay); g.scale(k, k); g.translate(-ax, -ay); };   // (a smaller truck is the same drawing, smaller, with its wheels on the road and its tail over the hopper)
-      const X = HI[0] + t.x / k, Y = HI[1], y = GG.TOP - WH; if (hid(X - 700, -1500, 1500)) return; const sh = t.v ? Math.sin(sim.time * 26) * 3 : 0, c = Math.cos(t.bed), s = Math.sin(t.bed);
+      const t = sim.truck; if (!t) return; const g = ctx, R = t.side, flip = () => { if (R) { g.translate(GG.MIRROR, 0); g.scale(-1, 1); } }, k = GyrSim.LK[sim.lorry], ax = GG.TAIL[0], ay = GG.TOP, map = (x, y) => [ax + (x - ax) * k, ay + (y - ay) * k], size = () => { g.save(); flip(); g.translate(ax, ay); g.scale(k, k); g.translate(-ax, -ay); };   // (a smaller truck is the same drawing, smaller, with its wheels on the road and its tail over the hopper)
+      const X = HI[0] + t.x / k, Y = HI[1], y = GG.TOP - WH; if (hid(R ? GG.MIRROR - X + 700 : X - 700, -1500, 1500)) return; const sh = t.v ? Math.sin(sim.time * 26) * 3 : 0, c = Math.cos(t.bed), s = Math.sin(t.bed);
       size();   // shade on the road, the far wheels
       g.fillStyle = 'rgba(10,10,18,.42)'; g.beginPath(); g.ellipse(X - 660, GG.TOP + 6, 1060, 24, 0, 0, TAU); g.fill(); const an = t.x / k / WH, wheel = (x) => { g.save(); g.translate(X + x, y); g.rotate(an); plantSpr('gyrWheel', -WH - 4, -WH - 4, WH + 4, WH + 4, wheelPic, { light: 0 }); g.restore(); };
       // the tipping cylinder, seen under a raised body
       if (t.bed > 0.03) { const ax = X - 560, ay = Y + 70, bx = X - 760 * c + 40 * s, by = Y - 760 * s; for (const [k0, k1, w, q] of [[0, 1, 34, '#c9ced3'], [0, 0.62, 58, '#6f757e'], [0, 0.4, 74, '#444952']]) { g.strokeStyle = 'rgba(8,10,18,.8)'; g.lineWidth = w + 6; g.lineCap = 'butt'; g.beginPath(); g.moveTo(lerp(ax, bx, k0), lerp(ay, by, k0)); g.lineTo(lerp(ax, bx, k1), lerp(ay, by, k1)); g.stroke(); g.strokeStyle = q; g.lineWidth = w; g.stroke(); } }
-      g.save(); g.translate(X, Y + sh); plantSpr('gyrTruck', -1690, -730, 200, 480, () => truckArt(sim.lorry), { light: 0.6, rimA: 0.5, key: sim.lorry }); g.restore(); g.restore();
+      g.save(); g.translate(X, Y + sh); plantSpr(R ? 'gyrTruckR' : 'gyrTruck', -1690, -730, 200, 480, () => truckArt(sim.lorry, R), { light: 0.6, rimA: 0.5, key: sim.lorry }); g.restore(); g.restore();
       // the load lies between the far side and the near side of the body
-      for (const it of t.load) { if (it.b) { drawRock(it.b, L, weather); continue; } const u = HI[2] - it.s / k, v = -26 - it.h / k; [it.x, it.y] = map(X + u * c - v * s, Y + sh + u * s + v * c); drawRock({ x: it.x, y: it.y, a: it.a + t.bed, vx: 0, vy: 0, w: 0, rock: it.rock }, L, weather); }
+      for (const it of t.load) { if (it.b) { drawRock(it.b, L, weather); continue; } const u = HI[2] - it.s / k, v = -26 - it.h / k; [it.x, it.y] = map(X + u * c - v * s, Y + sh + u * s + v * c); if (R) it.x = GG.MIRROR - it.x; drawRock({ x: it.x, y: it.y, a: it.a + t.bed, vx: 0, vy: 0, w: 0, rock: it.rock }, L, weather); }
       size(); g.save(); g.translate(X, Y + sh); g.rotate(t.bed); plantSpr('gyrBed', -1730, -800, 240, 44, () => bedArt(sim), { light: 0.6, rimA: 0.6 }); g.restore(); wheel(-150); wheel(-1130);
       if (t.ph === 'dump' || t.ph === 'in') { const on = Math.sin(sim.time * 9) > 0; g.fillStyle = on ? '#ffb01f' : '#7a4a08'; g.fillRect(X - 1420, Y - 742, 60, 40); } g.restore();
     }
 
     // ---------- the rock breaker on the edge of the hopper ----------
-    function breaker(sim) {
+    function breaker(sim, far) {   // far: the post, the foot and the boom, on the far side of the hopper, behind a truck that tips there; then the stick and the hammer, in front
       const B = sim.brk, g = ctx, F = { x: GG.RIM[0] + 74, y: -1106 }, t = { x: B.x, y: B.y - B.hit * 16 }, w = { x: t.x + 34, y: t.y - 330 }, dx = w.x - F.x, dy = w.y - F.y, d = Math.hypot(dx, dy), a1 = 690, a2 = 670, q = Math.min(d, a1 + a2 - 4), al = Math.acos(clamp((a1 * a1 + q * q - a2 * a2) / (2 * a1 * q), -1, 1)), th = Math.atan2(dy, dx) + al, e = { x: F.x + Math.cos(th) * a1, y: F.y + Math.sin(th) * a1 }, ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x), len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y), Y = [240, 176, 26];
       const arm = (id, a, b, L, P, s = 1) => { g.save(); g.translate(a.x, a.y); g.rotate(ang(a, b)); g.scale(len(a, b) / L, s); plantSpr(id, -60, -70, L + 60, 70, () => { cast(ctx, P, Y, 12); for (const x of [0, L]) { ctx.fillStyle = '#2b2e35'; ctx.beginPath(); ctx.arc(x, 0, 24, 0, TAU); ctx.fill(); plantBolt(ctx, x, 0, 12); } }, { light: 0.6, rimA: 0.6 }); g.restore(); };
       const cylr = (a, b) => { for (const [k, c, w2] of [[1, '#14161b', 24], [1, '#d5d8db', 16], [0.58, '#14161b', 40], [0.58, '#5a606a', 32]]) { g.strokeStyle = c; g.lineWidth = w2; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(lerp(a.x, b.x, k), lerp(a.y, b.y, k)); g.stroke(); } };
-      plantSpr('gyrBrkFoot', F.x - 90, F.y - 60, F.x + 90, F.y + 40, () => { cast(ctx, [[F.x - 56, F.y - 40], [F.x + 56, F.y - 40], [F.x + 78, F.y + 8], [F.x - 78, F.y + 8]], IRON, 9); plantBolt(ctx, F.x - 52, F.y - 6, 7); plantBolt(ctx, F.x + 52, F.y - 6, 7); }, { light: 0.6 });
-      const m1 = { x: lerp(F.x, e.x, 0.62), y: lerp(F.y, e.y, 0.62) }; cylr({ x: F.x - 30, y: F.y + 4 }, m1); arm('gyrBoom', F, e, a1, [[-26, -30], [a1 * 0.45, -56], [a1 + 24, -26], [a1 + 24, 26], [a1 * 0.45, 40], [-26, 32]]); cylr({ x: lerp(F.x, e.x, 0.55), y: lerp(F.y, e.y, 0.55) - 40 }, { x: lerp(e.x, w.x, 0.3), y: lerp(e.y, w.y, 0.3) - 14 }); arm('gyrStick', e, w, a2, [[-24, -32], [a2 * 0.3, -38], [a2 + 20, -20], [a2 + 20, 20], [a2 * 0.3, 32], [-24, 30]]);
+      if (far) plantSpr('gyrBrkFoot', F.x - 90, F.y - 60, F.x + 90, GG.TOP + 4, () => { cast(ctx, [[F.x - 44, F.y], [F.x + 44, F.y], [F.x + 60, GG.TOP], [F.x - 60, GG.TOP]], [64, 70, 80], 12); cast(ctx, [[F.x - 56, F.y - 40], [F.x + 56, F.y - 40], [F.x + 78, F.y + 8], [F.x - 78, F.y + 8]], IRON, 9); plantBolt(ctx, F.x - 52, F.y - 6, 7); plantBolt(ctx, F.x + 52, F.y - 6, 7); }, { light: 0.6 });
+      const m1 = { x: lerp(F.x, e.x, 0.62), y: lerp(F.y, e.y, 0.62) }; if (far) { cylr({ x: F.x - 30, y: F.y + 4 }, m1); arm('gyrBoom', F, e, a1, [[-26, -30], [a1 * 0.45, -56], [a1 + 24, -26], [a1 + 24, 26], [a1 * 0.45, 40], [-26, 32]]); return; } cylr({ x: lerp(F.x, e.x, 0.55), y: lerp(F.y, e.y, 0.55) - 40 }, { x: lerp(e.x, w.x, 0.3), y: lerp(e.y, w.y, 0.3) - 14 }); arm('gyrStick', e, w, a2, [[-24, -32], [a2 * 0.3, -38], [a2 + 20, -20], [a2 + 20, 20], [a2 * 0.3, 32], [-24, 30]]);
       // the hammer
       g.save(); g.translate(t.x, t.y); g.rotate(ang(w, t) - Math.PI / 2); plantSpr('gyrHammer', -70, -350, 70, 10, () => { const g = ctx; cyl(g, -17, -130, 34, 100, [170, 174, 180]); pathOf(g, [[-17, -32], [17, -32], [4, 0], [-4, 0]]); g.fillStyle = '#cfd2d5'; g.fill(); cast(g, [[-48, -330], [48, -330], [52, -120], [-52, -120]], [64, 70, 80], 12); g.fillStyle = '#e9b11c'; g.fillRect(-49, -290, 98, 32); for (const y of [-220, -160]) { plantBolt(g, -32, y, 8); plantBolt(g, 32, y, 8); } }, { light: 0.6, rimA: 0.6 }); g.restore(); if (B.hit > 0.7) spark(t.x, t.y, 1);
     }
     function signs(sim) {   // the lamp for the trucks, on the far side of the hopper: green = tip
-      const g = ctx, x = -500, y = GG.LRIM[1] - 500, go = sim.level < 1.05 && sim.m.state === 'run'; g.fillStyle = '#3a3e45'; g.fillRect(x + 26, y + 120, 16, 276); g.fillStyle = '#1b1d21'; g.fillRect(x, y, 68, 132); g.fillStyle = go ? '#4a1c14' : '#ff4a2e'; g.beginPath(); g.arc(x + 34, y + 36, 22, 0, TAU); g.fill(); g.fillStyle = go ? '#7dff6a' : '#1d3b1a'; g.beginPath(); g.arc(x + 34, y + 94, 22, 0, TAU); g.fill();
+      const g = ctx, y = GG.LRIM[1] - 500, go = sim.level < 1.05 && sim.m.state === 'run'; for (const x of [-500, 622]) { g.fillStyle = '#3a3e45'; g.fillRect(x + 26, y + 120, 16, 276); g.fillStyle = '#1b1d21'; g.fillRect(x, y, 68, 132); g.fillStyle = go ? '#4a1c14' : '#ff4a2e'; g.beginPath(); g.arc(x + 34, y + 36, 22, 0, TAU); g.fill(); g.fillStyle = go ? '#7dff6a' : '#1d3b1a'; g.beginPath(); g.arc(x + 34, y + 94, 22, 0, TAU); g.fill(); }
     }
     function dyn(sim, P) {
       const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drawMan(sim, P.t || 0); drive(sim);
-      apron(sim); belt(sim, sim._run); signs(sim); truck(sim, L, w); const low = seen.y1 > 1180 ? sim.trap : []; drawRockShadows({ rocks: low.length ? sim.rocks.concat(low) : sim.rocks }, L);
+      apron(sim); belt(sim, sim._run); signs(sim); if (sim.has('breaker')) breaker(sim, 1); truck(sim, L, w); const low = seen.y1 > 1180 ? sim.trap : []; drawRockShadows({ rocks: low.length ? sim.rocks.concat(low) : sim.rocks }, L);
       for (const b of low) drawRock(b, L, w); for (const p of sim.fly) drawRock(p, L, w); drawGrains(sim.parts, L); pocket(sim);
       for (const b of sim.rocks) if (b.cat !== Sim.LOADCAT || !sim.truck) drawRock(b, L, w);   // (half over the tail: still painted behind the side of the body)
-      mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); if (sim.has('breaker')) breaker(sim); drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
+      mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); if (sim.has('breaker')) breaker(sim, 0); drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
     }
     return { near, dyn };
   })();

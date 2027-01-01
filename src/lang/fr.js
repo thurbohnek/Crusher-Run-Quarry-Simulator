@@ -2844,4 +2844,11 @@ texts: {
 'Ready in the plant': 'Prêt dans l’installation',
 'Crushes the coarse stone again': 'Reconcasse la pierre grossière',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Pas de place pour une chaîne. On perce un trou pour un boulon de levage …',
+'Return it': 'La rendre',
+'Yes, return it': 'Oui, la rendre',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': 'Pas satisfait ? Rendez-la après un poste et ne perdez que 5 % du prix.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'À l’essai : vous pouvez la rendre maintenant, avant le prochain poste. Les frais sont de {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'À l’essai : faites un poste avec. Si vous n’êtes pas satisfait, rendez-la et ne perdez que 5 % du prix.',
+'You get your {0} back.': 'Vous récupérez votre {0}.',
+'{0} returned. You got {1} back.': '{0} rendu. Vous avez récupéré {1}.',
 } });

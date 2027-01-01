@@ -2834,4 +2834,11 @@ texts: {
 'Ready in the plant': 'Pronto nell’impianto',
 'Crushes the coarse stone again': 'Frantuma di nuovo la pietra grossa',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Non c’è spazio per una catena. Si fora per un bullone di sollevamento …',
+'Return it': 'Restituisci',
+'Yes, return it': 'Sì, restituisci',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': 'Non ti convince? Restituiscilo dopo un turno e perdi solo il 5% del prezzo.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'In prova: puoi restituirlo adesso, prima del prossimo turno. Il costo è di {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'In prova: fai un turno con questo frantoio. Se non ti convince, restituiscilo e perdi solo il 5% del prezzo.',
+'You get your {0} back.': 'Riavrai il tuo {0}.',
+'{0} returned. You got {1} back.': '{0} restituito. Hai riavuto {1}.',
 } });

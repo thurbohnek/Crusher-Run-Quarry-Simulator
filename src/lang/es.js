@@ -2834,4 +2834,11 @@ texts: {
 'Ready in the plant': 'Lista en la planta',
 'Crushes the coarse stone again': 'Vuelve a triturar la piedra gruesa',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'No cabe una cadena alrededor. Se perfora un agujero para un perno de izado …',
+'Return it': 'Devolverla',
+'Yes, return it': 'Sí, devolverla',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': '¿No te convence? Devuélvela tras un turno y pierde solo el 5 % del precio.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'A prueba: puedes devolverla ahora, antes del próximo turno. El cargo es de {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'A prueba: trabaja un turno con ella. Si no te convence, devuélvela y pierde solo el 5 % del precio.',
+'You get your {0} back.': 'Recuperas tu {0}.',
+'{0} returned. You got {1} back.': '{0} devuelta. Has recuperado {1}.',
 } });

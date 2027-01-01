@@ -2842,4 +2842,11 @@ texts: {
 'Ready in the plant': 'Готова на участке',
 'Crushes the coarse stone again': 'Дробит крупный камень ещё раз',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Цепь не обвести. Сверлится отверстие под подъёмный болт …',
+'Return it': 'Вернуть',
+'Yes, return it': 'Да, вернуть',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': 'Не понравилась? Верните её после одной смены и потеряйте только 5 % цены.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'На пробу: можно вернуть сейчас, до следующей смены. Сбор: {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'На пробу: отработайте с ней одну смену. Если не понравится, верните её и потеряйте только 5 % цены.',
+'You get your {0} back.': 'Вы получите обратно свою {0}.',
+'{0} returned. You got {1} back.': 'Возвращено: {0}. Вам вернули {1}.',
 } });

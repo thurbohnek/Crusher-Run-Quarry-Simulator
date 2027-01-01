@@ -1948,4 +1948,11 @@ texts: {
 'Ready in the plant': 'Bereit im Werk',
 'Crushes the coarse stone again': 'Zerkleinert das grobe Gestein noch einmal',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Kein Platz für eine Kette. Ein Loch für einen Hebebolzen wird gebohrt …',
+'Return it': 'Zurückgeben',
+'Yes, return it': 'Ja, zurückgeben',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': 'Nicht zufrieden? Nach einer Schicht zurückgeben, und du verlierst nur 5 % des Preises.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'Auf Probe: Du kannst sie jetzt zurückgeben, vor der nächsten Schicht. Die Gebühr beträgt {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'Auf Probe: Fahre eine Schicht damit. Wenn du nicht zufrieden bist, gib sie zurück und verliere nur 5 % des Preises.',
+'You get your {0} back.': 'Du bekommst deine {0} zurück.',
+'{0} returned. You got {1} back.': '{0} zurückgegeben. Du hast {1} zurückbekommen.',
 } });

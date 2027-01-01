@@ -86,7 +86,7 @@ const Sizer = (() => {
   function snap(sim, b, at, x, y, u) {
     const M = sim.m, r = b.rock, g = M.gap * T.mmpx, big = r.De > 210, m = r.mass, K = clamp(Math.round(r.De / (g + 110)) + 1, 2, 4), mat = r.mat.key, sz = r.De; M.cnt.snap++;
     M.pendingJ += 0.071 * Rocks.bondJ(r.mat, m, r.De, r.De * 0.5) * T.slices; M.wear = Math.min(1.1, M.wear + m * sim.TLm / 1000 * (r.mat.ai + 0.02) / LIFE * 3.2);
-    sim.shatter(b, K, lerp(at.x, x, 0.4), lerp(at.y, y, 0.4), { fines: 0.012, kick: big ? 110 : 50, spin: 3, lift: 0, dust: 0.2 });
+    sim.shatter(b, K, lerp(at.x, x, 0.4), lerp(at.y, y, 0.4), { fines: 0.012, chips: true, kick: big ? 110 : 50, spin: 3, lift: 0, dust: 0.2 });
     if (big) { M.w *= 1 - 0.12 * u; M.peak = Math.max(M.peak, 0.5 + 0.7 * u); sim.emit('snap', { x: at.x, y: at.y, mass: m, size: sz, mat }); sim.emit('split', { x: at.x, y: at.y, mass: Math.min(m, 60), size: sz, mat }); sim.shake = Math.max(sim.shake || 0, Math.min(3.2, 0.6 + m / 60)); }
   }
   function grain() {}

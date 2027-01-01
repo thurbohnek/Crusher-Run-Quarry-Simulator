@@ -171,6 +171,10 @@ const Rocks = (() => {
   // sledge energy (J) a block can absorb before it splits along its cracks
   function hpJ(mat, De_mm) { const d = De_mm / 1000; return mat.is50 * 9000 * d * d + 40; }
   // Bond's law: energy (J) to break mass m (kg) from size F to P (mm)
+  // What comes off when a stone is crushed is not only dust: there are chips of every size, up to the smallest pieces that are followed one by one (top, mm). Crushed rock has
+  // about (x / top) ^ 0.6 of it under x. chipShare: the share of the stone for the same amount under 4 mm as `dust` gave when it was all 0-6 mm; chipMm: the size of one
+  function chipShare(dust, top, cap = 0.24) { return Math.min(cap, dust * 0.65 / Math.pow(Math.min(1, 4 / top), 0.6)); }
+  function chipMm(rng, top) { return Math.max(0.3, top * Math.pow(rng(), 1 / 0.6)); }
   function bondJ(mat, mkg, Fmm, Pmm) {
     const f = Math.max(Fmm, 1) * 1000, p = Math.max(Pmm, 0.5) * 1000;
     return Math.max(0, mat.wi * 3.6e6 * (mkg / 1000) * 10 * (1 / Math.sqrt(p) - 1 / Math.sqrt(f)));
@@ -409,7 +413,7 @@ const Rocks = (() => {
     r.cv = c; r.cvk = k; r.dirty = false;
   }
 
-  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, bucket, takeCanvas, giveCanvas, putSprite, tick, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
+  return { genBlockPoly, genLumpPoly, genSteelPoly, genTex, props, Fcrit, hpJ, bondJ, chipShare, chipMm, voronoiCells, lineCells, spallCells, renderSprite, releaseSprite, bucket, takeCanvas, giveCanvas, putSprite, tick, poolInfo: () => ({ px: poolPx, n: [...pool.values()].reduce((a, l) => a + l.length, 0) }) };
 })();
 // The stone a machine is given (docs/PLANT.md, part B). mm: what it is built for [smallest, biggest, (middle)], feed: { top } the biggest from the
 // stage before, or null. Never bigger than it can take; and never under a share of it (least), where the

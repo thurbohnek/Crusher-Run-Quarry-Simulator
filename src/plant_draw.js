@@ -441,7 +441,7 @@
       if (D.tilt > 0.03) { const a = D.tilt, ax = X - 760, ay = Y + 170, bx = X - 640 * Math.cos(a), by = Y - 640 * Math.sin(a) + 10; for (const [k1, w, c] of [[1, 30, '#c9ced3'], [0.55, 52, '#6f757e']]) { g.strokeStyle = 'rgba(8,10,18,.85)'; g.lineWidth = w + 7; g.lineCap = 'butt'; g.beginPath(); g.moveTo(ax, ay); g.lineTo(lerp(ax, bx, k1), lerp(ay, by, k1)); g.stroke(); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } }
       g.save(); g.translate(X, Y + sh); spr('coneDumper', -2360, -860, 160, DY + 30, dumperArt, { light: 0.6, rimA: 0.5 }); g.restore(); wheel(-420); wheel(-1830);
       g.save(); g.translate(X, Y + sh); g.rotate(D.tilt); spr('coneSkipF', -1260, -500, 100, 30, skipFar, { light: 0.3 }); g.restore();
-      for (const it of D.load) { const q = sim.skipPos(it); waitAny(it, q.x, q.y + sh, (it.a || 0) + D.tilt, L, wx); } unspot();
+      for (const it of D.load) { const q = it.b || sim.skipPos(it); waitAny(it, q.x + (D.w ? D.x : 0), q.y + sh, it.b ? q.a : it.a || 0, L, wx); } if (D.body && !D.w) for (const b of D.edge) waitAny(b.user, b.x, b.y, b.a, L, wx); unspot();   // (half over the lip: still behind the side of the skip)
       g.save(); g.translate(X, Y + sh); g.rotate(D.tilt); spr('coneSkip', -1260, -440, 110, 40, skipArt, { light: 0.6, rimA: 0.6 }); g.restore();
     }
     function level(sim) {   // the ultrasonic eye over the hopper
@@ -465,9 +465,9 @@
       const L = P.L, run = sim.time * sim.beltV; sim._run = (sim._run || 0) + P.dt * (sim.m.feedV ? sim.feedV : 0);
       waitReady(sim); if (o.product !== false) { piles(sim, L); product(sim, run); }
       drawBooth(sim, P.t || 0); gears(sim); bowlBack(sim);
-      const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = sim.skipPos(q); w.push(pose(q, c.x, c.y, (q.a || 0) + sim.loader.tilt)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
+      const all = sim.rocks, fly = sim.fly; ctx.save(); { const w = []; for (const b of sim.hop) if (b.user.rock) w.push(pose(b.user, b.x, b.y, b.a)); for (const q of sim.loader.load) if (q.rock) { const c = q.b || sim.skipPos(q); w.push(pose(q, c.x + (q.b && sim.loader.w ? sim.loader.x : 0), c.y, q.b ? c.a : q.a || 0)); } drawRockShadows({ rocks: all.concat(w) }, L); }   // (they are painted here too) ctx.restore();
       if (o.feed !== false) feed(sim, sim._run);
-      if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
+      if (o.feed !== false) { dumper(sim, L, P.weather); if (seen.y0 < CG.FEED_Y) { for (const b of sim.hop) if (!b.user.down && !b.user.edge) waitAny(b.user, b.x, b.y, b.a, L, P.weather); unspot(); spr('coneHop', -1830, -1560, -660, -720, hopFront, { light: 0.7, rimA: 0.5 }); } }
       drawMan(sim, P.t || 0);
       for (const b of fly) drawRock(b, L, P.weather); for (const b of all) chamberStone(b, L, P); unspot(); glintN = 0; if (!RC_X.chips) drawGrains(sim.parts, L); if (o.fx) o.fx();
       for (const b of all) if (b.rock.steel) steelMark(sim, b, L, P);

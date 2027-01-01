@@ -37,12 +37,12 @@ const UPGRADES = [
   { id: 'breaker', group: 'Equipment', name: 'Pedestal-mounted hydraulic breaker', price: 290000, desc: 'Fixed boom at the feed opening. Breaks oversize blocks and clears bridging while the crusher runs, with nobody swinging a sledgehammer.' },
   { id: 'breaker2', group: 'Equipment', name: 'Heavier hydraulic breaker (2,000 J)', price: 520000, desc: 'Bigger hammer and longer boom. Needed once the blocks are a metre across.' },
   { id: 'hydro', group: 'Equipment', name: 'Hydraulic setting and overload protection', price: 0, desc: 'Replaces the toggle plate and shims with cylinders. Passes steel and clears overloads automatically, and empties the chamber in seconds. Belongs to this crusher.', need: ['T1'] },
-  { id: 'vfd', group: 'Equipment', name: 'Frequency converter for the feeder', price: 38000, desc: 'Variable speed drive on the feeder motors. Replaces the five fixed steps with a slider, so you can set the feed rate to the millimetre per second.' },
-  { id: 'early', group: 'Equipment', name: 'Early start for the driver', price: 25000, desc: 'The driver starts at 06:00 and has the feeder and hopper loaded when you arrive. Crushing from the first minute. Costs half an hour extra pay per day.' },
-  { id: 'autogrease', group: 'Equipment', name: 'Automatic lubrication system', price: 32000, desc: 'A pump and lines to every bearing. The eccentric bearings get their grease every day without you remembering it. The grease itself still costs.' },
-  { id: 'lights', group: 'Equipment', name: 'Floodlight masts', price: 48000, desc: 'Two masts with LED floods over the hopper and the belt. Work in the dark: winter mornings, and overtime after sunset.' },
+  { id: 'vfd', group: 'Equipment', name: 'Frequency converter for the feeder', price: 19000, was: 38000, desc: 'Variable speed drive on the feeder motors. Replaces the five fixed steps with a slider, so you can set the feed rate to the millimetre per second.' },
+  { id: 'early', group: 'Equipment', name: 'Early start for the driver', price: 12500, was: 25000, desc: 'The driver starts at 06:00 and has the feeder and hopper loaded when you arrive. Crushing from the first minute. Costs half an hour extra pay per day.' },
+  { id: 'autogrease', group: 'Equipment', name: 'Automatic lubrication system', price: 16000, was: 32000, desc: 'A pump and lines to every bearing. The eccentric bearings get their grease every day without you remembering it. The grease itself still costs.' },
+  { id: 'lights', group: 'Equipment', name: 'Floodlight masts', price: 24000, was: 48000, desc: 'Two masts with LED floods over the hopper and the belt. Work in the dark: winter mornings, and overtime after sunset.' },
   { id: 'magnet', group: 'Equipment', name: 'Overband magnet', price: 95000, desc: 'Hangs over the belt under the crusher and lifts off steel that has gone through the jaw, so it does not end up in the delivery. The steel is sold as scrap.', note: (s) => s.tier >= 1 && !s.up.hydro ? 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, keep a spare plate in the Workshop, or buy the hydraulic overload protection.' : s.up.hydro ? '' : 'It sits after the jaw, so it cannot stop steel from snapping the toggle plate. Lift steel out with the chain or the pry bar before the jaw, and keep a spare plate in the Workshop.' },
-  { id: 'detector', group: 'Equipment', name: 'Metal detector on the feeder', price: 45000, desc: 'A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.' },
+  { id: 'detector', group: 'Equipment', name: 'Metal detector on the feeder', price: 22500, was: 45000, desc: 'A coil around the feeder, before the jaw. When steel comes along it stops the feeder and a lamp flashes: lift the steel out with the chain, and the feeder starts again by itself. This is what saves the toggle plate. Press + on the feeder if you want to let the steel through.' },
   { id: 'loader2', group: 'Equipment', name: 'Dump truck 25 t', price: 650000, desc: 'A dump truck instead of the tractor. Bigger loads, and the feeder stays full.', note: (s) => s.tier === 0 && s.up.loader > 1 ? 'Not in use now: the PE-400 gets the tractor.' : '' },
   { id: 'truck2', group: 'Equipment', name: 'Second truck and driver', price: 420000, desc: 'Two trucks on the haul road: one tips while the other is loading at the bench. The feed never waits for the haul. A bigger crusher needs it. Extra driver and diesel per day.' },
   { id: 'loader3', group: 'Equipment', name: 'Dump truck 40 t', price: 1450000, desc: 'A big dump truck for a big quarry and a big crusher.', note: (s) => Career.topJaw(s) < 2 ? 'You do not have a crusher it works with yet. It needs the PE-900 or bigger.' : s.tier < 2 ? 'It works with the PE-900 and bigger. A smaller crusher gets the smaller truck that suits it.' : '' },
@@ -51,10 +51,10 @@ const UPGRADES = [
   { id: 'blast', group: 'Quarry', name: 'Electronic detonators and new blast plan', price: 120000, desc: 'More even blasting: fewer oversize blocks, more rock that fits the jaw. Drilling and blasting costs a little more per tonne.' },
   { id: 'scalper', group: 'Quarry', name: 'Scalper (pre-screen under the grizzly)', price: 165000, desc: 'The soil, sand and grit that fall through the grizzly go down a chute to their own pile instead of into your product. Dirty loads no longer spoil the price; the scalpings are sold as cheap fill.' },
   { id: 'mobile', group: 'Quarry', name: 'Tracked chassis (mobile crusher)', price: 0, desc: 'Puts the jaw on crawler tracks so it walks to the face. Much shorter haul, about 40% less haulage cost, and you pick the bench you crush from. Belongs to this crusher.', need: ['T1'] },
-  { id: 'dust', group: 'Quarry', name: 'Water spray dust suppression', price: 65000, desc: 'Nozzles over the feed opening and the conveyor. Much less dust, fewer complaints from the neighbours.' },
+  { id: 'dust', group: 'Quarry', name: 'Water spray dust suppression', price: 32500, was: 65000, desc: 'Nozzles over the feed opening and the conveyor. Much less dust, fewer complaints from the neighbours.' },
   { id: 'sales', group: 'Plant', name: 'Sales office', price: 180000, desc: 'A part-time salesperson with a phone and a price list. One more request every day, and customers pay about 6% more. Costs a little per day.' },
   { id: 'stockloader', group: 'Plant', name: 'Wheel loader for the stockpile', price: 380000, desc: 'Loads customers\' trucks straight from the pile and keeps the stock area tidy. You can sell about half as much again at spot price, and the pile never grows over the plant. Driver and diesel cost per day.' },
-  { id: 'sikt', group: 'Plant', name: 'Screening plant (3 decks)', price: 420000, desc: 'Screens the product into 0/32, 32/63 and 63/120. Pays better than unscreened.' },
+  { id: 'sikt', group: 'Plant', name: 'Screening plant (3 decks)', price: 210000, was: 420000, desc: 'Screens the product into 0/32, 32/63 and 63/120. Pays better than unscreened.' },
   { id: 'kjegle', group: 'Plant', name: 'Cone crusher (secondary)', price: 1450000, desc: 'Crushes coarse material down to aggregate and chippings: 0/4, 4/8, 8/16 and 16/32. This is where the good prices are. Handles hard, abrasive rock with little wear.', need: ['sikt'] },
   { id: 'hsi', group: 'Plant', name: 'Impact crusher (HSI, secondary)', price: 980000, desc: 'Horizontal shaft impactor instead of a cone: blow bars throw the rock against aprons. Cubical chippings that pay about 7% more and a finer product. Cheap in marble and schist, but the blow bars wear fast in hard gneiss, granite and gabbro.', need: ['sikt'] },
   { id: 'vsi', group: 'Plant', name: 'VSI sand crusher (tertiary)', price: 1250000, desc: 'Vertical shaft impactor: rock-on-rock crushing of the fines into manufactured sand 0/2, the best paid product in the quarry. Takes part of the 0/4 and 4/8.', need: ['sec'] },
@@ -135,7 +135,7 @@ const Career = (() => {
 
   function newGame(company) {
     return {
-      v: VERSION, econ: ECON_NEW, company: company || 'Rockside Ltd', day: 1, money: 140000, loan: 0, rep: 40, seed: (Math.random() * 1e9) | 0,
+      v: VERSION, econ: ECON_NEW, cut: 1, company: company || 'Rockside Ltd', day: 1, money: 140000, loan: 0, rep: 40, seed: (Math.random() * 1e9) | 0,
       tier: 0, css: 70, plates0: 0.34, wearM: null, wearF: null, turnedM: false, turnedF: false,
       up: { breaker: 0, hydro: false, magnet: false, vfd: false, early: false, autogrease: false, lights: false, sales: false, stockloader: false, sikt: false, kjegle: false, loader: 0, blast: false, dust: false, lines: 0, truck2: false, scalper: false, mobile: false, hsi: false, vsi: false },
       blastPlan: 'normal', strip: false, bench: 'mixed',
@@ -178,7 +178,7 @@ const Career = (() => {
     if (!('econ' in s)) out.econ = 1;   // a company started before the longer economy keeps its prices and goals
     unpack(out);
     if (!healEstate(out)) return null;
-    healSta(out); healCone(out); healJaws(out); healCones(out);
+    healSta(out); healCone(out); healJaws(out); healCones(out); out.cut = s.cut; healCut(out);
     out.loan = Math.max(0, Math.round(out.loan || 0));   // loans are in whole units (older saves could hold a fraction)
     // a setting that is no setting (the button on an armourstone order could save null): the middle of this crusher's range
     { const [lo, hi] = TIERS[out.tier].css; if (!Number.isFinite(out.css) || out.css <= 0) out.css = Math.round((lo + hi) / 2 / 5) * 5; else out.css = clamp(out.css, lo, hi); }
@@ -286,7 +286,7 @@ const Career = (() => {
   // a cone shift to expect: { t, fed, prod }. cap: at most so many tonnes (default: what lies there)
   function coneT(s) { const c = s.coneRun; return c && c.size === coneSize(s) ? c.t : CONE_T[Math.max(0, coneSize(s))]; }
   function coneDay(s, cap) {
-    const c = s.coneRun, z = Math.max(0, coneSize(s)), sp = CONE_SPLIT[z], h = c && c.size === z ? c.hist : z > 5 ? FINE_HIST[z - 6] : z > 2 ? [0.18, 0.07, 0.13, 0.28, 0.32, 0.02, 0] : [sp[0], sp[1], sp[2], sp[3], 0.1, 0, 0].map((v, i) => i < 4 ? v * 0.9 : v), W = h.reduce((a, b) => a + b, 0) || 1;
+    const c = s.coneRun, z = Math.max(0, coneSize(s)), sp = CONE_SPLIT[z], h = c && c.size === z ? c.hist : z > 5 ? FINE_HIST[z - 6] : z > 2 ? [0.24, 0.16, 0.22, 0.25, 0.13, 0, 0] : [sp[0], sp[1], sp[2], sp[3], 0.1, 0, 0].map((v, i) => i < 4 ? v * 0.9 : v), W = h.reduce((a, b) => a + b, 0) || 1;
     const fed = {}; let left = Math.min(coneT(s), cap === undefined ? Infinity : cap), t = 0; for (const p of pilesFor(s)) { const q = Math.min(p.t, left); if (q > 0) { fed[p.key] = q; left -= q; t += q; } } if (cap !== undefined && cap !== Infinity) t = Math.min(coneT(s), cap);
     const D = { at: 'cone', tonnes: t, fed, hist: h.map(v => v / W * t) }; return { t, fed, D, prod: coneMade(s, D) };
   }
@@ -449,7 +449,7 @@ const Career = (() => {
   // pays a share of what you earned there on your last shifts. The save version stays 5: an older version of the game
   // reads the quarry you run as an ordinary company and carries s.estate along untouched (healEstate puts right what
   // it may have changed: it can move the company to another quarry).
-  const SITE = ['tier', 'jaws', 'css', 'gap0', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'up', 'blastPlan', 'strip', 'bench', 'spareToggle', 'guard', 'bearing', 'vbelt', 'greased', 'lastGrease',
+  const SITE = ['tier', 'jaws', 'cut', 'dear', 'trial', 'css', 'gap0', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'up', 'blastPlan', 'strip', 'bench', 'spareToggle', 'guard', 'bearing', 'vbelt', 'greased', 'lastGrease',
     'stock', 'contracts', 'offers', 'offersDay', 'frames', 'tender', 'prodAvg', 'lastHist', 'lastCss', 'lastMain', 'lastFI', 'carryT', 'armourSort', 'grand', 'feedMm', 'feedLv', 'oldKit', 'sta', 'at', 'coarse', 'pile', 'coneRun', 'bypass'];
   // never more than about a third of what playing there gives
   const MANAGERS = [{ name: 'Foreman', share: 0.15 }, { name: 'Quarry manager', share: 0.22, price: 2000000 }, { name: 'Manager and full crew', share: 0.3, price: 5000000 }];
@@ -525,7 +525,7 @@ const Career = (() => {
     for (const i in E.parked) {
       const x = E.parked[i];
       if (!QUARRIES[i] || !obj(x) || !TIERS[x.tier] || !obj(x.up) || !obj(x.stock) || !Array.isArray(x.contracts) || !Array.isArray(x.offers)) return false;
-      x.up = Object.assign(newGame().up, x.up); x.since = Number.isFinite(x.since) ? Math.min(x.since, s.day) : s.day; x.qT = Number.isFinite(x.qT) ? x.qT : 0; x.mgr = MANAGERS[x.mgr] ? x.mgr : 0; healSta(x); healCone(x); healJaws(x); healCones(x);
+      x.up = Object.assign(newGame().up, x.up); x.since = Number.isFinite(x.since) ? Math.min(x.since, s.day) : s.day; x.qT = Number.isFinite(x.qT) ? x.qT : 0; x.mgr = MANAGERS[x.mgr] ? x.mgr : 0; healSta(x); healCone(x); healJaws(x); healCones(x); healCut(x);
       x.net = Array.isArray(x.net) ? x.net.filter(Number.isFinite).slice(-NETS) : [];
     }
     const now = s.quarry || 0;
@@ -583,7 +583,7 @@ const Career = (() => {
     return ['k063', 'k090', 'k0120', 'k0250'];
   }
   // the secondary cone: the first one, the 250 kW and the 600 kW one. What it can take, and what it makes: 0/4, 4/8, 8/16, 16/32
-  const CONE_CAP = [1, 1.4, 2.8, 0.8, 1.25, 2.4, 0.65, 0.8], CONE_PAY = [1, 1.03, 1.08, 1.04, 1.06, 1.07, 1, 1], FINE_HIST = [[0.21, 0.28, 0.32, 0.19, 0, 0, 0], [0.06, 0.05, 0.14, 0.68, 0.07, 0, 0]], HSI_SPLIT = [0.26, 0.16, 0.27, 0.31], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24], [0.26, 0.16, 0.27, 0.31], [0.26, 0.16, 0.27, 0.31], [0.26, 0.17, 0.28, 0.29], [0.21, 0.28, 0.32, 0.19], [0.07, 0.07, 0.18, 0.68]], WASH_YIELD = 0.8;
+  const CONE_CAP = [1, 1.4, 2.8, 0.8, 1.25, 2.4, 0.65, 0.8], CONE_PAY = [1, 1.03, 1.08, 1.04, 1.06, 1.07, 1, 1], FINE_HIST = [[0.17, 0.22, 0.41, 0.2, 0, 0, 0], [0.06, 0.05, 0.14, 0.68, 0.07, 0, 0]], HSI_SPLIT = [0.26, 0.16, 0.27, 0.31], CONE_SPLIT = [[0.2, 0.14, 0.27, 0.39], [0.19, 0.17, 0.32, 0.32], [0.17, 0.25, 0.34, 0.24], [0.26, 0.16, 0.27, 0.31], [0.26, 0.16, 0.27, 0.31], [0.26, 0.17, 0.28, 0.29], [0.21, 0.28, 0.32, 0.19], [0.07, 0.07, 0.18, 0.68]], WASH_YIELD = 0.8;
   const SCREENED = ['f02', 'f04', 'f48', 'f816', 'f1632', 'f032', 'f3263', 'f63120', 'f120250'];
   const lineK = (s) => s.up.power ? 0.75 : 0.6;   // what an extra line makes of what you manage yourself
   // the big cones have a bypass: with plenty of chippings in stock they leave alone what orders and the market take of
@@ -866,14 +866,20 @@ const Career = (() => {
   // (no windfall in loans, trade-in or a rescue sale from the upgrade itself)
   const oldJaw = (s, t) => { const V = s.oldKit === false ? null : s.veteran; return !!V && (V.tier === t || (Array.isArray(V.jaws) && V.jaws.includes(t))); };   // a jaw from before the upgrade
   function paidK(s, id) { const V = s.oldKit === false ? null : s.veteran; return V && (id === 'tier' ? oldJaw(s, s.tier) : (V.owned || []).includes(id)) ? 1 : ek(s); }
-  function valueOf(s, u) { return listOf(s, u) / ek(s) * paidK(s, u.id) * (kitId(u.id) && owned(s, u.id) ? kitWorth(kitOf(s, u.id), kitId(u.id)) : 1); }
+  // Half price on the first steps (Ørjan, 1.1.2027). What he bought before that keeps the value he paid: s.dear names it, for loans, part exchange and a sale.
+  // Bought again, it is worth today's price. s.cut: this company has been through it
+  const isDear = (s, id) => Array.isArray(s.dear) && s.dear.includes(id);
+  function healCut(s) { if (s.cut) return; s.cut = 1; const D = UPGRADES.filter(u => u.was && owned(s, u.id)).map(u => u.id); for (const T of TIERS) if (T.was && hasJaw(s, T.id)) D.push('T' + T.id); if (D.length) s.dear = D; }
+  const notDear = (s, id) => { if (isDear(s, id)) { s.dear = s.dear.filter(x => x !== id); if (!s.dear.length) delete s.dear; } };
+  const jawCost = (s, id) => isDear(s, 'T' + id) ? TIERS[id].was : TIERS[id].price || 180000;
+  function valueOf(s, u) { return listOf(s, u) * (u.was && isDear(s, u.id) ? u.was / u.price : 1) / ek(s) * paidK(s, u.id) * (kitId(u.id) && owned(s, u.id) ? kitWorth(kitOf(s, u.id), kitId(u.id)) : 1); }
   // sizes of the same thing, small to big: only the biggest one stands there. One may be skipped: up.skip names those that were never
   // bought, so that nobody borrows on them or sells them
   const CHAINS = [['breaker', 'breaker2'], ['loader2', 'loader3', 'loader4']], CONE_OF = ['kjegle', 'cone1', 'cone2', ...HSI_IDS, ...FINE_IDS], chainOf = (id) => CHAINS.find(C => C.includes(id));
   const skipped = (up) => Array.isArray(up.skip) ? up.skip : [];
   function setSkip(up, L) { if (L.length) up.skip = L; else delete up.skip; }
   function bought(s, id) { return owned(s, id) && !skipped(s.up).includes(id); }
-  function tierValue(s) { return (TIERS[s.tier].price || 180000) * paidK(s, 'tier'); }
+  function tierValue(s) { return jawCost(s, s.tier) * paidK(s, 'tier'); }
   const hasJaw = (s, id) => s.tier === id || !!(s.jaws && s.jaws[id]), topJaw = (s) => Math.max(s.tier, ...Object.keys(s.jaws || {}).map(Number));
   // the jaw in use goes in part exchange for a bigger one, or he pays the full price and keeps both. For a smaller one it is always kept
   const jawTrade = (s, T) => T.id < s.tier || T.prim || isPrim(s.tier) ? 0 : jawWorth(s, s.tier);
@@ -882,7 +888,7 @@ const Career = (() => {
   function jawState(s, id) { const j = id === s.tier ? s : s.jaws && s.jaws[id]; if (j && isPrim(id)) return primLife(s, TIERS[id].prim); return j ? 0.45 * j.bearing + 0.35 * plateLife(j) + 0.2 * j.vbelt : 0; }
   function jawWorth(s, id) {
     const T = TIERS[id], own = id === s.tier ? s.up : s.jaws && s.jaws[id]; if (!T || !own) return 0;
-    const kit = (k) => valueOf(Object.assign({}, s, { tier: id }), UPGRADES.find(u => u.id === k)), cost = (T.price || 180000) * (oldJaw(s, id) ? 1 : ek(s));
+    const kit = (k) => valueOf(Object.assign({}, s, { tier: id }), UPGRADES.find(u => u.id === k)), cost = jawCost(s, id) * (oldJaw(s, id) ? 1 : ek(s));
     if (T.prim) return Math.round(cost * kitWorth(kitOf(s, T.prim), T.prim) * (0.35 + 0.25 * jawState(s, id)));
     if (!id) return Math.round(cost * TRADE);
     return Math.round((cost + (own.hydro && !T.hydroStd ? kit('hydro') : 0) + (own.mobile ? kit('mobile') : 0)) * (0.35 + 0.25 * clamp(jawState(s, id), 0, 1)));
@@ -900,7 +906,7 @@ const Career = (() => {
     return { orders: s.contracts.filter(c => !canFinish(s, c) && jawFor(s, c) !== null && jawFor(t, c) === null).length, lines: !!s.up.lines && lineJaw(s) === id };
   }
   function machineValue(s) {   // the machines at the quarry you run: those under a manager are not security for a loan
-    let v = tierValue(s); for (const k in s.jaws || {}) v += (TIERS[k].price || 180000) * (oldJaw(s, +k) ? 1 : ek(s)) + (s.jaws[k].mobile ? valueOf(Object.assign({}, s, { tier: +k }), UPGRADES.find(u => u.id === 'mobile')) * 0.6 : 0) + (s.jaws[k].hydro ? valueOf(Object.assign({}, s, { tier: +k }), UPGRADES.find(u => u.id === 'hydro')) * 0.6 : 0);
+    let v = tierValue(s); for (const k in s.jaws || {}) v += jawCost(s, +k) * (oldJaw(s, +k) ? 1 : ek(s)) + (s.jaws[k].mobile ? valueOf(Object.assign({}, s, { tier: +k }), UPGRADES.find(u => u.id === 'mobile')) * 0.6 : 0) + (s.jaws[k].hydro ? valueOf(Object.assign({}, s, { tier: +k }), UPGRADES.find(u => u.id === 'hydro')) * 0.6 : 0);
     for (const u of UPGRADES) if (bought(s, u.id)) v += valueOf(s, u) * 0.6;
     return v;
   }
@@ -992,7 +998,7 @@ const Career = (() => {
   }
   function buyKit(s, id, part) {
     const o = kitOffer(s, id, part); if (!o) return 'no'; if (!(s.money >= o.price)) return 'money';
-    s.money -= o.price; const K = kitOf(s, o.id); K[part] = true; setKit(s.up, o.id, KIT_OF[o.id].every(p => K[p]) ? null : K); if (prim(s) === o.id) s.up.hydro = K.hydro; s.stats.upgrades = (s.stats.upgrades || 0) + 1; return 'ok';
+    s.money -= o.price; const K = kitOf(s, o.id); K[part] = true; setKit(s.up, o.id, KIT_OF[o.id].every(p => K[p]) ? null : K); if (prim(s) === o.id) s.up.hydro = K.hydro; if (obj(s.trial) && ((/^T/.test(s.trial.id) ? TIERS[s.trial.id.slice(1)].prim : kitId(s.trial.id)) === o.id)) s.trial.paid += o.price; s.stats.upgrades = (s.stats.upgrades || 0) + 1; return 'ok';
   }
   // a cone takes the place of an impact crusher and the other way round: the old one is traded in like an old jaw, for half the new price at most
   function tradeOf(s, id, bare) {
@@ -1038,7 +1044,8 @@ const Career = (() => {
   // buys an item with everything it cannot do without, or nothing at all
   function buyUpgrade(s, id, bare) {
     const o = offer(s, id, bare); if (o.state !== 'buy' || /^T/.test(id)) return 'no'; if (!(s.money >= o.price)) return 'money';
-    const was = canOffer(s); s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id, bare); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
+    const was = canOffer(s), from = s.up.kjegle ? s.up.cone || 0 : null; s.money -= o.price; for (const p of o.parts) if (/^T/.test(p.id)) putTier(s, TIERS[+p.id[1]]); else { putUp(s, p.id, bare); s.stats.upgrades = (s.stats.upgrades || 0) + 1; }
+    if (CONE_OF.includes(id) && !o.trade) startTrial(s, id, o.parts[o.parts.length - 1].price, { from }); else if (s.trial && (id === 'hydro' || id === 'mobile') && s.trial.id === 'T' + s.tier) s.trial.paid += o.price;   // (what he puts on a machine on trial goes back with it)
     afterBuy(s, was); return 'ok';
   }
   function putUp(s, id, bare) {
@@ -1052,7 +1059,7 @@ const Career = (() => {
     else up[id] = true;
     if (m) { if (m === 'hsi' || m === 'cone') setKit(up, m === 'hsi' ? 'cone' : 'hsi', null); setKit(up, m, K); }
     setSkip(up, skip);
-    if (s.veteran && s.veteran.owned) s.veteran.owned = s.veteran.owned.filter(x => x !== id);   // bought again after a rescue: at today's price, with today's value and income
+    notDear(s, id); if (s.veteran && s.veteran.owned) s.veteran.owned = s.veteran.owned.filter(x => x !== id);   // bought again after a rescue: at today's price, with today's value and income
   }
   // any bigger crusher can be bought, not only the next one: whoever saves up may skip a size (to: the wanted tier)
   // What a gyratory or a sizer still lacks at his quarry, said on the card before he pays: [text]. It runs without, but not well (docs/PRIMARY.md)
@@ -1067,13 +1074,37 @@ const Career = (() => {
   const primFeed = (s) => Math.min(1, [0.3, 0.5, 0.75, 1][s.up.loader || 0] * (s.up.truck2 ? 1.5 : 0.75));
   function buyTier(s, to, keep, bare) {
     const next = to == null ? nextTier(s) : TIERS[to]; if (!next || hasJaw(s, next.id) || (next.econ && ek(s) < next.econ)) return 'no';
-    if (next.prim) { const p = offer(s, 'T' + next.id, bare); if (p.state !== 'buy') return 'no'; if (!(s.money >= p.price)) return 'money'; s.money -= p.price; setKit(s.up, next.prim, bare ? {} : null); if (s.sta) delete s.sta.set[next.prim]; putTier(s, next, true); return 'ok'; }   // (the jaw he has always stays his)
+    if (next.prim) { const p = offer(s, 'T' + next.id, bare); if (p.state !== 'buy') return 'no'; if (!(s.money >= p.price)) return 'money'; s.money -= p.price; const from = s.tier; setKit(s.up, next.prim, bare ? {} : null); if (s.sta) delete s.sta.set[next.prim]; putTier(s, next, true); startTrial(s, 'T' + next.id, p.price, { from }); return 'ok'; }   // (the jaw he has always stays his)
     const trade = keep ? 0 : jawTrade(s, next);
     const p = tierPrice(s, next) - trade; if (!(s.money >= p)) return 'money';
-    const was = canOffer(s); s.money -= p; putTier(s, next, keep); afterBuy(s, was); return 'ok';
+    const was = canOffer(s), from = s.tier, old = trade ? { tier: from, j: jawAsIs(s) } : null; s.money -= p; putTier(s, next, keep); startTrial(s, 'T' + next.id, p, { from, old }); afterBuy(s, was); return 'ok';
+  }
+  // ---------- on trial (Ørjan, 1.1.2027): a crusher he is not happy with goes back after one shift, for all but 5 % of what he paid (all of it if he has not run a shift). What went in part
+  // exchange comes back to him. Once for each machine: else the big ones could be hired for next to nothing
+  const TRIAL_FEE = 0.05, isCrusher = (id) => /^T/.test(id) || CONE_OF.includes(id);
+  function startTrial(s, id, paid, o) { if ((s.tried || []).includes(id)) { delete s.trial; return; } s.trial = Object.assign({ id, paid, days: s.stats.days || 0 }, o); }
+  const trialOpen = (s, id) => isCrusher(id) && !(s.tried || []).includes(id);
+  // what he gets for the machine id now, or null: { back, fee, used }
+  function trialOf(s, id) {
+    const t = s.trial; if (!obj(t) || t.id !== id || !(t.paid >= 0)) return null; const n = (s.stats.days || 0) - t.days; if (n > 1 || n < 0) return null;
+    if (/^T/.test(id) ? !hasJaw(s, +id.slice(1)) : !hasConeOf(s.up, CONE_OF.indexOf(id))) return null; const fee = n ? Math.round(t.paid * TRIAL_FEE / 100) * 100 : 0; return { back: t.paid - fee, fee, used: n, old: t.old ? t.old.tier : null };
+  }
+  function giveBack(s, id) {
+    const r = trialOf(s, id), t = s.trial; if (!r) return 'no';
+    if (/^T/.test(id)) {
+      const k = +id.slice(1), T = TIERS[k]; if (t.old) s.jaws = Object.assign({}, s.jaws, { [t.old.tier]: t.old.j });
+      if (s.tier === k) { const L = Object.keys(s.jaws || {}).map(Number).filter(x => x !== k), to = L.includes(t.from) ? t.from : Math.max(...L); if (!L.length || useJaw(s, to) !== 'ok') return 'no'; }
+      const o = Object.assign({}, s.jaws); delete o[k]; if (Object.keys(o).length) s.jaws = o; else delete s.jaws; if (T.prim) { setKit(s.up, T.prim, null); if (s.sta) delete s.sta.set[T.prim]; }
+    } else {
+      const i = CONE_OF.indexOf(id), up = s.up;
+      if ((up.cone || 0) === i) { const L = Object.keys(up.cones || {}).map(Number), to = L.includes(t.from) ? t.from : L[0]; if (to === undefined) { setKit(up, 'cone', null); if (s.sta && s.sta.set) { const q = Object.assign({}, s.sta.set); delete q.cone; s.sta = Object.assign({}, s.sta, { set: q }); } up.kjegle = false; up.cone = 0; delete up.cones; if (s.at === 'cone') delete s.at; } else useCone(s, to); }
+      if (up.cones) { const o = Object.assign({}, up.cones); delete o[i]; up.cones = o; }
+    }
+    s.money += r.back; delete s.trial; s.tried = (s.tried || []).concat(id); return 'ok';
   }
   // the jaw in use is put in the yard with everything on it
-  function stowJaw(s) { const j = { hydro: !!s.up.hydro, mobile: !!s.up.mobile, since: s.day, offDay: s.day, offers: s.offers.filter(o => !o.grand) }; for (const k of JAW) if (s[k] !== undefined) j[k] = s[k]; s.jaws = Object.assign({}, s.jaws, { [s.tier]: j }); }
+  const jawAsIs = (s) => { const j = { hydro: !!s.up.hydro, mobile: !!s.up.mobile, since: s.day, offDay: s.day, offers: s.offers.filter(o => !o.grand) }; for (const k of JAW) if (s[k] !== undefined) j[k] = s[k]; return j; };
+  function stowJaw(s) { s.jaws = Object.assign({}, s.jaws, { [s.tier]: jawAsIs(s) }); }
   // the requests on the desk were asked of a crusher of another size. Each jaw has its own; what was there the same day comes back as he left it, so changing
   // back and forth gives no new ones. The grand project stays where it is, and so do all orders he has taken
   const markHist = (s) => { for (const h of s.hist) if (h.jaw === undefined && h.at !== 'cone') h.jaw = s.tier; };   // the days before there were several: made with this one
@@ -1093,6 +1124,7 @@ const Career = (() => {
   // the other jaws that can fill an order he has taken, the biggest first (null: none)
   function jawFor(s, o) { for (const id of Object.keys(s.jaws || {}).map(Number).sort((a, b) => b - a)) { const v = asJaw(s, id); v.at = undefined; if (['ok', 'do'].includes(checklist(v, o, true).state)) return id; } return null; }
   function putTier(s, next, keep) {
+    notDear(s, 'T' + next.id);
     const V = s.veteran; if (V && V.tier === next.id) V.tier = null; if (V && Array.isArray(V.jaws)) V.jaws = V.jaws.filter(x => x !== next.id);   // bought again at today's price: today's value
     const stow = keep || next.id < s.tier || isPrim(s.tier); if (stow) { markHist(s); stowJaw(s); s.guard = 1; delete s.lastMain; delete s.carryT; s.greased = false; s.lastGrease = s.day - 1; s.blastPlan = 'normal'; s.prodAvg = 0; s.feedLv = 3; delete s.feedMm; delete s.lastHist; delete s.lastCss; }
     s.tier = next.id;
@@ -1303,7 +1335,7 @@ const Career = (() => {
     if (!CN && !PR) s.vbelt = Math.max(0, s.vbelt - 0.01 - Math.min(0.2, (D.slipT || 0) * 0.02));
     // stats
     { const h = s.hist.filter(h => (h.at === 'cone') === CN && (CN || h.jaw === undefined || h.jaw === s.tier)); rep.prevT = h.length ? h[h.length - 1].t : null; } rep.newBest = !CN && s.stats.days >= 1 && D.tonnes > s.stats.bestDay;
-    s.stats.totalT += (CN ? 0 : D.tonnes) + linesT + (D.armourT || 0); s.stats.totalKr += income; s.stats.days++; if (!CN) s.stats.bestDay = Math.max(s.stats.bestDay, D.tonnes);
+    s.stats.totalT += (CN ? 0 : D.tonnes) + linesT + (D.armourT || 0); s.stats.totalKr += income; s.stats.days++; if (obj(s.trial) && s.stats.days - s.trial.days > 1) delete s.trial; if (!CN) s.stats.bestDay = Math.max(s.stats.bestDay, D.tonnes);
     s.stats.crushes += D.crushes; s.stats.blows += D.blows; s.stats.splits = (s.stats.splits || 0) + (D.splits || 0) + (D.spalls || 0);
     if (!CN) s.prodAvg = s.prodAvg ? s.prodAvg * 0.7 + D.tonnes * 0.3 : D.tonnes;
     { const h = { day, t: Math.round(D.tonnes + linesT), net: Math.round(income - costs), money: Math.round(s.money) }; if (CN) h.at = 'cone'; else if (s.jaws || PR) h.jaw = s.tier; s.hist.push(h); }
@@ -1804,7 +1836,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, past, setPast, runAs, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, kindOf, secKind, secName, said, lacks, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, stockBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawKept, prim, primNeeds, primFeed, primLife, PRIM_T, spareJaw, pack, unpack, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, trialOf, trialOpen, giveBack, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawKept, prim, primNeeds, primFeed, primLife, PRIM_T, spareJaw, pack, unpack, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,

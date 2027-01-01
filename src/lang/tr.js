@@ -2790,4 +2790,11 @@ texts: {
 'Ready in the plant': 'Tesiste hazır',
 'Crushes the coarse stone again': 'İri taşı yeniden kırar',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Zincir için yer yok. Kaldırma cıvatası için delik açılıyor …',
+'Return it': 'İade et',
+'Yes, return it': 'Evet, iade et',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': 'Memnun değil misin? Bir vardiya sonra iade et, fiyatın yalnızca %5’ini kaybet.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'Denemede: şimdi, sonraki vardiyadan önce iade edebilirsin. Ücret {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'Denemede: onunla bir vardiya çalış. Memnun kalmazsan iade et, fiyatın yalnızca %5’ini kaybet.',
+'You get your {0} back.': '{0} makineni geri alırsın.',
+'{0} returned. You got {1} back.': '{0} iade edildi. {1} geri aldın.',
 } });

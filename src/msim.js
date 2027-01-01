@@ -109,6 +109,7 @@ class MachineSim extends Sim {
     if (b) { b.vx = dx > 60 ? 0 : -300; b.w = dx > 60 ? 0 : 3; this.emit('steelIn'); } return b;
   }
   deliver(kg, mm, mat, src, toPile) {
+    if (this.pile && !mat.steel) mm = Math.min(mm, this.pile.mm[1]);   // (nothing comes out bigger than the pile it was fed from: a slab that slipped through was counted as shot rock)
     if (mat.steel && this.face && this.face.magnet) { this.D.scrap++; this.emit('magnet', { x: Machine.G.BELT_X0 + 60, y: Machine.G.BELT_Y - 60 }); return; }   // (his overband magnet hangs over this belt too)
     super.deliver(kg, mm, mat, src, toPile); if (mat.steel) { this.steelKg = (this.steelKg || 0) + kg; return; }
     if (this.face) { const d = kg * this.K; this.grade12[Sim.sieveBin(mm)] += d; this.byMat[mat.key] = (this.byMat[mat.key] || 0) + d; }
@@ -180,8 +181,7 @@ class MachineSim extends Sim {
         else { this.leaks++; (this.leakAt || (this.leakAt = [])).push([b.x | 0, b.y | 0, r.De | 0, b.vx | 0, b.vy | 0]); b.x = r.ix = mod.home.x; b.y = r.iy = mod.home.y; b.vx = b.vy = 0; }
       }
       // over the back or the side of the feeder: it falls to the ground, and goes up again with the next truck (as at the jaw)
-      if (mod.real && !r.passed && (b.x > F.x0 + 120 && b.y > F.y0 + 60 || b.x > F.x1 + 20 && b.y > F.y1 + 120)) { this.outside(b); continue; }
-      if (!r.passed && b.x > F.x0 + 120 && b.y > F.y0 + 60) { b.x = F.x1 - 200; b.y = F.y1 - 200; b.vx = b.vy = 0; }
+      if (!r.passed && (b.x > F.x0 + 120 && b.y > F.y0 + 60 || b.x > F.x1 + 20 && b.y > F.y1 + 120)) { this.outside(b); continue; }
       if (r.passed && b.x < G.BELT_X0 + 10 && b.y > G.BELT_Y - 200) {
         this.removeRock(b); const sz = Sim.sieveSize(r.minW, r.De, r.th * this.mmpx);
         if (!r.steel) this.deliver(r.mass, sz, r.mat, 'rock', false); else this.deliver(r.mass, sz, r.mat);
@@ -231,8 +231,8 @@ class MachineSim extends Sim {
         const rx = p.vx - sx, ry = p.vy - sy, vn = rx * nn.x + ry * nn.y;
         if (vn < 0) { const tx = rx - vn * nn.x, ty = ry - vn * nn.y; p.vx = sx + tx * 0.8 - vn * nn.x * 0.2; p.vy = sy + ty * 0.8 - vn * nn.y * 0.2; }
       }
-      if (!p.passed && x0 < F.x0 && !mod.inside(this, p.x, p.y, 1)) { if (mod.inside(this, x0, y0, 1)) { p.x = x0; p.y = y0; p.vx *= -0.2; p.vy *= -0.2; } else if (mod.real) { this.outKg = (this.outKg || 0) + p.kg; P.splice(i, 1); continue; } else { p.x = mod.home.x + this.rng() * 30; p.y = mod.home.y; p.vx = p.vy = 0; } }
-      if (!p.passed && p.x > F.x0 + 60 && p.y > F.y0 + (F.y1 - F.y0) * (p.x - F.x0) / (F.x1 - F.x0) + 100) { if (mod.real) { this.outKg = (this.outKg || 0) + p.kg; P.splice(i, 1); continue; } p.x = F.x1 - 200; p.y = F.y1 - 120; p.vx = p.vy = 0; }
+      if (!p.passed && (x0 < F.x0 || x0 < F.x0 + 90 && y0 > F.y0 + 40) && !mod.inside(this, p.x, p.y, 1)) { if (mod.inside(this, x0, y0, 1)) { p.x = x0; p.y = y0; p.vx *= -0.2; p.vy *= -0.2; } else if (mod.inside(this, p.x, p.y - 12, 1) || mod.inside(this, p.x, p.y - 26, 1)) { p.y -= 3; p.vy = Math.min(p.vy, 0); } else { this.outKg = (this.outKg || 0) + p.kg; P.splice(i, 1); continue; } }   // (pressed into the lip under it: it comes up again. Outside: it lies on the ground and goes up with the next load. Nothing is put back in the middle of the machine)
+      if (!p.passed && p.x > F.x0 + 60 && p.y > F.y0 + (F.y1 - F.y0) * (p.x - F.x0) / (F.x1 - F.x0) + 100) { this.outKg = (this.outKg || 0) + p.kg; P.splice(i, 1); continue; }
       if (p.y > 1420) { this.deliver(p.kg, p.size, p.mat, p.src); P.splice(i, 1); }
     }
   }

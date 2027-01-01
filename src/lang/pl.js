@@ -2840,4 +2840,11 @@ texts: {
 'Ready in the plant': 'Gotowa w zakładzie',
 'Crushes the coarse stone again': 'Kruszy gruby kamień jeszcze raz',
 'No room for a chain round it. Drilling a hole for a lifting bolt …': 'Łańcuch się tu nie zmieści. Wiercony jest otwór pod śrubę do podnoszenia …',
+'Return it': 'Zwróć',
+'Yes, return it': 'Tak, zwróć',
+'Not happy with it? Return it after one shift and lose only 5% of the price.': 'Nie odpowiada ci? Zwróć ją po jednej zmianie i strać tylko 5% ceny.',
+'On trial: you can return it now, before the next shift. The fee is {0}.': 'Na próbę: możesz ją zwrócić teraz, przed następną zmianą. Opłata wynosi {0}.',
+'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'Na próbę: przepracuj z nią jedną zmianę. Jeśli ci nie odpowiada, zwróć ją i strać tylko 5% ceny.',
+'You get your {0} back.': 'Odzyskasz swój {0}.',
+'{0} returned. You got {1} back.': 'Zwrócono: {0}. Odzyskujesz {1}.',
 } });

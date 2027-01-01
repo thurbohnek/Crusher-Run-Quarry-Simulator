@@ -1190,11 +1190,12 @@
   // what is behind a row or a chip: all there is to know about it, and the choices
   function shopMore(id, o, two) {
     const cr = shopGroup(id) === 'cr', u = UPGRADES.find(x => x.id === (id === 'lines' ? 'line' : id)), T = /^T/.test(id) ? TIERS[+id.slice(1)] : null, pt = T && T.prim, say = cr ? crusherSay(id) : null, own = o.state === 'own', note = u && u.note && u.note(save), i = CONE_IDS.concat(HSI_IDS, FINE_IDS).indexOf(id);
-    const end = id === 'lines' ? '' : o.state === 'have' ? T && Career.jawKept(save, T.id) ? '' : `<button class="btn sm wide two" ${T ? `data-selljaw="${id.slice(1)}"` : `data-sellcone="${i}"`}><small>Sell it</small>${kr(T ? Career.jawWorth(save, T.id) : Career.coneWorth(save, i))}</button>` : two ? T && !pt ? jawBtns(o) : crusherBtns(id, o) : '';
+    const tr = own || o.state === 'have' ? Career.trialOf(save, id) : null;
+    const end = id === 'lines' ? '' : tr ? `<button class="btn sm wide two" data-giveback="${id}"><small>Return it</small>${kr(tr.back)}</button>` : o.state === 'have' ? T && Career.jawKept(save, T.id) ? '' : `<button class="btn sm wide two" ${T ? `data-selljaw="${id.slice(1)}"` : `data-sellcone="${i}"`}><small>Sell it</small>${kr(T ? Career.jawWorth(save, T.id) : Career.coneWorth(save, i))}</button>` : two ? T && !pt ? jawBtns(o) : crusherBtns(id, o) : '';
     return `<div class="smore">${cr ? `<div class="mcp">${picOf(HSI_IDS.includes(id) ? 'hsi' : FINE_IDS.includes(id) ? id.slice(0, -1) : id)}<em>${say[0]}</em></div>` : ''}${u && u.name !== shopName(id) ? `<div class="t">${u.name}</div>` : ''}${say ? `<div class="d">${say[2]}</div>` : ''}<div class="d">${u ? u.desc : T.note || ''}</div>${i >= 0 ? `<div class="d">${i > 5 ? Object.values(FINE).find(q => q.id === id).d : i > 2 ? 'Throws the coarse stone to bits. Cheaper than a cone, but the bars wear fast, and steel breaks them.' : 'Crushes the coarse stone you have made into chippings that pay better.'}</div>` : ''}
       ${note ? `<div class="d note">${note}</div>` : ''}${o.state === 'jaw' ? '<div class="with">It goes on a PE-600 or bigger. Take that jaw into use first.</div>' : ''}${CREWED.some(x => x[0] === id) && (own || o.state === 'small') ? '<div class="spec">Run it yourself: coming soon</div>' : ''}
       ${T ? `<div class="spec">Feed opening ${fmt.n(T.gape)} mm · max block ${fmt.n(T.feed)} mm · CSS ${T.css[0]}–${T.css[1]} mm · ${fmt.n(T.cap[0])}–${fmt.n(T.cap[1])} t/h · ${T.kw} kW · ${T.rpm} rpm · ${T.weight} t</div>` : say ? `<div class="spec">${say[3]}</div>` : ''}
-      ${id !== 'lines' && o.state === 'buy' ? offerNote(o) + (two && !T ? i > 5 ? '<div class="spec">Pry bar and chain come with it.</div>' : '<div class="spec">Sledge, pry bar and chain come with it.</div>' : '') + sumHTML(o) : ''}${pt ? primNote(o, T.id) : ''}${own && i >= 0 ? kitHTML(id) : own && pt ? kitHTML(pt) : ''}${end ? `<div class="end">${end}</div>` : ''}</div>`;
+      ${id !== 'lines' && o.state === 'buy' ? offerNote(o) + (two && !T ? i > 5 ? '<div class="spec">Pry bar and chain come with it.</div>' : '<div class="spec">Sledge, pry bar and chain come with it.</div>' : '') + sumHTML(o) : ''}${o.state === 'buy' && Career.trialOpen(save, id) ? '<div class="spec">Not happy with it? Return it after one shift and lose only 5% of the price.</div>' : ''}${tr ? `<div class="d note">${tr.fee ? `On trial: you can return it now, before the next shift. The fee is ${kr(tr.fee)}.` : 'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.'}</div>${tr.old !== null ? `<div class="d note">You get your ${TIERS[tr.old].name} back.</div>` : ''}` : ''}${pt ? primNote(o, T.id) : ''}${own && i >= 0 ? kitHTML(id) : own && pt ? kitHTML(pt) : ''}${end ? `<div class="end">${end}</div>` : ''}</div>`;
   }
   // the price, part by part
   function sumHTML(o) {
@@ -1244,6 +1245,12 @@
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Yes, sell it'; toast(`The ${name} is in ${Math.round(Career.coneState(save, i) * 100)}% condition. Tap again to sell it.`, 3600); return; }
       if (Career.sellCone(save, i) === 'ok') { studioEv('sellcone', { size: i }); Sound.ui('cash'); tq.length = 0; tCur = null; toastNow(`${name} sold for ${kr(v)}.`, 3000, 'good'); }
       Career.store(save); renderOffice();
+    });
+    el.querySelectorAll('[data-giveback]').forEach(b => b.onclick = () => {
+      if (!tapOk()) return; const id = b.dataset.giveback, t = Career.trialOf(save, id), name = shopName(id); if (!t) return;
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Yes, return it'; if (/^T/.test(id)) { const L = Career.jawLoss(save, +id.slice(1)); if (L.orders && save.tier !== +id.slice(1)) toast(`${fmt.pl(L.orders, 'order')} you have taken can only be done with it.`, 4200, 'bad'); } return; }
+      if (Career.giveBack(save, id) === 'ok') { studioEv('giveback', { k: id, used: t.used }); Sound.ui('cash'); tq.length = 0; tCur = null; toastNow(`${name} returned. You got ${kr(t.back)} back.`, 3600, 'good'); }
+      Career.store(save); renderOffice(); idleDo(prepIdle);
     });
     // sold for good: asked once more, with its condition and what goes with it
     el.querySelectorAll('[data-selljaw]').forEach(b => b.onclick = () => {
