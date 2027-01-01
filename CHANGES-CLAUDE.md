@@ -1,6 +1,7 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
 ## 1.1.2027 – roligere bakgrunnslyd (Ørjan: «Høy susing er ikke bra. Særlig når man ikke er å knuser»)
+- **Ute til alle:** `live` = `d4897817b72c3d3d020336c9f2e82214aa7e5c0e`, sjekket på GitHub.
 - Regnet var hvit støy, 10–12 dB over alt annet når knuseren sto. Nå er det enkeltdråper (`rainLoop` i `audio.js`): det som suser over 2 kHz, er 19 dB lavere. Vinden er en tredel svakere.
 - Regn og vind fortsatte i pausen og på kontoret, og vinden sto for høyt før første skift. Nå blir det stille der (`Sound.rest`).
 - Nyhetskortet er ikke endret, og det har samme nummer, så ingen får det på nytt.
