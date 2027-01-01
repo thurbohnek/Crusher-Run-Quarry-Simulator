@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – klart for alle, venter på ja fra Ørjan (ikke live)
+- Nyhetskort `2027-01-02`, oversatt til 8 språk. Appversjon 1.0.8 og studio-kit 1.4.16 er beholdt.
+- Sjekket mot live (`abf74a0`): gamle lagringer åpner, og lånegrense, innbytte og maskinverdi er uendret. Inntekten per skift er uendret uten sikteverk og 0–5 % høyere med (PE-1200 og PE-1500 målt ved to spalter hver).
+
 ## 1.1.2027 – ekte lyder (beta)
 - 31 lyder laget med ElevenLabs (`src/sounds.js`, ca. 600 KB): stein som sprekker, stein mot stål, slegge, hydraulikkhammer, kjetting, lass som tippes, mater, belte, diesel, bor, motorstart og -stopp, og gangen i alle knuserne. De gamle lydene spiller til de nye er klare, og blir stående hvis noe ikke kan dekodes.
 - Målt på kjeft, gyratory og konus: ingen klipping, høyst 2 dB høyere enn før. Ikke lyttet til, og ikke prøvd på ekte telefon.
