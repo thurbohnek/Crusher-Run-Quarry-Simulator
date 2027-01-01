@@ -255,7 +255,7 @@
     if (goalShown !== nm) { goalShown = nm; goalOpen(6000); }   // a new goal (or a new shift): the tip shows for a few seconds
   }
   // the strip with nothing but the order: product · customer, how far it is, and the bar
-  function goalOrd() { const P = ordP; if (I18N.srcOf($('goalName')) !== P.one) $('goalName').textContent = P.one; if (I18N.srcOf($('goalAmt')) !== P.amt) $('goalAmt').textContent = P.amt; $('goalBar').style.width = $('ordBar').style.width; $('goal').classList.toggle('none', P.id === 'none'); }
+  function goalOrd() { const P = ordP; if (I18N.srcOf($('goalName')) !== P.one) $('goalName').textContent = P.one; if (I18N.srcOf($('goalAmt')) !== P.amt) $('goalAmt').textContent = P.amt; const w = $('ordBar').style.width, c = $('goal').classList, n = P.id === 'none'; if ($('goalBar').style.width !== w) $('goalBar').style.width = w; if (c.contains('none') !== n) c.toggle('none', n); }
   // the strip sits right under the HUD; the pills go under the strip
   let goalShown = null, goalOpenT = 0;
   function placeGoal() {
