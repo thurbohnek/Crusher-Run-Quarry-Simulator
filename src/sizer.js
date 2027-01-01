@@ -17,7 +17,7 @@
    code: only the stones, the teeth and the load (docs/PRIMARY.md).
    ============================================================ */
 const Sizer = (() => {
-  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 0.62, kw: 400, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
+  const T = { id: 'sizer', name: 'TS-2×950', title: 'Twin-shaft sizer', mmpx: 2.4, slices: 0.85, kw: 400, weight: 27, year: 2025, rust: 0.04, paint: [[206, 122, 24], [142, 76, 12]],
     feeder: 4200, feed: 800, feedMm: [110, 640, 330], loadA: 2.4e6, maxCurrent: 1.72, cap: 600, goodTph: 430, rpm: 16 };
   const CX = 330, SY = 560, RB = 104, RT = 196, NT = 4, STEP = TAU / NT, V0 = 0.8, VMAX = 1.4, LOSS = 26, LIFE = 160000, FAV = 900e3, BRIM = 0.95;   // LOSS: how much of a tooth is gone when it is worn out
   const HOUSE = [[-70, -80], [-70, 130], [25, 403], [-52, 560], [-95, 640], [-95, 960], [60, 1075], [10, 1090], [10, 1200], [566, 1200], [566, 1075], [602, 1075], [755, 960], [755, 640], [712, 560], [638, 398], [790, 146], [790, -80]], OUT_Y = 1072;
@@ -42,7 +42,7 @@ const Sizer = (() => {
     const M = sim.m, S = sim.set, set = S.v * 1000 / (RT * T.mmpx);
     if (M.back > 0) { M.back -= dt; if (M.back <= 0) { M.w = 0; sim.tell('note', { say: 'The shafts turn inwards again.' }); } }
     // stone heaped over the shafts lies heavy on the teeth, the longer the heavier
-    M.overT = clamp(M.overT + (M.hop > BRIM ? dt : -2 * dt), 0, 30); if (M.state === 'run' && !(M.back > 0) && M.hop > BRIM - 0.06) M.pendingJ += M.T0 * M.w * dt * (0.5 + 2.4 * clamp(M.hop - BRIM + 0.06, 0, 0.5)) * (1 + M.overT * 0.1);
+    M.overT = clamp(M.overT + (M.hop > BRIM ? dt : -2 * dt), 0, 30); if (M.state === 'run' && !(M.back > 0) && M.hop > BRIM - 0.06) M.pendingJ += M.T0 * M.w * dt * (0.5 + 1.6 * clamp(M.hop - BRIM + 0.06, 0, 0.5)) * (1 + M.overT * 0.1);
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.05, 1.9); if (M.back > 0) M.stallT = 0;
     // the needle: what the motor gives, and the peak of each bite on top of it
     M.peak *= Math.exp(-dt * 5); M.vTip = M.w * RT * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.22 + 0.62 * M.ir + 0.75 * M.peak) * T.kw * T.maxCurrent : 0;
@@ -55,7 +55,7 @@ const Sizer = (() => {
   }
   // Reverse: the shafts turn outwards for a moment and lift what sits between the teeth
   function reverse(sim) {
-    const M = sim.m; if (M.back > 0 || sim.fitT > 0) return false; if (M.state === 'trip' && M.timer > 1) return false; M.state = 'run'; M.tripWhy = null; M.heat = Math.min(M.heat, 0.4); M.stallT = 0; M.starting = false; M.w = 0; M.back = 1.8; sim.emit('start'); return true;
+    const M = sim.m; if (M.back > 0 || sim.fitT > 0) return false; if (M.state === 'trip' && M.timer > 1) return false; M.state = 'run'; M.tripWhy = null; M.heat = Math.min(M.heat, 0.4); M.stallT = M.overT = 0; M.starting = false; M.w = 0; M.back = 1.8; sim.emit('start'); return true;
   }
   function after(sim, dt) {
     const M = sim.m, run01 = clamp(M.w / M.wR, 0, 1.6), [L, Rr] = M.rolls, tl = new Map(), tr = new Map(); M.ride = 0;
@@ -85,7 +85,7 @@ const Sizer = (() => {
   // the bite: the stone cracks where the tooth stands in it, in two, or three when it is long
   function snap(sim, b, at, x, y, u) {
     const M = sim.m, r = b.rock, g = M.gap * T.mmpx, big = r.De > 210, m = r.mass, K = clamp(Math.round(r.De / (g + 110)) + 1, 2, 4), mat = r.mat.key, sz = r.De; M.cnt.snap++;
-    M.pendingJ += 0.16 * Rocks.bondJ(r.mat, m, r.De, r.De * 0.5) * T.slices; M.wear = Math.min(1.1, M.wear + m * sim.TLm / 1000 * (r.mat.ai + 0.02) / LIFE * 3.2);
+    M.pendingJ += 0.117 * Rocks.bondJ(r.mat, m, r.De, r.De * 0.5) * T.slices; M.wear = Math.min(1.1, M.wear + m * sim.TLm / 1000 * (r.mat.ai + 0.02) / LIFE * 3.2);
     sim.shatter(b, K, lerp(at.x, x, 0.4), lerp(at.y, y, 0.4), { fines: 0.012, kick: big ? 110 : 50, spin: 3, lift: 0, dust: 0.2 });
     if (big) { M.w *= 1 - 0.12 * u; M.peak = Math.max(M.peak, 0.5 + 0.7 * u); sim.emit('snap', { x: at.x, y: at.y, mass: m, size: sz, mat }); sim.emit('split', { x: at.x, y: at.y, mass: Math.min(m, 60), size: sz, mat }); sim.shake = Math.max(sim.shake || 0, Math.min(3.2, 0.6 + m / 60)); }
   }

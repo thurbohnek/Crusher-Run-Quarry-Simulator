@@ -971,7 +971,7 @@ const Career = (() => {
   // a missing part of a machine he owns: { id, part, price, name, text, hint }, or null
   function kitOffer(s, id, part) {
     const m = kitId(id) || id, buy = m === 'cone' ? CONE_OF[s.up.cone || 0] : m, pt = PRIM_T[m]; if (!KIT_OF[m] || !(pt ? hasJaw(s, pt) || owned(s, buy) : owned(s, buy)) || !kitMissing(s, m).includes(part)) return null;
-    const P = PARTS[part], base = pt ? TIERS[pt].price : listOf(s, UPGRADES.find(u => u.id === buy)) / ek(s), price = Math.ceil(base * (1 - BARE) * LOOSE * partW(m, part) / 100) * 100 * ek(s);
+    const P = PARTS[part], base = pt && hasJaw(s, pt) ? TIERS[pt].price : listOf(s, UPGRADES.find(u => u.id === buy)) / ek(s), price = Math.ceil(base * (1 - BARE) * LOOSE * partW(m, part) / 100) * 100 * ek(s);
     return { id: m, part, price, name: P.name, text: P.text, hint: `${P.name} is not fitted. Buy it in the office: Equipment → Crushers.` };
   }
   function buyKit(s, id, part) {
