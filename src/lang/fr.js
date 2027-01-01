@@ -2840,4 +2840,7 @@ texts: {
 'It needs bigger trucks: the 60 t hauler (Shop).': 'Il lui faut de plus gros camions : le tombereau de 60 t (Achats).',
 'A second truck keeps it fed (Shop).': 'Un second camion le garde de quoi faire (Achats).',
 'Pry bar and chain come with it.': 'Barre et chaîne comprises.',
+'Next shift': 'Prochain poste',
+'Ready in the plant': 'Prêt dans l’installation',
+'Crushes the coarse stone again': 'Reconcasse la pierre grossière',
 } });

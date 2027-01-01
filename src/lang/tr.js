@@ -2786,4 +2786,7 @@ texts: {
 'It needs bigger trucks: the 60 t hauler (Shop).': 'Daha büyük kamyon ister: 60 t (Mağaza).',
 'A second truck keeps it fed (Shop).': 'İkinci kamyon onu dolu tutar (Mağaza).',
 'Pry bar and chain come with it.': 'Levye ve zincir birlikte gelir.',
+'Next shift': 'Sıradaki vardiya',
+'Ready in the plant': 'Tesiste hazır',
+'Crushes the coarse stone again': 'İri taşı yeniden kırar',
 } });

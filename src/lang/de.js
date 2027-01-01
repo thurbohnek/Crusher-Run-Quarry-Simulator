@@ -1944,4 +1944,7 @@ texts: {
 'It needs bigger trucks: the 60 t hauler (Shop).': 'Er braucht größere Kipper: den 60-t-Kipper (Kaufen).',
 'A second truck keeps it fed (Shop).': 'Ein zweiter Kipper hält ihn satt (Kaufen).',
 'Pry bar and chain come with it.': 'Brechstange und Kette sind dabei.',
+'Next shift': 'Nächste Schicht',
+'Ready in the plant': 'Bereit im Werk',
+'Crushes the coarse stone again': 'Zerkleinert das grobe Gestein noch einmal',
 } });

@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – gyratory tipper på ekte, og én maskin er valgt (beta)
+- **Gyratory:** lasset var flyttet av kode og steinene satt inn under lemmen. Nå er hver stein i planet et ekte legeme, planet tipper, og de samme steinene sklir ut (`loadBodies`, `tipStep`). Bakkanten holder igjen til planet er bratt nok. Mest stein havner på siden mot lastebilen.
+- **Snø og regn** faller ikke lenger inne i gyratory, sizer, impact crusher, hammerknuser og firevalse.
+- **Startknappen** sier navnet på maskinen («Start shift · Gyratory 1070»), ikke «Jaw».
+- **Butikken:** listen bytter ikke plass ved trykk. Bare maskinen som kjøres neste skift er merket («Next shift»). «Use this one» velger den også for dagen.
+
 ## 1.1.2027 – lyden stilt etter opptak av ekte knusere (beta)
 - Målt mot Ørjans videoer av en ekte kjeft og kjegle (opptakene er ikke brukt i spillet). Bånd, mater og motor lå som et jevnt teppe over slagene; de er skrudd ned. Kjeften slår nå med stille mellom slagene og ulik styrke per slag, med mest lyd ved 120–500 Hz. Kjeglen er lysere. Tester: `sound_*_test`.
 

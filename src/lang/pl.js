@@ -2836,4 +2836,7 @@ texts: {
 'It needs bigger trucks: the 60 t hauler (Shop).': 'Potrzebuje większych wozideł: 60 t (Sklep).',
 'A second truck keeps it fed (Shop).': 'Drugie wozidło zapewni jej kamień (Sklep).',
 'Pry bar and chain come with it.': 'Łom i łańcuch są w zestawie.',
+'Next shift': 'Następna zmiana',
+'Ready in the plant': 'Gotowa w zakładzie',
+'Crushes the coarse stone again': 'Kruszy gruby kamień jeszcze raz',
 } });

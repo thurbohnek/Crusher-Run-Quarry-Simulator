@@ -169,25 +169,46 @@ class GyrSim {
     t.t += dt; const X0 = -3300;
     if (t.ph === 'in') { const k = clamp(t.t / 1.5, 0, 1), x = X0 * (1 - k) * (1 - k); t.v = (x - t.x) / dt; t.x = x; if (k >= 1) { t.ph = 'dump'; t.t = 0; t.v = 0; } }
     else if (t.ph === 'dump') {
-      t.bed = Math.min(0.92, t.bed + dt * 0.75); const go = clamp((t.bed - 0.4) / 0.3, 0, 1); t.slide += (go * 330 * dt); let k = t.load.length;
-      if (go > 0 && k) {   // the block nearest the tail goes over it when there is room for it below: the stones that lie there hold it back
-        let it = t.load[0]; for (const o of t.load) if (o.s < it.s) it = o; const lip = 40; for (const o of t.load) o.s = Math.max(lip + (o === it ? 0 : 26), o.s - go * (360 + (o.id % 120)) * dt), o.h += (Math.min(o.h, o.w * 0.9 + Math.max(0, (o.s - it.s) * 0.4)) - o.h) * Math.min(1, dt * 3), o.a -= go * dt * 0.5;
-        if (it.s <= lip + 2 && this.room(it)) { this.tip(t, it); t.load.splice(t.load.indexOf(it), 1); }
-      }
-      if (!t.load.length) { if ((t.done = (t.done || 0) + dt) > 0.3) { t.ph = 'out'; t.t = 0; t.b0 = t.bed; this.lastKg = t.kg; this.driver -= t.kg; this.away = this.twoTrucks ? 0 : GyrSim.HAUL[this.lorry]; } }
+      if (!t.body) this.loadBodies(t); this.tipStep(t, dt);
+      if (!t.load.length) { if ((t.done = (t.done || 0) + dt) > 0.3) { this.world.remove(t.body); t.body = null; t.ph = 'out'; t.t = 0; t.b0 = t.bed; this.lastKg = t.kg; this.driver -= t.kg; this.away = this.twoTrucks ? 0 : GyrSim.HAUL[this.lorry]; } }
     } else { t.bed = Math.max(0, t.bed - dt * 0.9); const k = clamp((t.t - 0.2) / 1.3, 0, 1), x = X0 * k * k; t.v = (x - t.x) / dt; t.x = x; if (k >= 1) this.truck = null; }
   }
-  tailY() { return GG.TOP + (GG.TAIL[1] - GG.TOP) * GyrSim.LK[this.lorry]; }
-  // is there a free spot under the tail for this block?
-  room(it) { const y = this.tailY() + 40, x = GG.TAIL[0] + 90 + it.r * 0.6; for (const b of this.rocks) if (b.y < -300 && Math.hypot(b.x - x, b.y - y) < b.rock.rad + it.r - 4) return false; return true; }
-  tip(t, it) {
-    const x = GG.TAIL[0] + 90 + it.r * 0.6, y = this.tailY() + 40, b = this.addRock(it.poly, x, y, it.a, it.mat, { tex: it.rock.tex }); if (!b) return; for (const k of ['id', 'vpoly', 'cv', 'cvk', 'cvn', 'cvWet', 'cvLook', 'dirty', 'lc', 'lcn', 'lspx', 'lk', 'la', 'lx', 'ly', 'lcon', 'still', 'pa']) if (it.rock[k] !== undefined) b.rock[k] = it.rock[k]; if (b.rock.cv) b.rock.fromLoad = true; if (it.rock.cell) { b.rock.cell = it.rock.cell; if (it.rock.cell.own === it.rock) it.rock.cell.own = b.rock; } it.rock.cv = it.rock.lc = it.rock.cell = null; b.vx = 420 + this.rng() * 1250; b.vy = 170; b.w = 0.8 + this.rng();   // (some slide off slowly and stay on this side of the spider, some reach the other)
+  // the hinge of the body and the edge of its tail (along its floor), for the truck he has
+  bedGeom(x = 0) { const k = GyrSim.LK[this.lorry], ax = GG.TAIL[0]; return { k, x: ax + (GG.HINGE[0] - ax) * k + x, y: GG.TOP + (GG.HINGE[1] - GG.TOP) * k, tail: GG.HINGE[2] * k }; }
+  // Tipping is physics, as at the jaw (Ørjan, 1.1.2027: "the load is faked, stones spawn out of it"): every stone in the body of the truck is a real one from the moment it stands
+  // at the hopper. The body tips, they slide out over the tail by themselves, and the same stones fall down on those that lie there. Nothing is moved or put in by code
+  loadBodies(t) {
+    const g = this.bedGeom(), k = g.k, q = (...p) => p.map(([x, y]) => ({ x: x * k, y: y * k })), bed = t.body = new Phys.Body(Phys.KINEMATIC, g.x, g.y, 0), o = { friction: GyrSim.BEDF, restitution: 0.06, tag: 'truck' }; bed.tag = 'truck'; bed.mask = Sim.LOADCAT;
+    bed.addShape(q([-1300, -26], [GG.HINGE[2], -26], [GG.HINGE[2], 34], [-1300, 34]), o); bed.addShape(q([-1330, -1100], [-1196, -1100], [-1196, 34], [-1330, 34]), o); t.gate = bed.addShape(q([GG.HINGE[2], -1100], [GG.HINGE[2] + 60, -1100], [GG.HINGE[2] + 60, 34], [GG.HINGE[2], 34]), o); this.world.add(bed); t.calm = 0.35;
+    for (const it of t.load) {
+      const b = it.b = this.newBody(it.poly, g.x + g.tail - it.s, g.y - 26 * k - it.h, it.a, it.mat, { tex: it.rock.tex }); if (!b) continue;
+      for (const k of ['id', 'vpoly', 'cv', 'cvk', 'cvn', 'cvWet', 'cvLook', 'dirty', 'lc', 'lcn', 'lspx', 'lk', 'la', 'lx', 'ly', 'lcon', 'still', 'pa']) if (it.rock[k] !== undefined) b.rock[k] = it.rock[k]; if (b.rock.cv) b.rock.fromLoad = true; if (it.rock.cell) { b.rock.cell = it.rock.cell; if (it.rock.cell.own === it.rock) it.rock.cell.own = b.rock; } it.rock.cv = it.rock.lc = it.rock.cell = null;   // (it keeps its look)
+      b.cat = Sim.LOADCAT; b.load = true; b.canSleep = false; if (!it.steel) b.shapes[0].friction = 0.5; this.world.add(b);
+    }
+    t.load = t.load.filter(it => it.b);
+  }
+  tipStep(t, dt) {
+    const g = this.bedGeom(), c = Math.cos(t.body.a), s = Math.sin(t.body.a); let next = t.bed; t.calm -= dt;
+    if (t.calm > 0) for (const it of t.load) { it.b.vx *= 0.9; it.b.w *= 0.9; } else next = Math.min(0.92, t.bed + dt * 0.6);
+    if (t.gate && t.bed > GyrSim.GATE) { this.world.removeShape(t.gate); t.gate = null; }   // (the raised tail of the body holds the load until it is steep enough, as at the jaw)
+    t.body.w = (next - t.body.a) / dt; t.bed = next; t.slide = 0;
+    for (let i = t.load.length - 1; i >= 0; i--) {
+      const it = t.load[i], b = it.b, dx = b.x - g.x, dy = b.y - g.y, u = dx * c + dy * s; if (b.dead || !isFinite(b.x + b.y)) { t.load.splice(i, 1); continue; }
+      if (!it.out && u > g.tail) { it.out = true; b.load = false; this.overTail(t, it); }
+      if (it.out && (u - b.rock.rad > g.tail || b.y > GG.TOP + 60)) { b.cat = 1; t.load.splice(i, 1); } else if (!it.out) { const v = Math.hypot(b.vx, b.vy); if (v > 80) t.slide = Math.max(t.slide, v); }
+    }
+  }
+  // the middle of a stone has passed the edge of the tail: from now on it is a stone of the plant, the same body
+  overTail(t, it) {
+    const b = it.b, x = b.x, y = b.y; b.rock.born = this.time; this.rocks.push(b);
     if (it.steel) { this.bal.steelIn++; this.emit('steelIn'); this.event('steelIn'); }
     else {
-      const m = b.rock.mass, fine = m * 0.12; this.take(m + fine); t.kg += m + fine; if (it.big) { b.rock.big = 1; this.D.big++; } for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * it.r, y + it.r * 0.6, b.vx * 0.8, 120, fine / 2, lerp(4, 100, Math.pow(this.rng(), 1.6)), it.mat, 0.2);   // the fines that come with shot rock
+      const m = b.rock.mass, fine = m * 0.12; this.take(m + fine); t.kg += m + fine; if (it.big) { b.rock.big = 1; this.D.big++; } for (let i = 0; i < 2; i++) this.grain(x + (this.rng() - 0.5) * it.r, y + it.r * 0.6, b.vx * 0.8, b.vy * 0.8, fine / 2, lerp(4, 100, Math.pow(this.rng(), 1.6)), it.mat, 0.2);   // the fines that come with shot rock
       if (m > 150 && this.time - (this.dumpT || -1) > 0.7) { this.dumpT = this.time; this.emit('dump', { x, y, mass: Math.min(90, m * 0.2) }); } this.emit('dust', { x: x + 40, y: y + 70, amount: 1.4, mat: this.mat.key });
     }
   }
+  // a truck that is taken away with its load (the shift is over)
+  dropTruck() { const t = this.truck; if (t && t.body) { for (const it of t.load) if (it.b && !it.out && !it.b.dead) this.world.remove(it.b); this.world.remove(t.body); t.body = null; } this.truck = null; }
   offer(d, x, y, vx, vy, mat = this.pickMat()) { const fol = this.rng() * Math.PI, b = this.addRock(Rocks.genBlockPoly(d / 2 / this.mmpx / 0.88, mat, this.rng, fol), x, y, this.rng() * TAU, mat, { fol }); if (b) { b.vx = vx; b.vy = vy; this.take(b.rock.mass); } return b; }
   // ---------- crushing ----------
   crushStep(dt) {
@@ -309,7 +330,7 @@ class GyrSim {
     const kg = p.kg * this.K * this.scale; this.D.madeKg += kg; this.grade[Sim.sieveBin(p.size)] += kg; this.byMat[p.mat.key] = (this.byMat[p.mat.key] || 0) + kg;
     this.bal.out += p.kg; this.outKg.push([this.time, p.kg]); let i = 0; while (i < this.SZ.length && p.size > this.SZ[i]) i++; this.hist[i] += p.kg; this.flatKg += p.kg * p.flat; this.shapeKg += p.kg; this.wear = Math.min(1, this.wear + kg / 1000 * p.mat.ai * 1.8 / this.tier.life);   // EST: a set lasts about 450,000 t of gneiss
   }
-  dispose() { for (const b of this.rocks.slice()) this.removeRock(b); this.truck = null; for (const k of ['rocks', 'parts', 'fly', 'fx', 'trap', 'listeners']) this[k].length = 0; this.grid.clear(); }
+  dispose() { for (const b of this.rocks.slice()) this.removeRock(b); this.dropTruck(); for (const k of ['rocks', 'parts', 'fly', 'fx', 'trap', 'listeners']) this[k].length = 0; this.grid.clear(); }
   // what is still in the machine, kilos of the shift: it waits there until tomorrow
   leftKg() { return this.inside() * this.K * this.scale; }
   grading() { return { t: Array.from(this.grade, v => v / 1000), total: this.D.madeKg / 1000 }; }
@@ -352,7 +373,7 @@ class GyrSim {
     const run = this.m.w > 1; for (const b of this.rocks) { b.canSleep = false; if (!b.awake) b.wake(); if (!b.rock.steel) b.shapes[0].friction = b.y > -640 && run ? 0.12 : 0.5; }
     this.world.step(dt); for (const b of this.rocks) if (b.vy < -430 && b.y > -900) b.vy = -430;   // (a squeezed block hops, it does not fly out over the rim)
     this.crushStep(dt);
-    for (const e of this.world.events) { if (e.speed < 200) continue; const a = e.A.body.rock, b = e.B.body.rock, m = Math.min(a ? a.mass : 1e9, b ? b.mass : 1e9), v = e.speed * this.mmpx / 1000; this.emit('impact', { x: e.x, y: e.y, v, m, steel: !a || !b || a.steel || b.steel, mat: (a || b).mat.key }); if (m > 90 && m < 1e8 && v > 2.4) { this.emit('thud', { x: e.x, y: e.y, m, v }); this.kick = Math.max(this.kick, Math.min(3.4, m / 260 + v * 0.25)); } }
+    for (const e of this.world.events) { if (e.speed < 200 || e.A.body.load || e.B.body.load) continue; const a = e.A.body.rock, b = e.B.body.rock, m = Math.min(a ? a.mass : 1e9, b ? b.mass : 1e9), v = e.speed * this.mmpx / 1000; this.emit('impact', { x: e.x, y: e.y, v, m, steel: !a || !b || a.steel || b.steel, mat: (a || b).mat.key }); if (m > 90 && m < 1e8 && v > 2.4) { this.emit('thud', { x: e.x, y: e.y, m, v }); this.kick = Math.max(this.kick, Math.min(3.4, m / 260 + v * 0.25)); } }
     this.world.events.length = 0; const out = GG.OUT + this.my;
     for (let i = this.rocks.length - 1; i >= 0; i--) {
       const b = this.rocks[i], r = b.rock; if (r.nipped > 0) r.nipped -= dt; else if (r.crushT > 0) r.crushT = Math.max(0, r.crushT - dt * 0.15); if (b.y < out - 60 || Math.abs(b.x) > 640) continue;
@@ -363,7 +384,7 @@ class GyrSim {
     if (this.stepN % 2 === 0) this.partStep(dt * 2); if (this.stepN % 6 === 0) { this.meters(dt * 6); this.rate(dt * 6); } if (this.stepN % 30 === 0) this.watch();
   }
 }
-GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.EASY = 1450; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.BRIM = 0.84; GyrSim.BITE = 0.5; GyrSim.OVER = 10; GyrSim.HEAP = 0.6;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
+GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.EASY = 1450; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.GATE = 0.62; GyrSim.BEDF = 0.25; GyrSim.BRIM = 0.84; GyrSim.BITE = 0.5; GyrSim.OVER = 10; GyrSim.HEAP = 0.6;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
 GyrSim.LORRY = [0.3, 0.5, 0.75, 1]; GyrSim.HAUL = [4, 7, 10, 13];   // tractor, 25, 40 and 60 t: how much they bring, and with only one of them how long he is away. LK: their size in the picture. COOL: the overload relay, s
 for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'mainCrack', 'workCrack', 'crackCells', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
 for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'pickMat', 'unput']) GyrSim.prototype[k] = ConeSim.prototype[k];

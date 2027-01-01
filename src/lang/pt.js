@@ -2831,4 +2831,7 @@ texts: {
 'It needs bigger trucks: the 60 t hauler (Shop).': 'Precisa de caminhões maiores: o de 60 t (Loja).',
 'A second truck keeps it fed (Shop).': 'Um segundo caminhão o mantém cheio (Loja).',
 'Pry bar and chain come with it.': 'Alavanca e corrente vêm junto.',
+'Next shift': 'Próximo turno',
+'Ready in the plant': 'Pronto na planta',
+'Crushes the coarse stone again': 'Brita de novo a pedra grossa',
 } });

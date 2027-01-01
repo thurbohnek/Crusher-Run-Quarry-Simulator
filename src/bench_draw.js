@@ -195,7 +195,7 @@
       drawFeeder(sim, t, false); drawBelt(sim, t); art.behind(ctx, sim, dt);
       drawRockShadows(sim, L); for (const b of sim.rocks) drawRock(b, L, weather); drawParts(sim, L); if (art.streaks) art.streaks(ctx, sim, X.slow ? 0.125 : 1);
       art.before(ctx, sim, dt); put(lay.front, true); art.over(ctx, sim, dt); streams(sim, L); drawFeeder(sim, t, true); drawFxBack(L); drawTruck(sim, weather); drawFxFront(L, dt * sk);
-      ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.setTransform(RS, 0, 0, RS, 0, 0); drawWeather(weather, dt, dryIn(sim, C)); ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (L.dark > 0.01) { ctx.fillStyle = rgb(L.col, 0.05); ctx.fillRect(0, 0, cv.width, cv.height); drawDark(sim, C, L.dark); }
       const vk = cv.width + 'x' + cv.height + Look.tag; if (vk !== vigK) { vigK = vk; drop(vig); vig = off(cv.width, cv.height); const g = vig.getContext('2d'), w = cv.width, h = cv.height, r = g.createRadialGradient(w / 2, h * 0.45, h * 0.3, w / 2, h * 0.5, h * 0.78); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, Look.on ? 'rgba(10,12,24,.32)' : 'rgba(0,0,0,.42)'); g.fillStyle = 'rgba(255,240,216,.05)'; g.fillRect(0, 0, w, h); g.fillStyle = r; g.fillRect(0, 0, w, h); }
       ctx.drawImage(vig, 0, 0); if (opt.bar !== false && !PAN.clean) scaleBar(sim, C);

@@ -477,7 +477,7 @@ const Sound = (() => {
   const u1 = (s) => { const M = s.m; return M.w0 > 0 ? clamp((M.w || 0) / M.w0, 0, 1.4) : 0; }, l1 = (s) => clamp(+s.load || 0, 0, 1.5), hz = (s, d) => (s.m.w || 0) / TAU || d;
   const VOICES = {
     cone: (s) => { const u = u1(s), l = l1(s); return { g: 0.03 * u + 0.11 * l * u, f: 620 + 380 * l, l: hz(s, 5) * 2, o: 58 + 26 * u, og: 0.035 * u }; },               // a close, grinding growl that swings with the head
-    gyr: (s) => { const u = u1(s), l = l1(s); return { g: 0.04 * u + 0.12 * l * u, f: 95 + 70 * l, l: hz(s, 2), o: 31 + 7 * u, og: 0.1 * u }; },                          // the deepest of them all: slow, heavy strokes
+    gyr: (s) => { const u = u1(s), l = l1(s); return { g: 0.025 * u + 0.07 * l * u, f: 150 + 110 * l, l: hz(s, 2), o: 31 + 7 * u, og: 0.04 * u }; },                          // the deepest of them all: slow, heavy strokes
     mill: (s) => { const u = u1(s), l = l1(s); return { g: 0.055 * u * u + 0.035 * l * u, f: 420 + 520 * u, l: 4 * hz(s, 15), o: Math.max(20, 4 * hz(s, 15)), og: 0.045 * u }; },   // four rows of hammers: a clattering drone
     vsi: (s) => { const u = u1(s), l = l1(s); return { g: 0.06 * u * u + 0.03 * l * u, f: 900 + 1100 * u, l: 24, o: 150 + 210 * u, og: 0.022 * u * u }; }                    // a jet of stone: a rushing whistle
   };
@@ -533,7 +533,7 @@ const Sound = (() => {
   }
 
   // ---------- per-frame update: machine state + sim events ----------
-  let blow = 1, lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
+  let blow = 1, gyrPh = 0, gyrN = 0, lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
   function update(sim, view, dt) {
     if (!ac || !ready || !sim) return;
     if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { suspendAc(); } catch (e) { /* ignore */ } } } else mutedT = 0;
@@ -574,7 +574,9 @@ const Sound = (() => {
     const id = V ? view.station : ''; if (id !== bedKind) setBed(id);
     const close = fast ? 0.8 : Math.max(0, Math.sin(th)), ld = Math.min(1.4, loadF + (M.block > 0 ? 0.5 : 0));
     // (an empty machine takes a little power too: only what is above that is stone)
-    const stone = clamp((ld - 0.1) * 1.15, 0, 1.2), bedG = !V ? 1.1 * Math.pow(stone, 0.7) * (0.05 + 0.95 * close * close) * blow : (bedKind === 'cone' ? 1.6 : 0.85) * Math.pow(clamp((ld - 0.16) * 1.2, 0, 1.2), 0.75);
+    const stone = clamp((ld - 0.1) * 1.15, 0, 1.2); let bedG = !V ? 1.1 * Math.pow(stone, 0.7) * (0.05 + 0.95 * close * close) * blow : (bedKind === 'cone' ? 1.6 : 0.85) * Math.pow(clamp((ld - 0.16) * 1.2, 0, 1.2), 0.75);
+    // the gyratory leans over once a turn: it swells and dies like a slow stroke
+    if (id === 'gyr') { gyrPh += (M.w || 0) * dt; if (Math.floor(gyrPh / TAU) !== gyrN) { gyrN = Math.floor(gyrPh / TAU); blow = 0.5 + 0.8 * rnd(); } bedG *= 1.3 * (0.18 + 0.82 * Math.pow(Math.max(0, Math.sin(gyrPh)), 1.5)) * blow; }
     live.bed.g.gain.setTargetAtTime(run ? bedG * Math.min(1, w01) : 0, t, 0.028);
     live.rotor.g.gain.setTargetAtTime(ROTOR[id] ? ROTOR[id] * Math.min(1.2, w01 * w01) : 0, t, 0.08); live.rotor.s.playbackRate.setTargetAtTime(clamp(w01, 0.05, 1.4) * (id === 'vsi' ? 1.7 : id === 'mill' ? 1.3 : 1), t, 0.08);
     live.motor.g.gain.setTargetAtTime(0.5 + 0.3 * loadF, t, 0.05);

@@ -3105,6 +3105,9 @@ const Render = (() => {
   // The machine is cut open towards us, so the room between the jaws (and the bowl and the head) has its side plate and roof in real life: no rain or snow is seen
   // falling in there, only outside it and down into the opening. dry(x, y): is this point of the picture in there
   function dryIn(sim, C) {
+    const box = (a, t, b, u) => { const x0 = C.ox + a * C.Z, x1 = C.ox + b * C.Z, y0 = C.oy + t * C.Z, y1 = C.oy + u * C.Z; return (x, y) => x > x0 && x < x1 && y > y0 && y < y1; };
+    if (sim.isPlant === 'gyr') return box(-950, -560, 1130, 2130);   // (the crusher stands in a hall under the level the trucks are on: it snowed in there. Ørjan, 1.1.2027)
+    if (sim.isPlant && !(sim.hand && sim.isPlant === 'cone')) return box(-130, 0, 830, 1200);   // (the machines of bench_draw.js stand in a house of their own)
     if (sim.isPlant) { const H = sim.hand, M = H && H.mouth; if (!M || sim.isPlant !== 'cone') return null; const x0 = C.ox + (M.x0 - 90) * C.Z, x1 = C.ox + (M.x1 + 90) * C.Z, y0 = C.oy + (M.y + 40) * C.Z, y1 = C.oy + 850 * C.Z; return (x, y) => x > x0 && x < x1 && y > y0 && y < y1; }
     const G = Machine.G, xl = C.ox + (G.E0.x - 20) * C.Z, k = (G.FX - G.E0.x - 150) / (G.BOT - G.TOP), xr = C.ox + (G.FX + 30) * C.Z, y0 = C.oy + (G.TOP + 20) * C.Z, y1 = C.oy + (G.BOT + 20) * C.Z;
     const p0 = C.ox + (G.BELT_X0 - 60) * C.Z, p1 = C.ox + (G.BELT_X1 + 50) * C.Z, y2 = C.oy + (G.BELT_Y + 50) * C.Z;   // (the pit with the belt is under the machine)

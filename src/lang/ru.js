@@ -2838,4 +2838,7 @@ texts: {
 'It needs bigger trucks: the 60 t hauler (Shop).': 'Нужны самосвалы больше: на 60 т (Магазин).',
 'A second truck keeps it fed (Shop).': 'Второй самосвал накормит её (Магазин).',
 'Pry bar and chain come with it.': 'Лом и цепь в комплекте.',
+'Next shift': 'Следующая смена',
+'Ready in the plant': 'Готова на участке',
+'Crushes the coarse stone again': 'Дробит крупный камень ещё раз',
 } });

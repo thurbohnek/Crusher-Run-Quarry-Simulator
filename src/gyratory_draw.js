@@ -211,7 +211,7 @@
       if (t.bed > 0.03) { const ax = X - 560, ay = Y + 70, bx = X - 760 * c + 40 * s, by = Y - 760 * s; for (const [k0, k1, w, q] of [[0, 1, 34, '#c9ced3'], [0, 0.62, 58, '#6f757e'], [0, 0.4, 74, '#444952']]) { g.strokeStyle = 'rgba(8,10,18,.8)'; g.lineWidth = w + 6; g.lineCap = 'butt'; g.beginPath(); g.moveTo(lerp(ax, bx, k0), lerp(ay, by, k0)); g.lineTo(lerp(ax, bx, k1), lerp(ay, by, k1)); g.stroke(); g.strokeStyle = q; g.lineWidth = w; g.stroke(); } }
       g.save(); g.translate(X, Y + sh); plantSpr('gyrTruck', -1690, -730, 200, 480, () => truckArt(sim.lorry), { light: 0.6, rimA: 0.5, key: sim.lorry }); g.restore(); g.restore();
       // the load lies between the far side and the near side of the body
-      for (const it of t.load) { const u = HI[2] - it.s / k, v = -26 - it.h / k; [it.x, it.y] = map(X + u * c - v * s, Y + sh + u * s + v * c); drawRock({ x: it.x, y: it.y, a: it.a + t.bed, vx: 0, vy: 0, w: 0, rock: it.rock }, L, weather); }
+      for (const it of t.load) { if (it.b) { drawRock(it.b, L, weather); continue; } const u = HI[2] - it.s / k, v = -26 - it.h / k; [it.x, it.y] = map(X + u * c - v * s, Y + sh + u * s + v * c); drawRock({ x: it.x, y: it.y, a: it.a + t.bed, vx: 0, vy: 0, w: 0, rock: it.rock }, L, weather); }
       size(); g.save(); g.translate(X, Y + sh); g.rotate(t.bed); plantSpr('gyrBed', -1730, -800, 240, 44, () => bedArt(sim), { light: 0.6, rimA: 0.6 }); g.restore(); wheel(-150); wheel(-1130);
       if (t.ph === 'dump' || t.ph === 'in') { const on = Math.sin(sim.time * 9) > 0; g.fillStyle = on ? '#ffb01f' : '#7a4a08'; g.fillRect(X - 1420, Y - 742, 60, 40); } g.restore();
     }
@@ -233,7 +233,7 @@
       const L = P.L, w = P.weather; sim._run = (sim._run || 0) + P.dt * sim.beltV; drawMan(sim, P.t || 0); drive(sim);
       apron(sim); belt(sim, sim._run); signs(sim); truck(sim, L, w); const low = seen.y1 > 1180 ? sim.trap : []; drawRockShadows({ rocks: low.length ? sim.rocks.concat(low) : sim.rocks }, L);
       for (const b of low) drawRock(b, L, w); for (const p of sim.fly) drawRock(p, L, w); drawGrains(sim.parts, L); pocket(sim);
-      for (const b of sim.rocks) drawRock(b, L, w);
+      for (const b of sim.rocks) if (b.cat !== Sim.LOADCAT || !sim.truck) drawRock(b, L, w);   // (half over the tail: still painted behind the side of the body)
       mantle(sim); front(sim); if (seen.y1 > 1170) plantSpr('gyrUnder', -720, 1170, 760, 1880, underArt, { light: 0.4, rimA: 0.4 }); if (sim.has('breaker')) breaker(sim); drawFxFront(L, P.dt); drawDust(L, P.dt, 24);
     }
     return { near, dyn };
