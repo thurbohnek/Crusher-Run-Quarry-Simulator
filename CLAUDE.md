@@ -21,7 +21,7 @@ Denne fila leses av alle Claude-chatter som jobber i repoet. Svar Ørjan på nor
 - En oppsummering fra en tidligere chat er ikke en sjekk.
 
 ## Ikke rør
-- `"version"` i `studio.config.json` (appversjonen i butikkene, nå 1.0.7). Spillets egen versjon kan økes som før.
+- `"version"` i `studio.config.json` (appversjonen i butikkene, nå 1.0.8). Spillets egen versjon kan økes som før.
 - `.github/asc/`, `.github/workflows/studio-*.yml`, `studio-kit/` – app-bygg, innsending til App Store/Google Play og kitet (`thurbohnek/studio-kit`) eies av den felles chatten.
 - `thurbohnek/stable-src` (bare les).
 

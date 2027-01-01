@@ -97,6 +97,10 @@ ruby "$KIT/apps/ios/scripts/add_resource.rb" ios/App/App.xcodeproj App/PrivacyIn
 # 7. AdMob mediation: Unity Ads adapter + Unity's SKAdNetwork ids.
 if [ -n "${WITH_ADS:-}" ]; then
   python3 "$KIT/apps/ios/scripts/unity_mediation.py" ios/App/CapApp-SPM/Package.swift "$PLIST" || echo "::warning::Unity mediation not added"
+  # (1.4.16) -ObjC: nothing in the app names the adapter class (the ads SDK looks it up by name), so without this flag the
+  # linker leaves the adapter out and Unity never gets a bid request from iPhones (AdMob: 0 of 6,379, Dec 2026).
+  sed -i '' -e "s/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE; OTHER_LDFLAGS = (\"\$(inherited)\", \"-ObjC\"); /" "$PBX"
+  grep -q -- '-ObjC' "$PBX" || { echo "::error::-ObjC was not added to the Xcode project" >&2; exit 1; }
 fi
 
 # 8. Age signals (Apple DeclaredAgeRange) entitlement. The archive is built unsigned; ios.yml puts it in the signature.
