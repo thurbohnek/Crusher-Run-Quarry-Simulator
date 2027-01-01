@@ -38,7 +38,7 @@ class MachineSim extends Sim {
     for (const [id, lo, hi] of mod.sliders) if (Number.isFinite(o[id])) S[id] = clamp(o[id], lo, hi); if (typeof o.auto === 'boolean') S.auto = o.auto;
     this.want = {}; this.feedWant = S.feed; this.kit = opt.kit; if (!this.kit.auto && !Number.isFinite(o.feed)) S.feed = mod.bareFeed; if (!this.kit.vfd) S.feed = this.nearStep(S.feed);
     this.dep = Object.entries(typeof Career !== 'undefined' && Career.deposit ? Career.deposit(save) : { gneis: 1 }).filter(([k]) => MATS[k] && !MATS[k].soil && !MATS[k].steel); if (!this.dep.length) this.dep = [['gneis', 1]];
-    this.leaks = 0; this.fedKg = 0; this.outKg = 0; this.outRate = 0; this.feedRate = 0; this.win = new Float64Array(12); this.winKg = 0; this.breaks = 0; this.tops = [];
+    this.leaks = 0; this.fedKg = 0; this.prodKg = 0; this.outRate = 0; this.feedRate = 0; this.win = new Float64Array(12); this.winKg = 0; this.breaks = 0; this.tops = [];
     mod.layout(G);
     const F = G.FEED, L = T.feeder / this.mmpx; F.x1 = Math.round(F.x0 + L); F.y1 = Math.round(F.y0 - Math.tan(4 * Math.PI / 180) * L);
     const M = this.m, q = (...p) => p.map(([x, y]) => ({ x, y }));
@@ -103,13 +103,13 @@ class MachineSim extends Sim {
   deliver(kg, mm, mat, src, toPile) {
     super.deliver(kg, mm, mat, src, toPile); if (mat.steel) { this.steelKg = (this.steelKg || 0) + kg; return; }
     { const d = kg * this.K; let g = 0; while (g < 6 && mm > [4, 8, 16, 32, 63, 120][g]) g++; this.grade[g] += d; this.D.madeKg += d; }
-    this.outKg += kg; this._outAcc = (this._outAcc || 0) + kg; this.win[Sim.sieveBin(mm)] += kg; this.winKg += kg;
+    this.prodKg += kg; this._outAcc = (this._outAcc || 0) + kg; this.win[Sim.sieveBin(mm)] += kg; this.winKg += kg;
   }
   // every kilogram: what came in is in the plant or has gone out
   balance() {
         let inn = 0; for (const b of this.rocks) if (!b.rock.steel) inn += b.rock.mass;
     for (const p of this.parts) if (!p.mat.steel && (p.st === 0 || p.st === 1)) inn += p.kg; else if (!p.mat.steel && !p.counted && p.st < 4) inn += p.kg;
-    const rej = this.rejKg || 0; return { fed: this.fedKg, inside: inn, out: this.outKg + rej, rej, err: this.fedKg - inn - this.outKg - rej };
+    const rej = this.rejKg || 0; return { fed: this.fedKg, inside: inn, out: this.prodKg + rej, rej, err: this.fedKg - inn - this.prodKg - rej };
   }
   // size (mm) that a share u of the last ~20 s of product is smaller than
   sizeAt(u) { const S = [2, 4, 8, 16, 32, 63, 90, 120, 180, 250, 400, 600, 800]; let a = 0; const t = this.winKg * u; if (this.winKg < 1) return 0; for (let i = 0; i < 12; i++) { const n = a + this.win[i]; if (n >= t && this.win[i] > 0) return S[i] + (S[i + 1] - S[i]) * (t - a) / this.win[i]; a = n; } return 600; }
