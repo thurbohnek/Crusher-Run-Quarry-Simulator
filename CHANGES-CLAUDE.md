@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – plinget ved tømming er borte (beta)
+- Når en knuser tømmes, høres dove dunk i stedet for et metallpling, både når det starter og når den er tom (`audio.js`, `clearing` og `cleared`).
+
 ## 1.1.2027 – klart for alle, venter på ja fra Ørjan (ikke live)
 - Nyhetskort `2027-01-02`, oversatt til 8 språk. Appversjon 1.0.8 og studio-kit 1.4.16 er beholdt.
 - Sjekket mot live (`abf74a0`): gamle lagringer åpner, og lånegrense, innbytte og maskinverdi er uendret. Inntekten per skift er stort sett lik eller litt høyere. PE-400 er målt særskilt (5 frø, 6 spalter): prisen per tonn er lik eller høyere ved alle.
