@@ -1,5 +1,13 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 (natt): Tips av, simulatorvisning, og måleren sier sannheten (bare beta)
+- **Settings → «Tips during the shift»**: av betyr bare advarsler, ordrenytt og svar på egne trykk. Lagres på telefonen (`rc_notips`).
+- **Settings → «Simulator view»**: bare knuseren, kontrollene og pauseknappen. Ingen klokke, penger, ordre eller meldinger (`rc_simview`, klassen `simv` på `#wrap`).
+- **«Fits order» sto der selv om det kom ut 0/250**: den regnet bare på spalten. Nå må også det som faktisk kommer ut passe; ellers står det «Too coarse now».
+- **Tomt lass** ga grushaugen en plassering som ikke var et tall, og steiner gled gjennom kjeften i ca. tre sekunder. Rettet i `sim.js` og `phys.js`.
+- Nye menyer (fem faner), ryddet HUD og pausemeny, ny lyd, synlig magnet: se commitene 31.12–1.1 og `docs/UI-STANDARD.md`.
+- Test: `test/sim_view_test.js`.
+
 ## 1.1.2027: Sluppet til alle (Ørjan 00:48: «Men push dette»)
 - Alt i betaen fra 31.12 til og med `e258d96`, og rettelsen av sikteverket. Nytt «What's new»-kort (`NEWS_ID` 2027-01-01) på ni språk.
 - Ikke med: ryddet pausemeny, lagerknapp under «Show all», nye menyer og HUD, ny lyd og de nye knuserne. De ligger i betaen eller på vei dit.
