@@ -17,7 +17,7 @@
    Nothing here decides that a stone sticks or that the machine stops (Ørjan, 29. and 31.12.2026): the loads are shot rock as the blast leaves
    it, the physics does the rest, and the motor trips on load alone. AUTO is the driver and nothing else.
    ============================================================ */
-const GYR = { name: 'Gyratory 1070', mmpx: 3.2, kw: 450, kg: 120000, css: [100, 190], cssStd: 135, tph: [600, 1700], rpm: 135, stroke: 44, Fc: 30e6, ring: 9, heatT: 8, runT: 1.8, life: 450000, paint: [[206, 122, 34], [140, 74, 14]], rust: 0.08 };
+const GYR = { name: 'Gyratory 1070', mmpx: 3.2, kw: 450, kg: 120000, css: [100, 190], cssStd: 135, tph: [600, 1700], rpm: 135, stroke: 44, Fc: 30e6, ring: 9, heatT: 6, runT: 1.8, life: 450000, paint: [[206, 122, 34], [140, 74, 14]], rust: 0.08 };
 // world units (1 = 3.2 mm); 0,0 = the axis at the top of the mantle's crushing face when it stands highest; y down
 const GG = {
   P: { x: 0, y: -232 },                                                  // the bearing in the spider: the mantle swings about it
@@ -363,7 +363,7 @@ class GyrSim {
     if (this.stepN % 2 === 0) this.partStep(dt * 2); if (this.stepN % 6 === 0) { this.meters(dt * 6); this.rate(dt * 6); } if (this.stepN % 30 === 0) this.watch();
   }
 }
-GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.EASY = 1450; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.BRIM = 0.84; GyrSim.BITE = 0.5; GyrSim.OVER = 10; GyrSim.HEAP = 0.68;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
+GyrSim.SZ = [8, 16, 32, 45, 63, 90, 125, 180, 250, 350, 500]; GyrSim.FIT = 12.5; GyrSim.COOL = 4; GyrSim.EASY = 1450; GyrSim.LK = [0.62, 0.75, 0.88, 1]; GyrSim.STEEL = 0.03; GyrSim.BRIM = 0.84; GyrSim.BITE = 0.5; GyrSim.OVER = 10; GyrSim.HEAP = 0.6;   // FIT: about 40 minutes of the shift. STEEL (EST): the share of the loads that hold a broken tooth. BRIM: a hopper that is full
 GyrSim.LORRY = [0.3, 0.5, 0.75, 1]; GyrSim.HAUL = [4, 7, 10, 13];   // tractor, 25, 40 and 60 t: how much they bring, and with only one of them how long he is away. LK: their size in the picture. COOL: the overload relay, s
 for (const k of ['addRock', 'newBody', 'removeRock', 'addCrack', 'crackSize', 'crackRock', 'mainCrack', 'workCrack', 'crackCells', 'buildGrid', 'emit']) GyrSim.prototype[k] = Sim.prototype[k];
 for (const k of ['drive', 'setRpm', 'on', 'event', 'take', 'grain', 'pieces', 'passing', 'sizeAt', 'pickMat', 'unput']) GyrSim.prototype[k] = ConeSim.prototype[k];
