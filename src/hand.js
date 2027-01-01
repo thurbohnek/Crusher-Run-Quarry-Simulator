@@ -40,6 +40,7 @@ class HandTools {
     return { ok: true, tg };
   }
   sledgeHit(x, charge) {
+    this.tended = this.time;   // (he sees to it: Sim.heapStep)
     const c = this.sledgeCheck(x);
     if (!c.ok) { if (c.tg) this.emit('whoosh'); return c; }
     const tg = c.tg;
@@ -58,6 +59,7 @@ class HandTools {
   // pedestal rock breaker: a chisel blow every 1/8 s at the boom tip
   breakerReach(x, y) { const B = this.hand.blow; return !!B && Math.hypot(x - B.x, y - B.y) < B.r && y < B.low && x > (B.x0 ?? -1e9); }
   breakerBlow(x, y) {
+    this.tended = this.time;
     const E = this.up.breaker >= 2 ? 2000 : 900;
     const h = this.world.pointQuery(x, y + 4, s => !!s.body.rock && !this.onHook(s.body))[0] || this.world.pointQuery(x, y + 14, s => !!s.body.rock && !this.onHook(s.body))[0];
     this.emit('breaker', { x, y, hit: !!h });

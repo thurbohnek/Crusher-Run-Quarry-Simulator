@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – klart til slipp: varm motor også på mating 4, og nyhetskort (bare beta til Ørjan sier ja)
+- Mating 4: en stor haug over kjeften som får ligge i ca. 25 s, slår ut motoren. Verktøy starter tida på nytt. Mating 3 er trygt. En blokk som kiler seg fast, varmer ikke motoren før man starter uten å fjerne den.
+- Nyhetskort `2027-01-02b` med fem punkter på ni språk. Gårsdagens står under «1 January 2027».
+
 ## 2.1.2027 – versjonen vises i pausemenyen (bare beta)
 - Nederst i pausemenyen står `beta 2027-01-02b`. Øk bokstaven i `GV` øverst i `src/game.js` ved hvert push, så Ørjan ser om telefonen har fått den nye.
 - Varm motor er prøvd på den publiserte betasiden med vanlige trykk (PE-400, mating 5, 1×): slår ut etter 50 s, for varm etter 94 s uten tømming, og 156 s med tømming hver gang.

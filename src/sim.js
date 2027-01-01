@@ -733,13 +733,17 @@ class Sim {
   // Overfilled when nobody looks after it (docs/CONE-SHIFT.md 3): how high the rock lies over the mouth, in half squares of the gape. How much is too much goes by the feeder: at 3 and
   // under it a heap does nothing (all is as before), at full speed the pan pushes hard on a small one. Over it for WARN seconds: a warning ('heap'). For PRESS
   // seconds: the rock is packed into the mouth and drags on the jaw, the motor climbs and the relay trips. All five sizes, with AUTO or without
-  heapMax() { const v = Sim.feedMm(this.save); return v <= 250 ? Infinity : 14 + (Sim.HEAP - 14) * (v - 250) / 170; }
+  // k: 0 just over the usual pace, 1 at full. At full the pan pushes hard on a small heap. A step below it (4 of 5) a big heap, left alone for some 25 s, does the same:
+  // there it is neglect that counts, and a blow, the bar or the chain starts the time again (tended). The heap is as high at 3 as at 5, so at 3 it must never count (measured 2.1.2027)
+  heapK() { const v = Sim.feedMm(this.save); return v < 300 ? -1 : clamp((v - 300) / 120, 0, 1); }
+  heapMax() { const k = this.heapK(); return k < 0 ? Infinity : lerp(Sim.HEAP4, Sim.HEAP, k); }
+  heapWait() { return lerp(Sim.PRESS4, Sim.PRESS, Math.max(0, this.heapK())); }
   mouthHeap() { const G = Machine.G; let A = 0; for (const b of this.rocks) if (!b.rock.passed && !b.rock.out && b.x < G.FEED.x0 - 20 && b.x > -400 && b.y < G.TOP + 10) A += b.rock.A; return A / (G.GAPE * G.GAPE * 0.5); }
   heapStep(dt) {
     const M = this.m; if (M.state !== 'run' || this.demo) { M.press = 0; this.heapT = 0; return; }
-    const h = this.mouthHeap(); this.heapT = clamp((this.heapT || 0) + (h > this.heapMax() ? dt : -dt), 0, Sim.PRESS + 3);
+    const h = this.mouthHeap(), k = this.heapK(), W = this.heapWait(), busy = !!this.pry || !!this.lift || this.time - (this.tended ?? -9) < 0.5; this.heapT = k < 0 || k < 1 && busy ? 0 : clamp((this.heapT || 0) + (h > this.heapMax() ? dt : -dt), 0, W + 3);
     if (this.heapT > Sim.WARN && this.time - (this.heapSaid ?? -99) > 20) { this.heapSaid = this.time; this.event('heap', { h }); }
-    M.press = (M.press || 0) + clamp((this.heapT > Sim.PRESS ? 1.5 : 0) - (M.press || 0), -0.5 * dt, 0.2 * dt);   // (1.1.2027: it took 45 to 60 s from the first heap to the trip, and Ørjan never got there. Full feed shall overload a jaw in 20 to 45 s)
+    M.press = (M.press || 0) + clamp((this.heapT > W ? 1.5 : 0) - (M.press || 0), -0.5 * dt, 0.2 * dt);   // (1.1.2027: it took 45 to 60 s from the first heap to the trip, and Ørjan never got there. Full feed shall overload a jaw in 20 to 45 s)
   }
   // the block that lies across the feed opening and holds everything back, if any: in the mouth, resting, nearly as wide as the gape
   bridging() {
@@ -895,13 +899,14 @@ class Sim {
   // M.warm: 0 cold, 1 too hot. A trip warms it, more so when it was started again on a jaw that had not been cleared. One trip alone is never told. Not cleared: the second within a minute or so is too hot; cleared each time: the third.
   // (A full feeder trips a jaw every 40 to 70 seconds, measured 1.1.2027: with a faster cooling nobody ever got there.) It cools by itself in some minutes of play.
   // At 1 it stops until it has cooled (M.cool). Stopping and starting does nothing, and steel or worn parts are not the driver's fault. The first three shifts are free
-  static MOTOR = { trip: 0.5, stall: 0.3, again: 0.25, high: 0.03, warn: 0.55, out: 1 / 300, left: 0.3, cool: 15 * 60 / TL };
+  static MOTOR = { trip: 0.5, again: 0.25, high: 0.03, warn: 0.55, out: 1 / 300, left: 0.3, cool: 15 * 60 / TL };
   motorFree() { return this.demo || !(typeof window !== 'undefined' && typeof Stations !== 'undefined' && Stations.beta()) &&   // (the beta phones: from the first shift, so that it can be tried in a new company)
     !((this.save.stats && this.save.stats.days) >= 3); }
   motorTrip() {
     const M = this.m, H = Sim.MOTOR; if (this.motorFree() || this.steelIn()) return;
     if (!M.again && typeof Career !== 'undefined' && Career.wornParts && Career.wornParts(this.save).some(w => w.id !== 'gap')) return;
-    M.warm = (M.warm || 0) + (M.tripWhy === 'heat' || M.again ? H.trip : H.stall); if (M.warm < 1) return;
+    if (!(M.press > 0.3) && !M.again) return;   // (a block that wedged itself is bad luck. To start again on it is not)
+    M.warm = (M.warm || 0) + H.trip; if (M.warm < 1) return;
     M.warm = 1; M.cool = H.cool; M.tripWhy = 'hot'; this.D.motorHot = (this.D.motorHot || 0) + 1;
   }
   motorStep(dt, sk) {
@@ -1424,4 +1429,4 @@ Sim.BLAST = {
 };
 Sim.BLAST_FOR = { fine: 0, normal: 0, coarse: 1, xcoarse: 2 };   // the smallest jaw each plan is offered for: coarse rock lies across the mouth of a PE-400 most of the day
 Hand.give(Sim);
-Sim.HEAP = 0.9; Sim.WARN = 3; Sim.PRESS = 9;   // (HEAP: with the feeder at full)
+Sim.HEAP = 0.9; Sim.WARN = 3; Sim.PRESS = 9; Sim.HEAP4 = 4.3; Sim.PRESS4 = 28;   // (HEAP: with the feeder at full)
