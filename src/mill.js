@@ -310,7 +310,6 @@ const Hammers = (() => {
     for (const b of sim.rocks) {
       const r = b.rock; if (r.passed || r.up || r.slung || b.x > 740 || b.y < 280) continue; const dx = b.x - C.x, dy = b.y - C.y, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
       if (r.thru) { if (d < GR - 4) { r.thru = 0; b.mask = 0xFFFF; } continue; }
-      if (d < R0 + r.rad * 0.4 && d > 1) { b.x = C.x + dx / d * (R0 + r.rad * 0.4); b.y = C.y + dy / d * (R0 + r.rad * 0.4); b.dirty = true; }   // (never pressed into the rotor)
       // the rubber curtain and the chains in the inlet take the speed of what is thrown back up
       if (b.x > 110 && b.x < 410 && b.y < 392 && b.vy < -80) { b.vy *= 0.4; r.vk = 1; M.chain = Math.min(1, (M.chain || 0) + 0.25); }
       if (dy > -40) bed += r.A;
