@@ -16123,6 +16123,7 @@ const Learn = (() => {
   const W = 720, STEP = 1 / 120; let H = 1280;   // H: the board's height in units, set by resize (tall phones: up to 1656)
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
+  const GV = '2027-01-02b';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
   const PAY_PID = 'crusher_pay2x';
   const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
   // Head Start (docs/HEAD-START.md): machines and Double Pay in one. Two products, since a store cannot take off what was paid before: HSU is for those who have Double Pay
@@ -18106,7 +18107,7 @@ const Learn = (() => {
       <div class="pgrid"><button class="btn" id="bStockM">Stockpile</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn" id="bSnd2">${sndLabel(soundOn())}</button></div>
       ${st && kitParts(st.id).length ? `<span class="lab">Parts for the ${shortOf(st.id)}</span><div class="pgrid" id="pKit">${kitParts(st.id).map(o => `<button class="btn sm" data-kit="${o.part}" ${save.money >= o.price ? '' : 'disabled'}>${o.name} · ${kr(o.price)}</button>`).join('')}</div>` : ''}
       <button class="btn pend" id="bEnd">End shift now</button>
-      <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p></div>`;   // (the look, the test sound and the rest are in Settings; the speed is the button beside Pause)
+      <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p>${betaOn() ? `<p class="muted" id="pBeta">beta ${GV}</p>` : ''}</div>`;   // (the look, the test sound and the rest are in Settings; the speed is the button beside Pause)
     $('bRes').onclick = () => { paused = false; ov.classList.add('hidden'); };
     { let armed = false; $('bEnd').onclick = () => { if (!armed) { armed = true; $('bEnd').textContent = 'Yes, end the shift'; return; } paused = false; endShift(shiftT < DAY_LEN); }; }   // after 15:00 (overtime) it did not end early
     $('bStockM').onclick = () => { ov.innerHTML = `<div class="pad" style="margin-top:auto"><h2>Stockpile</h2>${stockHTML()}<div class="row"><button class="btn pri" id="bBk">Back</button></div></div>`; ov.scrollTop = 0; $('bBk').onclick = pauseMenu; };
@@ -19187,7 +19188,7 @@ const Learn = (() => {
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2027-01-02a', now = () => ({ mode, gv: GV, at: st ? st.id : save ? Career.machineToday(save) : '', ...fpsInfo(), look: Look.on ? 'new' : 'classic', gl: I18N.lang });   // look, gl: the graphics and the language in use, so one can see who plays with what
+    const now = () => ({ mode, gv: GV, at: st ? st.id : save ? Career.machineToday(save) : '', ...fpsInfo(), look: Look.on ? 'new' : 'classic', gl: I18N.lang });   // look, gl: the graphics and the language in use, so one can see who plays with what
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, ...now() } : now();
   }
   title();

@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – versjonen vises i pausemenyen (bare beta)
+- Nederst i pausemenyen står `beta 2027-01-02b`. Øk bokstaven i `GV` øverst i `src/game.js` ved hvert push, så Ørjan ser om telefonen har fått den nye.
+- Varm motor er prøvd på den publiserte betasiden med vanlige trykk (PE-400, mating 5, 1×): slår ut etter 50 s, for varm etter 94 s uten tømming, og 156 s med tømming hver gang.
+
 ## 1.1.2027 – Head Start-pakken, og fart i tilbakemeldingene (bare beta)
 - **Head Start** (`crusher_headstart` og `crusher_headstart_up` for dem som har Double Pay): PE-900, sikteverk, dumper 25 t og Double Pay. Kort øverst i Shop → Crushers fra dag 4, valg ved nytt firma, tilbud annenhver dag. Helt skjult til butikken oppgir en pris. Kjeften fra pakken har ingen innbytteverdi (`gift` i `career.js`). Test: `head_start_test.js` (butikken er etterlignet). Produktene må lages av den felles chatten og legges i `products.oneTime`.
 - **Tilbakemelding om treghet** (iPhone, iOS 18, PE-1200, 35 min økt): ikke funnet igjen. Gammel og ny versjon koster det samme i kjeft, kjegle, sol, regn, snø, frost, nær og fjern, og 16 skift på rad gir ingen opphoping. Derfor følger fart, tegnetid, tempo, oppløsning, 1×/2× og maskin nå med i tilbakemeldinger og i statistikken (`fpsInfo`). `gv` er satt til `2027-01-02a`.
