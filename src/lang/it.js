@@ -2852,11 +2852,7 @@ texts: {
 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.': 'Le pietre scivolano da sole fuori dal dumper. Quello che cade fuori resta a terra.',
 'Lift stones from deep down': 'Solleva le pietre dal fondo',
 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.': 'Non c’è spazio per una catena? Si fa un foro, si mette un bullone e il paranco tira fuori la pietra. Prima ferma il frantoio.',
-'A calmer screen': 'Uno schermo più tranquillo',
-'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.': 'Puoi spegnere i consigli o mostrare solo il frantoio e i suoi comandi. Trovi entrambi nelle Opzioni.',
 'January 2027': 'Gennaio 2027',
 'New sounds': 'Nuovi suoni',
 'Stones, tools and every crusher sound more like the real thing.': 'Pietre, attrezzi e tutti i frantoi suonano più veri.',
-'The whole plant from the cone': 'Tutto l’impianto dal cono',
-'Tap the view button twice, and you see the whole quarry while the cone works on.': 'Tocca due volte il pulsante della vista: vedi tutta la cava mentre il cono continua a lavorare.',
 } });

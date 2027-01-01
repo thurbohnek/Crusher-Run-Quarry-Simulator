@@ -2808,11 +2808,7 @@ texts: {
 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.': 'Taşlar damperden kendiliğinden kayar. Dışarı düşen yerde kalır.',
 'Lift stones from deep down': 'Derindeki taşları çıkar',
 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.': 'Zincir için yer yok mu? Delik açılır, cıvata takılır ve vinç taşı çıkarır. Önce kırıcıyı durdur.',
-'A calmer screen': 'Daha sakin bir ekran',
-'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.': 'İpuçlarını kapatabilir ya da yalnızca kırıcıyı ve kumandalarını gösterebilirsin. İkisi de Ayarlar’da.',
 'January 2027': 'Ocak 2027',
 'New sounds': 'Yeni sesler',
 'Stones, tools and every crusher sound more like the real thing.': 'Taşlar, aletler ve tüm kırıcılar daha gerçekçi ses çıkarıyor.',
-'The whole plant from the cone': 'Koniden tüm tesis',
-'Tap the view button twice, and you see the whole quarry while the cone works on.': 'Görünüm düğmesine iki kez dokun: koni çalışırken tüm ocağı görürsün.',
 } });

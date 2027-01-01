@@ -1966,11 +1966,7 @@ texts: {
 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.': 'Die Steine rutschen von selbst aus dem Dumper. Was daneben fällt, bleibt auf dem Boden liegen.',
 'Lift stones from deep down': 'Steine aus der Tiefe heben',
 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.': 'Kein Platz für eine Kette? Dann wird ein Loch gebohrt, ein Bolzen gesetzt, und der Kran hebt den Stein heraus. Halte zuerst den Brecher an.',
-'A calmer screen': 'Ein ruhigerer Bildschirm',
-'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.': 'Du kannst die Tipps ausschalten oder nur den Brecher und seine Bedienung zeigen. Beides steht in den Optionen.',
 'January 2027': 'Januar 2027',
 'New sounds': 'Neue Geräusche',
 'Stones, tools and every crusher sound more like the real thing.': 'Steine, Werkzeuge und alle Brecher klingen echter.',
-'The whole plant from the cone': 'Die ganze Anlage vom Kegelbrecher aus',
-'Tap the view button twice, and you see the whole quarry while the cone works on.': 'Tippe zweimal auf die Ansicht-Taste: Du siehst den ganzen Steinbruch, und der Kegelbrecher arbeitet weiter.',
 } });

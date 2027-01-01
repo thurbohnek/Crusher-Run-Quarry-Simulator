@@ -2862,11 +2862,7 @@ texts: {
 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.': 'Les pierres glissent toutes seules hors du dumper. Ce qui tombe à côté reste au sol.',
 'Lift stones from deep down': 'Sortir les pierres du fond',
 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.': 'Pas de place pour une chaîne ? On perce un trou, on pose un boulon et le palan sort la pierre. Arrêtez d’abord le concasseur.',
-'A calmer screen': 'Un écran plus calme',
-'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.': 'Vous pouvez couper les conseils ou n’afficher que le concasseur et ses commandes. Les deux se trouvent dans les Options.',
 'January 2027': 'Janvier 2027',
 'New sounds': 'De nouveaux sons',
 'Stones, tools and every crusher sound more like the real thing.': 'Les pierres, les outils et tous les concasseurs sonnent plus vrai.',
-'The whole plant from the cone': 'Toute l’installation depuis le cône',
-'Tap the view button twice, and you see the whole quarry while the cone works on.': 'Touchez deux fois le bouton de vue : vous voyez toute la carrière pendant que le cône travaille.',
 } });

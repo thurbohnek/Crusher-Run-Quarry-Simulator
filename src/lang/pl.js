@@ -2858,11 +2858,7 @@ texts: {
 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.': 'Kamienie same zsuwają się z wozidła. To, co spadnie obok, zostaje na ziemi.',
 'Lift stones from deep down': 'Wyciągaj kamienie z głębi',
 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.': 'Nie ma miejsca na łańcuch? Wiercony jest otwór, wchodzi śruba i wciągnik wyjmuje kamień. Najpierw zatrzymaj kruszarkę.',
-'A calmer screen': 'Spokojniejszy ekran',
-'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.': 'Możesz wyłączyć porady albo pokazać tylko kruszarkę i jej sterowanie. Oba przełączniki są w Ustawieniach.',
 'January 2027': 'Styczeń 2027',
 'New sounds': 'Nowe dźwięki',
 'Stones, tools and every crusher sound more like the real thing.': 'Kamienie, narzędzia i wszystkie kruszarki brzmią prawdziwiej.',
-'The whole plant from the cone': 'Cały zakład ze stożka',
-'Tap the view button twice, and you see the whole quarry while the cone works on.': 'Stuknij dwa razy przycisk widoku: widzisz cały kamieniołom, a stożek pracuje dalej.',
 } });
