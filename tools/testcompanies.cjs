@@ -21,4 +21,9 @@ for(const k in S)Career.genOffers(S[k]);
 // the machines to measure, with money: a PE-900, a PE-1500 with everything. The same every time the page is built
 S.pe900=base('PE-900 Ltd',{seed:41,day:40,tier:2,css:150,money:500e6,rep:75,prodAvg:2600,net:90000,autoFeed:true},{breaker:2,loader:2,truck2:true,vfd:true,autogrease:true},G=>true);S.pe900.stats.totalT=60000;Career.genOffers(S.pe900);
 S.pe1500=base('PE-1500 Ltd',{seed:42,day:90,tier:4,css:225,money:900e6,rep:88,prodAvg:6000,net:500000,autoFeed:true},{breaker:2,loader:3,truck2:true,vfd:true,hydro:true,autogrease:true},G=>true);S.pe1500.stats.totalT=300000;Career.genOffers(S.pe1500);
+// everything there is, bought through the shop as a player does it (so the save is a real one): all jaws and the two others for the face, all cones, impact crushers, the hammer mill and the
+// four-roll. Money and the piles that the machines eat are filled up again each time the game saves (tools/betatest.js)
+{const s=S.alt=base('Everything Ltd',{seed:51,day:150,tier:0,css:60,money:1e12,rep:95,prodAvg:5000,net:500000,autoFeed:true},{},G=>true);s.stats.totalT=900000;const buy=(id)=>{const o=Career.offer(s,id);if(o.state!=='buy')return;const r=id[0]==='T'?Career.buyTier(s,+id.slice(1),true):Career.buyUpgrade(s,id);if(r!=='ok')throw new Error(id+' '+r)};
+ for(let g=0;g<4;g++){for(const t of [1,2,2.5,3,4,4.5])if(Career.offer(s,'T'+t).state==='buy')buy('T'+t);Career.useJaw(s,2);for(const u of L.UPGRADES)if(!['line','hsi','mobile'].includes(u.id))buy(u.id);for(const id of ['hsi1','hsi2','hsi3','mill1','rolls1'])buy(id)}
+ Career.useJaw(s,2);Career.useCone(s,1);s.css=150;s.money=20e9;s.lastHist=[.08,.07,.1,.15,.2,.2,.15,.05,0,0,0,0];s.lastCss=150;s.coarse='save';s.stock=Object.assign(s.stock||{},{f3263:50000,f63120:50000,spreng:50000});Career.genOffers(s)}
 module.exports=S;

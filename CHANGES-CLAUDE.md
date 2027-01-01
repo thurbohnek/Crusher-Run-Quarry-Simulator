@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – testfirma med alt (bare beta-telefoner)
+- TEST-knappen har «ALT KJØPT»: alle sju maskinene ved fjellveggen og alle åtte i andre trinn. Penger og steinhaugene 32/63, 63/120 og 120/216 fylles opp hver gang spillet lagrer. «Dag 1» har også uendelig penger. Eget firma legges til side og kommer tilbake urørt. `tools/betatest.js`, `tools/testcompanies.cjs`, test `test/beta_company_test.js`.
+
 ## 1.1.2027 (morgen): De nye knuserne flettet inn (bare beta; låst for vanlige spillere)
 - **HSI-1010/1212/1416 og VSI** (`docs/HSI.md`): produktet ble talt på nytt for hvert lass, rettet. Ingen kode holder eller flytter stein. Slitasje på slaglister, foringer og rotor. Hvert verktøy har sin jobb.
 - **Gyratory 1070 og Sizer 950** (`docs/PRIMARY.md`): står i kjeftens plass, én maskin per skift, kjeften beholdes. Kortet sier hva som mangler før kjøp.
