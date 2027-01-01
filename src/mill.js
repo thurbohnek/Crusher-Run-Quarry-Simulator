@@ -43,6 +43,7 @@ class MillBase {
   brim(hi, lo) { if (!this.has('auto')) { hi = 1.12; lo = 0.6; if (this.level > hi && !this.holdFeed) this.note('Too much feed: the belt has stopped itself. Feed less.'); } if (this.level > hi) this.holdFeed = true; else if (this.level < lo) this.holdFeed = false; }
   // steel on its way: with the metal detector it is taken off, without it it hangs in the inlet for some seconds, and a tap takes it away
   trampStep(dt) {
+    if (this.real) return;
     const Q = this.tramp; if (Q) { Q.t += dt; if (Q.t > Q.life) { this.tramp = null; this.steelDue = 1; this.pass = 1; } return; } if (!this.steelDue || !this._kit || this.pass || this.jam) return; this.steelDue = 0;
     if (this._kit.guard) { this.emit('magnet', { x: this.tier.lip[0], y: this.tier.lip[1] }); this.event('steelOff', { own: false }); return; }
     this.tramp = { x: this.tier.lip[0], y: this.tier.lip[1], t: 0, life: 7, a: (this.rng() - 0.5) * 0.5, rock: { poly: Rocks.genSteelPoly(this.rng, this.tier.lip[2]) } }; this.emit('impact', { x: this.tramp.x, y: this.tramp.y, v: 6, m: 30, steel: true }); this.event('steelSeen');
@@ -66,7 +67,7 @@ class MillBase {
   drive0() { const M = this.m = { theta: 0, state: 'run', pendingJ: 0, block: 0, beltSlip: 0, heat: 0, stallT: 0, amps: 0, power: 0, energyJ: 0, runup: 0, feedV: 0, w: 0, w0: 1, timer: 0 }; M.Prated = this.tier.kw * 1000; M.slip = 0.03; this.setSpeed(); M.w = M.w0; }
   setSpeed() { const M = this.m, wR = this.wRated(); M.w0 = this.wWanted(); M.T0 = M.Prated / wR; M.wSync = M.w0 / (1 - M.slip); M.I = 2 * M.Prated * this.tier.store / (wR * wR); }   // store: the rotor holds this many seconds of full power
   start() {
-    const M = this.m; if (M.state === 'run' || this.svc || this.lift && this.liftBusy()) return false;
+    const M = this.m; if (M.state === 'run' || this.svc || this.lift && this.liftBusy()) return false; if (this.real) { if (this.pitKg > 5) return false; M.state = 'stop'; }
     if (M.state === 'trip') { this.serve('clear'); return true; }   // one button does it: empty the machine, then start
     M.state = 'run'; M.heat *= 0.5; M.stallT = 0; M.runup = 14; this.vibT = 0; this.emit('start'); return true;
   }
@@ -89,15 +90,15 @@ class MillBase {
     if (M.runup > 0) M.runup = on && M.w < 0.95 * M.w0 ? M.runup - dt : 0;
     const dH = (ir * ir - 1.12) * dt / 9; M.heat = Math.max(0, M.heat + (M.runup > 0 ? Math.min(0, dH) : dH));
     if (on && M.w < 0.4 * M.w0) M.stallT += dt; else M.stallT = Math.max(0, M.stallT - dt);
-    if (on && (M.heat > 1 || M.stallT > (M.runup > 0 ? 8 : 1.4))) this.trip(M.heat > 1 ? 'heat' : 'stall');
+    if (this.real) M.heat = 0; if (on && (M.heat > 1 || M.stallT > (M.runup > 0 ? 8 : 1.4))) this.trip(M.heat > 1 ? 'heat' : 'stall');
     M.theta = (M.theta + M.w * dt) % (TAU * 1000); M.block = 0;
     // the picture: at full speed a rotor is a blur, so it is shown turning slowly under its own smear, as in a flashing lamp
     this.vis0 = this.vis; this.visW = 11 * Math.tanh(M.w / 11); this.vis = (this.vis + this.visW * dt) % (TAU * 1000);
     // out of balance: grows with the square of the speed; too much stops the machine
     const un = this.unbalance() * u * u; this.vib += (un - this.vib) * Math.min(1, dt * 2.5); this.shake = this.vib * 7;
-    if (on && this.vib > 0.85) { this.vibT = (this.vibT || 0) + dt; if (this.vibT > 2.5) { this.vibT = 0; this.trip('vibration'); } } else this.vibT = 0;
+    if (on && this.vib > 0.85 && !this.real) { this.vibT = (this.vibT || 0) + dt; if (this.vibT > 2.5) { this.vibT = 0; this.trip('vibration'); } } else this.vibT = 0;
     // with AUTO on, the control panel empties and starts the machine again by itself after a while
-    if (M.state === 'trip') { M.tripT = (M.tripT || 0) + dt; if (this.auto && M.tripT > 12 && !this.svc) { if (M.why === 'vibration') this.serve(this.tier.wearJob); else this.serve('clear'); this.svc.restart = true; } }
+    if (M.state === 'trip') { M.tripT = (M.tripT || 0) + dt; if (this.auto && M.tripT > 12 && !this.svc && !this.real) { if (M.why === 'vibration') this.serve(this.tier.wearJob); else this.serve('clear'); this.svc.restart = true; } }
   }
   get ready() { const M = this.m; return M.state === 'run' && M.w > 0.86 * M.w0 && !this.svc; }
   // ---------- feed ----------
@@ -113,6 +114,7 @@ class MillBase {
   // for each kind which tools free it, what to do (how) and why another tool does not work (no)
   jamGap() { return (62 + this.rng() * 46) * (this.has('breaker') && this.has('auto') ? 1.8 : 1); }   // seconds from one to the next: a fully fitted machine has fewer (EST)
   jamStep(dt) {
+    if (this.real) return;   // (a machine that is made ready for the players: nothing sticks by the clock)
     const J = this.jam; this.rush = Math.max(0, this.rush - dt); if (this.freed && (this.freed.t += dt) > 1.1) this.freed = null;
     if (!J) { if (this.evs && this.ready && !this.lift && !this.steelDue && !this.broken.some(Boolean) && (this.nextJam -= dt) < 0) { if (this.makeJam()) this.jamN++; else this.nextJam = 2; } return; }
     J.t += dt; J.hit = Math.max(0, (J.hit || 0) - dt * 5); if (J.set && !J.told) { J.told = 1; this.event('jam', { kind: J.kind }); }
@@ -143,7 +145,7 @@ class MillBase {
     if (J && J.set && Math.hypot(x - J.x, y - J.y) < J.r + 40) this.note(this.how(J)); return false;
   }
   // what the crew sees to on AUTO when nobody does
-  crewStep(dt) { const slow = !this.has('auto'); if (!this.auto && !slow || this.svc || this.m.state !== 'run') { this.crewT = 0; return; } const w = this.crewWork(); this.crewT = w ? this.crewT + dt * (w.quick || 1) : 0; if (w && this.crewT > (slow ? 60 : 28)) { this.crewT = 0; w(); } }
+  crewStep(dt) { if (this.real) return; const slow = !this.has('auto'); if (!this.auto && !slow || this.svc || this.m.state !== 'run') { this.crewT = 0; return; } const w = this.crewWork(); this.crewT = w ? this.crewT + dt * (w.quick || 1) : 0; if (w && this.crewT > (slow ? 60 : 28)) { this.crewT = 0; w(); } }
   // ---------- grains: small stones without a body. st 0: in the machine; 1: falling to the belt; 2: on the belt; 3: off the head ----------
   grain(x, y, vx, vy, kg, size, mat, flat, st = 0) {
     if (!(kg > 0)) return null; const i = (this.rng() * 4) | 0, p = { x, y, vx, vy, r: clamp(size / this.mmpx * 0.5, 1.2, 26), kg, size, mat, ci: i, c: mat.soil ? mat.soilC[i] : mat.grav[i], soil: !!mat.soil, st, rot: this.rng() * TAU, vr: (this.rng() - 0.5) * 16, flat, id: (this.rng() * 1e6) | 0, t: 0, lay: 0, counted: 0, thin: 0, gone: 0 }; this.parts.push(p); return p;
