@@ -1,0 +1,13 @@
+{
+  "build": "2701011216",
+  "whatToTest": "Please check three things: 1) the game opens and your company is still there, 2) play one shift and watch a bonus video to the end: the reward should come and the sound should be normal afterwards, 3) close the app completely and open it again.",
+  "whatsNew": {
+    "en-US": "• Small improvements and bug fixes",
+    "no": "• Små forbedringer og feilrettinger",
+    "de-DE": "• Kleine Verbesserungen und Fehlerbehebungen",
+    "fr-FR": "• Petites améliorations et corrections",
+    "es-ES": "• Pequeñas mejoras y correcciones",
+    "es-MX": "• Pequeñas mejoras y correcciones",
+    "pt-BR": "• Pequenas melhorias e correções"
+  }
+}
