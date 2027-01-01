@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – sluppet til alle: `live` = `13d1e7c58f1f0c05535eba4bc37affc4f2676fbe`
+- Sjekket på GitHub etter push. «Games live» er kjørt, og `site/crusher/index.html` i Stable er lik bygget her (blob `ab34047`).
+- Med i slippet: alt fra 31.12 og 1.1 under, med slagknuseren åpen. Forrige `live` var `abf74a0`.
+
 ## 1.1.2027 – slagknuseren åpnes for alle (Ørjan sa ja 16.47)
 - Slagknuserne (HSI-1010, 1212 og 1416) er til salgs for alle spillere, ikke bare i betaen. Hammermølle, firevalse, sizer og rundknuser er fortsatt «Coming soon».
 - Nyhetskortet begynner med den nye maskinen, på alle ni språk. Punktet om dumperlasset ved kjeglen er tatt ut for å holde seks punkter.
