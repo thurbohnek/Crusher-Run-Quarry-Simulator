@@ -1,0 +1,31 @@
+# Temporary (1 Jan 2027): is Google's Unity Ads adapter really inside the iPhone app? Builds the app unsigned with and
+# without -ObjC and looks for the adapter class in the program. Uploads nothing, uses no secrets.
+name: Unity iPhone check
+on: { push: { branches: [unity-ios-check] } }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: |
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1); [ -n "$X" ] || X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+          [ -f package.json ] && npm install --no-audit --no-fund || true
+          (cd studio-kit && npm install --no-audit --no-fund)
+          node studio-kit/build/studio-build.mjs
+      - env: { WITH_PURCHASES: '1', WITH_ADS: '1' }
+        run: BUILD_NUMBER=1 bash studio-kit/apps/ios/scripts/prepare.sh
+      - working-directory: .studio/ios
+        run: |
+          look(){ A=$(find "$1/Build/Products/Release-iphoneos" -maxdepth 1 -name 'App.app'); OUT=""
+            for f in "$A/App" "$A"/Frameworks/*.framework/*; do [ -f "$f" ] && file "$f" | grep -q Mach-O || continue
+              n=$(otool -ov "$f" 2>/dev/null | grep -cE 'name +0x[0-9a-f]+ GADMediationAdapterUnity' || true); s=$(strings - "$f" | grep -c 'GADMediationAdapterUnity' || true); u=$(strings - "$f" | grep -c '^UnityAds$' || true)
+              OUT="$OUT $(basename "$f"):class=$n,text=$s,UnityAds=$u;"; done
+            echo "::notice::$2 ->$OUT size $(stat -f %z "$A/App") frameworks: $(ls "$A/Frameworks" 2>/dev/null | tr '\n' ' ')"; }
+          b(){ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$1" CODE_SIGNING_ALLOWED=NO "${@:2}" build > "$1.log" 2>&1 || { echo "::error::$1 $(grep -E 'error:' "$1.log" | sort -u | head -5 | tr '\n' ' ')"; tail -40 "$1.log"; exit 1; }; }
+          b asis; look asis "AS TODAY"
+          b objc 'OTHER_LDFLAGS=$(inherited) -ObjC'; look objc "WITH -ObjC"
