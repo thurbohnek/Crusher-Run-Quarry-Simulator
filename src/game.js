@@ -1397,9 +1397,19 @@
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
   // The newest update first. NEWS_ID: change it with every update that is worth a card; those who played before then see that part once (newsCheck)
-  const NEWS_ID = '2027-01-01';
+  const NEWS_ID = '2027-01-02';
   const NEWS = [
     { when: 'New in this update', items: [
+      ['Cheaper first steps', 'The PE-600 and the screening plant cost half of what they did. So do six of the small upgrades. What you own already keeps its value.'],
+      ['Try a crusher for a shift', 'Not happy with a new crusher? Return it after one shift and lose only 5% of the price. If you traded in the old one, you get it back. Once for each crusher.'],
+      ['Stone of every size', 'The crushers now make chippings of every size, not only dust and coarse stone. The grading follows real crushers.'],
+      ['Real loads at the cone', 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.'],
+      ['Lift stones from deep down', 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.'],
+      ['New sounds', 'Stones, tools and every crusher sound more like the real thing.'],
+      ['The whole plant from the cone', 'Tap the view button twice, and you see the whole quarry while the cone works on.'],
+      ['A calmer screen', 'You can switch off the tips, or show only the crusher and its controls. Both are in Settings.']
+    ] },
+    { when: 'January 2027', items: [
       ['Auto has a switch of its own', 'It stands beside Tip load. Green means that the loads keep coming by themselves.'],
       ['Told when the gap has worn open', 'Worn teeth open the gap and make coarser stone. Now you are told before the shift, and one tap sets it back.'],
       ['Screening pays better', 'Stone from 120 to 250 mm is now sold as Rock fill 120/250. Orders for screened stone pay a little more with the smaller jaws.'],
