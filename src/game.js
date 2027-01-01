@@ -2055,6 +2055,7 @@
   const act = () => st ? st.sim : sim, handy = () => !st || !!st.sim.hand;
   // tools are picked from the bar; tap the active one again to put it down (then a finger pans the view)
   function setTool(t) {
+    if (t && st && st.plant) staPlant(false);   // (a tool in the hand: back to the machine it is for)
     tool = (t && tool === t) ? null : t;
     const tt = tool;
     if (tt === 'pry') hint('pry', 'Put the tip of the bar between two stones (or between a stone and the steel) and drag the way you want to push. A bar is a lever: it moves a stone a hand\'s width at a time. Let go and take a new bite.', 6500);
@@ -2230,7 +2231,7 @@
   cv.addEventListener('pointerup', tEnd); cv.addEventListener('pointercancel', tEnd); cv.addEventListener('lostpointercapture', tEnd);
   addEventListener('pointerup', tEnd); addEventListener('pointercancel', tEnd);
   cv.addEventListener('wheel', (e) => { if (!sim || mode !== 'shift') { e.preventDefault(); return; } e.preventDefault(); const p = scr(e); if (st) { staZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); return; } Render.zoomAt(sim, p.x, p.y, Math.exp(-e.deltaY * 0.0015)); if (e.deltaY < 0) yardInto(p.x, p.y); }, { passive: false });
-  $('bView').onclick = () => { if (!sim) return; if (intro) { intro = null; if (!st) Render.resetView(); } if (st) { staView(st.view === 'far' || staIsFar() ? 'near' : 'far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
+  $('bView').onclick = () => { if (!sim) return; if (intro) { intro = null; if (!st) Render.resetView(); } if (st) { if (st.plant) staPlant(false); else if (st.view === 'far' || staIsFar()) staPlant(true); else staView('far'); return; } if (Render.isZoomed()) Render.resetView(); else Render.showAll(sim); };
   // feeder speed (vibrating feeder in front of the mouth): 0 = off … 5 = full
   const FEEDV = [0, 100, 170, 250, 330, 420];
   const vfd = () => save && save.up && save.up.vfd;
@@ -2344,7 +2345,7 @@
   // ---------- HUD ----------
   // ten times a second: a text that is the same is not written again (each write is a new layout, and work for the translator)
   const put = (id, t) => { const e = $(id); if (I18N.srcOf(e) !== t) e.textContent = t; };
-  const viewPill = (far) => { const t = far ? '⤡ Close-up' : '⤢ Show all'; if (I18N.srcOf($('bView')) !== t) { $('bView').textContent = t; staPlace(); } };
+  const viewPill = (far, more) => { const t = more ? '⤢ Whole plant' : far ? '⤡ Close-up' : '⤢ Show all'; if (I18N.srcOf($('bView')) !== t) { $('bView').textContent = t; staPlace(); } };
   function updateHud() {
     const M = sim.m, T = sim.tier;
     if (sim.up.hydro) { const el = $('gHyd'); put('gHyd', M.state === 'relief' ? 'RELIEF · OPEN' : cssNow !== cssWant ? 'SETTING → ' + cssWant + ' mm' : 'HYDRAULIC'); el.classList.toggle('hot', M.state === 'relief'); }
@@ -2614,7 +2615,7 @@
   function staKeep() { if (!st) return; const q = Stations.settings(st.sim); if (q) staMem().set[st.id] = q; }
   function staClose(more) {   // more: straight to another machine
     const s0 = st; if (!s0) return; staTapEnd(); sl = null; br = null; pid = null; if (s0.sim.hand) { s0.sim.pry = null; if (s0.sim.lift) s0.sim.liftResolve(); hoistUi(); } stLoops.forEach(f => f()); stLoops = [];
-    staHelp(false); staKeep(); st = null;
+    staHelp(false); staKeep(); sim.yardId = undefined; st = null;
     if (mode === 'shift' && !s0.broken) { const f = famOf(s0.id); if (kept[f]) prepDrop(f); kept[f] = { id: s0.id, key: prepKey(s0.id), def: s0.def, sim: s0.sim, w: weather, G: copyG(), look: lookKey(), done: true, heard: true }; }   // kept as he left it
     else try { if (s0.sim.dispose) s0.sim.dispose(); } catch (e) { console.error(e); }
     putBack(Machine.G, s0.G);
@@ -2722,7 +2723,7 @@
         const T = y + h + 8 + ($('stMore').offsetHeight || -6) + 6; if (b._t !== T) { b._t = T; wrap.style.setProperty('--mt', T + 'px'); }   // (the messages stand over the open row, not on its buttons)
       }
     }
-    viewPill(st.view === 'far' || staIsFar()); { const far = staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } panel();
+    viewPill(st.plant, !st.plant && (st.view === 'far' || staIsFar())); { const far = st.plant || staIsFar() || st.view === 'far'; if (far !== wrap.classList.contains('far')) { wrap.classList.toggle('far', far); } panel();
       if (far) { const g = $(vis1('bView') ? 'bView' : vis1('goal') ? 'goal' : 'hud').getBoundingClientRect(), y = Math.round(g.bottom - wrap.getBoundingClientRect().top) + 8; if (st.gt !== y) wrap.style.setProperty('--gt', (st.gt = y) + 'px'); } }   // (Show all: messages in the open sky under the order, off the machine, its belt and the panels)
     const R = coneRun, q = R && R.P[R.i]; if (q) put('hProd', st.sim.pile.left > 0.5 ? `${tt(st.sim.pile.left)} t of ${PNAME[q.key]} left` : 'Pile used up');
   }
@@ -2740,7 +2741,7 @@
   const PNL = { pos: 'auto', hand: 'right' }; try { const p = localStorage.getItem('rc_panel'), h = localStorage.getItem('rc_hand'); if (['side', 'under'].includes(p)) PNL.pos = p; if (h === 'left') PNL.hand = h; } catch (e) {}
   function panel(force) {
     const c = wrap.classList, was = c.contains('prow'), left = PNL.hand === 'left';
-    const row = PNL.pos === 'under' || PNL.pos === 'auto' && (st ? st.C.Z < staFit(staViews().near).Z * (was ? 1.35 : 1.2) : c.contains('far'));   // (two limits, so that it does not go to and fro)
+    const row = PNL.pos === 'under' || PNL.pos === 'auto' && (st ? st.plant || st.C.Z < staFit(staViews().near).Z * (was ? 1.35 : 1.2) : c.contains('far'));   // (two limits, so that it does not go to and fro)
     if (!force && row === was && left === c.contains('pleft')) return; c.toggle('prow', row); c.toggle('pleft', left); Render.setPanel({ row, left, low: PNL.pos === 'under' }); if (st) staLayout();
   }
   function setPanel(k, v) { PNL[k] = v; try { localStorage.setItem(k === 'pos' ? 'rc_panel' : 'rc_hand', v); } catch (e) {} studioEv('panel', { k: PNL.pos, h: PNL.hand }); if (st) st.goal = null; panel(true); if (st) { staLayout(); staView('near', true); } stillT = 0; }
@@ -2751,8 +2752,20 @@
   }
   const staIsFar = () => st.C.Z < staFit(staViews().near).Z * 0.62;
   function staView(k, now) { const V = staViews(); if (!st || !V[k]) return; st.view = k; st.goal = staFit(V[k]); if (now) { st.C = { ...st.goal }; st.goal = null; } }
+  // ---------- the whole plant, from any machine (Ørjan, 1.1.2027) ----------
+  // The jaw has always shown the whole quarry with Show all. From another machine it is the same picture, with that machine on its bench behind the jaw, which stands still.
+  // The machine goes on working meanwhile; only the picture is another. Machine.G is the jaw's while it is drawn
+  const YARD_ID = ['cone', 'cone', 'cone', 'hsi', 'hsi', 'hsi', 'mill', 'rolls'], yardIdOf = (id) => id === 'cone' ? YARD_ID[Career.coneSize(save)] || 'cone' : id;
+  function staPlant(on, view) {
+    if (!st || !!st.plant === !!on) return; if (on && (stBusy || st.sim.lift || tool)) { if (tool) setTool(null); if (st.sim.lift || stBusy) return; }
+    staTapEnd(); flick = null; pinch = null; st.plant = !!on; st.goal = null; st.view = ''; sim.yardId = on ? yardIdOf(st.id) : undefined;
+    if (on) { st.C0 = { ...st.C }; panel(true); withG({ G: st.G }, () => Render.showAll(sim)); } else { Render.resetView(); panel(true); staLayout(); staView(view || 'near', true); }
+    stillT = 0; hudT = 0;
+  }
+  const plantOpt = () => ({ jaw: { state: 'stop' }, [sim.yardId]: { state: staTrouble(st.sim) ? 'warn' : st.sim.m.state === 'run' ? 'run' : 'stop' } });
+  function staPlantMove(f) { withG({ G: st.G }, f); stillT = 0; if (!withG({ G: st.G }, () => Render.isFar(sim))) staPlant(false, 'far'); }   // (pinched in: the machine itself again)
   function staFree() { st.goal = null; st.view = ''; }
-  function staSize() { if (!st) return; staLayout(); if (st.view) staView(st.view, true); else staClamp(); }
+  function staSize() { if (!st) return; if (st.plant) { withG({ G: st.G }, () => Render.showAll(sim)); stillT = 0; } staLayout(); if (st.view) staView(st.view, true); else staClamp(); }
   // the picture's edge is the edge of the widest view; closer in it can be moved about inside that
   function staClamp() {
     const V = staViews(), v = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(V.near[i], V.far[i])), C = st.C, top = st.def.ui.top; if (top !== undefined && top > v[1]) { const Zf = staFit(V.far).Z; v[1] += (top - v[1]) * clamp((C.Z / Zf - 1) / 0.5, 0, 1); }   // (closer in there is nothing to see in the sky)
@@ -2761,9 +2774,10 @@
     C.ox = one(C.ox, v[0], v[2], l, side && !l ? 720 - SIDE : 720); C.oy = one(C.oy, v[1], v[3] + (near ? 0.35 * (bot - st.top) / C.Z : 0), st.top, bot);   // (close up the camera can go on down, so that what comes out at the bottom can stand well clear of the panels)
   }
   function staZoom(x, y, f) {
+    if (st.plant) { staPlantMove(() => Render.zoomAt(sim, x, y, f)); return; }
     const V = staViews(), C = st.C, lo = staFit(V.far).Z * 0.85, Z = clamp(C.Z * f, lo, staFit(V.near).Z * 3.5);
     // pinched out past the widest view: back to the whole yard, with this machine in the middle
-    st.out = C.Z * f < lo ? (st.out || 1) * C.Z * f / lo : 1; st.out = 1;
+    st.out = C.Z * f < lo ? (st.out || 1) * C.Z * f / lo : 1; if (st.out < 0.8) { st.out = 1; staPlant(true); return; }
     f = Z / C.Z;
     st.C = { Z, ox: x - (x - C.ox) * f, oy: y - (y - C.oy) * f }; staFree(); staClamp();
   }
@@ -2774,7 +2788,7 @@
   function staCallTap(p, phase) { try { return st.sim.tap(...staWorld(p), phase) === true; } catch (er) { if (!st.tapErr) { st.tapErr = 1; console.error(er); } return false; } }
   function staTapEnd() { const T = st && st.tap; if (!T) return; st.tap = null; staCallTap(T.p, 'up'); }
   function staDown(e) {
-    staTapEnd(); if (touches.size !== 1 || paused || stBusy || mode !== 'shift' || typeof st.sim.tap !== 'function') return;
+    staTapEnd(); if (st.plant || touches.size !== 1 || paused || stBusy || mode !== 'shift' || typeof st.sim.tap !== 'function') return;
     const p = scr(e); if (staCallTap(p, 'down')) st.tap = { id: e.pointerId, p, at: p, t: 0 };
   }
   function staHold(dt) {
@@ -2787,6 +2801,7 @@
     const o = [...touches.entries()].filter(([k]) => k !== e.pointerId).pop(), k = o ? 0.5 : 1;
     if (o) { const q = o[1]; staZoom((n.x + q.x) / 2, (n.y + q.y) / 2, clamp((Math.hypot(n.x - q.x, n.y - q.y) || 1) / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 0.85, 1.18)); if (!st || stBusy) return; }
     else if (Math.hypot(n.x - p.x, n.y - p.y) < 0.5) return;
+    if (st.plant) { withG({ G: st.G }, () => Render.panBy(sim, clamp(n.x - p.x, -120, 120) * k, clamp(n.y - p.y, -120, 120) * k)); stillT = 0; return; }
     st.C.ox += clamp(n.x - p.x, -120, 120) * k; st.C.oy += clamp(n.y - p.y, -120, 120) * k; staFree(); staClamp();
   }
   // a block on its way up: the view eases down until it hangs in sight under the map, and back when the hoist is empty
@@ -2797,7 +2812,7 @@
   }
   function staCam(dt) {   // eased towards the chosen view
     staHoist(dt);
-    const g = st.goal, C = st.C; if (!g) return; const k = 1 - Math.exp(-dt * 8), Z = Math.exp(Math.log(C.Z) + (Math.log(g.Z) - Math.log(C.Z)) * k), f = Math.abs(g.Z - C.Z) > 1e-5 ? (Z - C.Z) / (g.Z - C.Z) : k;
+    const g = st.goal, C = st.C; if (!g || st.plant) return; const k = 1 - Math.exp(-dt * 8), Z = Math.exp(Math.log(C.Z) + (Math.log(g.Z) - Math.log(C.Z)) * k), f = Math.abs(g.Z - C.Z) > 1e-5 ? (Z - C.Z) / (g.Z - C.Z) : k;
     C.Z = Z; C.ox += (g.ox - C.ox) * f; C.oy += (g.oy - C.oy) * f; if (Math.abs(Z / g.Z - 1) < 0.002 && Math.abs(C.ox - g.ox) + Math.abs(C.oy - g.oy) < 0.6) { st.C = { ...g }; st.goal = null; }
   }
   // returns the seconds of the shift this picture was: the clock follows the machine, so its tonnes and the time can never drift apart
@@ -2854,7 +2869,8 @@
   }
   function staDraw(dt) {
     const s = st.sim, hour = 7 + 8 * shiftT / DAY_LEN; staCam(dt);
-    if (!still()) Render.station(s, st.C, weather, { dt, hour, time: st.time, shake, sledge: sl && sl.tg ? sl : null, aim: sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null, breaker: s.hand ? brPose(dt) : null });
+    if (st.plant) { if (!still()) withG({ G: st.G }, () => Render.frame(sim, save, weather, { dt: sdt || dt * 0.5, hour, time: simTime, back: 0, shake: 0, plant: plantOpt() })); }
+    else if (!still()) Render.station(s, st.C, weather, { dt, hour, time: st.time, shake, sledge: sl && sl.tg ? sl : null, aim: sl && sl.state === 'charge' && sl.tg ? { x: sl.tg.x, y: sl.tg.y, ok: sl.ok, charge: sl.charge } : null, breaker: s.hand ? brPose(dt) : null });
     Sound.update(s.soundSim ? s.soundSim() : s, { hour, beltLoad: clamp(Stations.tph(s) / 20, 0, 15), active: !paused, station: seenOf(st.def) }, dt);
     if (s.trimFx) s.trimFx(); else if (s.fx.length > 60) s.fx.splice(0, s.fx.length - 60);
     sim.fx.length = 0;
@@ -2878,7 +2894,7 @@
   // the picture stands still while the shift is paused: it is drawn for half a second, then only when the view changes
   function still() {
     if (mode !== 'shift' || !paused || !sim) { stillK = ''; return false; }
-    const c = st ? st.C : Render.camFor(sim), k = [c.Z, c.ox, c.oy, H, st ? st.id : ''].join(), t = performance.now();
+    const c = st ? st.plant ? { Z: 'p' } : st.C : Render.camFor(sim), k = [c.Z, c.ox, c.oy, H, st ? st.id : ''].join(), t = performance.now();
     if (k !== stillK) { stillK = k; stillT = 0; }
     if (!stillT) stillT = t;
     return t - stillT > 500;

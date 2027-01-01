@@ -2849,4 +2849,5 @@ texts: {
 'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'На пробу: отработайте с ней одну смену. Если не понравится, верните её и потеряйте только 5 % цены.',
 'You get your {0} back.': 'Вы получите обратно свою {0}.',
 '{0} returned. You got {1} back.': 'Возвращено: {0}. Вам вернули {1}.',
+'⤢ Whole plant': '⤢ Весь завод',
 } });

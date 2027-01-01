@@ -716,7 +716,7 @@ const Render = (() => {
   const kept = new Map(), KEEP = typeof navigator !== 'undefined' && navigator.deviceMemory < 4 ? 3 : 7; let sceneAt = '', sceneWas = '', prepS = null;
   function placeKey(sim, camK, base) { const b = base.split('|'), g = String(layerGen), i = b.lastIndexOf(g); if (i >= 0) b.splice(i, 1); return [sim.isPlant ? 'm' + (sim.isPlant === 'bench' ? 'b' + sim.tier.id : sim.isPlant + (sim.tier.id ?? '')) : 'jaw|' + layerFor, camK, ...b].join('|'); }
   function keepScene(k, S) {
-    giveBands(S.B); S.B = null; S.hb = S.t = 0; if (S.F) { drop(S.F); S.F = null; }
+    giveBands(S.B); S.B = null; S.hb = S.t = 0; if (S.F) { drop(S.F); S.F = null; } S.f = 0;   // (put together again from its bands when it comes back)
     const o = kept.get(k); if (o === S) return; if (o) freeScene(o); kept.delete(k); kept.set(k, S); for (const [k0, S0] of kept) { if (kept.size <= KEEP) break; if (k0 === sceneAt || k0 === k || k0.startsWith('jaw')) continue; kept.delete(k0); freeScene(S0); } }
   function scenePrep(sim, weather, C, camK, base) {
     const at = placeKey(sim, camK, base); if (kept.has(at)) return; const bench = sim.isPlant === 'bench', old = { bgA: layers.bgA, bgB: layers.bgB, range: layers.range, face: layers.face, gravel: layers.gravel };

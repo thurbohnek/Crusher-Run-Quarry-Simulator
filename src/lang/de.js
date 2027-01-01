@@ -1955,4 +1955,5 @@ texts: {
 'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'Auf Probe: Fahre eine Schicht damit. Wenn du nicht zufrieden bist, gib sie zurück und verliere nur 5 % des Preises.',
 'You get your {0} back.': 'Du bekommst deine {0} zurück.',
 '{0} returned. You got {1} back.': '{0} zurückgegeben. Du hast {1} zurückbekommen.',
+'⤢ Whole plant': '⤢ Ganze Anlage',
 } });

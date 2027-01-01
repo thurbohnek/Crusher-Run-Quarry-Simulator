@@ -4,6 +4,10 @@
 - `version` i `studio.config.json` er 1.0.8, fordi det bygges en ny iPhone-app 1.0.8. **Siden på `live` må også være 1.0.8 før den appen slippes**, ellers henter den ikke oppdateringer. Følger med neste gang `main` går til `live`.
 - Kit 1.4.16: iPhone-byggene tar med Unity-adapteret (`-ObjC`), og bygget stopper hvis det mangler. Ingenting endres i spillet.
 
+## 1.1.2027 – hele anlegget kan ses fra alle maskiner (beta)
+- **Show all → Whole plant → Close-up.** Fra konus, slagknuser, hammerknuser, firevalse, sizer og gyratory kan man nå zoome ut til hele bruddet, med knappen eller to fingre. Maskinen jobber videre imens, og et verktøy tar en tilbake (`staPlant`, `sim.yardId`, `test/whole_plant_test.js`).
+- Rettet: et lagret bakgrunnsbilde kunne mangle når man kom tilbake til det (`keepScene`).
+
 ## 1.1.2027 – ekte stein overalt, riktig siktekurve, halv pris, prøvetid (beta)
 - **Halv pris** (listepris) på PE-600, sikteverket, early, autogrease, vfd, lights, dust og detector. Det som alt er kjøpt, beholder verdien i lån, innbytte og salg (`was`, `s.dear`, `healCut`).
 - **Prøvetid:** en knuser kan leveres tilbake etter ett skift for 5 % av prisen, gratis før første skift. Den gamle maskinen fra innbyttet kommer tilbake. Én gang per maskin (`trialOf`, `giveBack`, `test/trial_test.js`).

@@ -2847,4 +2847,5 @@ texts: {
 'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'Na próbę: przepracuj z nią jedną zmianę. Jeśli ci nie odpowiada, zwróć ją i strać tylko 5% ceny.',
 'You get your {0} back.': 'Odzyskasz swój {0}.',
 '{0} returned. You got {1} back.': 'Zwrócono: {0}. Odzyskujesz {1}.',
+'⤢ Whole plant': '⤢ Cały zakład',
 } });

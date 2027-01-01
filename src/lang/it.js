@@ -2841,4 +2841,5 @@ texts: {
 'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'In prova: fai un turno con questo frantoio. Se non ti convince, restituiscilo e perdi solo il 5% del prezzo.',
 'You get your {0} back.': 'Riavrai il tuo {0}.',
 '{0} returned. You got {1} back.': '{0} restituito. Hai riavuto {1}.',
+'⤢ Whole plant': '⤢ Tutto l’impianto',
 } });

@@ -2851,4 +2851,5 @@ texts: {
 'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'À l’essai : faites un poste avec. Si vous n’êtes pas satisfait, rendez-la et ne perdez que 5 % du prix.',
 'You get your {0} back.': 'Vous récupérez votre {0}.',
 '{0} returned. You got {1} back.': '{0} rendu. Vous avez récupéré {1}.',
+'⤢ Whole plant': '⤢ Toute l’usine',
 } });

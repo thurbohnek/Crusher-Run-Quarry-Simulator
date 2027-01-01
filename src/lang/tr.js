@@ -2797,4 +2797,5 @@ texts: {
 'On trial: run one shift with it. If you are not happy, return it and lose only 5% of the price.': 'Denemede: onunla bir vardiya çalış. Memnun kalmazsan iade et, fiyatın yalnızca %5’ini kaybet.',
 'You get your {0} back.': '{0} makineni geri alırsın.',
 '{0} returned. You got {1} back.': '{0} iade edildi. {1} geri aldın.',
+'⤢ Whole plant': '⤢ Tüm tesis',
 } });

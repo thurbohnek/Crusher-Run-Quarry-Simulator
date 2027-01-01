@@ -18,13 +18,14 @@
     // ---------- what stands where ----------
     let lay = null, layKey = '';
     const MAPS = () => typeof Stations !== 'undefined' && Stations.MAP || null;
-    function owned(up) { return typeof Stations === 'undefined' || !Stations.YARD ? [] : Stations.owned({ up }).map(d => d.id).filter(id => COL[id]); }
+    // sim.yardId: the one machine he runs instead of the jaw (game.js, staPlant): only that one stands on the bench
+    function owned(up, one) { return one ? COL[one] ? [one] : [] : typeof Stations === 'undefined' || !Stations.YARD ? [] : Stations.owned({ up }).map(d => d.id).filter(id => COL[id]); }
     function layout(sim) {
-      const up = sim.up, ids = owned(up); if (!ids.length) return null;
+      const up = sim.up, ids = owned(up, sim.yardId); if (!ids.length) return null;
       const mm = sim.mmpx, st = sim.stacker(), F = Machine.G.FEED, tr = sim.trGeom(), key = [ids.join(), up.cone || 0, up.power ? 1 : 0, sim.tier.id, up.loader || 0, mm].join('|'); if (key === layKey) return lay;
       const M = MAPS(), at = (id) => { const m = M && M[id]; if (!m) return COL[id]; const other = ids.find(o => o !== id && COL[o][0] === COL[id][0]), n = other && M[other]; return [COL[id][0], n ? (m[1] < n[1] ? 1 : 0) : COL[id][1]]; };   // (rows count downwards on the map)
       const col = (c) => ids.filter(id => at(id)[0] === c).sort((a, b) => at(a)[1] - at(b)[1]), G = col(0), T = col(2), R = col(3);
-      const x1 = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600, head = st.head.x * mm, B = R.length && (T.length || G.length) ? Math.max(x1, 18000) : Math.max(x1, T.length ? 11500 : x1), A = head - (G.length ? T.length ? 18200 : 14500 : 0);
+      const x1 = Math.max(F.x1, tr.hinge.x + tr.Lb) * mm + 600, head = st.head.x * mm, B = R.length && (T.length || G.length) ? Math.max(x1, 18000) : Math.max(x1, T.length ? 11500 : x1), A = head - (G.length ? T.length ? 18200 : sim.yardId ? 21500 : 14500 : 0);
       const h = clamp((1130 - (tr.rampY - (tr.spec.H + tr.spec.axle + 1600) / mm)) * mm + 900, 5600, 8600);
       const L = { ids, A, B, h, cols: [], m: {}, belts: [], piles: [], rot: [], dust: [], top: 0 };
       const stack = (list, x, w) => { let y = 0; const c = { x, w, items: [] }; for (const id of list) { const k = id === 'gyr' ? 1 : BIG * (id === 'cone' ? CONE_K[clamp(up.cone || 0, 0, 2)] : 1), H = (id === 'cone' ? 2750 : HGT[id]) * k; const it = L.m[id] = { id, x, w, f: y, y: y + FAS, H, k, wide: WID[id] * k }; c.items.push(it); y += FAS + H; } c.top = y; L.top = Math.max(L.top, y); L.cols.push(c); return c; };
