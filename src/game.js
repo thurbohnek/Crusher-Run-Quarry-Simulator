@@ -15,6 +15,22 @@
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
   const PAY_PID = 'crusher_pay2x';
   const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
+  // Head Start (docs/HEAD-START.md): machines and Double Pay in one. Two products, since a store cannot take off what was paid before: HSU is for those who have Double Pay
+  const HS_PID = 'crusher_headstart', HSU_PID = 'crusher_headstart_up', HS_KEY = 'rc_headstart';
+  const ownHs = () => { try { return localStorage.getItem(HS_KEY) === '1'; } catch (e) { return false; } };
+  // what can be sold to him now, or null: not in the first three shifts, not when he has a PE-900, and never without a price from the store
+  const hsOffer = () => { const k = kitIap(); if (!k || ownHs() || !save || save.over || save.hs || !(save.stats.days >= 3) || !Career.headLacks(save).includes('T2')) return null; const id = ownPay() ? HSU_PID : HS_PID, price = k.iap.price(id); return price ? { id, price } : null; };
+  let hsNow = false, hsSeen = false;   // hsNow: bought just now, and the machines are brought in as soon as he is in the office
+  function hsUse() {
+    hsNow = false; if (!save || !ownHs() || Career.headStart(save) !== 'ok') return false; Career.store(save); studioEv('hs-use', { day: save.day }); Sound.ui('cash');
+    adCard('Head Start', '', 'The PE-900, the screening plant and the 25 t dump truck are yours. You start the next shift with the PE-900.', true); return true;
+  }
+  const hsText = () => ownPay() ? 'The PE-900, the screening plant and the 25 t dump truck, at once.' : 'The PE-900, the screening plant and the 25 t dump truck, at once. Every shift pays twice, for good, and no more full-screen ads.';
+  function hsCard() {
+    if (ownHs()) return save.hs === undefined && Career.headLacks(save).length ? '<div class="card hs"><div class="t">Head Start: yours</div><div class="d">The PE-900, the screening plant and the 25 t dump truck are waiting for this company.</div><div class="row"><button class="btn sm pri" id="bHsUse">Bring in the machines</button></div></div>' : '';
+    const o = hsOffer(); if (!o) return ''; if (!hsSeen) { hsSeen = true; studioEv('hs-card', { id: o.id, day: save.day }); }
+    return `<div class="card hs"><div class="t">Head Start</div><div class="d">${hsText()}</div><div class="d">Bought once. You can also earn every machine by playing.</div><div class="row"><button class="btn sm pri" id="bHsBuy">Get Head Start · ${o.price}</button></div></div>`;
+  }
   globalThis.rcPayMul = () => ownPay() ? 2 : 1;   // read by Career.endDay
   const kitAds = () => (window.Studio && Studio.ads && Studio.ads.ready && Studio.ads.ready()) ? Studio : null;
   const kitIap = () => (window.Studio && Studio.iap && Studio.iap.ready && Studio.iap.ready()) ? Studio : null;
@@ -82,6 +98,10 @@
   // the highest level to try now: under one that failed, for an hour the first time, then a day, then three
   const qTop = () => { const m = qOf(), top = Math.min(qMax(), window.devicePixelRatio || 1); return m.bad && Date.now() < m.until && Date.now() > m.until - 8 * Q_DAY ? Math.min(top, Math.max(0.75, m.bad - 0.25)) : top; };
   function qStart(def) { qLook = Look.tag; const g = qOf().good; qRatio = Math.max(0.75, Math.min(g >= 0.75 && g <= 2 ? g : def, qTop())); qReset(); }
+  // how it runs on his phone, sent with feedback and the play stats he has said yes to: a player wrote that all went at half speed, and nothing told why (1.1.2027)
+  // fps and ms: pictures a second and our own work for each, the last two seconds of a shift. tempo: how much of the time the clock should have gone it went, 1 = all of it
+  const fpsNow = { ms: 0, wk: 0, want: 0, got: 0 };
+  function fpsInfo() { const f = fpsNow; return f.ms > 0 ? { fps: Math.round(1000 / f.ms), ms: +f.wk.toFixed(1), tempo: f.want > 1 ? +(f.got / f.want).toFixed(2) : 1, px: qRatio, hz: Math.round(1000 / qBase), spd: save && save.speed === 2 ? 2 : 1, ...(saver ? { saver: 1 } : {}) } : {}; }
   function qReset() { qMs = []; qLate = 0; qAcc = qN = qT = qWork = qSlow = qRoom = 0; qWait = 1500; qHold = 0; }
   function qSet(v) { qRatio = v; qReset(); resize(); qFresh = true; }   // (a canvas that gets a new size is empty: it is painted at once, or one picture is blank)
   let qFresh = false;
@@ -105,6 +125,7 @@
     if (qT < 2000) return;
     const wk = qWork / qN; qMs.sort((a, b) => a - b); const keep = Math.max(1, Math.ceil(qMs.length * 0.88)); let avg = 0; for (let i = 0; i < keep; i++) avg += qMs[i] / keep;   // without the slowest eighth: a few hitches (a load, a layer painted) say nothing about the size of the picture
     const goal = Math.max(16.7, qBase, saver ? 33.4 : 0), miss = qMs.filter(x => x > goal * 1.6 && x < goal * 4).length / qMs.length;   // miss: the share of pictures that came a frame or two late (a long stop is something else than too many pixels)
+    fpsNow.ms = avg; fpsNow.wk = wk;
     qMs = []; qAcc = qN = qT = qWork = 0;
     if (avg < qBase * 0.9) qBase = avg;                                      // power saving is over
     const over = avg / goal;   // 60 pictures a second are enough, on any screen
@@ -563,14 +584,17 @@
         <li>Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.</li>
         <li>After the shift: deliver orders, pay the bills, maintain and invest.</li>
       </ul>
+      ${ownHs() ? '<div class="card hs"><div class="t">Head Start: yours</div><div class="d" id="hsSay"></div><div class="row"><button class="btn sm" id="bHsNew"></button></div></div>' : ''}
       ${save && !save.over ? '<p class="muted">A new company deletes the one you have now.</p>' : lostNote && !save ? `<p class="muted">${lostNote}</p>` : ''}
       <div class="row"><button class="btn pri" id="bGo">Start company</button><button class="btn" id="bBack">Back</button></div></div>`;
-    let armed = !(save && !save.over);
+    let armed = !(save && !save.over), hsOn = ownHs();
+    const hsDraw = () => { if (!$('bHsNew')) return; $('hsSay').textContent = hsOn ? 'You begin with the PE-900, the screening plant and the 25 t dump truck.' : 'You begin with the PE-400 and work your way up.'; $('bHsNew').textContent = hsOn ? 'Begin from the bottom instead' : 'Begin with Head Start'; };
+    hsDraw(); if ($('bHsNew')) $('bHsNew').onclick = () => { hsOn = !hsOn; Sound.ui('click'); hsDraw(); };
     $('bGo').onclick = () => {
       if (!armed) { armed = true; $('bGo').textContent = 'Yes, delete the old company and start over'; $('bGo').classList.remove('pri'); $('bGo').style.borderColor = 'var(--red)'; return; }
       const n = ($('iName').value || 'Rockside Ltd').trim().slice(0, 28) || 'Rockside Ltd';
       const lg = legacyGet();
-      Career.clearShift(); lostNote = ''; save = Career.newGame(n); save.sound = (() => { try { return localStorage.getItem(SND_KEY) !== '0'; } catch (e) { return true; } })(); if (lg) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = lg; } Career.genOffers(save); Career.store(save); if (lg) legacySet(0); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
+      Career.clearShift(); lostNote = ''; save = Career.newGame(n); save.sound = (() => { try { return localStorage.getItem(SND_KEY) !== '0'; } catch (e) { return true; } })(); if (lg) { save.money += 100000; save.rep = Math.min(100, save.rep + 20); save.legacy = lg; } if (ownHs()) { if (hsOn) { Career.headStart(save); studioEv('hs-use', { day: 1 }); } else save.hs = false; } Career.genOffers(save); Career.store(save); if (lg) legacySet(0); studioEv('new-company', { legacy: save.legacy || 0 }); tab = 'overview'; office();
     };
     $('bBack').onclick = title;
   }
@@ -580,6 +604,7 @@
     mode = 'office'; paused = false; Render.resetView();
     if (!sim || !sim.demo) sim = demoSim();
     show('hud', false); show('gauges', false); show('tools', false); show('bView', false); show('bStock', false);
+    if (hsNow) hsUse();
     if (save.offersDay !== save.day && save.offers.length < 2) Career.genOffers(save);
     Career.ensureOffer(save);
     goalsTick(null);
@@ -1221,6 +1246,7 @@
     const cr = shopG === 'cr', L = shopLists(shopG), can = L.buy.filter(x => x.o.state === 'buy' && save.money >= x.min).length, fold = (k, t, n, html) => `<button class="lrow" data-fold="${k}" aria-expanded="${shopFold === k}"><span><b>${t}</b></span><em>${n} ${shopFold === k ? '−' : '+'}</em></button>${shopFold === k ? `<div class="sfold">${html()}</div>` : ''}`;
     const head = (t, r) => `<div class="shh"><h3>${t}</h3><span>${r}</span></div>`, rows = (A, w) => `<div class="list">${A.map(x => shopRow(x, w)).join('')}</div>`;
     let html = `<div class="seg" role="tablist">${SHOPG.map(([k, t]) => `<button role="tab" data-g="${k}" aria-selected="${k === shopG}" class="${k === shopG ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    if (cr) html += hsCard();
     html += head('You can buy', L.buy.length ? `${can} of ${L.buy.length} you can afford` : '0') + (L.buy.length ? rows(L.buy, 'buy') : '<p class="muted">You have it all.</p>');
     html += head('You have', L.have.length) + (!L.have.length ? '<p class="muted">Nothing here yet.</p>' : cr ? [L.have.filter(x => /^T/.test(x.id)), L.have.filter(x => !/^T/.test(x.id))].map((A, i) => A.length ? `<div class="shk">${i ? 'Crushes the coarse stone again' : 'Rock from the face'}</div>` + rows(A, 'have') : '').join('') : `<div class="chips">${L.have.map(({ id, o }) => `<button class="hch ${shopOpen === id ? 'open' : ''}" data-more="${id}" data-item="${id}" aria-expanded="${shopOpen === id}">${shopName(id)}</button>${shopOpen === id ? shopMore(id, o) : ''}`).join('')}</div>`);
     if (L.not.length) html += head('Not for sale now', L.not.length) + rows(L.not, 'not');
@@ -1231,6 +1257,11 @@
     el.innerHTML = html;
     el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { shopG = b.dataset.g; try { localStorage.setItem('rc_shop', shopG); } catch (e) { /* ignore */ } Sound.ui('click'); renderOffice(); });
     el.querySelectorAll('[data-fold]').forEach(b => b.onclick = () => { shopFold = shopFold === b.dataset.fold ? '' : b.dataset.fold; Sound.ui('click'); renderOffice(); });
+    if ($('bHsUse')) $('bHsUse').onclick = () => { if (tapOk() && hsUse()) renderOffice(); };
+    if ($('bHsBuy')) $('bHsBuy').onclick = async () => {
+      const k = kitIap(), o = hsOffer(), b = $('bHsBuy'); if (!k || !o || b.disabled) return; b.disabled = true; b.textContent = 'Opening store…';
+      try { await k.iap.buy(o.id); } catch (e) {} if (mode === 'office') renderOffice();
+    };
     if ($('bMoreEcon')) $('bMoreEcon').onclick = () => upgradeDialog('equipment');
     el.querySelectorAll('[data-econ]').forEach(b => b.onclick = () => { if (tapOk()) upgradeDialog('equipment'); });
     el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { shopOpen = shopOpen === b.dataset.more ? '' : b.dataset.more; Sound.ui('click'); renderOffice(); });
@@ -2944,7 +2975,7 @@
     if (qFresh) { qFresh = false; if (mode === 'shift') { const p = last; try { frameBody(now); } catch (e) { /* the next picture */ } last = p; } }
   }
   function frameBody(now) {
-    const dt = Math.min(0.05, pace(now - last) / 1000); last = now;
+    const gone = (now - last) / 1000, dt = Math.min(0.05, pace(now - last) / 1000); last = now; if (mode === 'shift' && !paused && gone < 1) { const f = fpsNow, k = Math.exp(-gone / 20); f.want = f.want * k + gone; f.got = f.got * k + dt; }
     if (sim && !(mode === 'shift' && paused)) {
       // real time (1×) or 2×; while the plant stands waiting for a repair, time is spooled forward
       const waiting = mode === 'shift' && !st && (sim.m.state === 'broken' || (sim.m.state === 'clearing' && !sim.m.emptying) || (sim.m.state === 'trip' && sim.m.timer > 0));
@@ -2959,7 +2990,7 @@
       const maxN = Math.max(2, Math.min(Math.ceil(spd * 0.05 / STEP) + 1, Math.floor(STEPS_MS / stepMs))), t0 = performance.now();
       while (acc >= STEP && n < maxN) { sim.step(STEP); acc -= STEP; n++; simTime += STEP; }
       if (n) stepMs += ((performance.now() - t0) / n - stepMs) * 0.1;
-      if (acc >= STEP) { const lost = Math.floor(acc / STEP) * STEP; acc -= lost; sdt = Math.max(0, sdt - lost); }
+      if (acc >= STEP) { const lost = Math.floor(acc / STEP) * STEP; acc -= lost; sdt = Math.max(0, sdt - lost); if (spd > 0) fpsNow.got -= lost / spd; }
       back = STEP - acc;
       }
       // demo: keep the hopper fed on the title and office screens
@@ -3028,14 +3059,16 @@
   // so a new or deleted company keeps it, and out of the cloud backup (purchases come back with Restore purchases).
   // The save's two backup copies (Career.load/store: .bak and .prev) stay on this phone as well.
   if (window.Studio && Studio.hooks) {
-    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'kit.noads', 'save_v5.bak', 'save_v5.prev'); } catch (e) {}
+    try { if (Studio.cloud && Studio.cloud.skip) Studio.cloud.skip.push('pay2x', 'headstart', 'kit.noads', 'save_v5.bak', 'save_v5.prev'); } catch (e) {}
     // (kit 1.4.12, Ørjan 14.12) Double Pay is offered now and then on a good shift (kit rules: hooked, once a day, max 5)
-    Studio.hooks.offer = () => ownPay() ? null : { product: PAY_PID, title: 'Double Pay', text: 'Every shift pays twice, for good – and no more full-screen ads. Bought once.' };
+    // (every other day the Head Start, for those it is meant for; both then sell, and it can be seen which does)
+    Studio.hooks.offer = () => { const h = save && save.day % 2 ? hsOffer() : null; return h ? { product: h.id, title: 'Head Start', text: hsText() } : ownPay() ? null : { product: PAY_PID, title: 'Double Pay', text: 'Every shift pays twice, for good – and no more full-screen ads. Bought once.' }; };
     try { if (ownPay() && Studio.store && Studio.store.get('kit.noads', '') !== '1') Studio.store.set('kit.noads', '1'); } catch (e) {}   // e.g. lost in a cloud restore
     const own = (thanks) => { try { localStorage.setItem('rc_pay2x', '1'); Studio.store.set('kit.noads', '1'); } catch (e) {}
       if (thanks) { toast('Double Pay – thank you! Every shift now pays twice.', 4000, 'good'); Sound.ui('cash'); studioEv('buy', { id: PAY_PID }); } };
-    Studio.hooks.grant = (id) => { ownN++; if (id === PAY_PID) own(true); };
-    Studio.hooks.owned = (id) => { ownN++; if (id === PAY_PID) own(false); };
+    const hsOwn = () => { try { localStorage.setItem(HS_KEY, '1'); } catch (e) {} own(false); };
+    Studio.hooks.grant = (id) => { ownN++; if (id === PAY_PID) own(true); if (id === HS_PID || id === HSU_PID) { hsOwn(); studioEv('buy', { id }); hsNow = true; if (mode === 'office' && save && hsUse()) renderOffice(); else if (mode === 'shift') toast('Head Start: thank you! The machines are ready when the shift is over.', 4200, 'good', true); } };
+    Studio.hooks.owned = (id) => { ownN++; if (id === PAY_PID) own(false); if (id === HS_PID || id === HSU_PID) hsOwn(); };
     // the kit's own toast stays as it is (its look, above the kit's dialogs); the game only notes that the kit said something
     Studio.hooks.toast = (text, ms) => { kitMsgN++; kitMsg = String(text || ''); if (hush && /No video/.test(kitMsg)) return; const h = Studio.hooks.toast; Studio.hooks.toast = null; try { Studio.toast(text, ms); } finally { Studio.hooks.toast = h; } };
     Studio.hooks.audioReset = () => { try { Sound.reset(); } catch (e) {} };   // iOS can leave the old AudioContext silent after a full-screen ad
@@ -3044,7 +3077,7 @@
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
-    const GV = '2026-12-28a', now = () => ({ mode, gv: GV, look: Look.on ? 'new' : 'classic', gl: I18N.lang });   // look, gl: the graphics and the language in use, so one can see who plays with what
+    const GV = '2027-01-02a', now = () => ({ mode, gv: GV, at: st ? st.id : save ? Career.machineToday(save) : '', ...fpsInfo(), look: Look.on ? 'new' : 'classic', gl: I18N.lang });   // look, gl: the graphics and the language in use, so one can see who plays with what
     Studio.hooks.statsInfo = () => save ? { day: save.day, money: Math.round(save.money), tier: save.tier, rep: save.rep, ...now() } : now();
   }
   title();

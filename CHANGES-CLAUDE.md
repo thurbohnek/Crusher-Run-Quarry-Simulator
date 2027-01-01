@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – Head Start-pakken, og fart i tilbakemeldingene (bare beta)
+- **Head Start** (`crusher_headstart` og `crusher_headstart_up` for dem som har Double Pay): PE-900, sikteverk, dumper 25 t og Double Pay. Kort øverst i Shop → Crushers fra dag 4, valg ved nytt firma, tilbud annenhver dag. Helt skjult til butikken oppgir en pris. Kjeften fra pakken har ingen innbytteverdi (`gift` i `career.js`). Test: `head_start_test.js` (butikken er etterlignet). Produktene må lages av den felles chatten og legges i `products.oneTime`.
+- **Tilbakemelding om treghet** (iPhone, iOS 18, PE-1200, 35 min økt): ikke funnet igjen. Gammel og ny versjon koster det samme i kjeft, kjegle, sol, regn, snø, frost, nær og fjern, og 16 skift på rad gir ingen opphoping. Derfor følger fart, tegnetid, tempo, oppløsning, 1×/2× og maskin nå med i tilbakemeldinger og i statistikken (`fpsInfo`). `gv` er satt til `2027-01-02a`.
+
 ## 1.1.2027 – full mating overlaster kjeften raskere (bare beta)
 - Ørjan filmet 83 sekunder på PE-400 med mating 5 og en diger haug over kjeften uten at motoren slo ut. Regelen ventet 22 s (skifttid) med varsel og økte lasten sakte. Nå 9 s, og lasten øker fortere og høyere (`Sim.PRESS`, `heapStep`). Målt: PE-400 etter 23 s, PE-600 28, PE-900 26, PE-1200 33, PE-1500 55 (før 40–80). Ekte tid er omtrent det dobbelte på de små kjeftene på 1×. Mating 3 og 4: ingen utløsning.
 - **Før `live`:** gjelder alle som kjører på 5, også nye spillere. Bør prøves av Ørjan først.

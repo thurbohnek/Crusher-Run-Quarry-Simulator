@@ -449,7 +449,7 @@ const Career = (() => {
   // pays a share of what you earned there on your last shifts. The save version stays 5: an older version of the game
   // reads the quarry you run as an ordinary company and carries s.estate along untouched (healEstate puts right what
   // it may have changed: it can move the company to another quarry).
-  const SITE = ['tier', 'jaws', 'cut', 'dear', 'trial', 'css', 'gap0', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'up', 'blastPlan', 'strip', 'bench', 'spareToggle', 'guard', 'bearing', 'vbelt', 'greased', 'lastGrease',
+  const SITE = ['tier', 'jaws', 'cut', 'dear', 'trial', 'gift', 'css', 'gap0', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'up', 'blastPlan', 'strip', 'bench', 'spareToggle', 'guard', 'bearing', 'vbelt', 'greased', 'lastGrease',
     'stock', 'contracts', 'offers', 'offersDay', 'frames', 'tender', 'prodAvg', 'lastHist', 'lastCss', 'lastMain', 'lastFI', 'carryT', 'armourSort', 'grand', 'feedMm', 'feedLv', 'oldKit', 'sta', 'at', 'coarse', 'pile', 'coneRun', 'bypass'];
   // never more than about a third of what playing there gives
   const MANAGERS = [{ name: 'Foreman', share: 0.15 }, { name: 'Quarry manager', share: 0.22, price: 2000000 }, { name: 'Manager and full crew', share: 0.3, price: 5000000 }];
@@ -887,7 +887,7 @@ const Career = (() => {
   // bought for it. The PE-400 is an old machine from the start and always fetches the same (it sets the pace of the first days)
   function jawState(s, id) { const j = id === s.tier ? s : s.jaws && s.jaws[id]; if (j && isPrim(id)) return primLife(s, TIERS[id].prim); return j ? 0.45 * j.bearing + 0.35 * plateLife(j) + 0.2 * j.vbelt : 0; }
   function jawWorth(s, id) {
-    const T = TIERS[id], own = id === s.tier ? s.up : s.jaws && s.jaws[id]; if (!T || !own) return 0;
+    const T = TIERS[id], own = id === s.tier ? s.up : s.jaws && s.jaws[id]; if (!T || !own || s.gift === id) return 0;   // (gift: the jaw of the Head Start has no money in it, or it could be sold in one new company after another)
     const kit = (k) => valueOf(Object.assign({}, s, { tier: id }), UPGRADES.find(u => u.id === k)), cost = jawCost(s, id) * (oldJaw(s, id) ? 1 : ek(s));
     if (T.prim) return Math.round(cost * kitWorth(kitOf(s, T.prim), T.prim) * (0.35 + 0.25 * jawState(s, id)));
     if (!id) return Math.round(cost * TRADE);
@@ -1079,6 +1079,14 @@ const Career = (() => {
     const p = tierPrice(s, next) - trade; if (!(s.money >= p)) return 'money';
     const was = canOffer(s), from = s.tier, old = trade ? { tier: from, j: jawAsIs(s) } : null; s.money -= p; putTier(s, next, keep); startTrial(s, 'T' + next.id, p, { from, old }); afterBuy(s, was); return 'ok';
   }
+  // ---------- Head Start (in-app purchase, Ørjan 1.1.2027): the PE-900, the screening plant and the 25 t dump truck, once in each company. He gets what he lacks; the account is not touched,
+  // the jaw he has stays his, and the one he gets has no trade-in value (jawWorth). s.hs: true used, false he chose to begin from the bottom
+  const headLacks = (s) => [topJaw(s) < 2 && 'T2', !owned(s, 'sikt') && 'sikt', !((s.up.loader || 0) >= 1) && 'loader2'].filter(Boolean);
+  function headStart(s) {
+    const L = s.hs || s.over ? [] : headLacks(s); if (!L.length) return 'no'; const was = canOffer(s);
+    for (const id of L) if (id === 'T2') { putTier(s, TIERS[2], true); s.gift = 2; } else putUp(s, id);
+    s.hs = true; afterBuy(s, was); return 'ok';
+  }
   // ---------- on trial (Ørjan, 1.1.2027): a crusher he is not happy with goes back after one shift, for all but 5 % of what he paid (all of it if he has not run a shift). What went in part
   // exchange comes back to him. Once for each machine: else the big ones could be hired for next to nothing
   const TRIAL_FEE = 0.05, isCrusher = (id) => /^T/.test(id) || CONE_OF.includes(id);
@@ -1126,7 +1134,7 @@ const Career = (() => {
   function putTier(s, next, keep) {
     notDear(s, 'T' + next.id);
     const V = s.veteran; if (V && V.tier === next.id) V.tier = null; if (V && Array.isArray(V.jaws)) V.jaws = V.jaws.filter(x => x !== next.id);   // bought again at today's price: today's value
-    const stow = keep || next.id < s.tier || isPrim(s.tier); if (stow) { markHist(s); stowJaw(s); s.guard = 1; delete s.lastMain; delete s.carryT; s.greased = false; s.lastGrease = s.day - 1; s.blastPlan = 'normal'; s.prodAvg = 0; s.feedLv = 3; delete s.feedMm; delete s.lastHist; delete s.lastCss; }
+    const stow = keep || next.id < s.tier || isPrim(s.tier) || s.gift === s.tier; if (s.gift === next.id) delete s.gift; if (stow) { markHist(s); stowJaw(s); s.guard = 1; delete s.lastMain; delete s.carryT; s.greased = false; s.lastGrease = s.day - 1; s.blastPlan = 'normal'; s.prodAvg = 0; s.feedLv = 3; delete s.feedMm; delete s.lastHist; delete s.lastCss; }
     s.tier = next.id;
     delete s.gap0; s.wearM = null; s.wearF = null; s.plates0 = 0; s.hiMn = false; s.turnedM = s.turnedF = false; s.up.hydro = next.prim ? kitOf(s, next.prim).hydro : !!next.hydroStd; s.up.mobile = false; s.bench = 'mixed'; s.spareToggle = 0;
     s.css = Math.round((next.css[0] + next.css[1]) / 2 / 5) * 5; s.bearing = 1; s.vbelt = 1; if (stow && s.offers) deskFor(s, null);
@@ -1837,7 +1845,7 @@ const Career = (() => {
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
     d95, classify, past, setPast, runAs, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, kindOf, secKind, secName, said, lacks, fineOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, stockBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
-    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, trialOf, trialOpen, giveBack, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawKept, prim, primNeeds, primFeed, primLife, PRIM_T, spareJaw, pack, unpack, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
+    machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, trialOf, trialOpen, giveBack, headLacks, headStart, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawKept, prim, primNeeds, primFeed, primLife, PRIM_T, spareJaw, pack, unpack, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,
     whatsNewDue, upgradeEcon, keepEcon, nextTier, SORTS, sortMm, blockT, armourShare, paidK, PHASE2,
