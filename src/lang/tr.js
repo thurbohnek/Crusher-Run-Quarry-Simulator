@@ -648,8 +648,8 @@ texts: {
 'The 60 t hauler and the PE-1500': '60 t’luk kaya kamyonu ve PE-1500',
 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'PE-1500×2000, 1,3 m’ye kadar blok alır ama onu doyuracak hızda kayayı yalnızca 60 t’luk kaya kamyonu getirir. Onu yükleyen büyük ekskavatör daha iri bloklar da yükler: Büyük delik planıyla yaklaşık 1,8 m’ye kadar. Kır ya da anroşman olarak ayır.',
 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': 'İlk büyük projeden sonra, bir milyon ton ileride aynı müşteri sonraki etap için geri gelir (ilk projesinden sonra yükselten şirkette toplam 2.000.000 t’da). Primli üç büyük parti ve bir tamamlama primi.',
-'Keyboard': 'Klavye',
-'1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 balyoz · 2 levye · 3 zincir · D bırak · R kenara koy · Boşluk yük boşalt · A otomatik besleme · S başlat/durdur · P duraklat.',
+
+
 
 // ---------- settings ----------
 'Double Pay': 'Çift Kazanç',
@@ -837,7 +837,7 @@ texts: {
 'The driver started early: the feeder is loaded and ready.': 'Şoför erken başladı: besleyici dolu ve hazır.',
 "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": 'Dünkü kaya hâlâ besleyicide ({n0} t). Kırmaya başla.',
 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Hidrolik ayar: CSS’yi çalışırken Çene astarı altındaki − ve + ile değiştirebilirsin. Çelikte ya da aşırı yükte silindirler mafsal plakasını kırmak yerine çeneyi açar (TAHLİYE).',
-'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Yakınlaşmak, uzaklaşmak ve etrafa bakmak için iki parmağını (ya da fare tekerleğini) kullan. Çift hız için üstteki 1×/2× düğmesine bas.',
+'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Yakınlaşmak, uzaklaşmak ve etrafa bakmak için iki parmağını kullan. Çift hız için üstteki 1×/2× düğmesine bas.',
 "Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Shop) light up the hopper and the belt.": 'Yılın bu zamanı sabahlar karanlık. Kırıcının kendi lambası zayıftır: projektör direkleri (Mağaza) bunkeri ve bandı aydınlatır.',
 'See the Workshop.': 'Atölye’ye bak.',
 'Rain today: wet rock slides more easily, and the fines clump.': 'Bugün yağmur var: ıslak kaya daha kolay kayar, ince malzeme topaklanır.',

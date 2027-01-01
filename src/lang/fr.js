@@ -663,8 +663,8 @@ texts: {
 'The 60 t hauler and the PE-1500': 'Le tombereau 60 t et le PE-1500',
 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'Le PE-1500×2000 prend des blocs jusqu’à 1,3 m, mais seul un tombereau rigide de 60 t apporte la roche assez vite pour le garder plein. La grosse pelle qui le charge prend aussi de plus gros blocs : avec « Gros trous », jusqu’à environ 1,8 m. Casse-les, ou trie-les comme enrochement.',
 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': 'Après le premier grand chantier, le même client revient pour la phase suivante, un million de tonnes plus tard (à 2 000 000 t au total pour une entreprise convertie après son premier). Trois gros lots au prix fort et une prime de fin de chantier.',
-'Keyboard': 'Clavier',
-'1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 masse · 2 barre à mine · 3 chaîne · D lâcher · R mettre de côté · Espace benner · A alimentation auto · S marche/arrêt · P pause.',
+
+
 
 // ---------- settings ----------
 'Double Pay': 'Double paie',
@@ -852,7 +852,7 @@ texts: {
 'The driver started early: the feeder is loaded and ready.': 'Le chauffeur a commencé tôt : l’alimentateur est chargé et prêt.',
 "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": 'La roche d’hier est encore sur l’alimentateur ({n0} t). Au concassage.',
 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Réglage hydraulique : le CSS se change en marche avec − et + sous « Plaques ». En cas d’acier ou de surcharge, les vérins ouvrent les mâchoires (DÉCHARGE) au lieu de casser la genouillère.',
-'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Pince avec deux doigts (ou utilise la molette) pour zoomer et regarder autour. Le bouton 1×/2× en haut double la vitesse.',
+'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Pince avec deux doigts pour zoomer et regarder autour. Le bouton 1×/2× en haut double la vitesse.',
 "Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Shop) light up the hopper and the belt.": 'Les matins sont sombres en cette saison. La lampe du concasseur éclaire peu : des mâts d’éclairage (Achats) illuminent la trémie et le convoyeur.',
 'See the Workshop.': 'Va voir l’Atelier.',
 'Rain today: wet rock slides more easily, and the fines clump.': 'Pluie aujourd’hui : la roche mouillée glisse mieux, et les fines collent.',

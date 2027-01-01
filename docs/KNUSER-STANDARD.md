@@ -121,6 +121,8 @@ På store knusere sitter føreren i en styrebu bak maskinen og ser ned i åpning
 - Ingen eksplosjon av biter. Det drysser, steinen får en sprekk, så deler den seg, og bitene synker videre ned.
 - Sprekken er ikke pynt: én sprekk langs trykket (`workCrack`). Den vokser bare, forsvinner aldri, og går den tvers over, deler steinen seg akkurat der (`crackCells`). Gjelder kjeft og kon; de andre knuserne skal bruke det samme når de blir ferdige.
 - Slitte slitedeler skal merkes: flere slag, mer strøm og færre tonn.
+- **Men sent (Ørjan 1.1.2027):** et sett skal slites nesten helt ut før man må bytte. Kjeften: nesten ingen forskjell til to tredeler er slitt, ca. 15 % færre tonn ved 75 %, og så brått mye mindre (`SHARP`, `DULL`, `BLUNT` i `src/machine.js`). Halvslitte tenner skal aldri gi mer enn nye.
+- Nye slitedeler skal stå der fra første bilde i skiftet, ikke males inn etterpå.
 - Tenner tegnes slik at en ser hva de gjør, men en stein skal ikke bli liggende på dem: på ekte plater går rillene samme vei som steinen (`setTooth`).
 - Platene i kjeften (Ørjan valgte «Tenner + Henger», 30.12.2026): stor stein henger på tennene, liten sklir ned i rillene mellom dem. Tennene slites helt bort, og platen selv blir tynnere hele tiden, mest der det knuses mest. Slitasjen skal kunne ses, og spalten åpner seg av den.
 - Ingen stein skal dukke opp fra intet eller bli flyttet av koden, og ingen stein skal bli til kopier (Ørjan 30.12.2026). Det som faller utenfor, faller til bakken og blir hentet med neste lass. Steinen som kommer ut av knuseren, er den samme som drar opp båndet. `test/no_spawn_test.js`.

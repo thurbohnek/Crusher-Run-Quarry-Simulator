@@ -653,8 +653,8 @@ texts: {
 'The 60 t hauler and the PE-1500': 'Il dumper da 60 t e il PE-1500',
 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'Il PE-1500×2000 prende blocchi fino a 1,3 m, ma solo un dumper rigido da 60 t porta roccia abbastanza in fretta da tenerlo pieno. Il grande escavatore frontale che lo carica prende anche blocchi più grandi: con «Fori grandi» fino a circa 1,8 m. Rompili, oppure mettili da parte come massi da scogliera.',
 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': "Dopo la prima grande opera, lo stesso cliente torna per la fase successiva, un milione di tonnellate più tardi (a 2.000.000 t in totale se l'azienda è passata alla partita lunga dopo la prima). Tre grossi lotti ben pagati e un bonus finale.",
-'Keyboard': 'Tastiera',
-'1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 mazza · 2 leva · 3 catena · D lascia cadere · R metti da parte · Spazio scarica · A automatico · S avvia/ferma · P pausa.',
+
+
 
 // ---------- settings ----------
 'Double Pay': 'Paga doppia',
@@ -842,7 +842,7 @@ texts: {
 'The driver started early: the feeder is loaded and ready.': "L'autista ha cominciato presto: l'alimentatore è pieno e pronto.",
 "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": "La roccia di ieri è ancora sull'alimentatore ({n0} t). Comincia a frantumare.",
 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Regolazione idraulica: con − e + sotto «Piastre» cambi la CSS a macchina in moto. Con ferro o sovraccarico i cilindri aprono le mascelle (SFOGO) invece di spezzare la ginocchiera.',
-'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Pizzica con due dita (o usa la rotella del mouse) per ingrandire, rimpicciolire e guardarti intorno. Con il pulsante 1×/2× in alto vai a velocità doppia.',
+'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Pizzica con due dita per ingrandire, rimpicciolire e guardarti intorno. Con il pulsante 1×/2× in alto vai a velocità doppia.',
 "Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Shop) light up the hopper and the belt.": 'In questa stagione la mattina è buio. La luce di lavoro del frantoio è debole: le torri faro (Negozio) illuminano tramoggia e nastro.',
 'See the Workshop.': 'Guarda in Officina.',
 'Rain today: wet rock slides more easily, and the fines clump.': 'Oggi piove: la roccia bagnata scivola di più e il fine si impasta.',

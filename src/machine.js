@@ -352,6 +352,10 @@ const Machine = (() => {
   // as well, so each gets only a part of the stroke; teeth worn blunt press on a wide spot and must go further. High up, where it lies loose, it takes many strokes
   // (YTOP); in the narrow part it is held fast and goes at once (YLOW). Set so that a jaw makes nearly the tonnes it made before (EST)
   const YTOP = 0.22, YLOW = 0.015, ROW = 0.4, BLUNT = 32;
+  // how much of that a worn tooth has: nothing until two thirds are gone, then quickly more (Ørjan 1.1.2027: a set shall be nearly worn out before it has to be changed.
+  // It went with the square of the wear from new: at 36 % a PE-900 had lost a third of its tonnes, at 50 % more than half, and a new company starts at 34 %)
+  // DULL: a little all the way, or flat teeth, which take less room, would give more stone than new ones (12 % at half worn)
+  const SHARP = 0.7, DULL = 2.8, blunt = (w) => { const e = clamp((w - SHARP) / (1 - SHARP), 0, 1); return e * e; };
   // after the physics step: find rocks nipped between the jaws (directly or through other rocks)
   function crushStep(sim, dt) {
     const M = sim.m, pit = M.pit, fix = M.fix;
@@ -410,7 +414,7 @@ const Machine = (() => {
       for (const b of chain) {
         if (b.rock.steel) continue;
         const r = b.rock;
-        const F = Rocks.Fcrit(r, ang) * (1 + 0.5 * worn);
+        const F = Rocks.Fcrit(r, ang) * (1 + 0.5 * blunt(worn));
         if (F < wF2) { wF2 = F; weak2 = b; }
         if ((chain.length > 1 && r.minW / sim.mmpx < gapHere * 0.28) || sim.time - r.born < 0.15) continue;
         if (F < wF) { wF = F; weak = b; }
@@ -434,7 +438,7 @@ const Machine = (() => {
       for (const b of chain) done.add(b);
       const r = weak.rock;
       if (wF <= Fav) {
-        const need = Math.max(3, r.De / sim.mmpx) * lerp(YTOP, YLOW, clamp((pos - 0.15) / 0.6, 0, 1)) * (1 + ROW * (chain.length - 1)) * (1 + BLUNT * worn * worn); r.crushT += cm.vn * dt / need * Math.pow(clamp(Fav / wF, 1, 6), 0.25); r.nipT = sim.time;
+        const need = Math.max(3, r.De / sim.mmpx) * lerp(YTOP, YLOW, clamp((pos - 0.15) / 0.6, 0, 1)) * (1 + ROW * (chain.length - 1)) * (1 + DULL * worn * worn + BLUNT * blunt(worn)); r.crushT += cm.vn * dt / need * Math.pow(clamp(Fav / wF, 1, 6), 0.25); r.nipT = sim.time;
         r.nipped = 2;
         // visible cracking before it goes
         if (r.crushT > 0.35) sim.workCrack(weak, ang, r.go ? 0.2 + (Math.min(1, r.crushT) - 0.6) : 0.04 + 0.16 * Math.min(1, r.crushT));

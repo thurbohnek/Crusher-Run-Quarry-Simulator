@@ -1605,7 +1605,7 @@
     Career.clearShift(); checkpoint(); cpT = 0;
     if (sim.up.hydro && !atCone && !pr) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
     $('hDate').textContent = Career.dateStr(save.day).split(' ').slice(0, 3).map((w, i) => i === 1 ? w : w.slice(0, 3)).join(' ') + ' · ' + ({ sun: 'sunny', clear: 'clear', overcast: 'overcast', rain: 'rain', snow: 'snow', frost: 'frost', fog: 'fog' }[weather.kind] || '') + ' ' + weather.temp + ' °C';
-    setTimeout(() => hint('tSpd', 'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
+    setTimeout(() => hint('tSpd', 'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.'), 12000);
     { const m = Career.month(save.day), dk = Render.darkness(7, m); if (dk > 0.3 && !save.up.lights) setTimeout(() => hint('dark', 'Dark mornings this time of year. The crusher\'s own work light is weak: floodlight masts (Shop) light up the hopper and the belt.', 6000), 3000); }
     { const worn = atCone ? [] : Career.wornParts(save); if (worn.length) setTimeout(() => toast(worn.map(w => w.text).slice(0, 2).join(' ') + ' See the Workshop.', 6000, 'bad'), 1800); }
     if (weather.kind === 'rain' && !atCone && !pr) setTimeout(() => toast('Rain today: wet rock slides more easily, and the fines clump.', 3600), 2600);

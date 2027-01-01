@@ -896,7 +896,8 @@ class Sim {
   // (A full feeder trips a jaw every 40 to 70 seconds, measured 1.1.2027: with a faster cooling nobody ever got there.) It cools by itself in some minutes of play.
   // At 1 it stops until it has cooled (M.cool). Stopping and starting does nothing, and steel or worn parts are not the driver's fault. The first three shifts are free
   static MOTOR = { trip: 0.5, stall: 0.3, again: 0.25, high: 0.03, warn: 0.55, out: 1 / 300, left: 0.3, cool: 15 * 60 / TL };
-  motorFree() { return this.demo || !((this.save.stats && this.save.stats.days) >= 3); }
+  motorFree() { return this.demo || !(typeof window !== 'undefined' && typeof Stations !== 'undefined' && Stations.beta()) &&   // (the beta phones: from the first shift, so that it can be tried in a new company)
+    !((this.save.stats && this.save.stats.days) >= 3); }
   motorTrip() {
     const M = this.m, H = Sim.MOTOR; if (this.motorFree() || this.steelIn()) return;
     if (!M.again && typeof Career !== 'undefined' && Career.wornParts && Career.wornParts(this.save).some(w => w.id !== 'gap')) return;

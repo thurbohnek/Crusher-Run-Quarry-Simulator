@@ -661,8 +661,8 @@ texts: {
 'The 60 t hauler and the PE-1500': 'Самосвал 60 т и PE-1500',
 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'PE-1500×2000 берёт глыбы до 1,3 м, но быстро возить ей породу может только карьерный самосвал 60 т. Большой экскаватор, который его грузит, берёт и глыбы крупнее: со схемой «Большие скважины» примерно до 1,8 м. Разбивай их или отбирай как камень для наброски.',
 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': 'После первого большого проекта тот же заказчик возвращается со следующим этапом, ещё через миллион тонн (при 2\u00a0000\u00a0000 т всего, если компания перешла на новую экономику уже после первого). Три крупные партии по высокой цене и бонус за завершение.',
-'Keyboard': 'Клавиатура',
-'1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 кувалда · 2 лом · 3 цепь · D отпустить · R отложить · пробел выгрузка · A AUTO · S пуск/стоп · P пауза.',
+
+
 
 // ---------- settings ----------
 'Double Pay': 'Двойная оплата',
@@ -850,7 +850,7 @@ texts: {
 'The driver started early: the feeder is loaded and ready.': 'Водитель вышел раньше: питатель загружен и готов.',
 "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": 'Вчерашняя порода ещё на питателе ({n0} т). Начинай дробить.',
 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Гидравлическая щель: CSS меняется на ходу кнопками − и + под «Щёки». При стали или перегрузке цилиндры раскрывают щёки (СБРОС), и распорная плита не ломается.',
-'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Двумя пальцами (или колесом мыши) меняй масштаб и осматривайся. Кнопка 1×/2× вверху включает двойную скорость.',
+'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Двумя пальцами меняй масштаб и осматривайся. Кнопка 1×/2× вверху включает двойную скорость.',
 "Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Shop) light up the hopper and the belt.": 'В это время года по утрам темно. Своя лампа у дробилки слабая: мачты освещения (Магазин) осветят бункер и конвейер.',
 'See the Workshop.': 'Загляни в мастерскую.',
 'Rain today: wet rock slides more easily, and the fines clump.': 'Сегодня дождь: мокрая порода легче скользит, а мелочь слипается.',

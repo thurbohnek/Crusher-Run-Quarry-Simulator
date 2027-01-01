@@ -659,8 +659,8 @@ texts: {
 'The 60 t hauler and the PE-1500': 'Wozidło 60 t i PE-1500',
 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'PE-1500×2000 bierze bryły do 1,3 m, ale tylko wozidło sztywnoramowe 60 t wozi skałę dość szybko. Duża koparka przedsiębierna, która je ładuje, bierze też większe bryły: przy planie „Duże otwory” do ok. 1,8 m. Rozbij je albo odsortuj jako kamień hydrotechniczny.',
 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': 'Po pierwszym wielkim projekcie ten sam klient wraca z następnym etapem milion ton później (przy 2\u00a0000\u00a0000 t łącznie, jeśli firma przeszła na dłuższą grę dopiero po pierwszym). Trzy duże partie po wyższej cenie i premia końcowa.',
-'Keyboard': 'Klawiatura',
-'1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 młot · 2 łom · 3 łańcuch · D upuść · R odłóż · Spacja wysyp · A AUTO · S start/stop · P pauza.',
+
+
 
 // ---------- settings ----------
 'Double Pay': 'Podwójna wypłata',
@@ -848,7 +848,7 @@ texts: {
 'The driver started early: the feeder is loaded and ready.': 'Kierowca zaczął wcześniej: podajnik jest pełny i gotowy.',
 "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": 'Na podajniku leży jeszcze wczorajsza skała ({n0} t). Zacznij kruszyć.',
 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Hydrauliczna regulacja: CSS zmienisz w czasie pracy przyciskami − i + pod „Płyty”. Przy stali lub przeciążeniu siłowniki otwierają szczęki (ODCIĄŻENIE), zamiast łamać płytę rozporową.',
-'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Przybliżaj i oddalaj dwoma palcami (albo kółkiem myszy) i rozglądaj się. Przycisk 1×/2× u góry włącza podwójne tempo.',
+'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Przybliżaj i oddalaj dwoma palcami i rozglądaj się. Przycisk 1×/2× u góry włącza podwójne tempo.',
 "Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Shop) light up the hopper and the belt.": 'O tej porze roku poranki są ciemne. Własna lampa kruszarki jest słaba: maszty oświetleniowe (Sklep) oświetlą kosz i taśmę.',
 'See the Workshop.': 'Zajrzyj do Warsztatu.',
 'Rain today: wet rock slides more easily, and the fines clump.': 'Dziś deszcz: mokra skała łatwiej się ślizga, a drobny materiał się zbryla.',

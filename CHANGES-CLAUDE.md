@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – tennene varer lenger, nye plater synes med én gang (bare beta)
+- Slitte tenner knuste for dårlig for tidlig: PE-900 mistet en tredel av tonnene ved 36 % slitt og over halvparten ved 50 %. Et nytt firma starter på 34 %. Nå er det nesten ingen forskjell til to tredeler er slitt. Målt på PE-900, tre skift: nye 2 850 t, 36 % 2 960 t, 75 % ca. 2 430 t, 95 % 500–1 000 t. Den gamle regelen ligger fortsatt i `live`.
+- Nye plater: bildet av de gamle sto i halvannet sekund etter skiftstart. Nå males de nye før første bilde (`freshPlates` i `render.js`). Bilder: `test/new_plates_shot.js`.
+- Varm motor virker fra første skift i betaen, så den kan prøves i et nytt firma. Andre får fortsatt tre skift fri.
+- Mus og tastatur er ute av teksten på alle ni språk.
+
 ## 1.1.2027 – varm motor på kjeften (bare beta, ikke sluppet)
 - Motoren husker når overlastreléet slår ut. Starter man igjen uten å tømme, blir den varm («Motor is hot»), og neste utløsning stopper den i 15 minutter på spillklokka. Tømmer man hver gang, skjer det først ved den tredje. Regler og unntak står i `docs/KNUSER-STANDARD.md`.
 - Nytt: røyk fra motoren, tekst på Start-knappen og øverst, råd i rapporten, et punkt i håndboka, statistikk `motor-hot`. Ni språk.

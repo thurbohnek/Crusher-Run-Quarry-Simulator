@@ -654,8 +654,8 @@ texts: {
 'The 60 t hauler and the PE-1500': 'O fora de estrada de 60 t e o PE-1500',
 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'O PE-1500×2000 aceita blocos de até 1,3 m, mas só um fora de estrada de 60 t traz rocha rápido o bastante para ele. A grande escavadeira frontal que o carrega também pega blocos maiores: com “Furos grandes”, até uns 1,8 m. Quebre ou separe como enrocamento.',
 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': 'Depois da primeira grande obra, o mesmo cliente volta para a próxima fase, um milhão de toneladas depois (com 2.000.000 t no total, se a empresa mudou para o jogo longo depois da primeira). Três lotes grandes, com preço acima do mercado e bônus de conclusão.',
-'Keyboard': 'Teclado',
-'1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 marreta · 2 alavanca · 3 corrente · D soltar · R pôr de lado · Espaço bascular · A alimentação automática · S ligar/parar · P pausa.',
+
+
 
 // ---------- settings ----------
 'Double Pay': 'Pagamento em dobro',
@@ -843,7 +843,7 @@ texts: {
 'The driver started early: the feeder is loaded and ready.': 'O motorista começou cedo: o alimentador está cheio e pronto.',
 "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": 'A rocha de ontem ainda está no alimentador ({n0} t). Comece a britar.',
 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Ajuste hidráulico: mude a CSS com − e + em “Mandíbulas” com o britador rodando. Com aço ou sobrecarga, os cilindros abrem o britador (ALÍVIO) em vez de quebrar a abanadeira.',
-'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Use dois dedos (ou a roda do mouse) para aproximar, afastar e olhar em volta. O botão 1×/2× no topo dobra a velocidade.',
+'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Use dois dedos para aproximar, afastar e olhar em volta. O botão 1×/2× no topo dobra a velocidade.',
 "Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Shop) light up the hopper and the belt.": 'As manhãs são escuras nesta época do ano. A luz do próprio britador é fraca: torres de iluminação (Loja) iluminam a moega e a correia.',
 'See the Workshop.': 'Veja a Oficina.',
 'Rain today: wet rock slides more easily, and the fines clump.': 'Chuva hoje: rocha molhada escorrega mais, e os finos empelotam.',

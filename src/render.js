@@ -2209,7 +2209,7 @@ const Render = (() => {
   const hid = (x, y, r) => x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1;
   let atStation = false;
   function frame(sim, save, weather, opt) {
-    sprTier = sim.tier ? sim.tier.id : -1;
+    sprTier = sim.tier ? sim.tier.id : -1; freshPlates(sim);
     if (atStation) { atStation = false; lastKey = ''; upT = 0; if (jawQK) QK = jawQK; zoomRest(); sceneCam = null; sceneKey = ''; layerGen++; for (const n in planes) { drop(planes[n].c); delete planes[n]; } }   // back from another machine: its picture must not be pushed about under the jaw
     const dt = opt.dt || 0.016;
     view.weather = weather; view.hour = opt.hour ?? 9; view.month = save && save.day ? Career.month(save.day) : null;
@@ -2394,6 +2394,13 @@ const Render = (() => {
   // every tooth are far too costly to redo 60 times a second on a phone.
   const jawSpr = {}; let sprFrame = -1; const wearOnly = (a, b) => { const x = a.split('|'), y = b.split('|'); return x.length >= 3 && x.length === y.length && x[0] === y[0] && x[1] === y[1]; };
   let sprTier = -1;
+  // new or turned plates since the last shift: the picture of the old ones goes at once. They stood there for a second and a half while the new ones were painted bit by bit (Ørjan 1.1.2027)
+  let plateSim = null, plateW = null;
+  function freshPlates(sim) {
+    if (sim === plateSim || sim.isPlant || !sim.save || !sim.save.wearM) return; const w = sim.save.wearM.concat(sim.save.wearF || []), o = plateW; plateSim = sim; plateW = w.slice();
+    if (!o || o.length !== w.length || w.every((v, i) => Math.abs(v - o[i]) < 0.1)) return;
+    for (const id in jawSpr) { const S = jawSpr[id]; drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; }
+  }
   function sprite(id, key, x0, y0, x1, y1, draw) {
     key += Look.tag;
     let S = jawSpr[id]; if (S && S.tier !== sprTier) { drop(S.c); drop(S.spare); if (S.job) drop(S.job.c); delete jawSpr[id]; S = null; }   // (another jaw than the one in the picture: never the last one's colours)

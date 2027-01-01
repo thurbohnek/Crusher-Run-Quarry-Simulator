@@ -653,8 +653,8 @@ texts: {
 'The 60 t hauler and the PE-1500': 'El volquete de 60 t y la PE-1500',
 'The PE-1500×2000 takes blocks up to 1.3 m, but only a 60 t rigid hauler brings rock fast enough to keep it fed. The big face shovel that loads it also loads bigger blocks: with Big holes up to about 1.8 m. Break them, or sort them out as armourstone.': 'La PE-1500×2000 admite bloques de hasta 1,3 m, pero solo un volquete rígido de 60 t trae roca lo bastante rápido para mantenerla llena. La gran pala frontal que lo carga también carga bloques más grandes: con «Barrenos grandes», hasta unos 1,8 m. Rómpelos o sepáralos como escollera.',
 'After the first grand project, the same client comes back for the next phase, a million tonnes on (at 2,000,000 t in total for a company that upgraded after its first). Three big lots at a premium and a completion bonus.': 'Después del primer gran proyecto, el mismo cliente vuelve para la siguiente fase un millón de toneladas más tarde (con 2.000.000 t en total si tu empresa se amplió después del primero). Tres lotes grandes a precio superior y un bono final.',
-'Keyboard': 'Teclado',
-'1 sledge · 2 pry bar · 3 chain · D drop · R set aside · Space tip load · A auto feed · S start/stop · P pause.': '1 mazo · 2 palanca · 3 cadena · D dejar caer · R apartar · Espacio volcar · A automático · S arrancar/parar · P pausa.',
+
+
 
 // ---------- settings ----------
 'Double Pay': 'Paga doble',
@@ -842,7 +842,7 @@ texts: {
 'The driver started early: the feeder is loaded and ready.': 'El conductor empezó temprano: el alimentador está cargado y listo.',
 "Yesterday's rock is still on the feeder ({n0} t). Start crushing.": 'La roca de ayer sigue en el alimentador ({n0} t). Empieza a triturar.',
 'Hydraulic setting: the CSS can be changed with − and + under Jaw plates while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.': 'Ajuste hidráulico: puedes cambiar la CSS con − y + en «Placas» con la máquina en marcha. Si hay acero o sobrecarga, los cilindros abren la mandíbula (ALIVIO) y la placa basculante no se rompe.',
-'Pinch with two fingers (or use the mouse wheel) to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Pellizca con dos dedos (o usa la rueda del ratón) para acercar, alejar y mirar alrededor. El botón 1×/2× de arriba duplica la velocidad.',
+'Pinch with two fingers to zoom in and out and look around. Use the 1×/2× button at the top for double speed.': 'Pellizca con dos dedos para acercar, alejar y mirar alrededor. El botón 1×/2× de arriba duplica la velocidad.',
 "Dark mornings this time of year. The crusher's own work light is weak: floodlight masts (Shop) light up the hopper and the belt.": 'En esta época amanece tarde. La luz de trabajo de la trituradora es débil: las torres de iluminación (Tienda) alumbran la tolva y la cinta.',
 'See the Workshop.': 'Mira en el Taller.',
 'Rain today: wet rock slides more easily, and the fines clump.': 'Hoy llueve: la roca mojada resbala más y los finos se apelmazan.',
