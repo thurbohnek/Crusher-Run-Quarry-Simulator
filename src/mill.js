@@ -209,9 +209,9 @@ class MillBase {
 // machine by a clock. The hammers go ~25 degrees a physics step and are not bodies: each step the sector they sweep is tested (as in impactor.js).
 // Estimates (EST): share of the energy that breaks stone, wear per tonne, how many slices like this one the machine is wide
 const Hammers = (() => {
-  const T = { id: 'mill', name: 'HM-1200', title: 'Hammer mill', size: 6, mmpx: 2, slices: 1.6, kw: 250, weight: 14.5, year: 2024, rust: 0.08, paint: [[62, 124, 104], [40, 84, 72]],
-    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 4.1 };
-  const C = { x: 330, y: 640 }, R = 300, R0 = 193, RP = 174, NB = 4, STEP = TAU / NB, GR = 313, GT = 34, BAR = 13, GA = 0.02, GB = 3.1, WEARPX = 30, HAMLIFE = 4200, GRATELIFE = 9000, MH = 60;   // GR: the inside of the grate; BAR: how wide a bar is; the lives in tonnes of granite: one side of a set of hammers, and the grate; MH: a row of hammers, kg
+  const T = { id: 'mill', name: 'HM-1200', title: 'Hammer mill', size: 6, mmpx: 2, slices: 2, kw: 250, weight: 14.5, year: 2024, rust: 0.08, paint: [[62, 124, 104], [40, 84, 72]],
+    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 4.2 };
+  const C = { x: 330, y: 640 }, R = 300, R0 = 193, RP = 174, NB = 4, STEP = TAU / NB, GR = 313, GT = 34, BAR = 13, GA = 0.02, GB = 3.1, WEARPX = 30, HAMLIFE = 900, GRATELIFE = 2500, MH = 60;   // GR: the inside of the grate; BAR: how wide a bar is; the lives in tonnes of granite: one side of a set of hammers, and the grate; MH: a row of hammers, kg
   // the inside of the housing: hopper, breaker plate, down past the grate and the funnel to the belt, up the left side
   const HOUSE = [[664, -120], [664, 112], [648, 112], [404, 292], [418, 304], [592, 316], [694, 393], [650, 640], [690, 690], [690, 960], [566, 1075], [566, 1200], [10, 1200], [10, 1090], [96, 1075], [-30, 960], [-30, 690], [8, 660], [2, 595], [28, 493], [116, 393], [116, 292], [24, 150], [16, -120]], OUT_Y = 1072;
   const v2 = (p) => p.map(([x, y]) => ({ x, y }));
@@ -239,9 +239,9 @@ const Hammers = (() => {
   // ---------- before the physics step ----------
   function drive(sim, dt) {
     const M = sim.m, set = sim.set.tip * 1000 / (R * T.mmpx); if (sim.stepN % 24 === 0) M.slot = slots(sim);
-    // the bed of stone over the grate rubs on the hammers and the bars: nothing while it is thin, more than the motor has when the room is full (EST)
-    if (M.w > 0.2) M.pendingJ += M.T0 * M.w * dt * 3 * clamp((M.bed - 0.4) / 0.5, 0, 1.2) ** 1.3;
-    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.06 * (M.w / M.wR) ** 2), M.starting ? 1.7 : 1.12);
+    // the bed of stone over the grate rubs on the hammers and the bars: nothing while it is thin, more than the motor has when it runs, and less than it has when it starts: the hammers fold back then (EST)
+    if (M.w > 0.2) M.pendingJ += M.T0 * M.w * dt * Math.min(1.15, 6 * clamp((M.bed - 0.24) / 0.5, 0, 1.2));
+    vfdDrive(M, M.T0, M.I, set, dt, M.T0 * (0.03 + 0.06 * (M.w / M.wR) ** 2), M.starting ? 2 : 1.12);
     M.amps = M.state === 'run' ? (0.28 + 0.72 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state !== 'run') { M.w *= Math.exp(-dt * 0.9); if (M.w < 0.3) M.w = 0; }   // the brake
     M.tipV = M.w * R * T.mmpx / 1000; M.feedOk = M.w > (sim.pile && !M.starting ? 0.05 : 0.8) * set;   // (nothing stops the feeder for him once the rotor is up to speed)
@@ -331,8 +331,9 @@ const Hammers = (() => {
       const g = M.slot ? M.slot.g : 15, w = p.size / T.mmpx; if (w < g * 0.97 && offSlot(sim, a) < Math.max(0.7, (g - w) * 0.5) * (1 - 0.35 * (sim.weather && sim.weather.wet || 0))) {   // (wet fines stick to the bars)
         p.thru = 1; const v = 120 + 160 * sim.rng(); p.x = C.x + nx * (GR + GT); p.y = C.y + ny * (GR + GT); p.vx = nx * v; p.vy = Math.abs(ny * v) + 60; M.grw = Math.min(1.1, M.grw + (p.kg + 0) * sim.TLm / 1000 * (p.mat.ai + 0.012) / (GRATELIFE * 0.56)); return; }
       p.x = C.x + nx * (GR - p.r - 1); p.y = C.y + ny * (GR - p.r - 1); const vn = p.vx * nx + p.vy * ny; if (vn > 0) { p.vx -= vn * nx * 1.25; p.vy -= vn * ny * 1.25; } p.vx *= 0.95; p.vy *= 0.95;
+      if (w < g * 0.97) { const s = M.slot, u = (a - GA) / (GB - GA) * s.n, k = (u - Math.floor(u) < 0.5 ? 1 : -1) * sim.g * 0.5 * dt; p.vx -= ny * k; p.vy += nx * k; }   // (the bars are rounded: what lies on one slides off towards the slot)
     }
-    if (M.w < 0.4 || r - Math.max(p.r, p.size / T.mmpx * 0.5) > M.R + 1 || sim.rng() > dt * M.w / STEP) return;
+    const far = r - Math.max(p.r, p.size / T.mmpx * 0.5) - M.R; if (M.w < 0.4 || far > 60 || sim.rng() > dt * M.w / STEP / (1 + Math.max(0, far) / 8)) return;   // (out of reach of the tips it is the stones over it that rub it: the more the hammers are worn, the slower)
     const v = Math.min(2300, M.tipV * 1000 / T.mmpx) * (0.55 + 0.45 * sim.rng()), o = 0.1 + 0.35 * sim.rng(); p.vx = (-ny + nx * o) * v; p.vy = (nx + ny * o) * v; M.pendingJ += 0.35 * p.kg * M.tipV * M.tipV * T.slices;
     if (!p.mat.steel && !p.soil && p.size > 2) { const e = 0.5 * M.tipV * M.tipV, n = Rocks.bondJ(p.mat, 1, p.size, p.size * 0.5); if (sim.rng() < e / n * 0.55) { p.size *= 0.42 + 0.34 * sim.rng(); p.r = Math.max(0.9, p.r * 0.78); } }
   }
@@ -359,9 +360,9 @@ if (typeof Stations !== 'undefined') Stations.add({ id: 'mill', name: 'Hammer mi
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'tip', lab: 'Rotor speed', min: 25, max: 50, step: 1, get: () => m.set.tip, set: (v) => { m.set.tip = clamp(v, 25, 50); }, show: (v) => `${Math.round(v)} m/s` },
       { id: 'gap', lab: 'Grate gap', min: 15, max: 60, step: 5, get: () => m.gap('gap'), set: (v) => m.setGap('gap', v), show: (v) => `${Math.round(v)} mm` }],
     btns: (m) => { const pc = (v) => m.fitT > 0 ? 'locked out' : `${Math.round(clamp(v, 0, 1) * 100)}% worn`; return [m.goBtn(), { t: () => Hammers.canTurn(m) ? 'Turn hammers' : 'New hammers', small: () => pc(Hammers.worn(m)), cls: () => Hammers.worn(m) > 0.85 ? 'call' : '', on: () => Hammers.hamJob(m) }, { t: 'New grate', small: () => pc(m.m.grw), cls: () => m.m.grw > 0.85 ? 'call' : '', on: () => Hammers.grateJob(m) }]; },
-    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 50, max: 1 }, { lab: 'Level', sub: 'on the grate', get: () => m.m.bed, max: 1.1, band: [0.15, 0.55], hot: 0.65 }, { lab: 'Hammers', sub: 'worn', get: () => clamp(1 - Hammers.worn(m), 0, 1), max: 1, band: [0.15, 1] }],
+    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.5, 1], hot: 1.08 }, { lab: 'Rotor speed', sub: () => `${Math.round(m.m.tipV || 0)} m/s`, get: () => (m.m.tipV || 0) / 50, max: 1 }, { lab: 'Level', sub: 'on the grate', get: () => m.m.bed, max: 0.6, band: [0.05, 0.25], hot: 0.27 }, { lab: 'Hammers', sub: 'worn', get: () => clamp(1 - Hammers.worn(m), 0, 1), max: 1, band: [0.15, 1] }],
     tip: (m) => { const M = m.m, S = m.set; if (Hammers.steelIn(m) && !(m.fitT > 0)) return [M.state === 'run' || M.w > 0.4 ? 'Steel in the mill! Stop it before a hammer breaks.' : 'Lift the steel out with the chain. Then Start.', 'bad']; const jt = m.jamTip(); if (jt) return jt;
       if (M.state !== 'trip' && M.broken.some(b => b)) return ['A hammer is broken and the whole mill shakes. Stop it, and fit new hammers.', 'bad']; if (M.state === 'trip') return [M.tripWhy === 'vibration' ? 'It shook too much and stopped. Tap More, then New hammers.' : 'Packed with stone. Set Feeder to 0, press Start, and let it run empty.', 'bad']; if (M.state === 'stop') return ['Press Start. The feeder waits until the rotor is up to speed.', ''];
       if (Hammers.worn(m) > 0.95) return [Hammers.canTurn(m) ? 'The hammers are worn on this side. Stop, and turn them.' : 'The hammers are worn on both sides. Stop, and fit new ones.', 'bad']; if (M.grw > 0.95) return ['The grate is worn, and the stone gets coarser. Stop, and fit a new one.', 'bad']; if (M.starting) return ['The rotor is speeding up. The feeder waits.', ''];
-      if (M.tipV < S.tip * 0.85 || M.bed > 0.75) return ['It is filling up and the rotor loses speed. Feed less now!', 'bad']; if (M.bed > 0.55) return ['The stone builds up on the grate. Feed less, or open the grate.', 'warn']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.6) return ['Mostly dust. Slow the rotor or open the grate.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return ['It runs well.', '']; },
+      if (M.tipV < S.tip * 0.85 || M.bed > 0.42) return ['It is filling up and the rotor loses speed. Feed less now!', 'bad']; if (M.bed > 0.27) return ['The stone builds up on the grate. Feed less, or open the grate.', 'warn']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn']; if (m.winKg > 60 && m.under(4) > 0.6) return ['Mostly dust. Slow the rotor or open the grate.', 'warn']; if (m.avgLoad < 0.45) return ['The motor has power to spare. Feed more.', '']; return ['It runs well.', '']; },
     help: ['Hammers on a fast rotor beat the stone until it falls through the grate. The gap in the grate sets the size.', 'Too much stone, and it builds up on the grate until the rotor is packed and stops. AUTO is only the driver who keeps coming with loads.', 'Steel cannot get out by itself. Stop the mill and lift it out with the chain. The pry bar loosens stone that sits tight.'] } });

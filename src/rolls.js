@@ -17,7 +17,7 @@
    through. So this machine is for soft and medium rock.
    ============================================================ */
 const Rolls = (() => {
-  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 2.6, work: 5.6, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
+  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 2, work: 8.8, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
     feeder: 3600, feedMm: [40, 130, 80], loadA: 0.58e6, maxCurrent: 1.72, cap: 140, goodTph: 130, rpm: 60 };
   const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
   // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
@@ -46,7 +46,7 @@ const Rolls = (() => {
   function setGaps(sim, snap) { sim.m.pairs.forEach((p, i) => { p.want = (i ? sim.set.gap2 : clamp(sim.set.gap2 * 1.6 + 44, 76, 130)) / T.mmpx; if (snap) p.gap = p.want; }); }
   function drive(sim, dt) {
     const M = sim.m, S = sim.set, set = S.v * 1000 / (150 * T.mmpx) * (1);
-    if (M.w > 0.05) M.pendingJ += M.T0 * M.w * dt * 1.6 * clamp((Math.max(M.hop || 0, M.mid || 0) - 0.6) / 0.5, 0, 1.3) ** 1.4;
+    if (M.w > 0.05) M.pendingJ += M.T0 * M.w * dt * 1.6 * clamp((Math.max(M.hop || 0, M.mid || 0) - 0.35) / 0.4, 0, 1);
     vfdDrive(M, M.T0, M.I, set, dt, M.T0 * 0.06, M.starting ? 1.9 : 1.5); M.vRoll = M.w * 150 * T.mmpx / 1000; M.amps = M.state === 'run' ? (0.26 + 0.74 * M.ir) * T.kw * T.maxCurrent : 0;
     if (M.state === 'run' && (M.heat > 1 || M.stallT > 1.5)) sim.trip(M.heat > 1 ? 'heat' : 'stall');
     // how full the hopper and the room between the pairs are. Nobody stops the feeder for him: what lies on the rolls rubs on them, and when it is deep the motor cannot turn them (EST)
@@ -169,8 +169,8 @@ if (typeof Stations !== 'undefined') Stations.add({ id: 'rolls', name: 'Four-rol
     rows: (m) => [m.feedRow('Feeder', 20), { id: 'v', lab: 'Roll speed', min: 0.6, max: 2.6, step: 0.1, get: () => m.set.v, set: (v) => { m.set.v = clamp(v, 0.6, 2.6); }, show: (v) => `${v.toFixed(1)} m/s` },
       { id: 'gap2', lab: 'Lower gap', min: 20, max: 80, step: 5, get: () => m.gap('gap2'), set: (v) => m.setGap('gap2', v), show: (v) => `${Math.round(v)} mm` }],
     btns: (m) => [m.goBtn(), { t: () => m.m.weld ? 'New rolls' : 'Weld teeth', small: () => m.fitT > 0 ? 'locked out' : `${Math.round(clamp(Rolls.info(m).wear, 0, 1) * 100)}% worn`, cls: () => Rolls.info(m).wear > 0.85 ? 'call' : '', on: () => Rolls.teethJob(m) }],
-    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.45, 1], hot: 1.08 }, { lab: 'Hopper', sub: 'level', get: () => m.level, max: 1.2, band: [0.1, 0.6], hot: 0.7 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 300, max: 1 }, { lab: 'Teeth', get: () => clamp(1 - Rolls.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }],
+    gauges: (m) => [{ lab: 'Motor', get: () => m.avgLoad, max: 1.5, band: [0.45, 1], hot: 1.08 }, { lab: 'Hopper', sub: 'level', get: () => m.level, max: 0.9, band: [0.05, 0.32], hot: 0.35 }, { lab: 'Output', sub: () => `${Math.round(m.tphNow)} t/h`, get: () => m.tphNow / 300, max: 1 }, { lab: 'Teeth', get: () => clamp(1 - Rolls.info(m).wear, 0, 1), max: 1, band: [0.15, 1] }],
     tip: (m) => { const jt = m.jamTip(); if (jt) return jt; const M = m.m, I = Rolls.info(m); if (M.state === 'trip') return [m.kit.hydro ? 'Packed with stone. The rolls have opened. Set Feeder to 0, and press Start.' : 'Packed with stone. Set Feeder to 0, press Start, and let it run empty.', 'bad']; if (M.state === 'stop') return ['Press Start. It cracks the stone twice.', '']; if (I.wear > 0.95) return [M.weld ? 'The rolls are worn thin. Stop, and fit new ones.' : 'The teeth are worn off. Stop, and weld them up.', 'bad'];
-      if (M.w < 0.8 * M.w0 && !M.starting || M.hop > 0.9) return ['It is filling up and the rolls slow down. Feed less now!', 'bad']; if (I.cake > 0.55) return ['Clay between the teeth. Feed less until the scrapers have cleaned them.', 'warn']; if (M.mid > 0.7) return ['The lower pair cannot keep up. Feed less, or open the lower gap.', 'warn']; if (M.hop > 0.65) return ['The stone builds up on the rolls. Feed less.', 'warn']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn'];
+      if (M.w < 0.8 * M.w0 && !M.starting || M.hop > 0.6) return ['It is filling up and the rolls slow down. Feed less now!', 'bad']; if (I.cake > 0.55) return ['Clay between the teeth. Feed less until the scrapers have cleaned them.', 'warn']; if (M.mid > 0.5) return ['The lower pair cannot keep up. Feed less, or open the lower gap.', 'warn']; if (M.hop > 0.35) return ['The stone builds up on the rolls. Feed less.', 'warn']; if (m.avgLoad > 1.05) return ['The motor is overloaded. Feed less.', 'warn'];
       const sp = M.pairs.find(p => p.open > 18); if (sp) return [sp.k ? 'Hard stone pushes the lower roll back.' : 'Hard stone pushes the upper roll back.', '']; if (m.avgLoad < 0.35) return ['The rolls could take more stone. Feed more.', '']; return ['It runs well.', '']; },
     help: ['The upper pair cracks the stone, and the lower pair cracks it again. The lower gap sets the size.', 'Too much stone, and it builds up on the rolls until the motor cannot turn them. AUTO is only the driver who keeps coming with loads.', 'Steel pushes a roll back and goes through, but it hurts the teeth. Lift it off the feeder with the chain. The pry bar loosens stone that sits tight.'] } });
