@@ -2865,4 +2865,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Камни, инструменты и все дробилки звучат правдоподобнее.',
 'New machine: impact crusher': 'Новая машина: роторная дробилка',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Она бросает камень на стальные плиты, пока он не расколется. Три размера. Самая маленькая стоит меньше половины цены самой маленькой конусной дробилки.',
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': 'Мотор перегрелся и остановился. Ему нужно 15 минут, чтобы остыть. Пока нажми «Очистить» и замедли питатель кнопкой −.',
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': 'Мотор снова отключился и нагревается. Нажми «Очистить» перед пуском и замедли питатель кнопкой −.',
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': 'Мотор остыл. Очисти дробилку, если в ней есть камень, затем пуск.',
+'The motor is too hot. It can start again in {0}.': 'Мотор перегрелся. Пуск возможен через {0}.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': 'В дробилке ещё есть камень. Нажми «Очистить» перед пуском, иначе мотор нагреется.',
+'Motor too hot': 'Мотор перегрелся',
+'Motor is hot': 'Мотор горячий',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': 'Мотор отключился? Нажми «Очистить» перед новым пуском. Если он отключается раз за разом, он перегревается и должен остывать 15 минут.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': 'Сегодня мотор перегрелся и должен был остыть. Когда он отключится, нажми «Очистить» перед пуском и замедли питатель кнопкой −.',
 } });

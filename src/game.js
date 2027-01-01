@@ -224,11 +224,14 @@
   function onEvent(type, o) {
     if (!sim || sim.demo) return;
     if (type === 'trip') { buzz(160); const worn = Career.wornParts(save)[0], heat = sim.m.tripWhy === 'heat';
-      toastState(sim.steelIn(true) ? 'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.'
+      const hot = sim.m.cool > 0, warm = !hot && sim.m.warm >= Sim.MOTOR.warn; if (hot) studioEv('motor-hot', { tier: save.tier });
+      toastState(hot ? 'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.' : warm ? 'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.'
+        : sim.steelIn(true) ? 'The motor has tripped: steel in the jaw. Lift it out with the chain, then Start.'
         : heat && worn ? `The motor has tripped. ${worn.text} Tap Clear, then Start. Fix it in the Workshop after the shift.`
           : heat ? 'The motor has tripped: too much rock at once. Tap Clear, then Start, and slow the feeder with −.'
             : 'The motor has tripped: a block is stuck. Tap Clear, then Start. Or take the block out with the pry bar or the chain.', 6500, 'bad'); shake = 6; }
     else if (type === 'toggle') { buzz([120, 60, 220]); toast(sim.m.timer * TL < 3600 ? 'Steel in the jaw snapped the toggle plate! Fitting the spare and taking the steel out: about 40 minutes.' : 'Steel in the jaw snapped the toggle plate! No spare in stock: someone has to drive to town for a new one, about three hours. Buy a spare in the Workshop.', 6500, 'bad'); if (sim.up.magnet) toast('The magnet hangs over the belt, after the jaw: it cannot stop this. Lift steel out with the chain, or pry it out, before it reaches the jaw.', 6500); shake = 14; }
+    else if (type === 'motorCool') toastState('The motor has cooled down. Clear the jaw if there is stone in it, then Start.', 3600, 'good');
     else if (type === 'heap') { toast('Too much rock over the jaw. Slow the feeder with −, or the motor trips.', 4200, 'bad'); }
     else if (type === 'guardBroken') { toast('The guard plate over the flywheel is smashed! Rock can now roll over behind the swing jaw. Slow the feeder down.', 6000, 'bad'); shake = 8; }
     else if (type === 'overspill') { toast('Rock went over the edge behind the swing jaw! It hit the eccentric shaft and dropped onto the belt.', 5000, 'bad'); shake = 6; }
@@ -359,7 +362,7 @@
   function jawCall() {
     const M = sim.m, S = M.state, H = help; if (S !== 'stop') cleared = false; if (sim.lift) return '';
     if (S === 'trip') return sim.steelIn(true) ? 'tLift' : 'tFeed';
-    if (S === 'stop') return tool === 'pry' || tool === 'lift' ? '' : cleared ? sim.steelIn(true) ? 'tLift' : 'tMotor' : H && H.on === 'start' ? sim.steelIn(true) ? 'tLift' : sim.across() ? 'tFeed' : 'tMotor' : '';
+    if (S === 'stop') return M.cool > 0 || tool === 'pry' || tool === 'lift' ? '' : cleared ? sim.steelIn(true) ? 'tLift' : 'tMotor' : H && H.on === 'start' ? sim.steelIn(true) ? 'tLift' : sim.across() ? 'tFeed' : 'tMotor' : '';
     if (S !== 'run') return ''; if (sim.metal && !sim.metal.passed && (M.feedV || 0) === 0 && Sim.feedMm(save) > 0) return 'tLift';
     if (H && H.on === 'stall') return sim.bridging() || !(Sim.feedMm(save) > 250) ? 'tHammer' : 'fMinus';
     if ((sim.heapT || 0) > Sim.WARN && Sim.feedMm(save) > 250) return 'fMinus';
@@ -379,7 +382,7 @@
     const H = help; H.q.push(D.tonnes); if (H.q.length > 13) H.q.shift(); bigTick(dt);
     const b = M.state === 'run' ? sim.bridging() : null, n1 = b && b === H.b ? 6 : 13; H.b = b;   // (with a block across the opening it is plain after three seconds)
     const flows = H.q.length < 13 || D.tonnes - H.q[Math.max(0, H.q.length - n1)] > 1.2 * n1 / 13 || (D.tonnes < 2 && shiftT < 20);   // over the last 6 s; the first load needs time to get there
-    const lock = M.state === 'stop' || (M.state === 'trip' && M.timer <= 0);
+    const lock = !(M.cool > 0) && (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0));
     const k = lock ? (tool === 'pry' || tool === 'lift' || sim.lift ? '' : 'start') : M.state !== 'run' ? '' : sim.hopperLoad() > 1 || b ? (flows ? '' : 'stall') : !autoFeed && !sim.loader.busy && sim.loader.cd <= 0 && sim.feederRoom() ? 'empty' : '';
     if (k !== H.k) { H.k = k; H.t = 0; H.on = ''; sayGone(); return; }
     if (!k) return;
@@ -557,6 +560,7 @@
         <li>A shift is 07–15. The tractor tips shot rock onto the feeder, the feeder shakes it forward to the jaw, and the jaw crushes whatever fits.</li>
         <li>Blocks that are too big get stuck in the feed opening. Hit the top of them with the sledgehammer, never down in the jaw.</li>
         <li>Watch the ammeter. Overload trips the motor overload relay, steel snaps the toggle plate.</li>
+        <li>Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.</li>
         <li>After the shift: deliver orders, pay the bills, maintain and invest.</li>
       </ul>
       ${save && !save.over ? '<p class="muted">A new company deletes the one you have now.</p>' : lostNote && !save ? `<p class="muted">${lostNote}</p>` : ''}
@@ -2104,9 +2108,10 @@
     if (mode !== 'shift') return;
     const st = sim.m.state;
     if (st === 'run' || st === 'relief') { sim.stop(); toast('Crusher stopped and locked out. You can now go in with the pry bar and chain.', 3200, '', true); }
+    else if (sim.m.cool > 0) toastNow(`The motor is too hot. It can start again in ${plantMin(sim.m.cool)}.`, 2400, 'bad');
     else if (st === 'trip' && sim.m.timer > 0) toast('The overload relay needs to cool down. Wait a moment.', 1800, '', true);
     else if (sim.liftBusy()) { toast('A block is on the chain over the mouth. Wait until it hangs clear, or until it is set down.', 3200, 'bad'); sim.emit('deny'); }
-    else sim.start();
+    else { sim.start(); if (sim.m.again && sim.m.warm > 0) toastNow('There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.', 3600, 'bad'); }
     updateTools();
   };
   addEventListener('keydown', (e) => {
@@ -2138,7 +2143,7 @@
     const m = $('tMotor');
     m.classList.toggle('green', st === 'run' || st === 'relief'); m.classList.toggle('red', st === 'trip' || st === 'broken');
     put('tMotorName', st === 'run' || st === 'relief' ? 'Stop' : st === 'broken' ? 'Replacing' : st === 'clearing' ? 'Clearing' : 'Start');
-    put('tMotorSub', st === 'run' ? 'running' : st === 'relief' ? 'hydraulics' : st === 'stop' ? 'locked out' : st === 'trip' ? (sim.m.timer > 0 ? 'wait ' + plantMin(sim.m.timer) : 'overload relay') : st === 'broken' ? 'toggle · ' + plantMin(sim.m.timer) : st === 'clearing' ? plantMin(sim.m.timer) : '');
+    put('tMotorSub', sim.m.cool > 0 && (st === 'stop' || st === 'trip') ? 'wait ' + plantMin(sim.m.cool) : st === 'run' ? 'running' : st === 'relief' ? 'hydraulics' : st === 'stop' ? 'locked out' : st === 'trip' ? (sim.m.timer > 0 ? 'wait ' + plantMin(sim.m.timer) : 'overload relay') : st === 'broken' ? 'toggle · ' + plantMin(sim.m.timer) : st === 'clearing' ? plantMin(sim.m.timer) : '');
   }
   // ---------- the hoist: a block hanging on the chain ----------
   // The chain lifts the block clear of the mouth and holds it. The card over the tool bar offers the choice:
@@ -2376,7 +2381,8 @@
     const map = { run: ['Running', 'run'], relief: ['Hydraulics', 'warn'], stop: ['Locked out', 'stop'], trip: ['Overload relay', 'bad'], broken: ['Toggle broken', 'bad'], clearing: ['Clearing', 'warn'] };
     let [txt, cls] = map[st] || ['', ''];
     if (st === 'run' && M.block > 0.6) { txt = 'Overload'; cls = 'bad'; } else if (st === 'run' && M.amps > T.kw * 1.72 * 1.05) { txt = 'High load'; cls = 'warn'; }
-    if (st === 'broken' || st === 'clearing' || (st === 'trip' && M.timer > 0)) txt += ' ⏩';
+    if (M.cool > 0 && st !== 'clearing') { txt = 'Motor too hot'; cls = 'bad'; } else if (st === 'run' && cls !== 'bad' && M.warm >= Sim.MOTOR.warn) { txt = 'Motor is hot'; cls = 'warn'; }
+    if (st === 'broken' || st === 'clearing' || (st === 'trip' && M.timer > 0) && !(M.cool > 0)) txt += ' ⏩';
     put('hState', txt); if (chip.className !== 'chip ' + cls) chip.className = 'chip ' + cls;
     // ammeter: full scale 2.5 × rated current
     const rated = T.kw * 1.72, f = clamp(M.amps / (rated * 2.5), 0, 1), th = Math.PI + f * Math.PI;
@@ -2946,7 +2952,7 @@
       // (everything looks too fast). Like miniature filming, time is slowed by √(true size / perceived size).
       const timeK = clamp(Math.sqrt(720 * sim.mmpx / 3000), 0.45, 1);
       const spd = timeK * (mode === 'shift' ? (save.speed === 2 ? 2 : 1) : 1);
-      sim.skip = waiting ? 14 : 1;   // the clock and the repair run ahead, everything you see moves at its own pace
+      sim.skip = sim.m.cool > 0 && sim.m.state !== 'clearing' && !st && mode === 'shift' ? Math.max(1, 1 / spd) : waiting ? 14 : 1;   // (a motor that cools: 15 minutes are five seconds, so he sees what it cost. Else the clock and the repair run ahead, everything you see moves at its own pace)
       sdt = dt * spd;
       if (st) sdt = staStep(dt); else {
       acc += sdt; let n = 0;

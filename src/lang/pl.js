@@ -2863,4 +2863,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Kamienie, narzędzia i wszystkie kruszarki brzmią prawdziwiej.',
 'New machine: impact crusher': 'Nowa maszyna: kruszarka udarowa',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Rzuca kamieniem o stalowe płyty, aż pęknie. Trzy rozmiary. Najmniejsza kosztuje mniej niż połowę najmniejszej kruszarki stożkowej.',
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': 'Silnik jest za gorący i się zatrzymał. Potrzebuje 15 minut, żeby ostygnąć. W tym czasie stuknij „Opróżnij” i zwolnij podajnik przyciskiem −.',
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': 'Silnik znowu się wyłączył i robi się gorący. Stuknij „Opróżnij” przed startem i zwolnij podajnik przyciskiem −.',
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': 'Silnik ostygł. Opróżnij kruszarkę, jeśli jest w niej kamień, a potem start.',
+'The motor is too hot. It can start again in {0}.': 'Silnik jest za gorący. Może ruszyć za {0}.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': 'W kruszarce jest jeszcze kamień. Stuknij „Opróżnij” przed startem, bo silnik się nagrzeje.',
+'Motor too hot': 'Silnik za gorący',
+'Motor is hot': 'Silnik jest gorący',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': 'Silnik się wyłączył? Stuknij „Opróżnij”, zanim znowu go uruchomisz. Jeśli wyłącza się raz po raz, robi się za gorący i musi stygnąć 15 minut.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': 'Silnik był dziś za gorący i musiał ostygnąć. Gdy się wyłączy, stuknij „Opróżnij” przed startem i zwolnij podajnik przyciskiem −.',
 } });

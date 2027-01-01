@@ -2857,4 +2857,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Las piedras, las herramientas y todas las trituradoras suenan más reales.',
 'New machine: impact crusher': 'Nueva máquina: trituradora de impacto',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Lanza la piedra contra placas de acero hasta que se rompe. Tres tamaños. La más pequeña cuesta menos de la mitad que la trituradora de cono más pequeña.',
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': 'El motor está demasiado caliente y se ha parado. Necesita 15 minutos para enfriarse. Mientras, toca «Vaciar» y baja el alimentador con −.',
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': 'El motor ha vuelto a saltar y se está calentando. Toca «Vaciar» antes de arrancar y baja el alimentador con −.',
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': 'El motor se ha enfriado. Vacía la trituradora si queda piedra dentro y luego arranca.',
+'The motor is too hot. It can start again in {0}.': 'El motor está demasiado caliente. Podrá arrancar en {0}.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': 'Todavía hay piedra en la trituradora. Toca «Vaciar» antes de arrancar o el motor se calentará.',
+'Motor too hot': 'Motor demasiado caliente',
+'Motor is hot': 'Motor caliente',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': '¿Ha saltado el motor? Toca «Vaciar» antes de volver a arrancar. Si salta una y otra vez, se calienta demasiado y debe enfriarse 15 minutos.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': 'Hoy el motor se calentó demasiado y tuvo que enfriarse. Cuando salte, toca «Vaciar» antes de arrancar y baja el alimentador con −.',
 } });

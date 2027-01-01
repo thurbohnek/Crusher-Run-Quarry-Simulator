@@ -3013,6 +3013,7 @@ const Render = (() => {
       const mat = e.mat ? MATS[e.mat] : null;
       const col = mat ? mixc(mat.fresh, [214, 206, 190], 0.5) : [214, 206, 190];
       if (e.t === 'dust') { const k = sim.up.dust ? 0.3 : 1, m = Math.min(1.1, e.amount) * k; puff(e.x, e.y, 1 + m * 3, 55 + m * 25, 11 + m * 8, col); }   // water spray keeps most of it down
+      else if (e.t === 'motorSmoke') smoke(e.x, e.y, e.hot);
       else if (e.t === 'crush') { puff(e.x, e.y, 2 + Math.min(3, e.mass * 0.3), 75, 15, col); if (Look.on) for (let i = Math.min(7, 2 + e.mass * 0.5); i > 0; i--) chip(e.x, e.y, col); else fxp.flashes.push({ x: e.x, y: e.y, life: 0, max: 0.12, r: 20 + Math.min(80, e.size / sim.mmpx * 0.3) }); }
       else if (e.t === 'sledge') { for (let i = 0; i < 8; i++) chip(e.x, e.y, col); if (e.onSteel) spark(e.x, e.y, 16); }
       else if (e.t === 'breaker') { if (e.hit) chip(e.x, e.y, col); }
@@ -3032,6 +3033,8 @@ const Render = (() => {
     n = Math.min(n, PUFFS - puffs, (AIR - fxp.dust.length) * 0.4 + 1); puffs += Math.max(0, Math.ceil(n));
     for (let i = 0; i < n; i++) { if (fxp.dust.length > (Look.on ? 110 : 260)) fxp.dust.shift(); const a = Math.random() * TAU, s = spd * (0.3 + Math.random()); fxp.dust.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, r: size * (0.5 + Math.random()), life: 0, max: 1.2 + Math.random() * 2, col }); }
   }
+  // smoke from a hot motor: a few dark wisps that rise. Not counted with the dust, which is thinned out when the jaw is busy, and denser than it: dust at a third was not seen against the concrete
+  function smoke(x, y, hot) { if (fxp.dust.length > 110) fxp.dust.shift(); fxp.dust.push({ x: x + (Math.random() - 0.5) * 44, y, vx: 14 + Math.random() * 26, vy: -70 - Math.random() * 50, r: (hot ? 22 : 13) * (0.8 + Math.random() * 0.5), life: 0, max: hot ? 2.2 : 1.6, col: hot ? [38, 37, 39] : [96, 95, 97], thick: hot ? 2.9 : 2 }); }
   function chip(x, y, col) { if (fxp.chips.length > 140) fxp.chips.shift(); const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, s = 200 + Math.random() * 600; fxp.chips.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 1 + Math.random() * 2.5, rot: Math.random() * 6, vr: (Math.random() - .5) * 30, life: 0, max: 0.5 + Math.random() * 0.6, col }); }
   function spark(x, y, n) { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.8, s = 300 + Math.random() * 700; fxp.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: 0.2 + Math.random() * 0.35 }); } }
   function drawFxBack(L) {
@@ -3056,7 +3059,7 @@ const Render = (() => {
       if (low) { const w3 = Math.ceil(sw / 3), h3 = Math.ceil(sh / 3); if (!dustC || dustC.width !== w3 || dustC.height !== h3) { drop(dustC); dustC = off(w3, h3); } lg = dustC.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, w3, h3); lg.setTransform(bz / 3, 0, 0, bz / 3, bx / 3, by / 3); }
       for (let i = D.length - 1; i >= 0; i--) {
         const d = D[i], k = d.life / d.max, r = d.r * (1 + k * 2.4), q = nu ? r * (1.2 + k * 0.6) : r; if (hid(d.x, d.y, q * 1.4)) continue;
-        const a = nu ? 0.3 * few * (1 - k) * (k < 0.12 ? k * 8.3 : 1) : 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1); if (a < 0.002) continue;
+        const a = (nu ? 0.3 * (d.thick ? 1 : few) * (1 - k) * (k < 0.12 ? k * 8.3 : 1) : 0.34 * (1 - k) * (k < 0.1 ? k * 10 : 1)) * (d.thick || 1); if (a < 0.002) continue;
         const S = d.pp, n = nu ? PN - 1 : 63, x = d.x - q, y = nu ? d.y - q * 0.85 - k * 26 : d.y - q, h = q * wh; let g = ctx;
         if (low && q * Z3 > DUST_BIG) { g = lg; g.globalAlpha = a; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + q * 2); y1 = Math.max(y1, y + h); } else g.globalAlpha = al * a;
         g.drawImage(puffSheet, S.x + 0.5, S.y + 0.5, n, n, x, y, q * 2, h);
@@ -3091,7 +3094,7 @@ const Render = (() => {
   const PN = 96, PS = 768, PC = PS / PN, puffAt = new Map(); let puffSheet = null, puffTmp = null, puffGen = 0, puffKey = '';
   function puffLight(L) { const k = L.col.map(v => Math.round(v * 0.35 / 4)).join() + Look.tag; if (!puffSheet) { puffSheet = off(PS, PS); puffTmp = off(PN, PN); } if (k !== puffKey) { puffKey = k; puffGen++; } }
   function puffFor(d, L, chip) {
-    const nu = Look.on, u = chip ? 'c' : nu ? d.v ?? (d.v = Math.random() * 4 | 0) : '', c = d.col, lc = chip ? c : [0, 1, 2].map(i => Math.round((c[i] * 0.65 + L.col[i] * 0.35) / 6) * 6), key = (lc[0] | 0) + ',' + (lc[1] | 0) + ',' + (lc[2] | 0) + '|' + u + Look.tag; let S = puffAt.get(key);
+    const nu = Look.on, u = chip ? 'c' : nu ? d.v ?? (d.v = Math.random() * 4 | 0) : '', c = d.col, sky = d.thick ? 0.1 : 0.35, lc = chip ? c : [0, 1, 2].map(i => Math.round((c[i] * (1 - sky) + L.col[i] * sky) / 6) * 6), key = (lc[0] | 0) + ',' + (lc[1] | 0) + ',' + (lc[2] | 0) + '|' + u + Look.tag; let S = puffAt.get(key);
     if (S) { puffAt.delete(key); puffAt.set(key, S); }
     else {
       const n = puffAt.size; if (n >= PC * PC) { const k0 = puffAt.keys().next().value; S = puffAt.get(k0); puffAt.delete(k0); puffGen++; S = { x: S.x, y: S.y }; } else S = { x: (n % PC) * PN, y: ((n / PC) | 0) * PN };

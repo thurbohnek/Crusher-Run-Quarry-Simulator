@@ -2813,4 +2813,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Taşlar, aletler ve tüm kırıcılar daha gerçekçi ses çıkarıyor.',
 'New machine: impact crusher': 'Yeni makine: darbeli kırıcı',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Taşı kırılana kadar çelik plakalara fırlatır. Üç boyu var. En küçüğü, en küçük konik kırıcının yarısından daha ucuz.',
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': 'Motor çok ısındı ve durdu. Soğuması için 15 dakika gerekiyor. Bu arada Temizle’ye dokun ve besleyiciyi − ile yavaşlat.',
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': 'Motor yine attı ve ısınıyor. Çalıştırmadan önce Temizle’ye dokun ve besleyiciyi − ile yavaşlat.',
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': 'Motor soğudu. İçinde taş varsa kırıcıyı temizle, sonra çalıştır.',
+'The motor is too hot. It can start again in {0}.': 'Motor çok sıcak. {0} sonra yeniden çalışabilir.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': 'Kırıcıda hâlâ taş var. Çalıştırmadan önce Temizle’ye dokun, yoksa motor ısınır.',
+'Motor too hot': 'Motor çok sıcak',
+'Motor is hot': 'Motor sıcak',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': 'Motor attı mı? Yeniden çalıştırmadan önce Temizle’ye dokun. Üst üste atarsa çok ısınır ve 15 dakika soğuması gerekir.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': 'Motor bugün çok ısındı ve soğuması gerekti. Attığında çalıştırmadan önce Temizle’ye dokun ve besleyiciyi − ile yavaşlat.',
 } });

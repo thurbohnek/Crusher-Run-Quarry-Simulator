@@ -61,7 +61,7 @@ class Sim {
   event(type, o = {}) {
     const M = this.m; let fired = true;
     if (type === 'trip' && M.state === 'run') {
-      M.state = 'trip'; M.timer = 150 / TL; /* thermal relay cools ~2½ min */ this.D.trips++; this.emit('trip');
+      M.state = 'trip'; M.timer = 150 / TL; /* thermal relay cools ~2½ min */ this.D.trips++; this.motorTrip(); this.emit('trip');
     } else if (type === 'toggle' && (M.state === 'run' || M.state === 'relief') && !M.toggleBroken) {
       M.toggleBroken = true; M.phiFree = M.phi; M.phiOpen = M.phi + 0.14; M.state = 'broken'; this.D.toggles++;
       // with a spare on the shelf it is a quarter of an hour's job; without, someone drives to Mo for one
@@ -72,7 +72,7 @@ class Sim {
       M.state = 'relief'; M.timer = 0.9; this.D.reliefs++; this.emit('relief', o);
     } else if (type === 'cleared') this.emit('cleared');
     else if (type === 'guardBroken' || type === 'overspill') this.emit(type, o);
-    else if (type !== 'heap') fired = false;   // ('heap': the warning, only told to the listeners)
+    else if (type !== 'heap' && type !== 'motorCool') fired = false;   // (these two are only told to the listeners)
     if (fired) for (const f of this.listeners) f(type, o);
   }
 
@@ -891,8 +891,27 @@ class Sim {
 
   // ---------- controls ----------
   stop() { const M = this.m; if (M.state === 'run' || M.state === 'relief') { M.state = 'stop'; this.emit('stop'); return true; } return false; }
+  // ---------- the motor remembers (Ørjan 1.1.2027: only careless driving may do this, docs/KNUSER-STANDARD.md) ----------
+  // M.warm: 0 cold, 1 too hot. A trip warms it, more so when it was started again on a jaw that had not been cleared. One trip alone is never told. Not cleared: the second within a minute or so is too hot; cleared each time: the third.
+  // (A full feeder trips a jaw every 40 to 70 seconds, measured 1.1.2027: with a faster cooling nobody ever got there.) It cools by itself in some minutes of play.
+  // At 1 it stops until it has cooled (M.cool). Stopping and starting does nothing, and steel or worn parts are not the driver's fault. The first three shifts are free
+  static MOTOR = { trip: 0.5, stall: 0.3, again: 0.25, high: 0.03, warn: 0.55, out: 1 / 300, left: 0.3, cool: 15 * 60 / TL };
+  motorFree() { return this.demo || !((this.save.stats && this.save.stats.days) >= 3); }
+  motorTrip() {
+    const M = this.m, H = Sim.MOTOR; if (this.motorFree() || this.steelIn()) return;
+    if (!M.again && typeof Career !== 'undefined' && Career.wornParts && Career.wornParts(this.save).some(w => w.id !== 'gap')) return;
+    M.warm = (M.warm || 0) + (M.tripWhy === 'heat' || M.again ? H.trip : H.stall); if (M.warm < 1) return;
+    M.warm = 1; M.cool = H.cool; M.tripWhy = 'hot'; this.D.motorHot = (this.D.motorHot || 0) + 1;
+  }
+  motorStep(dt, sk) {
+    const M = this.m, H = Sim.MOTOR; if (!M.warm) return; if (!(M.warm > 0)) { M.warm = M.cool = 0; return; }
+    if (M.cool > 0) { M.cool -= dt * sk; M.warm = H.left + (1 - H.left) * Math.max(0, M.cool / H.cool); if (M.cool <= 0) { M.cool = 0; M.warm = H.left; this.event('motorCool'); } }
+    else { const ir = M.state === 'run' && !(M.runup > 0) ? (M.amps / (this.tier.kw * 1.72) - 0.3) / 0.7 : 0; M.warm = ir > 1.54 ? Math.min(0.95, M.warm + (ir - 1.54) * H.high * dt) : Math.max(0, M.warm - H.out * dt * sk); }
+    if (!this.up.mobile && this.stepN % (M.cool > 0 ? 14 : 40) === 0 && M.warm >= H.warn) this.emit('motorSmoke', { x: 28, y: 858, hot: M.cool > 0 });
+  }
   start() {
-    const M = this.m;
+    const M = this.m; if (M.cool > 0) return false;
+    { const un = M.state === 'trip' && !this.steelIn() && this.rocks.some(b => this.inJaw(b)); if (M.state === 'trip' || M.state === 'stop') M.again = un; if (un && M.timer <= 0 && !this.liftBusy() && !this.motorFree()) { M.warm = Math.min(0.95, (M.warm || 0) + Sim.MOTOR.again); } }
     if (this.liftBusy()) return false;   // a block on its way up or down over the mouth: the jaw stays locked out
     if (M.state === 'stop' || (M.state === 'trip' && M.timer <= 0)) { M.state = 'run'; M.heat = Math.min(M.heat, 0.5); M.stallT = 0; M.runup = 1 + 0.75 * M.I * Math.max(0, M.w0 - M.w) / M.T0; this.emit('start'); return true; }
     return false;
@@ -959,6 +978,7 @@ class Sim {
     // repair and cool-down time can be spooled (skip > 1) without speeding up the physics
     const sk = this.skip || 1;
     if (M.state === 'trip' && M.timer > 0) M.timer -= dt * sk;
+    this.motorStep(dt, sk);
     if (M.state === 'broken') { M.timer -= dt * sk; if (M.timer <= 0) { M.toggleBroken = false; M.state = 'stop'; M.phiFrom = M.phiFree; M.returnT = 1.6; for (const b of this.rocks.slice()) if (b.rock.steel && b.y > G.TOP - 40 && b.y < G.BELT_Y) { this.removeRock(b); this.D.scrap++; } this.emit('repaired'); } }
     Machine.drive(this, dt);
     this.handStep(dt);   // tools that pull on bodies (hand.js)
@@ -1148,7 +1168,7 @@ class Sim {
     this.emit('impact', { x: b.x, y: b.y, v: 3, m: 200, mat: mat.key }); return b;
   }
   rateStep(dt) {
-    const r = this.rate, M = this.m, D = this.D; if (!r || r.hold) return;
+    const r = this.rate, M = this.m, D = this.D; if (M.cool > 0) M.cool = Math.max(1e-3, M.cool - dt); else if (M.warm > 0) M.warm = Math.max(0, M.warm - Sim.MOTOR.out * dt); if (!r || r.hold) return;
     if ((M.state === 'broken' || M.state === 'trip') && M.timer > 0) { M.timer = Math.max(1e-3, M.timer - dt); return; }   // the repair goes on; it is finished with the first step when he is back
     if (!r.on) return;
     const v = r.v; D.tonnes += v[0] * dt; D.kg += v[1] * dt; if (v[2]) D.fillT = (D.fillT || 0) + v[2] * dt; this.pileT = (this.pileT || 0) + v[3] * dt; if (v[4]) this.fillPileT = (this.fillPileT || 0) + v[4] * dt;

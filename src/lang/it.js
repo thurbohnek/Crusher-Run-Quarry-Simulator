@@ -2857,4 +2857,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Pietre, attrezzi e tutti i frantoi suonano più veri.',
 'New machine: impact crusher': 'Nuova macchina: frantoio a urto',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': "Lancia la pietra contro piastre d'acciaio finché non si rompe. Tre misure. Il più piccolo costa meno della metà del più piccolo frantoio a cono.",
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': "Il motore è troppo caldo e si è fermato. Gli servono 15 minuti per raffreddarsi. Intanto tocca «Svuota» e rallenta l'alimentatore con −.",
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': "Il motore è scattato di nuovo e si sta scaldando. Tocca «Svuota» prima di avviare e rallenta l'alimentatore con −.",
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': "Il motore si è raffreddato. Svuota il frantoio se c'è ancora pietra, poi avvia.",
+'The motor is too hot. It can start again in {0}.': 'Il motore è troppo caldo. Potrà ripartire tra {0}.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': "C'è ancora pietra nel frantoio. Tocca «Svuota» prima di avviare, o il motore si scalda.",
+'Motor too hot': 'Motore troppo caldo',
+'Motor is hot': 'Motore caldo',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': 'Il motore è scattato? Tocca «Svuota» prima di riavviare. Se scatta di continuo, si scalda troppo e deve raffreddarsi per 15 minuti.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': "Oggi il motore si è scaldato troppo e ha dovuto raffreddarsi. Quando scatta, tocca «Svuota» prima di avviare e rallenta l'alimentatore con −.",
 } });

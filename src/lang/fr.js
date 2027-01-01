@@ -2867,4 +2867,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Les pierres, les outils et tous les concasseurs sonnent plus vrai.',
 'New machine: impact crusher': 'Nouvelle machine : concasseur à percussion',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': "Il projette la pierre contre des plaques d'acier jusqu'à ce qu'elle casse. Trois tailles. Le plus petit coûte moins de la moitié du plus petit concasseur à cône.",
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': 'Le moteur est trop chaud et s’est arrêté. Il lui faut 15 minutes pour refroidir. En attendant, appuie sur « Vider » et ralentis l’alimentateur avec −.',
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': 'Le moteur a encore disjoncté et il chauffe. Appuie sur « Vider » avant de démarrer, et ralentis l’alimentateur avec −.',
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': 'Le moteur a refroidi. Vide le concasseur s’il reste de la pierre, puis démarre.',
+'The motor is too hot. It can start again in {0}.': 'Le moteur est trop chaud. Il pourra redémarrer dans {0}.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': 'Il reste de la pierre dans le concasseur. Appuie sur « Vider » avant de démarrer, sinon le moteur va chauffer.',
+'Motor too hot': 'Moteur trop chaud',
+'Motor is hot': 'Moteur chaud',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': 'Le moteur a disjoncté ? Appuie sur « Vider » avant de redémarrer. S’il disjoncte sans cesse, il devient trop chaud et doit refroidir 15 minutes.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': 'Le moteur a trop chauffé aujourd’hui et a dû refroidir. Quand il disjoncte, appuie sur « Vider » avant de démarrer, et ralentis l’alimentateur avec −.',
 } });

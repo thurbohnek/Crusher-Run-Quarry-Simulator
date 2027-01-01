@@ -1971,4 +1971,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Steine, Werkzeuge und alle Brecher klingen echter.',
 'New machine: impact crusher': 'Neue Maschine: Prallbrecher',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Er schleudert die Steine gegen Stahlplatten, bis sie brechen. Drei Größen. Der kleinste kostet weniger als halb so viel wie der kleinste Kegelbrecher.',
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': 'Der Motor ist zu heiß und steht. Er braucht 15 Minuten zum Abkühlen. Tippe solange auf „Räumen“ und mach den Aufgeber mit − langsamer.',
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': 'Der Motor hat wieder ausgelöst und wird heiß. Tippe vor dem Start auf „Räumen“ und mach den Aufgeber mit − langsamer.',
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': 'Der Motor ist abgekühlt. Räume den Brecher, wenn noch Steine darin sind, und starte dann.',
+'The motor is too hot. It can start again in {0}.': 'Der Motor ist zu heiß. Er kann in {0} wieder starten.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': 'Im Brecher sind noch Steine. Tippe vor dem Start auf „Räumen“, sonst wird der Motor heiß.',
+'Motor too hot': 'Motor zu heiß',
+'Motor is hot': 'Motor ist heiß',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': 'Hat der Motor ausgelöst? Tippe auf „Räumen“, bevor du wieder startest. Löst er immer wieder aus, wird er zu heiß und muss 15 Minuten abkühlen.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': 'Der Motor wurde heute zu heiß und musste abkühlen. Wenn er auslöst, tippe vor dem Start auf „Räumen“ und mach den Aufgeber mit − langsamer.',
 } });

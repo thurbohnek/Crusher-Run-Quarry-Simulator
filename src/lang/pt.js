@@ -2858,4 +2858,13 @@ texts: {
 'Stones, tools and every crusher sound more like the real thing.': 'Pedras, ferramentas e todos os britadores soam mais reais.',
 'New machine: impact crusher': 'Nova máquina: britador de impacto',
 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Lança a pedra contra placas de aço até ela quebrar. Três tamanhos. O menor custa menos da metade do menor britador de cone.',
+'The motor is too hot and has stopped. It needs 15 minutes to cool. Tap Clear meanwhile, and slow the feeder with −.': 'O motor está quente demais e parou. Precisa de 15 minutos para esfriar. Enquanto isso, toque em “Limpar” e reduza o alimentador com −.',
+'The motor has tripped again and is getting hot. Tap Clear before you start, and slow the feeder with −.': 'O motor desarmou de novo e está esquentando. Toque em “Limpar” antes de ligar e reduza o alimentador com −.',
+'The motor has cooled down. Clear the jaw if there is stone in it, then Start.': 'O motor esfriou. Limpe o britador se ainda houver pedra e depois ligue.',
+'The motor is too hot. It can start again in {0}.': 'O motor está quente demais. Poderá ligar em {0}.',
+'There is still stone in the jaw. Tap Clear before you start, or the motor gets hot.': 'Ainda há pedra no britador. Toque em “Limpar” antes de ligar, ou o motor esquenta.',
+'Motor too hot': 'Motor quente demais',
+'Motor is hot': 'Motor quente',
+'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it gets too hot and must cool for 15 minutes.': 'O motor desarmou? Toque em “Limpar” antes de ligar de novo. Se desarmar várias vezes seguidas, fica quente demais e precisa esfriar por 15 minutos.',
+'The motor got too hot today and had to cool. When it trips, tap Clear before you start again, and slow the feeder with −.': 'Hoje o motor ficou quente demais e precisou esfriar. Quando desarmar, toque em “Limpar” antes de ligar e reduza o alimentador com −.',
 } });

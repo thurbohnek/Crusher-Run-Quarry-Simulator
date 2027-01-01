@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – varm motor på kjeften (bare beta, ikke sluppet)
+- Motoren husker når overlastreléet slår ut. Starter man igjen uten å tømme, blir den varm («Motor is hot»), og neste utløsning stopper den i 15 minutter på spillklokka. Tømmer man hver gang, skjer det først ved den tredje. Regler og unntak står i `docs/KNUSER-STANDARD.md`.
+- Nytt: røyk fra motoren, tekst på Start-knappen og øverst, råd i rapporten, et punkt i håndboka, statistikk `motor-hot`. Ni språk.
+- Tester: `motor_heat_test.js`, `motor_heat_ui_test.js`. 40 hele skift på alle fem kjeftene: 15 av 15 uten tømming ble for varme, 0 av 25 av de andre.
+- `jaw_clear_test.js` har to feil (PE-400, og en helle på tvers). De samme to feiler i `live` også; ikke sett på ennå.
+
 ## 1.1.2027 – roligere bakgrunnslyd (Ørjan: «Høy susing er ikke bra. Særlig når man ikke er å knuser»)
 - **Ute til alle:** `live` = `d4897817b72c3d3d020336c9f2e82214aa7e5c0e`, sjekket på GitHub.
 - Regnet var hvit støy, 10–12 dB over alt annet når knuseren sto. Nå er det enkeltdråper (`rainLoop` i `audio.js`): det som suser over 2 kHz, er 19 dB lavere. Vinden er en tredel svakere.
