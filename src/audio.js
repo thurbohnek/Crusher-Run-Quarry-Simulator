@@ -155,6 +155,8 @@ const Sound = (() => {
   }
   // a load slides off a steel body: stones scraping and knocking on hollow plate
   function onBody(d, n, i, a, wrap) { for (let k = 0; k < 4; k++) grain(d, n, i, 150 * Math.pow(2, rnd() * 3.4), 0.006 + rnd() * 0.02, a * (0.25 + rnd() * 0.4), 0.15, wrap); grain(d, n, i, 900, 0.0014, a * 0.7, 1, wrap); }
+  // rain: single drops on gravel and steel, not a rush. (It was white noise, 10 dB over all the rest when the crusher stood still. Ørjan, 1.1.2027)
+  function rainLoop() { return buf(5, (d, n) => { for (let k = 0; k < 620; k++) { const a = Math.pow(rnd(), 3); grain(d, n, (rnd() * n) | 0, 420 + 1500 * Math.pow(rnd(), 1.6), 0.002 + rnd() * 0.005, 0.05 + 0.5 * a, 0.35, true); } norm(d, 0.8); }); }
   function slideLoop() { return buf(2.3, (d, n) => { for (let k = 0; k < 230; k++) onBody(d, n, (rnd() * n) | 0, 0.1 + 0.7 * Math.pow(rnd(), 3), true); for (let k = 0; k < 520; k++) grain(d, n, (rnd() * n) | 0, 400 + 1500 * rnd(), 0.002 + rnd() * 0.003, 0.07 + rnd() * 0.15, 0.8, true); norm(d, 0.85); }); }
   function avalanche(sec) {
     return buf(sec, (d, n) => {
@@ -430,7 +432,7 @@ const Sound = (() => {
     B(() => { banks.clank = Array.from({ length: 3 }, () => modal(0.9, plateModes(640 + rnd() * 300, 0.35, 6), 0.001, 0.9)); });
     B(() => { banks.snap = [modal(1.4, plateModes(380, 0.6, 7).concat(stoneModes(1200, 0.05, 4)), 0.006, 0.95, [42, 1.6, 0.25])]; });
     B(() => { banks.contactor = [modal(0.12, [[1900, 0.012, 1], [3300, 0.008, .6], [180, 0.03, .5]], 0.0015, 0.9)]; });
-    B(() => { banks.avalanche = [avalanche(2.4)]; }); B(() => { banks.avalanche.push(avalanche(1.4)); }); B(() => { banks.slideLoop = slideLoop(); });
+    B(() => { banks.avalanche = [avalanche(2.4)]; }); B(() => { banks.avalanche.push(avalanche(1.4)); }); B(() => { banks.slideLoop = slideLoop(); }); B(() => { banks.rainLoop = rainLoop(); });
     B(() => { banks.gull = [gull(), gull()]; });
     B(() => { banks.chirp = Array.from({ length: 4 }, chirp); });
     B(() => { banks.stroke = four(stroke); });
@@ -537,8 +539,8 @@ const Sound = (() => {
   let machOn = false, idleT = 0;
   function startLoops() { startMachine(); startAmb(); }
   function startAmb() {
-    live.wind = noiseLoop(0.02, buses.amb, 0.25, ['bandpass', 420, 0.6]);
-    live.rain = noiseLoop(0.9, buses.amb, 0, ['highpass', 2500]);
+    live.wind = noiseLoop(0.02, buses.amb, 0, ['bandpass', 420, 0.6]);
+    live.rain = bufLoop(banks.rainLoop, buses.amb, 0, ['lowpass', 2400]);
   }
   function stopMachine() {
     const t = ac.currentTime, nodes = [];
@@ -586,18 +588,21 @@ const Sound = (() => {
 
   // ---------- per-frame update: machine state + sim events ----------
   let blow = 1, gyrPh = 0, gyrN = 0, lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
+  // outside a shift (office, title, pause): the machines fade out, and the weather with them
+  let resting = false;
+  function rest(dt) {
+    if (!ac || !ready || resting && !machOn) return;
+    const t = ac.currentTime; if (!resting) { resting = true; idleT = 0; for (const k of ['rain', 'wind']) { const g = live[k].g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.4); } }
+    if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'bed', 'rotor', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss', 'voice', 'voiceO', 'voiceL', 'drill']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
+    if (machOn && (idleT += dt) > 1) stopMachine();
+  }
   function update(sim, view, dt) {
     if (!ac || !ready || !sim) return;
     if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { suspendAc(); } catch (e) { /* ignore */ } } } else mutedT = 0;
     const t = ac.currentTime, M = sim.m, T = sim.tier || {}; midX = view.station && sim.isPlant ? 0 : 360;
     // the office and title screens are quiet: no machine running in the background
-    if (view.active === false) {
-      if (machOn) for (const k of ['motorBus', 'feeder', 'engine', 'bed', 'rotor', 'beltHum', 'slide', 'pile', 'squeal', 'squeal2', 'hyd', 'diesel', 'beep', 'hiss', 'voice', 'voiceO', 'voiceL', 'drill']) { const n = live[k]; if (n) (n.g || n).gain.setTargetAtTime(0, t, 0.3); }
-      if (machOn && (idleT += dt) > 1) stopMachine();
-      for (const e of sim.fx) e._a = 1;
-      return;
-    }
-    idleT = 0;
+    if (view.active === false) { rest(dt); for (const e of sim.fx) e._a = 1; return; }
+    idleT = 0; resting = false;
     if (!machOn) startMachine();
     const run = M.state === 'run' || M.state === 'relief';
     // (a machine that is not the jaw may leave out what it does not have: view.station)
@@ -676,8 +681,8 @@ const Sound = (() => {
     live.hiss.g.gain.setTargetAtTime(M.state === 'relief' || (M.state === 'clearing' && sim.up && sim.up.hydro) || sim.clearing > 0.7 ? 0.07 : 0, t, 0.05);
     // weather
     const wet = wx.wet || 0;
-    live.rain.g.gain.setTargetAtTime(wx.kind === 'rain' ? 0.09 : 0, t, 0.5);
-    live.wind.g.gain.setTargetAtTime(0.06 + 0.12 * (wx.wind || 0.3), t, 1);
+    live.rain.g.gain.setTargetAtTime(wx.kind === 'rain' ? 0.16 : 0, t, 0.5);
+    live.wind.g.gain.setTargetAtTime(0.04 + 0.08 * (wx.wind || 0.3), t, 1);
     live.wind.f.frequency.setTargetAtTime(440 + 220 * Math.sin(t * 0.13) + 110 * Math.sin(t * 0.41), t, 0.5);
     void wet;
     // ambience: gulls over the coast, small birds in the morning
@@ -758,5 +763,5 @@ const Sound = (() => {
     try { old.close(); } catch (e) { /* ignore */ }
     init();
   }
-  return { init, reset, update, setOn, unlock, test, ui, get state() { return ac ? ac.state : 'none'; }, get ready() { return ready; }, get ctx() { return ac; }, get out() { return master || out; } };
+  return { init, reset, update, rest, setOn, unlock, test, ui, get state() { return ac ? ac.state : 'none'; }, get ready() { return ready; }, get ctx() { return ac; }, get out() { return master || out; } };
 })();

@@ -2924,7 +2924,7 @@
     requestAnimationFrame(frame);
     // behind an opaque office or report the scene cannot be seen: no physics, no drawing (battery)
     const ov = $('ovMain');
-    if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { last = now; qualityRest(now - lastRaf); lastRaf = now; return; }
+    if (mode !== 'shift' && mode !== 'finale' && !ov.classList.contains('hidden') && !ov.classList.contains('clear')) { Sound.rest(Math.min(0.1, (now - lastRaf) / 1000)); last = now; qualityRest(now - lastRaf); lastRaf = now; return; }
     // battery: at most 60 pictures a second in a shift (a 120 Hz screen would double the work), 30 behind the title and
     // with Battery saver on. The physics keeps its own fixed step either way.
     const raf = now - lastRaf; lastRaf = now; rhythm(raf);

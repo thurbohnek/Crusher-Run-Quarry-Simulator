@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – roligere bakgrunnslyd (Ørjan: «Høy susing er ikke bra. Særlig når man ikke er å knuser»)
+- Regnet var hvit støy, 10–12 dB over alt annet når knuseren sto. Nå er det enkeltdråper (`rainLoop` i `audio.js`): det som suser over 2 kHz, er 19 dB lavere. Vinden er en tredel svakere.
+- Regn og vind fortsatte i pausen og på kontoret, og vinden sto for høyt før første skift. Nå blir det stille der (`Sound.rest`).
+- Nyhetskortet er ikke endret, og det har samme nummer, så ingen får det på nytt.
+
 ## 1.1.2027 – sluppet til alle: `live` = `13d1e7c58f1f0c05535eba4bc37affc4f2676fbe`
 - Sjekket på GitHub etter push. «Games live» er kjørt, og `site/crusher/index.html` i Stable er lik bygget her (blob `ab34047`).
 - Med i slippet: alt fra 31.12 og 1.1 under, med slagknuseren åpen. Forrige `live` var `abf74a0`.
