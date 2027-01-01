@@ -17,7 +17,7 @@
    through. So this machine is for soft and medium rock.
    ============================================================ */
 const Rolls = (() => {
-  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 2.6, work: 5.7, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
+  const T = { id: 'rolls', name: 'DR-4×660', title: 'Four-roll crusher', size: 7, mmpx: 2.2, slices: 3.4, work: 4.6, kw: 220, weight: 19, year: 2024, rust: 0.05, paint: [[34, 104, 112], [20, 70, 78]],
     feeder: 3600, feedMm: [40, 130, 80], loadA: 0.58e6, maxCurrent: 1.72, cap: 140, goodTph: 130, rpm: 60 };
   const CX = 330, V0 = 1.5, VR = 2.6;                      // m/s at the roll face: as delivered, and the fastest
   // id, height of the shafts, radius of the body, height and number of teeth, nip angle it can hold (degrees), spring force (kN per slice)
@@ -159,7 +159,7 @@ const Rolls = (() => {
   }
   // sized stone: under the lower gap and a bit, with little dust
   function quality(sim) { if (sim.winKg < 20) return 0.7; return clamp((sim.under(63) - 0.4) / 0.4, 0, 1) * (1 - 0.5 * Math.max(...sim.m.pairs.map(p => p.cake))) * (sim.m.pairs.some(p => p.open > 18) ? 0.6 : 1); }
-  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, teethJob, weldTeeth, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, toothPoly, defaults: { feed: 200, v: 1.2, gap2: 30 }, sliders: [['feed', 0, 420], ['v', 0.6, 2.6], ['gap2', 20, 80]], wearOut: (sim) => { for (const p of sim.m.pairs) p.wear = 1; }, out: [4, 45], full: [{ n: 16, x0: 60, x1: 600, y0: 60, y1: 290, mm: [90, 230], ok: (x, y, r) => y < 280 - Math.abs(x - CX) * 0.3 }, { n: 34, x0: 40, x1: 620, y0: 600, y1: 720, mm: [50, 95], ok: (x, y, r) => y < 700 - Math.abs(x - CX) * 0.28 && y > 612 }], sticky: () => null, auto: () => 0, mouth: { x0: -60, x1: 760, y: 290 }, deep: [120, 1000], cover: true, dropY: 90, noOver: true, noBreaker: true, deckK: 0.5, loadN: 105, bareFeed: 170, feedMin: 60,
+  const api = { art, T, PAIR, HOUSE, OUT_Y, CX, V0, half, home: { x: 330, y: 120 }, teethJob, weldTeeth, layout, inside, build, drive, after, grain, info, setGaps, nipMax, newTeeth, sound, toothPoly, defaults: { feed: 200, v: 1.2, gap2: 30 }, sliders: [['feed', 0, 420], ['v', 0.6, 2.6], ['gap2', 20, 80]], wearOut: (sim) => { for (const p of sim.m.pairs) p.wear = 1; }, out: [4, 45], full: [{ n: 16, x0: 60, x1: 600, y0: 60, y1: 290, mm: [90, 230], ok: (x, y, r) => y < 280 - Math.abs(x - CX) * 0.3 }, { n: 34, x0: 40, x1: 620, y0: 600, y1: 720, mm: [50, 95], ok: (x, y, r) => y < 700 - Math.abs(x - CX) * 0.28 && y > 612 }], sticky: () => null, auto: () => 0, mouth: { x0: -60, x1: 760, y: 290 }, deep: [120, 1000], cover: true, dropY: 90, noOver: true, noBreaker: true, deckK: 0.8, loadN: 105, bareFeed: 170, feedMin: 60,
     soft: true, keep: (sim) => ({ size: 7, wear: +clamp(Math.max(...sim.m.pairs.map(p => p.wear)), 0, 1).toFixed(4), shells: sim.m.pairs.map(p => +p.wear.toFixed(4)), weld: sim.m.weld }), worn: (sim) => Math.max(...sim.m.pairs.map(p => p.wear)), level: (sim) => sim.m.hop || 0, quality };
   return api;
 })();
