@@ -210,7 +210,7 @@ class MillBase {
 // Estimates (EST): share of the energy that breaks stone, wear per tonne, how many slices like this one the machine is wide
 const Hammers = (() => {
   const T = { id: 'mill', name: 'HM-1200', title: 'Hammer mill', size: 6, mmpx: 2, slices: 3, kw: 250, weight: 14.5, year: 2024, rust: 0.08, paint: [[62, 124, 104], [40, 84, 72]],
-    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 5 };
+    feeder: 3000, feedMm: [40, 130, 80], loadA: 0.48e6, maxCurrent: 1.72, tipRated: 40, cap: 130, goodTph: 120, rpm: 640, work: 6 };
   const C = { x: 330, y: 640 }, R = 300, R0 = 193, RP = 174, NB = 4, STEP = TAU / NB, GR = 313, GT = 34, BAR = 13, GA = 0.02, GB = 3.1, WEARPX = 30, HAMLIFE = 2000, GRATELIFE = 2500, MH = 60;   // GR: the inside of the grate; BAR: how wide a bar is; the lives in tonnes of granite: one side of a set of hammers, and the grate; MH: a row of hammers, kg
   // the inside of the housing: hopper, breaker plate, down past the grate and the funnel to the belt, up the left side
   const HOUSE = [[664, -120], [664, 112], [648, 112], [404, 292], [418, 304], [592, 316], [694, 393], [650, 640], [690, 690], [690, 960], [566, 1075], [566, 1200], [10, 1200], [10, 1090], [96, 1075], [-30, 960], [-30, 690], [8, 660], [2, 595], [28, 493], [116, 393], [116, 292], [24, 150], [16, -120]], OUT_Y = 1072;
@@ -296,7 +296,7 @@ const Hammers = (() => {
   // steel does not break and does not go through the grate: it goes round and hammers on everything until he stops and lifts it out. Each blow cracks the hammer that gives it a little more
   function steelHit(sim, b, i, x, y, dv, nx, ny, tx, ty, vb) {
     const M = sim.m; const e = Math.min(vb * 0.7 * 1000 / T.mmpx, 3000); b.vx = (tx + nx * 0.3 * sim.rng()) * e; b.vy = (ty + ny * 0.3 * sim.rng()) * e; b.w = (sim.rng() - 0.5) * 26; if (dv < 6) return;
-    sim.emit('sparks', { x, y }); sim.emit('sparks', { x, y }); M.wear[i] = Math.min(1.1, M.wear[i] + 0.004); M.crk[i] += 0.055 * (dv / 40) ** 2 * clamp(b.rock.mass / 8, 0.4, 1.6); M.steelT = sim.time;
+    sim.emit('sparks', { x, y }); sim.emit('sparks', { x, y }); M.wear[i] = Math.min(1.1, M.wear[i] + 0.001); M.crk[i] += 0.15 * (dv / 40) ** 2 * clamp(b.rock.mass / 8, 0.4, 1.6); M.steelT = sim.time;
     if (M.crk[i] >= 1 && !M.broken[i]) { M.broken[i] = 1; sim.emit('toggle', { x, y }); sim.tell('barBroken', { i }); } else if (!b.rock.told) { b.rock.told = 1; sim.tell('steelHit'); }
   }
   // a stone that is thrown against the plates: here the speed it really had counts (vk), not the one in the picture
