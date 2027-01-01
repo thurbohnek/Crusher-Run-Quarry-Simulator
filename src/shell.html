@@ -131,7 +131,7 @@ button{font-family:inherit;color:inherit}
 .ordr.none{color:var(--muted)}.ordr.none i{display:none}
 /* the stockpile during the shift: a tap on Delivered today folds it out under the HUD, over the strip and the picture, so nothing else moves */
 .hud .stk{pointer-events:auto;cursor:pointer}.stkv{display:flex;align-items:center;gap:calc(var(--u)*12);min-width:0}
-.stockbtn{left:auto;right:calc(var(--u)*18);display:flex;align-items:center;gap:calc(var(--u)*10)}.stockbtn svg{width:max(17px,calc(var(--u)*30));height:auto;color:var(--amber)}.stockbtn[aria-expanded=true]{border-color:var(--amber);color:var(--amber)}#wrap.hoisting .stockbtn{display:none}
+.stki{flex:none;display:flex;align-items:center;height:max(16px,calc(var(--u)*28));padding:0 calc(var(--u)*8);border-radius:calc(var(--u)*20);background:rgba(255,208,0,.16);color:var(--amber)}.stki svg{width:max(17px,calc(var(--u)*28));height:auto}.stk[aria-expanded=true] .stki{background:var(--amber);color:#111}
 .stockp{position:absolute;left:0;right:0;top:100%;z-index:8;max-height:62vh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;pointer-events:auto;background:rgba(14,15,17,.97);border-bottom:calc(var(--u)*3) solid rgba(255,208,0,.6);padding:0 calc(var(--u)*18) calc(var(--u)*14)}.stockp.hidden{display:none}
 .stockh{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#0e0f11;padding:calc(var(--u)*8) 0;font-size:max(15px,calc(var(--u)*27))}.stockh b{color:var(--amber)}.stockh .pause{min-width:44px;min-height:44px}
 table.st.stock th{font-size:max(12px,calc(var(--u)*18));line-height:1.1;font-weight:600;color:var(--muted);text-align:right;vertical-align:bottom;padding:0 0 calc(var(--u)*6) calc(var(--u)*10)}table.st.stock th:first-child{text-align:left;padding-left:0}
@@ -258,7 +258,6 @@ p.lead{font-size:max(14px,calc(var(--u)*28));max-width:34ch}
 /* the title buttons carry the company name (up to 28 characters): they may wrap instead of running off the screen */
 #bCont,#bResc{white-space:normal;overflow-wrap:anywhere;max-width:100%;text-align:left}
 .btn{min-height:40px}
-.pmenu{margin-top:auto;background:rgba(17,18,21,.97);border-top:calc(var(--u)*3) solid rgba(255,208,0,.6);gap:calc(var(--u)*14)}.pmenu>.btn{width:100%}.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*12)}.pgrid .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:normal;line-height:1.1}.pend{border-color:#8a3a2c;color:#ffb3a3}
 .btn.sm{min-height:40px;font-size:max(13.5px,calc(var(--u)*20));padding:calc(var(--u)*10) calc(var(--u)*14)}
 .lookrow{flex-wrap:nowrap}.btn.sm.look{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;padding:6px 6px 9px}.btn.look i{display:block;width:100%;aspect-ratio:300/274;border-radius:6px;background-size:cover;background-position:center}.btn.look:not(.pri) i{opacity:.72}
 .btn[disabled]{opacity:.4;cursor:default}
@@ -363,7 +362,7 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
 
   <div class="hud hidden" id="hud">
     <div class="blk"><span class="lab" id="hDate">Monday</span><span class="val" id="hClock">07:00</span></div>
-    <div class="blk stk" id="hStock" role="button" tabindex="0" aria-expanded="false" aria-controls="stockP"><span class="lab">Delivered today</span><span class="stkv"><span class="val" id="hTon">0 <small>t</small></span></span><span class="prodline" id="hProd">—</span></div>
+    <div class="blk stk" id="hStock" role="button" tabindex="0" aria-expanded="false" aria-controls="stockP"><span class="lab">Delivered today</span><span class="stkv"><span class="val" id="hTon">0 <small>t</small></span><i class="stki" aria-label="Stockpile" role="img"><svg viewBox="0 0 30 16" aria-hidden="true"><path d="M1 15 L9 4 L14 10 L19 2 L29 15 Z" fill="currentColor"/></svg></i></span><span class="prodline" id="hProd">—</span></div>
     <div class="blk" style="text-align:right"><span class="lab">Value</span><span class="val" id="hKr">0</span><span id="hState" class="chip run" style="align-self:flex-end">Running</span></div>
     <button class="pause spd" id="bSpd" aria-label="Game speed">1×</button>
     <button class="pause" id="bPause" aria-label="Pause">II</button>
@@ -379,7 +378,6 @@ table.st td:last-child,table.st td:nth-child(2){text-align:right}
     <div class="gauge feedctl"><div class="gv"><span class="lab" id="fLab">Feeder</span><b id="fLv">3</b><div class="fslw hidden" id="fSlW"><input type="range" class="fsl" id="fSl" min="0" max="420" step="5" value="250" aria-label="Feeder speed in mm/s"></div><div class="fc"><button id="fMinus" aria-label="Slower feeder">−</button><button id="fPlus" aria-label="Faster feeder">+</button></div><span class="lab hidden" id="gLoad"></span><span class="lab" id="fSpd">170 mm/s</span></div></div></div>
   </div>
   <button class="viewbtn" id="bView" aria-label="Overview or close-up">⤢ Show all</button>
-  <button class="viewbtn stockbtn" id="bStock" aria-expanded="false" aria-controls="stockP"><svg viewBox="0 0 30 16" aria-hidden="true"><path d="M1 15 L9 4 L14 10 L19 2 L29 15 Z" fill="currentColor"/></svg><span>Stockpile</span></button>
   <button class="viewbtn otbtn hidden" id="bOT">Overtime · End shift</button>
   <div class="goalc hidden" id="goal" role="button"><span class="lab" id="goalLab">Goal 1/28</span><b id="goalName">Tip the first load</b><em class="omore hidden" id="ordMoreA"></em><span class="how" id="goalHow"></span><span class="ordr hidden" id="ordRow"><span id="ordName"></span><em class="omore hidden" id="ordMoreB"></em><i><u id="ordBar"></u></i></span><div class="oall hidden" id="ordAll"></div></div>
   <div class="plantmap hidden" id="plantMap" role="navigation" aria-label="The plant"></div>
