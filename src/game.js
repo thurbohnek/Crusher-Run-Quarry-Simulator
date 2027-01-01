@@ -2825,7 +2825,7 @@
   function coneOpen() { const P = conePlan(); if (!P.length) throw new Error('no pile'); staOpen('cone', P); coneRun = { P, i: 0, fed0: P.map(() => 0) }; }
   function coneTally(dt) {
     const s = st.sim, D = sim.D, R = coneRun, run = s.m.state === 'run'; if (!R) return; D.runT = (D.runT || 0) + dt; D.dayF = Math.min(1, shiftT / DAY_LEN);
-    if (run) { D.workT = (D.workT || 0) + dt; D.kWh += s.tier.kw * clamp(+s.loadS || +s.load || 0, 0.15, 1.6) * dt * TL / 3600; if (!(s.level > 0.12)) D.idleT = (D.idleT || 0) + dt; }
+    if (run) { D.workT = (D.workT || 0) + dt; D.kWh += s.tier.kw * clamp(+s.loadS || +s.load || 0, 0.15, 1.6) * dt * TL / 3600; if (!(s.level > 0.12) && !(Career.coneSize(save) > 5 && Stations.tph(s) > 0.12 * s.tier.cap)) D.idleT = (D.idleT || 0) + dt; }   // (the mill and the rolls stand nearly empty when all is well: there the tonnes that come out count)
     if (s.pile && !(s.pile.left > 1e-6) && !R.out) {   // this pile is used up: the next one that fits, or the last load is in
       const q = R.P[R.i + 1]; if (q) { const was = R.P[R.i]; R.i++; s.pile.mm = q.mm.slice(); s.pile.left = q.t; s._empty = false; toast(`The ${PNAME[was.key]} is used up. The dumper brings ${PNAME[q.key]} now.`, 4200); }
       else { R.out = 1; toast('The last load is in: your piles are used up. Run the machine empty, then end the shift.', 5200); }
