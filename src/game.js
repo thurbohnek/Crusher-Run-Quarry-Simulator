@@ -1366,25 +1366,31 @@
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
   // The newest update first. NEWS_ID: change it with every update that is worth a card; those who played before then see that part once (newsCheck)
-  const NEWS_ID = '2026-12-30';
+  const NEWS_ID = '2027-01-01';
   const NEWS = [
     { when: 'New in this update', items: [
+      ['Auto has a switch of its own', 'It stands beside Tip load. Green means that the loads keep coming by themselves.'],
+      ['Told when the gap has worn open', 'Worn teeth open the gap and make coarser stone. Now you are told before the shift, and one tap sets it back.'],
+      ['Screening pays better', 'Stone from 120 to 250 mm is now sold as Rock fill 120/250. Orders for screened stone pay a little more with the smaller jaws.'],
+      ['All in one pile', 'With a screening plant you can make 0/63 to 0/250 again. Choose it above the Start button.'],
+      ['See the stockpile during a shift', 'Tap Delivered today. You see what lies there, and what your orders still need.'],
+      ['Panels where you want them', 'Beside the crusher or under it, on the left or on the right. You choose in Settings.']
+    ] },
+    { when: 'December 2026', items: [
       ['Stones break like real ones', 'The jaw squeezes a stone for a few strokes. One crack grows, and the stone parts along it. Big stones catch on the teeth, and small ones slide down between them.'],
       ['Watch the jaw plates wear', 'The teeth wear down until they are gone. Worn plates crush more slowly and the gap opens, so change them in time. New plates last a little longer than before.'],
       ['Help with the gap', 'The Workshop shows the gap each order needs, and one tap sets it.'],
       ['Tours and lessons', 'The screening plant and the secondary crusher can now show you round. The Handbook has seven short lessons with pictures.'],
-      ['A control booth', 'On the big crushers the operator now sits in a booth and looks down into the crusher.']
-    ] },
-    { when: 'December 2026', items: [
+      ['A control booth', 'On the big crushers the operator now sits in a booth and looks down into the crusher.'],
       ['See all your orders', 'Tap the order at the top during a shift, and every order you have folds out.'],
       ['The cone stays in the picture', 'It could disappear when the pile under its belt grew. That is fixed.'],
       ['Larger text', 'Buttons, gauges and labels are easier to read in the whole game.'],
       ['Signs on the piles', 'They tell you what lies in the pile and how many tonnes.'],
       ['Your own stone on the belt', 'The belt carries the stone that comes out of the crusher, and the pile grows as it lands.'],
       ['New liners in the cone', 'The cone must stand empty and stopped for about 40 minutes. In the Workshop between shifts it takes no time.'],
-      ['More than one jaw', 'Keep the old jaw when you buy a new one, and choose between them in the Shop. Each has its own truck, plates and settings.'],
-      ['Used jaws are worth more', 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later in the Shop.'],
-      ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, in the Shop: own one or all, and choose which to use.'],
+      ['More than one jaw', 'Keep the old jaw when you buy a new one, and choose between them under Equipment. Each has its own truck, plates and settings.'],
+      ['Used jaws are worth more', 'A well kept jaw fetches up to 60% of its price. Trade it in, or sell it later under Equipment.'],
+      ['Run the cone crusher yourself', 'Choose Jaw or Cone before a shift. The cone crushes the coarse stone you have made into chippings that pay better. Three sizes, under Equipment: own one or all, and choose which to use.'],
       ['More languages', 'German, Spanish, French, Italian, Polish, Portuguese, Russian and Turkish. Change language in Settings or on the title screen.'],
       ['A new look', 'Daylight, shadows and more depth. Prefer the old one? Switch between New and Classic in Settings or in the pause menu.'],
       ['See how big the crusher is', 'An operator, 1.8 m tall, stands beside it. You can switch him off in Settings.'],
