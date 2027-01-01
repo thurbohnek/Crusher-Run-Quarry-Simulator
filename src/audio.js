@@ -135,11 +135,11 @@ const Sound = (() => {
     const sec = kind === 'hsi' ? 2.6 : kind === 'cone' ? 3.1 : 3.7;
     return buf(sec, (d, n) => {
       const at = () => (rnd() * n) | 0, many = (perS, f) => { for (let k = perS * sec; k > 0; k--) f(at()); };
-      if (kind === 'jaw') { many(230, (i) => grain(d, n, i, 170 + 1300 * Math.pow(rnd(), 1.8), 0.002 + rnd() * 0.008, 0.08 + 0.5 * Math.pow(rnd(), 4), 0.55, true)); many(7, (i) => thump(d, n, i, 95 + rnd() * 60, 0.03 + rnd() * 0.03, 0.3 + rnd() * 0.4, 2.6, true)); }
-      else if (kind === 'cone') { many(620, (i) => grain(d, n, i, 210 + 1500 * Math.pow(rnd(), 1.7), 0.0015 + rnd() * 0.005, 0.12 + 0.25 * Math.pow(rnd(), 3), 0.6, true)); many(26, (i) => thump(d, n, i, 110 + rnd() * 70, 0.02 + rnd() * 0.02, 0.16 + rnd() * 0.16, 2.6, true)); }
+      if (kind === 'jaw') { many(150, (i) => grain(d, n, i, 140 + 900 * Math.pow(rnd(), 2.2), 0.003 + rnd() * 0.01, 0.06 + 0.6 * Math.pow(rnd(), 5), 0.5, true)); many(9, (i) => { thump(d, n, i, 120 + rnd() * 90, 0.025 + rnd() * 0.035, 0.35 + rnd() * 0.5, 2.6, true); for (let k = 0; k < 9; k++) grain(d, n, (i + ((rnd() * 0.05 * SR) | 0)) % n, 260 + 700 * rnd(), 0.004 + rnd() * 0.01, 0.15 + rnd() * 0.25, 0.5, true); }); }
+      else if (kind === 'cone') { many(620, (i) => grain(d, n, i, 480 + 3600 * Math.pow(rnd(), 2.0), 0.0012 + rnd() * 0.004, 0.12 + 0.25 * Math.pow(rnd(), 3), 0.6, true)); many(12, (i) => thump(d, n, i, 150 + rnd() * 120, 0.02 + rnd() * 0.02, 0.16 + rnd() * 0.16, 2.6, true)); }
       else { many(52, (i) => { const a = 0.25 + 0.75 * Math.pow(rnd(), 2); grain(d, n, i, 900, 0.0012, a, 1, true); for (let k = 0; k < 4; k++) grain(d, n, i, 330 + 1700 * rnd(), 0.003 + rnd() * 0.009, a * 0.35, 0.1, true); if (a > 0.6) thump(d, n, i, 150 + rnd() * 50, 0.016, a * 0.5, 2.6, true); }); many(210, (i) => grain(d, n, i, 1100 + 1500 * rnd(), 0.001 + rnd() * 0.0015, 0.05 + 0.12 * rnd(), 0.6, true)); }
       // inside a steel shell with a hopper of stone on top: the hiss does not come out (twice round, so the seam is right too)
-      const k = kind === 'hsi' ? 0.42 : kind === 'cone' ? 0.2 : 0.26; let lp = 0, l2 = 0; for (let i = -4000; i < n; i++) { const j = i < 0 ? i + n : i; lp += (d[j] - lp) * k; l2 += (lp - l2) * k; if (i >= 0) d[i] = l2; }
+      const k = kind === 'hsi' ? 0.42 : kind === 'cone' ? 0.5 : 0.22; let lp = 0, l2 = 0; for (let i = -4000; i < n; i++) { const j = i < 0 ? i + n : i; lp += (d[j] - lp) * k; l2 += (lp - l2) * k; if (i >= 0) d[i] = l2; }
       norm(d, 0.9);
     });
   }
@@ -348,11 +348,11 @@ const Sound = (() => {
     // compress, lift the level and catch the peaks with a limiter
     const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 45; hp.Q.value = 0.7;
     const lows = ac.createBiquadFilter(); lows.type = 'lowshelf'; lows.frequency.value = 130; lows.gain.value = -5;
-    const pres = ac.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 1800; pres.Q.value = 0.8; pres.gain.value = 1;
-    comp = ac.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
+    const pres = ac.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 1800; pres.Q.value = 0.8; pres.gain.value = -1.5; const mid = ac.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 320; mid.Q.value = 0.8; mid.gain.value = 3.5;
+    comp = ac.createDynamicsCompressor(); comp.threshold.value = -19; comp.ratio.value = 2.6; comp.attack.value = 0.004; comp.release.value = 0.2;
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
     out = ac.createGain(); out.gain.value = on ? GAIN : 0;
-    hp.connect(lows).connect(pres).connect(comp); 
+    hp.connect(lows).connect(mid).connect(pres).connect(comp); 
     // the limiter lets the first thousandth of a second through and makes up its own gain: sharp blows went over full scale. The last step rounds them off instead of cutting them
     const trim = ac.createGain(), soft = ac.createWaveShaper(), cv = new Float32Array(1025); trim.gain.value = 0.8; for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1) / 0.72, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); } soft.curve = cv;
     comp.connect(out).connect(lim).connect(trim).connect(soft).connect(ac.destination);
@@ -476,7 +476,7 @@ const Sound = (() => {
   // rush of stone and air is, l: pulses a second (teeth, bars, strokes), o, og: its hum, in Hz and loudness }. These are the ones that do not
   const u1 = (s) => { const M = s.m; return M.w0 > 0 ? clamp((M.w || 0) / M.w0, 0, 1.4) : 0; }, l1 = (s) => clamp(+s.load || 0, 0, 1.5), hz = (s, d) => (s.m.w || 0) / TAU || d;
   const VOICES = {
-    cone: (s) => { const u = u1(s), l = l1(s); return { g: 0.03 * u + 0.075 * l * u, f: 240 + 190 * l, l: hz(s, 5) * 2, o: 58 + 26 * u, og: 0.05 * u }; },               // a close, grinding growl that swings with the head
+    cone: (s) => { const u = u1(s), l = l1(s); return { g: 0.03 * u + 0.11 * l * u, f: 620 + 380 * l, l: hz(s, 5) * 2, o: 58 + 26 * u, og: 0.035 * u }; },               // a close, grinding growl that swings with the head
     gyr: (s) => { const u = u1(s), l = l1(s); return { g: 0.04 * u + 0.12 * l * u, f: 95 + 70 * l, l: hz(s, 2), o: 31 + 7 * u, og: 0.1 * u }; },                          // the deepest of them all: slow, heavy strokes
     mill: (s) => { const u = u1(s), l = l1(s); return { g: 0.055 * u * u + 0.035 * l * u, f: 420 + 520 * u, l: 4 * hz(s, 15), o: Math.max(20, 4 * hz(s, 15)), og: 0.045 * u }; },   // four rows of hammers: a clattering drone
     vsi: (s) => { const u = u1(s), l = l1(s); return { g: 0.06 * u * u + 0.03 * l * u, f: 900 + 1100 * u, l: 24, o: 150 + 210 * u, og: 0.022 * u * u }; }                    // a jet of stone: a rushing whistle
@@ -533,7 +533,7 @@ const Sound = (() => {
   }
 
   // ---------- per-frame update: machine state + sim events ----------
-  let lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
+  let blow = 1, lastTheta = 0, ambT = 3, beepT = 0, chainT = 0, feedT = 1, pileR = 0, slideG = 0, ovT = 0, ovNext = 0;
   function update(sim, view, dt) {
     if (!ac || !ready || !sim) return;
     if (!on) { if ((mutedT += dt) > 1 && ac.state === 'running') { try { suspendAc(); } catch (e) { /* ignore */ } } } else mutedT = 0;
@@ -554,13 +554,14 @@ const Sound = (() => {
     const V = view.station ? voiceOf(sim, view.station) : null, vg = V ? clamp(V.g, 0, 0.3) * (view.station === 'hsi' ? 0.5 : 1) : 0;   // (its own beds carry most of it now)
     live.voice.g.gain.setTargetAtTime(vg, t, 0.08); live.voiceL.g.gain.setTargetAtTime(vg * 0.6, t, 0.08); live.voiceO.g.gain.setTargetAtTime(V ? clamp(V.og, 0, 0.15) : 0, t, 0.08);
     if (V) { live.voice.f.frequency.setTargetAtTime(clamp(V.f, 40, 6000), t, 0.06); live.voiceL.o.frequency.setTargetAtTime(clamp(V.l, 0.5, 70), t, 0.1); live.voiceO.o.frequency.setTargetAtTime(clamp(V.o, 20, 900), t, 0.08); }
-    live.motorBus.gain.setTargetAtTime(run ? (0.13 + 0.12 * loadF) * (V ? 0.7 : 1) : 0, t, run ? 0.08 : 0.35);
+    live.motorBus.gain.setTargetAtTime(run ? (0.06 + 0.05 * loadF) * (V ? 0.7 : 1) : 0, t, run ? 0.08 : 0.35);
     live.fly.g.gain.setTargetAtTime(V ? 0 : fast ? 0.4 * w01 : 0.25 * w01 * (0.6 + 0.4 * Math.sin(M.theta || 0)), t, 0.02);
     live.fly.f.frequency.setTargetAtTime((80 + 90 * w01) * (fast ? 1.6 : 1), t, 0.1);
     // overload buzzer on the panel after the needle has sat in the red for a moment
     if (run && (M.block > 0.6 || M.amps > (T.kw || 1e9) * 1.72 * 1.6)) { ovT += dt; if (ovT > 0.8 && t > ovNext) { ovNext = t + 0.9; play(banks.buzz, { gain: 0.35, bus: 'mach', pan: 0.6, force: true }); } } else ovT = 0;
     // jaw thump once per shaft revolution, harder under load
     const th = M.theta || 0, rev = Math.floor(th / TAU);
+    if (rev !== Math.floor(lastTheta / TAU)) blow = 0.45 + 0.95 * rnd();   // no two strokes get the same bite
     if (!V && !fast && rev !== Math.floor(lastTheta / TAU) && w01 > 0.15) {
       // the eccentric goes over and the toggle plate seats: the slow "dunk, dunk" you hear all over a quarry. With stone in the jaw it is driven home harder, and a big machine is deeper
       play(pick(banks.stroke), { gain: (0.3 + 0.7 * Math.min(1, loadF * 0.8)) * Math.min(1, 0.4 + 0.6 * w01) + (M.block > 0.5 ? 0.2 : 0), bus: 'mach', rate: (0.72 + 0.28 * w01) * Math.pow(rpm0 / 260, 0.6) * (1 + (rnd() - .5) * 0.05), pan: -0.3, force: true });
@@ -573,7 +574,7 @@ const Sound = (() => {
     const id = V ? view.station : ''; if (id !== bedKind) setBed(id);
     const close = fast ? 0.8 : Math.max(0, Math.sin(th)), ld = Math.min(1.4, loadF + (M.block > 0 ? 0.5 : 0));
     // (an empty machine takes a little power too: only what is above that is stone)
-    const stone = clamp((ld - 0.1) * 1.15, 0, 1.2), bedG = !V ? 1.1 * Math.pow(stone, 0.7) * (0.12 + 0.88 * close) : (bedKind === 'cone' ? 1 : 0.85) * Math.pow(clamp((ld - 0.16) * 1.2, 0, 1.2), 0.75);
+    const stone = clamp((ld - 0.1) * 1.15, 0, 1.2), bedG = !V ? 1.1 * Math.pow(stone, 0.7) * (0.05 + 0.95 * close * close) * blow : (bedKind === 'cone' ? 1.6 : 0.85) * Math.pow(clamp((ld - 0.16) * 1.2, 0, 1.2), 0.75);
     live.bed.g.gain.setTargetAtTime(run ? bedG * Math.min(1, w01) : 0, t, 0.028);
     live.rotor.g.gain.setTargetAtTime(ROTOR[id] ? ROTOR[id] * Math.min(1.2, w01 * w01) : 0, t, 0.08); live.rotor.s.playbackRate.setTargetAtTime(clamp(w01, 0.05, 1.4) * (id === 'vsi' ? 1.7 : id === 'mill' ? 1.3 : 1), t, 0.08);
     live.motor.g.gain.setTargetAtTime(0.5 + 0.3 * loadF, t, 0.05);
@@ -582,7 +583,7 @@ const Sound = (() => {
     const lv = (sim.save ? Sim.feedMm(sim.save) : 250) / 84, fOn = (M.feedV || 0) > 0;
     let onPan = 0; const deck = M.feedDeck;
     if (deck) for (const b of sim.rocks) { for (const a of b.touch) if (a.A === deck || a.B === deck) { onPan++; break; } }
-    live.feeder.g.gain.setTargetAtTime(fOn ? 0.025 + 0.013 * lv + Math.min(0.17, onPan * 0.015) : 0, t, 0.12);
+    live.feeder.g.gain.setTargetAtTime(fOn ? 0.01 + 0.005 * lv + Math.min(0.06, onPan * 0.005) : 0, t, 0.12);
     live.feeder.s.playbackRate.setTargetAtTime(0.85 + lv * 0.05, t, 0.2);
     if (fOn && onPan) { feedT -= dt * Math.min(14, onPan * (0.6 + lv * 0.5)); if (feedT <= 0) { feedT = 1; const F = Machine.G.FEED; play(pick(rnd() < 0.7 ? banks.chip : banks.rock[1]), { gain: 0.05 + rnd() * 0.07, pan: panX((F.x0 + F.x1) / 2), rate: 0.7 + rnd() * 0.5 }); } }
     // stones landing on the stockpile
@@ -590,8 +591,8 @@ const Sound = (() => {
     pileR += (ph / Math.max(dt, 0.008) - pileR) * Math.min(1, dt * 3);
     live.pile.g.gain.setTargetAtTime(Math.min(0.08, pileR * 0.0012), t, 0.15);
     if (ph && rnd() < 0.25) play(pick(banks.rock[0]), { gain: 0.04 + rnd() * 0.04, pan: -0.95, rate: 0.8 + rnd() * 0.4, bus: 'amb' });
-    // conveyor
-    live.beltHum.g.gain.setTargetAtTime(0.05 + Math.min(0.3, view.beltLoad * 0.02), t, 0.2);
+    // conveyor (the belt, the feeder and the motor lay a carpet of noise over the blows. Turned down 1.1.2027, after recordings of real jaws: near quiet between the strokes)
+    live.beltHum.g.gain.setTargetAtTime(0.02 + Math.min(0.08, view.beltLoad * 0.006), t, 0.2);
     // loader
     const L = sim.loader || {}, wx = sim.weather || {};
     let dl = 0, rpm = 1, hyd = 0, reversing = false, slide = 0;

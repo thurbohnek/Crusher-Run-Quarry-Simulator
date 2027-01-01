@@ -1,5 +1,8 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – lyden stilt etter opptak av ekte knusere (beta)
+- Målt mot Ørjans videoer av en ekte kjeft og kjegle (opptakene er ikke brukt i spillet). Bånd, mater og motor lå som et jevnt teppe over slagene; de er skrudd ned. Kjeften slår nå med stille mellom slagene og ulik styrke per slag, med mest lyd ved 120–500 Hz. Kjeglen er lysere. Tester: `sound_*_test`.
+
 ## 1.1.2027 – testfirma med alt (bare beta-telefoner)
 - TEST-knappen har «ALT KJØPT»: alle sju maskinene ved fjellveggen og alle åtte i andre trinn. Penger og steinhaugene 32/63, 63/120 og 120/216 fylles opp hver gang spillet lagrer. «Dag 1» har også uendelig penger. Eget firma legges til side og kommer tilbake urørt. `tools/betatest.js`, `tools/testcompanies.cjs`, test `test/beta_company_test.js`.
 
