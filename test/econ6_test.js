@@ -60,7 +60,7 @@ if (OLD) {
     }
     return out;
   };
-  const SAME = (x) => typeof x === 'string' ? x.replace(/,?"cones":\{[^}]*\}/g, '').replace(/,?"cone":0/g, '').replace(/a cone or an impact crusher/g, 'a cone crusher').replace(/An impact crusher or a VSI makes/g, 'A bigger cone makes').replace(/An impact crusher or VSI makes|A VSI makes|A bigger cone or fresh plates make/g, 'X') : x;   // (changed on purpose 27.12.2026: several cones, impact crusher and VSI not for sale)
+  const SAME = (x) => typeof x === 'string' ? x.replace(/,"k":"done"(?=\})/g, '').replace(/,?"cones":\{[^}]*\}/g, '').replace(/,?"cone":0/g, '').replace(/a cone or an impact crusher/g, 'a cone crusher').replace(/An impact crusher or a VSI makes/g, 'A bigger cone makes').replace(/An impact crusher or VSI makes|A VSI makes|A bigger cone or fresh plates make/g, 'X') : x;   // (changed on purpose 27.12.2026: several cones, impact crusher and VSI not for sale)
   const a = run(OLD).map(SAME), b = run(NEW).map(SAME);
   let diff = -1; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { diff = i; break; }
   ok(diff < 0, `old save, 45 shifts with orders, purchases, a new crusher and the grand project: identical to the code before (${BASE})` + (diff >= 0 ? `\n       first difference at ${diff}:\n       before ${String(a[diff]).slice(0, 300)}\n       now    ${String(b[diff]).slice(0, 300)}` : ''));

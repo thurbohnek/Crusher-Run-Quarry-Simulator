@@ -1251,7 +1251,7 @@ class Sim {
     const next = L.t + dt < g.T2 || L.t > g.T2 ? this.trPose(L.t + dt).tilt : tl;
     bed.w = (-next - bed.a) / dt;
     if (fill) {   // the gravel under the stones runs out with them: the layer sinks through the floor
-      const want = L.fillH * clamp(L.gone / L.items.length * 1.5, 0, 1); L.sunk = Math.min(want, L.sunk + dt * 1600 / this.mmpx);
+      const want = L.fillH * clamp(L.gone / Math.max(1, L.items.length) * 1.5, 0, 1); L.sunk = Math.min(want, L.sunk + dt * 1600 / this.mmpx);
       const s = L.sunk, X = g.hinge.x + Math.sin(next) * s, Y = g.hinge.y + Math.cos(next) * s; fill.w = bed.w; fill.vx = (X - fill.x) / dt; fill.vy = (Y - fill.y) / dt;
     }
     for (const it of L.items) {

@@ -142,7 +142,12 @@
   // ---------- helpers ----------
   // toasts queue up instead of overwriting each other; the same message is never shown twice in a row
   const tq = []; let tCur = null;
-  function toast(msg, ms = 3200, kind = '') {
+  // two choices of his own (Settings; Ørjan, 1.1.2027): no tips during the shift (warnings, orders and answers to his own taps still come), and the simulator
+  // view: nothing over the picture but the crusher's controls and the pause button
+  const own = (k) => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }, setOwn = (k, on) => { try { localStorage.setItem(k, on ? '1' : '0'); } catch (e) {} };
+  let tipsOff = own('rc_notips'), simView = own('rc_simview');
+  function simUi(on) { const v = !!on && simView; wrap.classList.toggle('simv', v); Render.setPanel({ clean: v }); }
+  function toast(msg, ms = 3200, kind = '', own = false) { if (mode === 'shift' && (simView || tipsOff && kind !== 'bad' && !own)) return;
     if ((tCur && tCur.msg === msg) || tq.some(t => t.msg === msg)) return;
     tq.push({ msg, ms, kind }); if (tq.length > 3) tq.shift();
     if (!tCur && !nCur) nextToast();
@@ -150,7 +155,7 @@
   // A notice: something the player must not miss (an order is finished, no more orders). One at a time in the toasts' place;
   // the toasts wait behind it. It counts down only while the shift runs, so a pause or the overtime question keeps it.
   let nCur = null; const nq = [];
-  function notice(n) { nq.push(n); if (!nCur) nextNotice(); }
+  function notice(n) { if (simView && mode === 'shift') return; nq.push(n); if (!nCur) nextNotice(); }
   function nextNotice() {
     const el = $('notice'); nCur = nq.shift() || null;
     if (!nCur) { el.classList.add('hidden'); clearTimeout(toastT); nextToast(); return; }
@@ -199,7 +204,7 @@
     const d = Career.deposit(save); let t = 0; for (const k in d) t += d[k];
     let r = sim.rng() * t; for (const k in d) { r -= d[k]; if (r <= 0) return MATS[k]; } return MATS.marmor;
   }
-  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+  function show(id, on) { $(id).classList.toggle('hidden', !on); if (id === 'hud') simUi(on); }
 
   // ---------- sims ----------
   function newSim(s, seed) {
@@ -264,7 +269,7 @@
     const el = $('goal'), w = $('wrap').getBoundingClientRect(), h = $('hud').getBoundingClientRect();
     if (!el.classList.contains('hidden') && h.height) el.style.top = (h.bottom - w.top) + 'px'; staPlace();
   }
-  function goalOpen(ms) { const el = $('goal'); if (el.classList.contains('list')) { placeGoal(); return; } el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
+  function goalOpen(ms, tap) { const el = $('goal'); if (tipsOff && !tap) { placeGoal(); return; } if (el.classList.contains('list')) { placeGoal(); return; } el.classList.add('open'); placeGoal(); clearTimeout(goalOpenT); goalOpenT = setTimeout(() => { el.classList.remove('open'); placeGoal(); }, ms); }
   addEventListener('resize', () => setTimeout(placeGoal, 50));
   // all the orders under the strip, in the order they are filled (Career.fillOrders goes from the top of the book)
   let ordB = [], ordHTML = '';
@@ -288,7 +293,7 @@
   $('bStockX').onclick = () => stockSet(false);
   function ordListSet(on) { const el = $('goal'); clearTimeout(goalOpenT); el.classList.remove('open'); el.classList.toggle('list', on); ordList(); placeGoal(); }
   $('goal').onclick = () => { if ($('goal').classList.contains('list')) { ordListSet(false); return; } if (ordB.length > 1) { Sound.ui('click'); ordListSet(true); return; }
-    if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000); };
+    if ($('goal').classList.contains('open')) { clearTimeout(goalOpenT); $('goal').classList.remove('open'); placeGoal(); } else goalOpen(6000, true); };
   let goalT = 0, ordT = 0, ordA = null, ordP = null, ordSeen = {}, spotT = 0, ordOnly = false;
   const LEARN = ['tip1', 'crush5', 'feed', 'sledge', 'shift1'];
   const prodShort = (k) => (/\d+\/\d+/.exec(PRODUCTS[k].name) || [PRODUCTS[k].name])[0];   // 0/120, not Crusher run 0/120
@@ -366,7 +371,7 @@
   // a block too big for the jaw comes down the feeder: it can be split up there, before it makes trouble. Now and then, not for every block
   function bigTick(dt) {
     bigT -= dt; const b = sim.m.state === 'run' && !sim.lift ? sim.bigOn : null; if (!b || b === bigB || bigT > 0 || bigN > 3 || save.day < 2 || (help && help.on) || tCur || nCur) return; bigB = b; bigT = 40; bigN++;
-    if ((sim.m.feedV || 0) > 0) jawSay(sim.up.breaker ? 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.' : 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.', 4600, 'bad');
+    if ((sim.m.feedV || 0) > 0 && !tipsOff) jawSay(sim.up.breaker ? 'A big block is coming. Set Feeder to 0 and hold Breaker on it until it splits.' : 'A big block is coming. Set Feeder to 0 and split it with the sledge before it drops.', 4600, 'bad');
   }
   function helpTick(dt) {   // dt in game seconds
     const M = sim.m, D = sim.D; if (!help) { help = { t: 0, q: [], k: '', said: {}, on: '' }; bigT = 8; bigN = 0; bigB = null; }
@@ -1441,6 +1446,8 @@
       ${save ? opens('speed', 'Game speed', two ? '2× speed' : 'Normal', `<div class="row">${pick('data-sp="1"', !two, 'Normal')}${pick('data-sp="2"', two, '2× speed')}</div><p>You can also switch with the 1×/2× button at the top during a shift.</p>`) : ''}
       ${opens('look', 'Graphics', Look.on ? 'New' : 'Classic', `${lookRow()}<p>Tap to switch. Only the picture changes: New has daylight, shadows and more depth. The machines, the stones and the money are the same.</p>`)}
       ${row('man', 'Operator beside the crusher', sw('sMan', Render.man.on, Render.man.on ? 'Operator beside the crusher: on' : 'Operator beside the crusher: off'), '<p>He is 1.8 m tall and shows how big the crusher is.</p>')}
+      ${row('notip', 'Tips during the shift', sw('sTips', !tipsOff, tipsOff ? 'Tips during the shift: off' : 'Tips during the shift: on'), '<p>Off: you only get warnings and news about your orders.</p>')}
+      ${row('simv', 'Simulator view', sw('sSimv', simView, simView ? 'Simulator view: on' : 'Simulator view: off'), '<p>Only the crusher, its controls and the pause button. No orders, money, clock or messages on the screen.</p>')}
       ${opens('ctl', 'Controls', POS.find(p => p[0] === PNL.pos)[1], `<div class="row">${POS.map(([k, t]) => pick(`data-panel="${k}"`, PNL.pos === k, t)).join('')}</div><div class="row">${[['left', 'Left side'], ['right', 'Right side']].map(([k, t]) => pick(`data-hand="${k}"`, PNL.hand === k, t)).join('')}</div>
       <p>${PNL.pos === 'under' ? 'The motor and the feeder always stand in a row under the crusher.' : PNL.pos === 'side' ? 'The motor and the feeder always stand on the side you choose.' : 'The motor and the feeder move by themselves, depending on the crusher and how close you are.'}</p>`)}
       <div class="wsr"><b class="nm">Vibration</b>${sw('sHap', vib, vib ? 'Vibration on' : 'Vibration off')}</div>
@@ -1476,6 +1483,8 @@
   function wireSettings(redraw) {
     if ($('sAbout')) $('sAbout').onclick = aboutTap;
     document.querySelectorAll('#ovMain [data-set]').forEach(b => b.onclick = () => { setOpen = setOpen === b.dataset.set ? '' : b.dataset.set; redraw(); });
+    $('sTips').onclick = () => { tipsOff = !tipsOff; setOwn('rc_notips', tipsOff); studioEv('tips', { on: tipsOff ? 0 : 1 }); redraw(); };
+    $('sSimv').onclick = () => { simView = !simView; setOwn('rc_simview', simView); if (mode === 'shift') { simUi(true); if (simView) { clearNotices(); tq.length = 0; tCur = null; $('toast').classList.remove('show'); } } studioEv('simview', { on: simView ? 1 : 0 }); redraw(); };
     $('sNews').onclick = () => newsCard();
     $('sSnd').onclick = () => { setSound(!soundOn()); redraw(); };
     if ($('sTest')) $('sTest').onclick = () => { Sound.test(); setTimeout(() => { const el = $('sndSt2'); if (el) el.textContent = Sound.state === 'running' ? 'You should hear two short notes. If not, turn up the media volume.' : 'Sound is blocked (' + Sound.state + '). Tap the screen once more, or open the game in your web browser.'; }, 400); };
@@ -1535,6 +1544,7 @@
     weather = Career.weather(save, save.day);
     sim = newSim(save, save.seed + save.day * 101);
     shiftT = 0; lastLoadT = 0; otAsked = false; otOn = false; otEnd = OT_MAX; $('bOT').classList.add('hidden'); paused = false; sl = null; br = null; autoFeed = !!save.autoFeed && !!save.tut.coachShift; tool = null;
+    if (simView || tipsOff) { for (let i = tq.length - 1; i >= 0; i--) if (tq[i].kind !== 'bad') tq.splice(i, 1); if (tCur && tCur.kind !== 'bad') { clearTimeout(toastT); nextToast(); } }
     mode = 'shift'; qShift(); toastPlace();   // (a toast from the office keeps to its place over the tools)
     $('ovMain').classList.add('hidden');
     show('hud', true); show('gauges', true); show('tools', true); show('bView', true); show('bStock', true);
@@ -2043,9 +2053,9 @@
   let tipAnyway = 0;
   function feed() {
     if (sim.loader.busy) return false;
-    if (sim.loader.cd > 0) { if (!autoFeed) toast(`The truck is on its way back from the bench (${plantMin(sim.loader.cd)}).` + (save.up.truck2 ? '' : ' A second truck keeps the loads coming.'), 1800); return false; }
+    if (sim.loader.cd > 0) { if (!autoFeed) toast(`The truck is on its way back from the bench (${plantMin(sim.loader.cd)}).` + (save.up.truck2 ? '' : ' A second truck keeps the loads coming.'), 1800, '', true); return false; }
     // a full feeder: AUTO waits for room, he may tip on top of it. The first tap says what it leads to
-    if (!sim.feederRoom()) { if (sim.loader.busy) return false; const t = performance.now(); if (t - (tipAnyway || -1e9) > 5000) { tipAnyway = t; toast('The feeder is full. Tap again to tip on top: it can overfill the jaw.', 3400); return false; } tipAnyway = 0; }
+    if (!sim.feederRoom()) { if (sim.loader.busy) return false; const t = performance.now(); if (t - (tipAnyway || -1e9) > 5000) { tipAnyway = t; toast('The feeder is full. Tap again to tip on top: it can overfill the jaw.', 3400, '', true); return false; } tipAnyway = 0; }
     // a full tipper: the tractor trailer carries ~6 bucket loads, the dump trucks 10 and 16; the blast plan sets the rock size
     const bl = Sim.blastSpec(save), items = sim.truckLoad(pickMat, bl);
     sortAtFace(items);
@@ -2056,8 +2066,8 @@
   $('tMotor').onclick = () => {
     if (mode !== 'shift') return;
     const st = sim.m.state;
-    if (st === 'run' || st === 'relief') { sim.stop(); toast('Crusher stopped and locked out. You can now go in with the pry bar and chain.', 3200); }
-    else if (st === 'trip' && sim.m.timer > 0) toast('The overload relay needs to cool down. Wait a moment.', 1800);
+    if (st === 'run' || st === 'relief') { sim.stop(); toast('Crusher stopped and locked out. You can now go in with the pry bar and chain.', 3200, '', true); }
+    else if (st === 'trip' && sim.m.timer > 0) toast('The overload relay needs to cool down. Wait a moment.', 1800, '', true);
     else if (sim.liftBusy()) { toast('A block is on the chain over the mouth. Wait until it hangs clear, or until it is set down.', 3200, 'bad'); sim.emit('deny'); }
     else sim.start();
     updateTools();
@@ -2117,7 +2127,7 @@
   };
   function liftFx(e) {
     if (e.t === 'hang') { hint('hang', 'The block hangs clear on the hoist. Set it aside, or drop it: it falls back from where it hangs.', 5200); hoistUi(); }
-    else if (e.t === 'liftStuck') toast('The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.', 4200);
+    else if (e.t === 'liftStuck') toast('The block is wedged fast: the chain could not pull it free. Break it, or lever it loose with the pry bar first.', 4200, '', true);
     else if (e.t === 'setAside') toast(e.armour ? 'Block set aside: on the armourstone stack.' : 'Block set aside.', 1600);
     else if (e.t === 'scrap' && e.hoist) toast('Steel in the scrap skip.', 1600, 'good');
   }
@@ -2136,7 +2146,7 @@
     if (Math.abs(dy) > 0.5) Render.panBy(sim, 0, Math.sign(dy) * Math.min(step, Math.abs(dy)));
   }
   // a machine that says itself why a tool cannot be used there (text): that, and nothing else
-  const refuse = (t, ms, c) => st ? toastNow(t, ms, c) : toast(t, ms, c);   // (at a machine at once, not after what the machine is saying)
+  const refuse = (t, ms, c) => st ? toastNow(t, ms, c) : toast(t, ms, c, true);   // (at a machine at once, not after what the machine is saying)
   const noTool = (Q, r) => { if (!r.text) return false; toastNow(r.text, 3800, 'bad'); Q.emit('deny', { why: 'tool' }); return true; };
   // the start of a shift: the whole machine with the operator beside it, then in to the ordinary view. Longer when it is another crusher than last time.
   // A finger anywhere hurries it to the end (the tap itself counts where it landed); nothing with reduced motion
@@ -2250,7 +2260,7 @@
     const p = toWorld(e), Q = act();
     if (tool === 'hammer') {
       if (Q.up.breaker) {
-        if (!Q.breakerReach(p.x, p.y)) { toast('The hydraulic breaker can\'t reach there.', 1600); return; }
+        if (!Q.breakerReach(p.x, p.y)) { toast('The hydraulic breaker can\'t reach there.', 1600, '', true); return; }
         br = { x: p.x, y: p.y, on: true, t: 0 };
       } else {
         if (sl) return;
@@ -2338,7 +2348,7 @@
     put('gRpm', st === 'run' && f > 0.72 ? '▲ Overload' : st === 'run' && f > 0.55 ? '▲ High' : Math.round(M.w * 60 / TAU) + ' rpm');   // words as well as colour
     put('gPlate', Math.round(Career.plateLife(save) * 100) + ' %');
     cssT -= 0.1; if (cssT <= 0 || !cssCache) { cssCache = Machine.measure(sim); cssT = 8; }
-    { const mm = Math.round(cssCache.css * sim.mmpx); put('gCss', `Gap ${mm} mm`); if (gapT !== cssCache) { gapT = cssCache; const q = Career.gapNeeds(save)[0], ok = q && mm >= q.lo - 2 && mm <= q.hi + 2, e = $('gWant'); e.classList.toggle('hidden', !q); e.classList.toggle('hot', !!q && !ok);  if (q) put('gWant', ok ? '✓ Fits order' : `Order: ${q.css} mm`); } }
+    { const mm = Math.round(cssCache.css * sim.mmpx); put('gCss', `Gap ${mm} mm`); const gk = cssCache.css + '|' + (main ? main[0] : '') + '|' + Math.floor(tonnes / 10); if (gapT !== gk) { gapT = gk; const q = Career.gapNeeds(save)[0], ok = q && mm >= q.lo - 2 && mm <= q.hi + 2, off = ok && tonnes > Career.paceT(save) * 0.05 && !(Career.usable(prod, q.c.key) > 0.5), e = $('gWant'); e.classList.toggle('hidden', !q); e.classList.toggle('hot', !!q && (!ok || off)); if (q) put('gWant', off ? 'Too coarse now' : ok ? '✓ Fits order' : `Order: ${q.css} mm`); } }   // (off: the gap is right, and still too many big stones come out. It said Fits order over a pile of 0/250)
     { const far = Render.isFar(sim) && !wrap.classList.contains('hoisting'); if (far !== wrap.classList.contains('far')) wrap.classList.toggle('far', far); panel(); }
     viewPill(Render.isZoomed() && !intro);
     updateTools(); hoistUi(); callTool(jawCall());

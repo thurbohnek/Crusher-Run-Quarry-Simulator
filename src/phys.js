@@ -285,7 +285,8 @@ const Phys = (() => {
       const P = this.proxies;
       // insertion sort by aabb.x0 (nearly sorted frame to frame)
       for (let i = 1; i < P.length; i++) {
-        const s = P[i], k = s.aabb.x0; let j = i - 1;
+        const s = P[i]; let k = s.aabb.x0, j = i - 1;
+        if (k !== k) { s.aabb.x0 = s.aabb.x1 = k = -1e9; }   // (a body without a place broke the sorting, and then other pairs were never found: big stones fell through the gap, in the tests, 1.1.2027)
         while (j >= 0 && P[j].aabb.x0 > k) { P[j + 1] = P[j]; j--; }
         P[j + 1] = s;
       }

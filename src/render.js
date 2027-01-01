@@ -2349,6 +2349,7 @@ const Render = (() => {
   }
   // a scale bar in the corner that follows the zoom
   function drawScaleBar(sim, cam) {
+    if (PAN.clean) return;   // the simulator view
     const perM = 1000 / sim.mmpx * cam.Z;              // screen units per metre
     let m = 0.5; for (const c of [0.5, 1, 2, 5, 10, 20, 50]) { m = c; if (c * perM >= 70) break; }
     const len = m * perM, y = H - 168 - SB - (PAN.row ? 206 : 0);   // over the gauges when they stand in a row
