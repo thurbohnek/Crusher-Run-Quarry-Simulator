@@ -2855,4 +2855,6 @@ texts: {
 'January 2027': 'Gennaio 2027',
 'New sounds': 'Nuovi suoni',
 'Stones, tools and every crusher sound more like the real thing.': 'Pietre, attrezzi e tutti i frantoi suonano più veri.',
+'New machine: impact crusher': 'Nuova macchina: frantoio a urto',
+'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': "Lancia la pietra contro piastre d'acciaio finché non si rompe. Tre misure. Il più piccolo costa meno della metà del più piccolo frantoio a cono.",
 } });

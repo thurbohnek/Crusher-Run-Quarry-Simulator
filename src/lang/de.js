@@ -1969,4 +1969,6 @@ texts: {
 'January 2027': 'Januar 2027',
 'New sounds': 'Neue Geräusche',
 'Stones, tools and every crusher sound more like the real thing.': 'Steine, Werkzeuge und alle Brecher klingen echter.',
+'New machine: impact crusher': 'Neue Maschine: Prallbrecher',
+'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Er schleudert die Steine gegen Stahlplatten, bis sie brechen. Drei Größen. Der kleinste kostet weniger als halb so viel wie der kleinste Kegelbrecher.',
 } });

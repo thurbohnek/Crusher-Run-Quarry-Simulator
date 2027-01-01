@@ -1,6 +1,6 @@
 # Hammermølla og firevalseknuseren (1.1.2027, bare beta)
 
-Begge står i kjeglens plass (`up.cone` 6 og 7, som HSI har 3 til 5). De kjøres et helt skift, på stein spilleren har laget selv. Alt annet enn beta ser «Coming soon» (`Career.hsiOpen()`).
+Begge står i kjeglens plass (`up.cone` 6 og 7, som HSI har 3 til 5). De kjøres et helt skift, på stein spilleren har laget selv. Alt annet enn beta ser «Coming soon» (`Career.fineOpen()`).
 
 | | Hammermølle HM-1200 | Firevalse DR-4×660 |
 |---|---|---|

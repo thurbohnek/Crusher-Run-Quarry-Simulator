@@ -2863,4 +2863,6 @@ texts: {
 'January 2027': 'Январь 2027',
 'New sounds': 'Новые звуки',
 'Stones, tools and every crusher sound more like the real thing.': 'Камни, инструменты и все дробилки звучат правдоподобнее.',
+'New machine: impact crusher': 'Новая машина: роторная дробилка',
+'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Она бросает камень на стальные плиты, пока он не расколется. Три размера. Самая маленькая стоит меньше половины цены самой маленькой конусной дробилки.',
 } });

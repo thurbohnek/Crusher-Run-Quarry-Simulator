@@ -72,7 +72,7 @@ Grunnlag: irske og britiske tilsynsråd sier hydraulisk hammer først, kjetting 
 ### Gjenstår før den kan gå til alle
 1. Ørjans prøve i betaen.
 2. Fart på telefon (MÅL i appen).
-3. `testStone` (gratis stein) følger betakanalen, ikke `hsiOpen()`. Den blir altså borte av seg selv for vanlige spillere.
+3. `testStone` (gratis stein) følger betakanalen. Den blir altså borte av seg selv for vanlige spillere.
 4. Den som har HSI fra betaen og går tilbake til en eldre `live`-versjon, får den tolket som en stor kjegle.
 
 ### Sjekklisten (docs/KNUSER-STANDARD.md)
@@ -94,3 +94,15 @@ Grunnlag: irske og britiske tilsynsråd sier hydraulisk hammer først, kjetting 
 - All stein er under 45 mm. Slegge, spett og kjetting har ingenting å gjøre der og er tatt bort. Ekte handlinger: **Clear** (luka under rotoren åpnes) og **New tips** (lokket opp, tre nye spisser). Begge bare på stoppet og låst maskin.
 - Slitasje på spissene: ca. 7 % per skift i myk stein. Steinsenga beskytter huset, så det er ingen ambolter å bytte (stein mot stein).
 - `test/vsi_test.js`. Gjenstår: eget skift fra egne hauger (tonn, penger, lass), oversettelser, den kan ikke pakkes tett i tørt vær, og bilder på telefon.
+
+## Sluppet til alle (Ørjan 1.1.2027)
+- Slagknuserne i alle tre størrelser er åpne for alle (`src/career.js`). Hammermølle og firevalse styres nå av `fineOpen()`, sizer og rundknuser av `Stations.beta()`: fortsatt bare beta.
+- **Nedbetaling med mannskap, 12 serier per tall** (før: 2 og 4 serier, som ga 93 og 474 dager for samme maskin; det var tilfeldigheter). Spennet er mellom to måter å velge spalte på:
+
+| Kjeft | Kjegle 800 | HSI-1010 | HSI-1212 |
+|---|---|---|---|
+| PE-600 | 480–533 dager | 277–352 | 410–463 |
+| PE-900 | 267–300 | 276–454 | 162–167 |
+| PE-1200 | 61–64 | 53–57 | 51–53 |
+
+Ved PE-900 er HSI-1212 den rette. HSI-1010 gir bare 8–14 000 mer per dag der.

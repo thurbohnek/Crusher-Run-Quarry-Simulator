@@ -892,9 +892,9 @@
   }
   // the Shop, in the group of one item, unfolded and scrolled to it, and it blinks. list: only shown among the others (he comes to choose between his jaws)
   function goShop(id, list) {
-    if (FINE[id] && Career.hsiOpen()) return goShop(FINE[id].id, list); if (FINE_IDS.includes(id) && !Career.hsiOpen()) return goShop(id.slice(0, -1), list);
+    if (FINE[id] && Career.fineOpen()) return goShop(FINE[id].id, list); if (FINE_IDS.includes(id) && !Career.fineOpen()) return goShop(id.slice(0, -1), list);
     if (Career.PRIM_T[id] && Career.offer(save, 'T' + Career.PRIM_T[id]).state !== 'soon') return goShop('T' + Career.PRIM_T[id], list);   // (for sale: a row of its own among the jaws)
-    const soon = Career.offer(save, id).state === 'soon'; if (soon && HSI_IDS.includes(id)) id = 'hsi'; else if (soon && id === 'hsi' && Career.hsiOpen()) return goShop('hsi1', list);   // (the three sizes have one card while they are coming soon, and rows of their own after that)
+    const soon = Career.offer(save, id).state === 'soon'; if (soon && HSI_IDS.includes(id)) id = 'hsi'; else if (soon && id === 'hsi') return goShop('hsi1', list);   // (the three sizes have one card while they are coming soon, and rows of their own after that)
     tab = 'equipment'; shopG = shopGroup(id); shopOpen = list ? '' : id; if (soon || SOON.some(x => x[0] === id)) shopFold = 'soon'; renderOffice();
     const c = document.querySelector(`#tabBody [data-item="${id}"]`), ov = $('ovMain'); if (!c) return;
     ov.scrollTop += c.getBoundingClientRect().top - ov.querySelector('.sticktop').getBoundingClientRect().bottom - 12; c.classList.add('spot');
@@ -1164,9 +1164,9 @@
   // everything in one group, each item in one list only: buy, have, not (not for him now), soon
   function shopLists(g) {
     const L = { buy: [], have: [], not: [], soon: [] }, soonIds = SOON.map(x => x[0]);
-    for (const id of g === 'cr' ? [...CRUSHERS.map(x => x[0]), ...primRows().map(x => x[0]), ...CONE_IDS, ...HSI_IDS, ...FINE_IDS, 'hsi', 'vsi', ...soonIds.filter(k => !(FINE[k] && Career.hsiOpen()) && ( !Career.PRIM_T[k] || Career.offer(save, 'T' + Career.PRIM_T[k]).state === 'soon'))] : Object.keys(SHOP).filter(k => SHOP[k][0] === g)) {
+    for (const id of g === 'cr' ? [...CRUSHERS.map(x => x[0]), ...primRows().map(x => x[0]), ...CONE_IDS, ...HSI_IDS, ...FINE_IDS, 'hsi', 'vsi', ...soonIds.filter(k => !(FINE[k] && Career.fineOpen()) && ( !Career.PRIM_T[k] || Career.offer(save, 'T' + Career.PRIM_T[k]).state === 'soon'))] : Object.keys(SHOP).filter(k => SHOP[k][0] === g)) {
       const o = Career.offer(save, id), st = o.state, x = { id, o };
-      if (st === 'soon' && (HSI_IDS.includes(id) || FINE_IDS.includes(id) || id === 'hsi' && Career.hsiOpen())) continue;   // the same machine is shown in the other way
+      if (st === 'soon' && (HSI_IDS.includes(id) || FINE_IDS.includes(id) || id === 'hsi')) continue;   // the same machine is shown in the other way
       if (st === 'own' || st === 'have' || st === 'small' && Career.bought(save, id)) L.have.push(x); else if (st === 'soon' || soonIds.includes(id) && st !== 'buy') L.soon.push(x);
       else if (st === 'buy' || st === 'econ') { const b = (Career.kitId(id) || /^T/.test(id) && TIERS[id.slice(1)].prim) && st === 'buy' ? Career.offer(save, id, true) : null; x.two = !!o.keep || !!b && b.price < o.price; x.min = b ? Math.min(b.price, o.price) : o.price; L.buy.push(x); if (id === 'line' && save.up.lines) L.have.push({ id: 'lines', o }); }
       else if (st !== 'no' || g !== 'cr') L.not.push(x);
@@ -1400,10 +1400,10 @@
   const NEWS_ID = '2027-01-02';
   const NEWS = [
     { when: 'New in this update', items: [
+      ['New machine: impact crusher', 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.'],
       ['Cheaper first steps', 'The PE-600 and the screening plant cost half of what they did. So do six of the small upgrades. What you own already keeps its value.'],
       ['Try a crusher for a shift', 'Not happy with a new crusher? Return it after one shift and lose only 5% of the price. If you traded in the old one, you get it back. Once for each crusher.'],
       ['Stone of every size', 'The crushers now make chippings of every size, not only dust and coarse stone. The grading follows real crushers.'],
-      ['Real loads at the cone', 'The stones slide out of the dumper by themselves. Stone that falls outside stays on the ground.'],
       ['Lift stones from deep down', 'Is there no room for a chain? Then a hole is drilled, a bolt goes in, and the hoist lifts the stone out. Stop the crusher first.'],
       ['New sounds', 'Stones, tools and every crusher sound more like the real thing.']
     ] },
@@ -1504,7 +1504,7 @@
   const shopRefresh = () => { if (!setRedraw || !$('sSnd') || shopHTML() === setShop) return; const ov = $('ovMain'), top = ov.scrollTop; setRedraw(); ov.scrollTop = top; };
   if (window.Studio && Studio.on) { Studio.on('adsReady', shopRefresh); Studio.on('iapReady', shopRefresh); }
   // the developer's own phone: seven quick taps on the version in Settings switch this phone to the beta channel (the branch main) and back. The save is the same
-  // the impact crushers are for the beta phones until they are released (Career.hsiOpen); in a test: localStorage rc_hsi
+  // the hammer mill, the four-roll, the sizer and the gyratory are for the beta phones until they are released (Career.fineOpen, Stations.beta); in a test: localStorage rc_hsi
   setTimeout(() => { let t = false; try { t = DEV() && localStorage.getItem('rc_hsi') === '1'; } catch (e) {} Stations._beta = betaOn() || t; });
   const betaOn = () => { try { return !!window.Studio && Studio.store.get('kit.channel', '') === 'beta'; } catch (e) { return false; } };
   let abN = 0, abT = 0;

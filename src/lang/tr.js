@@ -2811,4 +2811,6 @@ texts: {
 'January 2027': 'Ocak 2027',
 'New sounds': 'Yeni sesler',
 'Stones, tools and every crusher sound more like the real thing.': 'Taşlar, aletler ve tüm kırıcılar daha gerçekçi ses çıkarıyor.',
+'New machine: impact crusher': 'Yeni makine: darbeli kırıcı',
+'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Taşı kırılana kadar çelik plakalara fırlatır. Üç boyu var. En küçüğü, en küçük konik kırıcının yarısından daha ucuz.',
 } });

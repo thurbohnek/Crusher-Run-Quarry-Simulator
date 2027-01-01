@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 1.1.2027 – slagknuseren åpnes for alle (Ørjan sa ja 16.47)
+- Slagknuserne (HSI-1010, 1212 og 1416) er til salgs for alle spillere, ikke bare i betaen. Hammermølle, firevalse, sizer og rundknuser er fortsatt «Coming soon».
+- Nyhetskortet begynner med den nye maskinen, på alle ni språk. Punktet om dumperlasset ved kjeglen er tatt ut for å holde seks punkter.
+- Nedbetalingstida er målt på nytt med 12 serier (`docs/HSI.md`): prisene er ikke endret.
+- `i18n_test.js` stopper på et skjermelement som ikke finnes lenger. Det gjorde den også før denne endringen; testen må oppdateres.
+
 ## 1.1.2027 – plinget ved tømming er borte (beta)
 - Når en knuser tømmes, høres dove dunk i stedet for et metallpling, både når det starter og når den er tom (`audio.js`, `clearing` og `cleared`).
 

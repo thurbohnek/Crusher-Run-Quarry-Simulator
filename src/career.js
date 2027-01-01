@@ -87,7 +87,7 @@ function big(s) { return (s.econ || 1) > 1 && Career.topJaw(s) >= 3; }
 // the machines that can be bought and run by the player in this release (docs/CONE-SHIFT.md 1). Stations.OPEN decides when stations.js has it
 const isOpen = (id) => (typeof Stations !== 'undefined' && Stations.OPEN || ['cone']).includes(id);
 // the impact crushers a player can own and run (hsi1–3): open in the beta, coming soon for everybody else (Stations.beta)
-const HSI_IDS = ['hsi1', 'hsi2', 'hsi3'], FINE_IDS = ['mill1', 'rolls1'], hsiOpen = () => typeof Stations !== 'undefined' && !!Stations.beta();
+const HSI_IDS = ['hsi1', 'hsi2', 'hsi3'], FINE_IDS = ['mill1', 'rolls1'], fineOpen = () => typeof Stations !== 'undefined' && !!Stations.beta();   // the impact crushers are open to all players from 1.1.2027; the hammer mill, the four-roll, the sizer and the gyratory are still for the beta only
 function built(id) { return typeof Stations !== 'undefined' && !!Stations.get(id); }
 
 // ---------- milestones: the first ones teach the game, the later ones mark the way to a real quarry ----------
@@ -255,7 +255,7 @@ const Career = (() => {
   // the stone that waits for the cone: [{ key, t, fits, need: the size of cone it takes }]
   // the texts say cone; with an impact crusher in its place they say impact crusher (each of them stands in src/lang as well)
   const said = (s, t) => isHsi(s) && t ? t.replace(/Choose Cone\b/, 'Choose Impact').replace(/\bcone crusher\b|\bcone\b/g, 'impact crusher').replace(/\bCone\b/g, 'Impact crusher') : t;
-  // In the beta the impact crusher never runs out of stone, so it can be tested without a jaw shift first (Ørjan 31.12). The stock itself is not touched: there is nothing extra to sell. It goes by the beta channel, not by hsiOpen: it must never follow the machine out to all players
+  // In the beta the impact crusher never runs out of stone, so it can be tested without a jaw shift first (Ørjan 31.12). The stock itself is not touched: there is nothing extra to sell. It goes by the beta channel: it must never follow the machine out to all players
   const testStone = (s, key) => coneSize(s) > 2 && typeof Stations !== 'undefined' && !!Stations.beta() && PILE[key].size <= coneFit(s) ? 3 * CONE_T[coneSize(s)] : 0;
   function piles(s) { return Object.keys(PILE).map(key => ({ key, t: Math.max(testStone(s, key), +s.stock[key] || 0), fits: PILE[key].size <= coneFit(s), need: PILE[key].size })); }
   const MIN_PILE = 20;   // tonnes: less is not worth a load
@@ -1025,7 +1025,7 @@ const Career = (() => {
     const u = UPGRADES.find(x => x.id === id), C = chainOf(id); if (!u || (LINES[id] && !built(id))) return O('no');
     if (LINES[id] && !isOpen(id)) return O('soon');
     if (CONE_OF.includes(id) && owned(s, id)) return O(CONE_OF[s.up.cone || 0] === id ? 'own' : 'have');
-    if ((HSI_IDS.includes(id) || FINE_IDS.includes(id)) && !hsiOpen()) return O('soon');
+    if (FINE_IDS.includes(id) && !fineOpen()) return O('soon');
     if (owned(s, id)) return O(C && C.slice(C.indexOf(id) + 1).some(x => owned(s, x)) ? 'small' : 'own');
     if (id in SECOND && !isOpen(id)) return O('soon');
     if (id === 'line' && s.up.lines >= 2) return O('own');
@@ -1835,7 +1835,7 @@ const Career = (() => {
 
   return {
     VERSION, KEY, newGame, load, loadInfo, onFail, store, seenNow, wipe, storeShift, loadShift, clearShift, shiftJaw, dateOf, dateStr, month, weather, deposit, depositName, seasonFactor,
-    d95, classify, past, setPast, runAs, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, kindOf, secKind, secName, said, lacks, hsiOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, stockBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
+    d95, classify, past, setPast, runAs, made, coneMade, coarseMode, piles, pilesFor, coneNo, machineToday, coneDay, coneT, coneSize, coneFit, isHsi, kindOf, secKind, secName, said, lacks, fineOpen, hasCone, mixed, PILE, canMake, fits, passing, advise, LATE_MAX, checklist, orderAlert, orderBook, stockBook, dryDay, spotNow, forecast, canFinish, hasOrder, ensureOffer, outlook, stageLoad, plantNow, gyrTonnes, gradingAt, paceT, fillOrders, usable, ALLIN, quality, spotPrice, demand, genOffers, acceptOffer, declineOffer, cancelTerms, cancelContract,
     machineValue, loanLimit, owned, bought, offer, kitOf, kitMissing, kitShare, kitOffer, buyKit, kitId, KIT_OF, PARTS, crewDay, priceOf, ek, grandT, tierPrice, moveCost, starDays, goalSave: () => goalSave, buyUpgrade, buyTier, useCone, sellCone, newLiners, trialOf, trialOpen, giveBack, setCss, gapOff, gapNeeds, coneWorth, coneState, useJaw, sellJaw, jawKept, prim, primNeeds, primFeed, primLife, PRIM_T, spareJaw, pack, unpack, jawWorth, jawState, jawLoss, asJaw, lineJaw, topJaw, truckMax, tierOffer, tierOffers, turnPlates, newPlates, buySpareToggle, newBelts, newGuard, grease, bearingService, plateLife, healthFactor, wornParts,
     endDay, stationPay, lineDay, lineShare, LINES, RUN, takeLoan, repay, repayable, GOALS, goalsOf, checkGoals, goalsAfterShift, bookUsed, bookHeld, bookFull, BOOK, bookMax, moveLosses, nextGoal, goalsDone, LOAN_RATE, LOAN_FEE,
     PAINTS, DECAL_PRICE, cos, buyPaint, buyDecal, tierLook,

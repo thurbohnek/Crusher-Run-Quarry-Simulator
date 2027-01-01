@@ -2865,4 +2865,6 @@ texts: {
 'January 2027': 'Janvier 2027',
 'New sounds': 'De nouveaux sons',
 'Stones, tools and every crusher sound more like the real thing.': 'Les pierres, les outils et tous les concasseurs sonnent plus vrai.',
+'New machine: impact crusher': 'Nouvelle machine : concasseur à percussion',
+'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': "Il projette la pierre contre des plaques d'acier jusqu'à ce qu'elle casse. Trois tailles. Le plus petit coûte moins de la moitié du plus petit concasseur à cône.",
 } });

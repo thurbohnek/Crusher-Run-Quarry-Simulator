@@ -2855,4 +2855,6 @@ texts: {
 'January 2027': 'Enero de 2027',
 'New sounds': 'Sonidos nuevos',
 'Stones, tools and every crusher sound more like the real thing.': 'Las piedras, las herramientas y todas las trituradoras suenan más reales.',
+'New machine: impact crusher': 'Nueva máquina: trituradora de impacto',
+'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.': 'Lanza la piedra contra placas de acero hasta que se rompe. Tres tamaños. La más pequeña cuesta menos de la mitad que la trituradora de cono más pequeña.',
 } });
