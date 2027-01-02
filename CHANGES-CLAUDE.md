@@ -1,5 +1,11 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – svar til spillere, studio-kit 1.4.17 (felles chat, bare main/beta – IKKE live)
+- «Send feedback» sender med en tilfeldig kode som også ligger på telefonen. Studio.grane kan svare på den, og spilleren ser svaret én gang i spillet («Reply from Studio.grane», OK / Write back). Ny modul `replies` i `studio.config.json`.
+- Kortet kommer bare når `canReload()` sier ja: aldri i et skift (heller ikke på pause) eller over rapporten. Tekstene er på alle ni språk. `GV` er `2027-01-02f`. `test/i18n_test.js` stopper på linje 49 (navn på firma), også uten disse endringene: for spillchatten.
+- Personvernsiden har fått et punkt om koden. Testet i nettleser med etterlignet server på 360×640: sendt, vist, lukket, ikke vist igjen.
+- **Må ikke til `live` før databasedelen er lagt inn** (`studio-kit/supabase/migrations/2027-01-02-replies.sql`) og Ørjan har prøvd på beta.
+
 ## 2.1.2027 – klart til slipp: varm motor også på mating 4, og nyhetskort (bare beta til Ørjan sier ja)
 - Mating 4: en stor haug over kjeften som får ligge i ca. 25 s, slår ut motoren. Verktøy starter tida på nytt. Mating 3 er trygt. En blokk som kiler seg fast, varmer ikke motoren før man starter uten å fjerne den.
 - Nyhetskort `2027-01-02b` med fem punkter på ni språk. Punktet om tilbakemelding gjelder alle problemer, ikke bare treghet. Det lover ikke svar før svarfunksjonen i kitet er ute. Gårsdagens står under «1 January 2027».

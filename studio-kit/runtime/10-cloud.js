@@ -110,6 +110,7 @@
     const id=S.store.get('kit.statsId','');let ok=false;
     if(id)try{await C.rpc('studio_delete_my_data',{p_stats_id:id});ok=true;S.store.set('kit.statsId',null);}catch(e){}
     if(!ok)try{await C.rpc('studio_delete_my_data',{});}catch(e){return false;}
+    if(S.replies)try{await S.replies.forget();}catch(e){return false;}   /* (1.4.17) replies and the feedback they belong to */
     S.store.set(K,null);C.s=null;return true;};
 
   if(C.on){

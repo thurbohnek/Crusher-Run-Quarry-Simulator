@@ -99,7 +99,7 @@
   const played=()=>Math.max(vis,(S.play&&S.play.sec&&S.play.sec())||0);
   /* feedback-only games that send their own stats (Dirtshot) set "statsAsk": true and read Studio.stats.enabled() */
   const askOn=()=>auto||cfg.statsAsk===true;
-  const pending=()=>askOn()&&asks()&&!said()&&usable()&&!blocked()&&!document.getElementById('studioStatsAsk');
+  const pending=()=>askOn()&&asks()&&!said()&&usable()&&!blocked()&&!document.getElementById('studioStatsAsk')&&!document.getElementById('studioReply');
   S.ui.statsAskDue=kind=>pending()&&!!kind&&kind!=='loss'&&!S.hook('isPlaying')&&played()>=60;
   S.ui.statsAsk=(force)=>{
     if(document.getElementById('studioStatsAsk'))return;
@@ -151,7 +151,7 @@
   /* ---- "Send feedback" box ---- */
   S.ui=S.ui||{};
   const TX=Object.assign({title:'Send feedback',hint:'What did you like? What was hard, slow or broken? (Please no personal information.)',
-    send:'Send',cancel:'Cancel',thanks:'Thanks! Your feedback was sent.',empty:'Write a few words first.',stats:'Share anonymous play stats'},S.ui.feedbackTexts||{});
+    send:'Send',cancel:'Cancel',thanks:'Thanks! Your feedback was sent.',empty:'Write a few words first.',reply:'We may reply here in the game.',stats:'Share anonymous play stats'},S.ui.feedbackTexts||{});
   S.ui.feedback=()=>{
     if(document.getElementById('studioFeedback'))return;
     Object.assign(TX,S.ui.feedbackTexts||{});
@@ -164,6 +164,7 @@
       +'<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px"><button class="c" style="border:0;border-radius:10px;padding:10px 16px;background:#2a3140;color:#fff;font:700 15px system-ui,sans-serif"></button>'
       +'<button class="s" style="border:0;border-radius:10px;padding:10px 18px;background:#c6ff3d;color:#0E1330;font:800 15px system-ui,sans-serif"></button></div></div>';
     w.querySelector('.t').textContent=TX.title;w.querySelector('.h').textContent=TX.hint;
+    if(S.replies){const r=document.createElement('div');r.textContent=TX.reply;r.style.marginTop='4px';w.querySelector('.h').appendChild(r);}/* its own text, so a game that translates the page finds both */
     w.querySelector('.c').textContent=TX.cancel;w.querySelector('.s').textContent=TX.send;
     const wasPlaying=!!S.hook('isPlaying'),ta=w.querySelector('textarea'),close=()=>{w.remove();if(wasPlaying)S.hook('resume');};w._kitClose=close;
     ['pointerdown','touchstart','mousedown','keydown','keyup'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));
@@ -171,7 +172,7 @@
     w.querySelector('.c').onclick=close;
     ta.addEventListener('input',()=>{w.querySelector('.m').textContent='';});/* the 'write a few words' warning goes away once you type */
     w.querySelector('.s').onclick=()=>{const t=ta.value.trim();if(t.length<2){w.querySelector('.m').textContent=TX.empty;return;}
-      push('feedback',Object.assign({text:t.slice(0,2000),screen:innerWidth+'x'+innerHeight,play:Math.round(vis)},info()),true);flush();close();S.toast(TX.thanks,2600);};
+      push('feedback',Object.assign({text:t.slice(0,2000),screen:innerWidth+'x'+innerHeight,play:Math.round(vis)},info(),S.replies&&!blocked()?{reply:S.replies.code()}:{}),true);flush();close();S.toast(TX.thanks,2600);};
     if(wasPlaying)S.hook('pause');document.body.appendChild(w);setTimeout(()=>{try{ta.focus();}catch(e){}},50);
   };
 })();
