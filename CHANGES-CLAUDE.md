@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – svar til spillere: prøvd i spillet (spillchatten, bare test, spillet er uendret)
+- Ny `test/replies_test.js`: hele veien fra tilbakemelding til kort i det ferdige bygget, på engelsk og tysk, med etterlignet server. Mangler databasedelen, vises ingenting, og spillet går som før.
+- Databasedelen var ikke lagt inn kl. 03:10 (sjekket i Supabase). Den må på plass før `main` slippes til `live`.
+- `26d18b8` er siste versjon uten svarfunksjonen, hvis resten skal ut først.
+
 ## 2.1.2027 – svar til spillere, studio-kit 1.4.17 (felles chat, bare main/beta – IKKE live)
 - «Send feedback» sender med en tilfeldig kode som også ligger på telefonen. Studio.grane kan svare på den, og spilleren ser svaret én gang i spillet («Reply from Studio.grane», OK / Write back). Ny modul `replies` i `studio.config.json`.
 - Kortet kommer bare når `canReload()` sier ja: aldri i et skift (heller ikke på pause) eller over rapporten. Tekstene er på alle ni språk. `GV` er `2027-01-02f`. `test/i18n_test.js` stopper på linje 49 (navn på firma), også uten disse endringene: for spillchatten.
