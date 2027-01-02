@@ -310,7 +310,7 @@ texts: {
 'Help': 'Hilfe', 'Show the tips again': 'Tipps wieder zeigen', 'Resets the one-time tips and the guided tour. Your milestones stay.': 'Setzt die einmaligen Tipps und die Einführung zurück. Deine Meilensteine bleiben.',
 'Save': 'Spielstand', 'Delete company': 'Firma löschen', 'Removes {r0} and everything it owns. Cannot be undone.': 'Löscht {r0} mit allem, was dazugehört. Das lässt sich nicht rückgängig machen.',
 'Backup': 'Sicherung', 'Backup and restore code': 'Sicherung und Code', 'Your company is backed up with a restore code, so you can move it to a new phone.': 'Deine Firma wird mit einem Code gesichert, damit kannst du sie auf ein neues Handy mitnehmen.',
-'Feedback': 'Rückmeldung', 'Send feedback': 'Rückmeldung senden', 'Share anonymous play stats: on': 'Anonyme Spieldaten teilen: an', 'Share anonymous play stats: off': 'Anonyme Spieldaten teilen: aus',
+'Feedback': 'Rückmeldung', 'Chat with Studio.grane': 'Chat mit Studio.grane', 'Share anonymous play stats: on': 'Anonyme Spieldaten teilen: an', 'Share anonymous play stats: off': 'Anonyme Spieldaten teilen: aus',
 'Tell us what is too hard, too slow or broken. The anonymous play stats (no name) help us balance the game. See the ¦privacy policy¦.': 'Sag uns, was zu schwer, zu langsam oder kaputt ist. Die anonymen Spieldaten (ohne Namen) helfen uns, das Spiel abzustimmen. Siehe ¦Datenschutz¦.',
 'About': 'Über das Spiel', 'Crusher Run: Quarry Simulator · version {r0}': 'Crusher Run: Quarry Simulator · Version {r0}', 'Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com': 'Code, Grafik, Ton und Texte dürfen ohne schriftliche Erlaubnis nicht kopiert, verändert oder verbreitet werden. Kontakt: studio.grane@gmail.com',
 'You should hear two short notes. If not, turn up the media volume.': 'Du solltest zwei kurze Töne hören. Wenn nicht, dreh die Medienlautstärke hoch.', 'You should hear two short notes. If not, turn up the media volume on your phone.': 'Du solltest zwei kurze Töne hören. Wenn nicht, dreh die Medienlautstärke am Handy hoch.',
@@ -512,7 +512,7 @@ texts: {
 
 // ---------- the studio kit's own dialogs and messages (their English comes from studio-kit/runtime) ----------
 'Help us make the game better?': 'Hilfst du uns, das Spiel zu verbessern?', 'Share anonymous play stats – how long you play, how far you get and crash reports. No name, no ad ID. You can change this any time in Settings.': 'Teile anonyme Spieldaten – wie lange du spielst, wie weit du kommst und Absturzberichte. Kein Name, keine Werbe-ID. Du kannst das jederzeit in den Optionen ändern.', 'Yes, share': 'Ja, teilen', 'No thanks': 'Nein danke', 'Privacy policy': 'Datenschutz',
-'You can read this again under Send feedback.': 'Du findest sie unter „Rückmeldung senden“ wieder.',
+'You can read this again under Chat with Studio.grane.': 'Du findest sie unter „Chat mit Studio.grane“ wieder.',
 'Reply from Studio.grane': 'Antwort von Studio.grane',
 'Write back': 'Zurückschreiben',
 'We may reply here in the game.': 'Vielleicht antworten wir dir hier im Spiel.',
@@ -2005,7 +2005,7 @@ texts: {
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Der Regen rauscht nicht mehr, und im Büro und in der Pause ist es still.',
 '1 January 2027': '1. Januar 2027',
 'The studio can answer you now': 'Das Studio kann dir jetzt antworten',
-'Write to us with Send feedback in Settings. Tell us everything on your mind, praise and criticism alike. We take it all with an open heart, and our answer comes to you here in the game.': 'Schreib uns über das Feedback in den Einstellungen. Sag uns alles, was dir auf dem Herzen liegt, Lob genauso wie Kritik. Wir nehmen alles mit offenem Herzen an, und unsere Antwort kommt hier im Spiel zu dir.',
+'Write to us in Settings, under Chat with Studio.grane. Tell us everything on your mind, praise and criticism alike. We take it all with an open heart, and our answer comes to you here in the game.': 'Schreib uns in den Einstellungen unter „Chat mit Studio.grane“. Sag uns alles, was dir auf dem Herzen liegt, Lob genauso wie Kritik. Wir nehmen alles mit offenem Herzen an, und unsere Antwort kommt hier im Spiel zu dir.',
 'The morning load fits your blast plan': 'Die Morgenladung passt zu deinem Sprengplan',
 'A fine blast now gives fine stone at the start of the day too, and what was left yesterday is the same stone today.': 'Eine feine Sprengung gibt jetzt auch am Morgen feines Gestein, und was gestern liegen blieb, ist heute noch dasselbe Gestein.',
 } });

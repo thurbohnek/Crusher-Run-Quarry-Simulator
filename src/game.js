@@ -13,7 +13,7 @@
   const W = 720, STEP = 1 / 120; let H = 1280;   // H: the board's height in units, set by resize (tall phones: up to 1656)
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
-  const GV = '2027-01-02i';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
+  const GV = '2027-01-02j';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
   const PAY_PID = 'crusher_pay2x';
   const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
   // Head Start (docs/HEAD-START.md): machines and Double Pay in one. Two products, since a store cannot take off what was paid before: HSU is for those who have Double Pay
@@ -1436,7 +1436,7 @@
   const NEWS_ID = '2027-01-02c';
   const NEWS = [
     { when: 'New in this update', items: [
-      ['The studio can answer you now', 'Write to us with Send feedback in Settings. Tell us everything on your mind, praise and criticism alike. We take it all with an open heart, and our answer comes to you here in the game.'],
+      ['The studio can answer you now', 'Write to us in Settings, under Chat with Studio.grane. Tell us everything on your mind, praise and criticism alike. We take it all with an open heart, and our answer comes to you here in the game.'],
       ['The motor can get too hot', 'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it must cool for 15 minutes.'],
       ['Teeth last longer', 'The teeth of the jaw crush well until they are nearly worn out.'],
       ['The morning load fits your blast plan', 'A fine blast now gives fine stone at the start of the day too, and what was left yesterday is the same stone today.'],
@@ -1518,6 +1518,7 @@
     const opens = (k, name, now, more) => { const on = setOpen === k; return `${lineBtn('set', k, on, `<span><b>${name}</b></span><em>${on ? 'Close' : now}</em>`, 'lrow')}${on ? `<div class="wsx">${more}</div>` : ''}`; };
     const pick = (at, on, t) => `<button class="btn sm ${on ? 'sel' : ''}" ${at} aria-pressed="${!!on}">${t}</button>`, vib = !(save && save.haptics === false), stat = kit && kit.stats && kit.stats.enabled(), POS = [['auto', 'Automatic'], ['side', 'On the side'], ['under', 'Under the crusher']];
     return `<div class="list">
+      ${kit && kit.ui && kit.ui.feedback ? '<button class="lrow" id="sFb"><span><b><span translate="no">💬 </span><span>Chat with Studio.grane</span></b></span><em aria-hidden="true">›</em></button>' : ''}
       ${row('snd', 'Sound', sw('sSnd', snd, snd ? 'Sound on' : 'Sound off'), '<div class="row"><button class="btn sm" id="sTest">Test sound</button></div><p id="sndSt2"></p>')}
       ${opens('lang', '🌐 Language', `<span translate="no">${(I18N.list.find(l => l[0] === I18N.lang) || ['', ''])[1].replace(/ \(.*/, '')}</span>`, langRow())}
       ${save ? opens('speed', 'Game speed', two ? '2× speed' : 'Normal', `<div class="row">${pick('data-sp="1"', !two, 'Normal')}${pick('data-sp="2"', two, '2× speed')}</div><p>You can also switch with the 1×/2× button at the top during a shift.</p>`) : ''}
@@ -1536,7 +1537,6 @@
       ${save ? row('tips', 'Tips and guided tour', go('sTut', 'Show again'), '<p>Resets the one-time tips and the guided tour. Your milestones stay.</p>') : ''}
       ${save ? econSettingsHTML(opens) : ''}
       ${kit && kit.ui && kit.ui.cloud && kit.cloud && kit.cloud.on ? row('cloud', 'Backup', go('sCloud', 'Open'), '<p>Your company is backed up with a restore code, so you can move it to a new phone.</p>') : ''}
-      ${kit && kit.ui && kit.ui.feedback ? row('fb', 'Feedback', go('sFb', 'Write'), '<p>Tell us what is too hard, too slow or broken.</p>') : ''}
       ${kit && kit.stats ? row('stats', 'Share anonymous play stats', sw('sStats', stat, stat ? 'Share anonymous play stats: on' : 'Share anonymous play stats: off'), `<p>The anonymous play stats (no name) help us balance the game. ${priv}</p>`) : ''}
       ${opens('about', 'About', GAME_VERSION, `<p id="sAbout">Crusher Run: Quarry Simulator · version ${GAME_VERSION}${betaOn() ? ' · beta' : ''}<br>© 2026 Studio.grane. All rights reserved.<br>Code, graphics, sound and text may not be copied, modified or distributed without written permission. Contact: studio.grane@gmail.com</p><p>${priv}</p>`)}
       ${save ? opens('del', 'Delete company', '›', `<p id="sDelTxt">Removes ${esc(save.company)} and everything it owns. Cannot be undone.</p><div class="row"><button class="btn sm" id="sDel" style="border-color:var(--red)">Delete company</button></div>`) : ''}</div>`;
@@ -2019,7 +2019,7 @@
   // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the root screens (the
   // title screen, the office overview, the bankrupt screen, "Shift interrupted" and the finale's rank screen) let the app
   // go to the background, and only on a second press within 2 s: the first one says "Press back again to leave".
-  const kitDlg = () => ['studioCloud', 'studioFeedback', 'studioStatsAsk', 'studioCompare', 'studioTiny'].some(id => { const e = $(id); return e && e.style.display !== 'none'; });
+  const kitDlg = () => ['studioCloud', 'studioReply', 'studioFeedback', 'studioStatsAsk', 'studioCompare', 'studioTiny'].some(id => { const e = $(id); return e && e.style.display !== 'none'; });
   let backT = 0, leaveT = 0, leaveK = '';
   const LEAVE_MS = 2000;
   function androidBack() {
@@ -3085,6 +3085,10 @@
     Studio.hooks.isPlaying = () => mode === 'shift' && !paused;
     Studio.hooks.canReload = () => mode !== 'shift' && mode !== 'report' && mode !== 'finale';   // a quiet live update never cuts off a paused shift or its report
     Studio.hooks.pause = () => { if (mode === 'shift') { checkpoint(); if (!paused) pauseMenu(); } };   // the app goes to the background (Capacitor 'pause') or an ad shows
+    // a reply to the player's feedback may come in the middle of a shift (Ørjan 2.1.2027): everything stands still behind the card, and goes on with OK.
+    // Not over the report or the finale. A shift that was paused already, or has a question open, stays as it was.
+    let held = false; Studio.hooks.canShowReply = () => mode !== 'report' && mode !== 'finale' && !adOn;
+    Studio.hooks.replyHold = (on) => { if (on) { held = mode === 'shift' && !paused; if (held) { checkpoint(); staHelp(false); staTapEnd(); paused = true; } } else if (held) { held = false; paused = false; } };
     Studio.hooks.back = androidBack;
     /* (12.12) gv = which live build is running (the app version alone does not tell) */
     const now = () => ({ mode, gv: GV, at: st ? st.id : save ? Career.machineToday(save) : '', ...fpsInfo(), look: Look.on ? 'new' : 'classic', gl: I18N.lang });   // look, gl: the graphics and the language in use, so one can see who plays with what

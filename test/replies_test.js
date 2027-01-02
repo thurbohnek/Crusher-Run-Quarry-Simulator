@@ -1,5 +1,5 @@
 // Replies to feedback, the whole way in the real build with a mocked server: nothing asked before feedback, a code goes along,
-// no card during a shift or a pause, the card once in the office, and a server without the function (404) does no harm.
+// no card while canShowReply says no, the card once in the office, and a server without the function (404) does no harm.
 const { chromium } = require('playwright'), fs = require('fs'); let bad = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
 (async () => {
@@ -22,9 +22,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     await p.fill('#studioFeedback textarea', 'The game is slow'); await p.evaluate(() => document.querySelector('#studioFeedback .s').click()); await p.waitForTimeout(800); await p.evaluate(() => Studio.kitBack());
     const code = await p.evaluate(() => Studio.replies.codes()[0]); ok(/^[0-9a-f]{40}$/.test(code || ''), 'a code is kept on the phone');
     ok((sent.join() + JSON.stringify(rpc)).includes(code), 'the same code goes along with the message');
-    await p.evaluate(() => { window.__c = Studio.hooks.canReload; Studio.hooks.canReload = () => false; }); await p.evaluate(() => Studio.replies.check(true)); await p.waitForTimeout(2500);
+    await p.evaluate(() => { window.__c = Studio.hooks.canShowReply; Studio.hooks.canShowReply = () => false; }); await p.evaluate(() => Studio.replies.check(true)); await p.waitForTimeout(2500);
     ok(!await p.$('#studioReply'), 'no card while the game says no');
-    await p.evaluate(() => { Studio.hooks.canReload = window.__c; }); await p.waitForTimeout(2500);
+    await p.evaluate(() => { Studio.hooks.canShowReply = window.__c; }); await p.waitForTimeout(2500);
     if (dead) ok(!await p.$('#studioReply'), 'no card, and the game goes on');
     else { ok(!!await p.$('#studioReply') && !await p.$('#studioReply img'), 'the card comes, as text only'); await p.waitForTimeout(900);
       if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + lang + '.png' });

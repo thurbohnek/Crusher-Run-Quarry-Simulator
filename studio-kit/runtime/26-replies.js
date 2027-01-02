@@ -3,7 +3,9 @@
    that code (SQL: select public.studio_reply(<studio_events.id>, 'Thank you …')); the answer is shown once in the game.
    No account, no e-mail, no yes to stats. Nothing is made or asked for before the player has sent feedback.
    When the card may come:  Studio.hooks.canShowReply = () => true/false. Without it: not while hooks.isPlaying() and only
-   when hooks.canReload() allows it. A game whose isPlaying() is nearly always true (Molten) must set canShowReply.
+   when hooks.canReload() allows it. A game that wants the card in the middle of play
+   (Ørjan 2.1.2027) says yes here; the kit then calls hooks.replyHold(true) and, when the card is gone, replyHold(false), or without it
+   the ordinary hooks.pause() / hooks.resume().
    Never on top of another kit dialog, the intro or an ad. Texts: Studio.ui.replyTexts = {title, ok, again, hint}.
    (1.4.19) The last 30 messages, the player's own and ours, stay on the phone; the feedback box shows them like a chat. */
 (function(){
@@ -29,7 +31,7 @@
     sent(text){add({me:1,text:String(text),t:Date.now()});}};
   const add=x=>{if(x.id&&R.all().some(y=>y.id===x.id))return;S.store.setJson(LOG,R.all().concat(x).slice(-30));if(R.onlog)R.onlog();};
   const keep=r=>add({id:r.id,text:String(r.text||'').slice(0,1000),t:Date.parse(r.created_at)||Date.now()});
-  const TX=()=>Object.assign({title:'Reply from Studio.grane',ok:'OK',again:'Write back',hint:'You can read this again under Send feedback.'},(S.ui&&S.ui.replyTexts)||{});
+  const TX=()=>Object.assign({title:'Reply from Studio.grane',ok:'OK',again:'Write back',hint:'You can read this again under Chat with Studio.grane.'},(S.ui&&S.ui.replyTexts)||{});
   const wait=[];let busy=false,at=0;
   const DIALOGS=['studioReply','studioStatsAsk','studioFeedback','studioOffer','studioCompare','studioCloud'];
   const free=()=>{if(document.hidden||(S.intro&&S.intro.active)||(S.ads&&S.ads.busy)||DIALOGS.some(id=>document.getElementById(id)))return false;
@@ -41,7 +43,7 @@
     /* kept before it is shown: also when the app is closed with the card up */
     const text=String(r.text||'').slice(0,1000),T=TX();
     keep(r);
-    const w=document.createElement('div'),born=performance.now(),was=!!S.hook('isPlaying');w.id='studioReply';R.open=r.id;
+    const w=document.createElement('div'),born=performance.now(),was=!!S.hook('isPlaying'),hold=typeof S.hooks.replyHold==='function';w.id='studioReply';R.open=r.id;
     w.style.cssText='position:fixed;inset:0;z-index:2147483100;background:rgba(5,7,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;font:500 16px/1.45 system-ui,sans-serif';
     w.innerHTML='<div style="background:#151a24;color:#eef1f6;border-radius:16px;max-width:440px;width:100%;max-height:80vh;overflow:auto;padding:18px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.5)">'
       +'<div class="t" style="font-weight:800;font-size:19px;margin-bottom:8px"></div><div class="x" style="white-space:pre-wrap;overflow-wrap:anywhere"></div><div class="h" style="opacity:.7;font-size:13px;margin-top:12px"></div>'
@@ -51,15 +53,17 @@
     w.querySelector('.b').textContent=T.again;w.querySelector('.o').textContent=T.ok;
     ['pointerdown','touchstart','mousedown','keydown','keyup','click'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));
     /* whoever was already tapping in the game must not close it unseen: nothing closes it for the first 0.8 s, and never a tap beside it */
-    const close=()=>{if(performance.now()-born<800||!w.parentNode)return false;w.remove();read(r.id);if(was)S.hook('resume');return true;};
+    const close=()=>{if(performance.now()-born<800||!w.parentNode)return false;w.remove();read(r.id);if(hold)S.hook('replyHold',false);else if(was)S.hook('resume');return true;};
     w._kitClose=close;w.querySelector('.o').onclick=close;
     w.querySelector('.b').onclick=()=>{if(close()&&S.ui&&S.ui.feedback)S.ui.feedback();};
-    if(was)S.hook('pause');document.body.appendChild(w);}
+    if(hold)S.hook('replyHold',true);else if(was)S.hook('pause');document.body.appendChild(w);}
   /* an answer that comes while the chat is open goes straight into it */
   R.show=()=>{if(wait.length&&!document.hidden&&document.getElementById('studioFeedback')){const r=wait.shift();keep(r);read(r.id);return;}
     if(wait.length&&free())show(wait.shift());};
+  /* how often to ask: 20 s with the chat open, 1 min the first day after the player wrote something we have not answered, otherwise 10 min */
+  const gap=()=>{if(document.getElementById('studioFeedback'))return 2e4;const l=R.all().pop();return l&&l.me&&Date.now()-l.t<864e5?6e4:6e5;};
   R.check=async force=>{
-    if(busy||!usable()||!codes().length||navigator.onLine===false||document.hidden||(!force&&Date.now()-at<(document.getElementById('studioFeedback')?2e4:6e5)))return 0;   /* every 20 s with the chat open, otherwise every 10 min */
+    if(busy||!usable()||!codes().length||navigator.onLine===false||document.hidden||(!force&&Date.now()-at<gap()))return 0;
     busy=true;at=Date.now();
     try{const a=await call('studio_my_replies')||[],s=seen();
       for(const r of a){if(s.includes(r.id)){call('studio_reply_read',{p_id:r.id}).catch(()=>{});continue;}

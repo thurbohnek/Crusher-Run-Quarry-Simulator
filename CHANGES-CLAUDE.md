@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – «Chat with Studio.grane», og svaret kommer midt i spillet, studio-kit 1.4.20 (felles chat, bare main/beta – IKKE live)
+- «Send feedback» heter nå «Chat with Studio.grane» og ligger øverst i Settings (Ørjans ønske).
+- Et svar kommer som kort midt på skjermen også mens man spiller, og spillet står stille bak (`hooks.canShowReply`, `hooks.replyHold`/`pause`). Spillet spør hvert minutt det første døgnet etter en melding, ellers hvert tiende.
+
 ## 2.1.2027 – Send feedback er en chat, studio-kit 1.4.19 (felles chat, bare main/beta – IKKE live)
 - Spillerens meldinger til høyre, våre svar til venstre, skrivefeltet nederst. Erstatter knappen «Replies from Studio.grane» fra 1.4.18. Boksen blir stående etter Send, og lukkes med ✕.
 - De 30 siste meldingene ligger på telefonen. Et svar som kommer mens boksen er åpen, legger seg rett i chatten.

@@ -150,7 +150,7 @@
 
   /* ---- "Send feedback" box ---- */
   S.ui=S.ui||{};
-  const TX=Object.assign({title:'Send feedback',hint:'What did you like? What was hard, slow or broken? (Please no personal information.)',
+  const TX=Object.assign({title:'Chat with Studio.grane',hint:'What did you like? What was hard, slow or broken? (Please no personal information.)',
     send:'Send',cancel:'Cancel',thanks:'Thanks! Your feedback was sent.',empty:'Write a few words first.',reply:'We may reply here in the game.',stats:'Share anonymous play stats'},S.ui.feedbackTexts||{});
   S.ui.feedback=()=>{
     if(document.getElementById('studioFeedback'))return;
