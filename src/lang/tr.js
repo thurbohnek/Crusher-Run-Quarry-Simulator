@@ -2843,7 +2843,7 @@ texts: {
 'The teeth of the jaw crush well until they are nearly worn out.': 'Çenenin dişleri neredeyse tamamen aşınana kadar iyi kırar.',
 'A quieter quarry': 'Daha sessiz bir ocak',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Yağmur artık tıslamıyor, ofiste ve duraklatınca ses yok.',
-'Is the game slow on your phone?': 'Oyun telefonunda yavaş mı?',
-'Send feedback from Settings while it is slow. How fast the game runs is now sent along, so we can find out why.': 'Yavaşken Ayarlar’dan geri bildirim gönder. Oyunun hızı da artık birlikte gönderiliyor, böylece nedenini bulabiliriz.',
+'Is something wrong, or slow?': 'Bir şey ters mi gidiyor ya da yavaş mı?',
+'Tell us with Send feedback in Settings, best while it happens. How fast the game runs is now sent along, so we can find out why.': 'Ayarlar’daki geri bildirimle bize yaz, en iyisi sorun sürerken. Oyunun hızı da artık birlikte gönderiliyor, böylece nedenini bulabiliriz.',
 '1 January 2027': '1 Ocak 2027',
 } });

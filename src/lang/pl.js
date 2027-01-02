@@ -2893,7 +2893,7 @@ texts: {
 'The teeth of the jaw crush well until they are nearly worn out.': 'Zęby szczęki dobrze kruszą, aż prawie się zużyją.',
 'A quieter quarry': 'Spokojniejszy kamieniołom',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Deszcz już nie syczy, a w biurze i podczas pauzy jest cicho.',
-'Is the game slow on your phone?': 'Gra działa wolno na twoim telefonie?',
-'Send feedback from Settings while it is slow. How fast the game runs is now sent along, so we can find out why.': 'Wyślij opinię z Ustawień, gdy gra działa wolno. Teraz dołączamy do niej szybkość gry, żeby znaleźć przyczynę.',
+'Is something wrong, or slow?': 'Coś nie działa albo działa wolno?',
+'Tell us with Send feedback in Settings, best while it happens. How fast the game runs is now sent along, so we can find out why.': 'Napisz do nas przez opinię w Ustawieniach, najlepiej w chwili, gdy to się dzieje. Teraz dołączamy do niej szybkość gry, żeby znaleźć przyczynę.',
 '1 January 2027': '1 stycznia 2027',
 } });

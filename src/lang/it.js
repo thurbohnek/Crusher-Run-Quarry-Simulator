@@ -2887,7 +2887,7 @@ texts: {
 'The teeth of the jaw crush well until they are nearly worn out.': 'I denti della mascella frantumano bene finché non sono quasi consumati.',
 'A quieter quarry': 'Una cava più tranquilla',
 'The rain no longer hisses, and it is silent in the office and during a pause.': "La pioggia non sibila più, e in ufficio e in pausa c'è silenzio.",
-'Is the game slow on your phone?': 'Il gioco è lento sul tuo telefono?',
-'Send feedback from Settings while it is slow. How fast the game runs is now sent along, so we can find out why.': 'Invia un commento dalle Impostazioni mentre è lento. Ora viene inviata anche la velocità del gioco, così possiamo capire perché.',
+'Is something wrong, or slow?': 'Qualcosa non va, o è lento?',
+'Tell us with Send feedback in Settings, best while it happens. How fast the game runs is now sent along, so we can find out why.': 'Diccelo con un commento dalle Impostazioni, meglio mentre succede. Ora viene inviata anche la velocità del gioco, così possiamo capire perché.',
 '1 January 2027': '1 gennaio 2027',
 } });

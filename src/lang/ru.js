@@ -2895,7 +2895,7 @@ texts: {
 'The teeth of the jaw crush well until they are nearly worn out.': 'Зубья щеки хорошо дробят, пока почти не сотрутся.',
 'A quieter quarry': 'В карьере стало тише',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Дождь больше не шипит, а в офисе и на паузе тихо.',
-'Is the game slow on your phone?': 'Игра тормозит на твоём телефоне?',
-'Send feedback from Settings while it is slow. How fast the game runs is now sent along, so we can find out why.': 'Отправь отзыв из настроек, пока она тормозит. Теперь вместе с ним уходит скорость игры, чтобы мы нашли причину.',
+'Is something wrong, or slow?': 'Что-то не так или тормозит?',
+'Tell us with Send feedback in Settings, best while it happens. How fast the game runs is now sent along, so we can find out why.': 'Напиши нам отзыв в настройках, лучше всего прямо в этот момент. Теперь вместе с ним уходит скорость игры, чтобы мы нашли причину.',
 '1 January 2027': '1 января 2027',
 } });
