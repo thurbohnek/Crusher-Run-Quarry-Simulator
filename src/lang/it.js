@@ -2884,7 +2884,7 @@ texts: {
 'Mind the heap over the jaw': 'Occhio al mucchio sopra il frantoio',
 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.': "Con l'alimentatore a 5 il frantoio si riempie troppo in fretta. A 4 non lasciare a lungo un mucchio grande. A 3 sei al sicuro.",
 'Teeth last longer': 'I denti durano di più',
-'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.': 'I denti della mascella frantumano bene finché non sono quasi consumati. Quelli nuovi si vedono appena inizia il turno.',
+'The teeth of the jaw crush well until they are nearly worn out.': 'I denti della mascella frantumano bene finché non sono quasi consumati.',
 'A quieter quarry': 'Una cava più tranquilla',
 'The rain no longer hisses, and it is silent in the office and during a pause.': "La pioggia non sibila più, e in ufficio e in pausa c'è silenzio.",
 'Is the game slow on your phone?': 'Il gioco è lento sul tuo telefono?',

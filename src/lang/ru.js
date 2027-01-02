@@ -2892,7 +2892,7 @@ texts: {
 'Mind the heap over the jaw': 'Следи за кучей над дробилкой',
 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.': 'Когда питатель на 5, дробилка переполняется быстрее. На 4 не оставляй большую кучу надолго. На 3 всё безопасно.',
 'Teeth last longer': 'Зубья служат дольше',
-'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.': 'Зубья щеки хорошо дробят, пока почти не сотрутся. Новые зубья видны сразу, как начинается смена.',
+'The teeth of the jaw crush well until they are nearly worn out.': 'Зубья щеки хорошо дробят, пока почти не сотрутся.',
 'A quieter quarry': 'В карьере стало тише',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Дождь больше не шипит, а в офисе и на паузе тихо.',
 'Is the game slow on your phone?': 'Игра тормозит на твоём телефоне?',

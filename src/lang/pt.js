@@ -2885,7 +2885,7 @@ texts: {
 'Mind the heap over the jaw': 'Cuidado com o monte sobre o britador',
 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.': 'Com o alimentador em 5, o britador enche demais mais rápido. Em 4, não deixe um monte grande por muito tempo. Em 3 você está seguro.',
 'Teeth last longer': 'Os dentes duram mais',
-'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.': 'Os dentes da mandíbula trituram bem até quase se gastarem. Os novos aparecem assim que o turno começa.',
+'The teeth of the jaw crush well until they are nearly worn out.': 'Os dentes da mandíbula trituram bem até quase se gastarem.',
 'A quieter quarry': 'Uma pedreira mais tranquila',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'A chuva não chia mais, e há silêncio no escritório e na pausa.',
 'Is the game slow on your phone?': 'O jogo está lento no seu celular?',

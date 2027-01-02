@@ -2890,7 +2890,7 @@ texts: {
 'Mind the heap over the jaw': 'Uważaj na stertę nad kruszarką',
 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.': 'Gdy podajnik jest na 5, kruszarka szybciej się przepełnia. Na 4 nie zostawiaj dużej sterty na długo. Na 3 nic nie grozi.',
 'Teeth last longer': 'Zęby starczają na dłużej',
-'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.': 'Zęby szczęki dobrze kruszą, aż prawie się zużyją. Nowe zęby widać od razu na początku zmiany.',
+'The teeth of the jaw crush well until they are nearly worn out.': 'Zęby szczęki dobrze kruszą, aż prawie się zużyją.',
 'A quieter quarry': 'Spokojniejszy kamieniołom',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Deszcz już nie syczy, a w biurze i podczas pauzy jest cicho.',
 'Is the game slow on your phone?': 'Gra działa wolno na twoim telefonie?',

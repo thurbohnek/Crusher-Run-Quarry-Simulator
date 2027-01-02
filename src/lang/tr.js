@@ -2840,7 +2840,7 @@ texts: {
 'Mind the heap over the jaw': 'Kırıcının üstündeki yığına dikkat et',
 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.': 'Besleyici 5’teyken kırıcı daha çabuk dolup taşar. 4’te büyük bir yığını uzun süre bırakma. 3’te güvendesin.',
 'Teeth last longer': 'Dişler daha uzun dayanıyor',
-'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.': 'Çenenin dişleri neredeyse tamamen aşınana kadar iyi kırar. Yeni dişler vardiya başlar başlamaz görünür.',
+'The teeth of the jaw crush well until they are nearly worn out.': 'Çenenin dişleri neredeyse tamamen aşınana kadar iyi kırar.',
 'A quieter quarry': 'Daha sessiz bir ocak',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Yağmur artık tıslamıyor, ofiste ve duraklatınca ses yok.',
 'Is the game slow on your phone?': 'Oyun telefonunda yavaş mı?',

@@ -1998,7 +1998,7 @@ texts: {
 'Mind the heap over the jaw': 'Achte auf den Haufen über dem Brecher',
 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.': 'Steht der Aufgeber auf 5, wird der Brecher schneller zu voll. Bei 4 lass einen großen Haufen nicht lange liegen. Bei 3 bist du sicher.',
 'Teeth last longer': 'Die Zähne halten länger',
-'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.': 'Die Zähne des Brechers arbeiten gut, bis sie fast abgenutzt sind. Neue Zähne siehst du sofort, wenn die Schicht beginnt.',
+'The teeth of the jaw crush well until they are nearly worn out.': 'Die Zähne des Brechers arbeiten gut, bis sie fast abgenutzt sind.',
 'A quieter quarry': 'Ein ruhigerer Steinbruch',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'Der Regen rauscht nicht mehr, und im Büro und in der Pause ist es still.',
 'Is the game slow on your phone?': 'Läuft das Spiel auf deinem Handy langsam?',

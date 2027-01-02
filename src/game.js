@@ -13,7 +13,7 @@
   const W = 720, STEP = 1 / 120; let H = 1280;   // H: the board's height in units, set by resize (tall phones: up to 1656)
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
-  const GV = '2027-01-02c';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
+  const GV = '2027-01-02d';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
   const PAY_PID = 'crusher_pay2x';
   const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
   // Head Start (docs/HEAD-START.md): machines and Double Pay in one. Two products, since a store cannot take off what was paid before: HSU is for those who have Double Pay
@@ -1438,7 +1438,7 @@
     { when: 'New in this update', items: [
       ['The motor can get too hot', 'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it must cool for 15 minutes.'],
       ['Mind the heap over the jaw', 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.'],
-      ['Teeth last longer', 'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.'],
+      ['Teeth last longer', 'The teeth of the jaw crush well until they are nearly worn out.'],
       ['A quieter quarry', 'The rain no longer hisses, and it is silent in the office and during a pause.'],
       ['Is the game slow on your phone?', 'Send feedback from Settings while it is slow. How fast the game runs is now sent along, so we can find out why.']
     ] },

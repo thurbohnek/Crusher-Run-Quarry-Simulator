@@ -2894,7 +2894,7 @@ texts: {
 'Mind the heap over the jaw': 'Attention au tas au-dessus du concasseur',
 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.': 'Avec l’alimentateur à 5, le concasseur déborde plus vite. À 4, ne laisse pas un gros tas trop longtemps. À 3, tu ne risques rien.',
 'Teeth last longer': 'Les dents durent plus longtemps',
-'The teeth of the jaw crush well until they are nearly worn out. New teeth can be seen as soon as the shift starts.': 'Les dents de la mâchoire concassent bien jusqu’à ce qu’elles soient presque usées. Les neuves se voient dès le début du poste.',
+'The teeth of the jaw crush well until they are nearly worn out.': 'Les dents de la mâchoire concassent bien jusqu’à ce qu’elles soient presque usées.',
 'A quieter quarry': 'Une carrière plus calme',
 'The rain no longer hisses, and it is silent in the office and during a pause.': 'La pluie ne siffle plus, et c’est le silence au bureau et pendant la pause.',
 'Is the game slow on your phone?': 'Le jeu est lent sur ton téléphone ?',
