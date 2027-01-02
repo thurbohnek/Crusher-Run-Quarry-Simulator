@@ -5,6 +5,7 @@
 #   ACTION=upload  : upload AAB (AAB=path) to TRACK with release notes (NOTES_FILE json {lang: text}); STATUS completed|draft
 #   ACTION=promote : copy the newest release on FROM_TRACK to TRACK (e.g. alpha -> production), optional ROLLOUT 0.2 = 20 %
 #   ACTION=tablet  : replace the 7" and 10" tablet screenshots in every listing language with TABLET_DIR/*.jpg|png (sorted)
+#   ACTION=images  : replace the phone screenshots (phone-N.png) and feature graphic (feature-*.png) from IMAGES_DIR (store/play)
 #   ACTION=readlisting : save the current store texts of every language to out/listing-now.json (artifact)
 #   ACTION=listing : update store texts from LISTING_FILE json {lang: {title, shortDescription, fullDescription}}
 import os, json, sys
@@ -74,6 +75,18 @@ elif A == 'tablet':
                 api.images().upload(packageName=PKG, editId=eid, language=lang, imageType=kind,
                                     media_body=MediaFileUpload(f, mimetype='image/png' if f.endswith('.png') else 'image/jpeg')).execute()
         note(f'{lang}: {len(files)} tablet screenshots (7" and 10")')
+    commit = True
+elif A == 'images':   # (23.12) phone screenshots (phone-1.png ...) and the feature graphic, every listing language
+    d = os.environ.get('IMAGES_DIR', 'store/play'); import re
+    ph = sorted((f for f in os.listdir(d) if re.match(r'phone-\d+\.(png|jpe?g)$', f)), key=lambda f: int(re.findall(r'\d+', f)[0]))[:8]
+    ft = [f for f in os.listdir(d) if f.startswith('feature-')][:1]
+    mt = lambda f: 'image/png' if f.endswith('.png') else 'image/jpeg'
+    for lang in [l['language'] for l in api.listings().list(packageName=PKG, editId=eid).execute().get('listings', [])]:
+        for kind, files in (('phoneScreenshots', ph), ('featureGraphic', ft)):
+            if not files: continue
+            api.images().deleteall(packageName=PKG, editId=eid, language=lang, imageType=kind).execute()
+            for f in files: api.images().upload(packageName=PKG, editId=eid, language=lang, imageType=kind, media_body=MediaFileUpload(os.path.join(d, f), mimetype=mt(f))).execute()
+        note(f'{lang}: {len(ph)} phone screenshots, {len(ft)} feature graphic')
     commit = True
 if commit:
     try:

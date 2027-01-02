@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – nye butikkbilder og filmer med ny grafikk (felles chat, etter Ørjans ja)
+- App Store: 7 skjermbilder og ny App Preview (`.github/asc/media`). Google Play: 7 telefonbilder og toppbilde (`store/play`), ny film til YouTube (`store/play/youtube-promo.mp4`).
+- `studio-kit/ci/scripts/play.py` er hentet fra kitet (ny handling `images`). Ingenting i spillet er endret.
+
 ## 2.1.2027 kl. 12.50 – SLUPPET til alle spillere (felles chat, etter Ørjans ja)
 - `live` = `70c4fd714bff06b1920a58930a983ffadbe4e9c5` (før: `d489781`). GV `2027-01-02k`, nyhetskort `2027-01-02d`, kit 1.4.20, appversjon 1.0.8 uendret.
 - «Games live» kjørt, Stable `ab5eca0`. `site/crusher/index.html` = blob `dc0de376…`, Cloudflare Pages grønn.
