@@ -164,7 +164,9 @@
       +'<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px"><button class="c" style="border:0;border-radius:10px;padding:10px 16px;background:#2a3140;color:#fff;font:700 15px system-ui,sans-serif"></button>'
       +'<button class="s" style="border:0;border-radius:10px;padding:10px 18px;background:#c6ff3d;color:#0E1330;font:800 15px system-ui,sans-serif"></button></div></div>';
     w.querySelector('.t').textContent=TX.title;w.querySelector('.h').textContent=TX.hint;
-    if(S.replies){const r=document.createElement('div');r.textContent=TX.reply;r.style.marginTop='4px';w.querySelector('.h').appendChild(r);}/* its own text, so a game that translates the page finds both */
+    if(S.replies){const r=document.createElement('div');r.textContent=TX.reply;r.style.marginTop='4px';w.querySelector('.h').appendChild(r);
+      if(S.replies.all().length){const b=document.createElement('button');b.className='r';b.textContent=((S.ui.replyTexts||{}).list)||'Replies from Studio.grane';
+        b.style.cssText='display:block;margin-top:8px;border:0;border-radius:10px;padding:10px 14px;background:#2a3140;color:#fff;font:700 14px system-ui,sans-serif';b.onclick=()=>S.ui.replies();w.querySelector('.h').after(b);b.style.marginBottom='10px';}}/* its own text, so a game that translates the page finds both */
     w.querySelector('.c').textContent=TX.cancel;w.querySelector('.s').textContent=TX.send;
     const wasPlaying=!!S.hook('isPlaying'),ta=w.querySelector('textarea'),close=()=>{w.remove();if(wasPlaying)S.hook('resume');};w._kitClose=close;
     ['pointerdown','touchstart','mousedown','keydown','keyup'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));

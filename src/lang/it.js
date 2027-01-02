@@ -1332,6 +1332,8 @@ texts: {
 'What did you like? What was hard, slow or broken? (Please no personal information.)': 'Cosa ti è piaciuto? Cosa era difficile, lento o rotto? (Per favore, niente dati personali.)',
 'Send': 'Invia',
 'Thanks! Your feedback was sent.': 'Grazie! Il tuo commento è stato inviato.',
+'You can read this again under Send feedback.': 'Puoi rileggerla in «Invia un commento».',
+'Replies from Studio.grane': 'Risposte di Studio.grane',
 'Reply from Studio.grane': 'Risposta di Studio.grane',
 'Write back': 'Rispondi',
 'We may reply here in the game.': 'Potremmo risponderti qui, nel gioco.',

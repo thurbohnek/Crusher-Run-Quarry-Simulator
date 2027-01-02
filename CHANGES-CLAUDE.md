@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – svarene kan leses igjen, studio-kit 1.4.18 (felles chat, bare main/beta – IKKE live)
+- De 10 siste svarene ligger på telefonen. Kortet sier «You can read this again under Send feedback», og meldingsboksen har knappen «Replies from Studio.grane» når det finnes svar.
+- Databasen for svar er lagt inn 2.1, og et ekte svar er sett på Ørjans telefon (Crusher beta).
+
 ## 2.1.2027 – svar til spillere: prøvd i spillet (spillchatten, bare test, spillet er uendret)
 - Ny `test/replies_test.js`: hele veien fra tilbakemelding til kort i det ferdige bygget, på engelsk og tysk, med etterlignet server. Mangler databasedelen, vises ingenting, og spillet går som før.
 - Databasedelen var ikke lagt inn kl. 03:10 (sjekket i Supabase). Den må på plass før `main` slippes til `live`.

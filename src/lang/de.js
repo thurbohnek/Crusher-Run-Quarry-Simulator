@@ -512,6 +512,8 @@ texts: {
 
 // ---------- the studio kit's own dialogs and messages (their English comes from studio-kit/runtime) ----------
 'Help us make the game better?': 'Hilfst du uns, das Spiel zu verbessern?', 'Share anonymous play stats – how long you play, how far you get and crash reports. No name, no ad ID. You can change this any time in Settings.': 'Teile anonyme Spieldaten – wie lange du spielst, wie weit du kommst und Absturzberichte. Kein Name, keine Werbe-ID. Du kannst das jederzeit in den Optionen ändern.', 'Yes, share': 'Ja, teilen', 'No thanks': 'Nein danke', 'Privacy policy': 'Datenschutz',
+'You can read this again under Send feedback.': 'Du findest sie unter „Rückmeldung senden“ wieder.',
+'Replies from Studio.grane': 'Antworten von Studio.grane',
 'Reply from Studio.grane': 'Antwort von Studio.grane',
 'Write back': 'Zurückschreiben',
 'We may reply here in the game.': 'Vielleicht antworten wir dir hier im Spiel.',

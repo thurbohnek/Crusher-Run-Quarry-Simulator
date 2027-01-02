@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.4.17';
+  S.kitVersion='1.4.18';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -85,7 +85,7 @@
     keys(){const a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(P)===0)a.push(k);}}catch(e){}return a;}
   };
   /* keys the kit keeps for itself under the prefix and never sends to the cloud save */
-  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId','kit.statsOk','kit.seen','kit.noads','kit.replyCodes','kit.replySeen'];
+  S.KIT_KEYS=['kit.session','kit.iap-tx','kit.iap-pending','kit.flags','kit.age','kit.wn-max','kit.dev','kit.iap-checked','kit.channel','kit.offline','kit.statsOff','kit.statsId','kit.statsOk','kit.seen','kit.noads','kit.replyCodes','kit.replySeen','kit.replyLog'];
 
   /* ---- events: Studio.on('adClosed', fn) ... ---- */
   const L={};
@@ -174,7 +174,7 @@
      The stats question stays until the player answers it (back does nothing there). */
   S.kitBack=()=>{
     if(document.getElementById('studioStatsAsk'))return true;
-    for(const id of ['studioReply','studioOffer','studioFeedback','studioCompare','studioCloud','studioUpd','studioStoreUpd']){const el=document.getElementById(id);
+    for(const id of ['studioReplies','studioReply','studioOffer','studioFeedback','studioCompare','studioCloud','studioUpd','studioStoreUpd']){const el=document.getElementById(id);
       if(el){try{el._kitClose?el._kitClose():el.remove();}catch(e){el.remove();}return true;}}
     return false;};
   /* ---- a plain toast, used when the game has none ---- */
