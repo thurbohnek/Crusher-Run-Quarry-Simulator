@@ -203,7 +203,7 @@ const Career = (() => {
   // the biggest of the five jaws he has besides the one in use. There is always one: it cannot be sold while a gyratory or a sizer is in use (jawKept)
   const spareJaw = (s) => Math.max(0, ...Object.keys(s.jaws || {}).filter(k => !isPrim(k)).map(Number)), prim = (s) => (TIERS[s.tier] || {}).prim || '', PRIM_T = { sizer: 2.5, gyr: 4.5 };
   // s.jaws: the jaw crushers he owns besides the one in use, { size: its own things }. Only there when there are any
-  const JAW = ['css', 'gap0', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'spareToggle', 'guard', 'bearing', 'vbelt', 'blastPlan', 'prodAvg', 'lastHist', 'lastCss', 'feedLv', 'feedMm', 'lastMain', 'carryT', 'greased', 'lastGrease', 'bench'];   // (its own blast plan and feed as well, what it makes in a shift, the rock left on its feeder, its grease)
+  const JAW = ['css', 'gap0', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'spareToggle', 'guard', 'bearing', 'vbelt', 'blastPlan', 'prodAvg', 'lastHist', 'lastCss', 'feedLv', 'feedMm', 'lastMain', 'carryT', 'carryS', 'greased', 'lastGrease', 'bench'];   // (its own blast plan and feed as well, what it makes in a shift, the rock left on its feeder, its grease)
   // besides these: since (the day it was put away), offers and offDay (the requests that came for a crusher of this size that day)
   function healJaws(x) {
     if (x.jaws === undefined) return; if (!obj(x.jaws)) { delete x.jaws; return; } const o = {};
@@ -212,7 +212,7 @@ const Career = (() => {
       q.css = Number.isFinite(j.css) ? clamp(j.css, T.css[0], T.css[1]) : Math.round((T.css[0] + T.css[1]) / 2 / 5) * 5; for (const f of ['plates0', 'spareToggle']) if (!(q[f] >= 0)) q[f] = 0; for (const f of ['guard', 'bearing', 'vbelt']) if (!(q[f] >= 0 && q[f] <= 1)) q[f] = 1;
       for (const f of ['wearM', 'wearF']) if (!Array.isArray(q[f]) || !q[f].every(Number.isFinite)) q[f] = null; for (const f of ['turnedM', 'turnedF', 'hiMn']) q[f] = !!q[f];
       if (!['fine', 'normal', 'coarse', 'xcoarse'].includes(q.blastPlan)) q.blastPlan = 'normal'; if (!(q.prodAvg >= 0)) q.prodAvg = 0; if (!Array.isArray(q.lastHist) || !q.lastHist.every(Number.isFinite) || !(q.lastCss > 0)) { delete q.lastHist; delete q.lastCss; } for (const f of ['feedLv', 'feedMm']) if (!(q[f] >= 0)) delete q[f];
-      if (!PRODUCTS[q.lastMain]) delete q.lastMain; if (!(q.carryT > 0)) delete q.carryT; q.greased = !!q.greased; if (!Number.isFinite(q.lastGrease)) delete q.lastGrease; if (!['soft', 'mixed', 'hard'].includes(q.bench)) q.bench = 'mixed'; if (j.since >= 1) q.since = j.since;
+      if (!PRODUCTS[q.lastMain]) delete q.lastMain; if (!(q.carryT > 0)) delete q.carryT; if (!q.carryT || !Array.isArray(q.carryS)) delete q.carryS; q.greased = !!q.greased; if (!Number.isFinite(q.lastGrease)) delete q.lastGrease; if (!['soft', 'mixed', 'hard'].includes(q.bench)) q.bench = 'mixed'; if (j.since >= 1) q.since = j.since;
       if (j.offDay >= 1 && Array.isArray(j.offers) && j.offers.every(f => obj(f) && PRODUCTS[f.key] && f.t > 0 && f.price > 0 && f.days >= 0)) { q.offDay = j.offDay; q.offers = j.offers; } }
     if (Object.keys(o).length) x.jaws = o; else delete x.jaws;
   }
@@ -450,7 +450,7 @@ const Career = (() => {
   // reads the quarry you run as an ordinary company and carries s.estate along untouched (healEstate puts right what
   // it may have changed: it can move the company to another quarry).
   const SITE = ['tier', 'jaws', 'cut', 'dear', 'trial', 'gift', 'css', 'gap0', 'plates0', 'wearM', 'wearF', 'turnedM', 'turnedF', 'hiMn', 'up', 'blastPlan', 'strip', 'bench', 'spareToggle', 'guard', 'bearing', 'vbelt', 'greased', 'lastGrease',
-    'stock', 'contracts', 'offers', 'offersDay', 'frames', 'tender', 'prodAvg', 'lastHist', 'lastCss', 'lastMain', 'lastFI', 'carryT', 'armourSort', 'grand', 'feedMm', 'feedLv', 'oldKit', 'sta', 'at', 'coarse', 'pile', 'coneRun', 'bypass'];
+    'stock', 'contracts', 'offers', 'offersDay', 'frames', 'tender', 'prodAvg', 'lastHist', 'lastCss', 'lastMain', 'lastFI', 'carryT', 'carryS', 'armourSort', 'grand', 'feedMm', 'feedLv', 'oldKit', 'sta', 'at', 'coarse', 'pile', 'coneRun', 'bypass'];
   // never more than about a third of what playing there gives
   const MANAGERS = [{ name: 'Foreman', share: 0.15 }, { name: 'Quarry manager', share: 0.22, price: 2000000 }, { name: 'Manager and full crew', share: 0.3, price: 5000000 }];
   const NETS = 20;
@@ -1134,7 +1134,7 @@ const Career = (() => {
   function putTier(s, next, keep) {
     notDear(s, 'T' + next.id);
     const V = s.veteran; if (V && V.tier === next.id) V.tier = null; if (V && Array.isArray(V.jaws)) V.jaws = V.jaws.filter(x => x !== next.id);   // bought again at today's price: today's value
-    const stow = keep || next.id < s.tier || isPrim(s.tier) || s.gift === s.tier; if (s.gift === next.id) delete s.gift; if (stow) { markHist(s); stowJaw(s); s.guard = 1; delete s.lastMain; delete s.carryT; s.greased = false; s.lastGrease = s.day - 1; s.blastPlan = 'normal'; s.prodAvg = 0; s.feedLv = 3; delete s.feedMm; delete s.lastHist; delete s.lastCss; }
+    const stow = keep || next.id < s.tier || isPrim(s.tier) || s.gift === s.tier; if (s.gift === next.id) delete s.gift; if (stow) { markHist(s); stowJaw(s); s.guard = 1; delete s.lastMain; delete s.carryT; delete s.carryS; s.greased = false; s.lastGrease = s.day - 1; s.blastPlan = 'normal'; s.prodAvg = 0; s.feedLv = 3; delete s.feedMm; delete s.lastHist; delete s.lastCss; }
     s.tier = next.id;
     delete s.gap0; s.wearM = null; s.wearF = null; s.plates0 = 0; s.hiMn = false; s.turnedM = s.turnedF = false; s.up.hydro = next.prim ? kitOf(s, next.prim).hydro : !!next.hydroStd; s.up.mobile = false; s.bench = 'mixed'; s.spareToggle = 0;
     s.css = Math.round((next.css[0] + next.css[1]) / 2 / 5) * 5; s.bearing = 1; s.vbelt = 1; if (stow && s.offers) deskFor(s, null);

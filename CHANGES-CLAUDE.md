@@ -8,6 +8,12 @@
 - De 10 siste svarene ligger på telefonen. Kortet sier «You can read this again under Send feedback», og meldingsboksen har knappen «Replies from Studio.grane» når det finnes svar.
 - Databasen for svar er lagt inn 2.1, og et ekte svar er sett på Ørjans telefon (Crusher beta).
 
+## 2.1.2027 – morgenlasset passer til sprengningsplanen, og nytt nyhetskort (bare beta til slipp)
+- Feil meldt av en spiller: lasset kl. 07:00 tok de største steinene først og droppet resten, og stein fra dagen før ble laget på nytt med tilfeldige størrelser. Nå er det et rettferdig utvalg av lasset, og steinene fra i går er de samme (`save.carryS`, `Sim.leftStones()`, `preload`). Ny `test/morning_test.js`.
+- Samme spiller: store steiner mistet bare kantene. Målt på PE-400 med 30 % slitte tenner: 12 s i `live` (`d489781`), 2 s her. Rettet av tann-endringen 1.1.
+- Nyhetskort `2027-01-02c`: studioet kan svare i spillet, varm motor, tenner, morgenlasset, roligere lyd. Ingen matertrinn. `GV` `2027-01-02i`.
+- Databasedelen for svar er lagt inn (sjekket i Supabase 2.1. ca. kl. 11:25).
+
 ## 2.1.2027 – svar til spillere: prøvd i spillet (spillchatten, bare test, spillet er uendret)
 - Ny `test/replies_test.js`: hele veien fra tilbakemelding til kort i det ferdige bygget, på engelsk og tysk, med etterlignet server. Mangler databasedelen, vises ingenting, og spillet går som før.
 - Databasedelen var ikke lagt inn kl. 03:10 (sjekket i Supabase). Den må på plass før `main` slippes til `live`.

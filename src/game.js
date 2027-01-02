@@ -13,7 +13,7 @@
   const W = 720, STEP = 1 / 120; let H = 1280;   // H: the board's height in units, set by resize (tall phones: up to 1656)
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
-  const GV = '2027-01-02h';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
+  const GV = '2027-01-02i';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
   const PAY_PID = 'crusher_pay2x';
   const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
   // Head Start (docs/HEAD-START.md): machines and Double Pay in one. Two products, since a store cannot take off what was paid before: HSU is for those who have Double Pay
@@ -1433,14 +1433,14 @@
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
   // The newest update first. NEWS_ID: change it with every update that is worth a card; those who played before then see that part once (newsCheck)
-  const NEWS_ID = '2027-01-02b';
+  const NEWS_ID = '2027-01-02c';
   const NEWS = [
     { when: 'New in this update', items: [
+      ['The studio can answer you now', 'Write to us with Send feedback in Settings. Tell us everything on your mind, praise and criticism alike. We take it all with an open heart, and our answer comes to you here in the game.'],
       ['The motor can get too hot', 'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it must cool for 15 minutes.'],
-      ['Mind the heap over the jaw', 'With the feeder at 5 the jaw overfills sooner. At 4, do not leave a big heap alone for long. At 3 you are safe.'],
       ['Teeth last longer', 'The teeth of the jaw crush well until they are nearly worn out.'],
-      ['A quieter quarry', 'The rain no longer hisses, and it is silent in the office and during a pause.'],
-      ['Is something wrong, or slow?', 'Tell us with Send feedback in Settings, best while it happens. How fast the game runs is now sent along, so we can find out why.']
+      ['The morning load fits your blast plan', 'A fine blast now gives fine stone at the start of the day too, and what was left yesterday is the same stone today.'],
+      ['A quieter quarry', 'The rain no longer hisses, and it is silent in the office and during a pause.']
     ] },
     { when: '1 January 2027', items: [
       ['New machine: impact crusher', 'It throws the stone against steel plates until it breaks. Three sizes. The smallest costs less than half as much as the smallest cone crusher.'],
@@ -1632,14 +1632,16 @@
     Sound.ui('shiftStart');
     if (atCone || pr) sayOpening(); else { const tour = !save.tut.coachShift && !(window.RC_NOTOUR && DEV()); if (tour) setTimeout(shiftCoach, 1200); else sayOpening(); }
     if (!pr) cssNow = cssWant = save.css; $('cssCtl').classList.toggle('hidden', !sim.up.hydro); $('gHyd').classList.toggle('hidden', !sim.up.hydro); wrap.style.setProperty('--gd', save.tier ? 0 : 70); introStart();
-    if (atCone) carry0 = save.carryT || 0; else if (pr) { carry0 = save.carryT || 0; save.carryT = 0; if (carry0 > 1) setTimeout(() => toast(`Yesterday's rock is still in the hopper (${fmt.n(carry0)} t).`, 3000), 1200); } else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
+    if (atCone) { carry0 = save.carryT || 0; carryS0 = save.carryS; } else if (pr) { carry0 = save.carryT || 0; carryS0 = undefined; save.carryT = 0; delete save.carryS; if (carry0 > 1) setTimeout(() => toast(`Yesterday's rock is still in the hopper (${fmt.n(carry0)} t).`, 3000), 1200); } else { // rock left on the feeder yesterday is still there; with an early start the driver has added a load
       const items = [], carry = save.carryT || 0, x50 = Sim.blastSpec(save);
-      if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
+      const mine = (Array.isArray(save.carryS) ? save.carryS : []).filter(q => Array.isArray(q) && q[0] > 0 && q[0] < 4000 && MATS[q[1]] && !MATS[q[1]].steel);
+      if (carry > 1 && mine.length) for (const q of mine) items.push({ de: q[0], mm: q[0], mat: MATS[q[1]] });   // the very stones that lay there
+      else if (carry > 1) { let est = 0; const kg = (it) => Math.pow(it.mm / 1000, 3) * 0.55 * 2700 * sim.TLm / 1000; for (let i = 0; i < 40 && est < Math.min(carry, 160); i++) for (const it of sim.makeLoad(pickMat, x50)) { items.push(it); est += kg(it); } }
       if (save.up.early) { const e = []; for (let i = 0; i < Sim.buckets(save) * (save.up.truck2 ? 2 : 1); i++) e.push(...sim.makeLoad(pickMat, x50)); sortAtFace(e); items.push(...e); }
       if (items.length) sim.preload(items);
       if (save.up.early) setTimeout(() => toast('The driver started early: the feeder is loaded and ready.', 3000, 'good'), 1200);
       else if (carry > 1) setTimeout(() => toast(`Yesterday's rock is still on the feeder (${fmt.n(carry)} t). Start crushing.`, 3000), 1200);
-      carry0 = save.carryT || 0; save.carryT = 0;
+      carry0 = save.carryT || 0; carryS0 = save.carryS; save.carryT = 0; delete save.carryS;
     }
     Career.clearShift(); checkpoint(); cpT = 0;
     if (sim.up.hydro && !atCone && !pr) setTimeout(() => hint('hyd', 'Hydraulic setting: the CSS can be changed with − and + under Teeth while you run. On steel or overload the cylinders open the jaw (RELIEF) instead of breaking the toggle plate.', 6500), 4000);
@@ -1681,14 +1683,14 @@
     sim.D.otHours = otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0;
     // a block still on the hoist is settled before the books: hanging clear it is set aside (steel: scrap), still in the mouth it is let go
     sim.pry = null; sim.liftResolve(); hoistUi();
-    if (!primRun) sim.flushTransit(); primRun = null;
+    if (!primRun) { sim.flushTransit(); if (sim.D.at !== 'cone') sim.D.leftS = sim.leftStones(); } primRun = null;
     closeDay(sim.D, early, note || null);
   }
   // the books for one shift: from endShift, or on the next start for a shift the player left (shiftLeft)
   function closeDay(D, early, note) {
     const rep = Career.endDay(save, D, sim);
     if (rep.fi) save.lastFI = rep.fi;
-    if (D.at !== 'cone') save.carryT = D.leftT || 0;   // (the rock on the jaw's feeder waits through a day at the cone)
+    if (D.at !== 'cone') { save.carryT = D.leftT || 0; if (save.carryT && Array.isArray(D.leftS) && D.leftS.length) save.carryS = D.leftS; else delete save.carryS; }   // (the rock on the jaw's feeder waits through a day at the cone)
     lastReport = rep; repOpen = false;
     if (note) rep.events.unshift(note);
     const got = Career.goalsAfterShift(save, rep);   // a milestone grant becomes a report line, and rep.money the new balance
@@ -2072,14 +2074,14 @@
   // start Continue opens "Shift interrupted": end the shift where it was left (the same books as End shift now), or
   // start the day again (today's crushing is dropped; money, upgrades and wear stay as they are). Either way the
   // checkpoint is used once, so nothing is paid twice.
-  let carry0 = 0, cpT = 0;
+  let carry0 = 0, carryS0, cpT = 0;
   function checkpoint() {
     if (mode !== 'shift' || !sim || sim.demo || !save) return;
     try {
       staKeep(); coneBooks(); primBooks();
-      const D = JSON.parse(JSON.stringify(Object.assign({}, sim.D, { dayF: Math.min(1, shiftT / DAY_LEN), hist: Array.from(sim.D.hist), leftT: primRun ? sim.D.leftT : sim.leftNow(), otHours: otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0 })));
+      const D = JSON.parse(JSON.stringify(Object.assign({}, sim.D, { dayF: Math.min(1, shiftT / DAY_LEN), hist: Array.from(sim.D.hist), leftT: primRun ? sim.D.leftT : sim.leftNow(), leftS: primRun || sim.D.at === 'cone' ? undefined : sim.leftStones(), otHours: otOn ? Math.max(0, (shiftT - DAY_LEN) / DAY_LEN * 8) : 0 })));
       Career.store(save);   // first the save (wear, goals so far), then the checkpoint that belongs to it
-      Career.storeShift(save, { t: shiftT / DAY_LEN, carry0, D });
+      Career.storeShift(save, { t: shiftT / DAY_LEN, carry0, carryS0, D });
     } catch (e) {}
   }
   addEventListener('pagehide', checkpoint);
@@ -2098,7 +2100,7 @@
       mode = 'report'; Sound.ui('shiftEnd');
       const back = Career.shiftJaw(save, cur); closeDay(cur.D, cur.t < 1, { good: false, text: `You left the quarry at ${at}, and the shift ended there.` }); back(); Career.store(save);
     };
-    $('bLeftRedo').onclick = () => { const cur = Career.loadShift(save); if (cur) { const back = Career.shiftJaw(save, cur); save.carryT = cp.carry0 || 0; back(); Career.store(save); Career.clearShift(); } studioEv('shift-redo', { day: save.day }); tab = 'overview'; office(); };
+    $('bLeftRedo').onclick = () => { const cur = Career.loadShift(save); if (cur) { const back = Career.shiftJaw(save, cur); save.carryT = cp.carry0 || 0; if (save.carryT && Array.isArray(cp.carryS0)) save.carryS = cp.carryS0; else delete save.carryS; back(); Career.store(save); Career.clearShift(); } studioEv('shift-redo', { day: save.day }); tab = 'overview'; office(); };
   }
 
   // ---------- tools & controls ----------

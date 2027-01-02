@@ -641,6 +641,14 @@ class Sim {
     return Math.min(this.D.fedT, left * this.TLm / 1000);
   }
 
+  // the same stones as they are, [size in mm, rock], for tomorrow morning: fine rock in the evening is fine rock at 07:00 (a player, 2.1.2027)
+  leftStones() {
+    const L = [], put = (De, mat) => { if (!mat.steel) L.push([Math.round(De), mat.key]); };
+    for (const b of this.rocks) if (!b.rock.passed) put(b.rock.De, b.rock.mat);
+    for (const it of (this.loader.busy && this.loader.items) || []) if (!it.out) put(Rocks.props(it.poly, it.mat, this.mmpx).De, it.mat);
+    return L.sort((p, q) => q[0] - p[0]).slice(0, 160);
+  }
+
   // ---------- delivery & measurement ----------
   // feeder speed in mm/s: five fixed steps, or any speed with a frequency converter
   static feedMm(save) {
@@ -1195,16 +1203,24 @@ class Sim {
   preload(items) {
     const F = Machine.G.FEED, mm = this.mmpx;
     const dx = F.x1 - F.x0, dy = F.y1 - F.y0, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = uy, ny = -ux;
-    const all = items.map(it => ({ mm: it.mm, mat: it.mat })).sort((p, q) => q.mm - p.mm);
-    let s = L * 0.97, row = 0, est = 0;
-    this._src = 'blast';
-    for (const it of all) {
-      const fol = this.rng() * Math.PI, poly = Rocks.genBlockPoly(it.mm / 2 / mm, it.mat, this.rng, fol), rad = Poly.radius(poly);
-      if (s - rad < L * 0.3) { s = L * 0.97; row++; if (row > 2) break; }
-      s -= rad;
-      const h = rad + 6 + row * rad * 1.6;
-      const b = this.addRock(poly, F.x0 + ux * s + nx * h, F.y0 + uy * s + ny * h, this.rng() * TAU, it.mat, { fol, tex: Rocks.genTex(it.mat, rad, this.rng, fol) });
-      s -= rad * 0.9;
+    // More than the pan holds: a fair share of the load, whatever the size. It took the biggest stones first and left the rest out, so that a fine blast started the
+    // day with the coarsest of it (a player, 2.1.2027). it.de: a stone that lay here yesterday, its size as it was
+    const all = items.map(it => ({ mm: it.de ? it.de / 0.87 : it.mm, de: it.de, mat: it.mat })), A0 = L * 0.3, A1 = L * 0.97;
+    for (let i = all.length - 1; i > 0; i--) { const j = (this.rng() * (i + 1)) | 0, t = all[i]; all[i] = all[j]; all[j] = t; }
+    // rows from the back of the pan, the biggest at the bottom, each row on top of the biggest stone in the one under it
+    const lay = (list) => { let at = A1, up = 0, top = 0, row = 0; const out = [];
+      for (const it of list.slice().sort((p, q) => q.mm - p.mm)) { const r = it.mm / 2 / mm * 1.08; if (at - r < A0) { at = A1 - L * Math.min(0.3, ++row * 0.05); up += top * 1.8; top = 0; }   // (a heap leans in from the back, so that nothing rolls off it)
+        at -= r; top = Math.max(top, r); out.push({ it, s: at, h: up + r + 6 }); at -= r * 0.9; }
+      return { out, high: up + top * 2 }; };
+    // as full as before: the room that three rows of the biggest stones in the load take, no more stones at once than the hopper can take
+    let room = 0; { let at = A1, row = 0; for (const it of all.slice().sort((p, q) => q.mm - p.mm)) { const r = it.mm / 2 / mm; if (at - r < A0) { at = A1; if (++row > 2) break; } at -= r * 1.9; room += it.mm ** 2.5; } }
+    let n = 0, used = 0; const cap = Sim.MAXN[this.save.tier || 0] || 300;
+    while (n < all.length && n < cap && used < room) { const a = all[n].mm ** 2.5; if (used + a > room && this.rng() > (room - used) / a) break; used += a; n++; }   // (the last one by chance, or the big ones would be left out)
+    let est = 0; this._src = 'blast';
+    for (const o of lay(all.slice(0, n)).out) {
+      const it = o.it, fol = this.rng() * Math.PI; let poly = Rocks.genBlockPoly(it.mm / 2 / mm, it.mat, this.rng, fol);
+      if (it.de) { const k = it.de / Rocks.props(poly, it.mat, mm).De; poly = poly.map(q => Object.assign({}, q, { x: q.x * k, y: q.y * k })); }
+      const b = this.addRock(poly, F.x0 + ux * o.s + nx * o.h, F.y0 + uy * o.s + ny * o.h, this.rng() * TAU, it.mat, { fol, tex: Rocks.genTex(it.mat, Poly.radius(poly), this.rng, fol) });
       if (b) { b.vx = b.vy = 0; est += b.rock.mass; this.D.fedT += b.rock.mass * this.TLm / 1000; }
     }
     this._src = null;
