@@ -11,7 +11,7 @@ const line = (k) => (notes[k] ? `/* ${notes[k]} */ ` : '') + q(k) + ": '',";
 // checks used by the tests too → [problem, …]
 const PH = /\{([nr]?\d)(?::\w+)?(\|[^{}]*)?\}/g, forms = { one: 2, one2: 2, pl: 3, ru: 3 };
 // what the bundled fonts can draw, and the symbols the game already takes from the phone
-const ODD = /[^\x20-\x7e\xa0-\xff\u011e\u011f\u0130\u0131\u015e\u015f\u0152\u0153\u0178\u0104-\u0107\u0118\u0119\u0141-\u0144\u015a\u015b\u0179-\u017c\u0401\u0410-\u044f\u0451\u2116–—‘’‚“”„‹›…•€−→≈≤▲▼▶★○✓✕⤢⤡⏩🌐🔊🔇]/gu;
+const ODD = /[^\x20-\x7e\xa0-\xff\u011e\u011f\u0130\u0131\u015e\u015f\u0152\u0153\u0178\u0104-\u0107\u0118\u0119\u0141-\u0144\u015a\u015b\u0179-\u017c\u0401\u0410-\u044f\u0451\u2116–—‘’‚“”„‹›…•€−→≈≤▲▼▶★○✓✕⤢⤡⏩🌐🔊👷🔇]/gu;
 function check(d) {
   const de = read('de'), out = [], T = d.texts, bare = (s) => [...new Set([...s.matchAll(PH)].map(m => m[1]))].sort().join(), tags = (s) => (s.match(/¦/g) || []).length;
   const conv = (s) => s.replace(/\d+(?:[.,]\d+)*/g, x => /^(\d{1,3}(,\d{3})+(\.\d+)?|\d+\.\d+)$/.test(x) ? x.replace(/[.,]/g, c => c === '.' ? d.dec : d.tho) : x);

@@ -13,7 +13,7 @@
   const W = 720, STEP = 1 / 120; let H = 1280;   // H: the board's height in units, set by resize (tall phones: up to 1656)
   let save = Career.load();
   const studioEv = (k, d) => { try { if (window.Studio && Studio.stats) Studio.stats.event(k, d); } catch (e) {} };
-  const GV = '2027-01-02j';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
+  const GV = '2027-01-02k';   // which build is running: sent with the stats, and shown in the pause menu of the beta. Up by a letter with every push
   const PAY_PID = 'crusher_pay2x';
   const ownPay = () => { try { return localStorage.getItem('rc_pay2x') === '1'; } catch (e) { return false; } };
   // Head Start (docs/HEAD-START.md): machines and Double Pay in one. Two products, since a store cannot take off what was paid before: HSU is for those who have Double Pay
@@ -1424,7 +1424,8 @@
   const SND_KEY = 'rc_sound';
   function soundOn() { if (save) return save.sound !== false; try { return localStorage.getItem(SND_KEY) !== '0'; } catch (e) { return true; } }
   function setSound(v) { if (save) { save.sound = v; Career.store(save); } try { localStorage.setItem(SND_KEY, v ? '1' : '0'); } catch (e) {} Sound.init(); Sound.setOn(v); }
-  const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off';
+  const sndLabel = (v) => v ? '🔊 Sound on' : '🔇 Sound off', manLabel = (v) => v ? '👷 Operator on' : '👷 Operator off';
+  const setMan = (v) => { Render.man.set(v); stillT = 0; studioEv('man', { on: v ? 1 : 0 }); };
   // the two looks side by side, and switching between them: in Settings, on the one-time card and in the pause menu, any time
   const lookRow = () => `<div class="row lookrow">${['new', 'classic'].map(k => { const on = Look.on === (k === 'new'); return `<button class="btn sm look ${on ? 'pri' : ''}" data-look="${k}" aria-pressed="${on}"><i style="background-image:url(${Look.thumb[k]})"></i><span>${on ? '✓ ' : ''}${k === 'new' ? 'New' : 'Classic'}</span></button>`; }).join('')}</div>`;
   function setLook(v) {
@@ -1433,10 +1434,11 @@
   }
   // ---------- What's new: from Settings any time, and from the one-time card after an update. The newest update first; add the next one on top ----------
   // The newest update first. NEWS_ID: change it with every update that is worth a card; those who played before then see that part once (newsCheck)
-  const NEWS_ID = '2027-01-02c';
+  const NEWS_ID = '2027-01-02d';
   const NEWS = [
     { when: 'New in this update', items: [
-      ['The studio can answer you now', 'Write to us in Settings, under Chat with Studio.grane. Tell us everything on your mind, praise and criticism alike. We take it all with an open heart, and our answer comes to you here in the game.'],
+      ['Chat with us in the game', 'Write to us in Settings, under Chat with Studio.grane. Tell us everything on your mind, praise and criticism alike. We take it all with an open heart. When we answer, the game pauses and our message comes up on the screen.'],
+      ['Switch the operator on and off', 'The button is in the pause menu, under Sound.', 'man'],
       ['The motor can get too hot', 'Has the motor tripped? Tap Clear before you start again. If it trips time after time, it must cool for 15 minutes.'],
       ['Teeth last longer', 'The teeth of the jaw crush well until they are nearly worn out.'],
       ['The morning load fits your blast plan', 'A fine blast now gives fine stone at the start of the day too, and what was left yesterday is the same stone today.'],
@@ -1483,9 +1485,11 @@
       ['Coming soon', 'Impact crusher, VSI sand crusher, hammer mill, twin-shaft sizer, four-roll crusher and gyratory crusher.']
     ] }
   ];
+  // a picture of the pause menu made of its own buttons, so that it is right in every language and always looks like the menu; nothing in it can be tapped
+  const NEWS_PIC = { man: () => `<div class="wnpic" aria-hidden="true"><em>Pause</em><div class="pgrid"><i>Stockpile</i><i>Handbook</i><i>Settings</i><i>${sndLabel(true)}</i><i class="wide on">${manLabel(true)}</i></div></div>` };
   function newsCard(last) {
     if ($('newsCard')) return; const d = document.createElement('div'); d.id = 'newsCard'; $('ovMain').parentNode.appendChild(d);
-    d.innerHTML = `<div class="pad"><h2>What's new</h2>${(last === true ? NEWS.slice(0, 1) : NEWS).map(n => `<p class="lab">${n.when}</p><ul class="wn">${n.items.map(([a, b]) => `<li><b>${a}</b><br><span>${b}</span></li>`).join('')}</ul>`).join('')}${last === true ? '<button class="btn" id="newsAll">Earlier news</button>' : ''}<button class="btn pri" id="newsOk">${last === true ? 'Continue' : 'Back'}</button></div>`;
+    d.innerHTML = `<div class="pad"><h2>What's new</h2>${(last === true ? NEWS.slice(0, 1) : NEWS).map(n => `<p class="lab">${n.when}</p><ul class="wn">${n.items.map(([a, b, pic]) => `<li><b>${a}</b><br><span>${b}</span>${pic ? NEWS_PIC[pic]() : ''}</li>`).join('')}</ul>`).join('')}${last === true ? '<button class="btn" id="newsAll">Earlier news</button>' : ''}<button class="btn pri" id="newsOk">${last === true ? 'Continue' : 'Back'}</button></div>`;
     $('newsOk').onclick = () => d.remove(); if ($('newsAll')) $('newsAll').onclick = () => { d.remove(); newsCard(); }; studioEv('news', last === true ? { k: NEWS_ID } : {}); I18N.flush();
   }
   // once for everybody who has had the card about languages and looks (that one leads to all the news itself)
@@ -1571,7 +1575,7 @@
     if ($('sFull')) $('sFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(redraw, 400); };
     $('sSave').onclick = () => { saver = !saver; try { localStorage.setItem('rc_saver', saver ? '1' : '0'); } catch (e) {} if (!saver) qStart(Math.max(qRatio, 1.5)); resize(); redraw(); };
     document.querySelectorAll('#ovMain [data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); redraw(); });
-    $('sMan').onclick = () => { Render.man.set(!Render.man.on); stillT = 0; studioEv('man', { on: Render.man.on ? 1 : 0 }); redraw(); };
+    $('sMan').onclick = () => { setMan(!Render.man.on); redraw(); };
     $('sHap').onclick = () => { if (save) { save.haptics = save.haptics === false; Career.store(save); buzz(30); } redraw(); };
     if ($('sFb')) $('sFb').onclick = () => Studio.ui.feedback();
     if ($('sCloud')) $('sCloud').onclick = () => Studio.ui.cloud();
@@ -2003,7 +2007,7 @@
     ov.innerHTML = `<div class="pad pmenu"><h2>Pause</h2>
       <span class="lab" id="pDate">${cap(Career.dateStr(save.day))} · ${wName}${wName ? ', ' : ''}${weather.temp} °C</span>
       <button class="btn pri" id="bRes">Continue</button>
-      <div class="pgrid"><button class="btn" id="bStockM">Stockpile</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn" id="bSnd2">${sndLabel(soundOn())}</button></div>
+      <div class="pgrid"><button class="btn" id="bStockM">Stockpile</button><button class="btn" id="bHB">Handbook</button><button class="btn" id="bSetP">Settings</button><button class="btn" id="bSnd2">${sndLabel(soundOn())}</button><button class="btn wide" id="bMan2">${manLabel(Render.man.on)}</button></div>
       ${st && kitParts(st.id).length ? `<span class="lab">Parts for the ${shortOf(st.id)}</span><div class="pgrid" id="pKit">${kitParts(st.id).map(o => `<button class="btn sm" data-kit="${o.part}" ${save.money >= o.price ? '' : 'disabled'}>${o.name} · ${kr(o.price)}</button>`).join('')}</div>` : ''}
       <button class="btn pend" id="bEnd">End shift now</button>
       <p class="muted">If you end the shift early, what you've delivered so far counts, but fixed costs run for the whole day.</p>${betaOn() ? `<p class="muted" id="pBeta">beta ${GV}</p>` : ''}</div>`;   // (the look, the test sound and the rest are in Settings; the speed is the button beside Pause)
@@ -2014,6 +2018,7 @@
     $('bSetP').onclick = () => settings(() => pauseMenu());
     ov.querySelectorAll('[data-kit]').forEach(x => x.onclick = () => { if (!st || !tapOk() || Career.buyKit(save, st.id, x.dataset.kit) !== 'ok') return; Sound.ui('cash'); Career.store(save); st.sim.kit = kitOf(st.id); kitUp(st.sim); staBuild(); I18N.flush(); pauseMenu(); });
     $('bSnd2').onclick = () => { const v = !soundOn(); setSound(v); $('bSnd2').textContent = sndLabel(v); };
+    $('bMan2').onclick = () => { setMan(!Render.man.on); $('bMan2').textContent = manLabel(Render.man.on); };
   }
   // Android back button (studio kit 70-app.js calls hooks.back; false = the app is minimised). One level back on every
   // screen: a running shift pauses, the pause menu continues, cards and sub-screens close. Only the root screens (the

@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – operatøren kan slås av i pausemenyen, og What's new til slippet (main/beta – klar til `live` når Ørjan sier det)
+- Ny knapp «👷 Operator on / off» under Sound i pausemenyen, samme valg som i Settings. Ny `test/man_button_test.js`.
+- Nyhetskort `2027-01-02d` med seks punkter på ni språk. Øverst: chatten, og at spillet står stille når vi svarer. Punktet om operatøren har et bilde av pausemenyen, laget av menyens egne knapper (`NEWS_PIC`).
+- `GV` `2027-01-02k`.
+
 ## 2.1.2027 – «Chat with Studio.grane», og svaret kommer midt i spillet, studio-kit 1.4.20 (felles chat, bare main/beta – IKKE live)
 - «Send feedback» heter nå «Chat with Studio.grane» og ligger øverst i Settings (Ørjans ønske).
 - Et svar kommer som kort midt på skjermen også mens man spiller, og spillet står stille bak (`hooks.canShowReply`, `hooks.replyHold`/`pause`). Spillet spør hvert minutt det første døgnet etter en melding, ellers hvert tiende.
