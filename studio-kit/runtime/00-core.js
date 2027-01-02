@@ -6,7 +6,7 @@
   const cfg=window.STUDIO_CONFIG||{};
   const S=window.Studio=window.Studio||{};
   S.cfg=cfg;
-  S.kitVersion='1.4.18';
+  S.kitVersion='1.4.19';
   S.demo=!!window.STUDIO_DEMO;
 
   /* ---- platform ---- */
@@ -174,7 +174,7 @@
      The stats question stays until the player answers it (back does nothing there). */
   S.kitBack=()=>{
     if(document.getElementById('studioStatsAsk'))return true;
-    for(const id of ['studioReplies','studioReply','studioOffer','studioFeedback','studioCompare','studioCloud','studioUpd','studioStoreUpd']){const el=document.getElementById(id);
+    for(const id of ['studioReply','studioOffer','studioFeedback','studioCompare','studioCloud','studioUpd','studioStoreUpd']){const el=document.getElementById(id);
       if(el){try{el._kitClose?el._kitClose():el.remove();}catch(e){el.remove();}return true;}}
     return false;};
   /* ---- a plain toast, used when the game has none ---- */

@@ -1362,7 +1362,6 @@ texts: {
 'Send': 'Gönder',
 'Thanks! Your feedback was sent.': 'Teşekkürler! Geri bildirimin gönderildi.',
 'You can read this again under Send feedback.': 'Bunu “Geri bildirim gönder” bölümünde tekrar okuyabilirsin.',
-'Replies from Studio.grane': 'Studio.grane’den yanıtlar',
 'Reply from Studio.grane': 'Studio.grane’den yanıt',
 'Write back': 'Yanıt yaz',
 'We may reply here in the game.': 'Sana burada, oyunda yanıt verebiliriz.',

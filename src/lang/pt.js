@@ -1334,7 +1334,6 @@ texts: {
 'Send': 'Enviar',
 'Thanks! Your feedback was sent.': 'Valeu! Sua opinião foi enviada.',
 'You can read this again under Send feedback.': 'Você pode ler de novo em “Enviar opinião”.',
-'Replies from Studio.grane': 'Respostas do Studio.grane',
 'Reply from Studio.grane': 'Resposta do Studio.grane',
 'Write back': 'Responder',
 'We may reply here in the game.': 'Talvez a gente responda aqui no jogo.',

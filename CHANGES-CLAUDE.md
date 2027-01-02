@@ -1,5 +1,9 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 – Send feedback er en chat, studio-kit 1.4.19 (felles chat, bare main/beta – IKKE live)
+- Spillerens meldinger til høyre, våre svar til venstre, skrivefeltet nederst. Erstatter knappen «Replies from Studio.grane» fra 1.4.18. Boksen blir stående etter Send, og lukkes med ✕.
+- De 30 siste meldingene ligger på telefonen. Et svar som kommer mens boksen er åpen, legger seg rett i chatten.
+
 ## 2.1.2027 – svarene kan leses igjen, studio-kit 1.4.18 (felles chat, bare main/beta – IKKE live)
 - De 10 siste svarene ligger på telefonen. Kortet sier «You can read this again under Send feedback», og meldingsboksen har knappen «Replies from Studio.grane» når det finnes svar.
 - Databasen for svar er lagt inn 2.1, og et ekte svar er sett på Ørjans telefon (Crusher beta).

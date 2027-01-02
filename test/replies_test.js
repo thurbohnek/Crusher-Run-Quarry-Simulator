@@ -19,7 +19,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     await p.evaluate(() => Studio.replies.check(true)); ok(!rpc.some(x => /repl/.test(x[0])), 'nothing is asked before feedback');
     await p.evaluate(() => Studio.ui.feedback()); await p.waitForTimeout(200);
     const box = await p.evaluate(() => document.getElementById('studioFeedback').innerText); ok(/reply here|antworten wir/i.test(box), 'the box says we may reply');
-    await p.fill('#studioFeedback textarea', 'The game is slow'); await p.evaluate(() => document.querySelector('#studioFeedback .s').click()); await p.waitForTimeout(800);
+    await p.fill('#studioFeedback textarea', 'The game is slow'); await p.evaluate(() => document.querySelector('#studioFeedback .s').click()); await p.waitForTimeout(800); await p.evaluate(() => Studio.kitBack());
     const code = await p.evaluate(() => Studio.replies.codes()[0]); ok(/^[0-9a-f]{40}$/.test(code || ''), 'a code is kept on the phone');
     ok((sent.join() + JSON.stringify(rpc)).includes(code), 'the same code goes along with the message');
     await p.evaluate(() => { window.__c = Studio.hooks.canReload; Studio.hooks.canReload = () => false; }); await p.evaluate(() => Studio.replies.check(true)); await p.waitForTimeout(2500);

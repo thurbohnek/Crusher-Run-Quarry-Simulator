@@ -157,24 +157,33 @@
     Object.assign(TX,S.ui.feedbackTexts||{});
     const w=document.createElement('div');w.id='studioFeedback';
     w.style.cssText='position:fixed;inset:0;z-index:2147483200;background:rgba(5,7,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;font:500 15px/1.4 system-ui,sans-serif';
-    w.innerHTML='<div style="background:#151a24;color:#eef1f6;border-radius:16px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.5)">'
-      +'<div style="font-weight:800;font-size:19px;margin-bottom:6px" class="t"></div><div class="h" style="opacity:.75;font-size:14px;margin-bottom:10px"></div>'
-      +'<textarea maxlength="2000" rows="6" style="width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #39424f;background:#0d1118;color:#fff;padding:10px;font:15px/1.4 system-ui,sans-serif;resize:vertical;-webkit-user-select:text;user-select:text"></textarea>'
-      +'<div class="m" style="min-height:20px;font-size:13px;color:#ffb347;margin-top:4px"></div>'
-      +'<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px"><button class="c" style="border:0;border-radius:10px;padding:10px 16px;background:#2a3140;color:#fff;font:700 15px system-ui,sans-serif"></button>'
-      +'<button class="s" style="border:0;border-radius:10px;padding:10px 18px;background:#c6ff3d;color:#0E1330;font:800 15px system-ui,sans-serif"></button></div></div>';
+    w.innerHTML='<div style="background:#151a24;color:#eef1f6;border-radius:16px;max-width:440px;width:100%;max-height:100%;display:flex;flex-direction:column;box-sizing:border-box;padding:14px 18px;box-shadow:0 10px 40px rgba(0,0,0,.5)">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div style="font-weight:800;font-size:19px" class="t"></div><button class="c" style="border:0;background:none;color:#eef1f6;width:44px;height:44px;margin:-6px -12px -6px 0;font:400 24px/1 system-ui,sans-serif">✕</button></div>'
+      +'<div class="b" style="overflow-y:auto;min-height:0;margin-bottom:10px"><div class="h" style="opacity:.75;font-size:14px"></div><div class="l" style="display:flex;flex-direction:column;gap:8px"></div></div>'
+      +'<textarea maxlength="2000" style="flex:none;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #39424f;background:#0d1118;color:#fff;padding:10px;font:16px/1.4 system-ui,sans-serif;resize:none;-webkit-user-select:text;user-select:text"></textarea>'
+      +'<div style="flex:none;display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:10px"><div class="m" style="font-size:13px;color:#ffb347"></div>'
+      +'<button class="s" style="flex:none;border:0;border-radius:10px;padding:11px 20px;background:#c6ff3d;color:#0E1330;font:800 15px system-ui,sans-serif"></button></div></div>';
     w.querySelector('.t').textContent=TX.title;w.querySelector('.h').textContent=TX.hint;
-    if(S.replies){const r=document.createElement('div');r.textContent=TX.reply;r.style.marginTop='4px';w.querySelector('.h').appendChild(r);
-      if(S.replies.all().length){const b=document.createElement('button');b.className='r';b.textContent=((S.ui.replyTexts||{}).list)||'Replies from Studio.grane';
-        b.style.cssText='display:block;margin-top:8px;border:0;border-radius:10px;padding:10px 14px;background:#2a3140;color:#fff;font:700 14px system-ui,sans-serif';b.onclick=()=>S.ui.replies();w.querySelector('.h').after(b);b.style.marginBottom='10px';}}/* its own text, so a game that translates the page finds both */
-    w.querySelector('.c').textContent=TX.cancel;w.querySelector('.s').textContent=TX.send;
-    const wasPlaying=!!S.hook('isPlaying'),ta=w.querySelector('textarea'),close=()=>{w.remove();if(wasPlaying)S.hook('resume');};w._kitClose=close;
+    if(S.replies){const r=document.createElement('div');r.textContent=TX.reply;r.style.marginTop='4px';w.querySelector('.h').appendChild(r);}/* its own text, so a game that translates the page finds both */
+    w.querySelector('.c').setAttribute('aria-label',TX.cancel);w.querySelector('.s').textContent=TX.send;
+    const wasPlaying=!!S.hook('isPlaying'),ta=w.querySelector('textarea'),m=w.querySelector('.m'),close=()=>{if(S.replies)S.replies.onlog=null;removeEventListener('resize',down);w.remove();if(wasPlaying)S.hook('resume');};w._kitClose=close;
+    const down=()=>{const b=w.querySelector('.b');b.scrollTop=b.scrollHeight;};addEventListener('resize',down);/* the newest stays in view when the keyboard comes up */
+    /* (1.4.19) like a chat: what the player wrote on the right, our answers on the left, newest at the bottom */
+    const draw=()=>{const a=S.replies?S.replies.all():[],l=w.querySelector('.l');l.textContent='';l.style.marginTop=a.length?'12px':'0';ta.rows=a.length?2:6;
+      a.forEach(x=>{const d=document.createElement('div'),s=document.createElement('div'),y=document.createElement('div');
+        d.style.cssText='max-width:85%;box-sizing:border-box;padding:8px 12px;border-radius:14px;'+(x.me?'align-self:flex-end;background:#2f5d3a;border-bottom-right-radius:4px':'align-self:flex-start;background:#2a3140;border-bottom-left-radius:4px');
+        d.className=x.me?'me':'us';s.style.cssText='opacity:.65;font-size:12px';let day='';try{day=new Date(x.t).toLocaleDateString(document.documentElement.lang||undefined);}catch(e){}
+        s.textContent=(x.me?'':'Studio.grane · ')+day;y.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';y.textContent=x.text;/* text only, never HTML */d.append(s,y);l.appendChild(d);});
+      down();return a.length;};
     ['pointerdown','touchstart','mousedown','keydown','keyup'].forEach(n=>w.addEventListener(n,e=>e.stopPropagation()));
-    w.addEventListener('click',e=>{e.stopPropagation();if(e.target===w)close();});
+    w.addEventListener('click',e=>{e.stopPropagation();if(e.target===w&&!ta.value.trim())close();});/* a tap beside it never throws away what is written */
     w.querySelector('.c').onclick=close;
-    ta.addEventListener('input',()=>{w.querySelector('.m').textContent='';});/* the 'write a few words' warning goes away once you type */
-    w.querySelector('.s').onclick=()=>{const t=ta.value.trim();if(t.length<2){w.querySelector('.m').textContent=TX.empty;return;}
-      push('feedback',Object.assign({text:t.slice(0,2000),screen:innerWidth+'x'+innerHeight,play:Math.round(vis)},info(),S.replies&&!blocked()?{reply:S.replies.code()}:{}),true);flush();close();S.toast(TX.thanks,2600);};
-    if(wasPlaying)S.hook('pause');document.body.appendChild(w);setTimeout(()=>{try{ta.focus();}catch(e){}},50);
+    ta.addEventListener('input',()=>{m.textContent='';});/* the 'write a few words' warning goes away once you type */
+    w.querySelector('.s').onclick=()=>{const t=ta.value.trim();if(t.length<2){m.style.color='#ffb347';m.textContent=TX.empty;return;}
+      push('feedback',Object.assign({text:t.slice(0,2000),screen:innerWidth+'x'+innerHeight,play:Math.round(vis)},info(),S.replies&&!blocked()?{reply:S.replies.code()}:{}),true);flush();
+      if(!S.replies){close();S.toast(TX.thanks,2600);return;}
+      S.replies.sent(t.slice(0,2000));ta.value='';ta.blur();m.style.color='#9fe0a8';m.textContent=TX.thanks;};
+    if(wasPlaying)S.hook('pause');document.body.appendChild(w);const n=draw();if(S.replies){S.replies.onlog=draw;if(n)S.replies.check(true);}
+    if(!n)setTimeout(()=>{try{ta.focus();}catch(e){}},50);   /* with a chat to read, the keyboard stays down */
   };
 })();

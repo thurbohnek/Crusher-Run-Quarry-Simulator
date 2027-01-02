@@ -1339,7 +1339,6 @@ texts: {
 'Send': 'Wyślij',
 'Thanks! Your feedback was sent.': 'Dzięki! Opinia wysłana.',
 'You can read this again under Send feedback.': 'Możesz przeczytać ją ponownie w „Wyślij opinię”.',
-'Replies from Studio.grane': 'Odpowiedzi od Studio.grane',
 'Reply from Studio.grane': 'Odpowiedź od Studio.grane',
 'Write back': 'Odpisz',
 'We may reply here in the game.': 'Możemy odpowiedzieć tutaj, w grze.',

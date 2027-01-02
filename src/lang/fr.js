@@ -1343,7 +1343,6 @@ texts: {
 'Send': 'Envoyer',
 'Thanks! Your feedback was sent.': 'Merci ! Ton avis est envoyé.',
 'You can read this again under Send feedback.': 'Tu peux la relire dans « Donner ton avis ».',
-'Replies from Studio.grane': 'Réponses de Studio.grane',
 'Reply from Studio.grane': 'Réponse de Studio.grane',
 'Write back': 'Répondre',
 'We may reply here in the game.': 'Nous te répondrons peut-être ici, dans le jeu.',
