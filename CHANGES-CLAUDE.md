@@ -1,5 +1,10 @@
 # Endringer fra Claude-chatter (nyeste øverst)
 
+## 2.1.2027 kl. 12.50 – SLUPPET til alle spillere (felles chat, etter Ørjans ja)
+- `live` = `70c4fd714bff06b1920a58930a983ffadbe4e9c5` (før: `d489781`). GV `2027-01-02k`, nyhetskort `2027-01-02d`, kit 1.4.20, appversjon 1.0.8 uendret.
+- «Games live» kjørt, Stable `ab5eca0`. `site/crusher/index.html` = blob `dc0de376…`, Cloudflare Pages grønn.
+- Kjørt før slipp på denne utgaven: `replies_test`, `news_test`, `menus_back_test`, `man_button_test`, `qa_save`. Seks lagringer fra forrige live ga samme dag, penger og knuser.
+
 ## 2.1.2027 – operatøren kan slås av i pausemenyen, og What's new til slippet (main/beta – klar til `live` når Ørjan sier det)
 - Ny knapp «👷 Operator on / off» under Sound i pausemenyen, samme valg som i Settings. Ny `test/man_button_test.js`.
 - Nyhetskort `2027-01-02d` med seks punkter på ni språk. Øverst: chatten, og at spillet står stille når vi svarer. Punktet om operatøren har et bilde av pausemenyen, laget av menyens egne knapper (`NEWS_PIC`).
